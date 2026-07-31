@@ -1,8 +1,8 @@
 {
   "name": "@em-ai/pi-skills",
-  "version": "0.1.0",
-  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent",
-  "keywords": ["pi-package", "sdd", "ai-workspace", "em", "sdlc"],
+  "version": "0.3.0",
+  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent — unified em-pi-core",
+  "keywords": ["pi-package", "sdd", "ai-workspace", "em", "sdlc", "dag", "pipeline", "multi-agent"],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,5 +15,11 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
-  }
+  },
+  "peerDependenciesMeta": {
+    "pi-subagents": { "optional": true },
+    "pi-crew": { "optional": true },
+    "@quintinshaw/pi-dynamic-workflows": { "optional": true }
+  },
+  "keywords_extra_note": "Install optional peers for parallel/crew features: pi install npm:pi-subagents -g && pi install npm:pi-crew -g"
 }

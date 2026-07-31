@@ -1,0 +1,104 @@
+{
+  "$schema": "./pipeline.schema.json",
+  "name": "em-sdd-pipeline",
+  "version": "1",
+  "description": "SDD pipeline DAG — each stage runs in an isolated Pi session; all share the project-hub MCP context bus",
+  "sharedMcp": ".mcp.json",
+  "stages": [
+    {
+      "id": "intake",
+      "skill": "sdd-intake",
+      "description": "Readiness gate — check requirements are detailed enough to spec",
+      "inputs": ["$SLUG"],
+      "outputs": ["specs/$SLUG/intake.md"],
+      "gate": null,
+      "isolation": "shared"
+    },
+    {
+      "id": "clarify",
+      "skill": "sdd-clarify",
+      "description": "Extract every ambiguity before writing the spec",
+      "inputs": ["specs/$SLUG/intake.md"],
+      "outputs": ["specs/$SLUG/clarifications.md"],
+      "gate": null,
+      "isolation": "shared",
+      "dependsOn": ["intake"]
+    },
+    {
+      "id": "specify",
+      "skill": "sdd-specify",
+      "description": "Generate spec with user stories and acceptance criteria",
+      "inputs": ["specs/$SLUG/clarifications.md"],
+      "outputs": ["specs/$SLUG/spec.md"],
+      "gate": "sdd-validate $SLUG specify",
+      "isolation": "shared",
+      "dependsOn": ["clarify"]
+    },
+    {
+      "id": "plan",
+      "skill": "sdd-plan",
+      "description": "Technical implementation plan with architecture and file structure",
+      "inputs": ["specs/$SLUG/spec.md"],
+      "outputs": ["specs/$SLUG/plan.md"],
+      "gate": "sdd-validate $SLUG plan",
+      "isolation": "shared",
+      "dependsOn": ["specify"]
+    },
+    {
+      "id": "sa-review",
+      "skill": "sdd-sa-review",
+      "description": "Solution architect gate — check arch alignment, coupling, NFR coverage",
+      "inputs": ["specs/$SLUG/plan.md"],
+      "outputs": ["specs/$SLUG/adr.md"],
+      "gate": null,
+      "isolation": "shared",
+      "dependsOn": ["plan"]
+    },
+    {
+      "id": "tasks",
+      "skill": "sdd-tasks",
+      "description": "Decompose plan into granular task checklist with dependencies",
+      "inputs": ["specs/$SLUG/plan.md"],
+      "outputs": ["specs/$SLUG/tasks.md"],
+      "gate": "sdd-validate $SLUG tasks",
+      "isolation": "shared",
+      "dependsOn": ["sa-review"]
+    },
+    {
+      "id": "implement",
+      "skill": "sdd-implement",
+      "description": "Execute tasks with lint/security gates and per-task commits",
+      "inputs": ["specs/$SLUG/tasks.md"],
+      "outputs": ["git:branch:feat/$SLUG"],
+      "gate": "ws-lint && ws-security-check",
+      "isolation": "worktree",
+      "dependsOn": ["tasks"],
+      "concurrency": 1
+    },
+    {
+      "id": "review",
+      "skill": "sdd-review",
+      "description": "Review implementation against spec",
+      "inputs": ["specs/$SLUG/spec.md", "git:branch:feat/$SLUG"],
+      "outputs": ["specs/$SLUG/review.md"],
+      "gate": "sdd-validate $SLUG review",
+      "isolation": "shared",
+      "dependsOn": ["implement"]
+    },
+    {
+      "id": "behavior-audit",
+      "skill": "sdd-behavior-audit",
+      "description": "Post-review behavior coverage audit",
+      "inputs": ["specs/$SLUG/review.md"],
+      "outputs": ["specs/$SLUG/behaviors.md"],
+      "gate": null,
+      "isolation": "fresh",
+      "dependsOn": ["review"]
+    }
+  ],
+  "defaults": {
+    "timeout": 7200,
+    "retries": 0,
+    "costCap": 500000
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "em-pi Pipeline",
+  "description": "SDD pipeline DAG definition for em-pi-core",
+  "type": "object",
+  "required": ["name", "version", "stages"],
+  "properties": {
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "description": { "type": "string" },
+    "sharedMcp": {
+      "type": "string",
+      "description": "Path to .mcp.json shared by all stage agents"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "skill"],
+        "properties": {
+          "id": { "type": "string" },
+          "skill": { "type": "string" },
+          "description": { "type": "string" },
+          "inputs": { "type": "array", "items": { "type": "string" } },
+          "outputs": { "type": "array", "items": { "type": "string" } },
+          "gate": { "type": ["string", "null"] },
+          "isolation": {
+            "type": "string",
+            "enum": ["shared", "worktree", "fresh"],
+            "description": "shared=same session context, worktree=git-worktree-isolated, fresh=new session no history"
+          },
+          "dependsOn": { "type": "array", "items": { "type": "string" } },
+          "concurrency": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "timeout": { "type": "integer" },
+        "retries": { "type": "integer" },
+        "costCap": { "type": "integer" }
+      }
+    }
+  }
+}

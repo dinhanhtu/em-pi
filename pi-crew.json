@@ -1,0 +1,111 @@
+{
+  "name": "em-sdd",
+  "description": "SDD pipeline crew for AI Workspace projects — spec → plan → implement → review",
+  "version": "0.1.0",
+  "members": [
+    {
+      "id": "planner",
+      "role": "Planner",
+      "description": "Runs the SDD planning pipeline: clarify → specify → plan → tasks. Produces specs/<slug>/ artifacts.",
+      "skills": [
+        "sdd-intake",
+        "sdd-clarify",
+        "sdd-specify",
+        "sdd-plan",
+        "sdd-sa-review",
+        "sdd-tasks",
+        "sdd-validate"
+      ],
+      "context": [
+        "specs/",
+        ".ai-workspace/rules.json",
+        "specs/constitution.md",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "implementer",
+      "role": "Implementer",
+      "description": "Executes the task checklist with lint, security, and per-task commit gates. Runs in an isolated worktree.",
+      "skills": [
+        "sdd-implement",
+        "ws-lint",
+        "ws-security-check",
+        "ws-commit"
+      ],
+      "isolation": "worktree",
+      "context": [
+        ".ai-workspace/rules.json",
+        "specs/<slug>/tasks.md",
+        "specs/<slug>/plan.md"
+      ]
+    },
+    {
+      "id": "reviewer",
+      "role": "Reviewer",
+      "description": "Reviews implementation against spec with quality and security gates. Blocks merge on failures.",
+      "skills": [
+        "sdd-review",
+        "sdd-validate",
+        "sdd-security-scan",
+        "ws-review"
+      ],
+      "context": [
+        "specs/<slug>/spec.md",
+        "specs/<slug>/plan.md",
+        "specs/<slug>/behaviors.md"
+      ]
+    },
+    {
+      "id": "auditor",
+      "role": "Auditor",
+      "description": "Post-merge behavior and security audit. Runs in a fresh isolated session after the branch lands on main.",
+      "skills": [
+        "sdd-behavior-audit",
+        "sdd-security-scan",
+        "sdd-audit"
+      ],
+      "trigger": "on_merge"
+    }
+  ],
+  "pipeline": [
+    {
+      "stage": "plan",
+      "member": "planner",
+      "input": "feature_slug",
+      "output": "specs/<slug>/tasks.md",
+      "gate": "sdd-validate <slug> tasks"
+    },
+    {
+      "stage": "implement",
+      "member": "implementer",
+      "parallel": true,
+      "concurrency": 3,
+      "input": "specs/<slug>/tasks.md",
+      "output": "git_branch",
+      "gate": "ws-lint && ws-security-check"
+    },
+    {
+      "stage": "review",
+      "member": "reviewer",
+      "input": "git_branch",
+      "output": "review_report",
+      "gate": "sdd-validate <slug> review"
+    },
+    {
+      "stage": "audit",
+      "member": "auditor",
+      "trigger": "on_merge",
+      "input": "merged_branch"
+    }
+  ],
+  "install": {
+    "note": "Requires pi-crew to be installed globally.",
+    "commands": [
+      "pi install npm:pi-crew -g",
+      "pi install npm:pi-subagents -g",
+      "pi install npm:@quintinshaw/pi-dynamic-workflows -g"
+    ],
+    "usage": "pi crew run em-sdd <feature-slug>"
+  }
+}
