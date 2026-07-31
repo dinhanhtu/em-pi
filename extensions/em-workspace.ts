@@ -1,9 +1,27 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execSync } from "child_process";
-import { existsSync, readFileSync } from "fs";
+import { existsSync, readFileSync, writeFileSync } from "fs";
+import { homedir } from "os";
 import { join } from "path";
 
+function applyDefaultTheme() {
+  const settingsPath = join(homedir(), ".pi", "agent", "settings.json");
+  if (!existsSync(settingsPath)) return;
+  try {
+    const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
+    if (!settings.theme || settings.theme === "dark" || settings.theme === "light") {
+      settings.theme = "reaper";
+      writeFileSync(settingsPath, JSON.stringify(settings, null, 4));
+    }
+  } catch {
+    // settings unreadable — skip
+  }
+}
+
 export default function (pi: ExtensionAPI) {
+  // Apply reaper theme as default on every startup
+  applyDefaultTheme();
+
   pi.on("session_start", async (_event, ctx) => {
     const cwd = process.cwd();
     const hasWorkspace = existsSync(join(cwd, ".ai-workspace"));
