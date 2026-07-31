@@ -1,0 +1,18 @@
+{
+  "name": "@em-ai/pi-skills",
+  "version": "0.1.0",
+  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent",
+  "keywords": ["pi-package", "sdd", "ai-workspace", "em", "sdlc"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/travisdinh/ai-workspace"
+  },
+  "pi": {
+    "skills": ["./skills"],
+    "extensions": ["./extensions"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}
