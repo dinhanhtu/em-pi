@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@em-ai/pi-skills - Documentation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#0f172a',
+                        card: '#1e293b',
+                        accent: '#38bdf8'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #0f172a; color: #e2e8f0; font-family: ui-sans-serif, system-ui, sans-serif; }
+        .prose h1 { color: #f8fafc; font-size: 2.25rem; font-weight: 800; margin-bottom: 1.5rem; }
+        .prose h2 { color: #f1f5f9; font-size: 1.875rem; font-weight: 700; margin-top: 2.5rem; margin-bottom: 1rem; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; }
+        .prose h3 { color: #f1f5f9; font-size: 1.5rem; font-weight: 600; margin-top: 2rem; margin-bottom: 0.75rem; }
+        .prose p { margin-bottom: 1.25rem; line-height: 1.75; color: #cbd5e1; }
+        .prose code { background-color: #1e293b; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.875em; }
+        .prose pre { border-radius: 0.5rem; margin-bottom: 1.5rem; }
+        .prose blockquote { border-left: 4px solid #38bdf8; padding-left: 1rem; font-style: italic; color: #94a3b8; margin-bottom: 1.5rem; }
+        .prose table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
+        .prose th { background-color: #1e293b; text-align: left; padding: 0.75rem; border: 1px solid #334155; }
+        .prose td { padding: 0.75rem; border: 1px solid #334155; }
+        .prose a { color: #38bdf8; text-decoration: none; }
+        .prose a:hover { text-decoration: underline; }
+        .prose ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1.25rem; }
+        .prose li { margin-bottom: 0.5rem; }
+        .sidebar { position: sticky; top: 2rem; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row gap-12">
+        <!-- Sidebar Navigation -->
+        <aside class="w-full md:w-64 flex-shrink-0">
+            <div class="sidebar">
+                <div class="text-accent font-bold text-xl mb-8 flex items-center gap-2">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    em-pi
+                </div>
+                <nav class="space-y-2 text-sm">
+                    <a href="#what-is-included" class="block text-slate-400 hover:text-accent transition">What's included</a>
+                    <a href="#installation" class="block text-slate-400 hover:text-accent transition">Installation</a>
+                    <a href="#requirements" class="block text-slate-400 hover:text-accent transition">Requirements</a>
+                    <a href="#provider-setup" class="block text-slate-400 hover:text-accent transition">Provider Setup</a>
+                    <a href="#pi-as-em-execution" class="block text-slate-400 hover:text-accent transition">Execution Engine</a>
+                    <a href="#multi-agent" class="block text-slate-400 hover:text-accent transition">Multi-agent</a>
+                    <a href="#dag-pipeline" class="block text-slate-400 hover:text-accent transition">DAG Pipeline</a>
+                    <a href="#roadmap" class="block text-slate-400 hover:text-accent transition">Roadmap</a>
+                </nav>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-grow prose max-w-none">
+            <h1>@em-ai/pi-skills</h1>
+            <blockquote>
+                AI Workspace (em) SDD pipeline and workspace skills for <a href="https://pi.dev/">Pi</a> coding agent.
+            </blockquote>
+            <p>Brings the full <strong>Spec-Driven Development (SDD)</strong> pipeline from <a href="https://github.com/travisdinh/ai-workspace">AI Workspace</a> into Pi — and lets em use Pi as its execution engine. Two directions, one package.</p>
+
+            <h2 id="what-is-included">What's included</h2>
+            
+            <h3>SDD Pipeline Skills</h3>
+            <table>
+                <thead>
+                    <tr><th>Skill</th><th>Command</th><th>What it does</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>sdd-workflow</td><td><code>/skill:sdd-workflow</code></td><td>Full pipeline: intake → clarify → specify → plan → tasks → implement → review</td></tr>
+                    <tr><td>sdd-intake</td><td><code>/skill:sdd-intake</code></td><td>Readiness gate — are your requirements detailed enough?</td></tr>
+                    <tr><td>sdd-clarify</td><td><code>/skill:sdd-clarify</code></td><td>Extract every ambiguity before writing the spec</td></tr>
+                    <tr><td>sdd-feature</td><td><code>/skill:sdd-feature</code></td><td>Gated chain: specify → plan → tasks (stops before implement)</td></tr>
+                    <tr><td>sdd-specify</td><td><code>/skill:sdd-specify</code></td><td>Generate spec with user stories and acceptance criteria</td></tr>
+                    <tr><td>sdd-plan</td><td><code>/skill:sdd-plan</code></td><td>Technical implementation plan with architecture</td></tr>
+                    <tr><td>sdd-tasks</td><td><code>/skill:sdd-tasks</code></td><td>Decompose plan into granular task checklist</td></tr>
+                    <tr><td>sdd-implement</td><td><code>/skill:sdd-implement</code></td><td>Execute tasks with lint/security gates and per-task commits</td></tr>
+                    <tr><td>sdd-validate</td><td><code>/skill:sdd-validate</code></td><td>Phase-artifact quality gate</td></tr>
+                    <tr><td>sdd-review</td><td><code>/skill:sdd-review</code></td><td>Review changes against spec</td></tr>
+                    <tr><td>sdd-fix</td><td><code>/skill:sdd-fix</code></td><td>Diagnose and fix bugs with root cause analysis</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Workspace Utility Skills</h3>
+            <table>
+                <thead>
+                    <tr><th>Skill</th><th>Command</th><th>What it does</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>ws-autopilot</td><td><code>/skill:ws-autopilot</code></td><td>Sequential auto-pilot loop — implement all todo features one at a time</td></tr>
+                    <tr><td>ws-autopilot-parallel</td><td><code>/skill:ws-autopilot-parallel</code></td><td>Parallel auto-pilot — one <code>pi-subagents</code> subagent per feature, worktree-isolated</td></tr>
+                    <tr><td>ws-commit</td><td><code>/skill:ws-commit</code></td><td>Conventional commit message</td></tr>
+                    <tr><td>ws-review</td><td><code>/skill:ws-review</code></td><td>Review staged changes</td></tr>
+                    <tr><td>ws-lint</td><td><code>/skill:ws-lint</code></td><td>Format + lint for Rust/TS/Python/Go/Deno</td></tr>
+                    <tr><td>ws-security</td><td><code>/skill:ws-security</code></td><td>OWASP Top 10 security scan</td></tr>
+                    <tr><td>ws-daily</td><td><code>/skill:ws-daily</code></td><td>Daily summary and next steps</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Extension</h3>
+            <p>The included <code>em-workspace</code> extension:</p>
+            <ul>
+                <li>Detects <code>.ai-workspace/</code> in the current directory on session start</li>
+                <li>Injects project constitution and code quality rules as session context</li>
+                <li>Adds <code>/em</code> command for workspace status and skill reference</li>
+            </ul>
+
+            <h2 id="installation">Installation</h2>
+            <pre><code class="language-bash"># Project-level install
+pi install npm:@em-ai/pi-skills -l
+
+# Or from source
+pi install /path/to/em-pi</code></pre>
+
+            <h2 id="requirements">Requirements</h2>
+            <p>The SDD skills work best with the <code>em</code> CLI installed:</p>
+            <pre><code class="language-bash"># Download from https://github.com/travisdinh/ai-workspace/releases
+# or build from source:
+cargo install --git https://github.com/travisdinh/ai-workspace</code></pre>
+
+            <h2 id="provider-setup">Provider Setup</h2>
+            <h3>Option 1 — Anthropic API key (simplest)</h3>
+            <pre><code class="language-bash">export ANTHROPIC_API_KEY=sk-ant-...
+pi --provider anthropic --model claude-sonnet-4-6</code></pre>
+
+            <h3>Option 2 — LiteLLM gateway</h3>
+            <pre><code class="language-json">{
+  "providers": {
+    "litellm": {
+      "baseUrl": "https://your-litellm-proxy.example.com/v1",
+      "api": "openai-completions",
+      "apiKey": "sk-your-litellm-master-key",
+      "models": [
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6 (via LiteLLM)",
+          "contextWindow": 200000
+        }
+      ]
+    }
+  }
+}</code></pre>
+
+            <h2 id="pi-as-em-execution">Pi as em's execution engine</h2>
+            <p>em can use Pi in <code>--mode rpc</code> as a drop-in replacement for Claude Code — Pi handles all LLM calls while em tracks task state, specs, and artifacts.</p>
+            <pre><code class="language-bash">em orchestrate &lt;slug&gt;
+  └─ run_pi_rpc()
+       └─ pi --mode rpc --no-extensions [--provider P] [--model M]
+            stdin  ──► {"type":"prompt","message":"..."}
+            stdout ◄─  {"type":"agent_end","messages":[...]}</code></pre>
+
+            <h3>Via em orchestrator (server mode)</h3>
+            <pre><code class="language-bash"># Use Pi instead of Claude Code for all orchestrated features
+AI_CLI_CMD=pi PI_PROVIDER=anthropic em orchestrate 045-my-feature
+
+# Or set it permanently
+em settings set model cli-pi
+export PI_PROVIDER=litellm
+export PI_MODEL=claude-sonnet-4-6</code></pre>
+
+            <h3>Via RPC bridge (CI / scripts, no em server needed)</h3>
+            <p><code>bridge/em-pi-bridge.mjs</code> is a Node.js script that reads em's task list and drives Pi directly — no em server required:</p>
+            <pre><code class="language-bash"># Implement a feature via Pi (reads em tasks, drives Pi over RPC, writes completions back)
+node bridge/em-pi-bridge.mjs 045-my-feature --provider anthropic --model claude-sonnet-4-6
+
+# Check orchestration status
+node bridge/em-pi-bridge.mjs --status</code></pre>
+
+            <h3>Environment variables</h3>
+            <table>
+                <thead>
+                    <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>AI_CLI_CMD=pi</code></td><td><code>claude</code></td><td>Use Pi runner in em orchestrate</td></tr>
+                    <tr><td><code>PI_PROVIDER</code></td><td>(Pi's default)</td><td>Provider name passed via <code>--provider</code></td></tr>
+                    <tr><td><code>PI_MODEL</code></td><td>(Pi's default)</td><td>Model id passed via <code>--model</code></td></tr>
+                    <tr><td><code>PI_MCP_CONFIG</code></td><td><code>&lt;project&gt;/.mcp.json</code></td><td>MCP config path; auto-passed to Pi if it exists</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Smoke test</h3>
+            <pre><code class="language-bash">(sleep 1; echo '{"type":"prompt","message":"Reply with PONG"}'; sleep 10) \
+  | pi --mode rpc --no-session --no-extensions</code></pre>
+            <p>See <a href="option-b-rpc-setup.md">docs/option-b-rpc-setup.md</a> for full setup instructions.</p>
+
+            <h2 id="multi-agent">Multi-agent features (optional)</h2>
+            <p>Install optional peer packages to unlock parallel and crew-based workflows:</p>
+            <pre><code class="language-bash"># Parallel subagents (ws-autopilot-parallel)
+pi install npm:pi-subagents -g
+
+# Worktree isolation + cost accounting
+pi install npm:@quintinshaw/pi-dynamic-workflows -g
+
+# Crew-based pipeline (spec → implement → review in separate agents)
+pi install npm:pi-crew -g</code></pre>
+
+            <h3>Parallel auto-pilot</h3>
+            <pre><code class="language-bash"># Run all todo features in parallel (up to 3 concurrent subagents)
+/skill:ws-autopilot-parallel
+
+# Limit concurrency and target specific features
+/skill:ws-autopilot-parallel 045-my-feature --limit 2</code></pre>
+            <p>Falls back to sequential <code>ws-autopilot</code> if <code>pi-subagents</code> is not installed.</p>
+
+            <h3>SDD crew pipeline</h3>
+            <p><code>pi-crew.json</code> defines a 4-member crew for the full SDD pipeline:</p>
+            <table>
+                <thead>
+                    <tr><th>Member</th><th>Stage</th><th>Isolation</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Planner</td><td>clarify → specify → plan → tasks</td><td>shared session</td></tr>
+                    <tr><td>Implementer</td><td>implement tasks</td><td>worktree-isolated</td></tr>
+                    <tr><td>Reviewer</td><td>review + security gate</td><td>shared session</td></tr>
+                    <tr><td>Auditor</td><td>post-merge behavior audit</td><td>fresh isolated session</td></tr>
+                </tbody>
+            </table>
+            <pre><code class="language-bash"># After installing pi-crew globally:
+pi crew run em-sdd 045-my-feature</code></pre>
+
+            <h3>Integration map</h3>
+            <pre><code>Pi (agent harness)          em (SDLC layer)
+────────────────            ───────────────
+Multi-provider LLM    +     SDD pipeline skills
+Session trees         +     specs/ artifacts
+Real-time steering    +     task tracking
+TUI interface         +     RAG context (em index)
+pi-subagents          +     ws-autopilot-parallel (parallel feature implementation)
+pi-crew               +     pi-crew.json (spec → implement → review pipeline)
+Pi --mode rpc         +     em-pi-bridge.mjs (CI / scripted pipelines)
+Pi --mode rpc         +     em orchestrate --model cli-pi (native Rust runner)</code></pre>
+
+            <h2 id="dag-pipeline">DAG pipeline (pipeline.json)</h2>
+            <p>Each stage runs in an isolated Pi session with the right isolation level:</p>
+            <ul>
+                <li><code>shared</code> — same session context (planning stages)</li>
+                <li><code>worktree</code> — git-worktree-isolated (implement)</li>
+                <li><code>fresh</code> — brand-new session, no history (auditor)</li>
+            </ul>
+
+            <pre><code class="language-bash"># Run the full 9-stage SDD pipeline for a feature
+/pipeline run 045-my-feature
+
+# Resume after a gate failure
+/pipeline run 045-my-feature --from implement
+
+# Run just one stage
+/pipeline run 045-my-feature --only review
+
+# Inspect the DAG
+/pipeline list</code></pre>
+            <p>See <a href="../pipeline.json">pipeline.json</a> for the full stage graph and <a href="../AGENTS.md">AGENTS.md</a> for role constraints.</p>
+
+            <h2 id="roadmap">Roadmap</h2>
+            <ul>
+                <li><strong>Pi as em skills package</strong> ✅</li>
+                <li><strong>Pi as em's execution engine</strong> ✅</li>
+                <li><strong>DAG pipeline</strong> ✅</li>
+            </ul>
+        </main>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+</body>
+</html>

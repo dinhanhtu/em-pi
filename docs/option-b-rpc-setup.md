@@ -113,6 +113,49 @@ export PI_MCP_CONFIG=/path/to/custom/.mcp.json
 - **Mid-session steering** — Pi sessions can be inspected and redirected via Pi TUI
   while em tracks task state in its DB
 
+## Running Pi interactively with MCP access
+
+Pi has no auto-discovery for `.mcp.json` — it must be passed via `--mcp-config` each time.
+`em run pi` handles this automatically. For direct `pi` invocations, use a shell wrapper.
+
+### Shell wrapper (recommended)
+
+Run once to install for your shell:
+
+```bash
+sh bridge/pi-mcp-wrapper.sh --install
+# then: source ~/.zshrc  (or ~/.bashrc)
+```
+
+After that, typing `pi` in any project folder with `.mcp.json` automatically passes
+`--mcp-config` — no manual flag needed.
+
+Manual alternatives per shell:
+
+```bash
+# bash / zsh — add to ~/.bashrc or ~/.zshrc
+pi() {
+  case "$*" in *--mcp-config*) ;;
+    *) [ -f .mcp.json ] && set -- --mcp-config "$(pwd)/.mcp.json" "$@" ;;
+  esac
+  command pi "$@"
+}
+```
+
+```fish
+# fish — save as ~/.config/fish/functions/pi.fish
+function pi
+  if not contains -- --mcp-config $argv; and test -f .mcp.json
+    command pi --mcp-config (pwd)/.mcp.json $argv
+  else
+    command pi $argv
+  end
+end
+```
+
+> **Startup warning:** If you run `pi` without the wrapper in an em project, the
+> `em-workspace` extension will show a warning with the exact command to use.
+
 ## Verifying the integration
 
 ```bash

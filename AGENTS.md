@@ -90,6 +90,26 @@ This spawns one isolated session per feature (each in its worktree), bounded to 
 
 <!-- Your customizations below — this section is preserved on `em init` -->
 
+## Multi-agent features (optional)
+
+Multi-agent pipeline features (`/pipeline run`, crew orchestration, dynamic workflows) require three optional packages installed globally:
+
+```bash
+pi install npm:pi-subagents -g
+pi install npm:pi-crew -g
+pi install npm:@quintinshaw/pi-dynamic-workflows -g
+```
+
+These are auto-installed on first startup after `pi install em-pi`. If auto-install fails (e.g. network issues), run the commands above manually.
+
+| Package | Provides |
+|---------|---------|
+| `pi-subagents` | Parallel subagent spawning used by Implementer stage |
+| `pi-crew` | Crew orchestration (`pi crew run em-sdd <slug>`) |
+| `@quintinshaw/pi-dynamic-workflows` | DAG-based pipeline runner for `pipeline.json` |
+
+Without these, all single-agent SDD skills (sdd-feature, sdd-implement, etc.) work normally.
+
 ## em-pi-core: Multi-Agent Pipeline (Option C)
 
 This repo uses `pipeline.json` to define a 9-stage SDD DAG executed by Pi.

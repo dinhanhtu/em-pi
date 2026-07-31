@@ -1,6 +1,83 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execSync, spawnSync } from "child_process";
+import { existsSync, readFileSync } from "fs";
+import { join } from "path";
 import { Type } from "typebox";
+
+// ── em server port discovery ──────────────────────────────────────────────────
+// Reads the SQLite registry at ~/.ai-workspace/data/registry.db via em CLI.
+// Falls back to scanning .ai-workspace/em-server.log for the last bound port.
+function findEmPort(cwd: string): number | null {
+  // Fast path: ask em directly
+  const r = spawnSync("em", ["tasks", "--json", "--root", cwd], {
+    encoding: "utf-8",
+    timeout: 3000,
+  });
+  // If it works, server is up — extract port from .ai-workspace/.port if present
+  const portFile = join(cwd, ".ai-workspace", ".port");
+  if (existsSync(portFile)) {
+    const p = parseInt(readFileSync(portFile, "utf-8").trim(), 10);
+    if (!isNaN(p)) return p;
+  }
+  // Try log file
+  const log = join(cwd, ".ai-workspace", "em-server.log");
+  if (existsSync(log)) {
+    const tail = readFileSync(log, "utf-8").split("\n").slice(-50).join("\n");
+    const m = tail.match(/listening on.*:(\d{4,5})/i) ?? tail.match(/:(\d{4,5})/);
+    if (m) return parseInt(m[1], 10);
+  }
+  return null;
+}
+
+function emGet(cwd: string, path: string): { ok: boolean; body: string; status: number } {
+  const port = findEmPort(cwd);
+  if (!port) return { ok: false, body: "em server not running — start with: em start", status: 0 };
+  const r = spawnSync("curl", ["-s", "-w", "\n__STATUS__%{http_code}", `http://127.0.0.1:${port}/api${path}`], {
+    encoding: "utf-8",
+    timeout: 10000,
+  });
+  const raw = r.stdout ?? "";
+  const m = raw.match(/\n__STATUS__(\d+)$/);
+  const status = m ? parseInt(m[1], 10) : 0;
+  const body = m ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
+  return { ok: status >= 200 && status < 300, body, status };
+}
+
+function emPost(cwd: string, path: string, payload: object): { ok: boolean; body: string; status: number } {
+  const port = findEmPort(cwd);
+  if (!port) return { ok: false, body: "em server not running — start with: em start", status: 0 };
+  const r = spawnSync(
+    "curl",
+    ["-s", "-w", "\n__STATUS__%{http_code}", "-X", "POST",
+     "-H", "Content-Type: application/json",
+     "-d", JSON.stringify(payload),
+     `http://127.0.0.1:${port}/api${path}`],
+    { encoding: "utf-8", timeout: 30000 },
+  );
+  const raw = r.stdout ?? "";
+  const m = raw.match(/\n__STATUS__(\d+)$/);
+  const status = m ? parseInt(m[1], 10) : 0;
+  const body = m ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
+  return { ok: status >= 200 && status < 300, body, status };
+}
+
+function emPatch(cwd: string, path: string, payload: object): { ok: boolean; body: string; status: number } {
+  const port = findEmPort(cwd);
+  if (!port) return { ok: false, body: "em server not running — start with: em start", status: 0 };
+  const r = spawnSync(
+    "curl",
+    ["-s", "-w", "\n__STATUS__%{http_code}", "-X", "PATCH",
+     "-H", "Content-Type: application/json",
+     "-d", JSON.stringify(payload),
+     `http://127.0.0.1:${port}/api${path}`],
+    { encoding: "utf-8", timeout: 10000 },
+  );
+  const raw = r.stdout ?? "";
+  const m = raw.match(/\n__STATUS__(\d+)$/);
+  const status = m ? parseInt(m[1], 10) : 0;
+  const body = m ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
+  return { ok: status >= 200 && status < 300, body, status };
+}
 
 function text(t: string) {
   return { content: [{ type: "text" as const, text: t }], details: undefined };
@@ -453,6 +530,535 @@ export default function (pi: ExtensionAPI) {
 
       const output = (result.stdout ?? "").trim();
       return text(output || "(pane is empty)");
+    },
+  });
+
+  // ── em: list_tasks ───────────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "list_tasks",
+    label: "List Tasks",
+    description:
+      "List SDD tasks from the em task board (lifecycle.db). Returns todo tasks by default. Use slug to filter to a feature.",
+    promptSnippet: "list_tasks(slug?, status?)",
+    promptGuidelines: [
+      "Use list_tasks to get todo tasks before implementing a feature.",
+      "Pass status='all' to see every task regardless of state.",
+      "Returns JSON array with task_id, description, status, phase, story, and token estimates.",
+    ],
+    parameters: Type.Object({
+      slug: Type.Optional(Type.String({ description: "Feature slug to filter by (e.g. '045-my-feature')" })),
+      status: Type.Optional(Type.String({ description: "Status filter: todo (default), done, in-progress, failed, blocked, all" })),
+    }),
+    execute: async (_id, params, signal) => {
+      const cwd = process.cwd();
+      const args = ["tasks", "--root", cwd, "--json"];
+      if (params.slug) args.push("--feature", params.slug);
+      if (params.status) args.push("--status", params.status);
+      const r = spawnSync("em", args, { encoding: "utf-8", timeout: 10000, signal });
+      if (r.error) return text(`Error running em tasks: ${r.error.message}`);
+      if (r.status !== 0) return text(`em tasks error:\n${(r.stderr ?? "").trim() || r.stdout}`);
+      const out = (r.stdout ?? "").trim();
+      return text(out || "[]");
+    },
+  });
+
+  // ── em: get_task ──────────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "get_task",
+    label: "Get Task",
+    description: "Get a single SDD task by its full task_id (e.g. '045-my-feature-TASK001').",
+    promptSnippet: "get_task(task_id)",
+    promptGuidelines: ["Use get_task to inspect a specific task before updating it."],
+    parameters: Type.Object({
+      task_id: Type.String({ description: "Full task ID, e.g. '045-my-feature-TASK001'" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const cwd = process.cwd();
+      const res = emGet(cwd, `/sdd-tasks/${encodeURIComponent(params.task_id)}`);
+      if (!res.ok) return text(`get_task failed (${res.status}): ${res.body}`);
+      return text(res.body);
+    },
+  });
+
+  // ── em: update_task ───────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "update_task",
+    label: "Update Task",
+    description:
+      "Update a task's status, time, tokens, or notes in the em task board. Use to mark tasks in-progress or done.",
+    promptSnippet: "update_task(task_id, status?, notes?, total_tokens?, time_spent_mins?)",
+    promptGuidelines: [
+      "Call update_task with status='in-progress' when starting a task.",
+      "Call update_task with status='done' when a task is complete.",
+      "Pass total_tokens and time_spent_mins when marking done for accurate tracking.",
+      "implementer_type must be 'claude', 'agy', or 'human'.",
+    ],
+    parameters: Type.Object({
+      task_id: Type.String({ description: "Full task ID, e.g. '045-my-feature-TASK001'" }),
+      status: Type.Optional(Type.String({ description: "New status: todo, in-progress, done, failed, blocked" })),
+      notes: Type.Optional(Type.String({ description: "Progress notes or failure context" })),
+      total_tokens: Type.Optional(Type.Number({ description: "Total tokens used for this task" })),
+      time_spent_mins: Type.Optional(Type.Number({ description: "Time spent in minutes" })),
+      implementer_type: Type.Optional(Type.String({ description: "Who implemented: claude, agy, or human" })),
+      implementer_model: Type.Optional(Type.String({ description: "Model used, e.g. 'claude-sonnet-4-6'" })),
+    }),
+    execute: async (_id, params, _signal) => {
+      const cwd = process.cwd();
+      const body: Record<string, unknown> = {};
+      if (params.status !== undefined) body.status = params.status;
+      if (params.notes !== undefined) body.notes = params.notes;
+      if (params.total_tokens !== undefined) body.total_tokens = params.total_tokens;
+      if (params.time_spent_mins !== undefined) body.time_spent_mins = params.time_spent_mins;
+      if (params.implementer_type !== undefined) body.implementer_type = params.implementer_type;
+      if (params.implementer_model !== undefined) body.implementer_model = params.implementer_model;
+      const res = emPatch(cwd, `/sdd-tasks/${encodeURIComponent(params.task_id)}`, body);
+      if (!res.ok) return text(`update_task failed (${res.status}): ${res.body}`);
+      return text(`Task ${params.task_id} updated.`);
+    },
+  });
+
+  // ── em: search_project ────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "search_project",
+    label: "Search Project",
+    description:
+      "Semantic search across all project docs, specs, requirements, and artifacts via the em RAG vector database. Requires em server running.",
+    promptSnippet: "search_project(query, limit?)",
+    promptGuidelines: [
+      "Use search_project to find existing context before generating new content.",
+      "Use search_project to find related specs, prior decisions, and architecture notes.",
+      "Returns ranked file paths with snippets. Read the full file for details.",
+    ],
+    parameters: Type.Object({
+      query: Type.String({ description: "Natural language search query" }),
+      limit: Type.Optional(Type.Number({ description: "Max results (default 5)" })),
+    }),
+    execute: async (_id, params, _signal) => {
+      const cwd = process.cwd();
+      const port = findEmPort(cwd);
+      if (!port) return text("em server not running — start with: em start");
+      // POST to /api/rag/index is the trigger; search is done via the MCP search_project tool
+      // which talks to the same store. We call it via the em HTTP search endpoint.
+      const res = emPost(cwd, "/rag/search", { query: params.query, limit: params.limit ?? 5 });
+      if (res.status === 404) {
+        // Fallback: em index CLI + grep for basic relevance when server search is unavailable
+        return text(`/rag/search not available on this em version. Use: em index --changed && grep_files("${params.query}")`);
+      }
+      if (!res.ok) return text(`search_project failed (${res.status}): ${res.body}`);
+      return text(res.body);
+    },
+  });
+
+  // ── em: index_project ─────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "index_project",
+    label: "Index Project",
+    description:
+      "Index project files into the em RAG vector database so search_project returns fresh results. Safe to re-run.",
+    promptSnippet: "index_project(changed?)",
+    promptGuidelines: [
+      "Call index_project() for a full re-index after adding specs or docs.",
+      "Call index_project(changed: true) for a fast incremental update (git-diff based).",
+    ],
+    parameters: Type.Object({
+      changed: Type.Optional(Type.Boolean({ description: "Only index changed files (faster, default false)" })),
+    }),
+    execute: async (_id, params, signal) => {
+      const cwd = process.cwd();
+      const args = ["index", "--root", cwd];
+      if (params.changed) args.push("--changed");
+      const r = spawnSync("em", args, { encoding: "utf-8", timeout: 120000, signal });
+      if (r.error) return text(`Error running em index: ${r.error.message}`);
+      const out = [(r.stdout ?? "").trim(), (r.stderr ?? "").trim()].filter(Boolean).join("\n");
+      if (r.status !== 0) return text(`em index failed:\n${out}`);
+      return text(out || "Index complete.");
+    },
+  });
+
+  // ── em: list_features ─────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "list_features",
+    label: "List Features",
+    description: "List all features from the em project backlog (features.json).",
+    promptSnippet: "list_features()",
+    promptGuidelines: ["Use list_features to see all planned, in-progress, and done features."],
+    parameters: Type.Object({}),
+    execute: async (_id, _params, _signal) => {
+      const cwd = process.cwd();
+      const res = emGet(cwd, "/features");
+      if (!res.ok) return text(`list_features failed (${res.status}): ${res.body}`);
+      return text(res.body);
+    },
+  });
+
+  // ── em: mcp_run ───────────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "mcp_run",
+    label: "MCP Run",
+    description:
+      "Run an em CLI command and return its output. Use for em operations not covered by dedicated tools.",
+    promptSnippet: "mcp_run(command)",
+    promptGuidelines: [
+      "Use mcp_run for em subcommands: validate, reconcile, import-tasks, behaviors, etc.",
+      "command is passed to 'em <command>' with --root set to cwd.",
+      "Example: mcp_run('validate 045-my-feature spec') runs 'em validate 045-my-feature spec'.",
+    ],
+    parameters: Type.Object({
+      command: Type.String({ description: "em subcommand and args, e.g. 'validate 045-slug spec'" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const cwd = process.cwd();
+      const parts = params.command.trim().split(/\s+/);
+      const r = spawnSync("em", [...parts, "--root", cwd], {
+        encoding: "utf-8",
+        timeout: 60000,
+        signal,
+        cwd,
+      });
+      if (r.error) return text(`Error running em ${parts[0]}: ${r.error.message}`);
+      const out = [(r.stdout ?? "").trim(), (r.stderr ?? "").trim()].filter(Boolean).join("\n");
+      if (r.status !== 0) return text(`em ${parts[0]} failed:\n${out}`);
+      return text(out || "(no output)");
+    },
+  });
+
+  // ── em: query_behaviors ───────────────────────────────────────────────────
+  pi.registerTool({
+    name: "query_behaviors",
+    label: "Query Behaviors",
+    description: "Query the em behavior ledger for a feature — returns behavior rules for testing and implementation.",
+    promptSnippet: "query_behaviors(slug)",
+    promptGuidelines: ["Use query_behaviors before implementing to understand expected behavior contracts."],
+    parameters: Type.Object({
+      slug: Type.String({ description: "Feature slug, e.g. '045-my-feature'" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const cwd = process.cwd();
+      const r = spawnSync("em", ["behaviors", "query", params.slug, "--root", cwd], {
+        encoding: "utf-8",
+        timeout: 10000,
+        signal,
+        cwd,
+      });
+      if (r.error) return text(`Error: ${r.error.message}`);
+      const out = [(r.stdout ?? "").trim(), (r.stderr ?? "").trim()].filter(Boolean).join("\n");
+      return text(out || "No behaviors found.");
+    },
+  });
+
+  // ── graphify: query ───────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "graphify_query",
+    label: "Graphify Query",
+    description:
+      "Search the graphify knowledge graph for nodes related to a concept. Returns a scoped subgraph of related files and symbols.",
+    promptSnippet: "graphify_query(question)",
+    promptGuidelines: [
+      "Use graphify_query before reading source files to orient yourself in the codebase.",
+      "Returns nodes and edges relevant to the query — use them to know which files to read.",
+      "Prefer graphify_query over grep_files for 'how does X work' questions.",
+    ],
+    parameters: Type.Object({
+      question: Type.String({ description: "Natural language question or concept to explore" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("graphify", ["query", params.question], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running graphify: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      const err = (r.stderr ?? "").trim();
+      if (r.status !== 0 && !out) return text(`graphify query error:\n${err || "unknown error"}`);
+      return text(out || "No results.");
+    },
+  });
+
+  // ── graphify: explain ─────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "graphify_explain",
+    label: "Graphify Explain",
+    description: "Get a plain-language explanation of a code concept, file, or symbol and its neighbors in the knowledge graph.",
+    promptSnippet: "graphify_explain(concept)",
+    promptGuidelines: [
+      "Use graphify_explain for focused concept explanations — narrower than graphify_query.",
+      "Good for: 'what is X', 'explain the auth flow', 'what does file Y do'.",
+    ],
+    parameters: Type.Object({
+      concept: Type.String({ description: "Concept, file path, or symbol name to explain" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("graphify", ["explain", params.concept], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running graphify: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`graphify explain error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No explanation available.");
+    },
+  });
+
+  // ── graphify: path ────────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "graphify_path",
+    label: "Graphify Path",
+    description: "Find the shortest relationship path between two nodes in the graphify knowledge graph.",
+    promptSnippet: "graphify_path(from, to)",
+    promptGuidelines: [
+      "Use graphify_path to understand how two files or concepts are related.",
+      "Good for: 'how does A connect to B', 'what links X to Y'.",
+    ],
+    parameters: Type.Object({
+      from: Type.String({ description: "Start node (file path, symbol, or concept)" }),
+      to: Type.String({ description: "End node (file path, symbol, or concept)" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("graphify", ["path", params.from, params.to], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running graphify: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`graphify path error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No path found.");
+    },
+  });
+
+  // ── gitnexus: query ───────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "gitnexus_query",
+    label: "GitNexus Query",
+    description:
+      "Search the GitNexus knowledge graph for execution flows related to a concept. Returns ranked process flows and symbol context.",
+    promptSnippet: "gitnexus_query(search_query)",
+    promptGuidelines: [
+      "Use gitnexus_query to find which execution flows involve a concept or module.",
+      "More process-oriented than graphify_query — returns call flows, not just file relationships.",
+    ],
+    parameters: Type.Object({
+      search_query: Type.String({ description: "Concept or keyword to search for in the knowledge graph" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("gitnexus", ["query", params.search_query], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running gitnexus: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`gitnexus query error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No results.");
+    },
+  });
+
+  // ── gitnexus: impact ──────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "gitnexus_impact",
+    label: "GitNexus Impact",
+    description:
+      "Blast radius analysis: what breaks if you change a symbol? Returns direct callers, affected processes, and risk level.",
+    promptSnippet: "gitnexus_impact(target, direction?)",
+    promptGuidelines: [
+      "ALWAYS call gitnexus_impact before editing any function, class, or method.",
+      "direction='upstream' (default) finds callers; 'downstream' finds what this symbol calls.",
+      "Warn the user if risk level is HIGH or CRITICAL before proceeding.",
+    ],
+    parameters: Type.Object({
+      target: Type.String({ description: "Symbol name to analyze (function, class, or method)" }),
+      direction: Type.Optional(Type.String({ description: "'upstream' (callers, default) or 'downstream' (callees)" })),
+    }),
+    execute: async (_id, params, signal) => {
+      const args = ["impact", params.target];
+      if (params.direction) args.push("--direction", params.direction);
+      const r = spawnSync("gitnexus", args, {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running gitnexus: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`gitnexus impact error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No impact data.");
+    },
+  });
+
+  // ── gitnexus: context ─────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "gitnexus_context",
+    label: "GitNexus Context",
+    description:
+      "360-degree view of a code symbol: callers, callees, execution flows it participates in, and source location.",
+    promptSnippet: "gitnexus_context(name)",
+    promptGuidelines: [
+      "Use gitnexus_context for full symbol understanding before editing.",
+      "More thorough than gitnexus_impact — includes callees and process membership.",
+    ],
+    parameters: Type.Object({
+      name: Type.String({ description: "Symbol name (function, class, or method)" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("gitnexus", ["context", params.name], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running gitnexus: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`gitnexus context error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No context found.");
+    },
+  });
+
+  // ── gitnexus: detect_changes ──────────────────────────────────────────────
+  pi.registerTool({
+    name: "gitnexus_detect_changes",
+    label: "GitNexus Detect Changes",
+    description:
+      "Map current git diff hunks to indexed symbols and affected execution flows. Use before committing to verify blast radius.",
+    promptSnippet: "gitnexus_detect_changes(scope?, base_ref?)",
+    promptGuidelines: [
+      "Call gitnexus_detect_changes before committing to check what symbols you changed.",
+      "scope='compare' with base_ref='main' compares against the main branch.",
+    ],
+    parameters: Type.Object({
+      scope: Type.Optional(Type.String({ description: "'diff' (default, working tree) or 'compare' (vs base_ref)" })),
+      base_ref: Type.Optional(Type.String({ description: "Base ref to compare against, e.g. 'main'" })),
+    }),
+    execute: async (_id, params, signal) => {
+      const args = ["detect-changes"];
+      if (params.scope) args.push("--scope", params.scope);
+      if (params.base_ref) args.push("--base-ref", params.base_ref);
+      const r = spawnSync("gitnexus", args, {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 20000,
+        signal,
+      });
+      if (r.error) return text(`Error running gitnexus: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`gitnexus detect-changes error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No changes detected.");
+    },
+  });
+
+  // ── codegraph: fn_impact ──────────────────────────────────────────────────
+  pi.registerTool({
+    name: "codegraph_fn_impact",
+    label: "Codegraph Function Impact",
+    description:
+      "Show what functions break if a given function changes. Fast function-level blast radius from the local codegraph.",
+    promptSnippet: "codegraph_fn_impact(name)",
+    promptGuidelines: [
+      "Use codegraph_fn_impact before editing a function to see direct callers.",
+      "Complements gitnexus_impact — codegraph is faster and works offline.",
+    ],
+    parameters: Type.Object({
+      name: Type.String({ description: "Function name to analyze" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("codegraph", ["fn-impact", params.name], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running codegraph: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`codegraph fn-impact error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No impact data.");
+    },
+  });
+
+  // ── codegraph: context ────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "codegraph_context",
+    label: "Codegraph Context",
+    description:
+      "Full context for a function: source, deps, callers, tests, and signature from the local codegraph.",
+    promptSnippet: "codegraph_context(name)",
+    promptGuidelines: [
+      "Use codegraph_context to read a function's source + callers in one call.",
+      "Prefer this over reading the raw file when you only need one function's context.",
+    ],
+    parameters: Type.Object({
+      name: Type.String({ description: "Function name" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("codegraph", ["context", params.name], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running codegraph: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`codegraph context error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No context found.");
+    },
+  });
+
+  // ── codegraph: where ──────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "codegraph_where",
+    label: "Codegraph Where",
+    description: "Fast symbol lookup: find where a function, class, or variable is defined.",
+    promptSnippet: "codegraph_where(name)",
+    promptGuidelines: [
+      "Use codegraph_where before grep_files for symbol lookup — it's faster and returns file:line.",
+    ],
+    parameters: Type.Object({
+      name: Type.String({ description: "Symbol name to locate" }),
+    }),
+    execute: async (_id, params, signal) => {
+      const r = spawnSync("codegraph", ["where", params.name], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 10000,
+        signal,
+      });
+      if (r.error) return text(`Error running codegraph: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`codegraph where error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "Symbol not found.");
+    },
+  });
+
+  // ── codegraph: diff_impact ────────────────────────────────────────────────
+  pi.registerTool({
+    name: "codegraph_diff_impact",
+    label: "Codegraph Diff Impact",
+    description: "Impact of current git changes. Shows which functions are affected by staged or unstaged edits.",
+    promptSnippet: "codegraph_diff_impact(staged?)",
+    promptGuidelines: [
+      "Call codegraph_diff_impact before committing to check the blast radius of your changes.",
+      "staged=true checks only staged changes.",
+    ],
+    parameters: Type.Object({
+      staged: Type.Optional(Type.Boolean({ description: "Check staged changes only (default: all changes)" })),
+    }),
+    execute: async (_id, params, signal) => {
+      const args = ["diff-impact"];
+      if (params.staged) args.push("--staged");
+      const r = spawnSync("codegraph", args, {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        timeout: 15000,
+        signal,
+      });
+      if (r.error) return text(`Error running codegraph: ${r.error.message}`);
+      const out = (r.stdout ?? "").trim();
+      if (r.status !== 0 && !out) return text(`codegraph diff-impact error:\n${(r.stderr ?? "").trim()}`);
+      return text(out || "No impact detected.");
     },
   });
 
