@@ -61,6 +61,70 @@ cargo install --git https://github.com/travisdinh/ai-workspace
 
 Skills degrade gracefully without `em` — they fall back to manual validation steps.
 
+## Provider Setup
+
+### Option 1 — Anthropic API key (simplest)
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+pi --provider anthropic --model claude-sonnet-4-6
+```
+
+### Option 2 — LiteLLM gateway (recommended for teams)
+
+If you have a LiteLLM proxy fronting Bedrock, Azure, or any other backend, add it as a custom provider in `~/.pi/agent/models.json`:
+
+```json
+{
+  "providers": {
+    "litellm": {
+      "baseUrl": "https://your-litellm-proxy.example.com/v1",
+      "api": "openai-completions",
+      "apiKey": "sk-your-litellm-master-key",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": false
+      },
+      "models": [
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6 (via LiteLLM)",
+          "input": ["text"],
+          "contextWindow": 200000,
+          "maxTokens": 8192
+        },
+        {
+          "id": "claude-haiku-4-5",
+          "name": "Claude Haiku 4.5 (via LiteLLM)",
+          "input": ["text"],
+          "contextWindow": 200000,
+          "maxTokens": 8192
+        }
+      ]
+    }
+  }
+}
+```
+
+Then run Pi with:
+
+```bash
+pi --provider litellm --model claude-sonnet-4-6
+```
+
+> `compat.supportsDeveloperRole: false` is required — Claude served via an OpenAI-compatible endpoint does not accept the `developer` role Pi uses for reasoning-capable models.
+
+### Option 3 — AWS Bedrock directly
+
+Pi supports Bedrock via the `openai-completions` API with the Bedrock endpoint. Add it to `models.json` the same way as LiteLLM, using your Bedrock endpoint URL and SigV4 credentials via environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`).
+
+### Checking available models from your LiteLLM proxy
+
+```bash
+curl -s https://your-litellm-proxy.example.com/models \
+  -H "Authorization: Bearer sk-your-key" | jq '.[].id'
+```
+
 ## Integration map
 
 ```
