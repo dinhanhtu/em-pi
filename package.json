@@ -1,6 +1,6 @@
 {
   "name": "@em-ai/pi-skills",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent — unified em-pi-core",
   "keywords": ["pi-package", "sdd", "ai-workspace", "em", "sdlc", "dag", "pipeline", "multi-agent"],
   "license": "MIT",
@@ -14,12 +14,20 @@
     "themes": ["./themes"]
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*"
+    "@earendil-works/pi-coding-agent": "*",
+    "@oh-my-pi/snapcompact": ">=0.1.0",
+    "@oh-my-pi/pi-mnemopi": ">=0.1.0"
   },
   "peerDependenciesMeta": {
     "pi-subagents": { "optional": true },
     "pi-crew": { "optional": true },
-    "@quintinshaw/pi-dynamic-workflows": { "optional": true }
+    "@quintinshaw/pi-dynamic-workflows": { "optional": true },
+    "@oh-my-pi/snapcompact": { "optional": true },
+    "@oh-my-pi/pi-mnemopi": { "optional": true },
+    "pi-hashline-edit-pro": { "optional": true },
+    "@narumitw/pi-lsp": { "optional": true },
+    "@demigodmode/pi-web-agent": { "optional": true },
+    "pi-behavior-control": { "optional": true }
   },
-  "keywords_extra_note": "Install optional peers for parallel/crew features: pi install npm:pi-subagents -g && pi install npm:pi-crew -g"
+  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@demigodmode/pi-web-agent -g && pi install npm:pi-behavior-control -g"
 }

@@ -43,6 +43,8 @@ For each task in dependency order:
 6. Run tests: `em test` or the project's test command
 7. If all pass → commit with message `feat(<slug>): <task-id> <task-title>`
 8. Mark the task done
+9. Retain key decisions in project memory (mnemopi, if available):
+   `retain("<task-id>: <what was decided and why, one sentence>", { importance: 0.7 })`
 
 ## Per-task commit format
 

@@ -6,8 +6,18 @@ import { join } from "path";
 
 const SETTINGS_PATH = join(homedir(), ".pi", "agent", "settings.json");
 
-/** Optional deps that unlock multi-agent features when installed globally. */
-const OPTIONAL_DEPS = ["npm:pi-subagents", "npm:pi-crew", "npm:@quintinshaw/pi-dynamic-workflows"];
+/** Optional deps that unlock multi-agent and quality features when installed globally. */
+const OPTIONAL_DEPS = [
+  "npm:pi-subagents",
+  "npm:pi-crew",
+  "npm:@quintinshaw/pi-dynamic-workflows",
+  "npm:@oh-my-pi/snapcompact",
+  "npm:@oh-my-pi/pi-mnemopi",
+  "npm:pi-hashline-edit-pro",
+  "npm:@narumitw/pi-lsp",
+  "npm:@demigodmode/pi-web-agent",
+  "npm:pi-behavior-control",
+];
 
 function readSettings(): Record<string, unknown> {
   try {
@@ -78,7 +88,10 @@ export default function (pi: ExtensionAPI) {
     // Auto-install optional multi-agent deps on first startup
     await installOptionalDepsOnce(ctx);
     const cwd = process.cwd();
-    const hasWorkspace = existsSync(join(cwd, ".ai-workspace"));
+    // Detect em workspace: either .ai-workspace/ dir OR specs/constitution.md (em's native layout)
+    const hasWorkspace =
+      existsSync(join(cwd, ".ai-workspace")) ||
+      existsSync(join(cwd, "specs", "constitution.md"));
 
     if (!hasWorkspace) return;
 
@@ -137,7 +150,10 @@ export default function (pi: ExtensionAPI) {
     handler: async (_args, ctx) => {
       const cwd = process.cwd();
 
-      if (!existsSync(join(cwd, ".ai-workspace"))) {
+      if (
+        !existsSync(join(cwd, ".ai-workspace")) &&
+        !existsSync(join(cwd, "specs", "constitution.md"))
+      ) {
         ctx.ui.notify("No em workspace found in current directory", "warning");
         return;
       }
@@ -174,6 +190,53 @@ export default function (pi: ExtensionAPI) {
       lines.push("  /skill:ws-review      — review staged changes");
       lines.push("  /skill:ws-lint        — run lint and format checks");
       lines.push("  /skill:ws-daily       — daily summary and next steps");
+
+      // Show omp quality features status
+      lines.push("\n**Quality features (omp-sourced):**");
+      try {
+        await import("@oh-my-pi/snapcompact");
+        lines.push("  ✓ snapcompact        — bitmap context compression active (/snapcompact)");
+      } catch {
+        lines.push("  ✗ snapcompact        — not installed (pi install npm:@oh-my-pi/snapcompact -g)");
+      }
+      try {
+        await import("@oh-my-pi/pi-mnemopi");
+        lines.push("  ✓ mnemopi            — persistent project memory active (/memory)");
+      } catch {
+        lines.push("  ✗ mnemopi            — not installed (pi install npm:@oh-my-pi/pi-mnemopi -g)");
+      }
+      const hasBehaviors = existsSync(join(cwd, ".omp", "RULES.md"));
+      lines.push(
+        hasBehaviors
+          ? "  ✓ ttsr               — behavior rules active (/ttsr-status)"
+          : "  ~ ttsr               — generates rules from behaviors.json at implement-session start"
+      );
+
+      lines.push("\n**Edit safety & tooling:**");
+      try {
+        await import("pi-hashline-edit-pro");
+        lines.push("  ✓ hashline-edit-pro  — hash-anchored edits active (stale context = loud error)");
+      } catch {
+        lines.push("  ✗ hashline-edit-pro  — not installed (pi install npm:pi-hashline-edit-pro -g)");
+      }
+      try {
+        await import("@narumitw/pi-lsp");
+        lines.push("  ✓ pi-lsp             — LSP diagnostics active (lsp_diagnostics / lsp_fix)");
+      } catch {
+        lines.push("  ✗ pi-lsp             — not installed (pi install npm:@narumitw/pi-lsp -g)");
+      }
+      try {
+        await import("@demigodmode/pi-web-agent");
+        lines.push("  ✓ pi-web-agent       — web fetch / PDF / arxiv active (web_explore)");
+      } catch {
+        lines.push("  ✗ pi-web-agent       — not installed (pi install npm:@demigodmode/pi-web-agent -g)");
+      }
+      try {
+        await import("pi-behavior-control");
+        lines.push("  ✓ behavior-control   — verifier model + turn rules active");
+      } catch {
+        lines.push("  ✗ behavior-control   — not installed (pi install npm:pi-behavior-control -g)");
+      }
 
       await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
     },

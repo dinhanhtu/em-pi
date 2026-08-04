@@ -34,12 +34,108 @@ Brings the full **Spec-Driven Development (SDD)** pipeline from [AI Workspace](h
 | ws-security | `/skill:ws-security` | OWASP Top 10 security scan |
 | ws-daily | `/skill:ws-daily` | Daily summary and next steps |
 
-### Extension
+### Extensions
 
-The included `em-workspace` extension:
-- Detects `.ai-workspace/` in the current directory on session start
-- Injects project constitution and code quality rules as session context
-- Adds `/em` command for workspace status and skill reference
+Four extensions ship with the package:
+
+| Extension | What it does |
+|---|---|
+| `em-workspace` | Detects `.ai-workspace/`, injects constitution + code-quality rules, `/em` status command |
+| `em-snapcompact` | Replaces LLM summarisation with local bitmap-frame context compression (zero API cost) |
+| `em-mnemopi` | Persistent SQLite project memory — recall prior decisions across sessions (`/memory`) |
+| `em-ttsr` | Generates Pi TTSR stream rules from `behaviors.json` at implement-session start (`/ttsr-status`) |
+
+#### em-snapcompact
+
+Hooks Pi's compaction pipeline and rasterises discarded history into dense PNG frames that vision models read back directly. No LLM call, no API key, no latency beyond rendering. Provider-aware shape selection (Anthropic `11on16-bw`, Google `8on22-bw @2048`, OpenAI `8on22-bw`) drawn from omp's SQuAD evals.
+
+```bash
+# Install the native renderer
+pi install npm:@oh-my-pi/snapcompact -g
+
+# Check status and frame shape
+/snapcompact
+
+# Disable per-session
+EM_SNAPCOMPACT=0 pi ...
+```
+
+#### em-mnemopi
+
+Gives Pi agents SQLite memory that persists between sessions, scoped per project. Automatically injects a compact recall summary at session start. The `sdd-implement` skill calls `retain()` after each task to build up a project knowledge base.
+
+```bash
+# Install
+pi install npm:@oh-my-pi/pi-mnemopi -g
+
+# Commands
+/memory recall <query>   # search project memory
+/memory stats            # db stats
+/memory clear            # wipe project memory
+
+# Disable per-session
+EM_MNEMOPI=0 pi ...
+```
+
+#### em-ttsr
+
+At `sdd-implement` session start, reads `specs/{slug}/behaviors.json` and writes `.omp/RULES.md` with Pi TTSR stream rules derived from `enforcement: "strict"` and `enforcement: "guard"` behaviors. When the model's output starts to violate a rule, Pi aborts the stream mid-token, injects the rule as a system reminder, and retries — no context tax on every turn.
+
+```bash
+# No install needed — uses Pi's built-in TTSR engine
+
+# Check active rules
+/ttsr-status
+
+# Disable per-session
+EM_TTSR=0 pi ...
+
+# Explicitly set feature slug (normally auto-detected)
+EM_SLUG=045-my-feature pi ...
+```
+
+### Edit safety & tooling (optional packages)
+
+#### pi-hashline-edit-pro
+
+Every line comes back from `read` with a 3-char content hash (`ve7│function hello()`). `replace` targets ranges by those hashes — a stale anchor (context that drifted after a prior edit) fails loudly with `[E_STALE_ANCHOR]` instead of silently editing the wrong line. Especially valuable for deeply nested config files (Nix, Terraform, YAML).
+
+```bash
+pi install npm:pi-hashline-edit-pro -g
+```
+
+#### pi-lsp
+
+Language-agnostic LSP diagnostics and source fixes. Configure servers by file extension in `.pi/lsp-config.json`. Useful for fast targeted feedback mid-edit without running the full project build.
+
+```bash
+pi install npm:@narumitw/pi-lsp -g
+
+# Example: rust-analyzer for .rs files, nil/nixd for .nix files
+# Configure via .pi/lsp-config.json in the project root
+```
+
+#### pi-web-agent
+
+Structured web access — search, direct URL fetch, headless browser rendering, and PDF reads (including arxiv papers). Exposes a single `web_explore` tool that handles source quality checks and surfaces caveats when a read wasn't reliable enough to trust.
+
+```bash
+pi install npm:@demigodmode/pi-web-agent -g
+
+# Usage in session:
+# "Read https://arxiv.org/abs/2506.12345 and summarise the method"
+# "Search for the latest NixOS 25.05 release notes"
+```
+
+#### pi-behavior-control
+
+Runs a verifier model after every assistant response, scanning for unverified claims (no file:line citations, hedge words, speculation). Flagged responses get a follow-up prompt asking the agent to fix them. Also enforces read-before-edit and post-edit review via per-turn system prompt injection.
+
+```bash
+pi install npm:pi-behavior-control -g
+
+# Requires response-rules-reminder.md at project or home dir — see package docs
+```
 
 ## Installation
 
@@ -176,7 +272,7 @@ See [docs/option-b-rpc-setup.md](docs/option-b-rpc-setup.md) for full setup inst
 
 ## Multi-agent features (optional)
 
-Install optional peer packages to unlock parallel and crew-based workflows:
+Install optional peer packages to unlock parallel, crew, and quality features:
 
 ```bash
 # Parallel subagents (ws-autopilot-parallel)
@@ -187,6 +283,24 @@ pi install npm:@quintinshaw/pi-dynamic-workflows -g
 
 # Crew-based pipeline (spec → implement → review in separate agents)
 pi install npm:pi-crew -g
+
+# Bitmap context compression — replaces LLM summarisation (em-snapcompact)
+pi install npm:@oh-my-pi/snapcompact -g
+
+# Persistent project memory across sessions (em-mnemopi)
+pi install npm:@oh-my-pi/pi-mnemopi -g
+
+# Hash-anchored edits — stale context = loud error, not silent wrong edit
+pi install npm:pi-hashline-edit-pro -g
+
+# LSP diagnostics and source fixes (language-agnostic, configure per project)
+pi install npm:@narumitw/pi-lsp -g
+
+# Web fetch, PDF reading, and arxiv/research links
+pi install npm:@demigodmode/pi-web-agent -g
+
+# Verifier model watching every turn — flags speculation, injects rules
+pi install npm:pi-behavior-control -g
 ```
 
 ### Parallel auto-pilot
@@ -282,6 +396,16 @@ See `pipeline.json` for the full stage graph and `AGENTS.md` for role constraint
   - `pipeline.schema.json` — JSON Schema for the DAG format ✅
   - `extensions/em-pipeline.ts` — `/pipeline run|list` command driving the DAG ✅
   - `AGENTS.md` — shared context bus, role constraints, cross-agent rules ✅
+- **omp quality features** ✅
+  - `em-snapcompact` — bitmap context compression (zero API cost, from omp) ✅
+  - `em-mnemopi` — persistent SQLite project memory across sessions ✅
+  - `em-ttsr` — TTSR stream rules generated from `behaviors.json` at implement time ✅
+  - `sdd-implement` retains per-task decisions in mnemopi memory ✅
+- **edit safety & tooling** ✅
+  - `pi-hashline-edit-pro` — hash-anchored edits, stale context = loud error ✅
+  - `@narumitw/pi-lsp` — language-agnostic LSP diagnostics + source fixes ✅
+  - `@demigodmode/pi-web-agent` — web fetch, PDF, arxiv, headless browser ✅
+  - `pi-behavior-control` — verifier model watching every turn, speculation guard ✅
 
 ## License
 
