@@ -15,7 +15,7 @@ const OPTIONAL_DEPS = [
   "npm:@oh-my-pi/pi-mnemopi",
   "npm:pi-hashline-edit-pro",
   "npm:@narumitw/pi-lsp",
-  "npm:@demigodmode/pi-web-agent",
+  "npm:@danypops/pi-web-spider",
   "npm:pi-behavior-control",
 ];
 
@@ -137,9 +137,13 @@ export default function (pi: ExtensionAPI) {
     }
 
     if (context.length > 0) {
-      await pi.sendUserMessage(
-        `[em workspace context loaded]\n\n${context.join("\n\n")}`,
-        { role: "system" }
+      pi.sendMessage(
+        {
+          customType: "em_workspace_context",
+          content: `[em workspace context loaded]\n\n${context.join("\n\n")}`,
+          display: true,
+        },
+        { triggerTurn: false }
       );
     }
   });
@@ -226,10 +230,10 @@ export default function (pi: ExtensionAPI) {
         lines.push("  ✗ pi-lsp             — not installed (pi install npm:@narumitw/pi-lsp -g)");
       }
       try {
-        await import("@demigodmode/pi-web-agent");
-        lines.push("  ✓ pi-web-agent       — web fetch / PDF / arxiv active (web_explore)");
+        await import("@danypops/pi-web-spider");
+        lines.push("  ✓ pi-web-spider      — web search / fetch / crawling active (web_fetch, web_search)");
       } catch {
-        lines.push("  ✗ pi-web-agent       — not installed (pi install npm:@demigodmode/pi-web-agent -g)");
+        lines.push("  ✗ pi-web-spider      — not installed (pi install npm:@danypops/pi-web-spider -g)");
       }
       try {
         await import("pi-behavior-control");
@@ -238,7 +242,14 @@ export default function (pi: ExtensionAPI) {
         lines.push("  ✗ behavior-control   — not installed (pi install npm:pi-behavior-control -g)");
       }
 
-      await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+      pi.sendMessage(
+        {
+          customType: "em_workspace_status",
+          content: lines.join("\n"),
+          display: true,
+        },
+        { triggerTurn: false }
+      );
     },
   });
 }

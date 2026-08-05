@@ -26,8 +26,8 @@
     "@oh-my-pi/pi-mnemopi": { "optional": true },
     "pi-hashline-edit-pro": { "optional": true },
     "@narumitw/pi-lsp": { "optional": true },
-    "@demigodmode/pi-web-agent": { "optional": true },
+    "@danypops/pi-web-spider": { "optional": true },
     "pi-behavior-control": { "optional": true }
   },
-  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@demigodmode/pi-web-agent -g && pi install npm:pi-behavior-control -g"
+  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g"
 }

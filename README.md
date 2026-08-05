@@ -44,6 +44,7 @@ Four extensions ship with the package:
 | `em-snapcompact` | Replaces LLM summarisation with local bitmap-frame context compression (zero API cost) |
 | `em-mnemopi` | Persistent SQLite project memory — recall prior decisions across sessions (`/memory`) |
 | `em-ttsr` | Generates Pi TTSR stream rules from `behaviors.json` at implement-session start (`/ttsr-status`) |
+| `em-bedrock` | Auto-registers AWS Bedrock as a Pi provider when credentials are detected (`/bedrock`) |
 
 #### em-snapcompact
 
@@ -115,15 +116,15 @@ pi install npm:@narumitw/pi-lsp -g
 # Configure via .pi/lsp-config.json in the project root
 ```
 
-#### pi-web-agent
+#### pi-web-spider
 
-Structured web access — search, direct URL fetch, headless browser rendering, and PDF reads (including arxiv papers). Exposes a single `web_explore` tool that handles source quality checks and surfaces caveats when a read wasn't reliable enough to trust.
+Structured web access — multi-provider search (7 search engines with automatic failover), direct URL fetch with `llms.txt` / GitHub / Wikipedia optimization, and robots.txt-respecting site crawling via `web_fetch` and `web_search`.
 
 ```bash
-pi install npm:@demigodmode/pi-web-agent -g
+pi install npm:@danypops/pi-web-spider -g
 
 # Usage in session:
-# "Read https://arxiv.org/abs/2506.12345 and summarise the method"
+# "Fetch https://example.com/docs/llms.txt and summarise the framework"
 # "Search for the latest NixOS 25.05 release notes"
 ```
 
@@ -214,7 +215,35 @@ pi --provider litellm --model claude-sonnet-4-6
 
 ### Option 3 — AWS Bedrock directly
 
-Pi supports Bedrock via the `openai-completions` API with the Bedrock endpoint. Add it to `models.json` the same way as LiteLLM, using your Bedrock endpoint URL and SigV4 credentials via environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`).
+The `em-bedrock` extension auto-detects AWS credentials at startup and registers Bedrock as a Pi provider — no manual `models.json` editing needed.
+
+```bash
+# Set credentials (or configure ~/.aws/credentials + ~/.aws/config)
+export AWS_ACCESS_KEY_ID=AKIA...
+export AWS_SECRET_ACCESS_KEY=...
+export AWS_REGION=us-east-1
+
+# Start Pi — provider is registered automatically on first launch
+pi --provider bedrock --model us.anthropic.claude-sonnet-4-6-20250731
+```
+
+Or use the slash command to manage it interactively:
+
+```bash
+/bedrock setup    # register provider (if not auto-detected)
+/bedrock status   # show credentials, region, and all registered models
+/bedrock reset    # remove the provider config to reconfigure
+```
+
+**Bundled models:** Claude Sonnet 4.6, Claude Haiku 4.5, Claude Opus 4.5, Amazon Nova Pro/Lite/Micro (all cross-region inference profiles).
+
+**Via em orchestrate:**
+
+```bash
+AI_CLI_CMD=pi PI_PROVIDER=bedrock PI_MODEL=us.anthropic.claude-sonnet-4-6-20250731 em orchestrate 045-my-feature
+```
+
+> The extension writes a `bedrock` entry to `~/.pi/agent/models.json` with `compat.sigv4: true` so Pi signs requests with SigV4. Credentials are read from the standard AWS environment variables or `~/.aws/credentials` — the same chain as the AWS CLI.
 
 ## Pi as em's execution engine
 
@@ -296,8 +325,8 @@ pi install npm:pi-hashline-edit-pro -g
 # LSP diagnostics and source fixes (language-agnostic, configure per project)
 pi install npm:@narumitw/pi-lsp -g
 
-# Web fetch, PDF reading, and arxiv/research links
-pi install npm:@demigodmode/pi-web-agent -g
+# Web search, llms.txt fetching, and site crawling
+pi install npm:@danypops/pi-web-spider -g
 
 # Verifier model watching every turn — flags speculation, injects rules
 pi install npm:pi-behavior-control -g
@@ -396,6 +425,10 @@ See `pipeline.json` for the full stage graph and `AGENTS.md` for role constraint
   - `pipeline.schema.json` — JSON Schema for the DAG format ✅
   - `extensions/em-pipeline.ts` — `/pipeline run|list` command driving the DAG ✅
   - `AGENTS.md` — shared context bus, role constraints, cross-agent rules ✅
+- **Bedrock provider** ✅
+  - `em-bedrock` extension — auto-registers provider on credential detection ✅
+  - `/bedrock status|setup|reset` command ✅
+  - Cross-region inference profile model list (Claude 4.x + Nova) ✅
 - **omp quality features** ✅
   - `em-snapcompact` — bitmap context compression (zero API cost, from omp) ✅
   - `em-mnemopi` — persistent SQLite project memory across sessions ✅
@@ -404,7 +437,7 @@ See `pipeline.json` for the full stage graph and `AGENTS.md` for role constraint
 - **edit safety & tooling** ✅
   - `pi-hashline-edit-pro` — hash-anchored edits, stale context = loud error ✅
   - `@narumitw/pi-lsp` — language-agnostic LSP diagnostics + source fixes ✅
-  - `@demigodmode/pi-web-agent` — web fetch, PDF, arxiv, headless browser ✅
+  - `@danypops/pi-web-spider` — web search, llms.txt fetch, site crawling ✅
   - `pi-behavior-control` — verifier model watching every turn, speculation guard ✅
 
 ## License
