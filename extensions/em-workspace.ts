@@ -17,6 +17,7 @@ const OPTIONAL_DEPS = [
   "npm:@narumitw/pi-lsp",
   "npm:@danypops/pi-web-spider",
   "npm:pi-behavior-control",
+  "npm:agent-comms",
 ];
 
 function readSettings(): Record<string, unknown> {
@@ -46,12 +47,12 @@ function applyDefaultTheme() {
 
 /**
  * On first startup after em-pi is installed, auto-install optional deps that
- * enable multi-agent features (pi-subagents, pi-crew). Runs once — tracked via
- * `emMultiAgentSetup` flag in pi settings.
+ * enable multi-agent and comms features. Runs once per version — tracked via
+ * `emOptionalSetupV2` flag in pi settings.
  */
 async function installOptionalDepsOnce(ctx: { ui: { notify: (msg: string, level: string) => void } }) {
   const settings = readSettings();
-  if (settings.emMultiAgentSetup) return;
+  if (settings.emOptionalSetupV2) return;
 
   const installed: string[] = [];
   const failed: string[] = [];
@@ -66,7 +67,7 @@ async function installOptionalDepsOnce(ctx: { ui: { notify: (msg: string, level:
   }
 
   // Mark setup done regardless — don't retry on every startup
-  settings.emMultiAgentSetup = true;
+  settings.emOptionalSetupV2 = true;
   writeSettings(settings);
 
   if (installed.length > 0) {
