@@ -22,7 +22,7 @@ export function findEmPort(cwd: string): number | null {
   if (existsSync(log)) {
     const tail = readFileSync(log, "utf-8").split("\n").slice(-50).join("\n");
     const m = tail.match(/listening on.*:(\d{4,5})/i) ?? tail.match(/:(\d{4,5})/);
-    if (m) return parseInt(m[1], 10);
+    if (m?.[1]) return parseInt(m[1], 10);
   }
   return null;
 }
@@ -36,8 +36,8 @@ export function emGet(cwd: string, path: string): { ok: boolean; body: string; s
   });
   const raw = r.stdout ?? "";
   const m = raw.match(/\n__STATUS__(\d+)$/);
-  const status = m ? parseInt(m[1], 10) : 0;
-  const body = m ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
+  const status = m?.[1] ? parseInt(m[1], 10) : 0;
+  const body = m?.[1] ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
   return { ok: status >= 200 && status < 300, body, status };
 }
 
@@ -54,8 +54,8 @@ export function emPost(cwd: string, path: string, payload: object): { ok: boolea
   );
   const raw = r.stdout ?? "";
   const m = raw.match(/\n__STATUS__(\d+)$/);
-  const status = m ? parseInt(m[1], 10) : 0;
-  const body = m ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
+  const status = m?.[1] ? parseInt(m[1], 10) : 0;
+  const body = m?.[1] ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
   return { ok: status >= 200 && status < 300, body, status };
 }
 
@@ -72,8 +72,8 @@ export function emPatch(cwd: string, path: string, payload: object): { ok: boole
   );
   const raw = r.stdout ?? "";
   const m = raw.match(/\n__STATUS__(\d+)$/);
-  const status = m ? parseInt(m[1], 10) : 0;
-  const body = m ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
+  const status = m?.[1] ? parseInt(m[1], 10) : 0;
+  const body = m?.[1] ? raw.slice(0, raw.lastIndexOf("\n__STATUS__")).trim() : raw.trim();
   return { ok: status >= 200 && status < 300, body, status };
 }
 

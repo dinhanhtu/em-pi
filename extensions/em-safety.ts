@@ -14,10 +14,10 @@ function isForceToMain(cmd: string): boolean {
   if (!FORCE_PUSH_RE.test(cmd)) return false;
   const m = cmd.match(/git\s+push\b([^;&|\n]*)/);
   if (!m) return false;
-  const args = m[1].trim().split(/\s+/).filter((a) => !a.startsWith("-"));
+  const args = (m[1] ?? "").trim().split(/\s+/).filter((a) => !a.startsWith("-"));
   // args[0] = remote, args[1] = branch (or refspec)
   const branch = args[1] ?? "";
-  const refBranch = branch.includes(":") ? branch.split(":").pop()! : branch;
+  const refBranch = branch.includes(":") ? (branch.split(":").pop() ?? "") : branch;
   return !refBranch || MAIN_BRANCHES.test(refBranch.replace(/^refs\/heads\//, ""));
 }
 

@@ -1,2 +1,6 @@
 .ai-workspace
 .serena
+.crew
+.em-sdd
+node_modules
+*.tsbuildinfo

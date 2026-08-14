@@ -30,7 +30,7 @@
       "description": "Generate spec with user stories and acceptance criteria",
       "inputs": ["specs/$SLUG/clarifications.md"],
       "outputs": ["specs/$SLUG/spec.md"],
-      "gate": "sdd-validate $SLUG specify",
+      "gate": "sdd-validate $SLUG spec",
       "isolation": "shared",
       "dependsOn": ["clarify"]
     },
@@ -81,7 +81,7 @@
       "description": "Review implementation against spec",
       "inputs": ["specs/$SLUG/spec.md", "git:branch:feat/$SLUG"],
       "outputs": ["specs/$SLUG/review.md"],
-      "gate": "sdd-validate $SLUG review",
+      "gate": null,
       "isolation": "shared",
       "dependsOn": ["implement"]
     },

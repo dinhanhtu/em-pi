@@ -106,7 +106,7 @@ function loadBehaviors(cwd: string, slug: string): Behavior[] {
 
     // .md: look for fenced JSON/JSONL block
     const jsonMatch = text.match(/```(?:json|jsonl)\s*([\s\S]+?)```/);
-    if (jsonMatch) {
+    if (jsonMatch?.[1]) {
       try {
         const raw = JSON.parse(jsonMatch[1].trim());
         return Array.isArray(raw) ? raw : Array.isArray(raw?.behaviors) ? raw.behaviors : [];
@@ -240,15 +240,15 @@ export default function (pi: ExtensionAPI) {
     try {
       writeFileSync(rulesPath, rulesContent);
       writtenRulesPath = rulesPath;
-      pi.logger?.info?.(
+      console.log(
         `em-ttsr: wrote ${behaviors.filter((b) => b.enforcement !== "advisory").length} TTSR rules from ${slug}/behaviors.json`
       );
     } catch (err) {
-      pi.logger?.warn?.(`em-ttsr: failed to write RULES.md — ${String(err)}`);
+      console.error(`em-ttsr: failed to write RULES.md — ${String(err)}`);
     }
   });
 
-  pi.on("session_end", async () => {
+  pi.on("session_shutdown", async () => {
     if (!writtenRulesPath) return;
     try {
       rmSync(writtenRulesPath, { force: true });
@@ -283,7 +283,7 @@ export default function (pi: ExtensionAPI) {
         "```",
       ];
 
-      await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+      await pi.sendUserMessage(lines.join("\n"));
     },
   });
 }

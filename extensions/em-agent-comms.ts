@@ -8,10 +8,10 @@
  *
  * Requires: pi install npm:agent-comms -g
  */
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { homedir } from "node:os";
 
@@ -185,7 +185,7 @@ export default function (pi: ExtensionAPI) {
 
   let agentId: string | undefined;
   let webHandle: WebHandle | undefined;
-  let uiCtx: { notify(msg: string, level: string): void; setStatus(key: string, value: string | undefined): void } | undefined;
+  let uiCtx: ExtensionUIContext | undefined;
   let projectRoom: string | undefined;
   const informationalBuffer: string[] = [];
 

@@ -75,7 +75,7 @@ export default function (pi: ExtensionAPI) {
           lines.push(`- **${s.id}** — /skill:${s.skill}${deps}`);
           if (s.description) lines.push(`  ${s.description}`);
         }
-        await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+        await pi.sendUserMessage(lines.join("\n"));
         return;
       }
 
@@ -117,7 +117,7 @@ export default function (pi: ExtensionAPI) {
               `Isolation: ${stage.isolation ?? "shared"}\n` +
               (stage.description ? `\n${stage.description}` : "") +
               `\n\nWhen done, reply with "STAGE_DONE: ${stage.id}" so the pipeline can advance.`,
-            { role: "user" }
+            { deliverAs: "steer" }
           );
 
           // After skill completes, run gate if present
@@ -146,7 +146,7 @@ export default function (pi: ExtensionAPI) {
         const pending = stages.slice(results.length);
         for (const s of pending) lines.push(`  ${s.id} [skipped]`);
 
-        await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+        await pi.sendUserMessage(lines.join("\n"));
         return;
       }
 
@@ -157,7 +157,7 @@ export default function (pi: ExtensionAPI) {
           "- `/pipeline run <slug>` — run full pipeline for a feature\n" +
           "- `/pipeline run <slug> --from <stage>` — resume from a stage\n" +
           "- `/pipeline run <slug> --only <stage>` — run one stage only\n",
-        { role: "assistant" }
+        { deliverAs: "followUp" }
       );
     },
   });

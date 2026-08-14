@@ -88,7 +88,7 @@ export default function (pi: ExtensionAPI) {
 
     try {
       const mem = await getMemory(mod, cwd);
-      const results = mem.recall("project summary decisions constraints", 10);
+      const results = await mem.recall("project summary decisions constraints", 10);
       if (results.length === 0) return;
 
       const lines = [
@@ -99,9 +99,9 @@ export default function (pi: ExtensionAPI) {
         "(Use /memory recall <query> for targeted recall. Treat as heuristic context, not authoritative source.)",
       ];
 
-      await pi.sendUserMessage(lines.join("\n"), { role: "system" });
+      await pi.sendUserMessage(lines.join("\n"));
     } catch (err) {
-      pi.logger?.warn?.(`em-mnemopi: recall on session_start failed — ${String(err)}`);
+      console.error(`em-mnemopi: recall on session_start failed — ${String(err)}`);
     }
   });
 
@@ -134,18 +134,16 @@ export default function (pi: ExtensionAPI) {
           "  /memory stats            — database stats",
           "  /memory clear            — wipe all project memory",
         ];
-        await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
-        return;
+        await pi.sendUserMessage(lines.join("\n"));
       }
 
       if (subcommand === "recall" || subcommand === "search") {
         const query = rest || "recent decisions constraints";
-        const results = mem.recall(query, 8);
+        const results = await mem.recall(query, 8);
 
         if (results.length === 0) {
           await pi.sendUserMessage(
-            `No memory found for: **${query}**\n\nUse \`/memory stats\` to check if memory has been populated.`,
-            { role: "assistant" }
+            `No memory found for: **${query}**\n\nUse \`/memory stats\` to check if memory has been populated.`
           );
           return;
         }
@@ -155,19 +153,19 @@ export default function (pi: ExtensionAPI) {
           const score = typeof r.score === "number" ? ` _(score: ${r.score.toFixed(2)})_` : "";
           lines.push(`- ${r.content.trim()}${score}`);
         }
-        await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+        await pi.sendUserMessage(lines.join("\n"));
         return;
       }
 
       if (subcommand === "stats") {
-        const stats = mem.stats();
+        const stats = mem.getStats();
         const lines = [
           "## Memory Stats\n",
           `**Bank:** ${projectSlug(cwd)}`,
-          `**Total entries:** ${stats.totalEntries ?? "?"}`,
+          `**Total entries:** ${stats.total_memories ?? "?"}`,
           `**DB path:** ${join(dbPath(), `${projectSlug(cwd)}.db`)}`,
         ];
-        await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+        await pi.sendUserMessage(lines.join("\n"));
         return;
       }
 

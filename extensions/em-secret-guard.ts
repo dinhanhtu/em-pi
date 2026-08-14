@@ -33,9 +33,10 @@ export default function emSecretGuard(pi: ExtensionAPI): void {
   pi.on("tool_call", async (event, ctx) => {
     if (event.toolName !== "write" && event.toolName !== "edit") return;
 
-    const path = String(event.input?.file_path ?? event.input?.path ?? "");
+    const input = event.input as Record<string, unknown>;
+    const path = String(input["file_path"] ?? input["path"] ?? "");
     const content = String(
-      event.input?.content ?? event.input?.new_string ?? event.input?.new_content ?? ""
+      input["content"] ?? input["new_string"] ?? input["new_content"] ?? ""
     );
 
     if (!content || SAFE_PATHS.test(path)) return;

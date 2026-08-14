@@ -3,6 +3,7 @@ import { execSync } from "child_process";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
+import { isInstalled } from "./optional-dep.ts";
 
 const SETTINGS_PATH = join(homedir(), ".pi", "agent", "settings.json");
 
@@ -50,7 +51,7 @@ function applyDefaultTheme() {
  * enable multi-agent and comms features. Runs once per version — tracked via
  * `emOptionalSetupV2` flag in pi settings.
  */
-async function installOptionalDepsOnce(ctx: { ui: { notify: (msg: string, level: string) => void } }) {
+async function installOptionalDepsOnce(ctx: { ui: { notify: (msg: string, type?: "info" | "warning" | "error") => void } }) {
   const settings = readSettings();
   if (settings.emOptionalSetupV2) return;
 
@@ -198,18 +199,16 @@ export default function (pi: ExtensionAPI) {
 
       // Show omp quality features status
       lines.push("\n**Quality features (omp-sourced):**");
-      try {
-        await import("@oh-my-pi/snapcompact");
-        lines.push("  ✓ snapcompact        — bitmap context compression active (/snapcompact)");
-      } catch {
-        lines.push("  ✗ snapcompact        — not installed (pi install npm:@oh-my-pi/snapcompact -g)");
-      }
-      try {
-        await import("@oh-my-pi/pi-mnemopi");
-        lines.push("  ✓ mnemopi            — persistent project memory active (/memory)");
-      } catch {
-        lines.push("  ✗ mnemopi            — not installed (pi install npm:@oh-my-pi/pi-mnemopi -g)");
-      }
+      lines.push(
+        (await isInstalled("@oh-my-pi/snapcompact"))
+          ? "  ✓ snapcompact        — bitmap context compression active (/snapcompact)"
+          : "  ✗ snapcompact        — not installed (pi install npm:@oh-my-pi/snapcompact -g)"
+      );
+      lines.push(
+        (await isInstalled("@oh-my-pi/pi-mnemopi"))
+          ? "  ✓ mnemopi            — persistent project memory active (/memory)"
+          : "  ✗ mnemopi            — not installed (pi install npm:@oh-my-pi/pi-mnemopi -g)"
+      );
       const hasBehaviors = existsSync(join(cwd, ".omp", "RULES.md"));
       lines.push(
         hasBehaviors
@@ -218,30 +217,26 @@ export default function (pi: ExtensionAPI) {
       );
 
       lines.push("\n**Edit safety & tooling:**");
-      try {
-        await import("pi-hashline-edit-pro");
-        lines.push("  ✓ hashline-edit-pro  — hash-anchored edits active (stale context = loud error)");
-      } catch {
-        lines.push("  ✗ hashline-edit-pro  — not installed (pi install npm:pi-hashline-edit-pro -g)");
-      }
-      try {
-        await import("@narumitw/pi-lsp");
-        lines.push("  ✓ pi-lsp             — LSP diagnostics active (lsp_diagnostics / lsp_fix)");
-      } catch {
-        lines.push("  ✗ pi-lsp             — not installed (pi install npm:@narumitw/pi-lsp -g)");
-      }
-      try {
-        await import("@danypops/pi-web-spider");
-        lines.push("  ✓ pi-web-spider      — web search / fetch / crawling active (web_fetch, web_search)");
-      } catch {
-        lines.push("  ✗ pi-web-spider      — not installed (pi install npm:@danypops/pi-web-spider -g)");
-      }
-      try {
-        await import("pi-behavior-control");
-        lines.push("  ✓ behavior-control   — verifier model + turn rules active");
-      } catch {
-        lines.push("  ✗ behavior-control   — not installed (pi install npm:pi-behavior-control -g)");
-      }
+      lines.push(
+        (await isInstalled("pi-hashline-edit-pro"))
+          ? "  ✓ hashline-edit-pro  — hash-anchored edits active (stale context = loud error)"
+          : "  ✗ hashline-edit-pro  — not installed (pi install npm:pi-hashline-edit-pro -g)"
+      );
+      lines.push(
+        (await isInstalled("@narumitw/pi-lsp"))
+          ? "  ✓ pi-lsp             — LSP diagnostics active (lsp_diagnostics / lsp_fix)"
+          : "  ✗ pi-lsp             — not installed (pi install npm:@narumitw/pi-lsp -g)"
+      );
+      lines.push(
+        (await isInstalled("@danypops/pi-web-spider"))
+          ? "  ✓ pi-web-spider      — web search / fetch / crawling active (web_fetch, web_search)"
+          : "  ✗ pi-web-spider      — not installed (pi install npm:@danypops/pi-web-spider -g)"
+      );
+      lines.push(
+        (await isInstalled("pi-behavior-control"))
+          ? "  ✓ behavior-control   — verifier model + turn rules active"
+          : "  ✗ behavior-control   — not installed (pi install npm:pi-behavior-control -g)"
+      );
 
       pi.sendMessage(
         {

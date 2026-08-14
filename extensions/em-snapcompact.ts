@@ -21,6 +21,9 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+// Private pi API used below: onBeforeCompact and currentModel are not in the
+// public 0.83 ExtensionAPI surface but exist at runtime. Cast via unknown.
+type PiPrivate = { onBeforeCompact?: (fn: (p: unknown) => unknown) => void; currentModel?: { api?: string; id?: string } };
 
 const DISABLED = process.env.EM_SNAPCOMPACT === "0";
 
@@ -43,33 +46,28 @@ export default function (pi: ExtensionAPI) {
   // Hook compaction if the Pi extension API exposes it.
   // Pi's compaction hook (onBeforeCompact) receives a preparation object and
   // must return { summary, preserveData } or undefined to fall back.
-  if (typeof (pi as Record<string, unknown>).onBeforeCompact === "function") {
-    (pi as Record<string, unknown>).onBeforeCompact(
-      async (preparation: {
-        model: { api?: string; id?: string };
-        messages: unknown[];
-      }) => {
-        const sc = await loadSnapcompact();
-        if (!sc) return undefined;
-
-        try {
-          const result = await sc.compact(preparation, { model: preparation.model });
-
-          // Log savings if debug output is available
-          const frameCount = sc.frames
-            ? sc.frames(JSON.stringify(preparation.messages), { model: preparation.model })
-            : "?";
-          pi.logger?.info?.(
-            `em-snapcompact: ${frameCount} frame(s) rendered, replacing LLM summarisation`
-          );
-
-          return result;
-        } catch (err) {
-          pi.logger?.warn?.(`em-snapcompact: compaction failed, falling back — ${String(err)}`);
-          return undefined;
-        }
+  // Hook compaction if the Pi extension API exposes it (private runtime hook).
+  const piPrivate = pi as unknown as PiPrivate;
+  if (typeof piPrivate.onBeforeCompact === "function") {
+    piPrivate.onBeforeCompact(async (preparation: unknown) => {
+      const sc = await loadSnapcompact();
+      if (!sc) return undefined;
+      // compact() and frames() are runtime APIs from snapcompact not yet in
+      // the published .d.ts; access via unknown to preserve behaviour.
+      const scAny = sc as unknown as Record<string, (...a: unknown[]) => unknown>;
+      try {
+        const prep = preparation as { model?: { api?: string; id?: string } };
+        const result = await scAny["compact"]?.(preparation, { model: prep.model });
+        const frameCount = scAny["frames"]
+          ? scAny["frames"](JSON.stringify((prep as Record<string, unknown>)["messages"]), { model: prep.model })
+          : "?";
+        console.log(`em-snapcompact: ${String(frameCount)} frame(s) rendered, replacing LLM summarisation`);
+        return result;
+      } catch (err) {
+        console.error(`em-snapcompact: compaction failed, falling back — ${String(err)}`);
+        return undefined;
       }
-    );
+    });
   }
 
   // Surface available status via /snapcompact command
@@ -89,9 +87,7 @@ export default function (pi: ExtensionAPI) {
       lines.push("**Status:** active — LLM summarisation replaced with bitmap frames");
 
       if (sc.resolveShape) {
-        const currentModel = (pi as Record<string, unknown>).currentModel as
-          | { api?: string; id?: string }
-          | undefined;
+        const currentModel = (pi as unknown as PiPrivate).currentModel;
         if (currentModel) {
           try {
             const shape = sc.resolveShape(currentModel);
@@ -111,7 +107,7 @@ export default function (pi: ExtensionAPI) {
         "\n**Disable:** set `EM_SNAPCOMPACT=0` before starting Pi to fall back to LLM summarisation."
       );
 
-      await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+      await pi.sendUserMessage(lines.join("\n"));
     },
   });
 }

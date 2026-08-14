@@ -32,26 +32,22 @@ export default function gitContext(pi: ExtensionAPI): void {
   pi.on("before_agent_start", async (_event, _ctx) => {
     if (injected) return;
     injected = true;
-
     const context = getGitContext(process.cwd());
     if (!context) return;
-
     return {
       message: {
         customType: "git-context",
         content: `gitStatus: ${context}`,
-        display: `git: ${context.split("\n")[0]}`,
+        display: true,
         details: context,
       },
     };
   });
 
-  // Re-inject git context when session is compacted so it survives
-  pi.on("session.compacting", async (_event, _ctx) => {
+  // Re-inject git context after compaction so it survives in the new context window.
+  pi.on("session_compact", async (_event, ctx) => {
     const context = getGitContext(process.cwd());
     if (!context) return;
-    return {
-      context: [`gitStatus: ${context}`],
-    };
+    await pi.sendUserMessage(`gitStatus: ${context}`, { deliverAs: "steer" });
   });
 }

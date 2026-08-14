@@ -163,7 +163,7 @@ export default function (pi: ExtensionAPI) {
           }
         }
 
-        await pi.sendUserMessage(lines.join("\n"), { role: "assistant" });
+        await pi.sendUserMessage(lines.join("\n"));
         return;
       }
 
@@ -196,8 +196,7 @@ export default function (pi: ExtensionAPI) {
               "```bash\n" +
               "AI_CLI_CMD=pi PI_PROVIDER=bedrock PI_MODEL=us.anthropic.claude-sonnet-4-6-20250731 em orchestrate <slug>\n" +
               "```\n\n" +
-              "Run `/bedrock status` to see all registered models.",
-            { role: "assistant" }
+              "Run `/bedrock status` to see all registered models."
           );
         } else if (result === "already-present") {
           ctx.ui.notify("em-bedrock: Bedrock provider already configured — run /bedrock reset first to reconfigure.", "info");
@@ -225,8 +224,7 @@ export default function (pi: ExtensionAPI) {
         "## /bedrock usage\n\n" +
           "- `/bedrock status` — show credentials, region, and registered models\n" +
           "- `/bedrock setup` — register Bedrock provider in `~/.pi/agent/models.json`\n" +
-          "- `/bedrock reset` — remove the Bedrock provider config\n",
-        { role: "assistant" }
+          "- `/bedrock reset` — remove the Bedrock provider config\n"
       );
     },
   });

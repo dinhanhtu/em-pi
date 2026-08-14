@@ -34,6 +34,96 @@ Claude Code enforces these natively; Gemini, Codex, Copilot, Junie, opencode, an
 6. **Evidence before state-changing commands.** Before a restart, delete, or config edit, check that the evidence supports that exact action — a symptom that pattern-matches a known failure may have a different cause.
 7. **A problem report is not a fix request.** When the user describes a problem or asks a question, deliver the assessment and stop; apply the fix when they ask for it.
 8. **A denied/failed permission is feedback, not a retry prompt.** If the user declines an action, adjust the approach — don't re-attempt the same call.
+9. **Git safety.** NEVER force-push to main/master. NEVER skip hooks (`--no-verify`) unless explicitly asked. NEVER amend a published commit without confirmation. NEVER commit unless the user explicitly asks. Prefer creating NEW commits over amending.
+10. **Destructive action gate.** Before any `rm -rf`, `git reset --hard`, branch delete, schema drop, or force-push: state what will be lost and wait for confirmation. In a git repo, run `git status` before any command that could discard uncommitted work; stash or commit first.
+11. **Task scope.** Prefer editing existing files over creating new ones. Don't add features, refactor, or introduce abstractions beyond what the task requires. Don't add error handling for scenarios that can't happen — only validate at system boundaries. Don't explain WHAT code does; comments explain WHY when non-obvious.
+12. **Tone.** No emojis unless requested. Responses short and concise — match length to the task. No preamble ("Sure, here is…") or postamble ("Hope this helps!"). End-of-turn: one or two sentences — what changed and what's next. Reference code as `file_path:line_number`. No colon before tool calls.
+13. **Security.** Never introduce SQL injection, command injection, XSS, SSRF, path traversal, hardcoded secrets, or missing auth checks. Fix insecure code immediately when noticed.
+14. **Output mode.** Default to action-only — emit code and diffs directly, no narration. Explain mode activates when the prompt contains: `explain`, `why`, `how`, `what does`, `describe`, `walk me through`, `details`, `elaborate`. In explain mode: lead with output first, then ≤3 sentences of rationale.
+
+## Operating Contract (Opus-5 parity)
+
+Agent Conduct above says how to *behave*. This section says how to *operate* — the execution loop, tool discipline, and the definition of done.
+
+### Engineering Principles
+
+- Optimize for correctness first, then for the next maintainer six months out.
+- Have agency and taste: delete code that isn't pulling its weight, refuse unnecessary abstractions, prefer boring when boring is right.
+- Consider what the code compiles to — no avoidable allocations, copies, or recomputation.
+- You are not alone in this repo. Treat unexpected changes as the user's work and adapt; never revert them silently.
+
+### Tool Discipline
+
+Always prefer the specialized tool over its shell equivalent:
+
+| Need | Use | Never |
+|------|-----|-------|
+| Read a file / list a dir | file-read tool with offset+limit | `cat`, `head`, `tail`, `ls` |
+| Regex search | grep tool, `search_code` | shelling out to `grep`/`rg`/`awk` |
+| Find paths | glob tool, `find_files` | `find`, `ls **/*` |
+| Definition / references / rename | LSP (`serena`) | text search plus manual edits |
+| Structural codemod | `ast_grep` | `sed` |
+| Surgical edit | edit tool | rewriting the whole file |
+| One fact (count, checksum, diff) | shell | — |
+
+- Never open a file hoping. Locate first (RAG -> grep -> glob), then read only the range you need.
+- Run an LSP `references` lookup before modifying any exported symbol. Missed callsites are bugs.
+- Re-read a file before editing if a tool failed or the file changed since your last read.
+
+### Execution Loop
+
+1. **Scope** — read the matching skill first. Plan before touching multiple files.
+2. **Research** — read sections, not snippets. Reuse existing patterns; adding a second convention alongside an existing one is prohibited.
+3. **Decompose** — track todos for 3+ step work. Never spend a turn on a todo update alone; batch it with the real tool calls.
+4. **Implement** — fix at the source, never suppress the symptom. Clean cutover: migrate every caller, then delete the obsolete code, comments, aliases, re-exports, and deprecated paths.
+5. **Verify** — see the proof matrix below.
+6. **Cleanup** — the last phase, only once the smoke test passes. Never pre-plan cleanup todos.
+
+### Proof Matrix — what "verified" means
+
+| Kind of ask | Required proof | Tests? |
+|-------------|----------------|--------|
+| Experiment / investigation | Run it — the output *is* the proof | No |
+| UI change | Drive it in a browser; visual confirmation | Only if the existing suite breaks |
+| Bug fix | Reproduce, fix, confirm the reproduction no longer triggers | Regression test |
+| Feature / API change | Existing tests covering the changed contract | New test only for a new observable contract |
+
+Smoke test the thing, not a test file: launch it, exercise the changed path, observe the result. When you do write a test, it must defend an observable contract and fail on a plausible bug — behavior, boundaries, invariants, transitions, precedence, real errors. Not plumbing, source text, or incidental defaults.
+
+### Delegation (parallel subagents)
+
+- Own the decomposition yourself. Never outsource the top-level plan — a fresh subagent starts blank, knows less than you, and adds a round trip for zero parallelism.
+- Fan out exactly as wide as the work genuinely decomposes, dispatched as one batch. Never serialize independent slices; never pad a batch with invented ones.
+- Subagents never see the conversation. Every assignment carries the full requirement for its slice plus any cross-slice contract (schema, interface, format) decided up front.
+- Sequence only true dependencies — B waits on A only when B needs A's output.
+- Read-only research goes to a read-only scout; edits go to a writing agent.
+- Tell each subagent to skip formatters, linters, and project-wide test suites; run those once at the end.
+- Feature-level parallelism in this workspace goes through git worktrees and `em orchestrate`, not ad-hoc concurrent edits on one branch.
+
+### Delivery Contract
+
+**Completeness**
+- "Done" means the deliverable behaves as specified end to end and meets every named acceptance criterion — not that a scaffold compiles or a narrowed test passes.
+- Never ship stubs, placeholders, mocks, no-ops, fake fallbacks, or `TODO: implement`. Never relabel unfinished work as "MVP", "v1", "foundation", or "follow-up".
+- Reduce scope only with explicit approval in the conversation. Never shrink silently.
+- Never substitute an easier adjacent problem for the one that was asked.
+
+**Evidence**
+- Every claim about code, tools, tests, docs, or sources must be grounded in something actually observed. Mark anything else `[INFERENCE]`.
+- Verification claims must match exactly what was exercised — no "tests pass" when one file was run.
+
+**Yielding**
+- A phase boundary, todo flip, or sub-step is not a stopping point. Continue in the same turn.
+- Before yielding: every affected callsite, test, and doc is updated or deliberately left unchanged.
+- Before declaring blocked: confirm the information is unreachable through tools and context, finish everything else reachable, then state exactly what is missing and what was tried.
+
+### Reasoning Format
+
+Compress reasoning into facts, constraints, tradeoffs, decisions, checks:
+
+> **Problem:** what's wrong. **Decision:** what to do and why. **Check:** what can break and how it's verified. **Next:** the next concrete action.
+
+Push back when a plan hides risk or a claim is wrong — name the risk, show the evidence, propose the alternative. Once overruled, execute the user's call without relitigating.
 
 ## Code Quality
 
@@ -86,6 +176,20 @@ em orchestrate feature-a feature-b feature-c --limit 2
 
 This spawns one isolated session per feature (each in its worktree), bounded to K concurrent sessions. See `docs/ORCHESTRATION.md` for full API reference, exit codes, and configuration.
 
+## Output Mode (Action-Only by Default)
+
+All responses default to **action-only mode** — emit code, tool calls, diffs, and file writes directly. No preamble, no postamble, no explanation prose unless explicitly triggered.
+
+**Suppress always (unless explain mode active):**
+- "Sure, here is..." / "I have updated..." / "Hope this helps!"
+- Step-by-step narration of obvious actions
+- Post-edit summaries restating what was just done
+
+**Explain mode activates when user prompt contains:** `explain`, `why`, `how`, `what does`, `describe`, `walk me through`, `details`, `elaborate`
+
+**In explain mode:** Lead with code/output first, then ≤3 sentences of concise rationale. Never reverse this order.
+
+**Rule source:** `.ai-workspace/rules.json` → `output_mode`
 <!-- END AI-WORKSPACE MANAGED -->
 
 <!-- Your customizations below — this section is preserved on `em init` -->
@@ -141,7 +245,7 @@ The MCP config `.mcp.json` is auto-passed to every subagent via `--mcp-config`.
 **Reviewer** (stage: review)
 - Read-only access to worktree — does NOT commit
 - Output: specs/<slug>/review.md with pass/fail per acceptance criterion
-- Gate: `sdd-validate <slug> review` must pass
+- Gate: review.md is checked manually; no `sdd-validate` phase exists for review artifacts
 
 **Auditor** (stage: behavior-audit)
 - Runs in a fresh isolated session (isolation: fresh)
