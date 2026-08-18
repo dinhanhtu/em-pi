@@ -1,7 +1,11 @@
-<!-- BEGIN AI-WORKSPACE MANAGED -->
+<!-- em-managed: sha256=334db82cd5a33518be97859ee7481eb8292e95e7c5b7f8df73c9c1b3812c7f62 -->  <!-- do not edit: rewritten by `em init`; project rules belong in AGENTS.project.md -->
 # AI Workspace (AIW)
 
 SDD-driven development workspace with dashboard, task tracking, worktree isolation, and multi-agent orchestration.
+
+> **This file is em-managed — `em init` overwrites it whenever em ships new
+> rules.** Project-specific rules live in `AGENTS.project.md` beside it.
+> **Read `AGENTS.project.md` first**; where the two disagree, it wins.
 
 ## Suggest Better Options
 
@@ -190,94 +194,3 @@ All responses default to **action-only mode** — emit code, tool calls, diffs, 
 **In explain mode:** Lead with code/output first, then ≤3 sentences of concise rationale. Never reverse this order.
 
 **Rule source:** `.ai-workspace/rules.json` → `output_mode`
-<!-- END AI-WORKSPACE MANAGED -->
-
-<!-- Your customizations below — this section is preserved on `em init` -->
-
-## Multi-agent features (optional)
-
-Multi-agent pipeline features (`/pipeline run`, crew orchestration, dynamic workflows) require three optional packages installed globally:
-
-```bash
-pi install npm:pi-subagents -g
-pi install npm:pi-crew -g
-pi install npm:@quintinshaw/pi-dynamic-workflows -g
-```
-
-These are auto-installed on first startup after `pi install em-pi`. If auto-install fails (e.g. network issues), run the commands above manually.
-
-| Package | Provides |
-|---------|---------|
-| `pi-subagents` | Parallel subagent spawning used by Implementer stage |
-| `pi-crew` | Crew orchestration (`pi crew run em-sdd <slug>`) |
-| `@quintinshaw/pi-dynamic-workflows` | DAG-based pipeline runner for `pipeline.json` |
-
-Without these, all single-agent SDD skills (sdd-feature, sdd-implement, etc.) work normally.
-
-## em-pi-core: Multi-Agent Pipeline (Option C)
-
-This repo uses `pipeline.json` to define a 9-stage SDD DAG executed by Pi.
-Each stage runs in an isolated Pi session; all sessions share the project-hub
-MCP as the single context bus (task state, specs, RAG, behaviors).
-
-### Shared context bus
-
-All pipeline agents connect to the same project-hub MCP server:
-- Task state via `list_tasks` / `update_task`
-- Spec artifacts via `search_project`
-- Behavior store via `query_behaviors`
-- Shared cross-agent memory via ai-hub `memory_add` / `memory_search`
-
-The MCP config `.mcp.json` is auto-passed to every subagent via `--mcp-config`.
-
-### Agent roles and constraints
-
-**Planner** (stages: intake → clarify → specify → plan → sa-review → tasks)
-- Tools: search_project, query_behaviors, list_tasks
-- Must NOT modify source files — only write to specs/<slug>/
-- Gate: `sdd-validate <slug> tasks` must pass before handoff
-
-**Implementer** (stage: implement)
-- Runs in git worktree `.worktrees/<slug>` (isolation: worktree)
-- After each task: run ws-lint, ws-security-check, then ws-commit
-- Gate: all tasks done before handoff to Reviewer
-
-**Reviewer** (stage: review)
-- Read-only access to worktree — does NOT commit
-- Output: specs/<slug>/review.md with pass/fail per acceptance criterion
-- Gate: review.md is checked manually; no `sdd-validate` phase exists for review artifacts
-
-**Auditor** (stage: behavior-audit)
-- Runs in a fresh isolated session (isolation: fresh)
-- Output: specs/<slug>/behaviors.md updated with coverage gaps
-
-### Running the pipeline
-
-```bash
-# Full pipeline for a feature
-/pipeline run <slug>
-
-# Resume from a specific stage after failure
-/pipeline run <slug> --from implement
-
-# Run one stage only
-/pipeline run <slug> --only review
-
-# List all stages and dependencies
-/pipeline list
-```
-
-### Shared memory conventions
-
-All agents write to ai-hub shared memory with these conventions:
-- `source`: "pi-planner" | "pi-implementer" | "pi-reviewer" | "pi-auditor"
-- `type`: decision | gotcha | bug-fix | architecture | preference
-- `project`: repo basename (e.g. basename of `git rev-parse --show-toplevel`)
-
-### Cross-agent rules
-
-1. Before modifying any symbol, run gitnexus impact analysis.
-2. Never rename symbols with find-and-replace — use mcp:rename.
-3. Never bypass spec gates — if sdd-validate fails, stop and report.
-4. All inter-agent state flows through project-hub MCP, never through
-   ad-hoc files outside specs/ or the active worktree.
