@@ -128,25 +128,32 @@ function loadAgentComms(): {
   tls: TlsTransportCtor;
   identity: IdentityModule;
   nanoid: NanoidModule;
-  webServer: WebServerModule;
-  chatController: ChatControllerModule;
+  webServer: WebServerModule | null;
+  chatController: ChatControllerModule | null;
 } | null {
+  let core: CommsModules;
+  let tls: TlsTransportCtor;
+  let identity: IdentityModule;
+  let nanoid: NanoidModule;
   try {
-    const core = piRequire("agent-comms") as CommsModules;
+    core = piRequire("agent-comms") as CommsModules;
     const tlsMod = piRequire("agent-comms/dist/core/tls-transport.js") as { TlsTransport: TlsTransportCtor };
-    const tls = tlsMod.TlsTransport;
-    const identity = piRequire("agent-comms/dist/core/identity.js") as IdentityModule;
-    const nanoid = piRequire("agent-comms/dist/core/nanoid.js") as NanoidModule;
-    const webServer = piRequire(
-      "agent-comms/dist/bridges/user/web/server.js"
-    ) as WebServerModule;
-    const chatController = piRequire(
-      "agent-comms/dist/bridges/user/controller.js"
-    ) as ChatControllerModule;
-    return { core, tls, identity, nanoid, webServer, chatController };
+    tls = tlsMod.TlsTransport;
+    identity = piRequire("agent-comms/dist/core/identity.js") as IdentityModule;
+    nanoid = piRequire("agent-comms/dist/core/nanoid.js") as NanoidModule;
   } catch {
     return null;
   }
+  // Web UI server and chat controller are optional — their frontend build may be missing.
+  let webServer: WebServerModule | null = null;
+  let chatController: ChatControllerModule | null = null;
+  try {
+    webServer = piRequire("agent-comms/dist/bridges/user/web/server.js") as WebServerModule;
+    chatController = piRequire("agent-comms/dist/bridges/user/controller.js") as ChatControllerModule;
+  } catch {
+    // Web UI unavailable (frontend not built in this agent-comms install) — mesh still works.
+  }
+  return { core, tls, identity, nanoid, webServer, chatController };
 }
 
 // ---------------------------------------------------------------------------
@@ -369,13 +376,15 @@ export default function (pi: ExtensionAPI) {
       await core.ensureProjectRoom(store, agentId, process.cwd());
       projectRoom = path.basename(process.cwd());
 
-      const webCtrl = chatController.ChatController.fromExisting(store, {
-        agentId,
-        harness: "pi",
-        cwd: process.cwd(),
-        pid: process.pid,
-      });
-      webHandle = await webServer.tryStartWebServer(webCtrl);
+      if (chatController && webServer) {
+        const webCtrl = chatController.ChatController.fromExisting(store, {
+          agentId,
+          harness: "pi",
+          cwd: process.cwd(),
+          pid: process.pid,
+        });
+        webHandle = await webServer.tryStartWebServer(webCtrl);
+      }
 
       ctx.ui.notify("Agent Comms: connected", "info");
 
