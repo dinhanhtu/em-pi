@@ -10,10 +10,25 @@
  */
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { createRequire } from "node:module";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import { Type } from "typebox";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { homedir } from "node:os";
+
+// ---------------------------------------------------------------------------
+// Inbox persistence types
+// ---------------------------------------------------------------------------
+
+interface InboxMessage {
+  id: string;
+  ts: string;
+  from: string;
+  room: string | undefined;
+  content: string;
+  acked: boolean;
+  raw: DeliveryEvent;
+}
 
 // ---------------------------------------------------------------------------
 // Runtime module loader
@@ -135,6 +150,67 @@ function loadAgentComms(): {
 }
 
 // ---------------------------------------------------------------------------
+// Inbox helpers
+// ---------------------------------------------------------------------------
+
+/** Returns the JSONL path for an agent's persistent inbox. */
+function inboxPath(agentId: string): string {
+  return path.join(homedir(), ".em", "agent-inbox", `${agentId}.jsonl`);
+}
+
+/** Ensure the inbox directory exists (sync, called once). */
+function ensureInboxDir(agentId: string): void {
+  fs.mkdirSync(path.dirname(inboxPath(agentId)), { recursive: true });
+}
+
+/** Read all inbox messages for an agent. Returns [] if the file doesn't exist. */
+function readInbox(agentId: string): InboxMessage[] {
+  const p = inboxPath(agentId);
+  if (!fs.existsSync(p)) return [];
+  return fs
+    .readFileSync(p, "utf8")
+    .split("\n")
+    .filter((l) => l.trim().length > 0)
+    .map((l) => JSON.parse(l) as InboxMessage);
+}
+
+/** Append a single message to the inbox JSONL (atomic line append). */
+function appendInbox(agentId: string, msg: InboxMessage): void {
+  ensureInboxDir(agentId);
+  fs.appendFileSync(inboxPath(agentId), JSON.stringify(msg) + "\n");
+}
+
+/**
+ * Mark messages as acked and rewrite the inbox file.
+ * Pass ids=[] to ack ALL unacked messages.
+ */
+function ackInbox(agentId: string, ids: string[]): { ackedCount: number } {
+  const msgs = readInbox(agentId);
+  const ackAll = ids.length === 0;
+  let ackedCount = 0;
+  const updated = msgs.map((m) => {
+    if (!m.acked && (ackAll || ids.includes(m.id))) {
+      ackedCount++;
+      return { ...m, acked: true };
+    }
+    return m;
+  });
+  fs.writeFileSync(inboxPath(agentId), updated.map((m) => JSON.stringify(m)).join("\n") + "\n");
+  return { ackedCount };
+}
+
+/**
+ * Remove acked messages from the inbox file (compaction).
+ * Returns number of messages removed.
+ */
+function clearInbox(agentId: string): { removedCount: number } {
+  const msgs = readInbox(agentId);
+  const kept = msgs.filter((m) => !m.acked);
+  fs.writeFileSync(inboxPath(agentId), kept.map((m) => JSON.stringify(m)).join("\n") + (kept.length > 0 ? "\n" : ""));
+  return { removedCount: msgs.length - kept.length };
+}
+
+// ---------------------------------------------------------------------------
 // Extension factory
 // ---------------------------------------------------------------------------
 
@@ -227,6 +303,31 @@ export default function (pi: ExtensionAPI) {
           ? ("steer" as const)
           : undefined;
 
+    // Persist every incoming message to the agent's inbox (cross-session delivery)
+    if (agentId) {
+      const msgId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const raw = event as Record<string, unknown>;
+      const inboxMsg: InboxMessage = {
+        id: msgId,
+        ts: new Date().toISOString(),
+        from: typeof raw["from"] === "string" ? raw["from"]
+            : typeof raw["sender"] === "string" ? raw["sender"]
+            : typeof raw["agentId"] === "string" ? raw["agentId"]
+            : "unknown",
+        room: typeof raw["room"] === "string" ? raw["room"]
+            : typeof raw["target"] === "string" ? raw["target"]
+            : undefined,
+        content: line,
+        acked: false,
+        raw: event,
+      };
+      try {
+        appendInbox(agentId, inboxMsg);
+      } catch {
+        // inbox write failure must not disrupt live delivery
+      }
+    }
+
     if (deliverAs !== undefined) {
       pi.sendMessage(
         { content: `📬 ${line}`, customType: "comms-delivery", display: false },
@@ -277,6 +378,34 @@ export default function (pi: ExtensionAPI) {
       webHandle = await webServer.tryStartWebServer(webCtrl);
 
       ctx.ui.notify("Agent Comms: connected", "info");
+
+      // Replay unacked inbox messages from previous sessions
+      try {
+        const unacked = readInbox(agentId).filter((m) => !m.acked);
+        if (unacked.length > 0) {
+          const summary = unacked
+            .map((m) => {
+              const src = m.room ? `[${m.room}] ${m.from}` : m.from;
+              return `  • ${m.ts} | ${src}: ${m.content}`;
+            })
+            .join("\n");
+          pi.sendMessage(
+            {
+              content: [
+                `📬 You have ${String(unacked.length)} unread message(s) from previous sessions:\n`,
+                summary,
+                "\n\nUse agent_comms action=read_inbox to review, then ack_message to acknowledge.",
+              ].join(""),
+              customType: "comms-inbox-replay",
+              display: false,
+            },
+            { triggerTurn: true, deliverAs: "followUp" }
+          );
+          ctx.ui.notify(`📬 Inbox: ${String(unacked.length)} unread message(s) from prior sessions`, "info");
+        }
+      } catch {
+        // inbox read failure must not block session start
+      }
     }
 
     refreshStatus();
@@ -329,6 +458,7 @@ export default function (pi: ExtensionAPI) {
       "Cross-harness agent communication mesh. Send messages to rooms and DM other agents.",
       "Actions: register, update, whoami, create_room, list_rooms, join_room, leave_room,",
       "send, dm, list_agents, read_room, invite, decline_invite, kick, destroy_room, web_url.",
+      "Inbox actions (cross-session): read_inbox (list unread), ack_message (mark read), clear_inbox (remove acked).",
       "Register first, then join or create rooms to communicate.",
     ].join(" "),
     promptSnippet: "Communicate with other LLM agents via rooms and DMs",
@@ -354,6 +484,9 @@ export default function (pi: ExtensionAPI) {
           "kick",
           "destroy_room",
           "web_url",
+          "read_inbox",
+          "ack_message",
+          "clear_inbox",
         ] as const,
         { description: "Action to perform" }
       ),
@@ -402,6 +535,11 @@ export default function (pi: ExtensionAPI) {
             "Delivery timing hint: steer (act now), followUp (act when idle), info (whenever convenient)",
         })
       ),
+      ids: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "Message IDs to acknowledge (for ack_message). Empty array = ack all unread.",
+        })
+      ),
     }),
 
     async execute(_toolCallId, params, _signal, _onUpdate, _ctx) {
@@ -435,6 +573,67 @@ export default function (pi: ExtensionAPI) {
           isError: true,
         };
       }
+
+      // -----------------------------------------------------------------------
+      // Inbox actions — file-based, work across sessions
+      // -----------------------------------------------------------------------
+
+      if (params.action === "read_inbox") {
+        const msgs = readInbox(agentId);
+        const unacked = msgs.filter((m) => !m.acked);
+        if (unacked.length === 0) {
+          return {
+            content: [{ type: "text" as const, text: "Inbox is empty (no unread messages)." }],
+            details: { action: "read_inbox", count: 0 },
+            isError: false,
+          };
+        }
+        const lines = unacked.map((m, i) => {
+          const src = m.room ? `[${m.room}] ${m.from}` : m.from;
+          return `${String(i + 1)}. [${m.id}] ${m.ts}  ${src}\n   ${m.content}`;
+        });
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `📬 ${String(unacked.length)} unread message(s):\n\n${lines.join("\n\n")}`,
+            },
+          ],
+          details: { action: "read_inbox", count: unacked.length },
+          isError: false,
+        };
+      }
+
+      if (params.action === "ack_message") {
+        const ids: string[] = Array.isArray(params.ids) ? (params.ids as string[]) : [];
+        const { ackedCount } = ackInbox(agentId, ids);
+        const scope = ids.length === 0 ? "all unread" : `${String(ids.length)} specified`;
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `✅ Acknowledged ${String(ackedCount)} message(s) (${scope}).`,
+            },
+          ],
+          details: { action: "ack_message", ackedCount },
+          isError: false,
+        };
+      }
+
+      if (params.action === "clear_inbox") {
+        const { removedCount } = clearInbox(agentId);
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `🗑️  Removed ${String(removedCount)} acked message(s) from inbox.`,
+            },
+          ],
+          details: { action: "clear_inbox", removedCount },
+          isError: false,
+        };
+      }
+
 
       const action = core.buildAction(params as Record<string, unknown>);
       const result = await tool.handle(
