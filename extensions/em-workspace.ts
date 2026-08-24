@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { execSync } from "child_process";
+import { execSync, spawn } from "child_process";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
@@ -90,12 +90,22 @@ export default function (pi: ExtensionAPI) {
     // Auto-install optional multi-agent deps on first startup
     await installOptionalDepsOnce(ctx);
     const cwd = process.cwd();
-    // Detect em workspace: either .ai-workspace/ dir OR specs/constitution.md (em's native layout)
+    // Detect em workspace: .ai-workspace/ (legacy), specs/constitution.md, or .em-sdd/ (em init v2)
     const hasWorkspace =
       existsSync(join(cwd, ".ai-workspace")) ||
-      existsSync(join(cwd, "specs", "constitution.md"));
+      existsSync(join(cwd, "specs", "constitution.md")) ||
+      existsSync(join(cwd, ".em-sdd"));
 
     if (!hasWorkspace) return;
+
+    // Fire `em start` in the background — keeps the RAG index, worktree state,
+    // and server in sync without blocking session startup.
+    const emChild = spawn("em", ["start"], {
+      cwd,
+      detached: true,
+      stdio: "ignore",
+    });
+    emChild.unref();
 
     // Notify user that em workspace was detected
     ctx.ui.notify("em workspace detected — SDD skills loaded", "info");
@@ -158,7 +168,8 @@ export default function (pi: ExtensionAPI) {
 
       if (
         !existsSync(join(cwd, ".ai-workspace")) &&
-        !existsSync(join(cwd, "specs", "constitution.md"))
+        !existsSync(join(cwd, "specs", "constitution.md")) &&
+        !existsSync(join(cwd, ".em-sdd"))
       ) {
         ctx.ui.notify("No em workspace found in current directory", "warning");
         return;
