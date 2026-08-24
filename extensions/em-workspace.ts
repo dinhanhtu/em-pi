@@ -5,7 +5,11 @@ import { homedir } from "os";
 import { join } from "path";
 import { isInstalled } from "./optional-dep.ts";
 
-const SETTINGS_PATH = join(homedir(), ".pi", "agent", "settings.json");
+// omp installs to ~/.omp/agent/; fall back to ~/.pi/agent/ for legacy pi installs
+const SETTINGS_PATH =
+  existsSync(join(homedir(), ".omp", "agent", "settings.json"))
+    ? join(homedir(), ".omp", "agent", "settings.json")
+    : join(homedir(), ".pi", "agent", "settings.json");
 
 /** Optional deps that unlock multi-agent and quality features when installed globally. */
 const OPTIONAL_DEPS = [
@@ -90,22 +94,39 @@ export default function (pi: ExtensionAPI) {
     // Auto-install optional multi-agent deps on first startup
     await installOptionalDepsOnce(ctx);
     const cwd = process.cwd();
-    // Detect em workspace: .ai-workspace/ (legacy), specs/constitution.md, or .em-sdd/ (em init v2)
+    // Detect em workspace: .ai-workspace/ (legacy), specs/constitution.md, .em-sdd/ (em init v2),
+    // or lifecycle.db (em source repo and any project using the Rust-port task board)
     const hasWorkspace =
       existsSync(join(cwd, ".ai-workspace")) ||
       existsSync(join(cwd, "specs", "constitution.md")) ||
-      existsSync(join(cwd, ".em-sdd"));
+      existsSync(join(cwd, ".em-sdd")) ||
+      existsSync(join(cwd, "lifecycle.db"));
 
     if (!hasWorkspace) return;
 
-    // Fire `em start` in the background — keeps the RAG index, worktree state,
-    // and server in sync without blocking session startup.
-    const emChild = spawn("em", ["start"], {
-      cwd,
-      detached: true,
-      stdio: "ignore",
-    });
-    emChild.unref();
+    // Guard against double-start: skip if em is already serving this project.
+    // em prints its PID to a lockfile when running; check that before spawning.
+    let alreadyRunning = false;
+    try {
+      const out = execSync(
+        `pgrep -a em 2>/dev/null | grep -F "em.*--root.*${cwd}\\|em start" || true`,
+        { cwd, encoding: "utf-8" }
+      ).trim();
+      alreadyRunning = out.length > 0;
+    } catch {
+      // pgrep unavailable — proceed
+    }
+
+    if (!alreadyRunning) {
+      // Fire `em start` in the background — keeps the RAG index, worktree state,
+      // and server in sync without blocking session startup.
+      const emChild = spawn("em", ["start"], {
+        cwd,
+        detached: true,
+        stdio: "ignore",
+      });
+      emChild.unref();
+    }
 
     // Notify user that em workspace was detected
     ctx.ui.notify("em workspace detected — SDD skills loaded", "info");
