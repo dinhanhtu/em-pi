@@ -134,9 +134,12 @@ export default function (pi: ExtensionAPI) {
     // Warn if .mcp.json exists but Pi wasn't started with --mcp-config.
     // Pi has no auto-discovery for .mcp.json, so MCP tools (project-hub, ai-hub, etc.)
     // will be unavailable unless the flag is passed explicitly.
+    // Skip when running as omp: omp has no --mcp-config flag and loads MCP via
+    // its own config mechanism, so the argv check is always false there.
+    const isOmp = !process.argv[1]?.endsWith("/pi");
     const hasMcpJson = existsSync(join(cwd, ".mcp.json"));
     const hasMcpFlag = process.argv.some((a) => a === "--mcp-config");
-    if (hasMcpJson && !hasMcpFlag) {
+    if (!isOmp && hasMcpJson && !hasMcpFlag) {
       ctx.ui.notify(
         "em: .mcp.json found but Pi started without --mcp-config — MCP tools unavailable.\n" +
         `Run: pi --mcp-config ${join(cwd, ".mcp.json")}`,

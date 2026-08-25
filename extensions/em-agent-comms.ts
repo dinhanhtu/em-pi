@@ -9,7 +9,7 @@
  * Requires: pi install npm:agent-comms -g
  */
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Type } from "typebox";
@@ -34,13 +34,55 @@ interface InboxMessage {
 // Runtime module loader
 // ---------------------------------------------------------------------------
 
-/** Resolve modules from Pi's global npm store, falling back to node resolution. */
-function piRequire(specifier: string): unknown {
-  const piBase = path.join(homedir(), ".pi", "agent", "npm", "node_modules");
-  const r = createRequire(piBase + "/");
-  return r(specifier);
-}
+/**
+ * Candidate store bases, checked in order:
+ * 1. em-pi/node_modules/ — populated by `pi install .` in the em-pi directory
+ *    (agent-comms is in optionalDependencies, so it lands here automatically)
+ * 2. ~/.omp/agent/npm/node_modules/ — omp global store
+ * 3. ~/.pi/agent/npm/node_modules/ — legacy pi global store
+ */
+const LOCAL_NODE_MODULES = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../node_modules"
+);
+const PI_STORE_BASES = [
+  LOCAL_NODE_MODULES,
+  path.join(homedir(), ".omp", "agent", "npm", "node_modules"),
+  path.join(homedir(), ".pi", "agent", "npm", "node_modules"),
+];
 
+/**
+ * Resolve a module from any store via file-URL import().
+ * Works for both package roots (ESM-only exports) and direct sub-paths.
+ * Probes stores in order: local node_modules → omp → pi.
+ */
+async function piImport(specifier: string): Promise<unknown> {
+  for (const base of PI_STORE_BASES) {
+    // Direct file path (sub-path specifier like pkg/dist/foo.js)
+    const directPath = path.join(base, specifier);
+    if (fs.existsSync(directPath)) {
+      try { return await import("file://" + directPath); } catch { /* try next */ }
+    }
+    // Package root — resolve via exports map
+    const pkgPath = path.join(base, specifier, "package.json");
+    if (!fs.existsSync(pkgPath)) continue;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as Record<string, unknown>;
+      const exp = (pkg["exports"] as Record<string, unknown> | undefined)?.["."];
+      let entry: string | undefined;
+      if (typeof exp === "object" && exp !== null) {
+        const imp = (exp as Record<string, unknown>)["import"] ?? (exp as Record<string, unknown>)["default"];
+        if (typeof imp === "string") entry = path.join(base, specifier, imp);
+      } else if (typeof exp === "string") {
+        entry = path.join(base, specifier, exp);
+      }
+      if (!entry && typeof pkg["main"] === "string") entry = path.join(base, specifier, pkg["main"]);
+      if (!entry) continue;
+      return await import("file://" + entry);
+    } catch { /* try next store */ }
+  }
+  throw new Error(`piImport: '${specifier}' not found in any store`);
+}
 /** Extract TCP port from a net.AddressInfo-shaped address, or undefined for pipe/null. */
 function serverPort(addr: unknown): number | undefined {
   if (addr === null || typeof addr !== "object" || !("port" in addr)) return undefined;
@@ -123,24 +165,24 @@ interface ChatControllerModule {
 // Module loading helpers
 // ---------------------------------------------------------------------------
 
-function loadAgentComms(): {
+async function loadAgentComms(): Promise<{
   core: CommsModules;
   tls: TlsTransportCtor;
   identity: IdentityModule;
   nanoid: NanoidModule;
   webServer: WebServerModule | null;
   chatController: ChatControllerModule | null;
-} | null {
+} | null> {
   let core: CommsModules;
   let tls: TlsTransportCtor;
   let identity: IdentityModule;
   let nanoid: NanoidModule;
   try {
-    core = piRequire("agent-comms") as CommsModules;
-    const tlsMod = piRequire("agent-comms/dist/core/tls-transport.js") as { TlsTransport: TlsTransportCtor };
+    core = (await piImport("agent-comms")) as CommsModules;
+    const tlsMod = (await piImport("agent-comms/dist/core/tls-transport.js")) as { TlsTransport: TlsTransportCtor };
     tls = tlsMod.TlsTransport;
-    identity = piRequire("agent-comms/dist/core/identity.js") as IdentityModule;
-    nanoid = piRequire("agent-comms/dist/core/nanoid.js") as NanoidModule;
+    identity = (await piImport("agent-comms/dist/core/identity.js")) as IdentityModule;
+    nanoid = (await piImport("agent-comms/dist/core/nanoid.js")) as NanoidModule;
   } catch {
     return null;
   }
@@ -148,8 +190,8 @@ function loadAgentComms(): {
   let webServer: WebServerModule | null = null;
   let chatController: ChatControllerModule | null = null;
   try {
-    webServer = piRequire("agent-comms/dist/bridges/user/web/server.js") as WebServerModule;
-    chatController = piRequire("agent-comms/dist/bridges/user/controller.js") as ChatControllerModule;
+    webServer = (await piImport("agent-comms/dist/bridges/user/web/server.js")) as WebServerModule;
+    chatController = (await piImport("agent-comms/dist/bridges/user/controller.js")) as ChatControllerModule;
   } catch {
     // Web UI unavailable (frontend not built in this agent-comms install) — mesh still works.
   }
@@ -221,8 +263,8 @@ function clearInbox(agentId: string): { removedCount: number } {
 // Extension factory
 // ---------------------------------------------------------------------------
 
-export default function (pi: ExtensionAPI) {
-  const mods = loadAgentComms();
+export default async function (pi: ExtensionAPI) {
+  const mods = await loadAgentComms();
 
   if (!mods) {
     // agent-comms not installed — register a stub tool that explains how to install

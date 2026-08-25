@@ -21,6 +21,9 @@
     "typebox": "^1.3.7",
     "typescript": "^5.9"
   },
+  "optionalDependencies": {
+    "agent-comms": "*"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/travisdinh/ai-workspace"
