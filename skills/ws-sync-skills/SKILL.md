@@ -26,7 +26,7 @@ This writes to all 9 targets in one call:
 |---|---|
 | `.claude/commands/` | direct copy of skills |
 | `.gemini/commands/` | direct copy (no `model:` — loads with any model) |
-| `.gemini/skills/<n>/SKILL.md` | `name:` only, no `model:`, no `required_tools` |
+| `.gemini/skills/<n>/SKILL.md` | `name:` + `tags:` only, no `model:`, no `required_tools:` |
 | `.opencode/commands/` | direct copy |
 | `.opencode/skills/<n>/SKILL.md` | `name:` prepended, rest preserved |
 | `.cursor/commands/` | direct copy |
@@ -46,9 +46,33 @@ cargo build
 `rust-core/src/assets/templates/` so `em init` and `em install-global`
 embed the latest skills on the next build. **No manual template editing needed.**
 
-### Step 3 — Commit
+### Step 3 — Sync to em-pi
 
-Stage and commit the changed files:
+`/home/travis/Develop/em-pi/skills/` is the source for the `@em-ai/pi-skills` npm package
+(installed at `~/.omp/plugins/node_modules/@em-ai/pi-skills/`). It uses the same format as
+`.gemini/skills/` — `name:` + `tags:` in frontmatter, no `required_tools:`.
+
+Copy all skills from the already-formatted `.gemini/skills/` into em-pi:
+
+```bash
+for skill_dir in .gemini/skills/*/; do
+  name=$(basename "$skill_dir")
+  mkdir -p /home/travis/Develop/em-pi/skills/$name
+  cp "$skill_dir/SKILL.md" /home/travis/Develop/em-pi/skills/$name/SKILL.md
+done
+```
+
+Then commit in em-pi:
+
+```bash
+cd /home/travis/Develop/em-pi
+git add skills/
+git commit -m "chore(skills): sync from em main"
+```
+
+### Step 4 — Commit (em repo)
+
+Stage and commit the changed files in this repo:
 - `.claude/commands/`
 - `.gemini/commands/`
 - `.gemini/skills/`
@@ -63,3 +87,4 @@ Note: `~/.gemini/skills/`, `~/.gemini/antigravity-cli/skills/`, and `~/.config/o
 - `.claude/skills/` is ALWAYS the source of truth — never sync in reverse
 - Run `em sync-skills` (or `sync_skills` MCP tool) after every skill edit
 - After syncing, run `cargo build` to embed updated templates into the binary
+- Always run Step 3 (em-pi sync) after Step 1 — em-pi must stay in lockstep with em
