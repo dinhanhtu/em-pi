@@ -666,10 +666,14 @@ function phaseMonths(p, mode) {
 }
 ```
 
-**Frappe Gantt setup** — anchor at virtual start date `2024-01-01` for relative-month display:
+**Frappe Gantt setup** — anchor at the start of the current month (or next month when today ≥ 20th, so the chart doesn't open mid-month):
 ```js
 function buildGantt(mode) {
-  const ANCHOR = new Date('2024-01-01');
+  // Anchor: start of current month; roll to next month if ≥ 20th so the chart opens cleanly.
+  const _t = new Date();
+  const ANCHOR = _t.getDate() >= 20
+    ? new Date(_t.getFullYear(), _t.getMonth() + 1, 1)
+    : new Date(_t.getFullYear(), _t.getMonth(), 1);
   const ends = {};
   // schedule: each phase starts after all deps end
   const tasks = D.phases.map(function(p) {
@@ -716,12 +720,43 @@ const critSet = new Set();
 
 Requirements:
 - **Two modes, one toggle** — Human / AI-assisted; re-call `buildGantt(mode)` on click.
-- **Relative labels** — Frappe Gantt shows real months from anchor date; a note under the chart explains the anchor is virtual unless a real start date was provided. Never invent a go-live date.
+- **Relative labels** — Frappe Gantt shows real months from the computed anchor; a note under the chart states the anchor month (e.g. "Schedule anchored to Aug 2026") so the viewer knows when M1 is. Never invent a go-live date.
 - **Critical path** — `custom_class: 'critical-bar'` gets a distinct CSS colour; total delivery floor stated in text below the chart.
 - **Fixed phases** — P0/P14/P15/P16 use `fixed_months`; `phaseMonths()` returns it directly.
 - **Print/PDF** — add `.gantt .bar { print-color-adjust: exact; }` so bars survive PDF export.
 - State `total` duration in both modes under the chart (the floor nobody can beat by adding people).
 
+### Timeline companion table spec
+
+The table below the Gantt is the numeric companion to the visual. Column alignment must match cell content:
+
+| Column | Header align | Cell align | Format |
+|---|---|---|---|
+| Phase | left | left | text, no-wrap |
+| Duration (Human mo) | right | right | 1 decimal place |
+| Duration (AI mo) | right | right | 1 decimal place |
+| Milestone | left | left | text |
+
+Apply alignment via `<colgroup>` or `class="text-right"` on both `<th>` and `<td>` — never align headers left while cells are right or vice-versa. Numeric columns are `whitespace-nowrap`.
+
+```html
+<table class="w-full text-sm border-collapse mt-3">
+  <colgroup>
+    <col style="width:35%"><col style="width:20%"><col style="width:20%"><col style="width:25%">
+  </colgroup>
+  <thead>
+    <tr class="bg-slate-100 text-slate-600">
+      <th class="text-left  px-3 py-2 font-semibold border border-slate-200">Phase</th>
+      <th class="text-right px-3 py-2 font-semibold border border-slate-200">Human mo</th>
+      <th class="text-right px-3 py-2 font-semibold border border-slate-200">AI mo</th>
+      <th class="text-left  px-3 py-2 font-semibold border border-slate-200">Milestone</th>
+    </tr>
+  </thead>
+  <tbody>
+    <!-- D.phases rendered here; numeric <td> must carry text-right to match headers -->
+  </tbody>
+</table>
+```
 
 ### Calendar formula
 ```
