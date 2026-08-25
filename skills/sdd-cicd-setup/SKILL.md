@@ -1,6 +1,7 @@
 ---
 name: sdd-cicd-setup
 description: Generate CI/CD pipeline with Build → Scan → Deploy workflow
+tags: [cicd, pipeline, devops, deployment]
 ---
 
 # /sdd-cicd-setup

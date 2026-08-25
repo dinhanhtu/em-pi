@@ -1,6 +1,7 @@
 ---
 name: sdd-project-plan
 description: Analyze project documents and generate a prioritized feature backlog with epics
+tags: [sdd, project, planning, backlog]
 ---
 
 # SDD Project Plan — Intake & Feature Backlog
@@ -31,7 +32,19 @@ Use `search_project` with these queries:
 
 ### Step 3 — Read key documents
 
-For each document found in `docs/input/`, read it (up to 500 lines each) using `mcp_run` with `cat`.
+Input SRS and requirement docs routinely exceed 1 000 lines. Build or refresh the section map first — deterministic, no model cost, safe to re-run:
+
+```bash
+em doc map docs/input
+```
+
+This converts every `.docx`, `.pdf`, `.pptx` and `.xlsx` to a sibling `.md` (hand-written siblings are adopted, never overwritten) and writes `docs/input/_map.md`.
+
+Read `_map.md`. It lists every section of every document with its exact line range. For backlog generation, the section titles are usually enough to identify candidate features — read ranges only when a title is ambiguous:
+
+```bash
+head -n <end> <file> | tail -n +<start>
+```
 
 ### Step 4 — Generate the project plan
 

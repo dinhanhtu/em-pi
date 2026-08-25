@@ -1,6 +1,7 @@
 ---
 name: sdd-testcases
 description: Generate manual test cases (testcases.json) from a feature spec's acceptance scenarios — ITSM/test-management compatible, exportable to CSV via sdd-export-tests
+tags: [sdd, qa, testcases]
 ---
 
 Generate the `testcases` phase artifact for a feature: a `testcases.json` file derived from the
@@ -20,6 +21,17 @@ spec's user stories and acceptance scenarios.
 4. **Write** the JSON array to `specs/{slug}/testcases.json` (valid JSON, no trailing commas).
 5. **Gate**: run `em validate {slug} testcases` — fix any errors (invalid JSON, missing required
    fields: ID, Testcase description, Test steps, Expected result) and re-run until exit 0.
+
+### Reading the input document
+
+Test case generation draws from the spec and may reference large source documents. Read strategically:
+
+1. Run `em doc map docs/input/<ticket>` to build or refresh `_map.md` (deterministic, no cost)
+2. Read `_map.md` — it lists every section with its exact line range
+3. Read only the sections this phase needs with `head -n <end> <file> | tail -n +<start>`
+4. Reference source lines in test case `Notes` as `file:start-end` for traceability
+
+For this phase, pull: **edge cases, business rules, validation and error states**.
 
 ## Feature
 

@@ -1,6 +1,7 @@
 ---
 name: sdd-assess
 description: Investigate codebase for PM questions — feasibility, integration, tech debt, effort estimates
+tags: [sdd, assessment, feasibility, pm]
 ---
 
 Assess a PM request by investigating the codebase and producing a structured report.

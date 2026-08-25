@@ -1,6 +1,7 @@
 ---
 name: sdd-validate
 description: Run the SDD phase-artifact quality gate on specs/<slug>/<artifact>. Returns OK or errors/warnings. Use between pipeline phases before advancing.
+tags: [sdd, validation, gate]
 ---
 
 # SDD Validate — Artifact Quality Gate
@@ -12,29 +13,26 @@ Run the shared SDD phase validator on a feature's artifact.
 `$ARGUMENTS` — space-separated: `<slug> <phase>`
 
 Examples:
-- `/skill:sdd-validate my-feature spec`
-- `/skill:sdd-validate my-feature tasks`
+- `/sdd-validate testcase-execution spec`
+- `/sdd-validate my-feature tasks`
 
 Phase must be one of: `spec`, `plan`, `testcases`, `tasks`
 
 ## Instructions
 
-Run:
+1. Parse `$ARGUMENTS` into `slug` and `phase`.
+2. Call `validate_artifact({ slug: "<slug>", phase: "<phase>" })` (project-hub MCP).
+3. Report the result:
+   - **OK** — gate passes, proceed to the next phase.
+   - **OK with warnings** — surface warnings, continue.
+   - **Errors (blocked)** — report every error; do NOT advance past this gate.
 
-```bash
-em validate <slug> <phase>
-```
+Fallback if MCP unavailable: `aiw validate <slug> <phase>`
 
-Report the result:
+## Gate semantics
 
-| Exit | Meaning | Action |
-|------|---------|--------|
-| 0 (no warnings) | Passed | Proceed to next phase |
-| 0 (with warnings) | Passed with notes | Surface warnings, continue |
-| 1 | Blocked | STOP — fix artifact first, then re-run |
-
-## Rules
-
-- Never advance past an exit-1 result
-- Fix the specific errors reported before re-running
-- Warnings are advisory — surface them but do not block
+| Result | Action |
+|--------|--------|
+| OK | Proceed |
+| Warnings | Surface and continue |
+| Errors / blocked | STOP — fix artifact first, then re-run |

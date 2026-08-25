@@ -1,6 +1,7 @@
 ---
 name: ws-update-help
 description: Update all skill/command reference sections in the dashboard (CLI Mirror ? panel, Help page CLI Skills, CLAUDE.md and GEMINI.md trigger tables) to match the current .claude/skills/ files. Only for the ai-workspace source project.
+tags: [workspace, help, skills, maintenance]
 ---
 
 Sync the hardcoded skill reference sections with the actual installed skills.

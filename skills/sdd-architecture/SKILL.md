@@ -1,6 +1,7 @@
 ---
 name: sdd-architecture
 description: Scan a project via the project-hub MCP and generate a C4 architecture model (architecture.json) + a rendered, self-contained architecture.html (4 levels — Context/Container/Component/Code, with typed relationships) in the PRESENTATION.html style — project-wide (docs/) or per-feature (specs/{slug}/)
+tags: [sdd, architecture, c4, diagram, documentation]
 ---
 
 # SDD Architecture — Model → Render the C4 Diagram
@@ -49,7 +50,7 @@ grep -risanE 'listen\(|PORT|:[0-9]{4,5}' server core 2>/dev/null | head  # C2 co
 grep -risE 'process.env|https?://|new .*Client\(|sdk' -l server core 2>/dev/null | head  # C1 externals
 ls server/internal/routes core lib src 2>/dev/null                       # C3 components
 grep -nE '^\s*(export )?(async )?function |^\s*class ' <one component file>  # C4 code
-sqlite3 .ai-workspace/data/lifecycle.db .schema 2>/dev/null | head       # data stores / entities
+sqlite3 .em-sdd/data/lifecycle.db .schema 2>/dev/null | head       # data stores / entities
 ```
 Cross-check `specs/constitution.md` (declared ports, data stores, local-first) and `CLAUDE.md`.
 For **per-feature** scope, read `specs/{slug}/{spec,plan}.md` and `contracts/` — containers/components from

@@ -1,6 +1,7 @@
 ---
 name: sdd-behaviors-update
 description: Manually add, deprecate, merge, or update behaviors in the project ledger — utility for standalone behavior maintenance
+tags: [sdd, behaviors, maintenance, utility]
 ---
 
 # Behavior Store Update Utility

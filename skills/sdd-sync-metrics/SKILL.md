@@ -1,6 +1,7 @@
 ---
 name: sdd-sync-metrics
 description: Sync real measured metrics (git timestamps, Claude session tokens) into project-hub — task time/tokens, timeline plugin, unit-test-coverage plugin, and project report. Reads git log and JSONL session files; never uses estimates when real data exists.
+tags: [sdd, tracking, metrics, timeline, coverage, tokens, git, session]
 ---
 
 # SDD Sync Metrics — Backfill Real Data from Git + Sessions
@@ -50,7 +51,7 @@ Locate session files:
 ```bash
 ls ~/.claude/projects/<project-slug-with-dashes-as-hyphens-in-dirname>/*.jsonl 2>/dev/null
 # The directory uses the absolute path with slashes → hyphens, e.g.:
-# ~/.claude/projects/-home-travis-Develop-resource-planning/
+# ~/.claude/projects/-home-<user>-Develop-<project>/
 ```
 
 Parse each session's total token usage (preferred — uses the `em` CLI):
@@ -66,6 +67,10 @@ em session-tokens ~/.claude/projects/<dir>/ --json
 ```
 
 The output includes `start_date`, `input_tokens`, `output_tokens`, and `total_tokens` per file.
+
+`input_tokens` / `output_tokens` from this tool are **not trustworthy** — observed output/input
+ratios of 30–458× indicate cache tokens are folded into `output`. Use `total_tokens` only, and
+price it with a blended rate (see PHASE 3); never bill input and output separately from these figures.
 
 Match sessions to features by date range: sessions whose timestamps fall within the feature's git window belong to that feature. When a session overlaps multiple features, attribute proportionally by task count.
 
@@ -102,6 +107,12 @@ update_task({
 **Time attribution**: divide the feature's total git-window minutes by the number of done tasks to get per-task time. If some tasks are clearly larger (XL vs S), weight by complexity tags.
 
 **Token attribution**: sum all sessions in the feature's window; divide by task count (or weight by complexity).
+
+**Write the quotient, never the session total.** Stamping a session's total onto each of its task
+rows is the most common failure in this phase — it inflates any later `SUM()` by the row count.
+Observed on a real project: one 218-min / 24,314-tok session written to 26 rows (5,668 phantom
+minutes) and one 25-min session written to 84 rows. 80% of all recorded minutes were duplicates,
+which made the ledger unusable for `/sdd-estimate`.
 
 **Idempotency**: if a task already has `tokens_estimated=0` (real data), skip it.
 
@@ -209,6 +220,10 @@ After all updates, verify each surface:
 # Task tracking — check a feature's tasks show real tokens (tokens_estimated=0)
 # (use list_tasks MCP tool)
 
+# Smearing check — MUST exit 0 before reporting success. `em metrics` detects session
+# totals stamped per-row instead of divided, and exits 1 when it finds any.
+em metrics && echo "ledger clean" || echo "SMEARED — sync is wrong, do not report success"
+
 # Timeline
 curl -s "http://127.0.0.1:<PORT>/api/timeline?project=<slug>" | jq .
 
@@ -241,6 +256,7 @@ Project report:  SDD Progress N/N, Coverage 0.0%
 
 - **Real data wins** — if `tokens_estimated=0` already on a task, skip it; never overwrite real with estimated
 - **Never fabricate** — if you can't measure a value (no JSONL file, no git history), say so; use `tokens_estimated=1` and note the source is unavailable
+- **Never stamp a session total on multiple task rows** — always divide by done-task count. Verify with `em metrics`: it exits 1 when it detects stamped totals. A nonzero exit means the sync is wrong and `/sdd-estimate` would silently calibrate on inflated data
 - **PROJECT_SLUG** — the coverage proxy scopes data by slug. Always include `?project=<slug>` in all plugin API calls, or verify `PROJECT_SLUG` env var is set in the backend process
 - **Plugin not running** — if the proxy returns `"Plugin unit-test-coverage not running"`, run `em restart` once; if still not running, post directly to the plugin's port (check `ss -tlnp | grep node` after restart)
 - **Test blockers** — record known blockers (e.g. Jest path alias mis-config, Vitest not installed) in the `notes` field; set `coverage_pct=0`, do NOT fake a passing run

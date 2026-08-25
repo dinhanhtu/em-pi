@@ -1,6 +1,7 @@
 ---
 name: sdd-epic
 description: Run sdd-feature pipeline for every todo/planned feature in an epic — scope → confirm → iterate → report
+tags: [sdd, epic, orchestration, pipeline]
 ---
 
 # SDD Epic — Pipeline Orchestrator

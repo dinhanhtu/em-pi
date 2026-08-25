@@ -1,6 +1,7 @@
 ---
 name: sdd-test
 description: Run or generate unit tests for changed files
+tags: [sdd, testing, unit-test]
 ---
 
 Run unit tests for recently changed files, or generate tests if none exist.

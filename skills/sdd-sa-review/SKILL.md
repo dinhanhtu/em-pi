@@ -1,6 +1,7 @@
 ---
 name: sdd-sa-review
 description: Solution Architect review gate — runs after sdd-plan, checks arch alignment, coupling risks, NFR coverage, and generates an ADR when a significant arch decision is detected. Blocks tasks phase if critical issues are unresolved.
+tags: [sdd, architecture, review, nfr, adr, gate]
 ---
 
 # SDD SA Review — Architecture Quality Gate

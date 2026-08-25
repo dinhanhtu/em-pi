@@ -1,6 +1,7 @@
 ---
 name: aiw-start
 description: Start the AI Workspace browser dashboard for the current project. NOTE — AI tools (search_project, list_tasks, etc.) work without this via the global MCP plugin. Only needed to open the visual dashboard (Task Board, Project Planner, War Room, Architecture).
+tags: [workspace, server, dashboard]
 ---
 
 Start the AI Workspace **browser dashboard** for this project.
@@ -21,7 +22,7 @@ Optional: `--port <number>` to use a specific port. Default: auto-assign.
 
 ```bash
 # Look up this project in the registry
-cat ~/.ai-workspace/data/registry.db 2>/dev/null | sqlite3 /dev/stdin "SELECT port,status FROM projects WHERE path='$(pwd)'" 2>/dev/null
+cat ~/.em-sdd/data/registry.db 2>/dev/null | sqlite3 /dev/stdin "SELECT port,status FROM projects WHERE path='$(pwd)'" 2>/dev/null
 ```
 
 If a row with `status=on` exists, health-check it:

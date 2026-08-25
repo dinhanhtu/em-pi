@@ -1,6 +1,7 @@
 ---
 name: sdd-new-plugin
 description: Scaffold and implement a new AI Workspace plugin using the SDD pipeline
+tags: [plugin, sdd, scaffold]
 ---
 
 Create a new AI Workspace plugin from scratch.

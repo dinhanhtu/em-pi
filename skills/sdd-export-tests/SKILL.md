@@ -1,6 +1,7 @@
 ---
 name: sdd-export-tests
 description: Export the testcases.json generated in the SDD pipeline into a CSV file compatible with ITSM/Test Management tools.
+tags: [sdd, qa, testcases, csv, export]
 ---
 
 # SDD Export Tests

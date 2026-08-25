@@ -1,51 +1,233 @@
 ---
 name: sdd-intake
 description: Phase 0 readiness gate — assess whether input documents have enough detail for the SDD pipeline, produce a Clarity Report if not
+tags: [sdd, intake, readiness, gate, requirements]
 ---
 
 # SDD Intake — Requirements Readiness Gate
 
-Assess whether raw input documents contain enough actionable detail to enter the SDD pipeline. Either greenlights or blocks with a Clarity Report.
+Assess whether raw input documents (in `docs/input/` or a given path) contain enough actionable
+detail to enter the SDD pipeline (`/sdd-feature`). This is **Phase 0** — it runs before anything
+else and either greenlights or blocks with a Clarity Report.
 
 ## Input
 
-`$ARGUMENTS` — path to a file/directory, or empty (scans `docs/input/`).
+`$ARGUMENTS` is one of:
+- A path to a specific file or directory (e.g. `docs/input/requirements.md`)
+- A project name / description (will scan `docs/input/` in CWD)
+- Empty (will scan `docs/input/` in CWD)
 
 ## WORKFLOW
 
 ### Step 1 — Discover & Read Documents
 
 ```bash
-find docs/input -type f \( -name "*.md" -o -name "*.pdf" -o -name "*.docx" -o -name "*.png" \) | sort
+find docs/input -type f \( -name "*.md" -o -name "*.pdf" -o -name "*.pptx" -o -name "*.docx" -o -name "*.png" -o -name "*.jpg" \) | sort
 ```
 
-For PDF/DOCX/PPTX: convert with `em convert <file>` first, then read the markdown output.
-For PNG/JPG: read the image multimodally.
+If a specific path was given, use that instead.
+
+For each document:
+- **Markdown** → read directly (up to 500 lines per file)
+- **PDF/PPTX/DOCX/XLSX** → convert first using the `convert_office` tool (project-hub MCP), then read the returned markdown:
+  ```
+  convert_office({ path: "<absolute-path-to-file>" })
+  ```
+- **PNG/JPG** → read the image directly (multimodal) to extract requirements info
+
+### Reading large input documents
+
+Input SRS and requirement docs routinely exceed 1 000 lines. They are too large to read whole, and `cat` is blocked above 500 lines. Never infer requirements from a partial read.
+
+1. Build or refresh the section map — deterministic, no model cost, safe to re-run:
+
+   ```bash
+   em doc map docs/input/<ticket>
+   ```
+
+   This converts every `.docx`, `.pdf`, `.pptx` and `.xlsx` to a sibling `.md` (hand-written siblings are adopted, never overwritten) and writes `docs/input/<ticket>/_map.md`.
+
+2. Read `_map.md`. It lists every section of every document with its exact line range.
+
+3. Read only the ranges this phase needs:
+
+   ```bash
+   head -n <end> <file> | tail -n +<start>
+   ```
+
+4. `search_project` cites the same `path:start-end` ranges — fetch a cited range the same way.
+
+Never load a whole input document when the map can point at the sections you need.
+
+**After `em doc map` runs,** `.pdf`, `.docx`, `.pptx` files have sibling `.md` files in the same directory. Assessment of readiness dimensions must be based on the markdown files, not the binary originals.
 
 ### Step 2 — Score Readiness Dimensions
 
+Evaluate each dimension on a 3-point scale:
+
 | # | Dimension | ✅ Present | ⚠️ Partial | ❌ Missing |
 |---|---|---|---|---|
-| 1 | **Actors & Roles** | Named users with distinct responsibilities | Roles vague | None identified |
-| 2 | **Discrete Features** | Bounded, countable capabilities | Implied but not enumerated | Just high-level vision |
-| 3 | **Acceptance Criteria** | Testable conditions (Given/When/Then) | Some features have criteria | No testable conditions |
-| 4 | **Data Model** | Key entities, relationships, cardinality | Entities named, relations unclear | No data structure info |
-| 5 | **Integrations** | External systems named with direction | Named but no detail | None (or N/A for standalone) |
-| 6 | **Scope Boundary** | Explicit in-scope AND out-of-scope | In-scope implied | Unbounded / "everything" |
-| 7 | **Tech Constraints** | Stack, deployment, NFRs stated | Some tech mentioned | No technical context |
+| 1 | **Actors & Roles** | Named users with distinct responsibilities | Users mentioned but roles vague | No user types identified |
+| 2 | **Discrete Features** | Bounded, countable capabilities (US-NNN or clear feature list) | Features implied in prose but not enumerated | Just a high-level vision |
+| 3 | **Acceptance Criteria** | Testable conditions per feature (Given/When/Then or numbered criteria) | Some features have criteria, others don't | No testable conditions |
+| 4 | **Data Model** | Key entities, relationships, cardinality | Entities named but relationships unclear | No data structure info |
+| 5 | **Integrations** | External systems named with direction (calls/receives) | "Integrates with X" but no detail on how | No integration info (or N/A for standalone) |
+| 6 | **Scope Boundary** | Explicit in-scope AND out-of-scope | In-scope implied, out-of-scope not stated | Unbounded / "everything" |
+| 7 | **Tech Constraints** | Stack, deployment, NFRs (perf, security, scale) stated | Some tech mentioned but NFRs missing | No technical context |
 
-**Scoring:** ✅ = 2pts, ⚠️ = 1pt, ❌ = 0pt. Dimensions 1–3 are critical — any ❌ = NOT READY regardless of total. Total ≥ 10/14 AND no critical ❌ = READY.
+**Scoring rules:**
+- Each ✅ = 2 points, ⚠️ = 1, ❌ = 0
+- **Dimensions 1–3 are critical** — any ❌ in these = NOT READY regardless of total score
+- Total ≥ 10/14 AND no critical ❌ = READY
+- Otherwise = NOT READY
 
-### Step 3 — Output
+### Step 3 — Determine Output Mode
 
-**READY:** Report scores and proceed. Write `docs/input/.intake-passed.json` with file hashes.
+Count the number of questions you need to ask to reach READY:
 
-**NOT READY:** Write `docs/input/clarity-report.md` listing every gap as a question the user must answer before re-running intake. Block the pipeline.
+- **0 questions** → READY, produce greenlight
+- **1–2 questions** → ask them directly in your response (lightweight mode), no Clarity Report file needed. Keep questions short and specific.
+- **3+ questions** → produce a full **Clarity Report** with example answers to coach the stakeholder
 
-## Rules
+### Step 4a — Greenlight (READY)
 
-- Do not infer or fill gaps — surface them as questions
-- Every ❌ in dimensions 1–3 must be a named, written question in the clarity report
-- After passing, save SHA-256 hashes of all input files to `.intake-passed.json`
+Compute a SHA-256 hash for each assessed document:
+```bash
+sha256sum <file1> <file2> ...
+```
+Store the results in `source_hashes` (path → hash) so downstream skills can detect requirement drift.
 
-▶ On READY: `/skill:sdd-clarify <slug>`
+Write `docs/input/.intake-passed.json`:
+
+```json
+{
+  "status": "ready",
+  "assessed_at": "<ISO date>",
+  "score": "<N>/14",
+  "documents_assessed": ["<list of files>"],
+  "source_hashes": {
+    "<file-path>": "<sha256>"
+  },
+  "dimensions": {
+    "actors": "present",
+    "features": "present",
+    "acceptance_criteria": "present",
+    "data_model": "present|partial",
+    "integrations": "present|partial|n/a",
+    "scope_boundary": "present|partial",
+    "tech_constraints": "present|partial"
+  },
+  "notes": "<any advisory observations>"
+}
+```
+
+Report:
+```
+✅ INTAKE PASSED — ready for /sdd-feature or /sdd-project-plan
+   Score: <N>/14
+   Documents: <count> files assessed
+   Advisory: <any non-blocking observations>
+▶ Next: /sdd-project-plan (multi-feature) or /sdd-feature <slug> (single feature)
+```
+
+### Step 4b — Lightweight Ask (1–2 questions)
+
+Do NOT write a file. Just ask the questions directly:
+
+```
+⚠️ INTAKE: Almost ready — <N> clarification(s) needed before pipeline
+
+1. <specific question about the gap>
+2. <specific question about the gap>
+
+Once answered, re-run /sdd-intake to confirm readiness.
+```
+
+Questions must be **specific and bounded** — not "tell me more about X" but
+"What happens when a user tries to [action] without [precondition]?"
+
+### Step 4c — Clarity Report (3+ questions)
+
+Write `docs/input/clarity-report.md`:
+
+```markdown
+# Clarity Report: <Project Name>
+
+**Status:** NOT READY — <N>/14 dimensions insufficient
+**Assessed:** <date>
+**Documents reviewed:** <list>
+
+## Readiness Scorecard
+
+| Dimension | Score | Notes |
+|---|---|---|
+| Actors & Roles | ✅/⚠️/❌ | <brief note> |
+| Discrete Features | ✅/⚠️/❌ | <brief note> |
+| Acceptance Criteria | ✅/⚠️/❌ | <brief note> |
+| Data Model | ✅/⚠️/❌ | <brief note> |
+| Integrations | ✅/⚠️/❌ | <brief note> |
+| Scope Boundary | ✅/⚠️/❌ | <brief note> |
+| Tech Constraints | ✅/⚠️/❌ | <brief note> |
+
+## What We Need
+
+### <Dimension Name> (❌ Missing)
+
+**Gap:** <what's missing, referencing specific sections of the doc>
+
+**Questions:**
+1. <specific question>
+2. <specific question>
+
+**Example of a good answer:**
+> <show what a sufficient answer looks like — a concrete example using their domain>
+> e.g. "When an Instructor submits a page for review: Given the page has all required blocks filled,
+> When Instructor clicks 'Submit for Review', Then status changes to 'Pending Review' and the
+> Instructional Designer receives a notification within 30 seconds."
+
+### <Next Dimension> (⚠️ Partial)
+
+**Gap:** <what's incomplete>
+
+**Questions:**
+1. <specific question>
+
+**Example of a good answer:**
+> <concrete example in their domain>
+
+---
+
+## What's Already Good
+
+<Brief acknowledgment of dimensions that passed — shows you read the doc>
+
+## Next Steps
+
+1. Answer the questions above (edit this file or provide answers separately)
+2. Update the source document(s) in `docs/input/`
+3. Re-run `/sdd-intake` to confirm readiness
+```
+
+Report to user:
+```
+❌ INTAKE: NOT READY — <N>/7 dimensions need clarification (<M> questions total)
+   Clarity Report written to: docs/input/clarity-report.md
+   Critical gaps: <list the ❌ dimensions>
+
+   Share the report with your stakeholder — it includes example answers
+   to show them what "enough detail" looks like.
+
+▶ After answers received: update docs/input/, then re-run /sdd-intake
+```
+
+## RULES
+
+- **Extract from images/prototypes/HTML/Figma — but never assume, always confirm.** These inputs may contain enough information to score dimensions. Read them carefully and extract what is observable (actors, flows, labels, states). But never assume that what you see is the correct or complete intended behavior. For every behavioral detail extracted from a visual source, mark it as needing confirmation: add it to the Clarity Report questions as "From the image I see [X] — please confirm this is correct." Dimensions that rely entirely on visual inference with no written backup score as ⚠️ (partial) at best, not ✅.
+- **Read before judging** — always read the full document(s) before scoring. Don't judge by length alone — a short doc with structured user stories (like VMS) beats a long prose SRS.
+- **N/A is valid** — if the project is standalone with no integrations, score Integrations as ✅ (N/A). Same for Tech Constraints on a greenfield with no specific NFRs yet.
+- **Don't fabricate requirements** — if something is unclear, ask. Never invent acceptance criteria or scope boundaries to make it pass.
+- **Idempotent** — re-running after answers should score the updated state. Delete old `clarity-report.md` when the gate passes.
+- **Example answers only when 3+ questions** — for 1–2 questions, keep it lightweight. The threshold is about not overwhelming for small gaps vs. coaching for large gaps.
+- **Domain-specific examples** — when providing example answers, use the project's own domain terms (their entities, their actors, their workflows). Generic examples are useless.
+- **This gate does NOT implement anything** — it only assesses and reports. No specs, no plans, no code.
+- **Multi-format awareness** — PDF/PPTX often have less text than they appear. A 30-slide deck might only have bullet points. Score based on information density, not page count.

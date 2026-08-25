@@ -1,12 +1,13 @@
 ---
 name: sdd-track
 description: Reconcile task tracking for a feature — set real time/tokens/implementer on done tasks, flagged estimates (tokens + AI time + human time) on not-done tasks. Idempotent (real data never overwritten).
+tags: [sdd, tracking, tokens, implementer, estimates]
 ---
 
 # SDD Track — Reconcile Task Tracking
 
 Backfill or fix up tracking data for a feature's tasks after implementation:
-- **Done tasks**: set real `time_spent_mins`, `total_tokens`, `implementer_type`, `implementer_model`, `tokens_estimated=0`
+- **Done tasks**: set measured `time_spent_mins`, `total_tokens`, `implementer_type`, `implementer_model`; `tokens_estimated=0` only when the figure is measured, not derived
 - **Not-done tasks**: set estimated `total_tokens` (`tokens_estimated=1`), `ai_time_estimate_mins`, and `human_time_mins`; NO time change, NO status change
 - **Idempotent**: real data is NEVER overwritten with an estimate, and `ai_time_estimate_mins` is fill-if-empty at the DB layer (an existing import estimate survives any update)
 
@@ -35,7 +36,9 @@ For each task, derive the three estimates — **tokens**, **AI time**, **human t
    - Tokens: `~(\d+(?:\.\d+)?)k\s*tok` → `N * 1000`
    - Human time: `human\s*~?(\d+(?:\.\d+)?)([mh])` → minutes (`h` → `* 60`)
 3. **`specs/<slug>/tasks.md`** — look up the task ID line and parse its estimate suffix with the same regexes.
-4. **Phase-type defaults** — when no explicit estimate exists anywhere:
+4. **Phase-type defaults** — when no explicit estimate exists anywhere. These are priors, not
+   measurements: any task filled from this table MUST carry `tokens_estimated=1`, including done
+   tasks. Writing them as real is what makes the ledger uncalibratable for `/sdd-estimate`.
 
    | Phase keyword | Tokens | AI time | Human time |
    |--------------|--------|---------|------------|
@@ -49,7 +52,10 @@ For each task, derive the three estimates — **tokens**, **AI time**, **human t
 1. Call `list_tasks` to get all tasks for the feature (output includes time, tokens, and estimates per task)
 2. For **each `done` task**:
    - If real tokens already present (`[N tok]` without `est`) → skip token update
-   - Otherwise: call `update_task` with real `total_tokens` (estimate from context if exact unknown), `tokens_estimated=0`, `implementer_type`, `implementer_model`
+   - Otherwise: call `update_task` with `total_tokens`, `implementer_type`, `implementer_model`.
+     Set `tokens_estimated=0` **only** if the figure came from a measurement source (`em
+     session-tokens` on a session JSONL, or a test-runner/API report). A value derived from
+     context, a sibling task, or the Step 4 table is an estimate → `tokens_estimated=1`.
    - If you know exact time, set `time_spent_mins` too
    - If the task shows no `ai` estimate, pass `ai_time_estimate_mins` from the estimate sources above (fill-if-empty — safe to always send)
    - If the task shows no `human` estimate, pass `human_time_mins` as well
@@ -83,5 +89,6 @@ Estimate totals (not-done tasks):
 - **Never fabricate time spent** for not-done tasks — `time_spent_mins` stays at 0 or its current value; estimates go in `ai_time_estimate_mins` / `human_time_mins` only
 - **Never flip status** — a todo task stays todo
 - **Real wins** — `tokens_estimated=0` + `total_tokens>0` → skip, don't overwrite
+- **Defaults are never real.** The Step 4 table and any context-derived figure require `tokens_estimated=1`, even on done tasks. Mislabelling an estimate as real destroys the ledger's value for `/sdd-estimate` — it cannot distinguish measurement from prior, so it silently calibrates on its own guesses.
 - **Import estimates win** — `ai_time_estimate_mins` is fill-if-empty in the DB; sending it for a task that already has one is a no-op, never an overwrite
 - If you cannot determine the real token count for a done task, use the same estimate sources as not-done tasks but set `tokens_estimated=1` (honest flagging beats fake precision)

@@ -1,6 +1,7 @@
 ---
 name: sdd-migrate
 description: Migrate anything into the project's current SDD format — planning artifacts (feature list, PRD, plan, task dump, Jira/Trello/Notion export) into features.json/features.md + spec folders, OR a project's lifecycle.db task data into the new globally-unique ID scheme
+tags: [sdd, migration, import, backlog, planning, database, tasks]
 ---
 
 # SDD Migrate — Bring Anything into the Current Format
@@ -11,7 +12,7 @@ Convert a legacy input into this project's Spec-Driven Development (SDD) format.
   flat task list, or a Jira / Trello / Linear / Notion / GitHub-issues export) → `specs/features.json`
   + `specs/features.md` and/or per-feature spec folders. The canonical output to imitate is a backlog
   like `/home/travis/Develop/koufu/specs/features.md` plus the folders beside it.
-- **B · Lifecycle DB migration** — a project's `.ai-workspace/data/lifecycle.db` `sdd_tasks` data →
+- **B · Lifecycle DB migration** — a project's `.em-sdd/data/lifecycle.db` `sdd_tasks` data →
   the new globally-unique ID scheme introduced at commit `8718195` (backfill `parent_task_id` /
   `contract_id`, roll up sub-task status), **preserving** runtime state.
 
@@ -24,7 +25,7 @@ runtime state. Don't invent data the source doesn't imply. Flag genuine gaps wit
 `$ARGUMENTS` is the source — a file path, directory, URL, pasted content, or a project root. If empty,
 ask for it. Then pick the mode:
 
-- ends in `.db`, or is a project root containing `.ai-workspace/data/lifecycle.db`, and the intent is
+- ends in `.db`, or is a project root containing `.em-sdd/data/lifecycle.db`, and the intent is
   task **data** → **Mode B** (jump to "MODE B").
 - a markdown/doc/export, or a project's `specs/` planning content → **Mode A** (continue below).
 
@@ -182,8 +183,8 @@ match the table rows.
 ## MODE B — Lifecycle DB migration
 
 Bring an existing `lifecycle.db` forward to the task model from commit `8718195` ("sub-task support +
-new-scheme task parsing"). Example: `/home/travis/Develop/koufu/.ai-workspace/data/lifecycle.db`.
-Works on **any** project's `.ai-workspace/data/lifecycle.db`.
+new-scheme task parsing"). Example: `/home/travis/Develop/koufu/.em-sdd/data/lifecycle.db`.
+Works on **any** project's `.em-sdd/data/lifecycle.db`.
 
 ### What changed (and what didn't)
 
@@ -218,7 +219,7 @@ not all done → parent `in-progress`; otherwise `todo`.
 
 **B1 — Locate db & confirm schema.** `$ARGUMENTS` gives the project root.
 ```bash
-DB="$ROOT/.ai-workspace/data/lifecycle.db"; test -f "$DB" || { echo "No db at $DB"; exit 1; }
+DB="$ROOT/.em-sdd/data/lifecycle.db"; test -f "$DB" || { echo "No db at $DB"; exit 1; }
 sqlite3 "$DB" "ALTER TABLE sdd_tasks ADD COLUMN parent_task_id TEXT;" 2>/dev/null || true
 sqlite3 "$DB" "ALTER TABLE sdd_tasks ADD COLUMN contract_id TEXT;"   2>/dev/null || true
 ```

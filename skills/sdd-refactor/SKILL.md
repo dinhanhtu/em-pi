@@ -1,6 +1,7 @@
 ---
 name: sdd-refactor
 description: Plan and execute safe code refactors with impact analysis
+tags: [sdd, refactor, code-quality]
 ---
 
 Plan and execute a structured code refactor.
@@ -239,7 +240,7 @@ Estimate tokens: ~4 tokens/word for context read + generated text. Audit phase ~
 
 ## Phase 3: Execution
 
-**Code Quality (summary — full rules in `.ai-workspace/code-quality.md`):**
+**Code Quality (summary — full rules in `.em-sdd/code-quality.md`):**
 Follow project style exactly. Keep files small (~200 lines max with multiple responsibilities). Reuse existing components before creating new ones. Delete unused imports, balance all delimiters. Stay in task scope. Comments explain WHY, not WHAT.
 
 1. The numbered slug was derived in Phase 0

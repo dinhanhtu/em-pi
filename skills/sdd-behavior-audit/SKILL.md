@@ -1,6 +1,7 @@
 ---
 name: sdd-behavior-audit
 description: Audit gaps between the behavior store and implementation/tests — find untested behaviors, unspecified code, divergences, and stale rules
+tags: [sdd, qa, audit, gap-analysis, behaviors]
 ---
 
 # Behavior Gap Audit

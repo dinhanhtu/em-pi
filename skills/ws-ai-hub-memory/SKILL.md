@@ -1,11 +1,6 @@
 ---
 name: ws-ai-hub-memory
 description: Use when you need to save, search, or recall cross-agent project facts in this workspace. Covers when to call memory_add vs memory_search vs memory_recent, correct project slug derivation, source/type conventions, and trust-but-verify rules for stale memories. Use ONLY for the ai-hub MCP shared memory tools (not local ~/.claude memory).
-license: MIT
-compatibility: opencode
-metadata:
-  audience: agents
-  workflow: memory
 ---
 
 # AI-Hub Shared Memory
@@ -59,7 +54,7 @@ Call it when you learn something that:
 
 **Good examples:**
 - "LiteLLM gateway binds 127.0.0.1:4000; dashboard talks to it via that address"
-- "lifecycle.db lives at .ai-workspace/data/lifecycle.db, not project root"
+- "lifecycle.db lives at .em-sdd/data/lifecycle.db, not project root"
 - "Worktree branches must carry specs before isolation — the gate blocks empty phases"
 
 **Skip it for:**

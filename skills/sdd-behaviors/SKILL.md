@@ -1,6 +1,7 @@
 ---
 name: sdd-behaviors
 description: Generate or update the behavior store (behaviors ledger) for a feature — the independent oracle for test generation, covering UI, auth, business logic, API, data, and integration domains
+tags: [sdd, qa, behaviors, source-of-truth]
 ---
 
 # Behavior Store Generation

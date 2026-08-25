@@ -1,6 +1,7 @@
 ---
 name: sdd-audit
 description: Scan dashboard UI, APIs, skills, docs, and config for gaps, inconsistencies, missing features, and dead references
+tags: [sdd, audit, quality, consistency]
 ---
 
 # SDD Audit — Find Gaps, Inconsistencies & Missing Features
@@ -87,12 +88,12 @@ Check specs vs task board vs registry:
 # Specs with tasks.md but not imported
 for dir in specs/*/; do
   slug=$(basename "$dir"); [ -f "$dir/tasks.md" ] || continue
-  count=$(sqlite3 .ai-workspace/data/lifecycle.db "SELECT COUNT(*) FROM sdd_tasks WHERE feature_slug='$slug';" 2>/dev/null)
+  count=$(sqlite3 .em-sdd/data/lifecycle.db "SELECT COUNT(*) FROM sdd_tasks WHERE feature_slug='$slug';" 2>/dev/null)
   [ "$count" = "0" ] && echo "NOT IMPORTED: $slug"
 done
 
 # DB features not matching any spec dir
-sqlite3 .ai-workspace/data/lifecycle.db "SELECT DISTINCT feature_slug FROM sdd_tasks;" 2>/dev/null | while read slug; do
+sqlite3 .em-sdd/data/lifecycle.db "SELECT DISTINCT feature_slug FROM sdd_tasks;" 2>/dev/null | while read slug; do
   [ -d "specs/$slug" ] || echo "ORPHAN IN DB: $slug"
 done
 ```

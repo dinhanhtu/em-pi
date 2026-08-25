@@ -1,6 +1,7 @@
 ---
 name: ws-sync-skills
 description: Sync .claude/skills/*.md (source of truth) to all agent command/skill directories. Run after adding, renaming, or editing any skill.
+tags: [workspace, skills, sync, maintenance]
 ---
 
 Sync skills from `.claude/skills/` (source of truth) to every agent target.

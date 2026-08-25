@@ -1,6 +1,7 @@
 ---
 name: sdd-sketch-to-spec
 description: Convert UI sketch or wireframe into SDD specification
+tags: [sdd, vision, sketch, spec]
 ---
 
 # /sdd-sketch-to-spec
@@ -85,7 +86,7 @@ const visionAnalysis = visionData.candidates[0].content.parts[0].text;
 
 // 5. Load context
 const constitution = fs.readFileSync(
-    path.join(process.cwd(), '.ai-workspace', 'docs', 'constitution.md'),
+    path.join(process.cwd(), '.em-sdd', 'docs', 'constitution.md'),
     'utf8'
 );
 const baPrompt = fs.readFileSync(
@@ -151,7 +152,7 @@ Next:
 
 - **GEMINI_API_KEY** environment variable set
 - **Image quality**: Clear photo, good lighting, legible text
-- **Constitution**: Optional `.ai-workspace/docs/constitution.md`
+- **Constitution**: Optional `.em-sdd/docs/constitution.md`
 - **Template**: Optional `em template spec`
 
 ## Tips

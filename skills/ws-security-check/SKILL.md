@@ -248,7 +248,25 @@ Present findings in order of severity (Critical → Low). For each issue:
 4. Provide a secure code example
 5. Reference CWE/CVE if applicable
 
-Be thorough but focus on actionable findings. Avoid false positives by understanding context.
+### Verdict line (required — the implement gate parses it)
+
+Start the response with exactly `[PASS]` or `[FAIL]` on the first line, followed by a one-line
+summary. `[FAIL]` iff at least one finding is **confirmed** after the resolve pass; suspected
+candidates that were dismissed with evidence never cause a `[FAIL]`. For each confirmed finding add:
+
+```
+SUGGESTED CHANGE:
+<the smallest concrete fix a developer could apply by hand>
+```
+
+Without this first line the gate records `uncertain` and does not block.
+
+Report every candidate you find, including the ones you suspect are false positives — then resolve
+them in an explicit second pass: for each, either confirm it with evidence (the reachable path, the
+unsanitised sink) or dismiss it with evidence (the guard that already handles it, the caller that
+cannot supply hostile input). Never drop a candidate silently while reading, and never suppress a
+category because it is usually noisy. Only confirmed findings drive the verdict; dismissed ones stay
+in the report with their reason.
 
 ## Capture Learning (friction only)
 

@@ -1,11 +1,6 @@
 ---
 name: ws-worktree-workflow
 description: Use when implementing two or more features in parallel, isolating a feature to its own branch, creating or removing a git worktree, or checking for file overlap between features. Covers the full Isolate → Implement → Merge flow for this workspace. Use ONLY for ai-workspace parallel feature work via git worktrees.
-license: MIT
-compatibility: opencode
-metadata:
-  audience: agents
-  workflow: worktrees
 ---
 
 # Worktree Workflow — Parallel Feature Implementation

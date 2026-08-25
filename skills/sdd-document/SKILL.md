@@ -1,6 +1,7 @@
 ---
 name: sdd-document
 description: Generate or update documentation via Reverse RAG
+tags: [sdd, documentation, reverse-rag]
 ---
 
 Generate or update project documentation based on source code analysis.

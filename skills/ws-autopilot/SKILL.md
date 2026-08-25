@@ -1,6 +1,7 @@
 ---
 name: ws-autopilot
 description: Run the auto-pilot loop — pick todo features from the backlog and run sdd-implement on each in a fresh isolated session via em orchestrate. Each feature gets its own subprocess with a clean context. Works from claude, agy, or opencode.
+tags: [autopilot, orchestration, workspace]
 ---
 
 Run the autonomous implementation loop: pick todo features from the backlog, then

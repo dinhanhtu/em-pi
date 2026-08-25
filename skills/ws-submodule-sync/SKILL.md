@@ -1,11 +1,6 @@
 ---
 name: ws-submodule-sync
 description: Use when starting work on a ticket that touches submodules, or when you need to check/sync submodule branches. Surfaces which submodules need source changes, pulls latest from the upstream integration branch (develop/dev/main), and creates a feature branch per submodule based on the ticket ID.
-license: MIT
-compatibility: opencode
-metadata:
-  audience: agents
-  workflow: submodules
 ---
 
 # Submodule Sync — Pre-Implementation Branch Setup

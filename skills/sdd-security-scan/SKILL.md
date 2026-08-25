@@ -1,6 +1,7 @@
 ---
 name: sdd-security-scan
 description: Run comprehensive security analysis on codebase
+tags: [security, sast, scanning, vulnerabilities]
 ---
 
 # /sdd-security-scan
@@ -285,7 +286,7 @@ console.log(`  Medium: ${(grouped.medium || []).length}`);
 console.log(`  Low: ${(grouped.low || []).length}`);
 
 // Save report
-const reportPath = path.join(projectRoot, '.ai-workspace', 'security-report.json');
+const reportPath = path.join(projectRoot, '.em-sdd', 'security-report.json');
 fs.writeFileSync(reportPath, JSON.stringify({ 
     timestamp: new Date().toISOString(),
     scope,
@@ -393,7 +394,7 @@ Total Issues: 19
   Medium: 12
   Low: 0
 
-📄 Full report saved: .ai-workspace/security-report.json
+📄 Full report saved: .em-sdd/security-report.json
 
 ❌ FAIL: Critical vulnerabilities found
 ```
@@ -422,7 +423,7 @@ jobs:
 
 The command generates actionable reports. To fix:
 
-1. **Review the report**: Check `.ai-workspace/security-report.json`
+1. **Review the report**: Check `.em-sdd/security-report.json`
 2. **Prioritize**: Fix critical and high severity first
 3. **Use the fix command**: `/sdd-security-fix <file>:<line>`
 4. **Re-scan**: Run `/sdd-security-scan` again to verify

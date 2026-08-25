@@ -1,6 +1,7 @@
 ---
 name: sdd-e2e
 description: Generate and run Playwright end-to-end tests for a feature from its testcases.json — transpiles the spec's Given/When/Then acceptance scenarios into executable browser tests, runs them against the app, and writes real results back. Use for web-UI projects after implement, when the user wants automated e2e/acceptance/browser tests for a feature.
+tags: [sdd, testing, e2e, playwright]
 ---
 
 Turn a feature's manual test cases (`specs/{slug}/testcases.json`) into executable Playwright
