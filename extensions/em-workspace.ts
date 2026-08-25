@@ -102,7 +102,21 @@ export default function (pi: ExtensionAPI) {
       existsSync(join(cwd, ".em-sdd")) ||
       existsSync(join(cwd, "lifecycle.db"));
 
-    if (!hasWorkspace) return;
+    if (!hasWorkspace) {
+      // Auto-init if this is a git repo but hasn't been set up with em yet.
+      const isGitRepo = existsSync(join(cwd, ".git"));
+      if (!isGitRepo) return;
+      ctx.ui.notify("em: no workspace found — running `em init`…", "info");
+      try {
+        execSync("em init", { cwd, encoding: "utf-8", stdio: "pipe" });
+        ctx.ui.notify("em: workspace initialized (docs/, specs/, AGENTS.md created)", "info");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        ctx.ui.notify(`em init failed: ${msg.slice(0, 200)}`, "warning");
+        return;
+      }
+      // fall through — let em start run below
+    }
 
     // Guard against double-start: skip if em is already serving this project.
     // em prints its PID to a lockfile when running; check that before spawning.
