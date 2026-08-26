@@ -571,7 +571,45 @@ Rules that apply to every tab system:
 **Pattern for every tab**: chart on top for visual overview, data table directly below for exact
 figures. Charts summarise; tables are the source of truth. Never replace a table with a chart.
 
-Use Chart.js or ApexCharts. Required charts:
+#### Sizing — compact and consistent
+
+Charts MUST NOT fill the viewport. Every chart canvas lives inside a **fixed-height wrapper**:
+```html
+<!-- Single chart wrapper — use for Token Cost, Phase stacked bar, Pareto -->
+<div style="position:relative; height:320px; max-width:780px; margin:0 auto 1.5rem">
+  <canvas id="myChart"></canvas>
+</div>
+```
+
+For tabs with **two charts side by side** (Role Breakdown: doughnut + horizontal bar):
+```html
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem">
+  <div style="position:relative; height:300px"><canvas id="roleDonut"></canvas></div>
+  <div style="position:relative; height:300px"><canvas id="roleBar"></canvas></div>
+</div>
+```
+
+Chart.js options **always** include `responsive: true, maintainAspectRatio: false` — this lets
+the canvas fill its wrapper instead of expanding to the page height:
+```js
+options: { responsive: true, maintainAspectRatio: false, ... }
+```
+
+**Height reference** (apply consistently — all charts the same class of height):
+| Chart type | Wrapper height |
+|---|---|
+| Doughnut (role share) | 300 px |
+| Grouped horizontal bar (roles) | 300 px |
+| Horizontal stacked bar (phases) | 300 px |
+| Vertical bar (token cost) | 280 px |
+| Bar + line combo (Pareto) | 280 px |
+
+Use `max-width: 780px; margin: 0 auto` on single-chart wrappers to prevent them stretching
+across the full panel on wide screens.
+
+Use `max-width: 1200px` on two-column wrappers.
+
+#### Required charts
 
 | Tab | Chart | Type | Detail table |
 |---|---|---|---|
@@ -583,16 +621,16 @@ Use Chart.js or ApexCharts. Required charts:
 
 Chart.js example — role doughnut reading from inline JSON:
 ```js
-new Chart(document.getElementById('roleChart'), {
+new Chart(document.getElementById('roleDonut'), {
   type: 'doughnut',
   data: {
     labels: D.roles.map(r => r.name),
-    datasets: [
-      { label: 'Human MD', data: D.roles.map(r => r.human_md), backgroundColor: [...] },
-      { label: 'AI MD',    data: D.roles.map(r => r.ai_md),    backgroundColor: [...] }
-    ]
+    datasets: [{ data: D.roles.map(r => r.human_md), backgroundColor: [...] }]
   },
-  options: { responsive: true, plugins: { legend: { position: 'right' } } }
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'right' } }
+  }
 });
 ```
 
