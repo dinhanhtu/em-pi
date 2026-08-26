@@ -606,20 +606,26 @@ and column pinning — no custom JS needed:
 const gridOptions = {
   rowData: D.tasks,
   columnDefs: [
-    { field: 'id', headerName: 'WBS', pinned: 'left', width: 90 },
-    { field: 'task', headerName: 'Task', width: 260 },
-    { field: 'category', headerName: 'Category', width: 180 },
-    { field: 'human_fe', headerName: 'H FE', type: 'numericColumn', width: 70 },
-    { field: 'human_be', headerName: 'H BE', type: 'numericColumn', width: 70 },
-    { field: 'ai_fe',    headerName: 'AI FE', type: 'numericColumn', width: 70 },
-    { field: 'ai_be',    headerName: 'AI BE', type: 'numericColumn', width: 70 },
-    { field: 'save_pct', headerName: 'Save%', width: 80,
+    { field: 'id',        headerName: 'WBS',      pinned: 'left', width: 90 },
+    { field: 'phase',     headerName: 'Phase',     width: 200 },
+    { field: 'task',      headerName: 'Task',      width: 280 },
+    { field: 'category',  headerName: 'Category',  width: 200 },
+    { field: 'human_fe',  headerName: 'Human FE',  type: 'numericColumn', width: 95 },
+    { field: 'human_be',  headerName: 'Human BE',  type: 'numericColumn', width: 95 },
+    { field: 'ai_fe',     headerName: 'AI FE',     type: 'numericColumn', width: 80 },
+    { field: 'ai_be',     headerName: 'AI BE',     type: 'numericColumn', width: 80 },
+    { field: 'save_pct',  headerName: 'Saving %',  width: 95,
       cellRenderer: p => saveBadge(p.value) },
-    { field: 'ai_filled', headerName: 'AI?', width: 60,
-      cellRenderer: p => p.value ? '<span class="badge-warn">⚠</span>' : '' },
-    { field: 'notes', headerName: 'Notes', flex: 1 }
+    { field: 'ai_filled', headerName: 'AI',        width: 60,
+      cellRenderer: p => p.value ? '<span class="badge-warn">AI</span>' : '' },
+    { field: 'optional',  headerName: 'Optional',  width: 88,
+      cellRenderer: p => p.value ? '<span class="badge-opt">Opt</span>' : '' },
+    { field: 'notes',     headerName: 'Notes',     flex: 1, minWidth: 160 }
   ],
-  defaultColDef: { resizable: true, sortable: true, filter: true },
+  defaultColDef: {
+    resizable: true, sortable: true, filter: true,
+    wrapHeaderText: true, autoHeaderHeight: true
+  },
   domLayout: 'autoHeight'
 };
 agGrid.createGrid(document.getElementById('wbs-grid'), gridOptions);
