@@ -99,14 +99,40 @@ Patterns to flag:
 - Conflicting statements between sections
 
 #### Category C — Architecture Decisions (not yet made)
-Any structural choice that affects how the system is built and has not been decided in the inputs:
-- Storage: which database, table, or schema?
+
+Any structural choice that affects how the system is built and has not been decided in the inputs.
+
+**Trigger scan — BA/PM tickets omit architecture by default. Flag a C item whenever you see:**
+
+| Trigger phrase / concept | Missing decision |
+|---|---|
+| "persists", "saves", "remembers", "after refresh" | Storage: new table, existing table, user-prefs store, or client-side? |
+| "config", "settings", "preferences", "toggle" | Ownership: per-user / per-project / per-role? Primary key? |
+| "export", "download", "generate file" | Format? Sync or async? Server-stored or streamed? |
+| "notification", "remind", "alert" | Channel (push/email/in-app)? Trigger? Payload? |
+| "real-time", "live update", "sync" | Protocol (WebSocket/SSE/polling)? Who initiates? |
+| "search", "filter", "autocomplete" | Server-side or client-side? Which index/query strategy? |
+| "permission", "role", "access control" | Permission model? Who grants/revokes? Where enforced? |
+| "integration", "external API" | External auth method? Rate-limit handling? Error fallback? |
+| "badge", "counter", "status indicator" | Derived live, cached, or stored column? |
+| "multi-select", "bulk action" | Selection scope: current page only, or all pages matching filters? |
+
+Other structural choices to flag:
 - API design: REST vs event-based? paginated vs streaming?
 - Ownership: which service owns this data?
-- Access model: role-based? resource-based? both?
 - Sync vs async processing
 - Cache strategy
-- Error handling contract (what status codes, what payloads)
+- Error handling contract (status codes, payloads)
+
+For every Category C item, include a **Recommendation** column — suggest the option you'd choose
+and why. The developer confirms or overrides; they should not have to design from scratch.
+
+**Example:**
+```
+C-1 | Storage for project config | (a) new table user_dashboard_config — recommended;
+                                     (b) user-preferences table if it exists;
+                                     (c) localStorage | (a) new table … | ⬜ |
+```
 
 #### Category D — Solution / Technology Decisions (not yet made)
 Any choice of library, algorithm, integration, or implementation approach:
