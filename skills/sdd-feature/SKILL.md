@@ -279,6 +279,7 @@ be missing** and must become a Category C or D item. Do not infer a default; ask
 | "integration", "external API", "third-party" | Auth method for the external service? Rate-limit handling? Error fallback? |
 | "badge", "counter", "status indicator" | Source of the count — derived live, cached, or stored column? |
 | "multi-select", "bulk action" | Scope of selection — current page only, or all pages matching filters? |
+| "item N of M", "numbered sub-item", "step N", "part N" | Dependency on prior items already implemented? Invariants shared with other items (same formula, same guard, same data shape)? Which items are already done — check their code before writing new code. Cross-layer sub-items (BE + FE both touched) → escalate to M/L regardless of line count. |
 
 For each trigger found without a written answer in the ticket, add a concrete C or D row to
 `clarifications.md` (or raise it inline for 1–3 items). Include a recommendation so the developer

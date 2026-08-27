@@ -118,6 +118,38 @@ em sim skills lint
 This check is free and fast. Skipping it means a collision can silently misdirect
 the agent during repair attempts without any visible signal.
 
+## Pre-flight: Baseline Test Health
+
+**Run once before touching any file.** Captures whether existing tests are green or broken
+*before* your changes land — isolates pre-existing failures from regressions you introduce.
+
+1. Identify the test command for the affected module (read `package.json`, `Cargo.toml`, or
+   `pyproject.toml` to confirm the test runner):
+   - **JS/TS (Jest/Vitest)**: `npx jest --testPathPattern="<affected-module>" --no-coverage`
+   - **Rust**: `cargo test -p <crate> <test-module> 2>&1 | tail -20`
+   - **Python**: `pytest <affected-dir> -q 2>&1 | tail -20`
+
+2. Run it. Interpret the result:
+   - **All tests pass (GREEN)** → note "baseline: N passing" and proceed normally.
+   - **Some tests fail (RED)** → list the failing tests, mark them as **pre-existing failures**,
+     log a learning, and continue with a warning:
+     ```
+     ⚠️ BASELINE: N tests already failing before this task starts.
+        Pre-existing: [list test names]
+        These are NOT regressions from this change. Track them separately.
+     ```
+     ```
+     record_learning({ skill: "sdd-implement", feature_slug: "{slug}",
+       outcome: "friction", signal_type: "gotcha",
+       content: "Pre-existing test failures found before implementation: [list]. Unrelated to this change.",
+       agent: "claude" })
+     ```
+   - **Test command not found** → note "no test suite detected" and proceed.
+
+> Do NOT fix pre-existing failures as part of this task unless the task explicitly says to.
+> If the same failure appears after your change, it is pre-existing — not a regression.
+
+
 ## Workflow for each task
 
 ### Step 1: Pre-check
@@ -301,7 +333,28 @@ Run `/sdd-behavior-audit <slug>` to compare the behavior store against implement
 
 If `behaviors.jsonl` does not exist (behaviors step was skipped), note it and continue — audit is a no-op without the oracle.
 
-### 4b. Harness failure analysis
+### 4b. AC Coverage Check
+
+Run `/sdd-audit <slug>` in slug (AC-matrix) mode to verify every acceptance criterion
+in the spec is satisfied by the implementation:
+
+```bash
+# Reads specs/<slug>/spec.md ACs and locates implementation evidence
+# Produces specs/<slug>/ac-coverage.md
+```
+
+Classify each AC: ✅ NEW | 📎 PRE-EXISTING | ⚠️ PARTIAL | ❌ MISSING
+
+- **❌ MISSING** → this is a gap. Fix inline if small (S lane), or open a follow-up
+  `sdd-fix` / `sdd-feature` for larger work. Do NOT mark the feature done with MISSING ACs.
+- **⚠️ PARTIAL** → document the limitation. If the partial coverage is by design (out of scope),
+  note it in the task update. If unintentional, treat as MISSING.
+- **📎 PRE-EXISTING** → acceptable. Note it so reviewers know the AC was not newly implemented.
+
+If `spec.md` does not exist (S-lane change or direct implementation), skip this step.
+Commit `ac-coverage.md` alongside the final cleanup commit.
+
+### 4c. Harness failure analysis
 
 After all tasks complete, examine any deferred tasks for patterns:
 
@@ -374,5 +427,6 @@ After all tasks complete, run quality gates in order:
 ▶ `/ws-lint`  — formatting and static analysis
 ▶ `/sdd-e2e <slug>`  — Playwright acceptance tests (web-UI projects only)
 ▶ `/sdd-behavior-audit <slug>`  — gap check between behavior store and implementation
+▶ `/sdd-audit <slug>`  — AC coverage matrix: ✅/📎/⚠️/❌ per acceptance criterion
 ▶ `/ws-harness-scan`  — show cassette coverage and harness health across all features
 ▶ `/ws-skill-calibrate`  — fix trigger collisions and improve routing accuracy

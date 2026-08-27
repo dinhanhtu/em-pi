@@ -132,6 +132,53 @@ Skip if the feature is not expected to be revisited.
 doesn't change what the agent writes will show MATCH — reminding you to also update
 the system prompt or context so the agent knows about the fix.
 
+## Batch Mode — Audit Findings List
+
+Invoked as: `sdd-fix --batch <audit-report.md>` or when `$ARGUMENTS` is a path to an
+audit report (e.g. `docs/input/audit-*.md` or `specs/<slug>/ac-coverage.md`).
+
+This mode processes multiple findings in one session rather than one bug at a time.
+
+### Step 1: Load and triage all findings
+
+Read the audit report. For each finding:
+
+| Lane | Criteria | Action |
+|------|----------|--------|
+| **XS** | Mechanical: label typo, missing blank line, wrong constant | Apply inline; no bugfix.md; commit immediately |
+| **S** | Logic change ≤40 lines, ≤3 files, single layer | Apply with minimal Phase 1 note; one commit per finding |
+| **ML** | Cross-layer, schema change, new query, interface change | Write `docs/input/<slug>-<finding-id>.md` idea file; do NOT implement here → defer to `/sdd-feature` |
+
+### Step 2: Sort by dependency
+
+Apply fixes in this order to avoid conflicts:
+1. XS fixes first (no logic, zero risk of interaction)
+2. S fixes in dependency order (BE helpers before FE callers)
+3. ML findings → write idea files; no code changes
+
+### Step 3: For each XS/S finding
+
+1. State the finding ID, severity, and the one-sentence root cause
+2. Apply the fix (follow Phase 2–3 of the standard pipeline)
+3. Run lint on changed files only
+4. Run the affected test module (baseline already known from pre-flight)
+5. Commit: `fix(<scope>): <finding-id> — <one-line description>`
+
+### Step 4: Report
+
+```
+Batch fix complete — <slug> audit findings
+
+Applied (N):
+  [F01] XS — <title> — fix(<scope>): ...  @ <sha>
+  [F03] S  — <title> — fix(<scope>): ...  @ <sha>
+
+Deferred to /sdd-feature (N):
+  [F05] ML — <title> → docs/input/<slug>-f05.md
+
+Skipped (N): [list with reason]
+```
+
 ## Rules
 
 - Always investigate before fixing — no blind patches

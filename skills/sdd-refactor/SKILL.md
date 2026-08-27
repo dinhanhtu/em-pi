@@ -79,6 +79,21 @@ Submodules updated:
 
 Alternatively, invoke `/ws-submodule-sync <slug>` to run this step in one command.
 
+## Pre-flight: Baseline Test Health
+
+**Run before writing a single line of refactor code.** A refactor must not break existing tests —
+and you cannot detect breakage if you don't know the baseline.
+
+Run the test suite for every module in scope:
+- **JS/TS**: `npx jest --testPathPattern="<affected-modules>" --no-coverage`
+- **Rust**: `cargo test -p <crate> 2>&1 | tail -20`
+- **Python**: `pytest <affected-dir> -q 2>&1 | tail -20`
+
+Record result as `baseline: N passing, M failing (pre-existing)`.
+If baseline is RED, list the pre-existing failures so they are not confused with
+regressions introduced by the refactor. Do NOT fix them here — that's `sdd-fix` work.
+
+
 ## Phase 1: Audit
 
 Produce a thorough assessment of the current state:
@@ -248,6 +263,15 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 3. Execute migration steps in order
 4. After each step, verify correctness before proceeding
 5. Update task status as you progress: `update_task({ task_id: "<slug>-<TASKID>", status: "in-progress" | "done" })`
+6. **Verify tests are still green** — run the same test command used in the Pre-flight baseline:
+   - All tests that were green before must still be green
+   - Any new failures are regressions introduced by this refactor — fix before proceeding
+   - Pre-existing failures (noted in baseline) are acceptable to remain
+
+7. **AC coverage check** (if a `spec.md` exists for this slug):
+   Run `/sdd-audit <slug>` in AC-matrix mode to confirm the refactor did not regress any
+   acceptance criteria. A refactor should produce only ✅ NEW or 📎 PRE-EXISTING entries —
+   any ❌ MISSING after a refactor means behavior was accidentally removed.
 
 ## Rules
 

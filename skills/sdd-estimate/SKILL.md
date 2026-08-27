@@ -502,15 +502,115 @@ Pin exact versions for reproducibility. Load from jsDelivr, unpkg, esm.sh, or cd
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 ```
 
-Add a minimal project-specific style block after CDN links:
+Add the canonical style block after CDN links — color tokens, sticky-table behaviour, and print
+support all live in one place so every generated report renders identically:
 ```css
 <style>
+  /* ── Color tokens — single source of truth (calibrated from a delivered estimate,
+       CT2607Z086) — do not substitute ad-hoc Tailwind blues per report ── */
+  :root { --brand-header: #1f3a63; }
+  .header-bg { background: var(--brand-header); }
+  /* Phase-row stripe rotation — cycle by index % 13, plus a dedicated AMS/recurring row */
+  .phase-row-0  { background:#e0e7ff; } .phase-row-1  { background:#fef3c7; }
+  .phase-row-2  { background:#e0f2fe; } .phase-row-3  { background:#f0fdf4; }
+  .phase-row-4  { background:#fdf4ff; } .phase-row-5  { background:#fff7ed; }
+  .phase-row-6  { background:#ecfeff; } .phase-row-7  { background:#fff1f2; }
+  .phase-row-8  { background:#f0fdfa; } .phase-row-9  { background:#fcf5ff; }
+  .phase-row-10 { background:#fef2f2; } .phase-row-11 { background:#f0f9ff; }
+  .phase-row-12 { background:#fffbeb; } .phase-row-ams { background:#f0fdf4; }
+  /* Save-rate / status badges — thresholds: ≥50% good, ≥35% ok, else risk */
+  .badge-sg { background:#dcfce7; color:#15803d; }
+  .badge-so { background:#fed7aa; color:#c2410c; }
+  .badge-sr { background:#fee2e2; color:#b91c1c; }
+  .badge-warn { background:#fef9c3; color:#854d0e; font-size:10px; padding:1px 5px; border-radius:3px; }
+  .badge-opt  { background:#ede9fe; color:#7c3aed; font-size:10px; padding:1px 5px; border-radius:3px; }
+  /* Sticky header + sticky first column — apply to every plain HTML table (not AG Grid) */
+  .tbl-wrap { overflow: auto; max-height: 70vh; }
+  .tbl-wrap table thead th { position: sticky; top: 0; z-index: 10; background: var(--brand-header); color: #fff; white-space: nowrap; }
+  .tbl-wrap table th:first-child, .tbl-wrap table td:first-child { position: sticky; left: 0; z-index: 5; }
+  .tbl-wrap table thead th:first-child { z-index: 15; } /* corner cell: above both sticky axes */
   /* Gantt bars must survive print/PDF */
   .gantt .bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   /* Print: expand all tab panels */
   @media print { [x-show], .tab-panel { display: block !important; opacity: 1 !important; } }
 </style>
 ```
+
+### Color tokens — single source of truth
+
+One palette, reused everywhere the same role appears — never mix a second blue for the header,
+thead, or active tab:
+
+- **`--brand-header: #1f3a63`** — the page banner (`.header-bg`), every table `<thead>`, and the
+  active tab button. Replace generic `bg-blue-900` / `bg-blue-600` with `bg-[var(--brand-header)]`
+  so the header colour is identical wherever it appears in the same report.
+- **Phase-row stripes** — `phase-row-0` … `phase-row-12` (13-colour pastel rotation, applied via
+  `'phase-row-'+(i % 13)` on the `<tr>`) plus `phase-row-ams` for the recurring-support row.
+- **Save-rate badges** — `badge-sg` (green) / `badge-so` (orange) / `badge-sr` (red) via one
+  shared threshold function, used everywhere a saving % renders (Role Breakdown, Phase Summary,
+  AI Saving Rates, WBS Detail):
+  ```js
+  function saveBadgeClass(pct) { return +pct >= 50 ? 'badge-sg' : +pct >= 35 ? 'badge-so' : 'badge-sr'; }
+  ```
+  Never invent a different cut-off per tab.
+- **Flag badges** — `badge-warn` (AI-filled row) and `badge-opt` (optional/value-add row).
+
+### Sticky tables — header + first column (every table)
+
+Every plain HTML `<table>` in every tab — Role Breakdown, Phase Summary, Calendar, AI Saving
+Rates, Token Cost, Risk, Assumptions, Next Steps, Calibration, and the Timeline companion table
+— wraps in `.tbl-wrap` so its header row and first column stay visible while the rest scrolls:
+
+```html
+<div class="tbl-wrap overflow-x-auto rounded border border-slate-200">
+  <table class="w-full border-collapse text-xs">
+    <thead>
+      <tr>
+        <th class="px-3 py-2 text-left">Phase</th>
+        <th class="px-3 py-2 text-right">Human MD</th>
+        <!-- … -->
+      </tr>
+    </thead>
+    <tbody>
+      <!-- keep any striping class (e.g. phase-row-N) on the <tr> — the sticky first <td>
+           needs the same resolved background as the rest of its row, and browsers apply
+           row-level background classes to sticky cells correctly only when the class stays
+           on the <tr>, not copied onto individual cells -->
+    </tbody>
+  </table>
+</div>
+```
+
+Rules:
+- **Header row sticky** — `position: sticky; top: 0` on every `<th>`, handled globally by
+  `.tbl-wrap table thead th` in the shared style block. No per-table CSS needed.
+- **First column sticky** — `position: sticky; left: 0` on `th:first-child` / `td:first-child`,
+  same global rule. This is always the row identifier (Phase, Role, WBS ID, Risk area,
+  Assumption ref) — the column a reviewer still needs after scrolling right through the numeric
+  columns.
+- **Corner cell** gets the higher `z-index` (15) so it stays above both the sticky header row and
+  the sticky first column of the rows scrolling beneath it.
+- **AG Grid (WBS tab) is exempt.** It ships its own fixed header and `pinned: 'left'` column
+  option — do not wrap it in `.tbl-wrap`; doing so double-applies sticky and breaks its virtual
+  scroll.
+
+#### Header column width — the title must never wrap or clip
+
+The common failure: a column tuned to fit its numeric payload (`width:5%`, `width:7%`) is too
+narrow for its own header label. Fix the width, not the symptom:
+
+- Every `<th>` gets `white-space: nowrap` (set globally in `.tbl-wrap table thead th`) **unless**
+  it deliberately uses the two-line label + sub-label pattern
+  (`<span class="block text-[9px] font-normal opacity-70">…</span>`, e.g. "Hum FE" over "FE
+  days") — that is an intentional two-row header, not a forced wrap, and may keep its own width.
+- Size `<colgroup>` / `min-width` off the **header text**, not the numeric payload: a short
+  header like "Save%" still needs enough padding-inclusive width to sit on one line at the
+  report's `text-xs` size; a compound header like "Human Total" needs correspondingly more. When
+  a column's tightest reasonable numeric width would clip its own header, widen the column —
+  never shrink or wrap the title to fit the data.
+- `table-layout: fixed` with tight `%` columns (Phase Summary spec below) is fine for the body
+  once every header fits at that width — verify by reading the rendered header row, not by
+  eyeballing the percentages.
 
 ### Data pattern — always inline JSON
 
@@ -534,7 +634,7 @@ const D = JSON.parse(document.getElementById('data').textContent);
 <div x-data="{ tab: location.hash.slice(1) || 'roles' }">
   <nav class="flex flex-wrap gap-1 sticky top-0 bg-white py-2 z-10">
     <button @click="tab='roles'; history.replaceState(null,'','#roles')"
-            :class="tab==='roles' ? 'bg-blue-600 text-white' : 'bg-white border'"
+            :class="tab==='roles' ? 'bg-[var(--brand-header)] text-white' : 'bg-white border'"
             class="px-3 py-1 rounded text-sm">Role Breakdown</button>
     <!-- … one button per tab … -->
   </nav>
@@ -638,7 +738,8 @@ new Chart(document.getElementById('roleDonut'), {
 ### WBS table — AG Grid
 
 AG Grid Community handles large WBS tables (1 000+ rows) with search, sort, column resize,
-and column pinning — no custom JS needed:
+and column pinning — no custom JS needed. AG Grid ships its own sticky header and left-pinned
+columns already, so do not wrap it in `.tbl-wrap` — see "Sticky tables" above:
 
 ```js
 const gridOptions = {
@@ -676,11 +777,15 @@ gridOptions.api.onFilterChanged(); // re-evaluate after checkbox state changes
 
 ### Phase Summary table spec
 
-Column widths via `<colgroup>` — no library sets these automatically:
+Column widths via `<colgroup>` — no library sets these automatically. Every width must still fit
+its own header label without wrapping (see "Header column width" above); these percentages are a
+starting point for a 700px+ wrapper, not a fixed rule:
 ```
 c-phase(28%) | c-tasks(5%) | c-hfe(7%) | c-hbe(7%) | c-htot(8%) | c-atot(8%) | c-save(7%) | c-hmd(8%) | c-amd(8%)
 ```
 Key rules:
+- Wrap the table in `.tbl-wrap` — sticky header + sticky first column (Phase) apply here like
+  every other table.
 - FE/BE column header labels: use a light colour on dark backgrounds (never dark-on-dark).
 - **Never append `%` after `r.pct`** if the value already contains `%`.
 - Numeric cells: right-aligned, no-wrap.
@@ -784,22 +889,24 @@ The table below the Gantt is the numeric companion to the visual. Column alignme
 Apply alignment via `<colgroup>` or `class="text-right"` on both `<th>` and `<td>` — never align headers left while cells are right or vice-versa. Numeric columns are `whitespace-nowrap`.
 
 ```html
+<div class="tbl-wrap overflow-x-auto rounded border border-slate-200">
 <table class="w-full text-sm border-collapse mt-3">
   <colgroup>
     <col style="width:35%"><col style="width:20%"><col style="width:20%"><col style="width:25%">
   </colgroup>
   <thead>
-    <tr class="bg-slate-100 text-slate-600">
-      <th class="text-left  px-3 py-2 font-semibold border border-slate-200">Phase</th>
-      <th class="text-right px-3 py-2 font-semibold border border-slate-200">Human mo</th>
-      <th class="text-right px-3 py-2 font-semibold border border-slate-200">AI mo</th>
-      <th class="text-left  px-3 py-2 font-semibold border border-slate-200">Milestone</th>
+    <tr>
+      <th class="text-left  px-3 py-2 font-semibold">Phase</th>
+      <th class="text-right px-3 py-2 font-semibold">Human mo</th>
+      <th class="text-right px-3 py-2 font-semibold">AI mo</th>
+      <th class="text-left  px-3 py-2 font-semibold">Milestone</th>
     </tr>
   </thead>
   <tbody>
     <!-- D.phases rendered here; numeric <td> must carry text-right to match headers -->
   </tbody>
 </table>
+</div>
 ```
 
 ### Calendar formula
@@ -951,6 +1058,14 @@ from the DELIVERY TOTAL row. Add a separate **AMS annual budget** row at the bot
 - **Timeline must be internally consistent.** Same phases and durations as the Gantt; dependency-driven bar positions; both Human and AI-assisted modes. Relative months (`M1…`) unless the input supplies a real start date — never invent a go-live date.
 - **Derived XLSX cells are formulas, source cells are literals.** Rates live once on a `Rates` sheet and are referenced by lookup. Set `wb.calculation.fullCalcOnLoad = True`.
 - **The XLSX is never the machine-readable source.** openpyxl writes formulas with no cached value. Emit computed figures to the HTML inline JSON; that is the artefact that gets indexed, diffed, and quoted. Never re-read the workbook you just wrote.
+- **One color-token palette across the whole report.** `--brand-header: #1f3a63` for the page
+  banner, every `<thead>`, and the active tab — never mix in a second Tailwind blue for the same
+  role. Save-rate badges use the shared `saveBadgeClass()` thresholds (≥50% green / ≥35% orange /
+  else red) everywhere a saving % renders.
+- **Every plain HTML table gets a sticky header and sticky first column.** Wrap it in
+  `.tbl-wrap` (Step 6, "Sticky tables"); AG Grid on the WBS tab is exempt — it ships its own
+  fixed header and `pinned: 'left'` column instead. Every `<th>` is sized to fit its own header
+  label without wrapping or clipping — never tune a column width to the numeric payload alone.
 
 ### Output checklist
 When finished, report:

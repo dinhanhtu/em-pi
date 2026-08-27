@@ -162,7 +162,15 @@ Invoke /sdd-behavior-audit <slug>.
 - Stale tests → remove, commit as "test(<slug>): remove stale assertion for BH-NNN"
 If specs/<slug>/behaviors.json does not exist, skip this gate.
 
-### 5f. Mark Done
+### 5f. AC Coverage Check
+Invoke /sdd-audit <slug> in spec AC-matrix mode.
+Reads specs/<slug>/spec.md ACs; locates implementation evidence; produces specs/<slug>/ac-coverage.md.
+- ❌ MISSING ACs → fix inline (S) or open sdd-feature (ML); do NOT mark done with MISSING ACs
+- ⚠️ PARTIAL ACs → document limitation in task update; treat as MISSING if unintentional
+- ✅ NEW / 📎 PRE-EXISTING → acceptable; commit ac-coverage.md
+If spec.md does not exist (S-lane or direct implementation), skip this gate.
+
+### 5g. Mark Done
 After all gates pass, run:
   update_feature_status({ slug: "<slug>", status: "done" })
 Do not mark done until all applicable gates pass.
