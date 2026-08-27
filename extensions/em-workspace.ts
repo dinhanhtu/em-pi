@@ -161,7 +161,29 @@ export default function (pi: ExtensionAPI) {
       );
     }
 
-    // Inject workspace context into the session
+    // Inject workspace context into the session — but guard against
+    // duplicate `session_start` emissions (observed: omp can fire this
+    // event twice ~0.7-0.9s apart on a single resume). Skip if the same
+    // injection already landed in the last few seconds.
+    const RECENT_INJECTION_WINDOW_MS = 10_000;
+    let skipInjection = false;
+    try {
+      const branch = ctx.sessionManager.getBranch();
+      for (let i = branch.length - 1; i >= 0; i--) {
+        const entry = branch[i];
+        if (entry.type !== "custom_message" || entry.customType !== "em_workspace_context") {
+          continue;
+        }
+        const age = Date.now() - new Date(entry.timestamp).getTime();
+        skipInjection = age >= 0 && age < RECENT_INJECTION_WINDOW_MS;
+        break;
+      }
+    } catch {
+      // sessionManager/getBranch unavailable — proceed with injection
+    }
+
+    if (skipInjection) return;
+
     const context: string[] = [];
 
     // Read constitution if present
@@ -171,8 +193,10 @@ export default function (pi: ExtensionAPI) {
       context.push(`## Project Constitution\n\n${constitution.slice(0, 2000)}`);
     }
 
-    // Read rules.json if present
-    const rulesPath = join(cwd, ".ai-workspace", "rules.json");
+    // Read rules.json if present (.em-sdd is current; .ai-workspace is legacy)
+    const rulesPath = existsSync(join(cwd, ".em-sdd", "rules.json"))
+      ? join(cwd, ".em-sdd", "rules.json")
+      : join(cwd, ".ai-workspace", "rules.json");
     if (existsSync(rulesPath)) {
       try {
         const rules = JSON.parse(readFileSync(rulesPath, "utf-8"));
