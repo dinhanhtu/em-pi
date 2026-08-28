@@ -6,7 +6,7 @@ default:
 
 # Type-check all extensions
 typecheck:
-    npm run typecheck
+    bun run typecheck
 
 # Validate pipeline.json structure and gate-phase correctness
 lint-pipeline:
@@ -18,7 +18,7 @@ lint-skills:
 
 # Full gate: typecheck + pipeline + skills
 check:
-    npm run check
+    bun run check
 
 # Route-accuracy eval — requires model gateway (BE-018); corpus at .em-sdd/routing-corpus.jsonl
 route:

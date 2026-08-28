@@ -12,10 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: oven-sh/setup-bun@v2
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install em CLI
         run: |
@@ -24,13 +25,13 @@ jobs:
             curl -fsSL https://github.com/travisdinh/ai-workspace/releases/latest/download/install.sh | sh
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Lint pipeline
-        run: npm run lint:pipeline
+        run: bun run lint:pipeline
 
       - name: Lint skills
-        run: npm run lint:skills
+        run: bun run lint:skills
