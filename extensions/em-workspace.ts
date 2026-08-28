@@ -1,5 +1,5 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { execSync, spawn } from "child_process";
+import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import { execSync, spawn, spawnSync } from "child_process";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
@@ -86,6 +86,49 @@ async function installOptionalDepsOnce(ctx: { ui: { notify: (msg: string, type?:
   }
 }
 
+/** Last UI context handed to us by `session_start`, cleared on `session_shutdown`. */
+let emStatusUi: ExtensionUIContext | undefined;
+
+/** `setTimeout` as a promise, per project convention (Promise.withResolvers over `new Promise`). */
+function delay(ms: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, ms);
+  return promise;
+}
+
+/**
+ * Poll `.em-sdd/.port` + a curl health probe until the background `em start`
+ * answers (or give up), then reflect it in the statusline — same
+ * `ui.setStatus(key, text)` mechanism em-agent-comms.ts uses for its own
+ * "💬 <room> http://…" segment.
+ */
+async function pollEmDashboard(
+  cwd: string,
+  ui: ExtensionUIContext,
+  attempts = 20,
+  delayMs = 500
+): Promise<void> {
+  const portFile = join(cwd, ".em-sdd", ".port");
+  for (let i = 0; i < attempts; i++) {
+    if (existsSync(portFile)) {
+      const port = Number(readFileSync(portFile, "utf-8").trim());
+      if (Number.isInteger(port) && port > 0) {
+        const probe = spawnSync(
+          "curl",
+          ["-s", "-o", "/dev/null", "-w", "%{http_code}", `http://127.0.0.1:${String(port)}/api/projects/health/${String(port)}`],
+          { encoding: "utf-8", timeout: 1500 }
+        );
+        if (probe.stdout?.trim() === "200") {
+          ui.setStatus("em", `🖥 em http://127.0.0.1:${String(port)}`);
+          return;
+        }
+      }
+    }
+    await delay(delayMs);
+  }
+  ui.setStatus("em", "⚠ em: dashboard did not start");
+}
+
 export default function (pi: ExtensionAPI) {
   // Apply reaper theme as default on every startup
   applyDefaultTheme();
@@ -118,29 +161,26 @@ export default function (pi: ExtensionAPI) {
       // fall through — let em start run below
     }
 
-    // Guard against double-start: skip if em is already serving this project.
-    // em prints its PID to a lockfile when running; check that before spawning.
-    let alreadyRunning = false;
-    try {
-      const out = execSync(
-        `pgrep -a em 2>/dev/null | grep -F "em.*--root.*${cwd}\\|em start" || true`,
-        { cwd, encoding: "utf-8" }
-      ).trim();
-      alreadyRunning = out.length > 0;
-    } catch {
-      // pgrep unavailable — proceed
-    }
+    // No local double-start guard here: `pgrep`-matching a spawned `em start`
+    // process can't distinguish projects (the child carries no --root/cwd in
+    // its argv), and a previous `grep -F` attempt at this made the check a
+    // permanent no-op. `em start` itself refuses to start twice for the same
+    // project (rust-cli/src/commands/start.rs: registry lookup + health
+    // check → bail with a clear error), so it's safe — and simpler — to
+    // always fire it and let em be the single source of truth.
+    const emChild = spawn("em", ["start"], {
+      cwd,
+      detached: true,
+      stdio: "ignore",
+    });
+    emChild.unref();
 
-    if (!alreadyRunning) {
-      // Fire `em start` in the background — keeps the RAG index, worktree state,
-      // and server in sync without blocking session startup.
-      const emChild = spawn("em", ["start"], {
-        cwd,
-        detached: true,
-        stdio: "ignore",
-      });
-      emChild.unref();
-    }
+    // Reflect the background dashboard in the statusline (same mechanism
+    // em-agent-comms.ts uses for its own "💬 <room> http://…" segment):
+    // show "starting" immediately, then the real URL once it answers.
+    emStatusUi = ctx.ui;
+    ctx.ui.setStatus("em", "⏳ em starting…");
+    void pollEmDashboard(cwd, ctx.ui);
 
     // Notify user that em workspace was detected
     ctx.ui.notify("em workspace detected — SDD skills loaded", "info");
@@ -220,6 +260,13 @@ export default function (pi: ExtensionAPI) {
         { triggerTurn: false }
       );
     }
+  });
+
+  // Clear the statusline segment when the session ends — the em dashboard
+  // itself keeps running in the background; only the UI handle goes away.
+  pi.on("session_shutdown", async () => {
+    emStatusUi?.setStatus("em", undefined);
+    emStatusUi = undefined;
   });
 
   // Register /em command for quick workspace status
