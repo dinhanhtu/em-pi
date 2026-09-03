@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>em-pi dashboard</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#111111">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.4 -apple-system, system-ui, sans-serif;
+    background: #111;
+    color: #eee;
+    padding: 12px calc(12px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
+  h1 { font-size: 18px; margin: 8px 4px 16px; display: flex; justify-content: space-between; align-items: center; }
+  h1 small { font-weight: normal; color: #888; font-size: 12px; }
+  .empty { color: #888; padding: 32px 8px; text-align: center; }
+  .card {
+    background: #1c1c1c;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    border: 1px solid #2a2a2a;
+  }
+  .card.omp { border-color: #3a5a8a; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .target { font-family: ui-monospace, monospace; font-weight: 600; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #2a2a2a; color: #aaa; }
+  .badge.omp { background: #2a3f5f; color: #8fb8ff; }
+  .badge.busy { background: #4a3a1a; color: #ffcc66; }
+  .badge.idle { background: #253825; color: #7fcf7f; }
+  .cwd { color: #888; font-size: 12px; margin-top: 4px; word-break: break-all; }
+  pre.preview {
+    margin: 8px 0 0;
+    padding: 8px;
+    background: #0a0a0a;
+    border-radius: 8px;
+    font-size: 11px;
+    color: #999;
+    max-height: 90px;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button, a.btn {
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #3a3a3a;
+    background: #262626;
+    color: #eee;
+    text-decoration: none;
+    display: inline-block;
+  }
+  button.primary, a.btn.primary { background: #2a5fd0; border-color: #2a5fd0; color: #fff; }
+  button.danger { background: #5a2a2a; border-color: #5a2a2a; }
+  button:disabled { opacity: 0.5; }
+  .link-box { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<h1>em-pi dashboard <small id="clock"></small></h1>
+<div id="panes" class="empty">Loading tmux panes…</div>
+<script src="/app.js"></script>
+</body>
+</html>

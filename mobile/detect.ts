@@ -1,0 +1,63 @@
+// Resolves each tmux pane to an omp target — either a pane directly running
+// `omp`, or one running `nvim` with an `omp` process nested inside one of
+// its `:terminal` buffers — and gives capture/send operations that work
+// identically for both, so callers never branch on how a session is hosted.
+
+import { capturePane, extractCollabLink, sendLiteralLine, type PaneInfo } from "./tmux.ts";
+import { discoverNvimSockets, listTerminals, readTerminalTail, sendToChannel } from "./nvim.ts";
+import { ProcessTree, listProcesses } from "./proctree.ts";
+
+export type OmpTarget =
+  | { kind: "direct"; paneId: string }
+  | { kind: "nested"; paneId: string; socket: string; channel: number; buf: number };
+
+export { extractCollabLink };
+
+export async function resolveOmpTargets(panes: PaneInfo[]): Promise<Map<string, OmpTarget>> {
+  const targets = new Map<string, OmpTarget>();
+
+  for (const pane of panes) {
+    if (pane.isOmp) targets.set(pane.paneId, { kind: "direct", paneId: pane.paneId });
+  }
+
+  const nvimPanes = panes.filter((p) => p.command === "nvim" && !targets.has(p.paneId));
+  if (nvimPanes.length === 0) return targets;
+
+  const [processes, sockets] = await Promise.all([listProcesses(), Promise.resolve(discoverNvimSockets())]);
+  const tree = new ProcessTree(processes);
+
+  for (const pane of nvimPanes) {
+    const ownSockets = sockets.filter((s) => tree.isAncestor(pane.pid, s.pid));
+    for (const { socket } of ownSockets) {
+      const terminals = await listTerminals(socket);
+      const hit = terminals.find((t) => t.jobPid != null && tree.findOmpDescendant(t.jobPid) != null);
+      if (hit && hit.channel != null) {
+        targets.set(pane.paneId, { kind: "nested", paneId: pane.paneId, socket, channel: hit.channel, buf: hit.buf });
+        break;
+      }
+    }
+  }
+
+  return targets;
+}
+
+export async function captureTarget(target: OmpTarget, lines = 30): Promise<string> {
+  if (target.kind === "direct") return capturePane(target.paneId, lines);
+  return readTerminalTail(target.socket, target.buf, lines);
+}
+
+/**
+ * Submits a command line to the target's input. For a direct pane this is
+ * the same tmux send-keys clear-then-type-then-Enter as before. For a
+ * session nested in an nvim `:terminal`, it writes the equivalent raw bytes
+ * (Ctrl-U, the command, CR) straight into that buffer's pty channel via
+ * nvim's RPC socket — deliberately not tmux send-keys, since that would hit
+ * whatever nvim mode/window currently has focus instead of the terminal.
+ */
+export async function sendCommand(target: OmpTarget, command: string): Promise<boolean> {
+  if (target.kind === "direct") {
+    await sendLiteralLine(target.paneId, command);
+    return true;
+  }
+  return sendToChannel(target.socket, target.channel, `\x15${command}\r`);
+}

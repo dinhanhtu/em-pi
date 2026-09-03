@@ -47,3 +47,7 @@ validate slug phase:
 # Show pending tasks
 tasks:
     em tasks
+
+# Run the tmux/collab mobile dashboard (see mobile/README.md for Tailscale/Cloudflare exposure)
+mobile port="4790":
+    bun run mobile/server.ts --port {{port}}

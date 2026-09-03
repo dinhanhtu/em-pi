@@ -211,7 +211,7 @@ export default function (pi: ExtensionAPI) {
       const branch = ctx.sessionManager.getBranch();
       for (let i = branch.length - 1; i >= 0; i--) {
         const entry = branch[i];
-        if (entry.type !== "custom_message" || entry.customType !== "em_workspace_context") {
+        if (!entry || entry.type !== "custom_message" || entry.customType !== "em_workspace_context") {
           continue;
         }
         const age = Date.now() - new Date(entry.timestamp).getTime();

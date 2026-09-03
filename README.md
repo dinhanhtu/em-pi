@@ -299,6 +299,22 @@ node bridge/em-pi-bridge.mjs --status
 
 See [docs/option-b-rpc-setup.md](docs/option-b-rpc-setup.md) for full setup instructions.
 
+## Mobile dashboard
+
+`mobile/` is a phone-reachable control panel: it lists every tmux pane on
+this machine, flags which ones are running `omp`, and lets you one-tap
+trigger that pane's own `/collab` (omp's built-in encrypted session-share)
+instead of alt-tabbing across panes to collect links by hand.
+
+```bash
+just mobile                          # http://127.0.0.1:4790
+MOBILE_DASHBOARD_TOKEN=$(openssl rand -hex 24) just mobile   # gate it before exposing
+```
+
+Reach it from your phone via Tailscale Serve (private, tailnet-only) or
+Cloudflare Tunnel (public URL) — see [mobile/README.md](mobile/README.md)
+for both setups and the security tradeoffs.
+
 ## Multi-agent features (optional)
 
 Install optional peer packages to unlock parallel, crew, and quality features:
@@ -439,6 +455,11 @@ See `pipeline.json` for the full stage graph and `AGENTS.md` for role constraint
   - `@narumitw/pi-lsp` — language-agnostic LSP diagnostics + source fixes ✅
   - `@danypops/pi-web-spider` — web search, llms.txt fetch, site crawling ✅
   - `pi-behavior-control` — verifier model watching every turn, speculation guard ✅
+
+- **Mobile dashboard** ✅
+  - `mobile/server.ts` — tmux inventory + one-tap `/collab` launcher, Bun server ✅
+  - Token-gated auth for Cloudflare Tunnel / LAN exposure ✅
+  - `mobile/README.md` — Tailscale Serve and Cloudflare Tunnel setup ✅
 
 ## License
 

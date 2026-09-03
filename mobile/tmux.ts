@@ -1,0 +1,103 @@
+// tmux shell-out helpers for the mobile dashboard.
+// All reads/writes are scoped to a specific pane id (e.g. "%12") — pane ids
+// are stable across pane creation/removal, unlike session:window.index
+// coordinates, so every write targets the id, never the coordinate.
+
+import { $ } from "bun";
+
+export interface PaneInfo {
+  paneId: string;
+  pid: number; // tmux's #{pane_pid} — the process tmux directly spawned in this pane
+  session: string;
+  window: number;
+  windowName: string;
+  index: number;
+  target: string; // human-readable session:window.pane label
+  command: string;
+  cwd: string;
+  focused: boolean;
+  isOmp: boolean;
+}
+
+const FIELDS = [
+  "#{session_name}",
+  "#{window_index}",
+  "#{window_name}",
+  "#{pane_index}",
+  "#{pane_id}",
+  "#{pane_pid}",
+  "#{pane_current_command}",
+  "#{pane_current_path}",
+  "#{pane_active}",
+];
+
+export async function listPanes(): Promise<PaneInfo[]> {
+  const res = await $`tmux list-panes -a -F ${FIELDS.join("\t")}`.nothrow().quiet();
+  if (res.exitCode !== 0) return [];
+  const lines = res.stdout.toString("utf8").split("\n").filter(Boolean);
+  return lines.map((line) => {
+    const parts = line.split("\t");
+    const session = parts[0] ?? "";
+    const windowIdx = parts[1] ?? "0";
+    const windowName = parts[2] ?? "";
+    const paneIdx = parts[3] ?? "0";
+    const paneId = parts[4] ?? "";
+    const pid = parts[5] ?? "0";
+    const command = parts[6] ?? "";
+    const cwd = parts[7] ?? "";
+    const active = parts[8] ?? "0";
+    return {
+      paneId,
+      pid: Number(pid),
+      session,
+      window: Number(windowIdx),
+      windowName,
+      index: Number(paneIdx),
+      target: `${session}:${windowIdx}.${paneIdx}`,
+      command,
+      cwd,
+      focused: active === "1",
+      isOmp: command === "omp",
+    };
+  });
+}
+
+export async function capturePane(paneId: string, lines = 30): Promise<string> {
+  const res = await $`tmux capture-pane -t ${paneId} -p -S -${lines}`.nothrow().quiet();
+  if (res.exitCode !== 0) return "";
+  return res.stdout.toString("utf8");
+}
+
+async function sendKey(paneId: string, key: string): Promise<void> {
+  await $`tmux send-keys -t ${paneId} ${key}`.nothrow().quiet();
+}
+
+/**
+ * Clears whatever is currently typed on the pane's input line, types `text`
+ * literally (so leading `/` isn't reinterpreted by tmux's key-name parser),
+ * then submits it with Enter. Mirrors what a person would do by hand after
+ * tabbing into the pane, including discarding any half-typed input already
+ * there — callers must only invoke this on panes they intend to drive.
+ */
+export async function sendLiteralLine(paneId: string, text: string): Promise<void> {
+  await sendKey(paneId, "C-u");
+  await $`tmux send-keys -t ${paneId} -l -- ${text}`.nothrow().quiet();
+  await sendKey(paneId, "Enter");
+}
+
+// Matches the plain-text form of the /collab web link, e.g.
+// "my.omp.sh/#mgAYTZwEnpRQtca0CTgn-Q.gdJUbTovD94ofDaa8YvhY0-ty16w4fn8PgB6PLnoA30"
+// printed by the host session. Deliberately does not match the
+// `omp join "<room>.<key>"` terminal form on the preceding line.
+const COLLAB_LINK_RE = /[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\/#[\w-]+\.[\w-]+/g;
+
+// Scrollback can contain an older /collab (or /collab view) link above a
+// newer one — e.g. re-running /collab view after /collab. Always take the
+// last match so a fresh command's output wins over stale history still
+// within the captured window.
+export function extractCollabLink(captured: string): string | null {
+  const matches = [...captured.matchAll(COLLAB_LINK_RE)];
+  if (matches.length === 0) return null;
+  const raw = matches[matches.length - 1]![0];
+  return raw.startsWith("http") ? raw : `https://${raw}`;
+}
