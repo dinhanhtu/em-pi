@@ -187,6 +187,19 @@ lane and produce that lane's outputs. Steps 1–5 below apply to the **M/L** lan
 - **Human override** — overridable before any artifact is authored. Update the same row's `lane` field and produce that lane's outputs.
 - **Escalation** — if scope grows mid-flight, promote the lane (XS→S→ML) on the same row; carry forward existing artifacts, author only the remaining heavier-lane artifacts.
 
+#### Implementation-detection check (immediately after lane decision)
+
+```bash
+git log --oneline -20 | grep -iE "<slug>|<ticket-id>" || true   # recent commits
+git status --short src/ 2>/dev/null | head -10                   # uncommitted changes
+```
+
+**If implementation already exists** (commits or dirty files touching this scope):
+- Print `⚠️  RETROACTIVE MODE — implementation detected before spec was authored.`
+- Artifacts document what was built, not plan what to build; skip the human-review gate after tasks.
+- Run `/sdd-audit <slug>` first (if not done) — feed every gap into the spec as a functional requirement.
+- Fix/refactor: grep every caller of the affected symbol/field (see `/sdd-specify`'s affected-surfaces scan) before writing scope.
+
 ### Step 0b — SUBMODULE GATE
 
 **Run this before authoring any artifact (all lanes, including XS/S).** Every submodule must be current before any work begins.
@@ -213,12 +226,17 @@ if [ -n "$DIRTY" ]; then
   exit 1
 fi
 
-# Determine integration branch (prefer develop > dev > main > master)
-INTEGRATION=$(git branch -r | grep -E 'origin/(develop|dev|main|master)' | head -1 | sed 's|origin/||' | xargs)
+# Determine base branch:
+# 1. Use production if it exists — feature branches must base off production, not integration
+# 2. Fall back to integration branch (develop > dev > main > master)
+BASE=$(git branch -r | grep -E 'origin/production$' | head -1 | sed 's|origin/||' | xargs)
+if [ -z "$BASE" ]; then
+  BASE=$(git branch -r | grep -E 'origin/(develop|dev|main|master)' | head -1 | sed 's|origin/||' | xargs)
+fi
 
 git fetch origin
-git checkout $INTEGRATION
-git pull origin $INTEGRATION
+git checkout $BASE
+git pull origin $BASE
 ```
 
 **BLOCKED** if any submodule has uncommitted changes — do not pull or continue. Instruct the user to stash or commit changes in `<submodule-path>` first, then re-run.
@@ -227,8 +245,8 @@ Report after Part A:
 
 ```
 Submodules updated:
-  ✓ <submodule-1>  →  <integration-branch> @ <short-sha>
-  ✓ <submodule-2>  →  <integration-branch> @ <short-sha>
+  ✓ <submodule-1>  →  <base-branch> @ <short-sha>   # production if exists, else develop/main
+  ✓ <submodule-2>  →  <base-branch> @ <short-sha>
 ```
 
 #### Part B — Create feature branch in affected submodules (M/L only)
@@ -345,10 +363,20 @@ NFR coverage, and auto-generates an ADR when a significant arch decision is dete
 
 ### Step 3 — TEST CASES
 
-Invoke the `sdd-testcases` skill (fallback: read `.claude/skills/sdd-testcases.md`) to write `specs/<slug>/testcases.json` (one
-manual test case per acceptance scenario, ITSM-compatible columns from
-`em template testcases`, traceable to US#/FR ids). Then **gate**:
-`em validate <slug> testcases`. If blocked (exit 1) → stop. If passed (exit 0) → continue automatically to Step 4.
+Invoke the `sdd-testcases` skill (fallback: read `.claude/skills/sdd-testcases.md`) to produce:
+- `specs/<slug>/testcases.json` — one test case per acceptance scenario, ITSM-compatible, traceable to US#/FR ids
+- `specs/<slug>/tc-coverage.md` — FR coverage matrix proving every FR is referenced by at least one TC
+
+The skill runs a **deterministic FR coverage script** (Step 4b in `sdd-testcases`) that mechanically
+cross-references spec FRs against TC `Notes` fields. This check exits 1 on any gap — pipeline STOPS
+until every FR is either covered by a TC or has a written justification in `tc-coverage.md`.
+
+Then gate: `em validate <slug> testcases`. If blocked (exit 1) → stop. If passed (exit 0) AND
+`tc-coverage.md` has no unresolved ❌ rows → continue automatically to Step 4.
+
+> **Why this matters**: without a coverage check, an agent under token pressure can produce 20 TCs
+> for 40 FRs and silently pass the structural gate. The deterministic script makes gaps impossible
+> to miss — for every feature, every project, regardless of how the agent runs the skill.
 
 ### Step 4 — TASKS
 
@@ -380,6 +408,17 @@ Do **not** implement. Before handing back:
    - Primary: `import_tasks({ slug: "<slug>" })` (project-hub MCP)
    - Fallback: invoke the `sdd-import` skill (`/sdd-import <slug>`)
 
+
+5. **Commit convention reminder** — read the commitlint config and show a worked example (never "use the project's format"):
+   ```bash
+   cat .commitlintrc.js 2>/dev/null || cat commitlint.config.cjs 2>/dev/null | head -20
+   ```
+   Extract `headerPattern` and emit a matching example:
+   ```
+   [be-snapshot][feat] apply per-project date bounds for portfolio BE   # custom bracket pattern
+   feat(be-snapshot): apply per-project date bounds for portfolio BE    # standard conventional commits
+   ```
+
 ```
 🧭 SDD FEATURE: <slug>  (PROJ <code> · FEAT <code>)  category: <category>
    ✅ specify   spec.md           (US:<n> FR:<n> SC:<n> NFR:<n>)  [warnings: <n>]
@@ -387,6 +426,7 @@ Do **not** implement. Before handing back:
    ✅ plan      plan.md           (contracts:<n>)                  [warnings: <n>]
    ✅ sa-review sa-review.md      (blocking:0 warnings:<n> ADR:<id|none>)
    ✅ testcases testcases.json    (cases:<n>)                      [warnings: <n>]
+   ✅ coverage  tc-coverage.md    (FR:<n>/<n> ✅  US:<n>/<n> ✅  gaps: none)
    ✅ tasks     tasks.md          (tasks:<n>, parallel:<n>)        [warnings: <n>]
    ✅ harness   lint: 0 errors · replay: MATCH · cassettes: recorded
    Gate: all passed.   Open clarifications: <list NEEDS CLARIFICATION>

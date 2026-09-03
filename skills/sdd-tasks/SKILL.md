@@ -77,6 +77,7 @@ A tasks.md that covers a feature with known UI stubs but omits BE or FE wiring t
 - Each task should be completable in under 30 minutes
 - If a task is too big, split it
 - Mark parallel opportunities aggressively — independent file changes can always be parallel
+- **Homogeneous sweep — group, don't split**: ≥3 call sites in one file get the same mechanical transform (e.g. `fn(prisma, ids, epoch, end)` → `fn(prisma, bounds)`) → emit **one** `[sweep]` task listing every site as a bullet, not N tasks (mixed old/new signatures mid-file is always broken; the sweep is atomic). Split into sub-tasks (`.1`, `.2`…) only when sites live in independent functions/files.
 - Every user story from the spec must map to at least one task
 - Include a final "Import to dashboard" reminder: after saving, run the import via the AI Workspace dashboard or API
 - Read `cat specs/{feature-slug}/contracts/*` first. For each frozen contract, emit one implementation task PER LAYER the feature needs (BE/FE/AND/iOS), all tagged `[CT:<id>]` and marked `[P]`, plus one `QA` contract-test task tagged `[CT:<id>]`. These share one frozen api/params/response so the layers build SIMULTANEOUSLY — a contract task depends only on its contract being Frozen, never on a sibling layer

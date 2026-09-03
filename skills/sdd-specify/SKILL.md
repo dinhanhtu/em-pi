@@ -133,6 +133,11 @@ For this phase, pull: **use case flows, main and alternate flows, business rules
 2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`
 3. Run `em template spec` (shell — mcp_run cannot run em) to read the spec template
 4. Use `mcp_run` to check existing specs: `ls specs/` and inspect any related ones
+5. **Fix/refactor: scan affected surfaces before writing scope** — for fix/correct/enforce/replace/refactor/migrate/restrict/filter features, grep every caller of the affected function/field/pattern before drafting scope:
+   ```bash
+   grep -rn "new Date(0)\|affected_fn\|affected_field" src/ --include="*.ts" | grep -v "spec\|test\|node_modules"
+   ```
+   List every hit under an **"Affected surfaces"** sub-list in Assumptions; state explicit exclusions (e.g. frozen snapshots) rather than omitting them silently.
 
 ## Feature to specify
 
