@@ -197,14 +197,35 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 - No horizontal scroll at any breakpoint.
 - If the spec has a **Responsive Behavior** section, match it exactly. If it doesn't, apply sensible defaults and note the gap in the commit message.
 
-**Prototype/design fidelity checklist (run for any task that implements a form, modal, dialog, or any UI component with a prototype or design reference in `docs/input/`):**
-- **Field order**: match the prototype exactly — do not reorder form fields based on personal preference or "logical grouping". Extract every `<label>` or field name from the prototype HTML/Figma in DOM order and implement that order verbatim.
-- **Field labels**: use the exact label text from the prototype (`"Delivery Status"` ≠ `"Status"`). Copy-paste; do not paraphrase.
-- **Button labels**: match exactly (`"Save Milestone"` ≠ `"Save Changes"`). Check every action button in the prototype's modal footer.
-- **Hint / helper text**: match the prototype's `form-hint` or annotation text verbatim (`"Automatically recorded when status is changed to Done. Not editable."` is the single source of truth, not a paraphrase).
-- **Conditional visibility rules**: implement exactly which fields appear/hide on state change — verify by tracing the prototype's JS event handler, not by inferring from the spec text alone.
-- **How to audit**: open the prototype HTML, extract labels + sections in DOM order (`re.findall(r'class="form-label"[^>]*>(.*?)</label>', content)`), then diff against the component's render output. Any mismatch is a bug.
-- If no prototype exists but a `spec.md` Visual Requirements section does, treat its field-order table as the authority.
+**Prototype/design fidelity — 3-way diff (run for any task that implements a form, modal, dialog, or UI component):**
+
+The spec is a derived artifact. The prototype source is the ground truth. After writing the code,
+verify the full chain: **prototype source → spec field-order table → generated code**. A mismatch
+at either step is a bug — even if code matches the spec, the spec may have paraphrased the prototype.
+
+Step-by-step:
+1. **Locate the prototype source** — read the `> Source:` citation in `spec.md`'s Visual Requirements
+   section; it names the actual file(s). If the spec has no citation, discover them:
+   ```bash
+   ls docs/input/<ticket>/   # list all files — the HTML file(s) may have any name
+   ```
+   There may be multiple HTML files per ticket (any name). Read each one that contains
+   the form/modal being implemented. Never assume the filename.
+2. **Extract from prototype** — collect labels in DOM order:
+   `re.findall(r'class="form-label"[^>]*>(.*?)</label>', html, re.DOTALL)` for HTML.
+   Also collect: button labels from the footer, hint strings from `form-hint` divs, conditional
+   section visibility from the JS handler. This is Column A.
+3. **Extract from spec** — read the `### Form / Modal Field Order` table in `spec.md`.
+   This is Column B. If the table is absent, the spec skipped this step — fall back to Column A only.
+4. **Extract from code** — list every `label=`, `InputLabel`, `Typography` label, button text, and
+   `helperText` in the component you just wrote. This is Column C.
+5. **3-way diff** — A vs B vs C must all agree:
+   - A ≠ B → spec paraphrased the prototype; fix the spec AND the code to match A
+   - B ≠ C → implementation diverged from spec; fix the code to match B (which must equal A)
+   - A = B ≠ C → implementation bug; fix C
+   - Any mismatch → do NOT mark the task done until all three columns agree
+6. **Document the result** in the commit message: `Fidelity: prototype/spec/code ✓` or list each
+   discrepancy found and fixed.
 
 1. Read the task description and referenced file paths
 2. Implement the change — follow existing code patterns found via `search_project`. If Step 1.5 ran,

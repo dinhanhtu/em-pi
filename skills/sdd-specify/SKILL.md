@@ -68,16 +68,34 @@ ls specs/{feature-slug}/design-reference.md 2>/dev/null \
   [List the token variables used by this feature's components]
 
   ### Form / Modal Field Order
-  For each form, modal, or dialog in the prototype, extract field names **in DOM order** by reading
-  the prototype HTML and collecting every `form-label` element text in DOM appearance order
-  (use `re.findall(r'class="form-label"[^>]*>(.*?)</label>', html, re.DOTALL)` for HTML prototypes).
-  List the result as a numbered sequence:
-  - **ModalName** (e.g. Add/Edit Milestone modal):
-    1. Field name (type: text | date | select | textarea | file-upload | readonly) — required/optional
-    2. …
-    - Conditional fields: state which field(s) trigger their visibility and the trigger value
-    - Button labels: list every action button label verbatim from the modal footer
-    - Hint text: capture each `form-hint` / helper text string verbatim
+  > Source: `docs/input/<ticket>/*.html` — discover the file(s) first, then quote verbatim from them.
+  > The filename is NOT always `prototype.html` — list every HTML file found and read each one.
+  > Implementers MUST use these exact strings; do NOT paraphrase.
+
+  **Step 1 — discover source files:**
+  ```bash
+  ls docs/input/<ticket>/          # list all files; note every *.html
+  ```
+  There may be multiple HTML files per ticket (any name). Read each one that contains
+  the form/modal being specified.
+
+  **Step 2 — extract in DOM order from each relevant file:**
+  `re.findall(r'class="form-label"[^>]*>(.*?)</label>', html, re.DOTALL)` — strip inner HTML tags for
+  plain text; keep inline annotations (e.g. `Optional`, `Auto-recorded`) as part of the label string.
+  Also extract: button labels from `modal-footer`, hint strings from `form-hint` divs, conditional
+  section IDs and their trigger condition from the JS event handler.
+
+  **Step 3 — produce a table for each modal, citing the actual filename:**
+
+  | # | Label (verbatim from source) | Source file:line | Type | Required | Condition |
+  |---|---|---|---|---|---|
+  | 1 | `"<exact label text from source>"` | `<actual-filename>.html:L<N>` | text \| date \| select \| textarea \| file-upload \| readonly | ✅ \| optional | always \| `<trigger field> = <value>` |
+  | … | … | … | … | … | … |
+
+  Below the table, list verbatim (citing actual filename:line):
+  - **Button labels** (footer): `"<label>"` · `"<label>"` — source: `<actual-filename>.html:L<N>`
+  - **Hint strings**: `<field>` → `"<exact hint text>"` — source: `<actual-filename>.html:L<N>`
+  - **Inline annotations**: `"<label>"` carries `<annotation text>` span — source: `<actual-filename>.html:L<N>`
 
   ### Component Specifications
   For each component from the design reference:
