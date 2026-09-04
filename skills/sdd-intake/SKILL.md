@@ -97,6 +97,39 @@ sha256sum <file1> <file2> ...
 ```
 Store the results in `source_hashes` (path → hash) so downstream skills can detect requirement drift.
 
+### Step 4a.1 — Build the Requirements Inventory
+
+Before writing the greenlight file, extract every atomic requirement statement from the assessed
+documents into `docs/input/requirements-inventory.json`. This is the anchor artifact that lets
+downstream phases prove every functional requirement in the spec actually traces back to a written
+line in the SRS — not just to the AI's summary of it.
+
+1. Walk each assessed document section (use the `_map.md` line ranges from Step 1).
+2. Extract every atomic, testable statement — one requirement, business rule, constraint, or
+   validation rule per entry. Split compound sentences ("X shall do A and B") into separate entries.
+3. Assign IDs `REQ-NNN`, sequential across the whole project. If `docs/input/requirements-inventory.json`
+   already exists, read it first and continue the counter — never renumber existing entries.
+4. Each entry:
+   ```json
+   {
+     "id": "REQ-014",
+     "text": "One atomic requirement statement, close to the source wording.",
+     "source": "docs/input/srs.md:118-121",
+     "category": "functional | non-functional | constraint | business-rule",
+     "status": "active"
+   }
+   ```
+5. Merge into `docs/input/requirements-inventory.json` (a JSON array). Append new entries; never
+   edit or renumber existing ones. If a document revision changes a requirement's meaning, add a
+   new entry and mark the old one `"status": "superseded"`, `"superseded_by": "<new-id>"`.
+
+This inventory is read by `/sdd-specify` (every FR must cite the REQ-IDs it derives from) and
+`/sdd-trace-audit` (flags REQs with no FR, and FRs with no REQ — orphan detection in both
+directions). If `/sdd-specify` runs without intake ever having been run, it builds this file
+itself using this same procedure — this step is not a hard prerequisite, just the earliest point
+to do it once.
+
+
 Write `docs/input/.intake-passed.json`:
 
 ```json
@@ -117,6 +150,10 @@ Write `docs/input/.intake-passed.json`:
     "scope_boundary": "present|partial",
     "tech_constraints": "present|partial"
   },
+  "requirements_inventory": {
+    "path": "docs/input/requirements-inventory.json",
+    "count": "<N entries added this run>"
+  },
   "notes": "<any advisory observations>"
 }
 ```
@@ -126,6 +163,7 @@ Report:
 ✅ INTAKE PASSED — ready for /sdd-feature or /sdd-project-plan
    Score: <N>/14
    Documents: <count> files assessed
+   Requirements extracted: <N> → docs/input/requirements-inventory.json
    Advisory: <any non-blocking observations>
 ▶ Next: /sdd-project-plan (multi-feature) or /sdd-feature <slug> (single feature)
 ```

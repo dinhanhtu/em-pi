@@ -12,6 +12,10 @@ Break an implementation plan into a granular task checklist.
 2. Use `mcp_run` to read the spec: `cat specs/{feature-slug}/spec.md`
 3. Run `em template tasks` (shell — mcp_run cannot run em) to read the tasks template
 4. Use `search_project` to understand current codebase patterns for accurate task scoping
+5. Read `specs/{feature-slug}/testcases.json` (if it exists) and `specs/{feature-slug}/behaviors-snapshot.jsonl`
+   (if it exists — written by `sdd-behaviors` Step 1b) — build a TC-ID → task and BH-ID → task map
+   as you write tasks below. This is the last unlinked hop in the chain: without it, `sdd-implement`
+   has no test to write first and no way to do TDD.
 
 ## Feature to decompose
 
@@ -27,6 +31,7 @@ A `tasks.md` following the template format:
 - `[P]` marks tasks that can run in parallel (different files, no dependencies)
 - `[US1]`, `[US2]` tags link tasks to user stories
 - `[CT:<id>]` tags link a task to the interface contract it implements (e.g. `[CT:CKK-AUTH-CT-001]`)
+- `[TC:<id>]` tags link a task to the test case(s) in `testcases.json` it must make pass (e.g. `[TC:TC-007]`); `[BH:<id>]` tags link to the behavior ledger entries it satisfies (e.g. `[BH:UI-042]`). Every task under a User Story phase carries at least one `[TC:...]` (or `[BH:...]` when no testcases.json exists yet) — this is what lets `/sdd-implement` write the failing test before the code.
 - Sub-tasks: a task too big for one sitting splits into children by appending `.N` to its id (`CKK-AUTH-BE-008.1`), listed indented under the parent; the dashboard nests them and rolls status up
 - Checkpoints after each phase for validation
 - Dependency and execution order section at the bottom
@@ -69,6 +74,52 @@ the BE+FE+QA triple.
 
 A tasks.md that covers a feature with known UI stubs but omits BE or FE wiring tasks is
 **incomplete** — do not mark the phase done.
+
+## UI Wiring Coverage (mandatory check before writing tasks)
+
+For every **new UI component** the feature builds, verify it is wired into its parent screen. A component that exists but is never mounted is a missing integration. For each new component:
+
+1. Identify the parent page/layout that must render it (check spec screen flow and prototype).
+2. Search the codebase for the parent file — confirm the component is imported and rendered.
+3. If the parent file does NOT yet import/render the component, **emit an explicit wiring task**:
+   - Tag `[FE]`, reference the component and the target parent file.
+   - Example: `Wire MilestoneTab into DetailProject.tsx tab bar (add tab button + conditional render)`
+4. If the component is behind a tab, also verify the tab is **not disabled** (search for `disabled` prop on the tab element).
+
+A tasks.md that builds a component but omits its wiring into the parent page is **incomplete**.
+
+## TC & Behavior Coverage (mandatory check before writing tasks)
+
+Before finalizing tasks.md, verify every P1/P2 test case and behavior is reachable from a task:
+
+1. List every `TC-NNN` in `testcases.json` (all, if the file exists) and every `BH-NNN`/domain-prefixed
+   ID in `behaviors-snapshot.jsonl` (if it exists) for this feature.
+2. For each, confirm at least one task in tasks.md carries its `[TC:...]` or `[BH:...]` tag.
+3. Any TC/behavior with **no** owning task → **emit one**. A test case that exists but that no task
+   is responsible for making pass will never get implemented against — it just sits in
+   `testcases.json` until someone manually runs it and finds a gap.
+4. The reverse also matters: a task that implements a User Story but carries **no** `[TC:...]`/`[BH:...]`
+   tag has nothing for `/sdd-implement` to write a failing test against — it will fall back to
+   code-first/test-after. That's acceptable only for `INFRA`/`DOC`/setup tasks; flag it as a gap for
+   any `BE`/`FE`/`AND`/`IOS` task under a User Story phase.
+
+A tasks.md with unmapped TCs/behaviors, or User Story tasks with no test linkage, is **incomplete**.
+
+## Permission Constant Mirror (mandatory for any task that adds BE permissions)
+
+When a task adds new permission strings to the backend (e.g. `libs/common/permission.ts`), the corresponding FE permission constant file must also be updated. For each new permission group added:
+
+1. Identify the FE permission constants file (typically `src/constants/permission.ts`).
+2. **Emit a paired FE INFRA task**: add matching constants mirroring the exact BE string values.
+   - Example: `Add PROJECT.DELIVERY_MILESTONE.{VIEW,CREATE,UPDATE,DELETE} to src/constants/permission.ts`
+3. Tag the task `[FE]` and `[P]` alongside the BE permission task (they are independent).
+4. **After writing tasks.md**, verify the mirror is already complete by calling:
+   ```
+   check_permission_mirror({})
+   ```
+   If it returns `MISSING` strings for this feature's new permission group, add the FE INFRA task (step 2) before the tasks.md is committed. `ORPHAN` results are informational — no action required.
+
+Skipping this means the FE must use hardcoded strings or identity checks instead of typed constants — both are bugs waiting to happen.
 
 ## Rules
 

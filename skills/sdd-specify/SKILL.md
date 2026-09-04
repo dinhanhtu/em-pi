@@ -56,7 +56,7 @@ ls specs/{feature-slug}/design-reference.md 2>/dev/null \
 ```
 
 **Path A — design reference EXISTS** (`design-reference.md` or html/wireframe found):
-- Read it fully: `cat specs/{feature-slug}/design-reference.md`
+- Read it fully: `cat specs/{feature-slug}/design-reference.md` (or the HTML prototype in `docs/input/`)
 - When writing the spec (Step 2), add a **Visual Requirements** section after Edge Cases:
 
   ```markdown
@@ -66,6 +66,18 @@ ls specs/{feature-slug}/design-reference.md 2>/dev/null \
 
   ### Design Tokens
   [List the token variables used by this feature's components]
+
+  ### Form / Modal Field Order
+  For each form, modal, or dialog in the prototype, extract field names **in DOM order** by reading
+  the prototype HTML and collecting every `form-label` element text in DOM appearance order
+  (use `re.findall(r'class="form-label"[^>]*>(.*?)</label>', html, re.DOTALL)` for HTML prototypes).
+  List the result as a numbered sequence:
+  - **ModalName** (e.g. Add/Edit Milestone modal):
+    1. Field name (type: text | date | select | textarea | file-upload | readonly) — required/optional
+    2. …
+    - Conditional fields: state which field(s) trigger their visibility and the trigger value
+    - Button labels: list every action button label verbatim from the modal footer
+    - Hint text: capture each `form-hint` / helper text string verbatim
 
   ### Component Specifications
   For each component from the design reference:
@@ -84,11 +96,11 @@ ls specs/{feature-slug}/design-reference.md 2>/dev/null \
   ### Acceptance Criteria (visual)
   - **Given** [page loads], **When** [user sees component X], **Then** [exact visual state
     from design-reference, e.g. "active tab has 2.5px bottom border in `--brand` color"]
+  - **Given** [modal opens], **When** [user sees form], **Then** [fields appear in exact prototype order with exact label text]
   - **Given** [viewport is mobile ≤767px], **When** [user views the page], **Then** [layout matches mobile spec — no horizontal overflow]
   ```
 
-  Add at least **one visual AC per component** and **one responsive AC per layout area** named
-  in the design reference. Both are required for the spec to pass the `sdd-validate` gate.
+  Add at least **one visual AC per component**, **one field-order AC per form/modal**, and **one responsive AC per layout area** named in the design reference. All three are required for the spec to pass the `sdd-validate` gate.
 
 **Path B — no design reference found:**
 - **STOP. Do NOT write the spec.**
@@ -124,6 +136,10 @@ Input requirements are often large multi-section documents. Read strategically:
 2. Read `_map.md` — it lists every section with its exact line range
 3. Read only the sections this phase needs with `head -n <end> <file> | tail -n +<start>`
 4. Cite sources in the spec as `file:start-end` so reviewers can verify requirements against the exact lines
+5. Read `docs/input/requirements-inventory.json`. If it doesn't exist yet (intake was skipped),
+   build it now using the same extraction procedure as `sdd-intake` Step 4a.1 (atomic `REQ-NNN`
+   entries with `source: file:start-end`) before continuing — every FR you write below must cite
+   the REQ-ID(s) it derives from.
 
 For this phase, pull: **use case flows, main and alternate flows, business rules, default state**.
 
@@ -148,7 +164,7 @@ $ARGUMENTS
 A `spec.md` following the template structure:
 - **User Stories** with priorities (P1/P2/P3), acceptance scenarios (Given/When/Then), and independent tests
 - **Feature Code** in the front matter — a short uppercase token for this feature (e.g. `AUTH`)
-- **Functional Requirements** (`{PROJ}-{FEAT}-FR-001`, e.g. `CKK-AUTH-FR-001`; PROJ from the constitution) — specific, testable
+- **Functional Requirements** (`{PROJ}-{FEAT}-FR-001 [REQ-014, REQ-015]`, e.g. `CKK-AUTH-FR-001 [REQ-003]`; PROJ from the constitution) — specific, testable. Every FR cites the `REQ-ID`(s) from `docs/input/requirements-inventory.json` it derives from. An FR with no REQ citation is an invented requirement — either find its REQ, add a `[NEEDS CLARIFICATION]` marker asking the stakeholder to confirm it belongs, or drop it.
 - **Key Entities** if the feature involves data
 - **Edge Cases** — boundary conditions and error scenarios
 - **Non-Functional Requirements** — see section below
@@ -197,6 +213,82 @@ apply, write `N/A — <one-line reason>`.
 - Cross-reference the constitution principles — flag any conflicts
 - Keep scope tight: if the feature is too broad, recommend splitting
 
+## Requirement Coverage Gate (mandatory, deterministic — run after saving spec.md)
+
+This mirrors the FR-coverage script in `sdd-testcases` Step 4b, one layer earlier: it proves every
+FR actually traces to a written SRS line, and flags any SRS requirement the spec silently dropped.
+Not agent judgment — a mechanical cross-reference between `requirements-inventory.json` and the
+`[REQ-NNN]` citations you just wrote into `spec.md`.
+
+```bash
+python3 - specs/{slug} docs/input/requirements-inventory.json <<'PYEOF'
+import json, re, sys
+from pathlib import Path
+
+slug_dir = Path(sys.argv[1])
+inv_path = Path(sys.argv[2])
+spec = (slug_dir / "spec.md").read_text()
+
+if not inv_path.exists():
+    print("ℹ️  No requirements-inventory.json found — skipping REQ coverage check.")
+    sys.exit(0)
+
+inventory = json.loads(inv_path.read_text())
+active_reqs = {e["id"] for e in inventory if e.get("status", "active") == "active"}
+if not active_reqs:
+    print("ℹ️  Requirements inventory is empty — skipping REQ coverage check.")
+    sys.exit(0)
+
+# Every FR line: capture the FR id and its bracketed REQ citation, e.g. "FR-001 [REQ-003, REQ-004]"
+fr_lines = re.findall(r'FR-(\d+)[^\n\[]*\[([^\]]*)\]', spec)
+all_fr_ids = set(re.findall(r'[A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-FR-\d+', spec))
+
+cited_reqs = set()
+frs_without_req = []
+seen_fr_nums = set()
+for fr_num, bracket in fr_lines:
+    seen_fr_nums.add(fr_num)
+    reqs_here = set(re.findall(r'REQ-\d+', bracket))
+    if not reqs_here:
+        frs_without_req.append(f"FR-{fr_num}")
+    cited_reqs |= reqs_here
+
+# FRs that appear in the doc but were never matched by the citation regex at all (no bracket present)
+uncited_fr_nums = {re.search(r'FR-(\d+)', fr).group(1) for fr in all_fr_ids} - seen_fr_nums
+frs_without_req += [f"FR-{n}" for n in sorted(uncited_fr_nums)]
+
+missing_reqs = sorted(active_reqs - cited_reqs)
+
+ok = True
+if frs_without_req:
+    ok = False
+    print(f"❌ {len(frs_without_req)} FR(s) with no REQ-ID citation (invented, not traced to SRS):")
+    for fid in sorted(set(frs_without_req)):
+        print(f"   {fid}")
+if missing_reqs:
+    ok = False
+    print(f"❌ {len(missing_reqs)} REQ(s) from the SRS never cited by any FR (silently dropped):")
+    for rid in missing_reqs:
+        print(f"   {rid}")
+
+if not ok:
+    print()
+    print("Fix: for each orphan FR, either cite its real REQ-ID(s) or add a")
+    print("     [NEEDS CLARIFICATION] marker if it isn't actually in the SRS.")
+    print("     For each missing REQ, add an FR that covers it, or write a justification")
+    print("     in req-coverage.md under 'Justifications' (e.g. covered by NFR, out of scope).")
+    sys.exit(1)
+
+print(f"✅ REQ coverage: {len(active_reqs)}/{len(active_reqs)} REQs cited, 0 orphan FRs.")
+PYEOF
+```
+
+- **Exit 1** → pipeline STOPS. Fix citations (or write a justification), then re-run until exit 0.
+- **Exit 0** → write `specs/{slug}/req-coverage.md` (same table shape as `tc-coverage.md`: REQ ID |
+  short text | covered by FR | status; plus a `## Justifications` section for any REQ intentionally
+  left uncovered) and continue to `## Record Token Usage` below.
+
+
 ## Record Token Usage
 
 After completing this phase (when running standalone, not via `sdd-feature`), record token usage so the spec phase cost is captured. Skip this step if the spec was authored inside a full `sdd-feature` run — that skill calls `record_pipeline_tokens` once with all three phases at the end.
@@ -217,6 +309,7 @@ record_pipeline_tokens({
 
 Estimate tokens: ~4 tokens/word for context read + generated text. Spec phase typically ~5–15k tokens. When unsure, use the midpoint (~10k).
 
-When finished, report: feature slug, number of user stories, number of requirements, and the file path.
+When finished, report: feature slug, number of user stories, number of requirements, REQ coverage
+result (N/N, 0 orphan FRs), and the file path.
 
 ▶ Next: `/sdd-plan <slug>`  (or `/sdd-sa-review <slug>` after plan for M/L features)

@@ -317,8 +317,11 @@ only needs to confirm or override, not design from scratch.
 ### Step 1 — SPECIFY
 
 Invoke the `sdd-specify` skill (fallback: read `.claude/skills/sdd-specify.md`) to write `specs/<slug>/spec.md` (prioritized user
-stories with Given/When/Then, `{PROJ}-{FEAT}-FR-NNN` requirements, key entities, edge cases, measurable
-success criteria, assumptions). Then **gate**: `em validate <slug> spec`. If blocked (exit 1) → stop. If passed (exit 0) → continue automatically to Step 1b.
+stories with Given/When/Then, `{PROJ}-{FEAT}-FR-NNN [REQ-...]` requirements citing `docs/input/requirements-inventory.json`,
+key entities, edge cases, measurable success criteria, assumptions). This also runs the deterministic
+**Requirement Coverage Gate** (spec's own Step, after saving) producing `specs/<slug>/req-coverage.md`
+— exits 1 on any orphan FR (invented, no REQ) or orphan REQ (SRS requirement silently dropped).
+Then **gate**: `em validate <slug> spec`. If blocked (exit 1) → stop. If passed (exit 0) → continue automatically to Step 1b.
 
 ### Step 1b — BEHAVIORS
 
@@ -381,9 +384,22 @@ Then gate: `em validate <slug> testcases`. If blocked (exit 1) → stop. If pass
 ### Step 4 — TASKS
 
 Invoke the `sdd-tasks` skill (fallback: read `.claude/skills/sdd-tasks.md`) to write `specs/<slug>/tasks.md` (ids
-`{PROJ}-{FEAT}-{LAYER}-{NNN}`, `[P]`/`[US#]`/`[CT:id]` tags, phases Setup→Foundational→User Stories→Polish,
-per-layer tasks for each frozen contract + a QA contract test, dependencies section). Then **gate**:
-`em validate <slug> tasks`. If blocked (exit 1) → stop and fix. If passed (exit 0) → continue automatically to Step 5.
+`{PROJ}-{FEAT}-{LAYER}-{NNN}`, `[P]`/`[US#]`/`[CT:id]`/`[TC:id]`/`[BH:id]` tags, phases Setup→Foundational→User Stories→Polish,
+per-layer tasks for each frozen contract + a QA contract test, dependencies section). Every User Story
+task carries a `[TC:...]`/`[BH:...]` tag back to `testcases.json`/`behaviors-snapshot.jsonl` — this is
+what lets `/sdd-implement` write the failing test before the code (TDD Step 1.5). Then **gate**:
+`em validate <slug> tasks`. If blocked (exit 1) → stop and fix. If passed (exit 0) → continue automatically to Step 4b.
+
+### Step 4b — TRACE AUDIT
+
+Invoke the `sdd-trace-audit` skill to check the full REQ→FR→TC→Task chain before handing off,
+producing `specs/<slug>/trace-matrix.md`.
+
+- **Any Critical finding** (REQ orphaned, FR unbacked) → **STOP**. Fix the spec (add the missing
+  citation, or the missing FR), re-run `sdd-specify`'s Requirement Coverage Gate, then re-run this step.
+- **TC/BH unimplemented, or task untested (⚠️)** → surface in the Step 5 summary, continue automatically.
+- No `requirements-inventory.json` exists (intake was never run) → this step reports Hop 1 as `N/A`
+  and continues; not a blocker for features without a formal SRS.
 
 ### Step 5 — STOP & SYNC (review checkpoint)
 
@@ -422,12 +438,14 @@ Do **not** implement. Before handing back:
 ```
 🧭 SDD FEATURE: <slug>  (PROJ <code> · FEAT <code>)  category: <category>
    ✅ specify   spec.md           (US:<n> FR:<n> SC:<n> NFR:<n>)  [warnings: <n>]
+   ✅ req-cov   req-coverage.md   (REQ:<n>/<n> ✅  orphan FR:<n>) [N/A if no inventory]
    ✅ behaviors behaviors.jsonl   (behaviors:<n>, domains:<list>)
    ✅ plan      plan.md           (contracts:<n>)                  [warnings: <n>]
    ✅ sa-review sa-review.md      (blocking:0 warnings:<n> ADR:<id|none>)
    ✅ testcases testcases.json    (cases:<n>)                      [warnings: <n>]
    ✅ coverage  tc-coverage.md    (FR:<n>/<n> ✅  US:<n>/<n> ✅  gaps: none)
    ✅ tasks     tasks.md          (tasks:<n>, parallel:<n>)        [warnings: <n>]
+   ✅ trace     trace-matrix.md   (Hop1:<n>/<n> Hop2:<n>/<n> Hop3:<n>/<n>  critical:<n>)
    ✅ harness   lint: 0 errors · replay: MATCH · cassettes: recorded
    Gate: all passed.   Open clarifications: <list NEEDS CLARIFICATION>
 ▶ Registered in project planner under epic: <category>

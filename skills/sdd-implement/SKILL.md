@@ -158,6 +158,32 @@ the agent during repair attempts without any visible signal.
 2. Call `search_project` with the task description to find related code and prior attempts
 3. Call `update_task` to set status to `in-progress`
 
+### Step 1.5: RED — Write the Failing Test (TDD)
+
+**Applies when the task ID line carries a `[TC:<id>]` or `[BH:<id>]` tag** (see `sdd-tasks`
+TC & Behavior Coverage). Skip this step entirely for tasks with neither tag (INFRA/DOC/config-only
+work) — proceed straight to Step 2.
+
+1. Resolve the tag(s) to their source: `[TC:TC-007]` → the matching entry in `testcases.json`
+   (`Pre-condition`/`Test steps`/`Expected result`); `[BH:UI-042]` → the matching entry in
+   `specs/behaviors/views/current.jsonl` or the feature's `behaviors-snapshot.jsonl`
+   (`given`/`when`/`then`).
+2. Write (or extend) the automated test for this unit — using the project's existing test framework
+   and file conventions found via `search_project` — asserting exactly that Given/When/Then. Do not
+   write assertions the TC/behavior doesn't state; do not skip assertions it does state.
+3. Run just that test. It must **fail** — and fail because the assertion doesn't hold yet (missing
+   function, wrong return value, unimplemented branch), not because of a syntax error, import error,
+   or test-runner misconfiguration. A red-for-the-wrong-reason test proves nothing; fix the test
+   itself until the only remaining failure is the missing behavior.
+4. Note "RED confirmed: `<test name>`" for the commit message. Now proceed to Step 2 — Step 2's job
+   is to make this specific test pass, not to write code and hope it's covered later.
+
+> **Why this exists**: code written before its test exists gets a test that asserts whatever the
+> code happens to do — a circular check that can't catch a wrong implementation. Writing the test
+> from the TC/behavior (an oracle independent of the code) first is what makes Step 4's green result
+> mean something.
+
+
 ### Step 2: Implement
 
 **Code Quality (summary — full rules in `.em-sdd/code-quality.md`):**
@@ -171,11 +197,39 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 - No horizontal scroll at any breakpoint.
 - If the spec has a **Responsive Behavior** section, match it exactly. If it doesn't, apply sensible defaults and note the gap in the commit message.
 
+**Prototype/design fidelity checklist (run for any task that implements a form, modal, dialog, or any UI component with a prototype or design reference in `docs/input/`):**
+- **Field order**: match the prototype exactly — do not reorder form fields based on personal preference or "logical grouping". Extract every `<label>` or field name from the prototype HTML/Figma in DOM order and implement that order verbatim.
+- **Field labels**: use the exact label text from the prototype (`"Delivery Status"` ≠ `"Status"`). Copy-paste; do not paraphrase.
+- **Button labels**: match exactly (`"Save Milestone"` ≠ `"Save Changes"`). Check every action button in the prototype's modal footer.
+- **Hint / helper text**: match the prototype's `form-hint` or annotation text verbatim (`"Automatically recorded when status is changed to Done. Not editable."` is the single source of truth, not a paraphrase).
+- **Conditional visibility rules**: implement exactly which fields appear/hide on state change — verify by tracing the prototype's JS event handler, not by inferring from the spec text alone.
+- **How to audit**: open the prototype HTML, extract labels + sections in DOM order (`re.findall(r'class="form-label"[^>]*>(.*?)</label>', content)`), then diff against the component's render output. Any mismatch is a bug.
+- If no prototype exists but a `spec.md` Visual Requirements section does, treat its field-order table as the authority.
+
 1. Read the task description and referenced file paths
-2. Implement the change — follow existing code patterns found via `search_project`
+2. Implement the change — follow existing code patterns found via `search_project`. If Step 1.5 ran,
+   the target is GREEN: make the failing test pass with the minimum correct implementation, no more.
 3. **Code hygiene (re-read your own edit before saving):** import / `use` ONLY what the code actually references — delete any import you stop using; and balance every delimiter — each opening tag/bracket/brace/block (HTML/JSX/XML/Vue tags, `{}`, `()`, `[]`) MUST have its matching close. Never leave an unused import or an unclosed tag. These two are the most common defects and are checked by lint.
 
 > **Automated verify gate (AIW-IVG).** When implementation runs through the rust-core pipeline (War Room / `POST /api/sdd-tasks/implement`), a static **verify gate** runs automatically *after* files are written and *before* the security review: it checks delimiter/tag balance (blocking), flags unused imports (advisory), and runs the language toolchain when its manifest is present (blocking on real errors; skipped when the tool/manifest is absent or it times out). On a blocking failure the AI is re-prompted **exactly once** with the findings (one-shot self-correction); if it still fails the task ends `failed` with no commit. The outcome is surfaced as a `verify` block in the implement response alongside `review`/`tests`. The manual hygiene check above is the same discipline the gate enforces.
+
+### Step 2b: Post-Schema Hook (Prisma projects only)
+
+After any task that touches `prisma/schema.prisma` or adds/modifies a migration, **run `prisma generate` immediately** before proceeding to lint:
+
+```bash
+npx prisma generate
+```
+
+- Verify output says `Generated Prisma Client` with **no version mismatch warning**.
+- If versions mismatch (`prisma@X.Y.Z` vs `@prisma/client@A.B.C`): regenerate using the client's exact version: `npx prisma@A.B.C generate`.
+- Stage the generated client changes if tracked, or note in the commit message that `prisma generate` must be re-run in consuming environments.
+- **HARD GATE**: do not mark a schema task done without confirming the generated client compiles against the new schema. A stale client causes runtime TS errors that per-file lint alone will not catch.
+- **Verify via MCP tool** (preferred over manual check): call `check_schema_drift` with the `prisma_root` pointing to the BE submodule:
+  ```
+  check_schema_drift({ prisma_root: "resource-planning-be-nodejs" })
+  ```
+  `OK` → proceed. `DRIFT` → run the fix command it prints, then re-call until `OK`.
 
 ### Step 3: Lint Gate
 
@@ -198,20 +252,24 @@ Run the project linter **before** proceeding to tests. This catches syntax error
 
 ### Step 4: Test Loop (max 3 attempts)
 
-After implementation and lint pass, run related tests to verify correctness:
+After implementation and lint pass, run tests to verify correctness:
 
-1. Use `mcp_run` to identify and run relevant tests:
+1. If Step 1.5 ran, first re-run that specific test — confirm it is now GREEN. This is not optional
+   and not the same check as "some test suite passed"; it is the one test written against the
+   independent oracle for this exact task.
+2. Use `mcp_run` to identify and run the rest of the relevant tests:
    - the project's test command (e.g. `cargo test {related-test}`)
-   - If no dedicated test exists, run a quick smoke check (e.g., import the module, call main function)
+   - If no dedicated test exists and Step 1.5 didn't run, run a quick smoke check (e.g., import the
+     module, call main function)
 
-2. **If tests PASS** → proceed to Step 5 (security review)
+3. **If tests PASS** → proceed to Step 5 (security review)
 
-3. **If tests FAIL** (attempt N of 3):
+4. **If tests FAIL** (attempt N of 3):
    - Analyze the error output
    - Attempt to fix the code based on the error
    - Re-run lint, then re-run the test
 
-4. **If still failing after attempt 2** — check if it's a host-specific issue:
+5. **If still failing after attempt 2** — check if it's a host-specific issue:
    - Indicators: missing binary, permission denied, port already in use, `/nix/store` path issues, display/GPU errors
    - If host-specific: try running in a container:
      ```
@@ -219,7 +277,7 @@ After implementation and lint pass, run related tests to verify correctness:
      ```
    - If no podman/docker available, or container also fails: this is a real bug
 
-5. **After 3 failed attempts** — DEFER the task:
+6. **After 3 failed attempts** — DEFER the task:
    - Revert your changes: `git checkout -- {changed-files}`
    - Create a follow-up fix task via `update_task`:
      - Set current task status to `todo` (back to queue)
@@ -345,10 +403,8 @@ in the spec is satisfied by the implementation:
 
 Classify each AC: ✅ NEW | 📎 PRE-EXISTING | ⚠️ PARTIAL | ❌ MISSING
 
-- **❌ MISSING** → this is a gap. Fix inline if small (S lane), or open a follow-up
-  `sdd-fix` / `sdd-feature` for larger work. Do NOT mark the feature done with MISSING ACs.
-- **⚠️ PARTIAL** → document the limitation. If the partial coverage is by design (out of scope),
-  note it in the task update. If unintentional, treat as MISSING.
+- **❌ MISSING** → **HARD GATE — feature is NOT done.** Fix inline if small (S/XS lane). For larger gaps, open a follow-up task via `update_task`, link it to the MISSING AC ID, and get explicit user sign-off before closing the feature. Record a learning noting the gap.
+- **⚠️ PARTIAL** → document the gap. If intentional (out of scope, follow-up planned), note reason in the task update. If unintentional, treat as MISSING.
 - **📎 PRE-EXISTING** → acceptable. Note it so reviewers know the AC was not newly implemented.
 
 If `spec.md` does not exist (S-lane change or direct implementation), skip this step.
