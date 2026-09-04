@@ -102,37 +102,7 @@ Patterns to flag:
 
 Any structural choice that affects how the system is built and has not been decided in the inputs.
 
-**Trigger scan — BA/PM tickets omit architecture by default. Flag a C item whenever you see:**
-
-| Trigger phrase / concept | Missing decision |
-|---|---|
-| "persists", "saves", "remembers", "after refresh" | Storage: new table, existing table, user-prefs store, or client-side? |
-| "config", "settings", "preferences", "toggle" | Ownership: per-user / per-project / per-role? Primary key? |
-| "export", "download", "generate file" | Format? Sync or async? Server-stored or streamed? |
-| "notification", "remind", "alert" | Channel (push/email/in-app)? Trigger? Payload? |
-| "real-time", "live update", "sync" | Protocol (WebSocket/SSE/polling)? Who initiates? |
-| "search", "filter", "autocomplete" | Server-side or client-side? Which index/query strategy? |
-| "permission", "role", "access control" | Permission model? Who grants/revokes? Where enforced? |
-| "integration", "external API" | External auth method? Rate-limit handling? Error fallback? |
-| "badge", "counter", "status indicator" | Derived live, cached, or stored column? |
-| "multi-select", "bulk action" | Selection scope: current page only, or all pages matching filters? |
-
-Other structural choices to flag:
-- API design: REST vs event-based? paginated vs streaming?
-- Ownership: which service owns this data?
-- Sync vs async processing
-- Cache strategy
-- Error handling contract (status codes, payloads)
-
-For every Category C item, include a **Recommendation** column — suggest the option you'd choose
-and why. The developer confirms or overrides; they should not have to design from scratch.
-
-**Example:**
-```
-C-1 | Storage for project config | (a) new table user_dashboard_config — recommended;
-                                     (b) user-preferences table if it exists;
-                                     (c) localStorage | (a) new table … | ⬜ |
-```
+**Trigger scan** — read `.claude/skills/sdd-clarify/category-c-triggers.md` for the full trigger phrase → missing decision table plus structural choices to flag.
 
 #### Category D — Solution / Technology Decisions (not yet made)
 Any choice of library, algorithm, integration, or implementation approach:
@@ -196,107 +166,7 @@ Once answered, re-run /sdd-clarify or proceed directly to /sdd-specify with answ
 
 ### Step 4c — Full Clarifications Document (4+ items)
 
-Write `specs/{slug}/clarifications.md`:
-
-```markdown
-# Clarifications — {Feature Name}
-
-**Status:** OPEN — {N} items need resolution before spec can be written
-**Generated:** {date}
-**Sources reviewed:** {list of files}
-
----
-
-## How to use this file
-
-For each item below:
-- Read "I observe / I read / Decision needed"
-- Provide your answer in the **Your answer** field
-- Change status from ⬜ to ✅ (confirmed as-is) or ❌ (corrected — see your answer)
-- When all items are resolved, re-run `/sdd-clarify` or proceed to `/sdd-specify`
-
----
-
-## A — Visual Observations
-
-Items observed in images, HTML, Figma, or prototypes that have not been confirmed in writing.
-
-| # | Source | I observe | I would interpret this as | Your answer | Status |
-|---|--------|-----------|--------------------------|-------------|--------|
-| A-1 | {file, element} | {what is visible} | {behavioral rule derived} | | ⬜ |
-| A-2 | ... | ... | ... | | ⬜ |
-
----
-
-## B — Ambiguous Requirements
-
-Statements in written docs that are unclear, vague, or have more than one valid reading.
-
-| # | Source | The text says | Possible interpretations | Your answer | Status |
-|---|--------|---------------|--------------------------|-------------|--------|
-| B-1 | {file, section} | "{exact quote}" | (1) {A} / (2) {B} | | ⬜ |
-| B-2 | ... | ... | ... | | ⬜ |
-
----
-
-## C — Architecture Decisions
-
-Structural choices that affect system design and have not been decided in any input.
-
-| # | Decision needed | Options | Recommendation | Your answer | Status |
-|---|----------------|---------|----------------|-------------|--------|
-| C-1 | {what needs to be decided} | {option A / option B} | {which I'd recommend and why} | | ⬜ |
-| C-2 | ... | ... | ... | | ⬜ |
-
----
-
-## D — Solution / Technology Decisions
-
-Implementation choices not yet resolved in the inputs.
-
-| # | Decision needed | Options | Recommendation | Your answer | Status |
-|---|----------------|---------|----------------|-------------|--------|
-| D-1 | {what needs to be decided} | {option A / option B} | {which I'd recommend and why} | | ⬜ |
-| D-2 | ... | ... | ... | | ⬜ |
-
----
-
-## E — Other
-
-Questions or undecided items added by the user that do not fit categories A–D.
-
-| # | Question / item | Context | Your answer | Status |
-|---|----------------|---------|-------------|--------|
-| E-1 | {the question or undecided item} | {where it came from or why it matters} | | ⬜ |
-
----
-
-## Resolved Items
-
-Move confirmed/corrected rows here once answered — keeps the open table short.
-
-| # | Item | Resolution |
-|---|------|------------|
-```
-
-Report to user:
-```
-📋 CLARIFY: {N} items need resolution before spec authoring
-
-   clarifications.md written to: specs/{slug}/clarifications.md
-
-   Categories:
-     A — Visual observations:        {n} items
-     B — Ambiguous requirements:     {n} items
-     C — Architecture decisions:     {n} items
-     D — Solution/tech decisions:    {n} items
-     E — Other (user-supplied):      {n} items
-
-   Review the file, fill in "Your answer" for each row, change ⬜ to ✅/❌.
-   Then re-run /sdd-clarify to verify all items are resolved.
-
-▶ After all resolved: /sdd-specify {slug}
-```
+Write `specs/{slug}/clarifications.md` — read `.claude/skills/sdd-clarify/clarifications-template.md` for the full document template and worked examples.
 
 ### Step 5 — Re-run Check (when clarifications.md already exists)
 

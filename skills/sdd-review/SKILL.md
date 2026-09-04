@@ -98,23 +98,4 @@ unless the finding is also a clear reuse violation (the new code reimplements id
 
 ## Capture Learning
 
-After completion, call `record_learning`:
-
-```
-record_learning({
-  skill: "sdd-review",
-  feature_slug: "{slug}",
-  outcome: "success",
-  signal_type: "positive",
-  content: "Brief description of what was learned",
-  context: "relevant details if friction occurred",
-  agent: "claude"
-})
-```
-
-Only record detailed learnings when:
-- Something required retries or workarounds
-- A non-obvious pattern proved effective
-- A gotcha was discovered that future runs should know about
-
-For clean, uneventful runs: record a minimal success signal.
+Follow `.em-sdd/capture-learning.md` (standard variant) with `skill: "sdd-review"`.

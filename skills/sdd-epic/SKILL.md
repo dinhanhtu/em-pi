@@ -69,24 +69,7 @@ If the queue is empty after classification:
 
 Print:
 
-```
-🗺  SDD EPIC: <epic-name> (id: <id>)
-   Pipeline queue  (<N> features):
-     • <slug-1>  [todo]
-     • <slug-2>  [planned]
-     …
-   Skipping (<M> features already done/in-progress):
-     • <slug-A>  [done]
-     …
-
-   Estimates:
-     Tokens:         ~<N×120>k tokens  (range: N×80k – N×150k)
-     Pipeline time:  ~<N×15> min  (15 min/feature — AI spec → plan → testcases → tasks)
-     Human time:     ~<N×10> min  (10 min/feature — spec review, plan review, task review + gates)
-```
-
-Token estimate: ~80–150k tokens per todo feature (medium-complexity pipeline run); midpoint ~120k.
-Time estimates: ~15 min pipeline time and ~10 min human review time per feature.
+Read `.claude/skills/sdd-epic/output-templates.md` (scope summary section) for the exact format to print.
 
 ---
 
@@ -157,31 +140,7 @@ Updates `features.json` status for this slug before moving to the next feature.
 
 After all features in the queue are processed (or after an abort), print:
 
-```
-📋 EPIC RUN COMPLETE: <epic-name>
-
-   ✅ Advanced (<N> features):
-      • <slug>  — spec + plan + testcases + tasks
-      …
-
-   ⛔ Blocked (<N> features):
-      • <slug>  — <gate phase>: <error summary>
-      …
-
-   ⏭  Skipped (<N> features):
-      • <slug>  — [done/in-progress/reconcile-updated]
-      …
-
-   Open clarifications:
-      • <slug>: <[NEEDS CLARIFICATION] item>
-      …
-
-   Token estimate:  ~<total>k tokens used
-   Est pipeline time:  ~<N×15> min total
-   Est human time:     ~<N×10> min total
-
-   Next: /sdd-implement <slug>  (or War Room for role-based runs)
-```
+Read `.claude/skills/sdd-epic/output-templates.md` (roll-up report section) for the exact format to print.
 
 ---
 

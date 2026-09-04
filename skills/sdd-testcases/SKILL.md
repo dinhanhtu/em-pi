@@ -76,101 +76,18 @@ After the gate passes, run this script to mechanically verify every FR from the 
 in at least one TC's `Notes` field. This check is **not agent judgment** — it is a deterministic
 cross-reference that cannot be fooled by well-written prose.
 
-```bash
-python3 - specs/{slug} <<'PYEOF'
-import json, re, sys
-from pathlib import Path
+Read `.claude/skills/sdd-testcases/fr-coverage-check.md` for the Python script — run it verbatim.
 
-slug_dir = Path(sys.argv[1])
-spec = (slug_dir / "spec.md").read_text()
-tcs  = json.loads((slug_dir / "testcases.json").read_text())
-
-# Extract every FR ID from the spec (e.g. RO-MLDD-FR-001 or PROJ-FEAT-FR-027)
-spec_frs = set(re.findall(r'[A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-FR-\d+', spec))
-if not spec_frs:
-    print("ℹ️  No FR IDs found in spec.md — skipping coverage check.")
-    sys.exit(0)
-
-# Extract every FR referenced in any TC's Notes field
-covered_frs = set()
-for tc in tcs:
-    notes = tc.get("Notes", "") or ""
-    # Match short form (FR-001) or full form (RO-MLDD-FR-001)
-    for m in re.findall(r'(?:[A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-)?FR-(\d+)', notes):
-        # Normalise to a number so FR-001 matches RO-MLDD-FR-001
-        covered_frs.add(int(m))
-
-spec_fr_nums = {int(re.search(r'FR-(\d+)', fr).group(1)) for fr in spec_frs}
-missing_nums = sorted(spec_fr_nums - covered_frs)
-
-if missing_nums:
-    # Reconstruct full IDs for the report
-    prefix = next(iter(spec_frs)).rsplit('-FR-', 1)[0]
-    missing_ids = [f"{prefix}-FR-{n:03d}" for n in missing_nums]
-    print(f"❌ COVERAGE GAP — {len(missing_ids)} FR(s) have no TC in Notes:")
-    for fid in missing_ids:
-        print(f"   {fid}")
-    print()
-    print("Fix: add a test case for each missing FR, OR add the FR to an existing TC's Notes field")
-    print("     AND document the justification in tc-coverage.md under 'Justifications'.")
-    sys.exit(1)
-
-print(f"✅ FR coverage: {len(spec_fr_nums)}/{len(spec_fr_nums)} — all FRs referenced in at least one TC.")
-PYEOF
-```
-
-- **Exit 1** → pipeline STOPS. Add missing TCs or add FR IDs to existing TC `Notes` fields, then
-  re-run Step 4b until it exits 0.
+- **Exit 1** → pipeline STOPS. Add missing TCs or add FR IDs to existing TC `Notes` fields, then re-run Step 4b until it exits 0.
 - **Exit 0** → proceed to Step 5.
-
-This script works for **any project, any language, any feature size** — it only needs
-`spec.md` (with FR IDs) and `testcases.json` (with `Notes` fields).
 
 ### Step 5 — Produce the coverage matrix
 
 Write `specs/{slug}/tc-coverage.md`:
 
-```markdown
-# Test Case Coverage Matrix — {slug}
+Read `.claude/skills/sdd-testcases/tc-coverage-template.md` for the full `tc-coverage.md` template — fill in every table row and justification section.
 
-Generated: {date}
-
-## FR Coverage
-
-| FR ID | Description (short) | Covered by | Status |
-|-------|--------------------|-----------:|--------|
-| {PROJ}-FEAT-FR-001 | … | TC-001, TC-007 | ✅ |
-| {PROJ}-FEAT-FR-027 | … | — | ❌ MISSING |
-
-## User Story Coverage
-
-| US | Test cases | Status |
-|----|-----------|--------|
-| US1 | TC-001, TC-002 | ✅ |
-
-## Edge Case Coverage
-
-| Edge case | Test case | Status |
-|-----------|-----------|--------|
-| <name> | TC-XYZ | ✅ |
-
-## Summary
-- FRs covered: N / N
-- User stories covered: N / N
-- Edge cases covered: N / N
-- ❌ Missing coverage: [list or "none"]
-
-## Justifications for FRs without a dedicated TC
-
-- **FR-NNN**: <one sentence why no standalone TC is needed, and which TC implicitly covers it>
-```
-
-**Any ❌ MISSING row must be resolved before advancing.** Either:
-- Add the missing test case (preferred), OR
-- Write a justification explaining which existing TC covers it implicitly (e.g. static labels,
-  NFR enforcement, counted via smoke test).
-
-Do NOT advance to the next pipeline phase while `tc-coverage.md` has unresolved ❌ rows.
+**Any ❌ MISSING row must be resolved before advancing.** Either add the missing test case (preferred), or write a justification for which existing TC implicitly covers it.
 
 ## Feature
 

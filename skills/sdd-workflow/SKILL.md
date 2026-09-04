@@ -54,18 +54,7 @@ index_project({ path: "<project-root>", largeOnly: true })    # large files only
 
 **Spawn a subagent** via the `Agent` tool with this prompt (substituting `<slug>` and `<input_doc>`):
 
-```
-Run the SDD planning pipeline for feature "<slug>".
-Input doc is at: docs/input/<slug>.md
-
-Steps:
-1. Invoke /sdd-feature <slug> — this runs specify → plan → testcases → tasks.
-   It produces specs/<slug>/{spec.md, plan.md, testcases.json, tasks.md}.
-   Each phase is gated — proceed automatically when gates pass; stop only on exit 1.
-2. Once /sdd-feature completes successfully, commit:
-   git add specs/<slug> && git commit -m "feat(<slug>): add spec/plan/tasks"
-3. Report: SUCCESS or FAILED with the error message.
-```
+Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 3 section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If it reports SUCCESS, **proceed immediately to Stage 3b**. If FAILED, surface the error to the user and stop.
 
@@ -73,17 +62,7 @@ Wait for the subagent to return. If it reports SUCCESS, **proceed immediately to
 
 **Spawn a subagent** via the `Agent` tool with this prompt:
 
-```
-Generate the behavior store for feature "<slug>".
-Spec artifacts are at: specs/<slug>/ (already committed to git — read them fresh).
-
-Steps:
-1. Invoke /sdd-behaviors <slug>
-   This produces specs/<slug>/behaviors.json — the independent oracle for test generation.
-2. Once complete, commit:
-   git add specs/<slug>/behaviors.json && git commit -m "feat(<slug>): add behavior store"
-3. Report: SUCCESS or FAILED with the error message.
-```
+Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 3b section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If SUCCESS, **proceed to the Submodule branch gate**, then Stage 4. If FAILED, surface the error and stop.
 
@@ -101,18 +80,7 @@ Invoke `/ws-submodule-sync <slug>` if the feature touches submodules:
 
 **Spawn a subagent** via the `Agent` tool with this prompt:
 
-```
-Implement feature "<slug>" using the SDD pipeline.
-All spec artifacts are at: specs/<slug>/ (committed to git — read them fresh).
-Tasks are already imported into the lifecycle database by the planning phase.
-
-Steps:
-1. Invoke /sdd-implement <slug>
-   This executes all tasks in specs/<slug>/tasks.md, respects dependencies,
-   and auto-tracks task status in the lifecycle database.
-   Do not pause for approval — run continuously through all tasks.
-2. Report: SUCCESS (all tasks done) or FAILED with the failing task and error.
-```
+Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 4 section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If SUCCESS, **proceed immediately to Stage 5**. If FAILED, surface the error and stop.
 
@@ -120,90 +88,8 @@ Wait for the subagent to return. If SUCCESS, **proceed immediately to Stage 5**.
 
 **Spawn a subagent** via the `Agent` tool with this prompt:
 
-```
-Run all post-implementation quality gates for feature "<slug>".
-Implementation is committed to git — read changed files fresh via: git diff main...HEAD
-
-Run these gates in order. Each gate must pass before proceeding to the next.
-
-### 5a. Full Feature Review
-Invoke /ws-review or review the diff manually:
-  git diff main...HEAD --stat
-  git diff main...HEAD
-Check: correctness, consistency, scope creep, missing tests.
-If issues found → fix and commit as "fix(<slug>): <description>", re-run review.
-Proceed to 5b when review passes.
-
-### 5b. Security Scan
-Invoke /ws-security or scan changed files (git diff main...HEAD --name-only).
-Check: auth/authz flows, injection chains, missing rate limiting/validation, hardcoded secrets.
-If issues found → fix and commit as "security(<slug>): <description>".
-Proceed to 5c when scan passes.
-
-### 5c. Final Lint
-Invoke /ws-lint. Fallbacks:
-- Rust: cargo fmt --all -- --check && cargo clippy --all -- -D warnings
-- JS/TS: npx eslint . --quiet or npm run lint
-- Python: ruff check .
-For mechanical lint failures (unused import, formatter disagreement, trivial typo) with no logic change needed, delegate to a cheap subagent: `run_subagent({ runner: "local", prompt: "Fix this lint error:\n<error>\n\nCode:\n<snippet>" })` — apply the patch and re-run lint.
-Fix and commit if needed, re-run until clean. Proceed to 5d when lint passes.
-
-### 5d. E2E Tests (web-UI projects only)
-For web-UI projects: invoke /sdd-e2e <slug> to run Playwright tests from testcases.json.
-If tests fail → fix, commit as "fix(<slug>): e2e failures", re-run until clean.
-Skip for non-UI projects (CLI tools, libraries, backend-only services).
-Proceed to 5e when tests pass (or skipped).
-
-### 5e. Behavior Audit
-Invoke /sdd-behavior-audit <slug>.
-- Divergences → fix code or spec, commit as "fix(<slug>): align with BH-NNN"
-- Untested P1 behaviors → add missing tests
-- Untested P2/P3 → add to backlog via update_task
-- Stale tests → remove, commit as "test(<slug>): remove stale assertion for BH-NNN"
-If specs/<slug>/behaviors.json does not exist, skip this gate.
-
-### 5f. AC Coverage Check
-Invoke /sdd-audit <slug> in spec AC-matrix mode.
-Reads specs/<slug>/spec.md ACs; locates implementation evidence; produces specs/<slug>/ac-coverage.md.
-- ❌ MISSING ACs → fix inline (S) or open sdd-feature (ML); do NOT mark done with MISSING ACs
-- ⚠️ PARTIAL ACs → document limitation in task update; treat as MISSING if unintentional
-- ✅ NEW / 📎 PRE-EXISTING → acceptable; commit ac-coverage.md
-If spec.md does not exist (S-lane or direct implementation), skip this gate.
-
-### 5g. Mark Done
-After all gates pass, run:
-  update_feature_status({ slug: "<slug>", status: "done" })
-Do not mark done until all applicable gates pass.
-
-Report: DONE (all gates passed) or BLOCKED at gate <5x> with the issue.
-```
+Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 5 section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If DONE, the workflow is complete. If BLOCKED, surface the gate and issue to the user.
 
-## Exception paths
-
-| Situation                              | Use instead                  |
-| -------------------------------------- | ---------------------------- |
-| Small bugfix (< 10 lines, obvious fix) | `/sdd-fix` command           |
-| One-line edit with no ripple effects   | Skip pipeline, edit directly |
-| Parallel features                      | See worktree-workflow skill  |
-
-## Key file locations
-
-| Path                              | Purpose                 |
-| --------------------------------- | ----------------------- |
-| `docs/input/<slug>.md`            | Idea capture            |
-| `specs/<slug>/spec.md`            | Requirements            |
-| `specs/<slug>/plan.md`            | Architecture plan       |
-| `specs/<slug>/testcases.json`     | Manual test cases       |
-| `specs/<slug>/tasks.md`           | Implementation tasks    |
-| `specs/<slug>/behaviors.json`     | Behavior store (oracle) |
-| `.em-sdd/data/lifecycle.db` | Task status + tokens    |
-| `em validate <slug> <phase>`      | Artifact gate CLI       |
-
-## Conventions
-
-- `just` targets are defined in `Justfile` at the repo root.
-- Feature slugs must be kebab-case, no spaces.
-- Task IDs follow `AIW-<FEAT>-<ROLE>-<NNN>` format.
-- Commit specs before creating a worktree — the branch must carry specs.
+Read `.claude/skills/sdd-workflow/reference.md` for exception paths, key file locations, and conventions.

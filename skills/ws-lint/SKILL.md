@@ -52,19 +52,4 @@ Group results by language:
 
 ## Capture Learning (friction only)
 
-If this run revealed a **recurring pattern** (same error type across multiple runs or a non-obvious fix):
-
-Call `record_learning`:
-
-```
-record_learning({
-  skill: "ws-lint",
-  outcome: "friction",
-  signal_type: "gotcha",
-  content: "Pattern: [what triggers the error] → [how to fix/avoid]",
-  context: "error message and file patterns",
-  agent: "claude"
-})
-```
-
-Do NOT record on clean passes — only on friction that future runs should learn from.
+Follow `.em-sdd/capture-learning.md` (friction-only variant) with `skill: "ws-lint"`.

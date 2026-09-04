@@ -88,25 +88,6 @@ paths to `e2e/` and `e2e-report.json`, and any TODO/Blocked gaps that need human
 
 ## Capture Learning
 
-After completion, call `record_learning`:
-
-```
-record_learning({
-  skill: "sdd-e2e",
-  feature_slug: "{slug}",
-  outcome: "success",
-  signal_type: "positive",
-  content: "Brief description of what was learned",
-  context: "relevant details if friction occurred",
-  agent: "claude"
-})
-```
-
-Only record detailed learnings when:
-- Something required retries or workarounds
-- A non-obvious pattern proved effective
-- A gotcha was discovered that future runs should know about
-
-For clean, uneventful runs: record a minimal success signal.
+Follow `.em-sdd/capture-learning.md` (standard variant) with `skill: "sdd-e2e"`.
 
 ▶ Next: `/sdd-behavior-audit <slug>`  — verify behavior store vs implementation before sign-off

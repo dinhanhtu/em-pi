@@ -100,60 +100,13 @@ Never load a whole input document when the map can point at the sections you nee
 
 ### Step -1 — WORKSPACE UPGRADE GATE
 
-Before anything else, verify the project workspace is current:
-
 ```bash
 test -f .em-sdd/rules.json && echo "OK" || echo "MISSING"
 ```
 
 **If `OK`** → continue to Step 0.
 
-**If `MISSING`** — the project has an older `.em-sdd/` without `rules.json`. Generate it now:
-
-1. Read available workspace docs to extract project-specific constraints:
-   ```bash
-   cat specs/constitution.md 2>/dev/null
-   cat .em-sdd/code-quality.md 2>/dev/null
-   ```
-
-2. Run `em init` to write the default `rules.json` (write-if-missing, safe to run):
-   ```bash
-   em init
-   ```
-
-3. Verify it was created:
-   ```bash
-   test -f .em-sdd/rules.json && echo "created" || echo "FAILED"
-   ```
-
-4. If the project has a `specs/constitution.md` with tech-stack or security constraints not in the default template, append a `"project"` key to `.em-sdd/rules.json` capturing those project-specific rules (e.g. auth provider, ORM rules, commit conventions). This is the only standard-key edit.
-
-5. Populate `bug_patterns` from git history. Run:
-   ```bash
-   git log --format="%s" --all | grep -iE "^fix" | sort | uniq -c | sort -rn | head -60
-   ```
-   Cluster the output by theme (null safety, API contract drift, schema mapping, ID confusion, CSS regression, merge conflicts, auth, migration reliability, etc.). For each cluster with 3+ occurrences, write one entry into the `bug_patterns.patterns` array of `.em-sdd/rules.json` using this shape:
-   ```json
-   {
-     "id": "<LAYER>-<CATEGORY>-<NN>",
-     "category": "<short label>",
-     "symptoms": ["<commit message pattern>", "..."],
-     "root_cause": "<one sentence WHY>",
-     "check": "<what to verify before writing the fix>",
-     "prevention": "<what to do differently next time>"
-   }
-   ```
-   Layer prefix: `BE` for backend, `FE` for frontend, `INFRA` for docker/CI/env, `SHARED` for cross-cutting.
-   Only write patterns with 3+ real occurrences — do not fabricate patterns from sparse data.
-
-6. Report:
-   ```
-   ⚡ Workspace upgraded: .em-sdd/rules.json written
-      Source: em init (default template + project constraints + git history analysis)
-      Bug patterns extracted: <N> (from <total> fix commits)
-   ```
-
-Then continue to Step 0.
+**If `MISSING`** — read `.claude/skills/sdd-feature/workspace-upgrade.md` for the full upgrade procedure (generates `rules.json`, extracts bug patterns from git history). Then continue to Step 0.
 
 ### Step 0 — TRIAGE (size the change, route to a lane)
 
@@ -204,65 +157,7 @@ git status --short src/ 2>/dev/null | head -10                   # uncommitted c
 
 **Run this before authoring any artifact (all lanes, including XS/S).** Every submodule must be current before any work begins.
 
-#### Part A — Pull latest on ALL submodules (mandatory, no exceptions)
-
-For every submodule in the repo:
-
-```bash
-git submodule status
-```
-
-Then for each submodule:
-
-```bash
-cd <submodule-path>
-
-# Abort if dirty — uncommitted changes must be resolved first
-# Exclude workspace metadata: .em-sdd/, .mcp.json, AGENTS.md, docs/
-DIRTY=$(git status --short | grep -vE '^\?\? (\.em-sdd/|\.mcp\.json|AGENTS\.md|AGENTS\.project\.md|docs/)')
-if [ -n "$DIRTY" ]; then
-  echo "BLOCKED: uncommitted changes in $submodule-path"
-  echo "$DIRTY"
-  exit 1
-fi
-
-# Determine base branch:
-# 1. Use production if it exists — feature branches must base off production, not integration
-# 2. Fall back to integration branch (develop > dev > main > master)
-BASE=$(git branch -r | grep -E 'origin/production$' | head -1 | sed 's|origin/||' | xargs)
-if [ -z "$BASE" ]; then
-  BASE=$(git branch -r | grep -E 'origin/(develop|dev|main|master)' | head -1 | sed 's|origin/||' | xargs)
-fi
-
-git fetch origin
-git checkout $BASE
-git pull origin $BASE
-```
-
-**BLOCKED** if any submodule has uncommitted changes — do not pull or continue. Instruct the user to stash or commit changes in `<submodule-path>` first, then re-run.
-
-Report after Part A:
-
-```
-Submodules updated:
-  ✓ <submodule-1>  →  <base-branch> @ <short-sha>   # production if exists, else develop/main
-  ✓ <submodule-2>  →  <base-branch> @ <short-sha>
-```
-
-#### Part B — Create feature branch in affected submodules (M/L only)
-
-Skip for XS/S — no feature branch needed.
-
-For M/L: based on the triage scope, determine which submodules will need source changes, then:
-
-```bash
-cd <submodule-path>
-git checkout -b feature/<slug>
-```
-
-If `feature/<slug>` already exists, check it out and warn that it may need rebasing onto the just-pulled integration branch.
-
-Invoke `/ws-submodule-sync <slug>` to run both parts in one step if preferred.
+Read `.claude/skills/sdd-feature/submodule-gate.md` for the full gate procedure (Part A: pull latest; Part B: create feature branch for M/L). Or invoke `/ws-submodule-sync <slug>` to run both parts in one step.
 
 **BLOCKED** if a feature branch cannot be created. Fix and re-run before proceeding to Step 1.
 
@@ -281,38 +176,11 @@ observation, and open architecture/solution decision into `specs/{slug}/clarific
 
 #### Architecture trigger scan (run before invoking sdd-clarify)
 
-BA/PM tickets describe *what* the feature does, not *how* it is built. Before calling `sdd-clarify`,
-scan the ticket for the patterns below — each one means an architecture decision is **guaranteed to
-be missing** and must become a Category C or D item. Do not infer a default; ask explicitly.
-
-| Trigger phrase / concept | Missing decision to raise |
-|---|---|
-| "persists", "saves", "remembers", "after refresh/reload" | Where is the data stored? New table, existing table (which?), user-preferences store, or client-side (localStorage / cookie)? |
-| "config", "settings", "preferences", "toggle on/off" | Per-user? Per-project? Per-role? Who owns the record? What is the primary key? |
-| "export", "download", "generate file" | Format (CSV/PDF/XLSX)? Sync or async? Stored on server or streamed directly? |
-| "notification", "remind", "alert" | Channel (push, email, in-app)? Who triggers? What data payload? |
-| "real-time", "live update", "sync" | Protocol (WebSocket, SSE, polling)? Who initiates the update? |
-| "search", "filter", "autocomplete" | Server-side or client-side? Which index or query strategy? |
-| "permission", "role", "access control" | Which permission model? Who grants/revokes? Where is it enforced? |
-| "integration", "external API", "third-party" | Auth method for the external service? Rate-limit handling? Error fallback? |
-| "badge", "counter", "status indicator" | Source of the count — derived live, cached, or stored column? |
-| "multi-select", "bulk action" | Scope of selection — current page only, or all pages matching filters? |
-| "item N of M", "numbered sub-item", "step N", "part N" | Dependency on prior items already implemented? Invariants shared with other items (same formula, same guard, same data shape)? Which items are already done — check their code before writing new code. Cross-layer sub-items (BE + FE both touched) → escalate to M/L regardless of line count. |
+Read `.claude/skills/sdd-feature/architecture-triggers.md` for the full trigger-phrase → missing-decision lookup table and a worked clarification-row example.
 
 For each trigger found without a written answer in the ticket, add a concrete C or D row to
 `clarifications.md` (or raise it inline for 1–3 items). Include a recommendation so the developer
 only needs to confirm or override, not design from scratch.
-
-**Example** — ticket says "The saved configuration persists after the user refreshes the page":
-```
-[C-1] Storage mechanism for project config not specified
-      Options:
-        (a) New table `user_dashboard_config` (user_id, project_ids JSON, updated_at) — recommended;
-            clean ownership, easy to query, survives cache flush
-        (b) Existing user-preferences table — if one exists in the system
-        (c) localStorage — no server round-trip, but lost on device change / incognito
-      → Which approach?
-```
 
 ### Step 1 — SPECIFY
 
@@ -435,67 +303,11 @@ Do **not** implement. Before handing back:
    feat(be-snapshot): apply per-project date bounds for portfolio BE    # standard conventional commits
    ```
 
-```
-🧭 SDD FEATURE: <slug>  (PROJ <code> · FEAT <code>)  category: <category>
-   ✅ specify   spec.md           (US:<n> FR:<n> SC:<n> NFR:<n>)  [warnings: <n>]
-   ✅ req-cov   req-coverage.md   (REQ:<n>/<n> ✅  orphan FR:<n>) [N/A if no inventory]
-   ✅ behaviors behaviors.jsonl   (behaviors:<n>, domains:<list>)
-   ✅ plan      plan.md           (contracts:<n>)                  [warnings: <n>]
-   ✅ sa-review sa-review.md      (blocking:0 warnings:<n> ADR:<id|none>)
-   ✅ testcases testcases.json    (cases:<n>)                      [warnings: <n>]
-   ✅ coverage  tc-coverage.md    (FR:<n>/<n> ✅  US:<n>/<n> ✅  gaps: none)
-   ✅ tasks     tasks.md          (tasks:<n>, parallel:<n>)        [warnings: <n>]
-   ✅ trace     trace-matrix.md   (Hop1:<n>/<n> Hop2:<n>/<n> Hop3:<n>/<n>  critical:<n>)
-   ✅ harness   lint: 0 errors · replay: MATCH · cassettes: recorded
-   Gate: all passed.   Open clarifications: <list NEEDS CLARIFICATION>
-▶ Registered in project planner under epic: <category>
-▶ Next: /sdd-implement <slug>   (or the War Room for role-based runs)
-▶ After implement + tests: /sdd-behavior-audit <slug>  (gap check before sign-off)
-▶ /ws-harness-scan  — full harness health picture across all features
-```
+Read `.claude/skills/sdd-feature/step5-report-template.md` for the exact summary block format to emit.
 
 ### Step 6.5 — HARNESS CALIBRATION (after behavior-audit, before closing)
 
-Run once all other gates are green. Free and fast — the lint is a static check.
-
-**A — Skill lint (always, free):**
-```bash
-em sim skills lint
-```
-- **CLEAN** → proceed.
-- **COLLISION found** → **do not mark feature done**. Run `/ws-skill-calibrate` to
-  resolve before closing. A collision in the skill set means `em sync-skills` is
-  blocked and the repair-prompt loop may misroute.
-
-**B — Replay check (free, when cassettes exist):**
-```bash
-ls tests/sim/cassettes/<slug>/ 2>/dev/null
-```
-If cassettes exist from a prior `em sim record` run on this slug:
-```bash
-em sim replay <slug>   # 0 tokens, offline
-```
-- **MATCH** → harness unchanged for this feature's tasks. ✅
-- **DIVERGED** → a skill or prompt edit since recording changed agent output.
-  Inspect the divergence report. Expected divergences (e.g., a deliberate skill
-  improvement) are fine — just confirm they're intentional.
-- **INCOMPLETE** → cassette set is missing entries. Re-record when convenient.
-
-**C — Optional: create baseline for future replay:**
-```bash
-em sim record <slug>   # re-runs implement with recording; costs one full run
-                       # creates tests/sim/cassettes/<slug>/ as regression baseline
-```
-Skip if the feature is a one-off. Run if you want a regression test that can catch
-future harness regressions against this feature's tasks for free.
-
-**Report line to add to the Step 5 summary block:**
-```
-✅ harness   lint: 0 errors  replay: MATCH (or: no cassettes yet)
-             cassettes: recorded / not recorded
-```
-If lint has errors, the feature is **NOT done** — treat it as a blocking gate.
-```
+Run once all other gates are green. Read `.claude/skills/sdd-feature/harness-calibration.md` for the lint, replay, and baseline-recording procedure plus the harness report line to add to the Step 5 summary.
 
 ## RULES
 

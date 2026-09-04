@@ -60,8 +60,8 @@ naturally associated with it.
 
 **Option 2 — Move the phrase to the instruction table only**
 Remove it from both descriptions, add an explicit `| "phrase" | /skill-name |`
-row to `.claude/CLAUDE.md` for the correct owner, and rewrite the other
-skill's description so it doesn't overlap.
+row to `.claude/rules/skill-triggers.md` for the correct owner, and rewrite the
+other skill's description so it doesn't overlap.
 
 **Option 3 — Add a reviewed exemption**
 Use when two skills legitimately share a phrase by design (rare).

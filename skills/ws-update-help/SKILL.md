@@ -1,6 +1,6 @@
 ---
 name: ws-update-help
-description: Update all skill/command reference sections in the dashboard (CLI Mirror ? panel, Help page CLI Skills, CLAUDE.md and GEMINI.md trigger tables) to match the current .claude/skills/ files. Only for the ai-workspace source project.
+description: Update all skill/command reference sections in the dashboard (CLI Mirror ? panel, Help page CLI Skills, .claude/rules/skill-triggers.md and GEMINI.md trigger tables) to match the current .claude/skills/ files. Only for the ai-workspace source project.
 tags: [workspace, help, skills, maintenance]
 ---
 
@@ -46,9 +46,10 @@ Two sections to update:
 - Two-column grid, same grouping
 - Each row: `<code>/skill-name</code>` + short description
 
-### Step 4 — Update `CLAUDE.md` and `GEMINI.md`
+### Step 4 — Update `.claude/rules/skill-triggers.md` and `GEMINI.md`
 
-In the `## SDD Skill Triggers` table, ensure every skill has a trigger row:
+In `.claude/rules/skill-triggers.md` (imported by `.claude/CLAUDE.md`) and in
+`GEMINI.md`'s `## SDD Skill Triggers` table, ensure every skill has a trigger row:
 - Pattern: natural language phrase → `/skill-name`
 - Add missing skills, remove deleted ones
 

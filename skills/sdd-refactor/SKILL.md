@@ -148,45 +148,8 @@ This provides the oracle for comparing code vs. documented behaviors.
 
 ### Report Gaps
 
-If gaps are found, add a **Behavior Gaps** section to `specs/{slug}/refactor.md`:
-
-```markdown
-## Behavior Gaps
-
-### Gap Type 1: Unimplemented Behaviors (documented but not in code)
-
-- **BH-023** (business-logic, P2): System generates monthly report on last day of month
-  - **Impact**: Code does not implement this behavior
-  - **Follow-up**: Run `/sdd-fix` to implement missing behavior OR `/sdd-behaviors-update deprecate BH-023` if no longer needed
-
-### Gap Type 2: Undocumented Behaviors (code implements but not documented)
-
-- **Function**: `calculateDiscount()` in `pricing.js`
-  - **Behavior**: Applies 10% discount for orders over $100
-  - **Impact**: No behavior entry exists for this rule
-  - **Follow-up**: Run `/sdd-behaviors-update add` to document this behavior
-
-### Gap Type 3: Behavioral Divergence (code contradicts active behavior)
-
-- **BH-089** (auth, P1): System locks account after 5 failed login attempts
-  - **Code**: Currently locks after 3 attempts (in `auth/login.js:45`)
-  - **Impact**: Code behavior contradicts spec
-  - **Follow-up**: Run `/sdd-fix` to align code with spec OR update spec if intentional
-
-## Follow-up Actions
-
-- [ ] `/sdd-fix` for unimplemented BH-023
-- [ ] `/sdd-behaviors-update add` for `calculateDiscount()` rule
-- [ ] `/sdd-fix` for auth lock mismatch
-```
-
-**If no gaps found**, include:
-
-```markdown
-## Behavior Gaps
-
-None — all active behaviors are implemented and all code behaviors are documented.
-```
+Add a **Behavior Gaps** section to `specs/{slug}/refactor.md`.
+Read `.claude/skills/sdd-refactor/gap-report-template.md` for gap-type examples (Type 1/2/3) and the "no gaps found" template.
 
 **IMPORTANT**: This is a **READ-ONLY** audit. Do NOT modify `specs/behaviors.jsonl` during a refactor. Gaps are reported for follow-up actions only.
 
@@ -304,23 +267,4 @@ When finished:
 
 ## Capture Learning
 
-After completion, call `record_learning`:
-
-```
-record_learning({
-  skill: "sdd-refactor",
-  feature_slug: "{slug}",
-  outcome: "success",
-  signal_type: "positive",
-  content: "Brief description of what was learned",
-  context: "relevant details if friction occurred",
-  agent: "claude"
-})
-```
-
-Only record detailed learnings when:
-- Something required retries or workarounds
-- A non-obvious pattern proved effective
-- A gotcha was discovered that future runs should know about
-
-For clean, uneventful runs: record a minimal success signal.
+Follow `.em-sdd/capture-learning.md` (standard variant) with `skill: "sdd-refactor"`.

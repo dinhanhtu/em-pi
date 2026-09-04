@@ -54,14 +54,7 @@ Capture **PROJ** from the constitution (`Project Code (PROJ)`). Every generated 
 
 Read the artifact, then classify its shape — this decides what you emit:
 
-| Source shape | Signals | Emit |
-|---|---|---|
-| **Project backlog / roadmap** | many features, epics, priorities, a feature list | `specs/features.json` + `specs/features.md` |
-| **Single feature / PRD / user-story doc** | one cohesive feature, requirements, acceptance criteria | `specs/{slug}/spec.md` (+ backlog entry) |
-| **Plan / design doc** | architecture, tech choices, phases for one feature | `specs/{slug}/plan.md` (+ spec if missing) |
-| **Flat task list / issue export** | checkboxes, tickets, "TODO" items | group into features → backlog, or `specs/{slug}/tasks.md` if one feature |
-
-Mixed artifacts produce more than one of the above. When unsure which, state your reading and ask.
+Read `.claude/skills/sdd-migrate/artifact-formats.md` for the source shape classification table, field synonym mapping, and all output format templates (`specs/features.json`, `specs/features.md`, per-feature `spec.md`, Mode A report).
 
 ### Step 3 — Map source → SDD
 
@@ -81,56 +74,7 @@ Mixed artifacts produce more than one of the above. When unsure which, state you
 
 ### Step 4 — Generate output
 
-**`specs/features.json`** (machine source of truth):
-```json
-{
-  "project": { "name": "...", "summary": "...", "totalFeatures": 0, "p1Count": 0, "p2Count": 0, "p3Count": 0 },
-  "epics": [
-    { "id": "EPIC-01", "name": "...", "description": "...",
-      "features": [
-        { "id": "FEAT-001", "slug": "feature-slug", "name": "...", "description": "one sentence",
-          "priority": "P1", "complexity": "M", "epicId": "EPIC-01", "status": "not-started", "notes": "" }
-      ] }
-  ]
-}
-```
-
-**`specs/features.md`** (human view — match this layout exactly):
-```markdown
-# Feature Backlog: <Project Name>
-
-> <summary>
-
-**Generated:** <YYYY-MM-DD>  
-**Total Features:** N (P1: x, P2: y, P3: z)
-
----
-
-## EPIC-01: <Epic Name>
-
-<epic description>
-
-| ID | Feature | Priority | Complexity | Status |
-|---|---|---|---|---|
-| FEAT-001 | [<Name>](specs/<slug>/) | P1 | M | ✅ done |
-
-### FEAT-001: <Name>
-
-**Slug:** `<slug>`  
-**Priority:** P1 · **Complexity:** M  
-**Status:** done  
-
-<one-sentence description>
-
-> **Notes:** <notes, or omit the line if none>
-```
-Status emoji: `done` → ✅, `in-progress` → 🔄, `not-started` → ⬜.
-
-**Per-feature `specs/{slug}/spec.md`** — only when the source carries enough detail (requirements,
-acceptance criteria, user flows) for a real spec. Follow `spec-template.md`: User Stories with
-priorities + Given/When/Then scenarios, `{PROJ}-{FEAT}-FR-NNN` requirements, Key Entities, Edge Cases,
-Success Criteria, Assumptions. If the source only gives a title + one line, create the backlog entry
-**only** and leave spec generation to `/sdd-specify`.
+See `.claude/skills/sdd-migrate/artifact-formats.md` for the exact JSON/Markdown format templates to emit.
 
 ### Step 5 — Merge, don't clobber
 
@@ -151,23 +95,7 @@ match the table rows.
 
 ### Step 7 — Report
 
-```
-📥 MIGRATED: <source> → SDD format
-
-   Source shape: <backlog | feature | plan | task-list | mixed>
-   PROJ: <code>
-
-📊 RESULT
-   Epics:    N
-   Features: N  (P1: x · P2: y · P3: z)   [+A new, ~U updated]
-   Specs scaffolded: <slugs or "none — run /sdd-specify">
-   NEEDS CLARIFICATION: <count> (see inline tags)
-
-✅ Next steps:
-   - Review specs/features.md
-   - /sdd-specify <slug>   — flesh out a feature into a full spec
-   - Import to dashboard:  POST /api/project/import (or the dashboard UI)
-```
+See `.claude/skills/sdd-migrate/artifact-formats.md` (Mode A report template section) for the exact report format to emit.
 
 ### Mode A rules
 

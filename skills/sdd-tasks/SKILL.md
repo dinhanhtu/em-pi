@@ -27,12 +27,7 @@ If this is a feature slug, read from `specs/{slug}/`. If a description, find the
 
 A `tasks.md` following the template format:
 - Tasks grouped by phase (Setup, then one phase per User Story, then Polish)
-- Each task has a globally-unique ID `{PROJ}-{FEAT}-{LAYER}-{NNN}`: `- [ ] CKK-AUTH-BE-001 [P?] [US#?] Description in file/path.js`
-- `[P]` marks tasks that can run in parallel (different files, no dependencies)
-- `[US1]`, `[US2]` tags link tasks to user stories
-- `[CT:<id>]` tags link a task to the interface contract it implements (e.g. `[CT:CKK-AUTH-CT-001]`)
-- `[TC:<id>]` tags link a task to the test case(s) in `testcases.json` it must make pass (e.g. `[TC:TC-007]`); `[BH:<id>]` tags link to the behavior ledger entries it satisfies (e.g. `[BH:UI-042]`). Every task under a User Story phase carries at least one `[TC:...]` (or `[BH:...]` when no testcases.json exists yet) — this is what lets `/sdd-implement` write the failing test before the code.
-- Sub-tasks: a task too big for one sitting splits into children by appending `.N` to its id (`CKK-AUTH-BE-008.1`), listed indented under the parent; the dashboard nests them and rolls status up
+- Read `.claude/skills/sdd-tasks/task-id-format.md` for the full ID scheme, tag reference (`[P]`, `[US#]`, `[CT:]`, `[TC:]`, `[BH:]`), and sub-task format.
 - Checkpoints after each phase for validation
 - Dependency and execution order section at the bottom
 
@@ -42,14 +37,7 @@ Carry the Reuse Table forward from `plan.md` into `tasks.md`. If the plan alread
 as-is (or update it for any new elements added during task breakdown). If there is no plan Reuse
 Table, generate one by running `em inventory` and classifying each element:
 
-```markdown
-## Reuse Table
-
-| Element | Decision | Target (inventory id) | Justification (required for NEW) |
-|---------|----------|------------------------|-----------------------------------|
-| validate() | REUSE | validate_phase_artifact@rust-core/src/validate/mod.rs | — |
-| MyNewHelper | NEW | — | no existing helper normalises this input format |
-```
+Read `.claude/skills/sdd-tasks/task-id-format.md` for the Reuse Table template.
 
 For features with nothing reusable: `Reuse Table: none (no reusable elements)`
 
