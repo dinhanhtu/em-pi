@@ -22,6 +22,25 @@ Token lives in `/tmp/em-pi-dashboard-token.txt`; visit
 Tailscale Serve is not yet enabled on this tailnet (see Option A below for
 the one-time admin step).
 
+## /collab links use `collab.ninosh.us`, not `my.omp.sh`
+
+`/collab`'s relay defaults to omp's hosted `my.omp.sh` (its Go source and
+binaries aren't published, so it can't be self-hosted — see `omp://collab.md`
+"Self-hosting the relay"). Since it's E2E-encrypted and content-blind (the
+relay only ever sees room ids, connection counts, and ciphertext frame
+sizes), we front it with a transparent HTTP+WS reverse proxy instead:
+`mobile/collab-relay-proxy.ts`, running as the `collab-relay-proxy` systemd
+user service on port 4791, exposed at `https://collab.ninosh.us` through the
+same `em-tunnel` (ingress rule + `cloudflared tunnel route dns em-master
+collab.ninosh.us`). `collab.relayUrl` is set globally
+(`omp config set collab.relayUrl wss://collab.ninosh.us`), so every
+`/collab` on this machine — including links the dashboard's "Connect"
+button prints — reads `collab.ninosh.us` end to end (page + websocket),
+transparently forwarded to `my.omp.sh`. This is a machine-wide default: if
+`collab-relay-proxy` is down, `/collab` breaks everywhere, not just from the
+phone (`systemctl --user status collab-relay-proxy` / `journalctl --user -u
+collab-relay-proxy`).
+
 ## Run it
 
 ```bash
