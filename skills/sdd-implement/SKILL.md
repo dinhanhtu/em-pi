@@ -34,7 +34,7 @@ Implement tasks from the SDD task board.
 $ARGUMENTS
 
 If a feature slug: implement the next `todo` tasks in dependency order.
-If a specific task ID (e.g., `AIW-MPS-BE-003`): implement just that task.
+If a specific task ID (e.g., `EM-MPS-BE-003`): implement just that task.
 If empty: use `list_tasks` to find the first feature with remaining `todo` tasks.
 
 ## Pre-flight: Submodule Branch Gate
@@ -204,7 +204,7 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
    the target is GREEN: make the failing test pass with the minimum correct implementation, no more.
 3. **Code hygiene (re-read your own edit before saving):** import / `use` ONLY what the code actually references — delete any import you stop using; and balance every delimiter — each opening tag/bracket/brace/block (HTML/JSX/XML/Vue tags, `{}`, `()`, `[]`) MUST have its matching close. Never leave an unused import or an unclosed tag. These two are the most common defects and are checked by lint.
 
-> **Automated verify gate (AIW-IVG).** When implementation runs through the rust-core pipeline (War Room / `POST /api/sdd-tasks/implement`), a static **verify gate** runs automatically *after* files are written and *before* the security review: it checks delimiter/tag balance (blocking), flags unused imports (advisory), and runs the language toolchain when its manifest is present (blocking on real errors; skipped when the tool/manifest is absent or it times out). On a blocking failure the AI is re-prompted **exactly once** with the findings (one-shot self-correction); if it still fails the task ends `failed` with no commit. The outcome is surfaced as a `verify` block in the implement response alongside `review`/`tests`. The manual hygiene check above is the same discipline the gate enforces.
+> **Automated verify gate (EM-IVG).** When implementation runs through the rust-core pipeline (War Room / `POST /api/sdd-tasks/implement`), a static **verify gate** runs automatically *after* files are written and *before* the security review: it checks delimiter/tag balance (blocking), flags unused imports (advisory), and runs the language toolchain when its manifest is present (blocking on real errors; skipped when the tool/manifest is absent or it times out). On a blocking failure the AI is re-prompted **exactly once** with the findings (one-shot self-correction); if it still fails the task ends `failed` with no commit. The outcome is surfaced as a `verify` block in the implement response alongside `review`/`tests`. The manual hygiene check above is the same discipline the gate enforces.
 
 ### Step 2b: Post-Schema Hook (Prisma projects only)
 

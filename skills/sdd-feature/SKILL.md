@@ -50,7 +50,7 @@ em validate <slug> <phase>     # exit 0 = pass, 1 = blocked; phase ∈ spec|plan
 ## Input
 
 `$ARGUMENTS` is the feature description (and optionally a Feature Code). Read
-`specs/constitution.md` for **PROJ** (e.g. AIW). Derive a kebab **slug** and a short uppercase
+`specs/constitution.md` for **PROJ** (e.g. EM). Derive a kebab **slug** and a short uppercase
 **FEAT** code. If `specs/features.json` exists and the description matches a backlog entry, reuse its slug.
 
 **Number the slug immediately** — before any triage or artifact work, compute the next available prefix:

@@ -35,7 +35,7 @@ do NOT manufacture memories.
 
 ### a) Local auto-memory (Claude-only, persists across Claude Code sessions)
 
-Memory dir: `/home/travis/.claude/projects/-home-travis-Develop-ai-workspace/memory/`
+Memory dir: `/home/travis/.claude/projects/-home-travis-Develop-em/memory/`
 
 For each finding, write a new file (or update an existing one if the slug already exists):
 

@@ -118,10 +118,10 @@ Skipping this means the FE must use hardcoded strings or identity checks instead
 - Mark parallel opportunities aggressively — independent file changes can always be parallel
 - **Homogeneous sweep — group, don't split**: ≥3 call sites in one file get the same mechanical transform (e.g. `fn(prisma, ids, epoch, end)` → `fn(prisma, bounds)`) → emit **one** `[sweep]` task listing every site as a bullet, not N tasks (mixed old/new signatures mid-file is always broken; the sweep is atomic). Split into sub-tasks (`.1`, `.2`…) only when sites live in independent functions/files.
 - Every user story from the spec must map to at least one task
-- Include a final "Import to dashboard" reminder: after saving, run the import via the AI Workspace dashboard or API
+- Include a final "Import to dashboard" reminder: after saving, run the import via the em dashboard or API
 - Read `cat specs/{feature-slug}/contracts/*` first. For each frozen contract, emit one implementation task PER LAYER the feature needs (BE/FE/AND/iOS), all tagged `[CT:<id>]` and marked `[P]`, plus one `QA` contract-test task tagged `[CT:<id>]`. These share one frozen api/params/response so the layers build SIMULTANEOUSLY — a contract task depends only on its contract being Frozen, never on a sibling layer
 - Save to `specs/{feature-slug}/tasks.md`
-- **Stamp the metadata header**: after writing, run `em stamp specs/{feature-slug}/tasks.md --model <your-model-id>` to finalize the uniform frontmatter (`spec_version`/`created`/`updated`/`pipeline_version`/`model`). REQUIRED — the validate gate blocks any artifact without a conforming header (AIW-FM-CT-001).
+- **Stamp the metadata header**: after writing, run `em stamp specs/{feature-slug}/tasks.md --model <your-model-id>` to finalize the uniform frontmatter (`spec_version`/`created`/`updated`/`pipeline_version`/`model`). REQUIRED — the validate gate blocks any artifact without a conforming header (EM-FM-CT-001).
 
 ## Record Token Usage
 

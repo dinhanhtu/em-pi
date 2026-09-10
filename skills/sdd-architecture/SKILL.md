@@ -65,7 +65,7 @@ spec front matter (null for project-wide).
 ```json
 {
   "name": "Project or Feature Name",
-  "proj": "AIW", "feat": null, "scope": "project", "generated": "[DATE]",
+  "proj": "EM", "feat": null, "scope": "project", "generated": "[DATE]",
   "notes": { "C3": "optional per-level caption override", "C4": "…" },
   "elements": [
     { "id": "dev",  "type": "person",    "name": "Developer", "desc": "…", "evidence": "README.md" },

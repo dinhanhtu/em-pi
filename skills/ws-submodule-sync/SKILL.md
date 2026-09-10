@@ -19,7 +19,7 @@ When a project has submodules, each submodule that needs code changes must be on
 /ws-submodule-sync [ticket-id]
 ```
 
-`ticket-id` is the branch name suffix (e.g. `AIW-123`, `feature/my-feature`). If omitted, you will be prompted.
+`ticket-id` is the branch name suffix (e.g. `EM-123`, `feature/my-feature`). If omitted, you will be prompted.
 
 ---
 
@@ -29,7 +29,7 @@ When a project has submodules, each submodule that needs code changes must be on
 
 If `ticket-id` was not supplied, ask:
 
-> What is the ticket / branch ID for this work? (e.g. `AIW-123`)
+> What is the ticket / branch ID for this work? (e.g. `EM-123`)
 
 ### 1. List all submodules and their current state
 

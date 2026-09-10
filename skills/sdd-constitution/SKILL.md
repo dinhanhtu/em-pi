@@ -4,7 +4,7 @@ description: Create or update project constitution with core principles
 tags: [sdd, governance, principles]
 ---
 
-Create or update the project constitution for this AI Workspace project.
+Create or update the project constitution for this em project.
 
 ## Instructions
 

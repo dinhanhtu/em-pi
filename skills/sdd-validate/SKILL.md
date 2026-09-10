@@ -27,7 +27,7 @@ Phase must be one of: `spec`, `plan`, `testcases`, `tasks`
    - **OK with warnings** — surface warnings, continue.
    - **Errors (blocked)** — report every error; do NOT advance past this gate.
 
-Fallback if MCP unavailable: `aiw validate <slug> <phase>`
+Fallback if MCP unavailable: `em validate <slug> <phase>`
 
 ## Gate semantics
 

@@ -81,7 +81,7 @@ file, flag, or function:
 // Save a decision
 memory_add({
   content: "The sdd-validate.js gate checks for non-empty phase outputs. An empty spec.md blocks plan generation.",
-  project: "ai-workspace",
+  project: "em",
   type: "architecture",
   source: "claude"
 })
@@ -89,7 +89,7 @@ memory_add({
 // Search before starting work
 memory_search({
   query: "how does the artifact gate work",
-  project: "ai-workspace",
+  project: "em",
   limit: 5
 })
 ```

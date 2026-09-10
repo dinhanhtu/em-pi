@@ -31,16 +31,16 @@ Compress the built artifacts to reduce size and package helper scripts:
 
 * **Linux**:
   ```bash
-  tar -czf aiw-linux-x64.tar.gz -C target/release em
+  tar -czf em-linux-x64.tar.gz -C target/release em
   ```
 * **macOS (ARM64)**:
   ```bash
-  tar -czf aiw-macos-arm64.tar.gz -C target/aarch64-apple-darwin/release em
+  tar -czf em-macos-arm64.tar.gz -C target/aarch64-apple-darwin/release em
   ```
 * **Windows (x64)**:
   Since standard `zip` might not be preinstalled on NixOS, use `nix-shell` or Python:
   ```bash
-  nix-shell -p zip --run "zip -j aiw-windows-x64.zip target/x86_64-pc-windows-gnu/release/em.exe install.ps1 install.bat"
+  nix-shell -p zip --run "zip -j em-windows-x64.zip target/x86_64-pc-windows-gnu/release/em.exe install.ps1 install.bat"
   ```
 
 ### 3. Verify GitHub Auth
@@ -52,12 +52,12 @@ gh auth status
 ### 4. Create Release & Upload
 Run `gh release create` to tag, release, and upload all three archive files to the public repository `travisdinh/ai-w-releases`:
 ```bash
-gh release create <tag_version> aiw-linux-x64.tar.gz aiw-macos-arm64.tar.gz aiw-windows-x64.zip -R travisdinh/ai-w-releases --title "<tag_version>" --notes "Release <tag_version>"
+gh release create <tag_version> em-linux-x64.tar.gz em-macos-arm64.tar.gz em-windows-x64.zip -R travisdinh/ai-w-releases --title "<tag_version>" --notes "Release <tag_version>"
 ```
 *(Optionally include `--draft` or `--prerelease` as needed).*
 
 ### 5. Cleanup
 Remove the temporary archive files from the workspace root:
 ```bash
-rm aiw-linux-x64.tar.gz aiw-macos-arm64.tar.gz aiw-windows-x64.zip
+rm em-linux-x64.tar.gz em-macos-arm64.tar.gz em-windows-x64.zip
 ```

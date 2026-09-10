@@ -51,8 +51,8 @@ Indexes only files changed since the last commit (uses `git diff --name-only HEA
 If MCP tools are unavailable, use the CLI directly:
 
 ```bash
-aiw index            # full index
-aiw index --changed  # changed files only
+em index            # full index
+em index --changed  # changed files only
 ```
 
 ### 4. Via ai-hub MCP tools (fallback — codebase indexing only)
@@ -95,7 +95,7 @@ search_project({ query: "<keywords from your new doc>" })
 ```
 
 If results are empty or irrelevant:
-- Check the dashboard is running (start it with `aiw start` if needed)
+- Check the dashboard is running (start it with `em start` if needed)
 - Verify the file is in an indexed directory
 - Ensure the file has >10 characters of content
 - Check embedding dimension matches (384-dim MiniLM expected)

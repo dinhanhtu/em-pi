@@ -167,7 +167,7 @@ apply, write `N/A — <one-line reason>`.
 - If creating a git branch, name it `{proj}-{feat}-{slug}` in lowercase (e.g. `ai-w-pay-add-mobile-payments`) so it carries the same PROJ-FEAT codes as the IDs (proj from the constitution, feat = the Feature Code)
 - Create directory `specs/{feature-slug}/` if it doesn't exist
 - Save to `specs/{feature-slug}/spec.md`
-- **Stamp the metadata header**: after writing, run `em stamp specs/{feature-slug}/spec.md --model <your-model-id>` to finalize the uniform frontmatter (`spec_version`/`created`/`updated`/`pipeline_version`/`model`). REQUIRED — the validate gate blocks any artifact without a conforming header (AIW-FM-CT-001).
+- **Stamp the metadata header**: after writing, run `em stamp specs/{feature-slug}/spec.md --model <your-model-id>` to finalize the uniform frontmatter (`spec_version`/`created`/`updated`/`pipeline_version`/`model`). REQUIRED — the validate gate blocks any artifact without a conforming header (EM-FM-CT-001).
 - Every user story must have at least 2 acceptance scenarios
 - Cross-reference the constitution principles — flag any conflicts
 - Keep scope tight: if the feature is too broad, recommend splitting

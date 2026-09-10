@@ -1,9 +1,9 @@
 ---
 name: sdd-workflow
-description: "Use when working on any new feature, fix, or idea in this repo. Covers the FULL end-to-end pipeline (Idea → RAG → Spec → Plan → Tasks → Implement → Quality Gates). Automatically proceeds through all stages including implementation without pausing. Use /sdd-feature instead if you want to stop at tasks for human review before implementing. Use ONLY for ai-workspace project work following the SDD pipeline."
+description: "Use when working on any new feature, fix, or idea in this repo. Covers the FULL end-to-end pipeline (Idea → RAG → Spec → Plan → Tasks → Implement → Quality Gates). Automatically proceeds through all stages including implementation without pausing. Use /sdd-feature instead if you want to stop at tasks for human review before implementing. Use ONLY for em project work following the SDD pipeline."
 ---
 
-# SDD Workflow — ai-workspace
+# SDD Workflow — em
 
 Every non-trivial idea or feature follows this pipeline end-to-end. **Do not jump straight to coding.**
 

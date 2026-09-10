@@ -41,7 +41,7 @@ Read files ≤500 lines directly; for larger or many files use `search_project` 
 These define "current format" — read them so the output matches exactly:
 
 ```bash
-cat specs/constitution.md | head -20      # PROJ code (e.g. AIW) + principles
+cat specs/constitution.md | head -20      # PROJ code (e.g. EM) + principles
 em template spec             # per-feature spec structure + ID scheme
 em template tasks             # task ID scheme + layer codes
 ls specs/ 2>/dev/null && cat specs/features.json 2>/dev/null | head -40   # existing backlog (merge target)

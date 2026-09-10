@@ -1,6 +1,6 @@
 ---
 name: ws-update-help
-description: Update all skill/command reference sections in the dashboard (CLI Mirror ? panel, Help page CLI Skills, .claude/rules/skill-triggers.md and GEMINI.md trigger tables) to match the current .claude/skills/ files. Only for the ai-workspace source project.
+description: Update all skill/command reference sections in the dashboard (CLI Mirror ? panel, Help page CLI Skills, .claude/rules/skill-triggers.md and GEMINI.md trigger tables) to match the current .claude/skills/ files. Only for the em source project.
 tags: [workspace, help, skills, maintenance]
 ---
 
@@ -69,8 +69,8 @@ List: skills added to reference, skills removed, files updated, sync status.
 
 ## Rules
 
-- This skill is ONLY for the `ai-workspace` source project (check for `public/index.html`)
-- For any other project, stop and say: "This skill only works in the ai-workspace source project. Other projects use the Skills Browser plugin at #/plugin/skills-browser"
+- This skill is ONLY for the `em` source project (check for `public/index.html`)
+- For any other project, stop and say: "This skill only works in the em source project. Other projects use the Skills Browser plugin at #/plugin/skills-browser"
 - Keep descriptions short (max 8 words) in the reference panels — full descriptions live in the skill files
 - Preserve existing HTML structure — only update the content inside the designated sections
 - Run `cargo build -p rust-cli` after updating if you changed any Rust files

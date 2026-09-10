@@ -234,7 +234,7 @@ Total Dev per task = FE + BE. This combined figure is the **base unit** for all 
 
 Read `.claude/skills/sdd-estimate/sizing-heuristics.md` for BE and FE sizing heuristic bands, bidding calibration rules, and integration overhead constants — consult during Step 2 when assigning effort to each task.
 
-## Step 3 — Derive AI FE and AI BE
+## Step 3 — Derive AI FE and AI BE, then add dev self-test overhead
 
 ```
 AI FE = Human FE × (1 − saving_rate)
@@ -246,6 +246,26 @@ Apply saving rate per task category. These rates are empirically calibrated — 
 ### AI saving rates (calibrated)
 
 Read `.claude/skills/sdd-estimate/saving-rates.md` for the full per-category saving-rate table.
+
+### Dev self-test overhead
+
+After deriving AI FE and AI BE, add a **dev self-test overhead** per task — the human supervision
+time that the saving rate does not compress (running the app, verifying the flow, deciding to
+re-prompt or accept). This is AI-assisted mode only; do not add it to the human estimate.
+
+Read `.claude/skills/sdd-estimate/sizing-heuristics.md` → "Dev self-test overhead" for the
+per-complexity band values (0.01–0.10 d / task) and the project-level formula.
+
+Key formulas:
+```
+AI Self-Test total = Σ (self_test_overhead_d per task)
+AI Total (incl. self-test) = AI FE + AI BE + AI Self-Test total   ← headline AI figure
+Effective AI saving % = 1 − (AI FE + AI BE + AI Self-Test) / (Human FE + Human BE)
+```
+
+The self-test total does **not** scale through the 2.5× role multiplier — it is dev supervision,
+not a deliverable role. Report both the raw implementation saving % and the effective saving %
+so the report is honest about real dev-time reduction.
 
 ## Step 4 — Apply role breakdown
 
@@ -317,6 +337,7 @@ Read `.claude/skills/sdd-estimate/ams-and-chatbot.md` (AMS section) for the P16 
 ## Rules
 
 - **Anchor to existing estimates.** If the input WBS already has FE/BE figures per row, those are authoritative; do not change them — add AI FE and AI BE as derived columns.
+- **Always add dev self-test overhead.** In AI-assisted mode, add a per-task self-test overhead on top of `AI FE + AI BE`. Use the complexity-band table in `sizing-heuristics.md`. This overhead does NOT scale through the 2.5× role multiplier. Report both raw saving % (implementation only) and effective saving % (including self-test).
 - **FE and BE are separate.** Always estimate FE days and BE days independently per task. Never collapse to a single "dev days" figure. Full-team man-days = (FE+BE) × 2.5.
 - **Both columns always.** Always show Human (without AI) and AI (with AI) side by side. Never just one.
 - **Mark all non-confirmed items** as assumptions with a ref code (A1–AN).
@@ -360,10 +381,13 @@ When finished, report:
 - Input files indexed into RAG (Step 1c): list paths and chunk count if split
 - Total human FE days and BE days (separately)
 - Total AI FE days and BE days (separately)
-- Total Dev man-days human and AI (FE+BE, before 2.5×)
+- AI Self-Test overhead total (dev-days)
+- AI Total incl. self-test (AI FE + AI BE + AI Self-Test)
+- Total Dev man-days human and AI (FE+BE, before 2.5×; AI figure uses AI FE+BE only, self-test not multiplied)
 - Full-team man-days human and AI ((FE+BE)×2.5)
+- Raw AI saving % (implementation only, before self-test)
+- Effective AI saving % (implementation + self-test combined)
 - Contingency lines: Human +12% = X MD, AI-agent +20% = Y MD
-- AI saving %
 - Count of AI-filled rows (needs team review)
 - Count of integration tasks; total overhead added (h-days, AI-days)
 - Total tokens estimated (M), model used for cost, estimated cost — with risk flag if >$500
