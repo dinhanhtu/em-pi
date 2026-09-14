@@ -9,7 +9,7 @@ Produce a structured implementation estimate for a project or feature set.
 ## Arguments
 
 `$ARGUMENTS` — one of:
-- Path to a WBS / CSV product breakdown
+- Path to a WBS / CSV product breakdown, or a **Product Structure workbook** (PBS from `/product-structure-generator`) — the Product Breakdown tab is treated as a function list; existing FE/BE/QC/BA/Design/PM columns are anchored as the Human estimate baseline
 - Path to a tender / SOW / requirements doc (PDF, XLSX, or MD)
 - A free-text project description
 - Multiple paths separated by space
