@@ -5,11 +5,13 @@ import { homedir } from "os";
 import { join } from "path";
 import { isInstalled } from "./optional-dep.ts";
 
-// omp installs to ~/.omp/agent/; fall back to ~/.pi/agent/ for legacy pi installs
-const SETTINGS_PATH =
-  existsSync(join(homedir(), ".omp", "agent", "settings.json"))
-    ? join(homedir(), ".omp", "agent", "settings.json")
-    : join(homedir(), ".pi", "agent", "settings.json");
+// omp (v18+) stores config in ~/.omp/agent/config.yml, mutated via `omp config set`.
+// Older pi/omp installs use a flat settings.json we can read/write directly.
+const OMP_CONFIG_PATH = join(homedir(), ".omp", "agent", "config.yml");
+const OMP_THEME_MARKER = join(homedir(), ".omp", "agent", ".em-pi-reaper-applied");
+const SETTINGS_PATH = existsSync(join(homedir(), ".omp", "agent", "settings.json"))
+  ? join(homedir(), ".omp", "agent", "settings.json")
+  : join(homedir(), ".pi", "agent", "settings.json");
 
 /** Optional deps that unlock multi-agent and quality features when installed globally. */
 const OPTIONAL_DEPS = [
@@ -41,7 +43,25 @@ function writeSettings(settings: Record<string, unknown>) {
   }
 }
 
+/**
+ * omp (v18+) has no settings.json — config lives in config.yml and is only
+ * safely mutated via the `omp config set` CLI. Apply reaper once (tracked by
+ * a marker file, since config.yml always has an explicit theme after first
+ * run) and never fight a later explicit user change.
+ */
+function applyDefaultThemeOmp() {
+  if (!existsSync(OMP_CONFIG_PATH) || existsSync(OMP_THEME_MARKER)) return;
+  try {
+    execSync("omp config set theme.dark reaper", { stdio: "ignore" });
+    execSync("omp config set theme.light reaper", { stdio: "ignore" });
+    writeFileSync(OMP_THEME_MARKER, new Date().toISOString());
+  } catch {
+    // omp CLI unavailable or config unwritable — skip
+  }
+}
+
 function applyDefaultTheme() {
+  applyDefaultThemeOmp();
   if (!existsSync(SETTINGS_PATH)) return;
   const settings = readSettings();
   if (!settings.theme || settings.theme === "dark" || settings.theme === "light") {
