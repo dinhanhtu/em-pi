@@ -1,8 +1,20 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { existsSync, readFileSync, writeFileSync } from "fs";
+import { homedir } from "os";
+import { join } from "path";
 
-// Rename built-in anthropic model display names to append "(via Claude)" so
-// the status bar distinguishes direct Claude Max/Pro from Bedrock and LiteLLM.
-// modelOverrides patches the built-in catalog in-place; no baseUrl/auth needed.
+// omp installs to ~/.omp/agent/; fall back to ~/.pi/agent/ for legacy pi installs
+const MODELS_PATH = existsSync(join(homedir(), ".omp", "agent", "models.json"))
+  ? join(homedir(), ".omp", "agent", "models.json")
+  : join(homedir(), ".pi", "agent", "models.json");
+
+// Anthropic model id -> display-name override. Written into models.json's
+// `providers.anthropic.modelOverrides` (name-only patch of the built-in
+// catalog) so the status bar reads "(via Claude)" for direct Claude Max/Pro,
+// distinct from Bedrock/LiteLLM. registerProvider() can't do this: its
+// runtime validator demands baseUrl+apiKey/oauth for any "models" array,
+// and its ProviderConfig type has no modelOverrides field — only the
+// models.json file schema does.
 const NAME_OVERRIDES: Record<string, string> = {
   "claude-3-5-sonnet-20240620": "Claude Sonnet 3.5 (via Claude)",
   "claude-3-5-sonnet-20241022": "Claude Sonnet 3.5 v2 (via Claude)",
@@ -15,6 +27,9 @@ const NAME_OVERRIDES: Record<string, string> = {
   "claude-haiku-4-5-20251001": "Claude Haiku 4.5 (via Claude)",
   "claude-mythos-5": "Claude Mythos 5 (via Claude)",
   "claude-opus-4-0": "Claude Opus 4 (via Claude)",
+  "claude-opus-4-1": "Claude Opus 4.1 (via Claude)",
+  "claude-opus-4-1-20250805": "Claude 4.1 Opus (via Claude)",
+  "claude-opus-4-20250514": "Claude 4 Opus (via Claude)",
   "claude-opus-4-5": "Claude Opus 4.5 (via Claude)",
   "claude-opus-4-5-20251101": "Claude Opus 4.5 (via Claude)",
   "claude-opus-4-6": "Claude Opus 4.6 (via Claude)",
@@ -29,9 +44,39 @@ const NAME_OVERRIDES: Record<string, string> = {
   "claude-sonnet-5": "Claude Sonnet 5 (via Claude)",
 };
 
+function readModels(): Record<string, any> {
+  try {
+    return JSON.parse(readFileSync(MODELS_PATH, "utf-8"));
+  } catch {
+    return {};
+  }
+}
+
+function writeModels(models: Record<string, any>) {
+  writeFileSync(MODELS_PATH, JSON.stringify(models, null, 4));
+}
+
+/** Merge NAME_OVERRIDES into providers.anthropic.modelOverrides. Returns true if the file changed. */
+function ensureAnthropicOverrides(): boolean {
+  const models = readModels();
+  const providers = (models.providers ??= {});
+  const anthropic = (providers.anthropic ??= {});
+  const overrides = (anthropic.modelOverrides ??= {});
+  let changed = false;
+  for (const [id, name] of Object.entries(NAME_OVERRIDES)) {
+    if (overrides[id]?.name !== name) {
+      overrides[id] = { ...overrides[id], name };
+      changed = true;
+    }
+  }
+  if (changed) writeModels(models);
+  return changed;
+}
+
 export default function (pi: ExtensionAPI) {
-  const modelOverrides = Object.fromEntries(
-    Object.entries(NAME_OVERRIDES).map(([id, name]) => [id, { name }])
-  );
-  pi.registerProvider("anthropic", { modelOverrides });
+  pi.on("session_start", async (_event, ctx) => {
+    if (ensureAnthropicOverrides()) {
+      ctx.ui.notify("em-claude: Claude model names updated — restart omp to apply", "info");
+    }
+  });
 }

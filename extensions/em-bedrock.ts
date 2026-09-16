@@ -3,7 +3,11 @@ import { existsSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 
-const MODELS_PATH = join(homedir(), ".pi", "agent", "models.json");
+// omp installs to ~/.omp/agent/; fall back to ~/.pi/agent/ for legacy pi installs
+const MODELS_PATH = existsSync(join(homedir(), ".omp", "agent", "models.json"))
+  ? join(homedir(), ".omp", "agent", "models.json")
+  : join(homedir(), ".pi", "agent", "models.json");
+const MODELS_PATH_DISPLAY = MODELS_PATH.replace(homedir(), "~");
 
 // Cross-region inference profile IDs (us.*) work across all US regions.
 // Direct regional IDs (no prefix) require exact region match.
@@ -144,7 +148,7 @@ export default function (pi: ExtensionAPI) {
         const bedrock = providers.bedrock as Record<string, unknown> | undefined;
 
         if (bedrock) {
-          lines.push("\n**Provider:** ✓ registered in `~/.pi/agent/models.json`");
+          lines.push(`\n**Provider:** ✓ registered in \`${MODELS_PATH_DISPLAY}\``);
           const ms = (bedrock.models as Array<{ id: string; name: string }>) ?? [];
           lines.push(`\n**Models (${ms.length}):**`);
           for (const m of ms) lines.push(`  - \`${m.id}\` — ${m.name}`);
@@ -201,7 +205,7 @@ export default function (pi: ExtensionAPI) {
         } else if (result === "already-present") {
           ctx.ui.notify("em-bedrock: Bedrock provider already configured — run /bedrock reset first to reconfigure.", "info");
         } else {
-          ctx.ui.notify("em-bedrock: Failed to write ~/.pi/agent/models.json — check file permissions.", "error");
+          ctx.ui.notify(`em-bedrock: Failed to write ${MODELS_PATH_DISPLAY} — check file permissions.`, "error");
         }
         return;
       }
@@ -215,7 +219,7 @@ export default function (pi: ExtensionAPI) {
           writeModels(models);
           ctx.ui.notify("em-bedrock: Bedrock provider removed from models.json.", "info");
         } catch {
-          ctx.ui.notify("em-bedrock: Failed to update ~/.pi/agent/models.json.", "error");
+          ctx.ui.notify(`em-bedrock: Failed to update ${MODELS_PATH_DISPLAY}.`, "error");
         }
         return;
       }
@@ -223,7 +227,7 @@ export default function (pi: ExtensionAPI) {
       await pi.sendUserMessage(
         "## /bedrock usage\n\n" +
           "- `/bedrock status` — show credentials, region, and registered models\n" +
-          "- `/bedrock setup` — register Bedrock provider in `~/.pi/agent/models.json`\n" +
+          `- \`/bedrock setup\` — register Bedrock provider in \`${MODELS_PATH_DISPLAY}\`\n` +
           "- `/bedrock reset` — remove the Bedrock provider config\n"
       );
     },

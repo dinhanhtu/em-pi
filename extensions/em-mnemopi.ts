@@ -63,7 +63,10 @@ export default function (pi: ExtensionAPI) {
   }
 
   function dbPath(): string {
-    return join(homedir(), ".pi", "mnemopi");
+    // omp installs to ~/.omp/mnemopi/; fall back to ~/.pi/mnemopi/ for legacy pi installs
+    return existsSync(join(homedir(), ".omp", "mnemopi"))
+      ? join(homedir(), ".omp", "mnemopi")
+      : join(homedir(), ".pi", "mnemopi");
   }
 
   async function getMemory(
