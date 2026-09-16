@@ -242,5 +242,8 @@ const CLAUDE_MODELS = [
 ];
 
 export default function (pi: ExtensionAPI) {
-  pi.registerProvider("anthropic", { models: CLAUDE_MODELS });
+  pi.registerProvider("anthropic", {
+    baseUrl: "https://api.anthropic.com",
+    models: CLAUDE_MODELS,
+  });
 }
