@@ -35,11 +35,11 @@ specs/behaviors/
 
 ## Ledger Entry Schema
 
-Read `.claude/skills/sdd-behaviors/ledger-schema.md` for the full JSON entry schema, ID prefix table, op-type definitions, and view materialization rules.
+Read `ledger-schema.md` for the full JSON entry schema, ID prefix table, op-type definitions, and view materialization rules.
 
 ## Domain Categories
 
-Read `.claude/skills/sdd-behaviors/ledger-schema.md` for domain definitions and scope (ui, api, auth, business-logic, data, integration).
+Read `ledger-schema.md` for domain definitions and scope (ui, api, auth, business-logic, data, integration).
 
 ## Workflow
 

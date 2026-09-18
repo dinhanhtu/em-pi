@@ -90,11 +90,11 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 
 ## Phase 3b: Harness Verification (when cassettes exist)
 
-Read `.claude/skills/sdd-fix/batch-and-harness.md` (Phase 3b section) — run after fix is applied, tests pass, and commit is made.
+Read `batch-and-harness.md` (Phase 3b section) — run after fix is applied, tests pass, and commit is made.
 
 ## Batch Mode — Audit Findings List
 
-Read `.claude/skills/sdd-fix/batch-and-harness.md` (Batch Mode section) — invoked when `$ARGUMENTS` is a path to an audit report.
+Read `batch-and-harness.md` (Batch Mode section) — invoked when `$ARGUMENTS` is a path to an audit report.
 
 ## Rules
 

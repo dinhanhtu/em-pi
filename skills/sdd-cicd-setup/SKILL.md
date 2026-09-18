@@ -122,8 +122,8 @@ Generate a production-ready CI/CD pipeline with security scanning, testing, and 
 
 ## Generated Pipeline Files
 
-Read `.claude/skills/sdd-cicd-setup/templates-github-actions.md` for the full GitHub Actions YAML template.
+Read `templates-github-actions.md` for the full GitHub Actions YAML template.
 
-Read `.claude/skills/sdd-cicd-setup/templates-gitlab-ci.md` for the full GitLab CI YAML template.
+Read `templates-gitlab-ci.md` for the full GitLab CI YAML template.
 
-Read `.claude/skills/sdd-cicd-setup/best-practices.md` for improvements & best practices, next steps, and an example output block.
+Read `best-practices.md` for improvements & best practices, next steps, and an example output block.

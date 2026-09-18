@@ -59,7 +59,7 @@ If the request involves an external tool, API, or service:
 
 Save to `specs/{slug}/assessment.md` (derive slug from request, e.g. `assess-stripe-integration`):
 
-Read `.claude/skills/sdd-assess/assessment-template.md` for the full `assessment.md` report template with all sections.
+Read `assessment-template.md` for the full `assessment.md` report template with all sections.
 
 ## Output Mode
 

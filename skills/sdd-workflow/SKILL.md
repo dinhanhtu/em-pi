@@ -54,7 +54,7 @@ index_project({ path: "<project-root>", largeOnly: true })    # large files only
 
 **Spawn a subagent** via the `Agent` tool with this prompt (substituting `<slug>` and `<input_doc>`):
 
-Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 3 section) for the verbatim prompt to paste.
+Read `subagent-prompts.md` (Stage 3 section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If it reports SUCCESS, **proceed immediately to Stage 3b**. If FAILED, surface the error to the user and stop.
 
@@ -62,7 +62,7 @@ Wait for the subagent to return. If it reports SUCCESS, **proceed immediately to
 
 **Spawn a subagent** via the `Agent` tool with this prompt:
 
-Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 3b section) for the verbatim prompt to paste.
+Read `subagent-prompts.md` (Stage 3b section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If SUCCESS, **proceed to the Submodule branch gate**, then Stage 4. If FAILED, surface the error and stop.
 
@@ -80,7 +80,7 @@ Invoke `/ws-submodule-sync <slug>` if the feature touches submodules:
 
 **Spawn a subagent** via the `Agent` tool with this prompt:
 
-Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 4 section) for the verbatim prompt to paste.
+Read `subagent-prompts.md` (Stage 4 section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If SUCCESS, **proceed immediately to Stage 5**. If FAILED, surface the error and stop.
 
@@ -88,8 +88,8 @@ Wait for the subagent to return. If SUCCESS, **proceed immediately to Stage 5**.
 
 **Spawn a subagent** via the `Agent` tool with this prompt:
 
-Read `.claude/skills/sdd-workflow/subagent-prompts.md` (Stage 5 section) for the verbatim prompt to paste.
+Read `subagent-prompts.md` (Stage 5 section) for the verbatim prompt to paste.
 
 Wait for the subagent to return. If DONE, the workflow is complete. If BLOCKED, surface the gate and issue to the user.
 
-Read `.claude/skills/sdd-workflow/reference.md` for exception paths, key file locations, and conventions.
+Read `reference.md` for exception paths, key file locations, and conventions.

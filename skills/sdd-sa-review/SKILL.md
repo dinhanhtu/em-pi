@@ -95,13 +95,13 @@ ls docs/decisions/ADR-*.md 2>/dev/null | sort | tail -1 | grep -oE '[0-9]+' | ta
 # increment by 1, zero-pad to 3 digits
 ```
 
-Read `.claude/skills/sdd-sa-review/adr-template.md` for the ADR markdown template and field-by-field guidance.
+Read `adr-template.md` for the ADR markdown template and field-by-field guidance.
 
 **If no signals found:** write `SA Review: no ADR warranted — no significant arch decision detected.`
 
 ### Step 5 — Produce the SA Review report
 
-Write `specs/{slug}/sa-review.md` — read `.claude/skills/sdd-sa-review/sa-review-template.md` for the full report template with all required sections.
+Write `specs/{slug}/sa-review.md` — read `sa-review-template.md` for the full report template with all required sections.
 
 ### Step 6 — Gate decision
 

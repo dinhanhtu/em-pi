@@ -78,6 +78,6 @@ console.log('✓ Created sonar-project.properties');
 
 ### Step 3–7: Generate workflow, config, Docker Compose, and setup guide
 
-Read `.claude/skills/sdd-sonarqube-setup/workflow-templates.md` for the GitHub Actions workflow, package.json scripts, quality gate config (documentation), and Docker Compose template.
+Read `workflow-templates.md` for the GitHub Actions workflow, package.json scripts, quality gate config (documentation), and Docker Compose template.
 
-Read `.claude/skills/sdd-sonarqube-setup/setup-guide.md` for the full setup guide (Quick Start options, local scanning, quality gate status, files created, troubleshooting, and next steps).
+Read `setup-guide.md` for the full setup guide (Quick Start options, local scanning, quality gate status, files created, troubleshooting, and next steps).

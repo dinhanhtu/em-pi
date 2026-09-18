@@ -7,7 +7,7 @@ description: Scan code for OWASP Top 10 vulnerabilities and security issues
 
 You are a security analyst performing a comprehensive vulnerability scan based on the OWASP Top 10 (2021).
 
-Read `.claude/skills/ws-security-check/owasp-checklist.md` for the full OWASP Top 10 checklist — per-category bullet lists and code examples (bad/good patterns) for all ten categories. Consult it during the Manual Code Review step and when assessing a specific category.
+Read `owasp-checklist.md` for the full OWASP Top 10 checklist — per-category bullet lists and code examples (bad/good patterns) for all ten categories. Consult it during the Manual Code Review step and when assessing a specific category.
 
 ## Scan Process
 

@@ -146,4 +146,4 @@ If a submodule has uncommitted changes at step 3, **do not pull or branch**. Ins
 
 ## Integration with worktree workflow
 
-Read `.claude/skills/ws-submodule-sync/submodule-reference.md` for the worktree integration sequence, key git commands reference, and common errors table.
+Read `submodule-reference.md` for the worktree integration sequence, key git commands reference, and common errors table.

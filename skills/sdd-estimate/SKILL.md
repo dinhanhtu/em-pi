@@ -232,7 +232,7 @@ Each task gets **two separate effort figures**:
 Estimate both independently. Many tasks are pure FE (0 BE) or pure BE (0 FE). Most CRUD screens are split.
 Total Dev per task = FE + BE. This combined figure is the **base unit** for all downstream formulas.
 
-Read `.claude/skills/sdd-estimate/sizing-heuristics.md` for BE and FE sizing heuristic bands, bidding calibration rules, and integration overhead constants — consult during Step 2 when assigning effort to each task.
+Read `sizing-heuristics.md` for BE and FE sizing heuristic bands, bidding calibration rules, and integration overhead constants — consult during Step 2 when assigning effort to each task.
 
 ## Step 3 — Derive AI FE and AI BE, then add dev self-test overhead
 
@@ -245,7 +245,7 @@ Apply saving rate per task category. These rates are empirically calibrated — 
 
 ### AI saving rates (calibrated)
 
-Read `.claude/skills/sdd-estimate/saving-rates.md` for the full per-category saving-rate table.
+Read `saving-rates.md` for the full per-category saving-rate table.
 
 ### Dev self-test overhead
 
@@ -253,7 +253,7 @@ After deriving AI FE and AI BE, add a **dev self-test overhead** per task — th
 time that the saving rate does not compress (running the app, verifying the flow, deciding to
 re-prompt or accept). This is AI-assisted mode only; do not add it to the human estimate.
 
-Read `.claude/skills/sdd-estimate/sizing-heuristics.md` → "Dev self-test overhead" for the
+Read `sizing-heuristics.md` → "Dev self-test overhead" for the
 per-complexity band values (0.01–0.10 d / task) and the project-level formula.
 
 Key formulas:
@@ -297,11 +297,11 @@ The FE/BE split % shown in the Role Breakdown is derived from the per-task estim
 
 Use `openpyxl` (Python) to produce a styled multi-sheet XLSX. Use `bash` to run the script if needed.
 
-Read `.claude/skills/sdd-estimate/xlsx-spec.md` for sheet structure, column schema, colour conventions, formula patterns, and formula trap warnings.
+Read `xlsx-spec.md` for sheet structure, column schema, colour conventions, formula patterns, and formula trap warnings.
 
 ## Step 6 — Build the HTML report
 
-Read `.claude/skills/sdd-estimate/html-report-spec.md` for the full HTML report specification — CDN stack, persistent header/cards, all eleven required tab specs (Role Breakdown, Phase Summary, Timeline, Calendar, AI Saving Rates, Token Cost, WBS Detail, Risk, Assumptions, Next Steps, Calibration), AG Grid configuration, Frappe Gantt setup, and print CSS rules.
+Read `html-report-spec.md` for the full HTML report specification — CDN stack, persistent header/cards, all eleven required tab specs (Role Breakdown, Phase Summary, Timeline, Calendar, AI Saving Rates, Token Cost, WBS Detail, Risk, Assumptions, Next Steps, Calibration), AG Grid configuration, Frappe Gantt setup, and print CSS rules.
 
 ## Step 7 — Verify HTML completeness
 
@@ -326,13 +326,13 @@ before reporting done. The HTML must be self-contained — a reviewer needs no o
 
 ## Step 8 — AI chatbot / virtual assistant (if in scope)
 
-Read `.claude/skills/sdd-estimate/ams-and-chatbot.md` (chatbot section) for scope-locking questions and typical effort ranges.
+Read `ams-and-chatbot.md` (chatbot section) for scope-locking questions and typical effort ranges.
 
 ---
 
 ## Step 9 — Maintenance & AMS phase (if in scope)
 
-Read `.claude/skills/sdd-estimate/ams-and-chatbot.md` (AMS section) for the P16 standard task template, Gantt entry format, and SLA/phase summary display rules.
+Read `ams-and-chatbot.md` (AMS section) for the P16 standard task template, Gantt entry format, and SLA/phase summary display rules.
 
 ## Rules
 

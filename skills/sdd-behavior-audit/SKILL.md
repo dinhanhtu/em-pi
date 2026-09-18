@@ -91,7 +91,7 @@ For each test that references a behavior ID (via comments or test names):
 
 ### Step 6: Generate Audit Report
 
-Produce `specs/{slug}/behavior-audit.md`. Read `.claude/skills/sdd-behavior-audit/report-template.md` for the full report format, section headings, table structure, and populated example.
+Produce `specs/{slug}/behavior-audit.md`. Read `report-template.md` for the full report format, section headings, table structure, and populated example.
 
 ## Integration
 

@@ -76,7 +76,7 @@ After the gate passes, run this script to mechanically verify every FR from the 
 in at least one TC's `Notes` field. This check is **not agent judgment** — it is a deterministic
 cross-reference that cannot be fooled by well-written prose.
 
-Read `.claude/skills/sdd-testcases/fr-coverage-check.md` for the Python script — run it verbatim.
+Read `fr-coverage-check.md` for the Python script — run it verbatim.
 
 - **Exit 1** → pipeline STOPS. Add missing TCs or add FR IDs to existing TC `Notes` fields, then re-run Step 4b until it exits 0.
 - **Exit 0** → proceed to Step 5.
@@ -85,7 +85,7 @@ Read `.claude/skills/sdd-testcases/fr-coverage-check.md` for the Python script �
 
 Write `specs/{slug}/tc-coverage.md`:
 
-Read `.claude/skills/sdd-testcases/tc-coverage-template.md` for the full `tc-coverage.md` template — fill in every table row and justification section.
+Read `tc-coverage-template.md` for the full `tc-coverage.md` template — fill in every table row and justification section.
 
 **Any ❌ MISSING row must be resolved before advancing.** Either add the missing test case (preferred), or write a justification for which existing TC implicitly covers it.
 

@@ -27,7 +27,7 @@ If this is a feature slug, read from `specs/{slug}/`. If a description, find the
 
 A `tasks.md` following the template format:
 - Tasks grouped by phase (Setup, then one phase per User Story, then Polish)
-- Read `.claude/skills/sdd-tasks/task-id-format.md` for the full ID scheme, tag reference (`[P]`, `[US#]`, `[CT:]`, `[TC:]`, `[BH:]`), and sub-task format.
+- Read `task-id-format.md` for the full ID scheme, tag reference (`[P]`, `[US#]`, `[CT:]`, `[TC:]`, `[BH:]`), and sub-task format.
 - Checkpoints after each phase for validation
 - Dependency and execution order section at the bottom
 
@@ -37,7 +37,7 @@ Carry the Reuse Table forward from `plan.md` into `tasks.md`. If the plan alread
 as-is (or update it for any new elements added during task breakdown). If there is no plan Reuse
 Table, generate one by running `em inventory` and classifying each element:
 
-Read `.claude/skills/sdd-tasks/task-id-format.md` for the Reuse Table template.
+Read `task-id-format.md` for the Reuse Table template.
 
 For features with nothing reusable: `Reuse Table: none (no reusable elements)`
 

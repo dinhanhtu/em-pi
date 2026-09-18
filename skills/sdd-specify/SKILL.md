@@ -57,7 +57,7 @@ ls specs/{feature-slug}/design-reference.md 2>/dev/null \
 
 **Path A — design reference EXISTS** (`design-reference.md` or html/wireframe found):
 - Read it fully: `cat specs/{feature-slug}/design-reference.md` (or the HTML prototype in `docs/input/`)
-- When writing the spec (Step 2), add a **Visual Requirements** section after Edge Cases — read `.claude/skills/sdd-specify/visual-requirements-template.md` for the full template (field-order extraction procedure, component specs, responsive behavior, visual ACs).
+- When writing the spec (Step 2), add a **Visual Requirements** section after Edge Cases — read `visual-requirements-template.md` for the full template (field-order extraction procedure, component specs, responsive behavior, visual ACs).
 
   Add at least **one visual AC per component**, **one field-order AC per form/modal**, and **one responsive AC per layout area** named in the design reference. All three are required for the spec to pass the `sdd-validate` gate.
 
@@ -179,7 +179,7 @@ FR actually traces to a written SRS line, and flags any SRS requirement the spec
 Not agent judgment — a mechanical cross-reference between `requirements-inventory.json` and the
 `[REQ-NNN]` citations you just wrote into `spec.md`.
 
-Read `.claude/skills/sdd-specify/req-coverage-script.md` for the Python script to run — copy it verbatim.
+Read `req-coverage-script.md` for the Python script to run — copy it verbatim.
 
 - **Exit 1** → pipeline STOPS. Fix citations (or write a justification), then re-run until exit 0.
 - **Exit 0** → write `specs/{slug}/req-coverage.md` (same table shape as `tc-coverage.md`: REQ ID |

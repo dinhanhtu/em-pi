@@ -12,7 +12,7 @@ confirmation gate before starting and a roll-up report at the end.
 
 For each feature slug, invoke the `sdd-feature` skill (`/sdd-feature <slug>`).
 If your agent cannot invoke skills, read the `sdd-feature` skill file
-(`.claude/skills/sdd-feature.md`, or `.claude/commands/sdd-feature.md` in
+(`commands/sdd-feature.md` in
 installed projects) and follow it.
 
 ## Input
@@ -69,7 +69,7 @@ If the queue is empty after classification:
 
 Print:
 
-Read `.claude/skills/sdd-epic/output-templates.md` (scope summary section) for the exact format to print.
+Read `output-templates.md` (scope summary section) for the exact format to print.
 
 ---
 
@@ -140,7 +140,7 @@ Updates `features.json` status for this slug before moving to the next feature.
 
 After all features in the queue are processed (or after an abort), print:
 
-Read `.claude/skills/sdd-epic/output-templates.md` (roll-up report section) for the exact format to print.
+Read `output-templates.md` (roll-up report section) for the exact format to print.
 
 ---
 

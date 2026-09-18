@@ -54,7 +54,7 @@ Capture **PROJ** from the constitution (`Project Code (PROJ)`). Every generated 
 
 Read the artifact, then classify its shape — this decides what you emit:
 
-Read `.claude/skills/sdd-migrate/artifact-formats.md` for the source shape classification table, field synonym mapping, and all output format templates (`specs/features.json`, `specs/features.md`, per-feature `spec.md`, Mode A report).
+Read `artifact-formats.md` for the source shape classification table, field synonym mapping, and all output format templates (`specs/features.json`, `specs/features.md`, per-feature `spec.md`, Mode A report).
 
 ### Step 3 — Map source → SDD
 
@@ -74,7 +74,7 @@ Read `.claude/skills/sdd-migrate/artifact-formats.md` for the source shape class
 
 ### Step 4 — Generate output
 
-See `.claude/skills/sdd-migrate/artifact-formats.md` for the exact JSON/Markdown format templates to emit.
+See `artifact-formats.md` for the exact JSON/Markdown format templates to emit.
 
 ### Step 5 — Merge, don't clobber
 
@@ -95,7 +95,7 @@ match the table rows.
 
 ### Step 7 — Report
 
-See `.claude/skills/sdd-migrate/artifact-formats.md` (Mode A report template section) for the exact report format to emit.
+See `artifact-formats.md` (Mode A report template section) for the exact report format to emit.
 
 ### Mode A rules
 

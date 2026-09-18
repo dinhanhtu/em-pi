@@ -29,12 +29,12 @@ Run comprehensive security analysis including SAST, dependency scanning, and sec
    - `query_learnings({ skill: "sdd-security-scan", feature_slug: "{slug}", check_compaction: true })`
    - Apply prior learnings as context for this run
 3. Run the five scan categories in sequence: SAST, SCA (dependency), secret detection, container, IaC.
-   Read `.claude/skills/sdd-security-scan/scan-categories.md` for per-category checklists, tools, and file targets.
+   Read `scan-categories.md` for per-category checklists, tools, and file targets.
 4. Implement the scan using the reference JS script with regex patterns, walkDir, and severity helpers.
-   Read `.claude/skills/sdd-security-scan/implementation.md` for the full script and helper functions.
+   Read `implementation.md` for the full script and helper functions.
 5. Emit grouped findings (critical → high → medium → low) and write `.em-sdd/security-report.json`.
    Exit code: `1` on any critical findings, `0` otherwise.
-   Read `.claude/skills/sdd-security-scan/output-and-cicd.md` for the expected output format, CI/CD YAML template, and best-practices checklist.
+   Read `output-and-cicd.md` for the expected output format, CI/CD YAML template, and best-practices checklist.
 
 ## Fixing Vulnerabilities
 

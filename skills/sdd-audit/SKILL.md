@@ -68,7 +68,7 @@ Additionally check for structural gaps the AC list does not cover:
 
 Write `specs/<slug>/ac-coverage.md`:
 
-Read `.claude/skills/sdd-audit/ac-coverage-template.md` for the full `ac-coverage.md` document template.
+Read `ac-coverage-template.md` for the full `ac-coverage.md` document template.
 
 For each gap marked `sdd-feature`, also write `docs/input/<slug>-<finding-id>.md`.
 
@@ -76,7 +76,7 @@ For each gap marked `sdd-feature`, also write `docs/input/<slug>-<finding-id>.md
 
 ## Mode B — Dashboard Gap Scan (dashboard mode)
 
-Read `.claude/skills/sdd-audit/dashboard-checks.md` for the full category-by-category check commands and the output report template (only applicable to the em vanilla JS dashboard).
+Read `dashboard-checks.md` for the full category-by-category check commands and the output report template (only applicable to the em vanilla JS dashboard).
 
 ## Rules
 

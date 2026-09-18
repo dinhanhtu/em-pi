@@ -39,7 +39,7 @@ Convert a UI sketch or wireframe photo into a professional functional specificat
 
 ## Implementation
 
-Read `.claude/skills/sdd-sketch-to-spec/implementation.md` for the TypeScript execution implementation (Gemini Vision API call, BA agent prompt, spec write).
+Read `implementation.md` for the TypeScript execution implementation (Gemini Vision API call, BA agent prompt, spec write).
 
 ## Requirements
 
@@ -50,4 +50,4 @@ Read `.claude/skills/sdd-sketch-to-spec/implementation.md` for the TypeScript ex
 
 ## Tips, Output Structure & Integration
 
-Read `.claude/skills/sdd-sketch-to-spec/tips-and-output.md` for: sketch photo tips, output spec template, error handling reference, War Room UI alternative, and integration notes.
+Read `tips-and-output.md` for: sketch photo tips, output spec template, error handling reference, War Room UI alternative, and integration notes.

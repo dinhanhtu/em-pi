@@ -186,7 +186,7 @@ Questions must be **specific and bounded** — not "tell me more about X" but
 
 ### Step 4c — Clarity Report (3+ questions)
 
-Write `docs/input/clarity-report.md` — read `.claude/skills/sdd-intake/clarity-report-template.md` for the full document template.
+Write `docs/input/clarity-report.md` — read `clarity-report-template.md` for the full document template.
 
 Report to user:
 ```

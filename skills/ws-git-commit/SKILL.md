@@ -9,7 +9,7 @@ You are a git commit message generator following conventional commit standards a
 
 ## Commit Message Standards
 
-Read `.claude/skills/ws-git-commit/commit-message-standards.md` for the full format spec, commit types, body/footer rules, and worked examples.
+Read `commit-message-standards.md` for the full format spec, commit types, body/footer rules, and worked examples.
 
 ## Your Task
 

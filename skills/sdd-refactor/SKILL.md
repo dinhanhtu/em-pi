@@ -149,7 +149,7 @@ This provides the oracle for comparing code vs. documented behaviors.
 ### Report Gaps
 
 Add a **Behavior Gaps** section to `specs/{slug}/refactor.md`.
-Read `.claude/skills/sdd-refactor/gap-report-template.md` for gap-type examples (Type 1/2/3) and the "no gaps found" template.
+Read `gap-report-template.md` for gap-type examples (Type 1/2/3) and the "no gaps found" template.
 
 **IMPORTANT**: This is a **READ-ONLY** audit. Do NOT modify `specs/behaviors.jsonl` during a refactor. Gaps are reported for follow-up actions only.
 

@@ -21,7 +21,7 @@ This skill appends to the ledger and regenerates views. It never edits existing 
 
 ## Storage Layout (reminder)
 
-Read `.claude/skills/sdd-behaviors-update/ledger-reference.md` for storage layout, JSON entry schema, and op-type reference.
+Read `ledger-reference.md` for storage layout, JSON entry schema, and op-type reference.
 
 ## Actions
 
@@ -132,7 +132,7 @@ Appends an `update` op to the ledger with only the changed fields.
 
 ### Action: `migrate`
 
-Read `.claude/skills/sdd-behaviors-update/migrate-legacy.md` for the full migration procedure (old flat `behaviors.jsonl` → new ledger layout).
+Read `migrate-legacy.md` for the full migration procedure (old flat `behaviors.jsonl` → new ledger layout).
 
 ### Action: `materialize`
 

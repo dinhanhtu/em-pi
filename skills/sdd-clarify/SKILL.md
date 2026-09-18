@@ -102,7 +102,7 @@ Patterns to flag:
 
 Any structural choice that affects how the system is built and has not been decided in the inputs.
 
-**Trigger scan** — read `.claude/skills/sdd-clarify/category-c-triggers.md` for the full trigger phrase → missing decision table plus structural choices to flag.
+**Trigger scan** — read `category-c-triggers.md` for the full trigger phrase → missing decision table plus structural choices to flag.
 
 #### Category D — Solution / Technology Decisions (not yet made)
 Any choice of library, algorithm, integration, or implementation approach:
@@ -166,7 +166,7 @@ Once answered, re-run /sdd-clarify or proceed directly to /sdd-specify with answ
 
 ### Step 4c — Full Clarifications Document (4+ items)
 
-Write `specs/{slug}/clarifications.md` — read `.claude/skills/sdd-clarify/clarifications-template.md` for the full document template and worked examples.
+Write `specs/{slug}/clarifications.md` — read `clarifications-template.md` for the full document template and worked examples.
 
 ### Step 5 — Re-run Check (when clarifications.md already exists)
 

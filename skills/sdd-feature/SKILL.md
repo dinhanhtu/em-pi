@@ -106,7 +106,7 @@ test -f .em-sdd/rules.json && echo "OK" || echo "MISSING"
 
 **If `OK`** → continue to Step 0.
 
-**If `MISSING`** — read `.claude/skills/sdd-feature/workspace-upgrade.md` for the full upgrade procedure (generates `rules.json`, extracts bug patterns from git history). Then continue to Step 0.
+**If `MISSING`** — read `workspace-upgrade.md` for the full upgrade procedure (generates `rules.json`, extracts bug patterns from git history). Then continue to Step 0.
 
 ### Step 0 — TRIAGE (size the change, route to a lane)
 
@@ -157,7 +157,7 @@ git status --short src/ 2>/dev/null | head -10                   # uncommitted c
 
 **Run this before authoring any artifact (all lanes, including XS/S).** Every submodule must be current before any work begins.
 
-Read `.claude/skills/sdd-feature/submodule-gate.md` for the full gate procedure (Part A: pull latest; Part B: create feature branch for M/L). Or invoke `/ws-submodule-sync <slug>` to run both parts in one step.
+Read `submodule-gate.md` for the full gate procedure (Part A: pull latest; Part B: create feature branch for M/L). Or invoke `/ws-submodule-sync <slug>` to run both parts in one step.
 
 **BLOCKED** if a feature branch cannot be created. Fix and re-run before proceeding to Step 1.
 
@@ -176,7 +176,7 @@ observation, and open architecture/solution decision into `specs/{slug}/clarific
 
 #### Architecture trigger scan (run before invoking sdd-clarify)
 
-Read `.claude/skills/sdd-feature/architecture-triggers.md` for the full trigger-phrase → missing-decision lookup table and a worked clarification-row example.
+Read `architecture-triggers.md` for the full trigger-phrase → missing-decision lookup table and a worked clarification-row example.
 
 For each trigger found without a written answer in the ticket, add a concrete C or D row to
 `clarifications.md` (or raise it inline for 1–3 items). Include a recommendation so the developer
@@ -184,7 +184,7 @@ only needs to confirm or override, not design from scratch.
 
 ### Step 1 — SPECIFY
 
-Invoke the `sdd-specify` skill (fallback: read `.claude/skills/sdd-specify.md`) to write `specs/<slug>/spec.md` (prioritized user
+Invoke the `sdd-specify` skill (fallback: read `<slug>/spec.md` (prioritized user
 stories with Given/When/Then, `{PROJ}-{FEAT}-FR-NNN [REQ-...]` requirements citing `docs/input/requirements-inventory.json`,
 key entities, edge cases, measurable success criteria, assumptions). This also runs the deterministic
 **Requirement Coverage Gate** (spec's own Step, after saving) producing `specs/<slug>/req-coverage.md`
@@ -213,14 +213,14 @@ No `em validate` gate for this phase. Present a brief summary of extracted behav
 
 ### Step 2 — PLAN
 
-Invoke the `sdd-plan` skill (fallback: read `.claude/skills/sdd-plan.md`) to write `specs/<slug>/plan.md` (+ `data-model.md`,
+Invoke the `sdd-plan` skill (fallback: read `<slug>/plan.md` (+ `data-model.md`,
 `contracts/{PROJ}-{FEAT}-CT-NNN.md`, and `architecture.json` → render with
 `em render-architecture specs/<slug>/architecture.json`). Then **gate**:
 `em validate <slug> plan`. If blocked (exit 1) → stop. If passed (exit 0) → continue automatically to Step 3.
 
 ### Step 2.5 — SA REVIEW
 
-Invoke the `sdd-sa-review` skill (fallback: read `.claude/skills/sdd-sa-review/SKILL.md`) to run the
+Invoke the `sdd-sa-review` skill (fallback: read `SKILL.md`) to run the
 Solution Architect gate on `specs/<slug>/plan.md`. This checks architecture alignment, coupling risks,
 NFR coverage, and auto-generates an ADR when a significant arch decision is detected.
 
@@ -234,7 +234,7 @@ NFR coverage, and auto-generates an ADR when a significant arch decision is dete
 
 ### Step 3 — TEST CASES
 
-Invoke the `sdd-testcases` skill (fallback: read `.claude/skills/sdd-testcases.md`) to produce:
+Invoke the `sdd-testcases` skill (fallback: read `skill://sdd-testcases`) to produce:
 - `specs/<slug>/testcases.json` — one test case per acceptance scenario, ITSM-compatible, traceable to US#/FR ids
 - `specs/<slug>/tc-coverage.md` — FR coverage matrix proving every FR is referenced by at least one TC
 
@@ -251,7 +251,7 @@ Then gate: `em validate <slug> testcases`. If blocked (exit 1) → stop. If pass
 
 ### Step 4 — TASKS
 
-Invoke the `sdd-tasks` skill (fallback: read `.claude/skills/sdd-tasks.md`) to write `specs/<slug>/tasks.md` (ids
+Invoke the `sdd-tasks` skill (fallback: read `<slug>/tasks.md` (ids
 `{PROJ}-{FEAT}-{LAYER}-{NNN}`, `[P]`/`[US#]`/`[CT:id]`/`[TC:id]`/`[BH:id]` tags, phases Setup→Foundational→User Stories→Polish,
 per-layer tasks for each frozen contract + a QA contract test, dependencies section). Every User Story
 task carries a `[TC:...]`/`[BH:...]` tag back to `testcases.json`/`behaviors-snapshot.jsonl` — this is
@@ -303,11 +303,11 @@ Do **not** implement. Before handing back:
    feat(be-snapshot): apply per-project date bounds for portfolio BE    # standard conventional commits
    ```
 
-Read `.claude/skills/sdd-feature/step5-report-template.md` for the exact summary block format to emit.
+Read `step5-report-template.md` for the exact summary block format to emit.
 
 ### Step 6.5 — HARNESS CALIBRATION (after behavior-audit, before closing)
 
-Run once all other gates are green. Read `.claude/skills/sdd-feature/harness-calibration.md` for the lint, replay, and baseline-recording procedure plus the harness report line to add to the Step 5 summary.
+Run once all other gates are green. Read `harness-calibration.md` for the lint, replay, and baseline-recording procedure plus the harness report line to add to the Step 5 summary.
 
 ## RULES
 

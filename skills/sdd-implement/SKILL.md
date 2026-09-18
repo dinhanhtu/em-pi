@@ -197,7 +197,7 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 - No horizontal scroll at any breakpoint.
 - If the spec has a **Responsive Behavior** section, match it exactly. If it doesn't, apply sensible defaults and note the gap in the commit message.
 
-**Prototype/design fidelity — 3-way diff (run for any task that implements a form, modal, dialog, or UI component):** Read `.claude/skills/sdd-implement/prototype-fidelity.md` for the step-by-step procedure.
+**Prototype/design fidelity — 3-way diff (run for any task that implements a form, modal, dialog, or UI component):** Read `prototype-fidelity.md` for the step-by-step procedure.
 
 1. Read the task description and referenced file paths
 2. Implement the change — follow existing code patterns found via `search_project`. If Step 1.5 ran,
@@ -344,7 +344,7 @@ A complex multi-file task uses ~8000-15000 prompt tokens and ~3000-8000 completi
 
 ## Post-Batch Feature Review
 
-Read `.claude/skills/sdd-implement/post-batch-review.md` for the full post-batch checklist (diff review, quality gate sequence, token recording, feature status sync).
+Read `post-batch-review.md` for the full post-batch checklist (diff review, quality gate sequence, token recording, feature status sync).
 
 ## Capture Learning
 

@@ -91,11 +91,11 @@ A `plan.md` following the template structure:
 
 ## UI Stub Audit (run when prototype/HTML/design-reference exists)
 
-Read `.claude/skills/sdd-plan/ui-stub-audit.md` for the full stub-detection procedure, example table, and business-rule extraction guidance.
+Read `ui-stub-audit.md` for the full stub-detection procedure, example table, and business-rule extraction guidance.
 
 ## Reuse Table (required in every plan)
 
-Read `.claude/skills/sdd-plan/reuse-table.md` for the full reuse-table format, `em inventory` invocation, and validation gate rules.
+Read `reuse-table.md` for the full reuse-table format, `em inventory` invocation, and validation gate rules.
 
 ## Rules
 
