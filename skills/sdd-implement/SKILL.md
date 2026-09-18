@@ -301,7 +301,7 @@ On successful lint + tests + security review:
 2. **Stage files**: `git add {changed-files} specs/{feature-slug}/tasks.md`
    - Do NOT use `git add -A` — only stage files related to this task
    - Never stage `.env`, credentials, or secrets files
-3. **Commit** (no confirmation needed — this skill pre-authorizes commits):
+3. **Commit** (pre-authorized — commit without asking the user, but do NOT use `--no-verify`; git hooks must run normally):
    ```
    git commit -m "feat(<feature-slug>): <task-description>
 
