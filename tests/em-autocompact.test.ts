@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { hasCutPoint, MIN_USER_TURNS, resolveThreshold } from "./em-autocompact.ts";
+import { hasCutPoint, MIN_USER_TURNS, resolveThreshold } from "../extensions/em-autocompact.ts";
 
 const ENV_VAR = "EM_AUTOCOMPACT_TEST_THRESHOLD";
 
