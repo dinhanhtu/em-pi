@@ -10,28 +10,21 @@ Reads a raw SRS (any language, any format) and produces a **Developer Context Br
 structured document that gives developers the PMO/BA mental model they need to implement
 correctly, without reading the full SRS themselves.
 
-The brief answers four questions for every metric, rule, and formula:
-1. **What is it?** — plain definition, no jargon
-2. **Why does it exist?** — the business pain it solves; what happens if it is wrong
-3. **How is it calculated?** — formula, inputs, edge cases
-4. **What does good/bad look like?** — worked numeric example, RAG thresholds if present
-
-It is not a spec and does not replace `sdd-specify` or `sdd-clarify`. It is a reading aid
-that runs **before** or **alongside** spec authoring to sharpen developer judgment.
+The brief is not a spec. It does not contain user stories, FRs, ACs, or task estimates. It
+is a domain reading aid — the missing layer between "here is the SRS" and "I know how to
+build this correctly". It can run at any point in the pipeline, including mid-implementation.
 
 ## Input
 
 `$ARGUMENTS` — one of:
 - A path to an SRS file (`.md`, `.docx`, `.pdf`)
 - A feature slug (resolves to `docs/input/<slug>/` or `specs/<slug>/`)
-- A section name or FR number (e.g. `FR-11`, `Group E`, `Billable Efficiency`)
+- A topic or metric name (e.g. `"billable efficiency"`, `"EVM"`, `"FR-11"`)
 - Empty — scans `docs/input/` in CWD and asks which document to explain
 
 ## Output
 
 `specs/<slug>/developer-brief.md` — always written, never just printed.
-
-If the SRS covers multiple feature groups, the brief is sectioned to match.
 
 ## WORKFLOW
 
@@ -41,228 +34,199 @@ If the SRS covers multiple feature groups, the brief is sectioned to match.
 em doc map docs/input/<ticket>
 ```
 
-Read `_map.md`. Identify:
-- The language of the document (Vietnamese, English, mixed)
-- The section structure (FR groups, formula tables, acceptance criteria)
-- Any existing extracted artifacts (e.g. `Bill_Eff_Calculation.md`, review summaries)
+Read `_map.md`. Identify the language, section structure, and any existing extracted
+artifacts (prior review summaries, formula sheets, gap analyses). Use section map line
+ranges throughout — never load the full SRS at once.
 
-Never read the full SRS at once. Use the section map to read only what each step needs.
+### Step 2 — Understand the Domain
 
-### Step 2 — Identify the Domain Vocabulary
+Before writing anything, read three things:
 
-Read the Definitions/Glossary section of the SRS (usually §1.4 or similar). Extract:
-- Every abbreviation and acronym with its full form and business meaning
-- Terms that differ from common usage (e.g. "Billable" in this domain means invoiced to
-  client, not just logged as billable)
-- Terms that are easy to confuse with each other
+1. **Background / Context / Pain Points section** — what real-world problems this system
+   solves. These are the source of every implementation guardrail.
+2. **Definitions / Glossary section** — terminology that differs from common usage.
+3. **Formula table or FR groups** — the full set of calculations and their dependencies.
 
-Output: a **Bilingual Glossary** table at the top of the brief.
+### Step 3 — Design the Brief Structure
 
-Format:
+The output structure is **not fixed**. Choose the structure that best fits this SRS:
+
+**Guiding principles** (not a template):
+- Open with a mental model narrative, not a glossary. The reader must understand *what
+  this system is for* before they can understand any individual metric.
+- Order by **dependency**, not by FR number or SRS section. Primitive inputs come before
+  derived metrics. Derived metrics come before composite indices. Forecasts come last.
+- Embed examples inline with each metric definition — not in a separate section. A
+  developer reads a metric once; the example must be right there.
+- Concentrate guardrails. Implementation mistakes cluster around a small set of failure
+  modes (wrong data source, wrong denominator, mixed Actual/Forecast, wrong contract-type
+  branch). Collect them in one scannable section rather than scattered footnotes.
+- Demote vocabulary. A glossary is reference material — put it at the end or as an
+  appendix. Forcing a reader through 30 terms before they understand the system is the
+  wrong order.
+- Surface ambiguity explicitly. Open decisions that affect the implementation are not
+  footnotes — they are blockers. Name them, state their impact, recommend a default.
+
+**Sections to consider** (use what fits, skip what doesn't):
+
 ```
-| Term / Viết tắt | Full form | Business meaning | Common mistake |
+§ Mental Model         — 3–5 sentence narrative: what it measures, who reads it, what healthy looks like
+§ Data Sources         — where data comes from; Actual vs Forecast/Booking separation rule
+§ Metric Layers        — metrics in dependency order, each with formula + example + source + gotcha
+§ Guardrails           — concentrated list: data-source violations, denominator traps, locking rules
+§ Health Thresholds    — RAG table if the SRS defines one
+§ Open Decisions       — unresolved items with implementation impact and recommended defaults
+§ Glossary             — domain vocabulary as appendix/reference, not introduction
 ```
 
-### Step 3 — Map Pain Points to Requirements
+Additional sections that may be warranted:
+- **Data Flow Diagram** (ASCII) — when many metrics feed into each other, a dependency
+  graph lets developers see blast radius: "if Timesheet data is wrong, these N metrics fail"
+- **Contract-Type Matrix** — when the SRS has parallel T&M and Fixed-Price formulas that
+  are easy to conflate
+- **Integration Points** — when upstream data sources (Jira sync, Timesheet API, HR calendar)
+  have trust rules or sync-lag implications that affect correctness
+- **Acceptance Scenario Walkthrough** — when the SRS has acceptance criteria, trace each
+  one through the formulas so developers can verify their implementation against it
 
-Read the Pain Points / Context / Background section of the SRS.
+Drop any section that adds no value for this SRS. Add sections not listed here when the
+domain warrants it.
 
-For each pain point:
-- State the real-world problem in one sentence a junior developer can understand
-- Identify the FR(s) that fix it
-- State the implementation invariant: "if you get this wrong, the pain point returns"
+### Step 4 — Write Each Metric
 
-This is the most important section for developers — it explains *why* each rule exists and
-what happens if it is implemented incorrectly. PMO pain points are developer guard rails.
+Every metric entry must answer four questions, all inline:
 
-### Step 4 — Explain Each Formula Group
+**What does this number tell the business?** — one sentence, no formula yet.
 
-For each functional requirements group (or formula group if the SRS has a formula table):
-
-#### Per metric / formula, produce:
-
-**Plain name** (English, even if SRS is in another language)
-
-**One-line definition** — what does this number tell the business?
-
-**Formula** — written both as math and as plain English:
+**How is it calculated?** — formula in both symbolic and plain-English form:
 ```
 GM% = Margin $ ÷ Revenue
     = (Revenue − Actual Cost) ÷ Revenue
 ```
 
-**Inputs** — list each input variable, its source (Timesheet? RateCard? Manual entry?),
-and whether it is Actual or Forecast/Booking.
-
-**Worked example** — use concrete numbers, not variables:
+**Worked example** — concrete numbers, not variables:
 ```
-Project: 100 billable hours logged, Bill Rate $50, Cost Rate $30
-Revenue  = 100 × $50 = $5,000
-AC       = 100 × $30 = $3,000
-Margin   = $5,000 − $3,000 = $2,000
-GM%      = $2,000 ÷ $5,000 = 40% ✅ Green
+100 billable hours × $50 Bill Rate = $5,000 Revenue
+100 hours × $30 Cost Rate         = $3,000 AC
+Margin = $5,000 − $3,000 = $2,000 → GM% = 40%  ✅ Green (≥30%)
 ```
 
-**RAG thresholds** (if defined in the SRS):
+**The one thing to get wrong** — the single most common implementation mistake for this
+metric. One sentence: what the wrong implementation looks like and why it matters.
+
+Worked examples must use the SRS's own acceptance scenarios wherever they exist — they are
+already the canonical correct answer. Do not invent new numbers when the SRS has them.
+
+### Step 5 — Guardrails Section
+
+After all metrics are explained, write a concentrated **Guardrails** section. Group by
+failure mode, not by metric:
+
+**Data source violations** — using Booking/Allocation where Timesheet Actual is required;
+using BillRate where CostRate is required; using SOW Value where Cost Budget is required.
+
+**Denominator traps** — every ratio that can divide by zero or inflate to >300% in early
+periods. State the guard rule (show N/A, require minimum N periods, etc.) and whether it
+is configurable.
+
+**Actual vs Forecast boundary** — which metrics are strictly Actual-only, which are
+strictly Forecast-only, which combine both and how. Any engine that mixes them is a bug.
+
+**State and locking rules** — closed periods, approval gates, audit trail requirements,
+fields that cannot be edited without elevated permission.
+
+**Contract-type branching** — formulas that differ between T&M and Fixed-Price and what
+happens if the wrong branch is applied to a mixed portfolio.
+
+### Step 6 — Open Decisions
+
+Read Appendix C or equivalent. For each unresolved item:
+- State the decision in plain terms
+- State the concrete implementation impact (schema change? formula change? config field?)
+- Recommend a safe default to proceed with, and flag that it needs PMO confirmation
+
+Format as a table:
 ```
-Green ≥ 30% | Amber 20–30% | Red < 20%
-```
-
-**Implementation guardrails** — things that are easy to get wrong:
-- Data source rule: "must use Actual hours from Timesheet, never Booking/Allocation"
-- Denominator guard: "show N/A when denominator < configurable minimum"
-- Locking rule: "closed accounting periods are read-only; overrides need audit trail"
-- Confusion rule: "Cost Budget ≠ SOW Value — they are separate fields; using SOW Value
-  as EVM denominator is the exact bug this feature was built to fix (Pain Point 1)"
-
-### Step 5 — Produce the Data Flow Diagram (text)
-
-Draw a dependency graph in plain text showing how outputs of one formula feed into another.
-
-Example (ASCII):
-```
-TimesheetEntry ──→ AC (actual cost)
-TimesheetEntry ──→ Billable Hours ──→ Revenue (T&M)
-                                   └──→ Billable Utilization%
-                                   └──→ Hours Realization% (÷ invoiced hours)
-
-%Complete ──→ EV-Cost (× Cost Budget)
-           └──→ Revenue (FP) (× SOW Value)
-           └──→ Budgeted Effort Hours (× Planned Hours)
-
-EV-Cost ──→ CPI (÷ AC)  ──→ EAC ──→ VAC
-         └──→ SPI (÷ PV)
-
-EEI = Budgeted Effort Hours ÷ Actual Hours
-Yield (FP) = Billable Utilization% × EEI
-```
-
-This lets a developer see at a glance: "if Timesheet data is wrong, these N metrics are wrong."
-
-### Step 6 — Produce the Implementation Quick Reference
-
-A single table: every metric with its formula, data source, and the one most-common mistake.
-
-| Metric | Formula (condensed) | Source | Common mistake |
-|---|---|---|---|
-| AC | Σ hours × CostRate | Timesheet × RateCard | Using BillRate instead of CostRate |
-| GM% | (Rev − AC) ÷ Rev | Derived | Using SOW Value as EV denominator |
-| Yield (T&M) | BillableUtil% × BillRateReal% | Derived × InvoicedHoursRecord | Dividing by Available instead of Billable |
-
-### Step 7 — Produce the Open Decisions Summary (if Appendix C or similar exists)
-
-List every open decision that has NOT been resolved, with its implementation impact.
-
-Format:
-```
-| # | Decision | If not resolved, developer must... | Recommended default |
+| # | Decision | Implementation impact | Safe default to proceed |
 ```
 
-This tells developers exactly which parts of the spec are still in flux and which assumptions
-they'd be making if they implemented today.
+### Step 7 — Write the File
 
-### Step 8 — Write the Brief
-
-Write `specs/<slug>/developer-brief.md` with this structure:
-
+Write `specs/<slug>/developer-brief.md`. Header:
 ```
+<!-- srs-explain: source=<SRS file> sha256=<hash> reviewed=<date> -->
 # Developer Context Brief — <Feature Name>
-Source: <SRS file(s)>   Reviewed: <date>   Language: <original language>
-
-## Purpose — why this feature exists
-<2–4 sentences: the business pain, what the system replaces, what "correct" looks like>
-
-## Bilingual Glossary
-<table from Step 2>
-
-## Pain Points → Developer Guardrails
-<table from Step 3>
-
-## Formula Groups
-<one sub-section per FR group, content from Step 4>
-
-## Data Flow
-<ASCII diagram from Step 5>
-
-## Quick Reference Card
-<table from Step 6>
-
-## Open Decisions
-<table from Step 7, or "None — all decisions resolved" if Appendix C is clean>
-
-## What to read next
-- `/sdd-clarify <slug>` — resolve open decisions before writing the spec
-- `/sdd-specify <slug>` — generate the functional spec from the SRS
-- `/sdd-intake <slug>` — score readiness and extract REQ-NNN inventory
 ```
+
+The SHA-256 hash of the source SRS file(s) enables idempotency: on re-run, compare the
+current hash — if unchanged, skip the write and report "brief is current".
 
 Report to user:
 ```
-✅ Developer Context Brief written → specs/<slug>/developer-brief.md
+✅ Developer Context Brief → specs/<slug>/developer-brief.md
 
-  Glossary:     <N> terms defined
-  Pain points:  <N> guardrails extracted
-  Formulas:     <N> metrics explained with worked examples
-  Open items:   <N> decisions still unresolved (see §Open Decisions)
+  Metrics explained:   <N> (with worked examples)
+  Guardrails:          <N> failure modes documented
+  Open decisions:      <N> (see §Open Decisions)
+  Source language:     <language>
 
-Key insight: <one sentence summarizing the most critical implementation guardrail>
-▶ Next: /sdd-clarify <slug>  (resolve open decisions before spec authoring)
+Key guardrail: <one sentence — the single most critical implementation constraint>
+▶ Next: /sdd-clarify <slug>
 ```
 
 ## RULES
 
-- **Plain English first, original language second.** Every formula and rule must be explained
-  in English regardless of the SRS language. Where original-language terms add precision (e.g.
-  Vietnamese term captures a nuance the translation doesn't), include both.
+- **Dependency order, not SRS order.** Primitive inputs before derived metrics; derived
+  before composite. Never explain Yield before explaining Billable Utilization.
 
-- **Worked examples are mandatory.** Every formula section must have at least one concrete
-  numeric example. No exceptions. Abstract math alone is insufficient — developers implement
-  from examples, not from symbols.
+- **Worked examples are mandatory for every formula.** One concrete numeric example
+  per metric, inline. No exceptions. Prefer the SRS's own acceptance scenarios.
 
-- **Quote the guardrails from pain points, not from FRs.** The FR says *what* to build. The
-  pain point says *why* — and the *why* is the implementation constraint that prevents the
-  bug from coming back. Always trace from pain point to guardrail.
+- **Pain points are guardrails.** Every business pain point in the SRS maps to an
+  implementation constraint: "if you implement X incorrectly, pain point N comes back."
+  Source guardrails from pain points, not from FR descriptions.
 
-- **Separate Actual from Forecast.** This is the single most common implementation error in
-  financial/resource systems: mixing Actual (Timesheet) and Forecast (Booking/Allocation) data.
-  Any metric that uses only Actual must say so explicitly. The Forecast Engine section must
-  clearly label which half of every metric is Actual and which is Forecast.
+- **Separate Actual from Forecast at every level.** Label every metric's data source
+  explicitly. The Forecast Engine section must show exactly which half of each metric is
+  Actual and which is Forecast — mixing them silently is the most common bug class in
+  financial/resource systems.
 
-- **Flag denominator guard requirements.** Every ratio metric (GM%, CPI, Utilization%, etc.)
-  can divide by zero or produce misleading values with tiny denominators. If the SRS has a
-  guard (e.g. "show N/A when denominator < threshold"), surface it as a guardrail. If the SRS
-  does not have one, flag it as an open decision.
+- **Do not collapse T&M and Fixed-Price formulas.** If the SRS has parallel branches,
+  explain both. Merged formulas produce wrong results on mixed-contract portfolios.
 
-- **Do not collapse formula groups.** If the SRS has separate formulas for T&M and Fixed-Price
-  contract types, explain both. Merging them produces bugs in mixed-contract portfolios.
+- **Do not present unconfirmed thresholds as definitive.** If the SRS marks RAG values
+  as "illustrative" or "pending PMO confirmation", quote that status. Do not round them.
 
-- **Do not write the spec.** The brief explains the domain. It does not contain user stories,
-  FRs, ACs, or task estimates. Those come from `sdd-specify` and `sdd-tasks`.
+- **Plain English output regardless of SRS language.** Where the original language adds
+  precision, include both (e.g. Vietnamese term + English translation). Never output
+  only the original language.
 
-- **Do not invent thresholds.** If the SRS marks RAG thresholds as "illustrative" or
-  "pending PMO confirmation", quote that status exactly. Do not present them as definitive.
+- **Do not write the spec.** No user stories, FRs, ACs, or task estimates. Those come
+  from `sdd-specify` and `sdd-tasks`.
 
-- **Idempotent.** If `developer-brief.md` already exists for the slug, diff the SRS hash
-  against the source hash in the brief header. If the SRS has changed, re-run and update;
-  if not, report "brief is current" and exit.
+- **Idempotent.** If `developer-brief.md` exists and the source SRS SHA-256 has not
+  changed, report "brief is current" and exit without rewriting.
+
+- **Structure is a judgment call.** The sections above are guidance, not a template.
+  The right structure is the one a developer unfamiliar with the domain can read
+  top-to-bottom and come away with a correct mental model. If a section adds no value
+  for this SRS, drop it. If the domain needs a section not listed, add it.
 
 ## Trigger phrases
 
-Activate this skill on:
 - "explain the business logic" / "what does this metric mean"
 - "I don't understand the formula" / "translate the SRS"
 - "what's the business context" / "PMO logic" / "domain explanation"
-- "explain billing efficiency" / "explain utilization" / "explain EVM"
 - "developer brief" / "context brief" / "business glossary"
-- "what does [metric name] measure" / "why does [FR] exist"
-- When an SRS is in a foreign language and developer needs to implement from it
-- After `/sdd-intake` passes, before `/sdd-clarify`, when the domain is unfamiliar
+- "what does [metric] measure" / "why does [FR] exist"
+- When an SRS is in a foreign language and the developer needs to implement from it
+- After `/sdd-intake` passes and before `/sdd-clarify`, when the domain is unfamiliar
 
 ## Pipeline position
 
 ```
 Raw SRS
-  └─→ /srs-explain     ← HERE: developer understands the domain
+  └─→ /srs-explain     ← non-blocking; run any time
   └─→ /sdd-intake      ← readiness gate + REQ inventory
   └─→ /sdd-clarify     ← resolve open decisions
   └─→ /sdd-specify     ← generate spec (user stories, FRs, ACs)
@@ -272,5 +236,5 @@ Raw SRS
   └─→ /sdd-audit       ← verify implementation matches spec
 ```
 
-`/srs-explain` is non-blocking — it does not gate any other phase. It can run at any time,
-including mid-implementation when a developer hits a metric they don't understand.
+Non-blocking — does not gate any other phase. Can also run mid-implementation when a
+developer hits a metric or rule they do not understand.
