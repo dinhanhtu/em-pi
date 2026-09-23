@@ -1,25 +1,25 @@
 ---
 name: srs-explain
-description: Translate a dense or domain-heavy SRS into a Developer Context Brief — plain-language explanations of every business rule, formula, and metric with worked examples, PMO intent, and implementation guardrails. Use when a developer needs domain context: "explain the business logic", "what does this metric mean", "translate the SRS", or when the SRS is in a foreign language. Produces bilingual glossary, formula reference card, and pain-point guardrails.
-tags: [srs, ba, requirements, explain, business-logic, formulas, developer-brief]
+description: Translate a dense or domain-heavy SRS into a Developer Context Brief — plain-language explanations of every business rule, formula, and metric with worked examples, domain intent, and implementation guardrails. Use when a developer needs domain context: "explain the business logic", "what does this mean", "translate the SRS", or when the SRS is in a foreign language. Works for any domain. Output structure adapts to the SRS.
+tags: [srs, ba, requirements, explain, business-logic, developer-brief]
 ---
 
 # SRS Explain — Developer Context Brief
 
-Reads a raw SRS (any language, any format) and produces a **Developer Context Brief** — a
-structured document that gives developers the PMO/BA mental model they need to implement
-correctly, without reading the full SRS themselves.
+Reads a raw SRS (any domain, any language, any format) and produces a **Developer Context
+Brief** — a document that gives developers the business/domain mental model they need to
+implement correctly, without reading the full SRS themselves.
 
-The brief is not a spec. It does not contain user stories, FRs, ACs, or task estimates. It
-is a domain reading aid — the missing layer between "here is the SRS" and "I know how to
-build this correctly". It can run at any point in the pipeline, including mid-implementation.
+The brief is not a spec. It does not contain user stories, FRs, ACs, or task estimates.
+It is a domain reading aid — the missing layer between "here is the SRS" and "I know what
+this system is actually supposed to do and why." It can run at any point in the pipeline.
 
 ## Input
 
 `$ARGUMENTS` — one of:
-- A path to an SRS file (`.md`, `.docx`, `.pdf`)
+- A path to an SRS file (`.md`, `.docx`, `.pdf`, `.xlsx`, etc.)
 - A feature slug (resolves to `docs/input/<slug>/` or `specs/<slug>/`)
-- A topic or metric name (e.g. `"billable efficiency"`, `"EVM"`, `"FR-11"`)
+- A section, topic, or concept name to focus on
 - Empty — scans `docs/input/` in CWD and asks which document to explain
 
 ## Output
@@ -34,193 +34,197 @@ build this correctly". It can run at any point in the pipeline, including mid-im
 em doc map docs/input/<ticket>
 ```
 
-Read `_map.md`. Identify the language, section structure, and any existing extracted
-artifacts (prior review summaries, formula sheets, gap analyses). Use section map line
-ranges throughout — never load the full SRS at once.
+Read `_map.md`. Identify:
+- The source language and whether translation is needed
+- The domain (what kind of system this is)
+- The section structure — what kind of content is present: rules, formulas, workflows,
+  state machines, roles, constraints, integrations, data models, or a mix
+- Any existing extracted artifacts (prior reviews, formula sheets, gap analyses, diagrams)
+
+Never read the full SRS at once. Use the section map line ranges throughout.
 
 ### Step 2 — Understand the Domain
 
-Before writing anything, read three things:
+Before writing anything, read to understand:
 
-1. **Background / Context / Pain Points section** — what real-world problems this system
-   solves. These are the source of every implementation guardrail.
-2. **Definitions / Glossary section** — terminology that differs from common usage.
-3. **Formula table or FR groups** — the full set of calculations and their dependencies.
+1. **Why this system exists** — the background, problem statement, or pain points section.
+   These are the source of every implementation guardrail.
+2. **What concepts are central** — the entities, rules, calculations, workflows, or states
+   that the entire system revolves around.
+3. **What terminology is domain-specific** — terms that differ from common usage, acronyms,
+   terms that are easy to confuse with each other.
+
+The goal of this step is to come away with answers to: *What is this system for? What are
+the 3–5 most important things a developer must understand to build it correctly?*
 
 ### Step 3 — Design the Brief Structure
 
-The output structure is **not fixed**. Choose the structure that best fits this SRS:
+The output structure is a **judgment call based on what this SRS contains**. There is no
+fixed template.
 
-**Guiding principles** (not a template):
-- Open with a mental model narrative, not a glossary. The reader must understand *what
-  this system is for* before they can understand any individual metric.
-- Order by **dependency**, not by FR number or SRS section. Primitive inputs come before
-  derived metrics. Derived metrics come before composite indices. Forecasts come last.
-- Embed examples inline with each metric definition — not in a separate section. A
-  developer reads a metric once; the example must be right there.
-- Concentrate guardrails. Implementation mistakes cluster around a small set of failure
-  modes (wrong data source, wrong denominator, mixed Actual/Forecast, wrong contract-type
-  branch). Collect them in one scannable section rather than scattered footnotes.
-- Demote vocabulary. A glossary is reference material — put it at the end or as an
-  appendix. Forcing a reader through 30 terms before they understand the system is the
-  wrong order.
-- Surface ambiguity explicitly. Open decisions that affect the implementation are not
-  footnotes — they are blockers. Name them, state their impact, recommend a default.
+**Core question:** What does a developer unfamiliar with this domain need to read, in
+what order, to build a correct mental model from scratch?
 
-**Sections to consider** (use what fits, skip what doesn't):
+**Structural principles:**
+- Open with narrative context — what the system is for, not a vocabulary list
+- Order content by how understanding builds: foundational concepts before derived ones,
+  simple rules before complex ones, inputs before outputs
+- Embed examples inline with each concept — not in a separate section
+- Concentrate failure modes — if implementation mistakes cluster around patterns, collect
+  them rather than scattering them
+- Put reference material (glossary, lookup tables, formula index) at the end — it serves
+  readers who already understand, not first-time readers
 
+**Common useful sections** (use what fits this SRS, skip what doesn't):
+
+| Section | Use when |
+|---|---|
+| Mental Model | Always — 3–5 sentence narrative of what the system does and why |
+| Domain Vocabulary | When the SRS uses terms that differ from common usage or are in another language |
+| Core Concepts / Rules | When the system has foundational business rules that everything else builds on |
+| Workflows / State Machines | When the domain is process-oriented (approvals, statuses, lifecycle stages) |
+| Calculations / Formulas | When the domain has computed values with non-obvious derivations |
+| Data & Relationships | When correct implementation depends on understanding entity relationships or data provenance |
+| Roles & Permissions | When behavior differs meaningfully by actor and mistakes here cause security or UX bugs |
+| Integration Points | When upstream/downstream systems impose trust rules or timing constraints that affect correctness |
+| Implementation Guardrails | When there are concentrated failure modes worth calling out explicitly |
+| Health Indicators / Thresholds | When the SRS defines what "good", "warning", or "bad" states look like |
+| Open Decisions | When there are unresolved questions that affect implementation |
+| Glossary | As appendix/reference — not introduction |
+
+Add sections not on this list when the domain warrants them. The brief should have exactly
+as many sections as are useful — no more.
+
+### Step 4 — Write Each Concept, Rule, or Formula
+
+For every significant item (business rule, formula, workflow step, state, constraint), answer
+these questions inline — not in separate sections:
+
+**What is it?** — one sentence, plain language. What does this value, state, or rule
+represent to the business?
+
+**Why does it exist?** — the business problem or real-world situation it addresses. If the
+SRS has a pain point or background rationale, quote or paraphrase it. The *why* is the
+implementation constraint — if a developer ignores it, the underlying problem comes back.
+
+**How does it work?** — the formula, rule, condition, or process in concrete terms.
+Write calculations both symbolically and in plain English:
 ```
-§ Mental Model         — 3–5 sentence narrative: what it measures, who reads it, what healthy looks like
-§ Data Sources         — where data comes from; Actual vs Forecast/Booking separation rule
-§ Metric Layers        — metrics in dependency order, each with formula + example + source + gotcha
-§ Guardrails           — concentrated list: data-source violations, denominator traps, locking rules
-§ Health Thresholds    — RAG table if the SRS defines one
-§ Open Decisions       — unresolved items with implementation impact and recommended defaults
-§ Glossary             — domain vocabulary as appendix/reference, not introduction
-```
-
-Additional sections that may be warranted:
-- **Data Flow Diagram** (ASCII) — when many metrics feed into each other, a dependency
-  graph lets developers see blast radius: "if Timesheet data is wrong, these N metrics fail"
-- **Contract-Type Matrix** — when the SRS has parallel T&M and Fixed-Price formulas that
-  are easy to conflate
-- **Integration Points** — when upstream data sources (Jira sync, Timesheet API, HR calendar)
-  have trust rules or sync-lag implications that affect correctness
-- **Acceptance Scenario Walkthrough** — when the SRS has acceptance criteria, trace each
-  one through the formulas so developers can verify their implementation against it
-
-Drop any section that adds no value for this SRS. Add sections not listed here when the
-domain warrants it.
-
-### Step 4 — Write Each Metric
-
-Every metric entry must answer four questions, all inline:
-
-**What does this number tell the business?** — one sentence, no formula yet.
-
-**How is it calculated?** — formula in both symbolic and plain-English form:
-```
-GM% = Margin $ ÷ Revenue
-    = (Revenue − Actual Cost) ÷ Revenue
-```
-
-**Worked example** — concrete numbers, not variables:
-```
-100 billable hours × $50 Bill Rate = $5,000 Revenue
-100 hours × $30 Cost Rate         = $3,000 AC
-Margin = $5,000 − $3,000 = $2,000 → GM% = 40%  ✅ Green (≥30%)
+example:
+ProfitMargin% = (Revenue − Cost) ÷ Revenue
+             = profit as a fraction of what was charged
 ```
 
-**The one thing to get wrong** — the single most common implementation mistake for this
-metric. One sentence: what the wrong implementation looks like and why it matters.
+**Worked example** — concrete values, not variable names. Prefer the SRS's own acceptance
+scenarios or examples where they exist — they are already the canonical correct answer.
+Invent examples only when the SRS has none.
 
-Worked examples must use the SRS's own acceptance scenarios wherever they exist — they are
-already the canonical correct answer. Do not invent new numbers when the SRS has them.
+**The one thing to get wrong** — the single most common or highest-impact implementation
+mistake for this item. One sentence: what wrong looks like and why it matters.
 
-### Step 5 — Guardrails Section
+Not every item needs all five. A simple lookup rule may need only a definition and an
+example. A complex multi-input formula needs all five. Use judgment.
 
-After all metrics are explained, write a concentrated **Guardrails** section. Group by
-failure mode, not by metric:
+### Step 5 — Guardrails (when applicable)
 
-**Data source violations** — using Booking/Allocation where Timesheet Actual is required;
-using BillRate where CostRate is required; using SOW Value where Cost Budget is required.
+If the domain has concentrated failure modes — patterns that cause bugs regardless of which
+specific metric or rule is being implemented — write a dedicated Guardrails section that
+groups them by failure type.
 
-**Denominator traps** — every ratio that can divide by zero or inflate to >300% in early
-periods. State the guard rule (show N/A, require minimum N periods, etc.) and whether it
-is configurable.
+Examples of failure-mode groupings (domain-agnostic):
+- **Wrong data source** — using one source where another is required
+- **Boundary and edge cases** — divide-by-zero, empty sets, early-period artifacts,
+  overflow, null handling
+- **State and ordering violations** — acting on data in the wrong state, processing out
+  of sequence, ignoring locks or approval gates
+- **Actor / permission confusion** — applying the wrong role's view or capability
+- **Mixing incompatible modes** — applying a rule for one contract type, product type,
+  or configuration variant to another
 
-**Actual vs Forecast boundary** — which metrics are strictly Actual-only, which are
-strictly Forecast-only, which combine both and how. Any engine that mixes them is a bug.
-
-**State and locking rules** — closed periods, approval gates, audit trail requirements,
-fields that cannot be edited without elevated permission.
-
-**Contract-type branching** — formulas that differ between T&M and Fixed-Price and what
-happens if the wrong branch is applied to a mixed portfolio.
+Only write this section if it adds value beyond what's already inline. Skip it when the
+SRS has no concentrated failure patterns.
 
 ### Step 6 — Open Decisions
 
-Read Appendix C or equivalent. For each unresolved item:
-- State the decision in plain terms
-- State the concrete implementation impact (schema change? formula change? config field?)
-- Recommend a safe default to proceed with, and flag that it needs PMO confirmation
+Read any appendix or section listing open questions, unresolved items, or decisions pending
+stakeholder confirmation.
 
-Format as a table:
+For each unresolved item:
+- State the decision in plain terms
+- State what a developer would have to assume to proceed
+- Recommend the safest default to use in the interim
+
+Format:
 ```
-| # | Decision | Implementation impact | Safe default to proceed |
+| # | Decision | What to assume if you implement now | Recommended default |
 ```
 
 ### Step 7 — Write the File
 
-Write `specs/<slug>/developer-brief.md`. Header:
+Write `specs/<slug>/developer-brief.md`. Always include this header comment:
+
 ```
-<!-- srs-explain: source=<SRS file> sha256=<hash> reviewed=<date> -->
-# Developer Context Brief — <Feature Name>
+<!-- srs-explain: source=<SRS file(s)> sha256=<hash> reviewed=<date> -->
 ```
 
-The SHA-256 hash of the source SRS file(s) enables idempotency: on re-run, compare the
-current hash — if unchanged, skip the write and report "brief is current".
+The SHA-256 of the source file enables idempotency: on re-run, if the hash is unchanged,
+report "brief is current" and exit without rewriting.
+
+Structure the document using the sections chosen in Step 3. No required order beyond:
+narrative context first, reference material (glossary) last.
 
 Report to user:
 ```
 ✅ Developer Context Brief → specs/<slug>/developer-brief.md
 
-  Metrics explained:   <N> (with worked examples)
-  Guardrails:          <N> failure modes documented
-  Open decisions:      <N> (see §Open Decisions)
-  Source language:     <language>
+  Domain:      <what kind of system this is>
+  Source:      <file(s)>, <language>
+  Sections:    <list of sections written>
+  Open items:  <N> decisions still unresolved (see §Open Decisions)
 
-Key guardrail: <one sentence — the single most critical implementation constraint>
+Key insight: <one sentence — the single most important thing a developer must understand>
 ▶ Next: /sdd-clarify <slug>
 ```
 
 ## RULES
 
-- **Dependency order, not SRS order.** Primitive inputs before derived metrics; derived
-  before composite. Never explain Yield before explaining Billable Utilization.
+- **No fixed template.** The output structure is chosen per-SRS based on what kind of
+  content is present and what order a new reader needs to encounter it. A workflow-heavy
+  SRS and a formula-heavy SRS produce completely different briefs.
 
-- **Worked examples are mandatory for every formula.** One concrete numeric example
-  per metric, inline. No exceptions. Prefer the SRS's own acceptance scenarios.
+- **Narrative before vocabulary.** A reader must understand what the system is for before
+  they can understand any specific term. Never open with a glossary.
 
-- **Pain points are guardrails.** Every business pain point in the SRS maps to an
-  implementation constraint: "if you implement X incorrectly, pain point N comes back."
-  Source guardrails from pain points, not from FR descriptions.
+- **Dependency order.** Foundational concepts before derived ones. If concept B depends
+  on concept A, explain A first — regardless of where each appears in the SRS.
 
-- **Separate Actual from Forecast at every level.** Label every metric's data source
-  explicitly. The Forecast Engine section must show exactly which half of each metric is
-  Actual and which is Forecast — mixing them silently is the most common bug class in
-  financial/resource systems.
+- **Worked examples are mandatory for every formula or non-obvious rule.** One concrete
+  example per item, inline. No exceptions. Abstract descriptions alone are insufficient.
+  Prefer the SRS's own acceptance scenarios where they exist.
 
-- **Do not collapse T&M and Fixed-Price formulas.** If the SRS has parallel branches,
-  explain both. Merged formulas produce wrong results on mixed-contract portfolios.
-
-- **Do not present unconfirmed thresholds as definitive.** If the SRS marks RAG values
-  as "illustrative" or "pending PMO confirmation", quote that status. Do not round them.
+- **Why before what.** Every rule and formula must be preceded by the business reason it
+  exists. The why is the implementation constraint — it tells the developer what happens
+  when the rule is broken, not just what the rule says.
 
 - **Plain English output regardless of SRS language.** Where the original language adds
-  precision, include both (e.g. Vietnamese term + English translation). Never output
-  only the original language.
+  precision, include both. Never output only the source language.
 
-- **Do not write the spec.** No user stories, FRs, ACs, or task estimates. Those come
-  from `sdd-specify` and `sdd-tasks`.
+- **Do not invent thresholds or policies.** If the SRS marks a value as provisional,
+  illustrative, or pending confirmation, quote that status. Do not present it as definitive.
 
-- **Idempotent.** If `developer-brief.md` exists and the source SRS SHA-256 has not
-  changed, report "brief is current" and exit without rewriting.
+- **Do not write the spec.** No user stories, FRs, ACs, or task estimates.
 
-- **Structure is a judgment call.** The sections above are guidance, not a template.
-  The right structure is the one a developer unfamiliar with the domain can read
-  top-to-bottom and come away with a correct mental model. If a section adds no value
-  for this SRS, drop it. If the domain needs a section not listed, add it.
+- **Idempotent.** If `developer-brief.md` exists and the source SHA-256 is unchanged,
+  report "brief is current" and exit.
 
 ## Trigger phrases
 
-- "explain the business logic" / "what does this metric mean"
-- "I don't understand the formula" / "translate the SRS"
-- "what's the business context" / "PMO logic" / "domain explanation"
-- "developer brief" / "context brief" / "business glossary"
-- "what does [metric] measure" / "why does [FR] exist"
-- When an SRS is in a foreign language and the developer needs to implement from it
-- After `/sdd-intake` passes and before `/sdd-clarify`, when the domain is unfamiliar
+- "explain the business logic" / "what does this mean" / "translate the SRS"
+- "I don't understand this rule/formula/workflow"
+- "what's the business context" / "domain explanation" / "developer brief"
+- "what does [concept/metric/rule] mean" / "why does [FR/section] exist"
+- When an SRS is in a foreign language and a developer needs to implement from it
+- After `/sdd-intake` passes, before `/sdd-clarify`, when the domain is unfamiliar
 
 ## Pipeline position
 
@@ -235,6 +239,3 @@ Raw SRS
   └─→ /sdd-implement   ← build
   └─→ /sdd-audit       ← verify implementation matches spec
 ```
-
-Non-blocking — does not gate any other phase. Can also run mid-implementation when a
-developer hits a metric or rule they do not understand.
