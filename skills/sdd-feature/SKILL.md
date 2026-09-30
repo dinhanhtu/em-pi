@@ -114,6 +114,23 @@ Before authoring **anything**, read `.em-sdd/specify/memory/triage-rules.md` and
 into one lane — **XS**, **S**, or **M/L** — from the description and a scope estimate
 (files/lines you expect to touch). The **heavier lane wins on ambiguity**; state the rationale.
 
+**Classifier fast-path (optional).** Before judging yourself, ask the local classifier
+(`classify` MCP tool — no CLI equivalent, so this is an intentional MCP call):
+
+```json
+{ "state": "<change description + scope estimate>",
+  "questions": { "lane": { "type": "choice", "instructions": "Classify this change into a development triage lane.",
+    "criteria": { "xs": "<=2 changed lines, <=1 file, no behavior change",
+                  "s":  "<=~40 lines, <=3 files, one responsibility, no schema change, no new/changed interface",
+                  "ml": "anything larger or riskier; when unsure choose this" } } } }
+```
+
+- `answers.lane.confidence` ≥ 0.75 (`CLASSIFIER_CONFIDENCE_THRESHOLD`) → take `answers.lane.prediction` as the
+  lane and cite it as the rationale (`classifier <backend>, confidence <c>`). The ambiguity rule still applies:
+  if your own scope estimate points to a heavier lane, take the heavier one.
+- Lower confidence, an `error` result (`CLASSIFY_NO_BACKEND`, `CLASSIFY_MODEL_NOT_FOUND`), or an unknown tool →
+  classify yourself as described here; behavior is identical to before.
+
 Then route:
 
 - **XS** (≤2 lines, ≤1 file, no behavior change) → **skip the pipeline.** Do not create
