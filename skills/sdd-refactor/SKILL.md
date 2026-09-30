@@ -13,7 +13,7 @@ Plan and execute a structured code refactor.
 3. Use `mcp_run` to inspect the code to be refactored and all its callers/dependents
 4. Use `list_tasks` to check if this refactor is already tracked
 5. Use `query_learnings` to load relevant experience:
-   - `query_learnings({ skill: "sdd-refactor", feature_slug: "{slug}", check_compaction: true })`
+   - `bash em learnings --skill sdd-refactor --slug {slug} --compaction`
    - Apply prior learnings as context for this run
 
 ## What to refactor
@@ -181,37 +181,22 @@ After completing the refactor plan, register it in the project tracking system:
 
 ### Register Feature
 
-```
-register_feature({
-  slug: "<slug>",
-  name: "<short-name>",
-  description: "<one-line description>",
-  priority: "P2",
-  complexity: "medium",
-  category: "refactor"
-})
+```bash
+bash em register-feature <slug> "<short-name>" --description "<one-line description>" --priority P2 --complexity medium --category refactor
 ```
 
 ### Import Tasks
 
 If the refactor plan includes a task breakdown in `specs/<slug>/tasks.md`, import it:
 
-```
-import_tasks({ slug: "<slug>" })
+```bash
+bash em import-tasks <slug>
 ```
 
 ### Record Planning Tokens
 
-```
-record_pipeline_tokens({
-  slug: "<slug>",
-  spec_tokens: <N>,
-  plan_tokens: <N>,
-  tasks_tokens: <N>,
-  time_mins: <total_elapsed>,
-  implementer_type: "claude",
-  implementer_model: "<model>"
-})
+```bash
+bash em record-tokens <slug> --spec <N> --plan <N> --tasks <N> --time <total_elapsed> --implementer claude --model <model>
 ```
 
 Estimate tokens: ~4 tokens/word for context read + generated text. Audit phase ~5–10k, plan ~10–20k. When unsure, use the midpoint.
@@ -225,7 +210,7 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 2. Save the audit and plan to `specs/{slug}/refactor.md`
 3. Execute migration steps in order
 4. After each step, verify correctness before proceeding
-5. Update task status as you progress: `update_task({ task_id: "<slug>-<TASKID>", status: "in-progress" | "done" })`
+5. Update task status as you progress: `bash em update-task <slug>-<TASKID> --status in-progress` / `--status done`
 6. **Verify tests are still green** — run the same test command used in the Pre-flight baseline:
    - All tests that were green before must still be green
    - Any new failures are regressions introduced by this refactor — fix before proceeding
@@ -248,19 +233,13 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 When finished:
 
 1. **Record execution tokens**:
-   ```
-   record_pipeline_tokens({
-     slug: "<slug>",
-     implement_tokens: <N>,
-     time_mins: <execution_elapsed>,
-     implementer_type: "claude",
-     implementer_model: "<model>"
-   })
+   ```bash
+   bash em record-tokens <slug> --implement <N> --time <execution_elapsed> --implementer claude --model <model>
    ```
 
 2. **Update feature status**:
-   ```
-   update_feature_status({ slug: "<slug>", status: "done" })
+   ```bash
+   bash em update-feature-status <slug> done
    ```
 
 3. Report: files changed, steps completed, and any follow-up items discovered during the refactor.

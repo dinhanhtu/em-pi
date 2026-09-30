@@ -118,16 +118,16 @@ Then route:
 
 - **XS** (≤2 lines, ≤1 file, no behavior change) → **skip the pipeline.** Do not create
   `specs/<slug>/`. Make the edit directly, commit, and leave exactly **one** tracked row with
-  the lane recorded: `update_task({ task_id: "<slug>-<TASKID>", lane: "XS" })` (project-hub MCP).
+  the lane recorded: `bash em update-task <slug>-<TASKID> --lane XS`
   Report and **stop** — no spec/plan/tasks.
 - **S** (≤~40 lines, ≤3 files, single responsibility, no schema change, no new/changed interface)
   → produce **one** `specs/<slug>/change.md` from `em template change`
   (Problem · Approach · Checklist, ~30 lines). Do **not** write `spec.md`/`plan.md`/`research.md`/
-  `data-model.md`/`contracts/`. Record the lane: `update_task({ task_id: "<slug>-<TASKID>", lane: "S" })`.
+  `data-model.md`/`contracts/`. Record the lane: `bash em update-task <slug>-<TASKID> --lane S`.
   Then **stop** for review — the S lane has no further phases.
 - **M/L** (anything else — multiple stories, a schema change, a new/changed interface,
   cross-cutting, or genuinely unclear scope) → record the lane
-  (`update_task({ task_id: "<slug>-<TASKID>", lane: "ML" })`) and run the full chain below
+  (`bash em update-task <slug>-<TASKID> --lane ML`) and run the full chain below
   (Steps 1→5).
 
 The chosen lane + rationale are **recorded on the tracked row** (above) and are
@@ -282,14 +282,14 @@ Do **not** implement. Before handing back:
    - `spike` — research or proof-of-concept
 
 2. **Record pipeline token usage** (so planning cost shows up in feature token totals):
-   - Primary: `record_pipeline_tokens({ slug: "<slug>", spec_tokens: <N>, plan_tokens: <N>, tasks_tokens: <N>, time_mins: <total_elapsed>, implementer_type: "claude", implementer_model: "<model>" })` (project-hub MCP)
+   - Primary: `bash em record-tokens <slug> --spec <N> --plan <N> --tasks <N> --time <total_elapsed> --implementer claude --model <model>`
    - Estimate tokens from actual data: single-stack pipeline ~45k total (spec ~15k, plan ~20k, tasks ~10k); full-stack/multi-repo pipeline ~75k total (spec ~25k, plan ~30k, tasks ~20k). When unsure, use the full-stack midpoint.
 
 3. **Register in project planner** (makes it appear in the Project Planner dashboard):
-   - Primary: `register_feature({ slug: "<slug>", name: "<name>", description: "<one-line>", priority: "P2", complexity: "medium", category: "<category>" })` (project-hub MCP)
+   - Primary: `bash em register-feature <slug> "<name>" --description "<one-line>" --priority P2 --complexity medium --category <category>`
 
 4. **Import tasks to board**:
-   - Primary: `import_tasks({ slug: "<slug>" })` (project-hub MCP)
+   - Primary: `bash em import-tasks <slug>`
    - Fallback: invoke the `sdd-import` skill (`/sdd-import <slug>`)
 
 

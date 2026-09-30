@@ -16,7 +16,7 @@ Implement tasks from the SDD task board.
 ## Instructions
 
 1. Use `search_project` to find prior context, related implementations, and known issues for this feature
-2. Use `list_tasks` to see all available tasks and their status — **skip any already `done`**
+2. Run `bash em tasks -f {slug}` to see all available tasks and their status — **skip any already `done`**
 3. Use `mcp_run` to read the spec and plan for context:
    - `cat specs/{feature-slug}/spec.md`
    - `cat specs/{feature-slug}/plan.md`
@@ -24,9 +24,11 @@ Implement tasks from the SDD task board.
    - `cat specs/constitution.md`
    - `cat .em-sdd/rules.json` — apply `code_quality` and `confirm_before` sections for this feature
 5. **For large files (>500 lines), use `search_project` instead of `cat`**
-6. Use `query_learnings` to load accumulated experience:
-   - `query_learnings({ skill: "sdd-implement", feature_slug: "{slug}", check_compaction: true })`
-   - If compaction is needed, run compaction first (see Compaction section below)
+6. Load accumulated experience:
+   # Prefer CLI: lower token cost than MCP
+   ```bash
+   bash em learnings --skill sdd-implement --slug {slug} --compaction
+   ```
    - Use the returned learnings as context — avoid documented mistakes, reuse proven patterns
 
 ## What to implement
@@ -35,7 +37,7 @@ $ARGUMENTS
 
 If a feature slug: implement the next `todo` tasks in dependency order.
 If a specific task ID (e.g., `EM-MPS-BE-003`): implement just that task.
-If empty: use `list_tasks` to find the first feature with remaining `todo` tasks.
+If empty: run `bash em tasks` to find the first feature with remaining `todo` tasks.
 
 ## Pre-flight: Submodule Branch Gate
 
@@ -91,10 +93,9 @@ If empty: use `list_tasks` to find the first feature with remaining `todo` tasks
      ```
    - **File missing from disk** → treat as drift (file was deleted or moved)
 4. If the user confirms to continue despite drift, log a learning:
+   ```bash
+   bash em record-learning --skill sdd-implement --slug {slug} --outcome friction --signal gotcha --content "Proceeded despite requirement drift in <files>" --agent claude
    ```
-   record_learning({ skill: "sdd-implement", feature_slug: "{slug}", outcome: "friction", signal_type: "gotcha", content: "Proceeded despite requirement drift in <files>", agent: "claude" })
-   ```
-
 
 ## Pre-flight: Harness Health Check
 
@@ -138,11 +139,8 @@ the agent during repair attempts without any visible signal.
         Pre-existing: [list test names]
         These are NOT regressions from this change. Track them separately.
      ```
-     ```
-     record_learning({ skill: "sdd-implement", feature_slug: "{slug}",
-       outcome: "friction", signal_type: "gotcha",
-       content: "Pre-existing test failures found before implementation: [list]. Unrelated to this change.",
-       agent: "claude" })
+     ```bash
+     bash em record-learning --skill sdd-implement --slug {slug} --outcome friction --signal gotcha --content "Pre-existing test failures found before implementation: [list]. Unrelated to this change." --agent claude
      ```
    - **Test command not found** → note "no test suite detected" and proceed.
 
@@ -154,9 +152,9 @@ the agent during repair attempts without any visible signal.
 
 ### Step 1: Pre-check
 
-1. Call `list_tasks` — if this task is already `done`, skip it
+1. Run `bash em tasks -f {slug}` — if this task is already `done`, skip it
 2. Call `search_project` with the task description to find related code and prior attempts
-3. Call `update_task` to set status to `in-progress`
+3. Run `bash em update-task <task-id> --status in-progress`
 
 ### Step 1.5: RED — Write the Failing Test (TDD)
 
@@ -311,13 +309,10 @@ On successful lint + tests + security review:
    Security: PASS"
    ```
 4. **Capture commit hash**: `git rev-parse --short HEAD`
-5. **Update status**: Call `update_task` with:
-   - `status`: `done`
-   - `time_spent_mins`: actual minutes spent
-   - `notes`: summary including commit hash, lint result, test result, and "Security: PASS"
-   - `prompt_tokens` / `completion_tokens` / `total_tokens`: estimated token usage
-   - `implementer_type`: `claude`, `gemini`, or `human` — the agent running this skill
-   - `implementer_model`: the specific model (e.g. `opus-4.8`, `sonnet-4.6`, `3-pro`)
+5. **Update status**: Run:
+   ```bash
+   bash em update-task <task-id> --status done --time <minutes> --notes "<summary with commit hash, lint result, test result, Security: PASS>" --tokens <total> --implementer <claude|gemini|human> --model <model-id>
+   ```
 6. Move to the next task in dependency order
 
 ### Token estimation guidance
@@ -334,7 +329,7 @@ A complex multi-file task uses ~8000-15000 prompt tokens and ~3000-8000 completi
 - Parallel tasks (marked [P]) can be done in any order within their phase
 - At each phase checkpoint, pause and summarize what was completed
 - Follow the constitution: no hardcoded paths, no premature abstractions, artifacts must be saved
-- If a task is unclear or blocked, add a note via `update_task` and skip to the next
+- If a task is unclear or blocked, add a note via `bash em update-task <id> --notes "<reason>"` and skip to the next
 - Do NOT implement tasks from a phase until all tasks in the previous phase are `done`
 - **Never loop more than 3 times** on a failing test — defer and move on
 - **Container fallback is optional** — only try when the error looks host/environment-specific
@@ -348,10 +343,10 @@ Read `post-batch-review.md` for the full post-batch checklist (diff review, qual
 
 ## Capture Learning
 
-After each task call `record_learning` with `skill: "sdd-implement"`, `feature_slug: "{slug}"`, `agent: "claude"`, and:
-- **Friction** (retry, lint fail, test fail, defer): `outcome: "friction"`, `signal_type: "mistake"`, `content: what went wrong + what to do instead`
-- **Clean success**: `outcome: "success"`, `signal_type: "positive"`, `content: brief note`
-- **Non-obvious pattern**: `outcome: "success"`, `signal_type: "pattern"`, `content: what worked and why`
+After each task run:
+```bash
+bash em record-learning --skill sdd-implement --slug {slug} --outcome <success|friction> --signal <mistake|positive|pattern> --content "<what went wrong + what to do instead OR brief note OR what worked and why>" --agent claude
+```
 
 ## Compaction
 

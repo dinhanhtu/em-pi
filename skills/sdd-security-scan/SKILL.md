@@ -25,9 +25,11 @@ Run comprehensive security analysis including SAST, dependency scanning, and sec
 ## Instructions
 
 1. Parse arguments for `--scope` and `--severity` flags
-2. Use `query_learnings` to load relevant experience:
-   - `query_learnings({ skill: "sdd-security-scan", feature_slug: "{slug}", check_compaction: true })`
-   - Apply prior learnings as context for this run
+2. Load relevant experience before starting:
+   ```bash
+   bash em learnings --skill sdd-security-scan
+   ```
+   Apply prior learnings as context for this run
 3. Run the five scan categories in sequence: SAST, SCA (dependency), secret detection, container, IaC.
    Read `scan-categories.md` for per-category checklists, tools, and file targets.
 4. Implement the scan using the reference JS script with regex patterns, walkDir, and severity helpers.

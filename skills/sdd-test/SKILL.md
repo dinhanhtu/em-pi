@@ -10,9 +10,11 @@ Run unit tests for recently changed files, or generate tests if none exist.
 
 1. Use `mcp_run` to identify changed files and detect the project language
 2. Determine the test framework from manifest files
-3. Use `query_learnings` to load relevant experience:
-   - `query_learnings({ skill: "sdd-test", feature_slug: "{slug}", check_compaction: true })`
-   - Apply prior learnings as context for this run
+3. Load relevant experience before starting:
+   ```bash
+   bash em learnings --skill sdd-test --slug {slug}
+   ```
+   Apply prior learnings as context for this run
 
 ## What to test
 

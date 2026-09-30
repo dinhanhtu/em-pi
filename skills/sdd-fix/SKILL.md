@@ -17,9 +17,12 @@ Diagnose and fix a bug using structured analysis.
    If a pattern matches: start the RCA from the `check` field of that pattern — skip re-deriving what is already known. State which pattern matched and why.
    If no pattern matches: proceed with full Phase 1 RCA and add a new pattern entry at the end if the root cause proves to be a recurring anti-pattern (3+ similar commits in git log).
 4. Use `mcp_run` to inspect the buggy code, logs, and related files
-5. Use `list_tasks` to check if this bug is already tracked
-6. Use `query_learnings` to load relevant experience:
-   - `query_learnings({ skill: "sdd-fix", feature_slug: "{slug-if-known}", check_compaction: true })`
+5. Use `bash em tasks` to check if this bug is already tracked
+6. Load relevant experience:
+   # Prefer CLI: lower token cost than MCP
+   ```bash
+   bash em learnings --skill sdd-fix --slug {slug-if-known} --compaction
+   ```
    - Apply prior gotchas/mistakes to guide diagnosis
 
 ## Bug description
@@ -84,7 +87,7 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 1. Derive a slug from the bug (e.g., `fix-rag-connection-leak`)
 2. Create `specs/{slug}/bugfix.md` with the analysis from Phase 1 and 2
 3. Apply the fix to the source files
-4. If a task exists in the board, call `update_task` to mark it `done` with time and notes
+4. If a task exists in the board, run `bash em update-task <task-id> --status done --time <minutes> --notes "<summary>"` to mark it done
 5. If no task exists, log the fix so it can be tracked
 
 
@@ -108,19 +111,10 @@ When finished, report: root cause (one sentence), files changed, and whether any
 
 ## Capture Learning
 
-After the fix is applied, call `record_learning`:
-
-```
-record_learning({
-  skill: "sdd-fix",
-  feature_slug: "{slug}",
-  outcome: "success",
-  signal_type: "gotcha",
-  content: "Root cause: [one sentence]. Fix: [one sentence]. Non-obvious because: [why]",
-  context: "file paths and error messages involved",
-  agent: "claude"
-})
+After the fix is applied, run:
+```bash
+bash em record-learning --skill sdd-fix --slug {slug} --outcome success --signal gotcha --content "Root cause: [one sentence]. Fix: [one sentence]. Non-obvious because: [why]" --context "file paths and error messages involved" --agent claude
 ```
 
-Use `signal_type: "mistake"` if the bug was caused by a recurring anti-pattern worth avoiding.
-Use `outcome: "friction"` if multiple diagnostic attempts were needed before finding root cause.
+Use `--signal mistake` if the bug was caused by a recurring anti-pattern worth avoiding.
+Use `--outcome friction` if multiple diagnostic attempts were needed before finding root cause.

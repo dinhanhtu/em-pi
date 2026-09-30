@@ -29,14 +29,13 @@ git add specs/<slug> && git commit -m "feat(<slug>): add spec/plan/tasks"
 
 ### 2. Isolate the feature
 
-**Via MCP tool (preferred):**
-```
-worktree_create({ slug: "<slug>" })
+**Via CLI (preferred):**
+```bash
+bash em worktree create <slug>
 ```
 
 **Via Task Board UI:** Select feature → click **Isolate** button.
 
-> Fallback: the `worktree_create({ slug: "<slug>" })` MCP tool (shown above).
 
 This calls `core/worktree.js → createWorktree(projectRoot, slug)` which:
 - Creates branch `em-wt-<slug>`
@@ -57,12 +56,10 @@ Or run the War Room for role-based parallel execution.
 
 Before starting parallel features, check shared files:
 
-```
+```bash
 # Task Board worktrees panel shows a pre-flight warning on shared files.
-# Or query via MCP tool:
-worktree_list({})
-# Or via lifecycle_query:
-lifecycle_query(mode="worktrees")
+# Or via CLI:
+bash em worktree list
 ```
 
 The overlap detector is in `core/worktree.js → detectOverlap()`.
@@ -91,12 +88,9 @@ git worktree remove .worktrees/<slug>
 
 ## Useful commands
 
-```
-# List active worktrees (preferred — MCP tool, no bash needed):
-worktree_list({})
-
-# Or use the lifecycle_query tool:
-lifecycle_query(mode="worktrees")
+```bash
+# List active worktrees (CLI preferred):
+bash em worktree list
 
 # Or git directly:
 git worktree list --porcelain

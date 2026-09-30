@@ -25,9 +25,11 @@ run), `--report-only` (regenerate the report from the last run without re-runnin
 
 ## Instructions
 
-0. Use `query_learnings` to load relevant experience:
-   - `query_learnings({ skill: "sdd-e2e", feature_slug: "{slug}", check_compaction: true })`
-   - Apply prior learnings as context for this run
+0. Load relevant experience before starting:
+   ```bash
+   bash em learnings --skill sdd-e2e --slug {slug}
+   ```
+   Apply prior learnings as context for this run
 1. **Web-UI gate.** Detect whether the target project has a web UI:
    - a `dev`/`start`/`serve` script in `package.json` plus a frontend dep (react/vue/svelte/vite/next/…),
      OR a served `index.html`/`public/`, OR a web server entrypoint (`manage.py runserver`,

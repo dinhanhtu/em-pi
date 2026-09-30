@@ -91,17 +91,19 @@ Record: tests written, passed, failed, and the actual blocker if tests fail (e.g
 
 ## PHASE 2 — Update task tracking
 
-Call `list_tasks` for each feature, then for each **done** task call `update_task`:
+Use `bash em tasks -f <feature-slug> -s all` to list tasks, then for each **done** task call the CLI:
 
+```bash
+em update-task <slug>-<ID> \
+  --time <measured_from_git_window_divided_by_task_count> \
+  --tokens <proportional_share_of_session_tokens> \
+  --implementer claude \
+  --model <model-from-session>
 ```
-update_task({
-  task_id: "<slug>-<ID>",
-  time_spent_mins: <measured from git window / task count>,
-  total_tokens: <proportional share of session tokens>,
-  tokens_estimated: 0,           // 0 = real data
-  implementer_type: "claude",
-  implementer_model: "<model-from-session>"
-})
+
+Fallback MCP (if CLI unavailable):
+```
+update_task({ task_id: "<slug>-<ID>", time_spent_mins: N, total_tokens: N, tokens_estimated: 0, implementer_type: "claude", implementer_model: "<model>" })
 ```
 
 **Time attribution**: divide the feature's total git-window minutes by the number of done tasks to get per-task time. If some tasks are clearly larger (XL vs S), weight by complexity tags.
@@ -218,7 +220,7 @@ After all updates, verify each surface:
 
 ```bash
 # Task tracking — check a feature's tasks show real tokens (tokens_estimated=0)
-# (use list_tasks MCP tool)
+# Use: bash em tasks -f <slug> -s all --json | jq '.[].tokens_estimated'
 
 # Smearing check — MUST exit 0 before reporting success. `em metrics` detects session
 # totals stamped per-row instead of divided, and exits 1 when it finds any.

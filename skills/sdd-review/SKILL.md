@@ -12,9 +12,11 @@ Run a standalone security and quality review on task changes.
    - `cat specs/constitution.md`
    - `cat .em-sdd/rules.json` — apply `code_quality` and `confirm_before` sections for this review
 2. Identify which files to review from the arguments or recent git changes
-3. Use `query_learnings` to load relevant experience:
-   - `query_learnings({ skill: "sdd-review", feature_slug: "{slug}", check_compaction: true })`
-   - Apply prior learnings as context for this run
+3. Load relevant experience before starting:
+   ```bash
+   bash em learnings --skill sdd-review --slug {slug}
+   ```
+   Apply prior learnings as context for this run
 
 ## What to review
 
