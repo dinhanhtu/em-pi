@@ -2,6 +2,7 @@
 name: sdd-feature
 description: Run the SDD pipeline for one feature end-to-end through tasks — specify → plan → tasks — with an artifact gate between phases (the same validator the War Room uses). Stops after tasks for review; does NOT implement.
 tags: [sdd, pipeline, specify, plan, tasks, gated]
+optional_tools: [classify]
 ---
 
 # SDD Feature — Gated Chain (specify → plan → tasks)
@@ -115,11 +116,15 @@ into one lane — **XS**, **S**, or **M/L** — from the description and a scope
 (files/lines you expect to touch). The **heavier lane wins on ambiguity**; state the rationale.
 
 **Classifier fast-path (optional).** Before judging yourself, ask the local classifier
-(`classify` MCP tool — no CLI equivalent, so this is an intentional MCP call):
+(`classify` MCP tool — no CLI equivalent, so this is an intentional MCP call).
+The local scorer (`sdd-classifier`) handles a `choice` with keys exactly `xs|s|ml` as a triage
+question; canonical lane descriptions are baked into the model and the `criteria` values are not
+sent to it (they serve as documentation for the TypeSafe cloud fallback):
 
 ```json
 { "state": "<change description + scope estimate>",
-  "questions": { "lane": { "type": "choice", "instructions": "Classify this change into a development triage lane.",
+  "questions": { "lane": { "type": "choice",
+    "instructions": "Classify this change into a development triage lane.",
     "criteria": { "xs": "<=2 changed lines, <=1 file, no behavior change",
                   "s":  "<=~40 lines, <=3 files, one responsibility, no schema change, no new/changed interface",
                   "ml": "anything larger or riskier; when unsure choose this" } } } }
@@ -128,8 +133,9 @@ into one lane — **XS**, **S**, or **M/L** — from the description and a scope
 - `answers.lane.confidence` ≥ 0.75 (`CLASSIFIER_CONFIDENCE_THRESHOLD`) → take `answers.lane.prediction` as the
   lane and cite it as the rationale (`classifier <backend>, confidence <c>`). The ambiguity rule still applies:
   if your own scope estimate points to a heavier lane, take the heavier one.
-- Lower confidence, an `error` result (`CLASSIFY_NO_BACKEND`, `CLASSIFY_MODEL_NOT_FOUND`), or an unknown tool →
-  classify yourself as described here; behavior is identical to before.
+- Lower confidence, an `error` result (`CLASSIFY_NO_BACKEND`, `CLASSIFY_MODEL_NOT_FOUND`,
+  `CLASSIFY_UNSUPPORTED_QUESTION`), or an unknown tool → classify yourself as described here;
+  behavior is identical to before.
 
 Then route:
 

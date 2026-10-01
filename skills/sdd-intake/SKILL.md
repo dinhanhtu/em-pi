@@ -2,6 +2,7 @@
 name: sdd-intake
 description: Phase 0 readiness gate — assess whether input documents have enough detail for the SDD pipeline, produce a Clarity Report if not
 tags: [sdd, intake, readiness, gate, requirements]
+optional_tools: [classify]
 ---
 
 # SDD Intake — Requirements Readiness Gate
@@ -95,7 +96,8 @@ MCP tool (truncated to first ~20 000 tokens):
   → report `❌ INTAKE: NOT READY (classifier fast-fail)` naming the failing dimensions. Skip Step 2–3.
 
 - **Otherwise** (borderline scores, any answer `confidence` < threshold, error, `CLASSIFY_NO_BACKEND`,
-  `CLASSIFY_MODEL_NOT_FOUND`): silently fall through to Step 2 — behavior is identical to today.
+  `CLASSIFY_MODEL_NOT_FOUND`, `CLASSIFY_UNSUPPORTED_QUESTION`): silently fall through to Step 2 —
+  behavior is identical to today.
 
 **Data-privacy note:** when `backend` is `ollama`, all processing is local. If the optional TypeSafe
 cloud backend is configured (`TYPESAFE_API_KEY`), the requirements text is sent to `api.typesafe.ai`.
