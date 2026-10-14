@@ -8,6 +8,8 @@ tags: [srs, ba, requirements, use-case, docx]
 
 Produces SRS documents following the company BA standard (reverse-engineered from the approved "Flash Report" SRS v1.1). Every mode — from a single use case to a full document review — must apply the conventions in the reference files exactly.
 
+Human-facing overview for BAs (pipeline, intake self-check, handover): `docs/BA_SRS_GUIDE.md`.
+
 ## Reference files — load before acting
 
 | File | Read when |

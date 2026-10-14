@@ -105,7 +105,7 @@ For this phase, pull: **use case flows, main and alternate flows, business rules
 ### Step 1 — Search for context
 
 1. Use `search_project` to find related existing specs, features, and context
-2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`
+2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`, and `jq .engineering_principles.product_mindset .em-sdd/rules.json` — the spec MUST state the problem, the success metric and how it is measured, the cheaper alternative considered, and the rollback criterion
 3. Run `em template spec` (shell — mcp_run cannot run em) to read the spec template
 4. Use `mcp_run` to check existing specs: `ls specs/` and inspect any related ones
 5. **Fix/refactor: scan affected surfaces before writing scope** — for fix/correct/enforce/replace/refactor/migrate/restrict/filter features, grep every caller of the affected function/field/pattern before drafting scope:

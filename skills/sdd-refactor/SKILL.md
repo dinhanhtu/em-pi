@@ -84,10 +84,15 @@ Alternatively, invoke `/ws-submodule-sync <slug>` to run this step in one comman
 **Run before writing a single line of refactor code.** A refactor must not break existing tests —
 and you cannot detect breakage if you don't know the baseline.
 
-Run the test suite for every module in scope:
-- **JS/TS**: `npx jest --testPathPattern="<affected-modules>" --no-coverage`
-- **Rust**: `cargo test -p <crate> 2>&1 | tail -20`
-- **Python**: `pytest <affected-dir> -q 2>&1 | tail -20`
+Select the tests for every module in scope with the shared planner (`skill://test-impact`). It follows
+reverse dependents, which a per-crate `cargo test -p <crate>` does not:
+
+```bash
+TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
+$TI run --files <files in refactor scope>
+```
+
+For a language the planner has no adapter for, use the project's own test command.
 
 Record result as `baseline: N passing, M failing (pre-existing)`.
 If baseline is RED, list the pre-existing failures so they are not confused with
@@ -211,7 +216,7 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 3. Execute migration steps in order
 4. After each step, verify correctness before proceeding
 5. Update task status as you progress: `bash em update-task <slug>-<TASKID> --status in-progress` / `--status done`
-6. **Verify tests are still green** — run the same test command used in the Pre-flight baseline:
+6. **Verify tests are still green** — run `$TI run` (it re-selects from your actual changes; the baseline used `--files`):
    - All tests that were green before must still be green
    - Any new failures are regressions introduced by this refactor — fix before proceeding
    - Pre-existing failures (noted in baseline) are acceptable to remain

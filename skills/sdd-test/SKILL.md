@@ -38,14 +38,25 @@ Detect the project language from manifest files:
 
 ### Mode: Run existing tests
 
-1. Find test files matching the changed source files:
-   - JS/TS: `*.test.ts`, `*.spec.js`, `__tests__/*.js`
-   - Python: `test_*.py`, `*_test.py`
+1. Run the bug regression lock first (read-only, takes seconds):
+   ```bash
+   em bugs verify
+   ```
+   A non-zero exit is a **failed gate**: report every violation line (`guard … missing in …`, `… is disabled`, ledger errors),
+   skip the unit tests below, and stop. Fix the guard or record a decision with `em bugs waive <id> --reason … --owner …`.
+2. Plan with the shared selector (`skill://test-impact`). It maps changed files to the owning package,
+   its reverse dependents and the tests that reference the changed symbols (cargo, python, jest/vitest):
+   ```bash
+   TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
+   $TI plan                         # uncommitted changes; for given paths: $TI plan --files <paths>
+   ```
+3. Run it with `$TI run` (same arguments) via `mcp_run`
+4. If the plan says `FULL SUITE REQUIRED` or lists `unmapped` files, follow `skill://test-impact`
+5. Languages the selector has no adapter for (Go, Java, ...): find tests by convention and run them with
+   the runner from Language Detection above:
    - Go: `*_test.go`
-   - Rust: inline `#[cfg(test)]` or `tests/*.rs`
    - Java: `*Test.java` under `src/test/`
-2. Run them with the appropriate runner via `mcp_run`
-3. Report pass/fail with output
+6. Report the `em bugs verify` result, pass/fail with output, and the selector's scope line (`coverage: N of M known test targets`)
 
 ### Mode: Generate tests
 

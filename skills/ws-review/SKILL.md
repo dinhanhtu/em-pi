@@ -24,6 +24,8 @@ Run the cheap external signals and paste their real output. Never review from th
 - `graphify impact "<changed symbol>"` for any exported symbol in the diff
 - `git log -S '<removed line>' --oneline` for each non-trivial deletion (a fence you did not build)
 - `.em-sdd/inventory/inventory.json` — does a new symbol duplicate an existing one?
+- `em design-check --base <base>` — the mechanical findings for the diff; copy each into the SWEEP with its rule id (judgement-only items are yours to find)
+- for a bug fix: `em bugs list` shows whether the bug is `fixed` with a proven guard; a fix with no guard is a `tests` finding
 
 State the review surface: **N files, M hunks, K lines**. A review with no coverage line is not a review.
 
@@ -32,12 +34,12 @@ State the review surface: **N files, M hunks, K lines**. A review with no covera
 List **every** observation. No severity words, no prioritising, no dropping. If you are unsure, list
 it with `confidence: low` — deciding is Pass 2's job, not this pass's.
 
-Walk all twelve categories explicitly and say `none` where you found nothing, so a skipped category
+Walk all thirteen categories explicitly and say `none` where you found nothing, so a skipped category
 is visible:
 
 `correctness` · `tacit-contract` (name the Layer 1 axiom or IP-00N) · `security` (OWASP) ·
 `data/migration` · `concurrency` · `error handling at boundaries` · `API/contract compatibility` ·
-`tests` · `performance/allocation` · `convention drift` · `scope creep` · `docs/changelog drift`
+`tests` (genuine regression test? `engineering_principles.testing`) · `design` (cite principle id: SOLID-S/O/L/I/D, CA-1..4, distributed_design, api_design, data_modeling, twelve_factor, observability, accountability.reject_plausible) · `performance/allocation` · `convention drift` · `scope creep` · `docs/changelog drift`
 
 One row per finding:
 

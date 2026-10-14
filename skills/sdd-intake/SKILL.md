@@ -11,6 +11,8 @@ Assess whether raw input documents (in `docs/input/` or a given path) contain en
 detail to enter the SDD pipeline (`/sdd-feature`). This is **Phase 0** — it runs before anything
 else and either greenlights or blocks with a Clarity Report.
 
+Authors can self-check against these dimensions with `docs/BA_SRS_GUIDE.md` before submitting.
+
 ## Input
 
 `$ARGUMENTS` is one of:

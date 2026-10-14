@@ -10,7 +10,7 @@ Run a standalone security and quality review on task changes.
 
 1. Use `mcp_run` to read shared rules:
    - `cat specs/constitution.md`
-   - `cat .em-sdd/rules.json` — apply `code_quality` and `confirm_before` sections for this review
+   - `cat .em-sdd/rules.json` — apply `code_quality`, `confirm_before` and `engineering_principles` sections for this review; check every `engineering_principles` entry that matches the diff and cite its id (e.g. SOLID-D, CA-1) in each design finding
 2. Identify which files to review from the arguments or recent git changes
 3. Load relevant experience before starting:
    ```bash

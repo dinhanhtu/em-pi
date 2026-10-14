@@ -29,6 +29,17 @@ Diagnose and fix a bug using structured analysis.
 
 $ARGUMENTS
 
+## Phase 0: Record the bug
+
+Every bug with an observable wrong behavior is recorded in the append-only ledger `specs/bugs/ledger.jsonl` before diagnosis, so the fix can be locked later. Skip only pure formatting or unused-import fixes.
+
+```bash
+em bugs add --text "<description of the wrong behavior>"      # or: em bugs add --file <report.md>
+em bugs add --text "<description>" --ref JIRA-412               # optional external key, stored verbatim, never fetched
+```
+
+The command prints the bug ID (`BUG-AIW-NNN`). Use it in the slug and in the commit message. Name the guard test `bug_aiw_NNN_<what>` (lower-case ID, `_` for `-`), or put the marker `BUG-AIW-NNN` in the guard file.
+
 ## Triage: scope the fix first
 
 Before the full RCA pipeline, classify the bug:
@@ -74,7 +85,7 @@ For each file to modify:
 
 ### Regression Checklist
 - [ ] Fix addresses root cause, not just symptoms
-- [ ] No new code paths left untested
+- [ ] The fix is locked by a guard test: `em bugs fix` exited 0 (Phase 3, step 5)
 - [ ] Related callers verified for side effects
 - [ ] Edge cases from Impact Assessment covered
 - [ ] Constitution compliance (no hardcoded paths, no premature abstractions)
@@ -87,8 +98,27 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 1. Derive a slug from the bug (e.g., `fix-rag-connection-leak`)
 2. Create `specs/{slug}/bugfix.md` with the analysis from Phase 1 and 2
 3. Apply the fix to the source files
-4. If a task exists in the board, run `bash em update-task <task-id> --status done --time <minutes> --notes "<summary>"` to mark it done
-5. If no task exists, log the fix so it can be tracked
+4. Verify with `skill://test-impact`: `python3 $SKILL_DIR/scripts/impact.py run` runs the tests of the changed code
+   and of its callers in dependent packages. That output is the evidence for the "related callers verified" checklist
+   item; report its scope (`coverage: N of M`), and a failure that also fails on a clean checkout is pre-existing
+5. **Lock the fix.** Commit the fix and its guard test together, then prove and record the guard:
+   ```bash
+   em bugs fix BUG-AIW-NNN --fix-commit HEAD --guard-file <test file> --guard-name <test name> \
+     --cmd "<runner that prints test names>"
+   ```
+   `em bugs fix` re-runs `--cmd` in two throwaway git worktrees: it must fail with the fix reverted (guard file kept)
+   and pass at the fix commit while printing the guard name. Only then is a `fix` line appended to the ledger; your working
+   tree is never touched. Options: `--base <rev>` when the fix commit is a merge or the fix spans several commits,
+   `--keep <path>` for support files that must not be reverted, `--timeout <s>` (default 600).
+   Use a runner that prints passing test names, e.g. `cargo test <name> -- --nocapture` or `pytest -v`. For Rust, prefix
+   `CARGO_TARGET_DIR=$PWD/target` in `--cmd` to reuse compiled dependencies (workspace crates still rebuild).
+   The worktrees contain tracked files only: gitignored build inputs (e.g. sqlx `.sqlx` offline caches, `.env`) are absent,
+   so copy them in at the start of `--cmd` (`cp -r $ROOT/rust-core/.sqlx rust-core/; ...`) or the build fails and the guard
+   is reported as failing for the wrong reason.
+   **A non-zero exit blocks marking the task done.** Fix the guard and re-run. If no automated guard is feasible, record
+   the decision instead: `em bugs waive BUG-AIW-NNN --reason "<why>" --owner "<who>"`.
+6. If a task exists in the board, run `bash em update-task <task-id> --status done --time <minutes> --notes "<summary>"` to mark it done
+7. If no task exists, log the fix so it can be tracked
 
 
 ## Phase 3b: Harness Verification (when cassettes exist)

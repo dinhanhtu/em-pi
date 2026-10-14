@@ -22,7 +22,7 @@ Implement tasks from the SDD task board.
    - `cat specs/{feature-slug}/plan.md`
 4. Use `mcp_run` to read shared rules:
    - `cat specs/constitution.md`
-   - `cat .em-sdd/rules.json` — apply `code_quality` and `confirm_before` sections for this feature
+   - `cat .em-sdd/rules.json` — apply `code_quality`, `confirm_before` and `engineering_principles` (SOLID / Clean Architecture / testing / observability) for this feature; name the principle ids bounding each task before writing
 5. **For large files (>500 lines), use `search_project` instead of `cat`**
 6. Load accumulated experience:
    # Prefer CLI: lower token cost than MCP
@@ -124,13 +124,16 @@ the agent during repair attempts without any visible signal.
 **Run once before touching any file.** Captures whether existing tests are green or broken
 *before* your changes land — isolates pre-existing failures from regressions you introduce.
 
-1. Identify the test command for the affected module (read `package.json`, `Cargo.toml`, or
-   `pyproject.toml` to confirm the test runner):
-   - **JS/TS (Jest/Vitest)**: `npx jest --testPathPattern="<affected-module>" --no-coverage`
-   - **Rust**: `cargo test -p <crate> <test-module> 2>&1 | tail -20`
-   - **Python**: `pytest <affected-dir> -q 2>&1 | tail -20`
+1. Select the tests with the shared `test-impact` planner. Do not hand-write a per-crate command: it
+   misses reverse dependents (a `rust-core` change breaks `rust-server` tests that `-p rust-core` never runs).
+   ```bash
+   TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
+   $TI plan --files <files this task will modify>
+   ```
+   Follow `skill://test-impact` if it prints `FULL SUITE REQUIRED` or `unmapped`. For a language the
+   planner has no adapter for (Go, Java, ...), use the project's own test command.
 
-2. Run it. Interpret the result:
+2. Run it (`$TI run --files <same files>`). Interpret the result:
    - **All tests pass (GREEN)** → note "baseline: N passing" and proceed normally.
    - **Some tests fail (RED)** → list the failing tests, mark them as **pre-existing failures**,
      log a learning, and continue with a warning:
@@ -240,6 +243,7 @@ Run the project linter **before** proceeding to tests. This catches syntax error
 3. **HARD GATE: lint/typecheck on your changed files MUST pass before the task can be marked done.** If it fails, fix the issues and re-run. Do NOT skip this, do NOT mark the task complete with errors remaining, do NOT proceed to commit. A task with lint/typecheck errors is not finished.
 4. **Do NOT** run full-project checks per-task. Save that for the post-batch feature review.
 5. Note lint result (PASS/FAIL + issues fixed) for the commit message.
+6. **Design gate.** Run `em design-check` (add `--files {files}` for exactly your files). Errors block the task like lint errors; for each warning, fix it or record `em-allow: <RULE-ID> — <reason>` on the line. Name the `engineering_principles` ids that bound the change in the commit message body. Never edit a rule to make it pass.
 
 ### Step 4: Test Loop (max 3 attempts)
 
@@ -248,8 +252,12 @@ After implementation and lint pass, run tests to verify correctness:
 1. If Step 1.5 ran, first re-run that specific test — confirm it is now GREEN. This is not optional
    and not the same check as "some test suite passed"; it is the one test written against the
    independent oracle for this exact task.
-2. Use `mcp_run` to identify and run the rest of the relevant tests:
-   - the project's test command (e.g. `cargo test {related-test}`)
+2. Use `mcp_run` to run the tests your change can affect, not the whole suite and not a single crate:
+   ```bash
+   $TI run                        # uncommitted changes vs HEAD; after per-task commits add --base <branch point>
+   ```
+   - Report its scope verbatim (`coverage: N of M known test targets`); never write "all tests pass".
+   - On the last task of a feature, run `$TI run --base <main branch>` so everything on the branch is covered.
    - If no dedicated test exists and Step 1.5 didn't run, run a quick smoke check (e.g., import the
      module, call main function)
 

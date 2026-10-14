@@ -9,7 +9,7 @@ Create a technical implementation plan from an existing feature spec.
 ## Instructions
 
 1. Use `search_project` to find related code, existing patterns, and architecture context
-2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`
+2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`, and `jq .engineering_principles .em-sdd/rules.json` — the Design approach MUST cite the principle ids it relies on, every `Deviation:`, the pattern evaluation, a service-boundary record when a boundary changes, and a migration plan when a schema changes (`engineering_principles.pipeline_application.sdd_plan`)
 3. Run `em template plan` (shell — mcp_run cannot run em) to read the plan template
 4. Use `mcp_run` to read the feature spec: `cat specs/{feature-slug}/spec.md`
 5. Use `mcp_run` to inspect relevant source files referenced in the spec
