@@ -32,7 +32,10 @@ Generate a production-ready CI/CD pipeline with security scanning, testing, and 
 2. **Setup environment** (Node.js, Python, Go, etc.)
 3. **Install dependencies** (`npm install`, `pip install`, etc.)
 4. **Lint code** (ESLint, Pylint, golangci-lint)
-5. **Run unit tests** with coverage
+5. **Run tests**: on pull requests only the tests the diff can affect (the `test-impact` skill:
+   `impact.py run --base origin/$BASE --tier unit,integration,regression`, falling back to the full suite on
+   exit code 2); the full suite on tags, nightly schedule and manual runs. A large suite must never be the
+   per-PR gate. Coverage is reported for the selected scope and labelled as such.
 6. **Build artifacts** (compile, bundle, package)
 
 **Outputs**:
@@ -65,7 +68,8 @@ Generate a production-ready CI/CD pipeline with security scanning, testing, and 
 
 **Steps**:
 1. **Spin up services** (databases, APIs, caches)
-2. **Run integration tests** (API tests, E2E tests)
+2. **Run integration tests** (API tests, E2E tests); E2E on PRs is the affected subset
+   (`impact.py run --base origin/$BASE --tier e2e`), the whole E2E suite only nightly
 3. **Performance tests** (load testing, stress testing)
 4. **Accessibility tests** (WCAG compliance)
 

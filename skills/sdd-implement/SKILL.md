@@ -130,7 +130,7 @@ the agent during repair attempts without any visible signal.
    TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
    $TI plan --files <files this task will modify>
    ```
-   Follow `skill://test-impact` if it prints `FULL SUITE REQUIRED` or `unmapped`. For a language the
+   Follow the `test-impact` skill if it prints `FULL SUITE REQUIRED` or `unmapped`. For a language the
    planner has no adapter for (Go, Java, ...), use the project's own test command.
 
 2. Run it (`$TI run --files <same files>`). Interpret the result:

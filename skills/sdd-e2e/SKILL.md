@@ -8,9 +8,17 @@ Turn a feature's manual test cases (`specs/{slug}/testcases.json`) into executab
 e2e tests, run them against the live app, and write the real pass/fail results back into
 `testcases.json` so `/sdd-export-tests` reflects actual runs — not just "Not Run".
 
-**REQUIRED SUB-SKILL:** Use `webapp-testing` as the execution engine (Python Playwright +
-`scripts/with_server.py` for server lifecycle). Do NOT reinvent browser automation or add a
-Node test toolchain — the Python harness drives a target app in any language.
+**Runner.** Detect the project's own Playwright first: a `playwright.config.{ts,js,mjs,cjs}` or
+`@playwright/test` in `package.json`.
+- **Present (project-native)** → write `*.spec.ts` tests in the project's runner, in its `testDir`
+  (from the config, else `e2e/`) under `<testDir>/{slug}/`, using its config, fixtures and base URL.
+  Run with `npx playwright test <testDir>/{slug}`. Never add a second Playwright or a new dependency.
+- **Absent** → use `webapp-testing` as the execution engine (Python Playwright +
+  `scripts/with_server.py` for server lifecycle) and write to `specs/{slug}/e2e/`. Do NOT add a Node
+  test toolchain — the Python harness drives a target app in any language.
+
+Below, `<e2e dir>` means `<testDir>/{slug}/` (project-native) or `specs/{slug}/e2e/` (Python harness).
+`test-impact` derives the same directory from the config, so affected-e2e selection finds these tests.
 
 This is a standalone, NON-BLOCKING step. It never gates a feature's `done` status and there is
 no phase artifact validator for e2e. If the app can't boot or the project has no web UI, report
@@ -44,8 +52,9 @@ run), `--report-only` (regenerate the report from the last run without re-runnin
    booting. Only if nothing is running: find the dev-server command + port (npm/pnpm/yarn script, framework
    default port, Procfile, backend run command) and start it via `with_server.py` (`--help` shows
    multi-server usage for an API+frontend split).
-4. **Generate one Playwright script per test case** under `specs/{slug}/e2e/`, named from the ID
-   (`tc_001_<short_scenario>.py`). Map the structured fields:
+4. **Generate one Playwright test per test case** under `<e2e dir>`, named from the ID
+   (`tc_001_<short_scenario>.spec.ts`, or `.py` for the Python harness). Tag it `@feature:{slug}` in the
+   title so a run can be filtered with `--grep`. Map the structured fields:
    - `Pre-condition` (the Given) → `page.goto(...)` + any setup/auth/seed navigation.
    - `Test steps` (the When, numbered) → actions: `get_by_test_id`, `get_by_role`, `get_by_text`,
      `click`, `fill`, `select_option`.
@@ -55,10 +64,10 @@ run), `--report-only` (regenerate the report from the last run without re-runnin
    DOM, and derive real selectors from rendered state — prefer `data-testid`, then `role`, then `text`.
    Never hard-code a guessed CSS path.
 6. **Honest gaps.** If a step or assertion cannot be mapped to a concrete selector/behavior from the
-   spec, emit `pytest.skip("TODO: <what's ambiguous>")` (or an early return + `# TODO:`) rather than a
+   spec, emit `test.skip(true, "TODO: <what's ambiguous>")` (Python harness: `pytest.skip(...)`) rather than a
    brittle guess. A skipped step is recorded as `Status: "Blocked"` — it must never be reported as Pass.
 7. **Run** the suite headless (chromium) via `with_server.py`, capturing a screenshot + console log on
-   failure into `specs/{slug}/e2e/artifacts/`.
+   failure into `<e2e dir>/artifacts/`.
 8. **Write results back** into `specs/{slug}/testcases.json` for each test case:
    - `Status` → `"Pass"` / `"Fail"` / `"Blocked"` (Blocked = skipped/unmappable).
    - `Actual result` → what was observed (or the failure/skip reason).
@@ -66,6 +75,20 @@ run), `--report-only` (regenerate the report from the last run without re-runnin
    Keep the file valid JSON (no trailing commas).
 9. **Emit** `specs/{slug}/e2e-report.json`: counts (pass/fail/blocked), per-case results, artifact paths,
    and the boot command used.
+
+## Affected mode (large projects)
+
+Re-running every feature's e2e after each change does not scale. Once features have an `<e2e dir>`,
+ask the diff which ones a change can break instead of running them all:
+
+```bash
+python3 $SKILL_DIR/../test-impact/scripts/impact.py plan --base origin/main   # lists [e2e] steps per feature
+python3 $SKILL_DIR/../test-impact/scripts/impact.py run  --base origin/main --tier e2e   # BASE_URL must point at the app
+```
+
+A feature is selected when its `tasks.md` names a changed file (backticked path or directory) or the change is
+inside its `e2e/` directory; add `map` rules with `"tier": "e2e"` for screens and services that `tasks.md`
+does not name (the `test-impact` skill). Report the scope as "affected e2e: N of M features", never "e2e passed".
 
 ## Output
 

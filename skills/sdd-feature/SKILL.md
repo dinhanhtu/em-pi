@@ -257,7 +257,7 @@ NFR coverage, and auto-generates an ADR when a significant arch decision is dete
 
 ### Step 3 — TEST CASES
 
-Invoke the `sdd-testcases` skill (fallback: read `skill://sdd-testcases`) to produce:
+Invoke the `sdd-testcases` skill (fallback: read the `sdd-testcases` SKILL.md from the skills directory) to produce:
 - `specs/<slug>/testcases.json` — one test case per acceptance scenario, ITSM-compatible, traceable to US#/FR ids
 - `specs/<slug>/tc-coverage.md` — FR coverage matrix proving every FR is referenced by at least one TC
 

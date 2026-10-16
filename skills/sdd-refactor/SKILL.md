@@ -84,7 +84,7 @@ Alternatively, invoke `/ws-submodule-sync <slug>` to run this step in one comman
 **Run before writing a single line of refactor code.** A refactor must not break existing tests —
 and you cannot detect breakage if you don't know the baseline.
 
-Select the tests for every module in scope with the shared planner (`skill://test-impact`). It follows
+Select the tests for every module in scope with the shared planner (the `test-impact` skill). It follows
 reverse dependents, which a per-crate `cargo test -p <crate>` does not:
 
 ```bash

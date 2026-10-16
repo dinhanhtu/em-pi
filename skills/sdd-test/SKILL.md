@@ -44,14 +44,15 @@ Detect the project language from manifest files:
    ```
    A non-zero exit is a **failed gate**: report every violation line (`guard … missing in …`, `… is disabled`, ledger errors),
    skip the unit tests below, and stop. Fix the guard or record a decision with `em bugs waive <id> --reason … --owner …`.
-2. Plan with the shared selector (`skill://test-impact`). It maps changed files to the owning package,
+2. Plan with the shared selector (the `test-impact` skill). It maps changed files to the owning package,
    its reverse dependents and the tests that reference the changed symbols (cargo, python, jest/vitest):
    ```bash
    TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
    $TI plan                         # uncommitted changes; for given paths: $TI plan --files <paths>
    ```
-3. Run it with `$TI run` (same arguments) via `mcp_run`
-4. If the plan says `FULL SUITE REQUIRED` or lists `unmapped` files, follow `skill://test-impact`
+3. Run it with `$TI run` (same arguments) via `mcp_run`. Schema/migration changes are followed to the code and
+   tests that mention the same tables; heavier tiers: `--tier integration`, `--tier e2e` (needs a running app)
+4. If the plan says `FULL SUITE REQUIRED` or lists `unmapped` files, follow the `test-impact` skill
 5. Languages the selector has no adapter for (Go, Java, ...): find tests by convention and run them with
    the runner from Language Detection above:
    - Go: `*_test.go`
