@@ -1,0 +1,58 @@
+:root { --fg:#1f2933; --muted:#52606d; --line:#d9e2ec; --bg:#fff; --accent:#0b5cad; --side:#f5f7fa; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--fg); background:var(--bg); }
+aside { position:fixed; inset:0 auto 0 0; width:300px; overflow:auto; background:var(--side); border-right:1px solid var(--line); padding:16px 12px; }
+aside h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; border:0; padding:0; }
+aside a { display:block; padding:5px 8px; border-radius:6px; color:var(--fg); text-decoration:none; font-size:13px; }
+aside a.l2 { padding-left:22px; font-size:12.5px; color:var(--muted); }
+aside a:hover { background:#e4ebf2; }
+aside a.on { background:var(--accent); color:#fff; }
+main { margin-left:300px; padding:24px 40px 80px; max-width:1500px; }
+h1 { font-size:26px; margin-top:0; }
+h2 { font-size:21px; margin-top:44px; padding-top:12px; border-top:1px solid var(--line); scroll-margin-top:12px; }
+h3 { font-size:17px; margin-top:28px; }
+table { border-collapse:collapse; margin:12px 0; font-size:13.5px; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--side); }
+caption { caption-side:top; text-align:left; font-size:12px; color:var(--muted); padding:0 0 4px; }
+code { background:#eef2f6; padding:1px 5px; border-radius:4px; font-size:.92em; }
+pre:not(.mermaid) { background:#f3f4f6; padding:10px 12px; border-radius:6px; overflow-x:auto; }
+pre code { background:none; padding:0; }
+hr { border:0; border-top:1px solid var(--line); margin:28px 0; }
+img { max-width:100%; }
+.doc-head { display:flex; gap:20px; align-items:center; padding-bottom:16px; margin-bottom:8px; border-bottom:3px solid var(--accent); }
+.doc-head img { max-height:64px; width:auto; }
+.doc-head h1 { margin:0; font-size:28px; color:var(--accent); }
+.doc-head .sub { margin:2px 0 0; color:var(--muted); font-size:16px; }
+.doc-head .meta { margin:6px 0 0; color:var(--muted); font-size:12.5px; }
+.draft-banner { background:#fff5cc; border:1px solid #e0b84c; color:#7a5b00; padding:8px 12px; border-radius:6px; margin:12px 0; font-size:13px; }
+nav.toc ul { list-style:none; padding-left:0; margin:8px 0; }
+nav.toc li.l2 { margin-left:20px; font-size:.95em; }
+figure.diagram { position:relative; margin:16px 0; padding:12px; border:1px solid var(--line); border-radius:8px; background:#fff; overflow-x:auto; }
+figure.diagram svg { max-width:100%; height:auto; }
+figure.diagram figcaption { font-size:12px; color:var(--muted); text-align:center; padding-top:6px; }
+pre.mermaid { margin:0; text-align:center; visibility:hidden; background:none; }
+pre.mermaid[data-processed] { visibility:visible; }
+.zoom { position:absolute; top:8px; right:8px; z-index:2; font-size:12px; padding:4px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+.zoom:hover { background:var(--side); }
+.mm-error { white-space:pre-wrap; text-align:left; background:#fff1f0; border:1px solid #f5a3a0; padding:10px; border-radius:6px; font:12px/1.4 monospace; }
+.review { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:10px 12px; margin:12px 0; background:#f0f7ff; border:1px solid #c9def5; border-radius:8px; }
+.review strong { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); }
+.review label { display:flex; gap:6px; align-items:flex-start; cursor:pointer; }
+.review input { margin-top:4px; }
+.review input:checked + span { color:var(--muted); text-decoration:line-through; }
+#overlay { position:fixed; inset:0; background:#fff; z-index:50; display:none; flex-direction:column; }
+#overlay.open { display:flex; }
+#overlay .bar { display:flex; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--side); }
+#overlay .bar button { padding:4px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+#overlay .bar .hint { margin-left:auto; font-size:12px; color:var(--muted); }
+#overlay .stage { flex:1; overflow:auto; padding:16px; }
+@media (max-width: 900px) { aside { display:none; } main { margin-left:0; padding:16px; } }
+@media print {
+  aside, .zoom, #overlay { display:none !important; }
+  main { margin:0; padding:0; max-width:none; }
+  h2 { break-before:page; border-top:0; }
+  .pb { break-after:page; }
+  figure.diagram { break-inside:avoid; overflow:visible; }
+  .review { break-inside:avoid; }
+}

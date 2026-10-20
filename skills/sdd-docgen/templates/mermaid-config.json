@@ -1,0 +1,12 @@
+{
+  "theme": "neutral",
+  "securityLevel": "loose",
+  "themeVariables": {
+    "noteBkgColor": "#fff5cc",
+    "noteTextColor": "#1f2933",
+    "noteBorderColor": "#e0b84c"
+  },
+  "flowchart": { "useMaxWidth": false, "wrappingWidth": 320, "nodeSpacing": 40, "rankSpacing": 60 },
+  "sequence": { "useMaxWidth": false, "mirrorActors": false, "actorMargin": 60, "messageMargin": 36, "noteMargin": 12 },
+  "stateDiagram": { "useMaxWidth": false }
+}

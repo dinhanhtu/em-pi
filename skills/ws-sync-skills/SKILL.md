@@ -52,13 +52,16 @@ embed the latest skills on the next build. **No manual template editing needed.*
 (installed at `~/.omp/plugins/node_modules/@em-ai/pi-skills/`). It uses the same format as
 `.gemini/skills/` — `name:` + `tags:` in frontmatter, no `required_tools:`.
 
-Copy all skills from the already-formatted `.gemini/skills/` into em-pi:
+Copy every skill folder from the already-formatted `.gemini/skills/` into em-pi. Copy the whole folder, not
+just `SKILL.md`: projects run scripts from this copy (for example a husky hook calling
+`em-pi/skills/test-impact/scripts/impact.py`), and a stale `scripts/` fails there with errors like
+`unrecognized arguments`.
 
 ```bash
 for skill_dir in .gemini/skills/*/; do
   name=$(basename "$skill_dir")
   mkdir -p /home/travis/Develop/em-pi/skills/$name
-  cp "$skill_dir/SKILL.md" /home/travis/Develop/em-pi/skills/$name/SKILL.md
+  rsync -a --exclude __pycache__ "$skill_dir" /home/travis/Develop/em-pi/skills/$name/
 done
 ```
 

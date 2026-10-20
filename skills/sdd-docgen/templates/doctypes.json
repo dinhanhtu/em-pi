@@ -1,0 +1,53 @@
+{
+  "sad": {
+    "label": "Software Architecture Document",
+    "template": "sad.md",
+    "outputs": ["docx", "html"],
+    "cover": true,
+    "toc_depth": 2,
+    "indexes": ["figures", "tables"],
+    "h1_page_break": true,
+    "nav_depth": 2,
+    "review": false,
+    "header": "{title}",
+    "footer": "{title} - {subtitle} v{version} - {company}  |  Page {page}"
+  },
+  "techstack": {
+    "label": "Technology Stack",
+    "template": "techstack.md",
+    "outputs": ["docx"],
+    "cover": true,
+    "toc_depth": 2,
+    "indexes": [],
+    "h1_page_break": false,
+    "nav_depth": 1,
+    "review": false,
+    "table_captions": false,
+    "header": "{title}",
+    "footer": "{title} - {subtitle} v{version} - {company}  |  Page {page}"
+  },
+  "flow": {
+    "label": "Flow Sequence Diagrams for Confirmation",
+    "template": "flow-sequence.md",
+    "outputs": ["html"],
+    "cover": false,
+    "toc_depth": 2,
+    "indexes": [],
+    "h1_page_break": false,
+    "nav_depth": 2,
+    "review": true,
+    "draft": false
+  },
+  "flow-draft": {
+    "label": "Draft Sequence Diagram",
+    "template": "flow-draft.md",
+    "outputs": ["html"],
+    "cover": false,
+    "toc_depth": 2,
+    "indexes": [],
+    "h1_page_break": false,
+    "nav_depth": 2,
+    "review": false,
+    "draft": true
+  }
+}
