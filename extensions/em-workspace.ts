@@ -25,6 +25,7 @@ const OPTIONAL_DEPS = [
   "npm:@danypops/pi-web-spider",
   "npm:pi-behavior-control",
   "npm:agent-comms",
+  "npm:@runkids/figlens",
 ];
 
 function readSettings(): Record<string, unknown> {
@@ -202,8 +203,7 @@ export default function (pi: ExtensionAPI) {
     ctx.ui.setStatus("em", "⏳ em starting…");
     void pollEmDashboard(cwd, ctx.ui);
 
-    // Notify user that em workspace was detected
-    ctx.ui.notify("em workspace detected — SDD skills loaded", "info");
+    ctx.ui.notify("em project detected — SDD skills loaded", "info");
 
     // Warn if .mcp.json exists but Pi wasn't started with --mcp-config.
     // Pi has no auto-discovery for .mcp.json, so MCP tools (project-hub, ai-hub, etc.)
@@ -231,7 +231,11 @@ export default function (pi: ExtensionAPI) {
       const branch = ctx.sessionManager.getBranch();
       for (let i = branch.length - 1; i >= 0; i--) {
         const entry = branch[i];
-        if (!entry || entry.type !== "custom_message" || entry.customType !== "em_workspace_context") {
+        if (
+          !entry ||
+          entry.type !== "custom_message" ||
+          (entry.customType !== "em_context" && entry.customType !== "em_workspace_context")
+        ) {
           continue;
         }
         const age = Date.now() - new Date(entry.timestamp).getTime();
@@ -273,8 +277,8 @@ export default function (pi: ExtensionAPI) {
     if (context.length > 0) {
       pi.sendMessage(
         {
-          customType: "em_workspace_context",
-          content: `[em workspace context loaded]\n\n${context.join("\n\n")}`,
+          customType: "em_context",
+          content: `[em context loaded]\n\n${context.join("\n\n")}`,
           display: true,
         },
         { triggerTurn: false }
@@ -289,9 +293,8 @@ export default function (pi: ExtensionAPI) {
     emStatusUi = undefined;
   });
 
-  // Register /em command for quick workspace status
   pi.registerCommand("em", {
-    description: "Show em workspace status and available SDD skills",
+    description: "Show em tools status and available SDD skills",
     handler: async (_args, ctx) => {
       const cwd = process.cwd();
 
@@ -300,11 +303,11 @@ export default function (pi: ExtensionAPI) {
         !existsSync(join(cwd, "specs", "constitution.md")) &&
         !existsSync(join(cwd, ".em-sdd"))
       ) {
-        ctx.ui.notify("No em workspace found in current directory", "warning");
+        ctx.ui.notify("No em project found in current directory", "warning");
         return;
       }
 
-      const lines: string[] = ["## em Workspace Status\n"];
+      const lines: string[] = ["## em Tools Status\n"];
 
       // Check for specs
       try {
@@ -349,6 +352,16 @@ export default function (pi: ExtensionAPI) {
           ? "  ✓ mnemopi            — persistent project memory active (/memory)"
           : "  ✗ mnemopi            — not installed (pi install npm:@oh-my-pi/pi-mnemopi -g)"
       );
+      lines.push(
+        (await isInstalled("omp-designer"))
+          ? "  ✓ omp-designer       — UI/UX anti-slop workflow + layout QA (/designer, /designer-doctor)"
+          : "  ✗ omp-designer       — not installed (bun install in em-pi or omp install github:LePro10/omp-designer)"
+      );
+      lines.push(
+        (await isInstalled("@runkids/figlens"))
+          ? "  ✓ figlens            — offline Figma .fig reader + MCP + viewer (/figlens)"
+          : "  ✗ figlens            — not installed (omp plugin install @runkids/figlens)"
+      );
       const hasBehaviors = existsSync(join(cwd, ".omp", "RULES.md"));
       lines.push(
         hasBehaviors
@@ -380,7 +393,7 @@ export default function (pi: ExtensionAPI) {
 
       pi.sendMessage(
         {
-          customType: "em_workspace_status",
+          customType: "em_tools_status",
           content: lines.join("\n"),
           display: true,
         },

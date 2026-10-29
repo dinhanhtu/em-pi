@@ -36,11 +36,12 @@ Brings the full **Spec-Driven Development (SDD)** pipeline from [AI Workspace](h
 
 ### Extensions
 
-Four extensions ship with the package:
+Extensions shipping with the package:
 
 | Extension | What it does |
 |---|---|
-| `em-workspace` | Detects `.ai-workspace/`, injects constitution + code-quality rules, `/em` status command |
+| `em-workspace` | Detects `.em-sdd/` (or legacy `.ai-workspace/`), injects constitution + code-quality rules, `/em` tools status command |
+| `em-designer` | UI/UX workflow via `omp-designer` v5 — anti-slop direction, conditional design skills, layout & screenshot QA (`/designer`) |
 | `em-snapcompact` | Replaces LLM summarisation with local bitmap-frame context compression (zero API cost) |
 | `em-mnemopi` | Persistent SQLite project memory — recall prior decisions across sessions (`/memory`) |
 | `em-ttsr` | Generates Pi TTSR stream rules from `behaviors.json` at implement-session start (`/ttsr-status`) |
@@ -95,6 +96,25 @@ EM_TTSR=0 pi ...
 EM_SLUG=045-my-feature pi ...
 ```
 
+#### em-designer
+
+Bridges [`omp-designer`](https://github.com/LePro10/omp-designer) v5 into `em-pi` for focused UI/UX engineering: anti-slop art direction, 5 conditional skills (`designer-master`, `design-md`, `expression`, `animate`, `review-skill`), plan-only approval gating, and post-turn layout / contrast / blank-band screenshot validation.
+
+```bash
+# Toggle designer mode for the current project
+/designer
+
+# Set persistent project aesthetic preferences
+/designer-vibe editorial, warm paper palette, no dark theme
+
+# Check loaded skills, validators, and MCP status
+/designer-doctor
+
+# Force per-session or disable loading
+OMP_DESIGNER_MODE=1 omp ...
+EM_DESIGNER=0 omp ...
+```
+
 ### Edit safety & tooling (optional packages)
 
 #### pi-hashline-edit-pro
@@ -136,6 +156,18 @@ Runs a verifier model after every assistant response, scanning for unverified cl
 pi install npm:pi-behavior-control -g
 
 # Requires response-rules-reminder.md at project or home dir — see package docs
+```
+
+#### figlens
+
+Offline Figma `.fig` design-to-code reader (`@runkids/figlens`). Extracts frame layout, text, variables, SVG/PNG assets, reference renders, an interactive loopback viewer, and human-reviewed `.figlens/component-mappings.md` bindings — no Figma app, login, or API quota required. Pairs cleanly with `em-designer` (`figlens` supplies ground-truth `.fig` inputs; `em-designer` validates UI output).
+
+```bash
+# OMP (installs extension, skill, and packaged MCP server globally)
+omp plugin install @runkids/figlens
+
+# Upstream Pi
+pi install npm:@runkids/figlens -g
 ```
 
 ## Installation
@@ -346,6 +378,9 @@ pi install npm:@danypops/pi-web-spider -g
 
 # Verifier model watching every turn — flags speculation, injects rules
 pi install npm:pi-behavior-control -g
+
+# Offline Figma .fig design-to-code reader + viewer + MCP
+omp plugin install @runkids/figlens
 ```
 
 ### Parallel auto-pilot
@@ -450,11 +485,13 @@ See `pipeline.json` for the full stage graph and `AGENTS.md` for role constraint
   - `em-mnemopi` — persistent SQLite project memory across sessions ✅
   - `em-ttsr` — TTSR stream rules generated from `behaviors.json` at implement time ✅
   - `sdd-implement` retains per-task decisions in mnemopi memory ✅
+  - `em-designer` — `omp-designer` v5 UI/UX anti-slop workflow, layout & screenshot QA ✅
 - **edit safety & tooling** ✅
   - `pi-hashline-edit-pro` — hash-anchored edits, stale context = loud error ✅
   - `@narumitw/pi-lsp` — language-agnostic LSP diagnostics + source fixes ✅
   - `@danypops/pi-web-spider` — web search, llms.txt fetch, site crawling ✅
   - `pi-behavior-control` — verifier model watching every turn, speculation guard ✅
+  - `@runkids/figlens` — offline Figma `.fig` extraction, viewer, component mappings ✅
 
 - **Mobile dashboard** ✅
   - `mobile/server.ts` — tmux inventory + one-tap `/collab` launcher, Bun server ✅

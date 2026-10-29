@@ -23,7 +23,8 @@
     "typescript": "^5.9"
   },
   "optionalDependencies": {
-    "agent-comms": "*"
+    "agent-comms": "*",
+    "omp-designer": "github:LePro10/omp-designer#d8976ef0594e3ad4bf12d191cc4fb4e90c02b506"
   },
   "repository": {
     "type": "git",
@@ -71,7 +72,13 @@
     },
     "agent-comms": {
       "optional": true
+    },
+    "omp-designer": {
+      "optional": true
+    },
+    "@runkids/figlens": {
+      "optional": true
     }
   },
-  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g && pi install npm:agent-comms -g"
+  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g && pi install npm:agent-comms -g && omp plugin install @runkids/figlens && omp install github:LePro10/omp-designer"
 }
