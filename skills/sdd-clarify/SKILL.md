@@ -42,14 +42,15 @@ find docs/input -type f \( -name "*.md" -o -name "*.txt" \) | sort
 find specs/{slug} -name "spec.md" -o -name "*.md" 2>/dev/null
 
 # Visual / prototype inputs
-find docs/input -type f \( -name "*.png" -o -name "*.jpg" -o -name "*.html" -o -name "*.figma" \) | sort
+find docs/input -type f \( -name "*.png" -o -name "*.jpg" -o -name "*.html" -o -name "*.figma" -o -name "*.fig" \) | sort
 find specs/{slug} -type f \( -name "*.png" -o -name "*.html" \) 2>/dev/null
 ```
 
 For each file:
 - **Markdown / TXT / SRS** → read directly
 - **HTML mockup / prototype** → read as text, then render-read for visual structure
-- **PNG / JPG / Figma** → read multimodally to extract visible UI states, labels, flows
+- **PNG / JPG** → read multimodally to extract visible UI states, labels, flows
+- **`.fig` (Figma "Save local copy")** → never decode or preview the whole file (one `figlens` call can hold 2-6 GB). Reuse a committed screen map (e.g. `docs/input/design/FIGMA_SCREENS.md`) for node ids, else `figlens tree`/`find` (figlens MCP tools or `npx @runkids/figlens`) to list the `UFxx-xx` frames. Export only the frames this feature touches to `.figlens/exports/` and read those PNGs. The `.fig` is a snapshot: a stale copy gives stale requirements, so confirm its date with the user.
 
 ### Reading large input documents
 
