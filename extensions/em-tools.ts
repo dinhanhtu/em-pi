@@ -9,6 +9,7 @@ import { registerGraphifyTools } from "./tools/graphify.ts";
 import { registerGitnexusTools } from "./tools/gitnexus.ts";
 import { registerCodegraphTools } from "./tools/codegraph.ts";
 import { registerGitTools } from "./tools/git.ts";
+import { registerMessagingTools } from "./tools/messaging.ts";
 
 export default function (pi: ExtensionAPI) {
   registerSearchTools(pi);
@@ -21,4 +22,5 @@ export default function (pi: ExtensionAPI) {
   registerGitnexusTools(pi);
   registerCodegraphTools(pi);
   registerGitTools(pi);
+  registerMessagingTools(pi);
 }
