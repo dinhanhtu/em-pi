@@ -355,7 +355,7 @@ export default function (pi: ExtensionAPI) {
       lines.push(
         (await isInstalled("omp-designer"))
           ? "  ✓ omp-designer       — UI/UX anti-slop workflow + layout QA (/designer, /designer-doctor)"
-          : "  ✗ omp-designer       — not installed (bun install in em-pi or omp install github:LePro10/omp-designer)"
+          : "  ✗ omp-designer       — not installed (bun install in em-pi or omp install github:travisdinh/omp-designer)"
       );
       lines.push(
         (await isInstalled("@runkids/figlens"))

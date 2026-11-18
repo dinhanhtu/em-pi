@@ -98,7 +98,7 @@ EM_SLUG=045-my-feature pi ...
 
 #### em-designer
 
-Bridges [`omp-designer`](https://github.com/LePro10/omp-designer) v5 into `em-pi` for focused UI/UX engineering: anti-slop art direction, 5 conditional skills (`designer-master`, `design-md`, `expression`, `animate`, `review-skill`), plan-only approval gating, and post-turn layout / contrast / blank-band screenshot validation.
+Bridges [`omp-designer`](https://github.com/travisdinh/omp-designer) v5 (fork of [LePro10/omp-designer](https://github.com/LePro10/omp-designer)) into `em-pi` for focused UI/UX engineering: anti-slop art direction, 5 conditional skills (`designer-master`, `design-md`, `expression`, `animate`, `review-skill`), plan-only approval gating, and post-turn layout / contrast / blank-band screenshot validation.
 
 ```bash
 # Toggle designer mode for the current project
@@ -113,6 +113,10 @@ Bridges [`omp-designer`](https://github.com/LePro10/omp-designer) v5 into `em-pi
 # Force per-session or disable loading
 OMP_DESIGNER_MODE=1 omp ...
 EM_DESIGNER=0 omp ...
+
+# Delivery build check: runs `designer:build` if defined, skips builds that
+# deploy/publish/migrate/push, or turn builds off entirely
+OMP_DESIGNER_BUILD=0 omp ...
 ```
 
 ### Edit safety & tooling (optional packages)

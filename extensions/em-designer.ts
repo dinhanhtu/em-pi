@@ -1,7 +1,7 @@
 /**
  * em-designer extension
  *
- * Bridges LePro10/omp-designer v5 into em-pi so UI/UX anti-slop guidance,
+ * Bridges omp-designer v5 (travisdinh fork of LePro10/omp-designer) into em-pi so UI/UX anti-slop guidance,
  * conditional design skills, plan-only approval checks, and post-turn layout /
  * screenshot validation ship directly with @em-ai/pi-skills.
  *
@@ -150,7 +150,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
       description: "Toggle omp-designer UI/UX workflow (not installed)",
       handler: async (_args, ctx) => {
         ctx.ui.notify(
-          "omp-designer not installed. Run `bun install` in em-pi or `omp install github:LePro10/omp-designer`",
+          "omp-designer not installed. Run `bun install` in em-pi or `omp install github:travisdinh/omp-designer`",
           "warning",
         );
       },
