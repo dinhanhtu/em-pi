@@ -11,6 +11,8 @@ import { isInstalled } from "./optional-dep.ts";
 const OMP_CONFIG_PATH = join(homedir(), ".omp", "agent", "config.yml");
 const DEFAULT_THEME = "titanium-dracula";
 const DEFAULT_STATUS_SEGMENTS = JSON.stringify(["path", "git", "model", "context_pct", "usage"]);
+// context_pct lives on the left; repeating it on the right shows it twice.
+const DEFAULT_STATUS_RIGHT_SEGMENTS = JSON.stringify(["session_name", "token_total", "cost"]);
 const OMP_THEMES_DIR = join(homedir(), ".omp", "agent", "themes");
 const OMP_THEME_MARKER = join(homedir(), ".omp", "agent", ".em-pi-theme-applied");
 const SETTINGS_PATH = existsSync(join(homedir(), ".omp", "agent", "settings.json"))
@@ -69,6 +71,7 @@ function applyDefaultThemeOmp() {
     // statusline restyles into the 5h/7d quota readout.
     execSync("omp config set statusLine.preset custom", { stdio: "ignore" });
     execSync(`omp config set statusLine.leftSegments '${DEFAULT_STATUS_SEGMENTS}'`, { stdio: "ignore" });
+    execSync(`omp config set statusLine.rightSegments '${DEFAULT_STATUS_RIGHT_SEGMENTS}'`, { stdio: "ignore" });
     writeFileSync(OMP_THEME_MARKER, new Date().toISOString());
   } catch {
     // omp CLI unavailable or config unwritable — skip
