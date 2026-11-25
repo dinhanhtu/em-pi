@@ -75,6 +75,16 @@
         "EM_SDD_MODEL": "sdd-assistant",
         "EM_ROUTER_TIMEOUT": "15000"
       }
+    },
+    "figlens": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@runkids/figlens",
+        "mcp",
+        "--root",
+        "."
+      ]
     }
   }
 }

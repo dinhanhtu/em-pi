@@ -1,0 +1,3 @@
+[submodule "extensions/omp-statusline-titanium"]
+	path = extensions/omp-statusline-titanium
+	url = https://github.com/everton-dgn/omp-statusline-titanium.git

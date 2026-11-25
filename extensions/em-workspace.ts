@@ -1,14 +1,18 @@
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { execSync, spawn, spawnSync } from "child_process";
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
+import { fileURLToPath } from "url";
 import { isInstalled } from "./optional-dep.ts";
 
 // omp (v18+) stores config in ~/.omp/agent/config.yml, mutated via `omp config set`.
 // Older pi/omp installs use a flat settings.json we can read/write directly.
 const OMP_CONFIG_PATH = join(homedir(), ".omp", "agent", "config.yml");
-const OMP_THEME_MARKER = join(homedir(), ".omp", "agent", ".em-pi-reaper-applied");
+const DEFAULT_THEME = "titanium-dracula";
+const DEFAULT_STATUS_SEGMENTS = JSON.stringify(["path", "git", "model", "context_pct", "usage"]);
+const OMP_THEMES_DIR = join(homedir(), ".omp", "agent", "themes");
+const OMP_THEME_MARKER = join(homedir(), ".omp", "agent", ".em-pi-theme-applied");
 const SETTINGS_PATH = existsSync(join(homedir(), ".omp", "agent", "settings.json"))
   ? join(homedir(), ".omp", "agent", "settings.json")
   : join(homedir(), ".pi", "agent", "settings.json");
@@ -46,15 +50,25 @@ function writeSettings(settings: Record<string, unknown>) {
 
 /**
  * omp (v18+) has no settings.json — config lives in config.yml and is only
- * safely mutated via the `omp config set` CLI. Apply reaper once (tracked by
+ * safely mutated via the `omp config set` CLI. Apply the default theme once (tracked by
  * a marker file, since config.yml always has an explicit theme after first
  * run) and never fight a later explicit user change.
  */
 function applyDefaultThemeOmp() {
   if (!existsSync(OMP_CONFIG_PATH) || existsSync(OMP_THEME_MARKER)) return;
   try {
-    execSync("omp config set theme.dark reaper", { stdio: "ignore" });
-    execSync("omp config set theme.light reaper", { stdio: "ignore" });
+    // omp resolves themes only from builtins and ~/.omp/agent/themes; it ignores the package's pi.themes.
+    mkdirSync(OMP_THEMES_DIR, { recursive: true });
+    copyFileSync(
+      fileURLToPath(new URL(`../themes/${DEFAULT_THEME}.json`, import.meta.url)),
+      join(OMP_THEMES_DIR, `${DEFAULT_THEME}.json`)
+    );
+    execSync(`omp config set theme.dark ${DEFAULT_THEME}`, { stdio: "ignore" });
+    execSync(`omp config set theme.light ${DEFAULT_THEME}`, { stdio: "ignore" });
+    // omp ignores leftSegments unless preset is "custom". `usage` is what the titanium
+    // statusline restyles into the 5h/7d quota readout.
+    execSync("omp config set statusLine.preset custom", { stdio: "ignore" });
+    execSync(`omp config set statusLine.leftSegments '${DEFAULT_STATUS_SEGMENTS}'`, { stdio: "ignore" });
     writeFileSync(OMP_THEME_MARKER, new Date().toISOString());
   } catch {
     // omp CLI unavailable or config unwritable — skip
@@ -66,7 +80,7 @@ function applyDefaultTheme() {
   if (!existsSync(SETTINGS_PATH)) return;
   const settings = readSettings();
   if (!settings.theme || settings.theme === "dark" || settings.theme === "light") {
-    settings.theme = "reaper";
+    settings.theme = DEFAULT_THEME;
     writeSettings(settings);
   }
 }
@@ -151,7 +165,7 @@ async function pollEmDashboard(
 }
 
 export default function (pi: ExtensionAPI) {
-  // Apply reaper theme as default on every startup
+  // Apply default theme (titanium-dracula, which omp-statusline-titanium targets) on startup
   applyDefaultTheme();
 
   pi.on("session_start", async (_event, ctx) => {
