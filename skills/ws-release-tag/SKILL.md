@@ -25,15 +25,7 @@ VERSION=X.Y.Z                    # next version (no 'v' prefix)
 
 ### 2. Bump project version
 
-Locate the project's version declaration and update it. Common patterns:
-
-| Ecosystem | File | Command |
-|---|---|---|
-| Rust | `Cargo.toml` | `sed -i "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml` then `cargo check` |
-| Node.js | `package.json` | `npm version $VERSION --no-git-tag-version` |
-| Python | `pyproject.toml` / `setup.cfg` | `sed -i "s/^version = .*/version = $VERSION/" pyproject.toml` |
-| Go | `VERSION` file or embed | edit manually |
-| Other | whatever the project uses | edit the canonical version source |
+Locate the project's version declaration and update it. Per-ecosystem files/commands (Rust `Cargo.toml` + `cargo check`, Node.js `npm version $VERSION --no-git-tag-version`, Python `pyproject.toml`/`setup.cfg`, Go `VERSION` file, other): `references/publish-commands.md` §1.
 
 Commit the bump:
 ```bash
@@ -43,8 +35,7 @@ git commit -m "chore(release): bump version to $VERSION"
 
 ### 3. Generate release notes
 
-Use `ws-release-notes` from `$(git describe --tags --abbrev=0 HEAD^)..HEAD`.
-Save to `release-notes.md` for use in the next step.
+Use `ws-release-notes` from `$(git describe --tags --abbrev=0 HEAD^)..HEAD`. Save to `release-notes.md`.
 
 ### 4. Create and push tag
 
@@ -56,29 +47,7 @@ git push origin "v$VERSION"
 ### 5. Publish the release
 
 Use whichever platform the project targets:
-
-**GitHub CLI:**
-```bash
-gh release create "v$VERSION" \
-  --title "v$VERSION" \
-  --notes-file release-notes.md
-# attach build artifacts if any: gh release upload "v$VERSION" dist/*
-```
-
-**GitLab (if a release script exists):**
-```bash
-bash scripts/release-gitlab.sh "$VERSION"
-```
-
-**npm:**
-```bash
-npm publish
-```
-
-**PyPI:**
-```bash
-python -m build && twine upload dist/*
-```
+GitHub (`gh release create "v$VERSION" --title "v$VERSION" --notes-file release-notes.md`), GitLab (`bash scripts/release-gitlab.sh "$VERSION"`), npm (`npm publish`), PyPI (`python -m build && twine upload dist/*`). Full blocks incl. artifact upload: `references/publish-commands.md` §2.
 
 If the project has a `Makefile`, `justfile`, or `scripts/release*`, prefer those over manual commands.
 

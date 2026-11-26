@@ -34,72 +34,27 @@ Branch from the **tag**, not from main.
 
 Keep the change minimal and focused — one logical fix only.
 
-Commit using `ws-commit` with type `fix`:
-```bash
-git commit -m "$(cat <<'EOF'
-fix(scope): concise description of the fix
-
-Root cause: what was wrong.
-Impact: who/what was affected.
-
-Closes #N
-EOF
-)"
-```
+Commit using `ws-commit` with type `fix`. (Read `references/hotfix-commands.md` §1 for the commit-message template with Root cause / Impact / Closes #N.)
 
 ### 4. Bump patch version
 
-Update the project's version declaration to `$NEXT_PATCH`. Common patterns:
+Update the project's version declaration to `$NEXT_PATCH`.
 
-| Ecosystem | Command |
-|---|---|
-| Rust | `sed -i "s/^version = \".*\"/version = \"$NEXT_PATCH\"/" Cargo.toml && cargo check` |
-| Node.js | `npm version $NEXT_PATCH --no-git-tag-version` |
-| Python | `sed -i "s/^version = .*/version = $NEXT_PATCH/" pyproject.toml` |
-| Other | edit the canonical version file manually |
-
-Commit the bump:
-```bash
-git add <version file(s)>
-git commit -m "chore(release): bump version to $NEXT_PATCH"
-```
+Read `references/hotfix-commands.md` §2 for the per-ecosystem bump commands (Rust, Node.js, Python, other) and the `chore(release): bump version to $NEXT_PATCH` commit.
 
 ### 5. Generate release notes
 
-Use `ws-release-notes` with `FROM=$BASE_TAG TO=HEAD`. Prepend a hotfix callout:
-
-```markdown
-## [vX.Y.Z+1] — YYYY-MM-DD  ⚠️ Hotfix
-
-### Bug Fixes
-- <fix description>
-
-> Patch release — targeted bug fix only.
-> Upgrade recommended for all users on vX.Y.Z.
-```
+Use `ws-release-notes` with `FROM=$BASE_TAG TO=HEAD`. Prepend a hotfix callout — template in `references/hotfix-commands.md` §3.
 
 ### 6. Tag and publish
 
-```bash
-git tag -a "v$NEXT_PATCH" -m "Hotfix v$NEXT_PATCH"
-git push origin "v$NEXT_PATCH"
-```
-
 Then publish using `ws-release-tag` step 5 (GitHub CLI / GitLab script / npm / PyPI — whichever the project uses).
+
+Read `references/hotfix-commands.md` §4 for `git tag -a` + push.
 
 ### 7. Merge back to main
 
-```bash
-git checkout main
-git merge --no-ff "hotfix/v$NEXT_PATCH" -m "chore: merge hotfix/v$NEXT_PATCH back to main"
-git push origin main
-```
-
-Delete the hotfix branch:
-```bash
-git branch -d "hotfix/v$NEXT_PATCH"
-git push origin --delete "hotfix/v$NEXT_PATCH"
-```
+Read `references/hotfix-commands.md` §4 for `git merge --no-ff` back to main and hotfix-branch deletion (local + remote).
 
 ## Checklist
 

@@ -59,53 +59,14 @@ Read `specs/features.json` (or `list_tasks` MCP) to find all features with
 
 Print a sorted action table:
 
-```
-🔧 HARNESS SCAN  2026-08-14
-════════════════════════════════════════════════════════════════
-SKILL HEALTH
-  Lint:     0 errors (64 skills, 218 phrases, 3 exemptions)  ✅
-  Routing:  run em sim skills route to measure accuracy
-
-CASSETTE COVERAGE
-  Feature                           Cassettes  Tasks  Last recorded
-  ─────────────────────────────────────────────────────────────────
-  068-harness-simulator             ✅ 12       10    2026-08-14
-  067-refactor-ai-w-to-em           ❌ none     —     never
-  038-figma-design-to-code          ❌ none     —     never
-  [... all done features ...]
-
-PRIORITISED ACTIONS
-  🔴 Skill lint errors: N  → run /ws-skill-calibrate
-  🟡 Done features without cassettes: N
-       → run: em sim record <slug>  for each (re-runs implement, costs tokens)
-       → highest value first: features with the most deferred tasks
-  🟢 Features with stale cassettes (>30 days): N
-       → run: em sim replay <slug> to check for drift
-  ✅ Features with fresh cassettes: N  → no action needed
-
-▶ To capture a missing baseline: em sim record <slug>
-▶ To detect harness drift:        em sim replay <slug>  (0 tokens)
-▶ To fix skill routing:           /ws-skill-calibrate
-▶ To improve the harness:         /ws-harness-tune --corpus <slug>
-```
+Read `references/scan-formats.md` §1 for the exact layout: SKILL HEALTH (lint, routing), CASSETTE COVERAGE table (feature / cassettes / tasks / last recorded), PRIORITISED ACTIONS (🔴 lint errors → /ws-skill-calibrate; 🟡 done features without cassettes → `em sim record <slug>`; 🟢 stale >30 days → `em sim replay <slug>`; ✅ fresh), and the four ▶ hint lines.
 
 ### Step 5 — Staleness check (optional)
 
 For features that DO have cassettes, check whether `harness_commit` in
 `baseline.json` matches `git rev-parse HEAD`:
 
-```bash
-python3 -c "
-import json, subprocess, os
-for slug in os.listdir('tests/sim/cassettes'):
-    b = f'tests/sim/cassettes/{slug}/baseline.json'
-    if not os.path.exists(b): continue
-    recorded = json.load(open(b)).get('harness_commit','?')
-    head = subprocess.check_output(['git','rev-parse','--short','HEAD']).decode().strip()
-    match = '✅' if recorded == head else '⚠️ stale'
-    print(f'  {slug}: {match} (recorded at {recorded}, HEAD is {head})')
-"
-```
+Script: `references/scan-formats.md` §2 (prints ✅ or ⚠️ stale per slug).
 
 Stale cassettes are not errors — they just mean `em sim replay` will show divergences
 if the harness changed. Run replay to see if those divergences matter.

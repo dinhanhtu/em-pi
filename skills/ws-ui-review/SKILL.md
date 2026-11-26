@@ -69,25 +69,7 @@ Review the screenshot for:
 ### 4. Return Structured Feedback
 Format findings as:
 
-```markdown
-# UI/UX Review: [URL]
-**Viewport:** [desktop/tablet/mobile] | **Date:** [timestamp]
-
-## Critical Issues
-- [ ] **[Component]**: [Description] — [Impact]
-
-## Medium Priority
-- [ ] **[Component]**: [Description] — [Recommendation]
-
-## Minor Improvements
-- [ ] **[Component]**: [Description] — [Suggestion]
-
-## Strengths
-- ✅ [What works well]
-
-## Summary
-[2-3 sentence overall assessment with actionable next step]
-```
+Read `references/review-format.md` §1 for the exact template: header (URL, viewport, date), Critical Issues / Medium Priority / Minor Improvements as `- [ ] **[Component]**: [Description] — [Impact|Recommendation|Suggestion]`, Strengths (✅), 2–3 sentence Summary with an actionable next step.
 
 ### 5. Error Handling
 - If all browsers fail: report "No browser MCP available. Install with: `npx @modelcontextprotocol/create-server browser`"
@@ -96,28 +78,4 @@ Format findings as:
 
 ## Example
 
-**Input:** `/ui-review http://localhost:3300/taskboard --viewport desktop`
-
-**Output:**
-```markdown
-# UI/UX Review: Task Board
-**Viewport:** desktop (1920x1080) | **Date:** 2026-05-29
-
-## Critical Issues
-- [ ] **Table overflow**: Task descriptions truncate without visible tooltip indicator — Users can't read full task names
-
-## Medium Priority
-- [ ] **Action buttons**: RUN button appears only on hover — Not discoverable on touch devices
-- [ ] **Color contrast**: Phase text (#687066 on #f8f9fa) is 3.2:1, needs 4.5:1 for WCAG AA
-
-## Minor Improvements
-- [ ] **Spacing**: Notes collapse/expand icon too small (8px) — Increase to 12px for better tap target
-
-## Strengths
-- ✅ Consistent Radix color tokens throughout
-- ✅ Clear status badges with good contrast
-- ✅ Logical information hierarchy
-
-## Summary
-Layout is functional but has accessibility gaps. Prioritize fixing color contrast and adding truncation indicators. Consider making action buttons always visible on mobile viewports.
-```
+`/ui-review http://localhost:3300/taskboard --viewport desktop` — see `references/review-format.md` §2 for the full sample output.

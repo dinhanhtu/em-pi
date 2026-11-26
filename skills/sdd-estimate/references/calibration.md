@@ -82,3 +82,29 @@ git log --format='%ct' --grep="(<NNN-" | sed -n '1p;$p'   # newest and oldest co
 In repos where FE/BE are submodules the parent holds only spec churn: observed spans were 0–1 days
 for most features against real multi-day delivery. Never use parent-repo commit or insertion counts
 as a size proxy.
+
+## Mode gate
+
+Read the `Mode:` line before any figure. Never quote a calibration from zero rows.
+
+| N | Mode | What to calibrate from |
+|---|---|---|
+| **0** | **A — no history** | A comparable delivered project (`em metrics -r <ref>`), else the 0c baseline |
+| 1–29 | B — thin | 0c baseline as the figure; ledger as sanity check only. State `n=<N>` in the Assessment |
+| ≥30 | C — usable | The project's own ledger, provided integrity is clean |
+
+## 0c baseline
+
+Tokens/task ~18.3k (10,812,100 real / 118 sessions ÷ 591 tasks) · tasks/feature median 19 (p25 10, p75 42, range 3–94, 22 features) · BE d/task ~0.11 (median 45 min, n=341) · tasks/session ~2.5 (188 / 479) · agent min/task ~4.4 (deduped, do not plan on it). Cross-check: 0.11 × 19 ≈ 2.1 BE d/feature. 18.3k/task is a floor; complex projects land 30–50× higher — ⚠ per-category tokens-per-AI-dev-day model is unresolved (see `references/calibration.md` 0c). Full table: `references/calibration.md` 0c.
+
+## 0b — session-token bash block
+
+Measure tokens from session JSONL:
+
+```bash
+em session-tokens ~/.claude/projects/-<project-abs-path-with-slashes-as-hyphens>/ --json \
+  | jq '{sessions: length, total: ([.[].total_tokens]|add),
+         first: ([.[].start_date]|min), last: ([.[].start_date]|max)}'
+```
+
+Use `total_tokens` only (30–458× split ratio); blended rate; sum all submodule session dirs. See `references/calibration.md` 0b.

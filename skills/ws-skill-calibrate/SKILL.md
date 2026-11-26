@@ -51,32 +51,7 @@ COLLISION: '<phrase>'
     Source: <file>:<line>
 ```
 
-Then offer three resolution options:
-
-**Option 1 — Reassign to one owner** (most common)
-Rewrite the description of the *weaker* owner so it no longer derives the
-colliding phrase. The phrase stays with the skill whose description is more
-naturally associated with it.
-
-**Option 2 — Move the phrase to the instruction table only**
-Remove it from both descriptions, add an explicit `| "phrase" | /skill-name |`
-row to `.claude/rules/skill-triggers.md` for the correct owner, and rewrite the
-other skill's description so it doesn't overlap.
-
-**Option 3 — Add a reviewed exemption**
-Use when two skills legitimately share a phrase by design (rare).
-Write to `.claude/skills/trigger-exemptions.json`:
-```json
-{
-  "phrase": "<normalised-phrase>",
-  "owners": ["<skill-a>", "<skill-b>"],
-  "reason": "<why sharing is intentional>",
-  "reviewed_by": "<name>",
-  "reviewed_at": "YYYY-MM-DD"
-}
-```
-Warn: exemptions require maintenance — a third skill claiming the phrase
-breaks the gate again and names the stale exemption.
+Read `references/collision-resolution.md` for the three resolution options: §1 reassign weaker owner's description, §2 move phrase to instruction table only, §3 add reviewed exemption (with JSON template and maintenance warning).
 
 After each edit: re-run `em sim skills lint` before moving to the next collision.
 Do not batch edits and re-run once — partial states are harder to reason about.

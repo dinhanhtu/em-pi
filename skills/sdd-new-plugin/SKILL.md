@@ -14,78 +14,23 @@ Provide: plugin name/idea. Example: "Git Dashboard — show recent commits and b
 
 ## What is a Plugin?
 
-A plugin extends the em dashboard with a new page/feature. It lives in `plugins/<id>/` and has:
-
-```
-plugins/<id>/
-├── plugin.json          # manifest (id, name, nav icon, views, optional backend)
-└── frontend/
-    └── view.js          # ES module: export function mount(container) { ... }
-```
-
-An optional `backend.js` (Node/any HTTP server) handles API routes when the plugin needs server-side logic.
+A plugin extends the em dashboard with a new page/feature. It lives in `plugins/<id>/`: `plugin.json` (manifest) + `frontend/view.js` (ES module `export function mount(container)`), optional `backend.js` for server routes.
 
 ## Plugin Manifest Shape
 
-```json
-{
-  "id": "my-plugin",
-  "name": "My Plugin",
-  "version": "1.0.0",
-  "author": "you",
-  "description": "What this plugin does.",
-  "apiVersion": "2.0.0",
-  "builtin": false,
-  "contributions": {
-    "nav": { "title": "My Plugin", "path": "#/plugin/my-plugin", "icon": "fa-star" },
-    "views": ["frontend/view.js"],
-    "routes": "backend.js"
-  }
-}
-```
-
-- `builtin: true` — always enabled, no toggle in UI
-- `views` — array of frontend JS module paths (loaded via dynamic import)
-- `routes` — optional backend entry point (started as subprocess on plugin enable)
-- `icon` — any Font Awesome 6 class (e.g. `fa-chart-line`, `fa-code`, `fa-database`)
+Fields: id, name, version, author, description, apiVersion "2.0.0", builtin, contributions{nav{title,path,icon},views[],routes}. Full manifest + field notes: `references/plugin-contract.md` §1.
 
 ## Frontend Contract
 
-```js
-// frontend/view.js
-export function mount(container) {
-    // container is a plain DOM element — build UI here
-    // Use DOM APIs (createElement, textContent) — NOT innerHTML with user data
-    // Call /api/plugins/<id>/your-route for backend data
-    // Call /api/* for built-in em APIs (tasks, artifacts, RAG, etc.)
-}
-```
+`mount(container)` builds UI with DOM APIs only (never innerHTML with user data). Code + API notes: `references/plugin-contract.md` §2.
 
 ## Backend Contract (optional)
 
-```js
-// backend.js — plain HTTP server on process.env.PLUGIN_PORT
-const express = require('express');
-const app = express();
-app.get('/your-route', (req, res) => res.json({ data: 'hello' }));
-app.listen(process.env.PLUGIN_PORT || 4000, '127.0.0.1');
-```
-
-Routes are proxied at `/api/plugins/<id>/your-route`.
+Plain HTTP server on `process.env.PLUGIN_PORT`; routes proxied at `/api/plugins/<id>/…`. Code: `references/plugin-contract.md` §3.
 
 ## Available Built-in APIs
 
-| Endpoint | Description |
-|---|---|
-| `GET /api/sdd-tasks?feature=<slug>` | List tasks |
-| `PATCH /api/sdd-tasks/:id` | Update task status/tokens/time |
-| `GET /api/project/backlog` | Feature backlog with progress |
-| `GET /api/artifacts` | List all docs/specs artifacts |
-| `GET /api/artifacts/content?path=` | Read a file |
-| `GET /api/architecture/list` | List C4 diagrams |
-| `GET /api/env-check` | Tool installation status |
-| `GET /api/info` | Project name, engine, key status |
-| `GET /api/rag/stats` | RAG index count |
+9 endpoints (tasks, backlog, artifacts, architecture, env-check, info, rag stats): `references/plugin-contract.md` §4.
 
 ## Instructions
 

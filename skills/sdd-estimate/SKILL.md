@@ -27,7 +27,7 @@ Both produced by default. If the input WBS already has BE estimates per row, anc
 
 ## Step 0 — Calibrate granularity and token cost from actuals
 
-Calibrates **two things only**: task granularity and token cost. The ledger cannot give a saving rate — see hard limit below.
+Calibrates **two things only**: task granularity and token cost.
 
 ```bash
 em metrics             # human-readable report; exit 1 = do not calibrate
@@ -36,35 +36,7 @@ em metrics -f <slug>   # scope to one feature
 em metrics -r <path>   # read another project's ledger (Mode A)
 ```
 
-Read the `Mode:` line before any figure. Never quote a calibration from zero rows.
-
-### Mode gate (N = done-task count)
-
-| N | Mode | What to calibrate from |
-|---|---|---|
-| **0** | **A — no history** | A comparable delivered project (`em metrics -r <ref>`), else the 0c baseline |
-| 1–29 | B — thin | 0c baseline as the figure; ledger as sanity check only. State `n=<N>` in the Assessment |
-| ≥30 | C — usable | The project's own ledger, provided integrity is clean |
-
-An empty ledger is not a clean ledger; `em metrics` says `Mode: A`. See `references/calibration.md` for Mode A borrow procedure, integrity findings, and wall-clock git signal.
-
-### 0c baseline — n=591 done tasks (use when Mode A or B)
-
-Tokens/task ~18.3k (10,812,100 real / 118 sessions ÷ 591 tasks) · tasks/feature median 19 (p25 10, p75 42, range 3–94, 22 features) · BE d/task ~0.11 (median 45 min, n=341) · tasks/session ~2.5 (188 / 479) · agent min/task ~4.4 (deduped, do not plan on it). Cross-check: 0.11 × 19 ≈ 2.1 BE d/feature. 18.3k/task is a floor; complex projects land 30–50× higher — ⚠ per-category tokens-per-AI-dev-day model is unresolved (see `references/calibration.md` 0c). Full table: `references/calibration.md` 0c.
-
-### 0b — Measure tokens from session JSONL
-
-```bash
-em session-tokens ~/.claude/projects/-<project-abs-path-with-slashes-as-hyphens>/ --json \
-  | jq '{sessions: length, total: ([.[].total_tokens]|add),
-         first: ([.[].start_date]|min), last: ([.[].start_date]|max)}'
-```
-
-Use `total_tokens` only (30–458× split ratio); blended rate; sum all submodule session dirs. See `references/calibration.md` 0b.
-
-### 0d — Hard limit: never derive an AI saving rate from the ledger
-
-`human_time_mins` is a sizing bucket, not a measurement; dividing agent time by it yields nonsense (52.7% raw / 88.5% deduped). The Step 3 saving rates stay judgement-based. Detail: `references/calibration.md` 0d.
+Read `references/calibration.md` for the Mode gate (N thresholds A/B/C), 0c baseline statistics, 0b session-token bash block, 0d hard limit, and Mode A borrow procedure.
 
 ---
 
@@ -126,9 +98,6 @@ Self-test total does **not** scale through the 2.5× role multiplier. Report bot
 Human Total MD = (Human FE + Human BE) × 2.5
 AI Total MD    = (AI FE    + AI BE   ) × 2.5
 ```
-
-Always state FE+BE separately; full-team man-days = (FE+BE) × 2.5. Never report FE or BE alone as the total.
-
 
 ## Step 5 — Build the XLSX estimate
 

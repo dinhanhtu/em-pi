@@ -38,46 +38,7 @@ Use this numbered slug for all subsequent steps, directory paths, `em` commands,
 
 ### Submodule Gate
 
-**Run this before authoring any artifacts.** Every submodule must be current before any work begins.
-
-For every submodule in the repo:
-
-```bash
-git submodule status
-```
-
-Then for each submodule:
-
-```bash
-cd <submodule-path>
-
-# Abort if dirty — uncommitted changes must be resolved first
-git status --short   # must be empty; if not → BLOCKED
-
-# Determine integration branch (prefer develop > dev > main > master)
-INTEGRATION=$(git branch -r | grep -E 'origin/(develop|dev|main|master)' | head -1 | sed 's|origin/||' | xargs)
-
-git fetch origin
-git checkout $INTEGRATION
-git pull origin $INTEGRATION
-
-# Create feature branch for this refactor
-git checkout -b feature/<slug>
-```
-
-**BLOCKED** if any submodule has uncommitted changes — do not pull or continue. Instruct the user to stash or commit changes in `<submodule-path>` first, then re-run.
-
-If `feature/<slug>` already exists, check it out and warn that it may need rebasing onto the just-pulled integration branch.
-
-Report after setup:
-
-```
-Submodules updated:
-  ✓ <submodule-1>  →  <integration-branch> @ <short-sha> → feature/<slug>
-  ✓ <submodule-2>  →  <integration-branch> @ <short-sha> → feature/<slug>
-```
-
-Alternatively, invoke `/ws-submodule-sync <slug>` to run this step in one command.
+Run before authoring any artifacts. Read `references/submodule-gate.md` for the full procedure (fetch, feature branch, BLOCKED condition, report). Or invoke `/ws-submodule-sync <slug>` to run it in one command.
 
 ## Pre-flight: Baseline Test Health
 
@@ -104,22 +65,7 @@ regressions introduced by the refactor. Do NOT fix them here — that's `sdd-fix
 Produce a thorough assessment of the current state:
 
 ### Read Project Store
-
-**BEFORE** analyzing current code, load the project behavior store:
-
-```javascript
-const fs = require('fs');
-let projectBehaviors = [];
-if (fs.existsSync('specs/behaviors.jsonl')) {
-  projectBehaviors = fs.readFileSync('specs/behaviors.jsonl', 'utf-8')
-    .split('\n')
-    .filter(Boolean)
-    .map(line => JSON.parse(line));
-}
-const activeBehaviors = projectBehaviors.filter(b => b.status === 'active');
-```
-
-This provides the oracle for comparing code vs. documented behaviors.
+Before analyzing current code, load the behavior store. Read `references/audit-steps.md` §1.
 
 ### Current State
 - What does the code do today?
@@ -136,27 +82,7 @@ This provides the oracle for comparing code vs. documented behaviors.
 - Are there adjacent areas that should NOT be touched?
 
 ### Compare Code vs Behaviors
-
-**After** analyzing current code, compare implementation against the active behaviors from the project store:
-
-1. **For each active behavior** in relevant domains (based on scope):
-   - Does the code implement this behavior?
-   - If NO → **Gap Type 1**: Unimplemented behavior (missing feature or removed without deprecating the behavior)
-
-2. **For each function/module in scope**:
-   - Is this behavior documented in the project store?
-   - If NO → **Gap Type 2**: Undocumented behavior (code implements something not in spec)
-
-3. **Check cross-feature consistency**:
-   - Does this code's behavior contradict any active behavior from other features?
-   - If YES → **Gap Type 3**: Behavioral divergence (code drift from spec)
-
-### Report Gaps
-
-Add a **Behavior Gaps** section to `specs/{slug}/refactor.md`.
-Read `gap-report-template.md` for gap-type examples (Type 1/2/3) and the "no gaps found" template.
-
-**IMPORTANT**: This is a **READ-ONLY** audit. Do NOT modify `specs/behaviors.jsonl` during a refactor. Gaps are reported for follow-up actions only.
+After analyzing, diff implementation against active behaviors. Read `references/audit-steps.md` §2 for the Gap Type definitions (Type 1/2/3), report procedure, and gap-report-template.md pointer.
 
 ## Phase 2: Refactor Plan
 
@@ -182,29 +108,7 @@ Ordered list of changes, each one independently testable:
 
 ## Phase 2b: Register & Import
 
-After completing the refactor plan, register it in the project tracking system:
-
-### Register Feature
-
-```bash
-bash em register-feature <slug> "<short-name>" --description "<one-line description>" --priority P2 --complexity medium --category refactor
-```
-
-### Import Tasks
-
-If the refactor plan includes a task breakdown in `specs/<slug>/tasks.md`, import it:
-
-```bash
-bash em import-tasks <slug>
-```
-
-### Record Planning Tokens
-
-```bash
-bash em record-tokens <slug> --spec <N> --plan <N> --tasks <N> --time <total_elapsed> --implementer claude --model <model>
-```
-
-Estimate tokens: ~4 tokens/word for context read + generated text. Audit phase ~5–10k, plan ~10–20k. When unsure, use the midpoint.
+Register the feature, import tasks, and record planning tokens. Read `references/register-import.md` §1 for the `em register-feature`, `em import-tasks`, and `em record-tokens` commands.
 
 ## Phase 3: Execution
 
@@ -235,17 +139,7 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 - Prefer renaming over deleting+recreating to preserve git blame history
 - Save the analysis to `specs/{slug}/refactor.md` for documentation
 
-When finished:
-
-1. **Record execution tokens**:
-   ```bash
-   bash em record-tokens <slug> --implement <N> --time <execution_elapsed> --implementer claude --model <model>
-   ```
-
-2. **Update feature status**:
-   ```bash
-   bash em update-feature-status <slug> done
-   ```
+When finished: read `references/register-import.md` §2 for the execution token and feature-status update commands.
 
 3. Report: files changed, steps completed, and any follow-up items discovered during the refactor.
 

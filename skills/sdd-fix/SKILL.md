@@ -92,34 +92,16 @@ For each file to modify:
 
 ## Phase 3: Implementation
 
-**Code Quality (summary — full rules in `.em-sdd/code-quality.md`):**
-Follow project style exactly. Keep files small (~200 lines max with multiple responsibilities). Reuse existing components before creating new ones. Delete unused imports, balance all delimiters. Stay in task scope. Comments explain WHY, not WHAT.
-
+**Code Quality:** Follow `.em-sdd/code-quality.md` — project style, ≤200 lines, reuse components, no unused imports, stay in scope, comments explain WHY.
 1. Derive a slug from the bug (e.g., `fix-rag-connection-leak`)
 2. Create `specs/{slug}/bugfix.md` with the analysis from Phase 1 and 2
 3. Apply the fix to the source files
 4. Verify with the `test-impact` skill: `python3 $SKILL_DIR/scripts/impact.py run` runs the tests of the changed code
    and of its callers in dependent packages. That output is the evidence for the "related callers verified" checklist
    item; report its scope (`coverage: N of M`), and a failure that also fails on a clean checkout is pre-existing
-5. **Lock the fix.** Commit the fix and its guard test together, then prove and record the guard:
-   ```bash
-   em bugs fix BUG-AIW-NNN --fix-commit HEAD --guard-file <test file> --guard-name <test name> \
-     --cmd "<runner that prints test names>"
-   ```
-   `em bugs fix` re-runs `--cmd` in two throwaway git worktrees: it must fail with the fix reverted (guard file kept)
-   and pass at the fix commit while printing the guard name. Only then is a `fix` line appended to the ledger; your working
-   tree is never touched. Options: `--base <rev>` when the fix commit is a merge or the fix spans several commits,
-   `--keep <path>` for support files that must not be reverted, `--timeout <s>` (default 600).
-   Use a runner that prints passing test names, e.g. `cargo test <name> -- --nocapture` or `pytest -v`. For Rust, prefix
-   `CARGO_TARGET_DIR=$PWD/target` in `--cmd` to reuse compiled dependencies (workspace crates still rebuild).
-   The worktrees contain tracked files only: gitignored build inputs (e.g. sqlx `.sqlx` offline caches, `.env`) are absent,
-   so copy them in at the start of `--cmd` (`cp -r $ROOT/rust-core/.sqlx rust-core/; ...`) or the build fails and the guard
-   is reported as failing for the wrong reason.
-   **A non-zero exit blocks marking the task done.** Fix the guard and re-run. If no automated guard is feasible, record
-   the decision instead: `em bugs waive BUG-AIW-NNN --reason "<why>" --owner "<who>"`.
+5. **Lock the fix.** Commit the fix and its guard test together, then run `em bugs fix`. Read `references/phase3-commands.md` §1 for the full command flags, two-worktree verification semantics, runner examples, gitignored-file handling, and the waive fallback.
 6. If a task exists in the board, run `bash em update-task <task-id> --status done --time <minutes> --notes "<summary>"` to mark it done
 7. If no task exists, log the fix so it can be tracked
-
 
 ## Phase 3b: Harness Verification (when cassettes exist)
 
@@ -136,15 +118,7 @@ Read `batch-and-harness.md` (Batch Mode section) — invoked when `$ARGUMENTS` i
 - If the root cause is unclear after investigation, say so and list hypotheses ranked by likelihood
 - If the bug reveals a design flaw that needs a larger refactor, note it but fix the immediate issue first
 - Save the analysis to `specs/{slug}/bugfix.md` even for small fixes — future debugging benefits from the paper trail
-
-When finished, report: root cause (one sentence), files changed, and whether any follow-up work is recommended.
+- When finished, report: root cause (one sentence), files changed, and whether any follow-up work is recommended.
 
 ## Capture Learning
-
-After the fix is applied, run:
-```bash
-bash em record-learning --skill sdd-fix --slug {slug} --outcome success --signal gotcha --content "Root cause: [one sentence]. Fix: [one sentence]. Non-obvious because: [why]" --context "file paths and error messages involved" --agent claude
-```
-
-Use `--signal mistake` if the bug was caused by a recurring anti-pattern worth avoiding.
-Use `--outcome friction` if multiple diagnostic attempts were needed before finding root cause.
+After the fix is applied. Read `references/phase3-commands.md` §2 for the `em record-learning` command with all flags and `--signal`/`--outcome` variants.

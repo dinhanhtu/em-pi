@@ -48,10 +48,7 @@ Find, in this priority order — first real match wins, never mix two:
    (`tailwind.config.*`), or a CSS file with `:root { --* }` custom properties. This is the only
    source for colors/typography/spacing/shadows — never author new hex values for the page.
 
-For every discovered component: note its file path, exported name(s), prop types (read the TS
-`interface`/`type`, or PropTypes), and **one real call site** (`grep` one usage already in the
-app) to copy realistic prop values and copy text from — don't invent placeholder strings when the
-app already has a believable example on screen somewhere.
+Read `references/details.md` §1 for the per-component inventory instructions (what to note per component, how to find a real call site for realistic prop values).
 
 ### Step 3 — Cross-check against Figma *(skip if the repo has no `.fig` file)*
 
@@ -103,34 +100,13 @@ new page introduces before continuing.
 
 ### Step 7 — Verify in a real browser *(always run; report the gap explicitly if it can't complete)*
 
-Start the dev server if one isn't already listening (read its port from `package.json`/the vite
-or framework config/README — don't guess). Load the route.
+Start the dev server if one isn't already listening (read its port from `package.json`/vite config/README). Load the route. Read `references/details.md` §2 if the app requires auth — there is a strict no-backdoor rule.
 
-If the app requires an authenticated session to render any page:
-- Reuse the project's **own** existing e2e/test auth-bypass pattern if one is already documented
-  (an existing Playwright/Cypress setup with a cookie- or token-based test login). Never invent a
-  new backdoor into production auth.
-- No such precedent exists → try direct navigation; if it redirects to a login screen, stop and
-  report that visual verification needs a real logged-in session, rather than fabricating a
-  workaround.
-
-Screenshot the Tokens view and the Components view. Confirm: no console errors, and at least one
-real app component actually rendered (its real text/colors — not a blank box or stub).
+Screenshot the Tokens view and the Components view. Confirm: no console errors, and at least one real app component actually rendered.
 
 ### Step 8 — Emit a static components guide + AGENTS.project.md pointer *(always run)*
 
-The live page proves things render; it is not context an agent reading code ever sees. Alongside
-it, write/refresh `docs/components-guide.md`: one table of every token from Step 2.3 (name,
-value) and one table of every component from Step 2.1/2.2 (name, file path, variants). Same
-inventory as the page, as plain markdown — never prose restating it, never new values.
-
-Then check the project's `AGENTS.project.md` (create it only if the project already uses the
-em `AGENTS.md`-plus-`AGENTS.project.md` split and the latter is simply missing; never touch the
-em-managed `AGENTS.md` itself) for an existing pointer to this file. Missing → append one line
-under its component/reuse-convention section (or a new short section if none exists):
-`See docs/components-guide.md for the full inventory before adding a new UI primitive.` Already
-present and accurate → leave it. No `AGENTS.project.md` convention in this project at all → skip
-this half silently, the markdown file alone still stands.
+Write/refresh `docs/components-guide.md` and add an `AGENTS.project.md` pointer if the project uses that convention. Read `references/details.md` §3 for the exact table format, the pointer text, and all edge cases.
 
 ### Step 9 — Report *(always run)*
 

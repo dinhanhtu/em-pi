@@ -30,33 +30,7 @@ Also run `search_project` with the feature topic to surface related components a
 
 ### Step 2 — Architecture alignment check
 
-Compare the plan's proposed structure against the project-wide C4 architecture model:
-
-**2a. Layer boundary check** — does each proposed component sit in the right layer?
-- UI / presentation components must not directly access data stores
-- Business logic must not live in route handlers or UI components
-- External calls must go through a dedicated service/adapter layer
-
-Flag any **layer violation** found in the plan's File Changes section.
-
-**2b. Coupling check** — does this feature increase coupling?
-- New dependencies between previously independent modules
-- Circular imports introduced by proposed file changes
-- A single new file that is imported by 5+ existing modules (God Object risk)
-
-For each coupling concern, record:
-```
-COUPLING: <module-a> → <module-b>  [reason it's concerning]
-```
-
-**2c. Existing architecture fit** — does the plan reuse/extend the right containers/components?
-- Cross-check the plan's `## Reuse Table` against the C4 model's container/component ids
-- Any plan that adds a NEW container without flagging it in architecture.json is a gap
-
-**2d. Pattern consistency** — do the plan's chosen patterns match what the codebase already uses?
-- Read the plan's `## Design Approach / Pattern evaluation` table
-- Verify each `APPLY` pattern is consistent with how the same pattern is used elsewhere in the codebase
-- Flag `AVOID` violations: if the plan proposes something the evaluation said to avoid
+Compare the plan against the C4 architecture model. Read `references/review-details.md` §1 for the full sub-checks: 2a layer boundary (UI/BL/data layer violations), 2b coupling (new deps, circular imports, God Object) with COUPLING: format, 2c architecture fit (Reuse Table vs C4 container ids), 2d pattern consistency (APPLY/AVOID from Design Approach table).
 
 ### Step 3 — NFR coverage check
 
@@ -87,15 +61,7 @@ Scan the plan for any of these signals that indicate a **significant architectur
 - A decision that the plan's Complexity Tracking notes as "non-obvious"
 - Anything that future maintainers would ask "why did we do it this way?"
 
-**If ≥1 signal found:** generate an ADR at `docs/decisions/ADR-NNN.md`:
-
-```bash
-# Determine next ADR number
-ls docs/decisions/ADR-*.md 2>/dev/null | sort | tail -1 | grep -oE '[0-9]+' | tail -1
-# increment by 1, zero-pad to 3 digits
-```
-
-Read `adr-template.md` for the ADR markdown template and field-by-field guidance.
+**If ≥1 signal found:** generate an ADR at `docs/decisions/ADR-NNN.md`. Read `references/review-details.md` §2 for the ADR number bash command and field guidance.
 
 **If no signals found:** write `SA Review: no ADR warranted — no significant arch decision detected.`
 

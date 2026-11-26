@@ -37,13 +37,7 @@ Gemini sessions pass `"gemini"`. This lets the other agent see provenance.
 
 ## `type` values
 
-| type | When to use |
-|------|-------------|
-| `decision` | Architectural or design choice made in this session |
-| `gotcha` | Non-obvious constraint, footgun, or env-specific quirk |
-| `preference` | User preference scoped to this project |
-| `bug-fix` | Root cause + fix for a non-obvious bug |
-| `architecture` | System/module boundary or data-flow fact |
+One of: decision, gotcha, preference, bug-fix, architecture (architectural choice / non-obvious footgun / project-scoped user preference / root cause + fix / module boundary or data-flow). Table: `references/conventions.md` §1.
 
 ## When to call `memory_add`
 
@@ -52,15 +46,7 @@ Call it when you learn something that:
 - Is NOT derivable from `git log`, the code, or CLAUDE.md
 - Is project-specific (cross-project preferences → local memory)
 
-**Good examples:**
-- "LiteLLM gateway binds 127.0.0.1:4000; dashboard talks to it via that address"
-- "lifecycle.db lives at .em-sdd/data/lifecycle.db, not project root"
-- "Worktree branches must carry specs before isolation — the gate blocks empty phases"
-
-**Skip it for:**
-- One-off task context that won't matter next session
-- Anything the user explicitly asked to forget
-- Things already in CLAUDE.md or GEMINI.md
+Skip: one-off task context, anything the user asked to forget, things already in CLAUDE.md/GEMINI.md. Worked good/skip examples: `references/conventions.md` §2.
 
 ## When to call `memory_search`
 
@@ -77,19 +63,4 @@ file, flag, or function:
 
 ## Example
 
-```
-// Save a decision
-memory_add({
-  content: "The sdd-validate.js gate checks for non-empty phase outputs. An empty spec.md blocks plan generation.",
-  project: "em",
-  type: "architecture",
-  source: "claude"
-})
-
-// Search before starting work
-memory_search({
-  query: "how does the artifact gate work",
-  project: "em",
-  limit: 5
-})
-```
+Calls: `memory_add({content, project: "em", type, source: "claude"})`, `memory_search({query, project: "em", limit: 5})`. Full example: `references/conventions.md` §3.

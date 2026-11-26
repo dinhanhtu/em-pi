@@ -101,11 +101,7 @@ When a task adds new permission strings to the backend (e.g. `libs/common/permis
 2. **Emit a paired FE INFRA task**: add matching constants mirroring the exact BE string values.
    - Example: `Add PROJECT.DELIVERY_MILESTONE.{VIEW,CREATE,UPDATE,DELETE} to src/constants/permission.ts`
 3. Tag the task `[FE]` and `[P]` alongside the BE permission task (they are independent).
-4. **After writing tasks.md**, verify the mirror is already complete by calling:
-   ```
-   check_permission_mirror({})
-   ```
-   If it returns `MISSING` strings for this feature's new permission group, add the FE INFRA task (step 2) before the tasks.md is committed. `ORPHAN` results are informational — no action required.
+4. After writing tasks.md, run `check_permission_mirror({})` — read `references/mcp-calls.md` §1 for the call and MISSING/ORPHAN result handling.
 
 Skipping this means the FE must use hardcoded strings or identity checks instead of typed constants — both are bugs waiting to happen.
 
@@ -127,21 +123,7 @@ Skipping this means the FE must use hardcoded strings or identity checks instead
 
 After completing this phase (when running standalone, not via `sdd-feature`), record token usage so the tasks phase cost is captured. Skip this step if tasks were generated inside a full `sdd-feature` run — that skill calls `record_pipeline_tokens` once with all three phases at the end.
 
-Call via the `project-hub` MCP:
-
-```
-record_pipeline_tokens({
-  slug: "<slug>",
-  tasks_tokens: <tokens_used>,
-  tasks_time_secs: <elapsed_seconds>,
-  time_mins: 0,
-  tokens_estimated: true,
-  implementer_type: "claude",
-  implementer_model: "<model-id>"
-})
-```
-
-Estimate tokens: ~4 tokens/word for context read + generated text. Tasks phase typically ~30–75k tokens (single-stack ~30k, full-stack ~75k). When unsure, use the midpoint (~45k).
+Call via the `project-hub` MCP. Read `references/mcp-calls.md` §2 for the full `record_pipeline_tokens` call schema and token estimation guidance (~30–75k tasks phase).
 
 When finished, report: total tasks, parallel tasks, number of phases, and remind the user to import tasks into the dashboard with the `project-hub` MCP tool: `import_tasks({ slug: "{slug}" })` (or the `/sdd-import {slug}` command)
 

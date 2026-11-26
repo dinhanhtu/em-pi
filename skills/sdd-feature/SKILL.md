@@ -12,22 +12,7 @@ the **tasks** — validating each artifact before moving on, and **stopping afte
 before any code is written (constitution IV: Human-in-the-Loop). This is a convenience wrapper over the
 individual phase skills; it does NOT replace the War Room (use that for multi-agent / role-based runs).
 
-> **Input document quality — check before starting:**
-> Input docs (SRS, requirements, design docs) must be written specifically before this pipeline runs.
-> - Exact behavior, not intent: "Clicking Save writes the record and shows a toast" not "Save should work"
-> - Named actors: "the project owner" not "the user"
-> - Measurable targets: "response under 200ms" not "fast"
-> - No open questions, TBD, or placeholder text
->
-> If any requirement is vague or undecided, run **`/sdd-clarify <slug>`** first.
-> `/sdd-clarify` blocks the pipeline until every unclear requirement, open decision, and unconfirmed
-> visual has a written answer. Only proceed here once it reports PASSED.
-
-> **Critical rules (read first):**
-> 0. **Never assume from images, HTML, Figma, or prototypes — always confirm first.** These inputs may contain useful information and can be used as input. But never assume that what is visually observable is the correct intended behavior. Before the spec is complete, every behavioral detail derived from a visual source must have a `[NEEDS CLARIFICATION: I see X — please confirm]` marker and a written confirmation from the user. The pipeline cannot advance past spec while unconfirmed visual assumptions remain. If unsure whether the input is sufficient, run `/sdd-intake` first.
-> 1. **Triage first** — classify XS/S/ML before authoring anything; XS skips the pipeline entirely.
-> 2. **Never advance past a blocked gate** (exit 1) — stop, fix, re-validate, then continue.
-> 3. **Stop after tasks** — do NOT implement; hand off to `/sdd-implement <slug>`.
+> Read `references/input-quality.md` §1 for input document quality requirements (exact behavior, named actors, measurable targets, no open questions) and §2 for the four critical rules (never assume from visuals, triage first, never advance past blocked gate, stop after tasks).
 
 For each phase, **invoke the phase skill** (`sdd-specify`, `sdd-plan`, `sdd-testcases`, `sdd-tasks`).
 If your agent cannot invoke skills, read the phase skill file and follow it.
@@ -66,38 +51,7 @@ Add 1, zero-pad to 3 digits, prepend: `{NNN}-{slug}`. If the backlog slug is alr
 
 ### Step -2 — MAP INPUT DOCUMENTS
 
-This step runs before `/sdd-intake`, triage, and spec, ensuring every agent in the chain reads the same converted text with exact line-range citations for every section.
-
-Input SRS and requirement docs routinely exceed 1 000 lines. They are too large to read whole, and `cat` is blocked above 500 lines. Never infer requirements from a partial read.
-
-1. Build or refresh the section map — deterministic, no model cost, safe to re-run:
-
-   ```bash
-   em doc map docs/input/<ticket>
-   ```
-
-   This converts every `.docx`, `.pdf`, `.pptx` and `.xlsx` to a sibling `.md` (hand-written siblings are adopted, never overwritten) and writes `docs/input/<ticket>/_map.md`.
-
-2. Read `_map.md`. It lists every section of every document with its exact line range.
-
-3. Read only the ranges this phase needs:
-
-   ```bash
-   head -n <end> <file> | tail -n +<start>
-   ```
-
-4. `search_project` cites the same `path:start-end` ranges — fetch a cited range the same way.
-
-Never load a whole input document when the map can point at the sections you need.
-
-#### What each phase pulls from the map
-
-|Phase|Sections to read|
-|---|---|
-|specify|use case flows, main/alternate flows, business rules, default state|
-|plan|data fields, column specifications, formula specifications, definitions|
-|testcases|edge cases, business rules, validation and error states|
-|behaviors|business rules, acceptance criteria, status classifications|
+Read `references/pipeline-steps.md` for the full `em doc map` procedure, the `head -n | tail -n +` recipe, and the phase→sections table.
 
 ### Step -1 — WORKSPACE UPGRADE GATE
 
@@ -111,70 +65,7 @@ test -f .em-sdd/rules.json && echo "OK" || echo "MISSING"
 
 ### Step 0 — TRIAGE (size the change, route to a lane)
 
-Before authoring **anything**, read `.em-sdd/specify/memory/triage-rules.md` and classify the change
-into one lane — **XS**, **S**, or **M/L** — from the description and a scope estimate
-(files/lines you expect to touch). The **heavier lane wins on ambiguity**; state the rationale.
-
-**Classifier fast-path (optional).** Before judging yourself, ask the local classifier
-(`classify` MCP tool — no CLI equivalent, so this is an intentional MCP call).
-The local scorer (`sdd-classifier`) handles a `choice` with keys exactly `xs|s|ml` as a triage
-question; canonical lane descriptions are baked into the model and the `criteria` values are not
-sent to it (they serve as documentation for the TypeSafe cloud fallback):
-
-```json
-{ "state": "<change description + scope estimate>",
-  "questions": { "lane": { "type": "choice",
-    "instructions": "Classify this change into a development triage lane.",
-    "criteria": { "xs": "<=2 changed lines, <=1 file, no behavior change",
-                  "s":  "<=~40 lines, <=3 files, one responsibility, no schema change, no new/changed interface",
-                  "ml": "anything larger or riskier; when unsure choose this" } } } }
-```
-
-- `answers.lane.confidence` ≥ 0.75 (`CLASSIFIER_CONFIDENCE_THRESHOLD`) → take `answers.lane.prediction` as the
-  lane and cite it as the rationale (`classifier <backend>, confidence <c>`). The ambiguity rule still applies:
-  if your own scope estimate points to a heavier lane, take the heavier one.
-- Lower confidence, an `error` result (`CLASSIFY_NO_BACKEND`, `CLASSIFY_MODEL_NOT_FOUND`,
-  `CLASSIFY_UNSUPPORTED_QUESTION`), or an unknown tool → classify yourself as described here;
-  behavior is identical to before.
-
-Then route:
-
-- **XS** (≤2 lines, ≤1 file, no behavior change) → **skip the pipeline.** Do not create
-  `specs/<slug>/`. Make the edit directly, commit, and leave exactly **one** tracked row with
-  the lane recorded: `bash em update-task <slug>-<TASKID> --lane XS`
-  Report and **stop** — no spec/plan/tasks.
-- **S** (≤~40 lines, ≤3 files, single responsibility, no schema change, no new/changed interface)
-  → produce **one** `specs/<slug>/change.md` from `em template change`
-  (Problem · Approach · Checklist, ~30 lines). Do **not** write `spec.md`/`plan.md`/`research.md`/
-  `data-model.md`/`contracts/`. Record the lane: `bash em update-task <slug>-<TASKID> --lane S`.
-  Then **stop** for review — the S lane has no further phases.
-- **M/L** (anything else — multiple stories, a schema change, a new/changed interface,
-  cross-cutting, or genuinely unclear scope) → record the lane
-  (`bash em update-task <slug>-<TASKID> --lane ML`) and run the full chain below
-  (Steps 1→5).
-
-The chosen lane + rationale are **recorded on the tracked row** (above) and are
-**human-overridable before artifacts are authored** — if a human disagrees, set the chosen
-lane and produce that lane's outputs. Steps 1–5 below apply to the **M/L** lane only.
-
-#### Ambiguity, override & escalation
-
-- **Ambiguity** — between two lanes, pick the heavier one. Triage never under-sizes.
-- **Human override** — overridable before any artifact is authored. Update the same row's `lane` field and produce that lane's outputs.
-- **Escalation** — if scope grows mid-flight, promote the lane (XS→S→ML) on the same row; carry forward existing artifacts, author only the remaining heavier-lane artifacts.
-
-#### Implementation-detection check (immediately after lane decision)
-
-```bash
-git log --oneline -20 | grep -iE "<slug>|<ticket-id>" || true   # recent commits
-git status --short src/ 2>/dev/null | head -10                   # uncommitted changes
-```
-
-**If implementation already exists** (commits or dirty files touching this scope):
-- Print `⚠️  RETROACTIVE MODE — implementation detected before spec was authored.`
-- Artifacts document what was built, not plan what to build; skip the human-review gate after tasks.
-- Run `/sdd-audit <slug>` first (if not done) — feed every gap into the spec as a functional requirement.
-- Fix/refactor: grep every caller of the affected symbol/field (see `/sdd-specify`'s affected-surfaces scan) before writing scope.
+Read `references/triage.md` for the full classifier fast-path JSON block, confidence threshold rules, lane routing detail (with `em update-task --lane` commands), ambiguity/override/escalation rules, and the implementation-detection check.
 
 ### Step 0b — SUBMODULE GATE
 
@@ -186,99 +77,49 @@ Read `submodule-gate.md` for the full gate procedure (Part A: pull latest; Part 
 
 ### Step 0.5 — CLARIFY (pre-spec decision gate)
 
-**Always run before writing the spec.** Invoke the `sdd-clarify` skill to scan all available inputs
-(SRS, docs, images, HTML, Figma, prototypes) and extract every ambiguity, unconfirmed visual
-observation, and open architecture/solution decision into `specs/{slug}/clarifications.md`.
+**Always run before writing the spec.** Invoke `sdd-clarify` to scan all inputs (SRS, docs, images, HTML, Figma, prototypes) and extract every ambiguity into `specs/{slug}/clarifications.md`.
 
-- If `/sdd-clarify` returns items → **STOP**. Present the clarifications table to the user.
-  Do NOT proceed to Step 1 until every item is resolved with a written answer.
-- If `/sdd-clarify` returns PASS (0 items) → continue automatically to Step 1.
+- Items found → **STOP**. Present clarifications table; do NOT proceed to Step 1 until every item is resolved.
+- PASS (0 items) → continue automatically to Step 1.
 
-> This step prevents assumption-based bugs. A spec written before ambiguities are resolved
-> will silently encode wrong behavior. Resolve first, then spec.
-
-#### Architecture trigger scan (run before invoking sdd-clarify)
-
-Read `architecture-triggers.md` for the full trigger-phrase → missing-decision lookup table and a worked clarification-row example.
-
-For each trigger found without a written answer in the ticket, add a concrete C or D row to
-`clarifications.md` (or raise it inline for 1–3 items). Include a recommendation so the developer
-only needs to confirm or override, not design from scratch.
+Read `architecture-triggers.md` for the trigger-phrase → missing-decision table. Add a C or D row to `clarifications.md` for each trigger without a written answer.
 
 ### Step 1 — SPECIFY
 
-Invoke the `sdd-specify` skill (fallback: read `<slug>/spec.md` (prioritized user
-stories with Given/When/Then, `{PROJ}-{FEAT}-FR-NNN [REQ-...]` requirements citing `docs/input/requirements-inventory.json`,
-key entities, edge cases, measurable success criteria, assumptions). This also runs the deterministic
-**Requirement Coverage Gate** (spec's own Step, after saving) producing `specs/<slug>/req-coverage.md`
+Invoke the `sdd-specify` skill (fallback: read `<slug>/spec.md`). This also runs the deterministic
+**Requirement Coverage Gate** producing `specs/<slug>/req-coverage.md`
 — exits 1 on any orphan FR (invented, no REQ) or orphan REQ (SRS requirement silently dropped).
 Then **gate**: `em validate <slug> spec`. If blocked (exit 1) → stop. If passed (exit 0) → continue automatically to Step 1b.
 
 ### Step 1b — BEHAVIORS
 
-Invoke the `sdd-behaviors` skill to extract the **independent behavior oracle** from the spec.
-This runs immediately after the spec is locked so the plan and tasks can reference `BH-NNN` IDs.
+Invoke `sdd-behaviors`. Read `references/pipeline-steps.md` for the full why-here rationale, 4-step procedure, and deduplication detail.
 
-> **Why here:** `sdd-behaviors` reads only docs/specs — never code. Running it before the plan lets
-> the plan reference behavior IDs in its design decisions, and lets `sdd-tasks` map each task to the
-> behaviors it satisfies. Doing it later breaks that traceability chain.
-
-**Critical**: This step **updates the project store** at `specs/behaviors/ledger.jsonl` (not just the feature snapshot).
-The `sdd-behaviors` skill:
-1. Reads the existing project store (`specs/behaviors/ledger.jsonl`)
-2. Deduplicates extracted behaviors against it
-3. Appends new behaviors or updates existing ones
-4. Saves a feature snapshot to `specs/<slug>/behaviors-snapshot.jsonl`
-
-This ensures the project-level behavior store stays current and serves as the single source of truth for all features.
-
-No `em validate` gate for this phase. Present a brief summary of extracted behaviors, then continue automatically to Step 2. If the user explicitly asks to skip this step, note it and proceed; behaviors can be added later via `/sdd-behaviors <slug>`.
+No `em validate` gate. Present a brief summary, then continue automatically to Step 2.
 
 ### Step 2 — PLAN
 
-Invoke the `sdd-plan` skill (fallback: read `<slug>/plan.md` (+ `data-model.md`,
-`contracts/{PROJ}-{FEAT}-CT-NNN.md`, and `architecture.json` → render with
-`em render-architecture specs/<slug>/architecture.json`). Then **gate**:
+Invoke the `sdd-plan` skill (fallback: read `<slug>/plan.md`, `data-model.md`, contracts, `architecture.json`). Then **gate**:
 `em validate <slug> plan`. If blocked (exit 1) → stop. If passed (exit 0) → continue automatically to Step 3.
 
 ### Step 2.5 — SA REVIEW
 
-Invoke the `sdd-sa-review` skill (fallback: read `SKILL.md`) to run the
-Solution Architect gate on `specs/<slug>/plan.md`. This checks architecture alignment, coupling risks,
-NFR coverage, and auto-generates an ADR when a significant arch decision is detected.
+Invoke `sdd-sa-review` on `specs/<slug>/plan.md`. Mandatory for M/L lane only. Produces `specs/<slug>/sa-review.md` and optionally `docs/decisions/ADR-NNN.md` (include counts in Step 5 report).
 
-- **BLOCKED** (exit 1 equivalent) — `sa-review.md` contains blocking issues → STOP. Fix the plan,
-  re-run `sdd-plan` gate, then re-run this step. Do NOT proceed to test cases.
-- **PASS WITH WARNINGS** — surface warnings, continue automatically to Step 3.
-- **PASS** — continue automatically to Step 3.
-
-> SA Review is mandatory for M/L lane only. It produces `specs/<slug>/sa-review.md` and optionally
-> `docs/decisions/ADR-NNN.md`. Both are tracked artifacts — include their counts in the Step 5 report.
+- **BLOCKED** — blocking issues in `sa-review.md` → STOP. Fix plan, re-run gate, re-run this step.
+- **PASS / PASS WITH WARNINGS** — surface warnings, continue automatically to Step 3.
 
 ### Step 3 — TEST CASES
 
-Invoke the `sdd-testcases` skill (fallback: read the `sdd-testcases` SKILL.md from the skills directory) to produce:
+Invoke the `sdd-testcases` skill to produce:
 - `specs/<slug>/testcases.json` — one test case per acceptance scenario, ITSM-compatible, traceable to US#/FR ids
 - `specs/<slug>/tc-coverage.md` — FR coverage matrix proving every FR is referenced by at least one TC
 
-The skill runs a **deterministic FR coverage script** (Step 4b in `sdd-testcases`) that mechanically
-cross-references spec FRs against TC `Notes` fields. This check exits 1 on any gap — pipeline STOPS
-until every FR is either covered by a TC or has a written justification in `tc-coverage.md`.
-
-Then gate: `em validate <slug> testcases`. If blocked (exit 1) → stop. If passed (exit 0) AND
-`tc-coverage.md` has no unresolved ❌ rows → continue automatically to Step 4.
-
-> **Why this matters**: without a coverage check, an agent under token pressure can produce 20 TCs
-> for 40 FRs and silently pass the structural gate. The deterministic script makes gaps impossible
-> to miss — for every feature, every project, regardless of how the agent runs the skill.
+Read `references/pipeline-steps.md` for the FR-coverage rationale. Gate: `em validate <slug> testcases`. If blocked (exit 1) → stop. If passed (exit 0) AND `tc-coverage.md` has no unresolved ❌ rows → continue automatically to Step 4.
 
 ### Step 4 — TASKS
 
-Invoke the `sdd-tasks` skill (fallback: read `<slug>/tasks.md` (ids
-`{PROJ}-{FEAT}-{LAYER}-{NNN}`, `[P]`/`[US#]`/`[CT:id]`/`[TC:id]`/`[BH:id]` tags, phases Setup→Foundational→User Stories→Polish,
-per-layer tasks for each frozen contract + a QA contract test, dependencies section). Every User Story
-task carries a `[TC:...]`/`[BH:...]` tag back to `testcases.json`/`behaviors-snapshot.jsonl` — this is
-what lets `/sdd-implement` write the failing test before the code (TDD Step 1.5). Then **gate**:
+Invoke the `sdd-tasks` skill (fallback: read `<slug>/tasks.md`; every User Story task carries `[TC:...]`/`[BH:...]` tags enabling TDD Step 1.5 in `/sdd-implement`). Then **gate**:
 `em validate <slug> tasks`. If blocked (exit 1) → stop and fix. If passed (exit 0) → continue automatically to Step 4b.
 
 ### Step 4b — TRACE AUDIT
@@ -294,39 +135,7 @@ producing `specs/<slug>/trace-matrix.md`.
 
 ### Step 5 — STOP & SYNC (review checkpoint)
 
-Do **not** implement. Before handing back:
-
-1. **Determine category** from the feature description — pick one:
-   - `feature` — new capability
-   - `fix` — bug fix or patch
-   - `refactor` — code restructure, no behaviour change
-   - `revamp` — significant redesign of existing functionality
-   - `maintenance` — chores, deps, infra, docs
-   - `spike` — research or proof-of-concept
-
-2. **Record pipeline token usage** (so planning cost shows up in feature token totals):
-   - Primary: `bash em record-tokens <slug> --spec <N> --plan <N> --tasks <N> --time <total_elapsed> --implementer claude --model <model>`
-   - Estimate tokens from actual data: single-stack pipeline ~45k total (spec ~15k, plan ~20k, tasks ~10k); full-stack/multi-repo pipeline ~75k total (spec ~25k, plan ~30k, tasks ~20k). When unsure, use the full-stack midpoint.
-
-3. **Register in project planner** (makes it appear in the Project Planner dashboard):
-   - Primary: `bash em register-feature <slug> "<name>" --description "<one-line>" --priority P2 --complexity medium --category <category>`
-
-4. **Import tasks to board**:
-   - Primary: `bash em import-tasks <slug>`
-   - Fallback: invoke the `sdd-import` skill (`/sdd-import <slug>`)
-
-
-5. **Commit convention reminder** — read the commitlint config and show a worked example (never "use the project's format"):
-   ```bash
-   cat .commitlintrc.js 2>/dev/null || cat commitlint.config.cjs 2>/dev/null | head -20
-   ```
-   Extract `headerPattern` and emit a matching example:
-   ```
-   [be-snapshot][feat] apply per-project date bounds for portfolio BE   # custom bracket pattern
-   feat(be-snapshot): apply per-project date bounds for portfolio BE    # standard conventional commits
-   ```
-
-Read `step5-report-template.md` for the exact summary block format to emit.
+Do **not** implement. Read `references/pipeline-steps.md` and `step5-report-template.md` for the category list, token-recording command, register-feature command, import-tasks fallback, commitlint commands, and the exact summary block format.
 
 ### Step 6.5 — HARNESS CALIBRATION (after behavior-audit, before closing)
 

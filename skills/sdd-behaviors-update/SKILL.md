@@ -29,106 +29,35 @@ Read `ledger-reference.md` for storage layout, JSON entry schema, and op-type re
 
 **Syntax**: `/sdd-behaviors-update add "{rule}" --domain={domain} --feature={feature_id} --priority={P1|P2|P3}`
 
-Appends a new `add` op to the ledger.
+**Example**: `/sdd-behaviors-update add "User can export data as CSV" --domain=ui --feature=005 --priority=P2`
 
-**Example**:
-```
-/sdd-behaviors-update add "User can export data as CSV" --domain=ui --feature=005 --priority=P2
-```
-
-**Workflow**:
-1. Scan `ledger.jsonl` for max sequence number in `{domain}` prefix → assign next ID (e.g. `UI-043`)
-2. Prompt for `given`, `when`, `then`, `owner`, `tags`, `source`
-3. Show proposed ledger entry for confirmation:
-   ```json
-   {
-     "op": "add",
-     "id": "UI-043",
-     "ts": "YYYY-MM-DD",
-     "feature_id": "005",
-     "feature_slug": "{looked up from features.json}",
-     "domain": "ui",
-     "rule": "User can export data as CSV",
-     "given": "...", "when": "...", "then": "...",
-     "source": "manual",
-     "owner": "...",
-     "priority": "P2",
-     "tags": [...],
-     "status": "active",
-     "notes": "Manually added"
-   }
-   ```
-4. On approval: append to `ledger.jsonl`, rematerialize views
-5. Git commit:
-   ```
-   git add specs/behaviors/
-   git commit -m "docs(behaviors): add UI-043 - User can export data as CSV"
-   ```
+**Workflow**: Read `references/action-workflows.md` §add.
 
 ### Action: `deprecate`
 
 **Syntax**: `/sdd-behaviors-update deprecate {id} --reason="{reason}"`
 
-Appends a `deprecate` op to the ledger.
+**Example**: `/sdd-behaviors-update deprecate UI-023 --reason="Feature removed in v2.0"`
 
-**Example**:
-```
-/sdd-behaviors-update deprecate UI-023 --reason="Feature removed in v2.0"
-```
-
-**Workflow**:
-1. Verify `{id}` exists and is `active` in `views/current.jsonl`
-2. If not found → error with suggestion to check `ledger.jsonl` directly
-3. Show proposed ledger entry for confirmation:
-   ```json
-   {"op": "deprecate", "id": "UI-023", "ts": "YYYY-MM-DD", "notes": "Feature removed in v2.0"}
-   ```
-4. On approval: append to `ledger.jsonl`, rematerialize views
-5. Git commit
+**Workflow**: Read `references/action-workflows.md` §deprecate.
 
 ### Action: `merge`
 
 **Syntax**: `/sdd-behaviors-update merge {old-id} {surviving-id} --reason="{reason}"`
 
-Marks `old-id` as superseded by `surviving-id`. Appends two ops to the ledger.
+**Example**: `/sdd-behaviors-update merge UI-005 UI-112 --reason="Consolidated duplicate loading-state rules"`
 
-**Example**:
-```
-/sdd-behaviors-update merge UI-005 UI-112 --reason="Consolidated duplicate loading-state rules"
-```
-
-**Workflow**:
-1. Verify both IDs exist and are `active` in `views/current.jsonl`
-2. Show two proposed ledger entries:
-   ```json
-   {"op": "merge", "id": "UI-005", "ts": "YYYY-MM-DD", "status": "superseded", "superseded_by": "UI-112", "notes": "..."}
-   {"op": "merge", "id": "UI-112", "ts": "YYYY-MM-DD", "supersedes": ["UI-005"], "notes": "..."}
-   ```
-3. On approval: append both, rematerialize views
-4. Git commit
+**Workflow**: Read `references/action-workflows.md` §merge.
 
 ### Action: `update`
 
 **Syntax**: `/sdd-behaviors-update update {id} [--field=value ...]`
 
-Appends an `update` op to the ledger with only the changed fields.
-
 **Supported fields**: `rule`, `given`, `when`, `then`, `priority`, `owner`, `tags`, `notes`, `source`
 
-**Example**:
-```
-/sdd-behaviors-update update UI-089 --priority=P1 --notes="Critical per SRS-v1.4 change"
-```
+**Example**: `/sdd-behaviors-update update UI-089 --priority=P1 --notes="Critical per SRS-v1.4 change"`
 
-**Workflow**:
-1. Read current state of `{id}` from `views/current.jsonl`
-2. Show before/after diff for confirmation
-3. Proposed ledger entry contains only changed fields + `op`, `id`, `ts`, `reason`:
-   ```json
-   {"op": "update", "id": "UI-089", "ts": "YYYY-MM-DD", "priority": "P1", "notes": "Critical per SRS-v1.4 change", "reason": "SRS-v1.4 escalated priority"}
-   ```
-4. On approval: append to `ledger.jsonl`, rematerialize views
-5. Git commit
+**Workflow**: Read `references/action-workflows.md` §update.
 
 ### Action: `migrate`
 
@@ -140,13 +69,7 @@ Read `migrate-legacy.md` for the full migration procedure (old flat `behaviors.j
 
 Rebuilds all view files from the ledger. Run when views are missing, stale, or corrupted.
 
-**Workflow**:
-1. Read entire `ledger.jsonl`
-2. Replay all ops in order → build current state map keyed by `id`
-3. Filter active records (status = `active`) → group by `domain`
-4. Write `views/{domain}.jsonl` for each domain (sorted by id)
-5. Write `views/current.jsonl` (all active, sorted by id)
-6. Report: count of active behaviors per domain, total
+**Workflow**: Read `references/action-workflows.md` §materialize.
 
 ## Safety Rules
 

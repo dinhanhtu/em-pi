@@ -33,17 +33,12 @@ Read `specs/features.json` to get the feature list (slugs, names, complexity).
 For each git submodule, find the first and last commit in the feature's branch window:
 
 ```bash
-# First commit date touching a feature (use feature branch or date range)
-git log --format="%ai" --reverse -- <submodule-path> | head -1
-
-# Last commit date
-git log --format="%ai" -- <submodule-path> | head -1
-
-# All commit timestamps for a date range (to measure elapsed wall-clock days)
-git log --oneline --format="%ai %s" -- <submodule-path> | head -30
+git log --format="%ai" --reverse -- <submodule-path> | head -1  # first commit
+git log --format="%ai" -- <submodule-path> | head -1             # last commit
+git log --oneline --format="%ai %s" -- <submodule-path> | head -30  # range
 ```
 
-If work spans multiple submodules, use the earliest `firstCommit` and latest `lastCommit` across all of them.
+If work spans multiple submodules, use the earliest `firstCommit` and latest `lastCommit` across all.
 
 ### 1c. Session tokens from JSONL
 
@@ -54,23 +49,7 @@ ls ~/.claude/projects/<project-slug-with-dashes-as-hyphens-in-dirname>/*.jsonl 2
 # ~/.claude/projects/-home-<user>-Develop-<project>/
 ```
 
-Parse each session's total token usage (preferred — uses the `em` CLI):
-```bash
-# Single file
-em session-tokens ~/.claude/projects/<dir>/<session>.jsonl
-
-# All sessions in a project dir (with totals)
-em session-tokens ~/.claude/projects/<dir>/
-
-# JSON output for scripting
-em session-tokens ~/.claude/projects/<dir>/ --json
-```
-
-The output includes `start_date`, `input_tokens`, `output_tokens`, and `total_tokens` per file.
-
-`input_tokens` / `output_tokens` from this tool are **not trustworthy** — observed output/input
-ratios of 30–458× indicate cache tokens are folded into `output`. Use `total_tokens` only, and
-price it with a blended rate (see PHASE 3); never bill input and output separately from these figures.
+Parse session tokens using `em session-tokens` — read `references/api-payloads.md` for the command variants and token-reliability warning.
 
 Match sessions to features by date range: sessions whose timestamps fall within the feature's git window belong to that feature. When a session overlaps multiple features, attribute proportionally by task count.
 
@@ -78,16 +57,11 @@ Match sessions to features by date range: sessions whose timestamps fall within 
 
 For each feature, determine actual test status:
 ```bash
-# Check if test files exist
 find <submodule>/src -name "*.spec.ts" -o -name "*.test.ts" -o -name "*.spec.tsx" | wc -l
-
-# Try running tests (may fail — capture both exit code and output)
-cd <submodule> && npx jest --passWithNoTests 2>&1 | tail -10
-# or
-cd <submodule> && npx vitest run 2>&1 | tail -10
+cd <submodule> && npx jest --passWithNoTests 2>&1 | tail -10  # or npx vitest run
 ```
 
-Record: tests written, passed, failed, and the actual blocker if tests fail (e.g. module path alias not configured).
+Record: tests written, passed, failed, and the actual blocker if tests fail.
 
 ## PHASE 2 — Update task tracking
 
@@ -106,15 +80,11 @@ Fallback MCP (if CLI unavailable):
 update_task({ task_id: "<slug>-<ID>", time_spent_mins: N, total_tokens: N, tokens_estimated: 0, implementer_type: "claude", implementer_model: "<model>" })
 ```
 
-**Time attribution**: divide the feature's total git-window minutes by the number of done tasks to get per-task time. If some tasks are clearly larger (XL vs S), weight by complexity tags.
+**Time attribution**: divide git-window minutes by done-task count; weight by complexity tags if tasks vary significantly (XL vs S).
 
 **Token attribution**: sum all sessions in the feature's window; divide by task count (or weight by complexity).
 
-**Write the quotient, never the session total.** Stamping a session's total onto each of its task
-rows is the most common failure in this phase — it inflates any later `SUM()` by the row count.
-Observed on a real project: one 218-min / 24,314-tok session written to 26 rows (5,668 phantom
-minutes) and one 25-min session written to 84 rows. 80% of all recorded minutes were duplicates,
-which made the ledger unusable for `/sdd-estimate`.
+**Write the quotient, never the session total.** Stamping a session total on each row inflates any later `SUM()` by the row count. Observed on a real project: one 218-min / 24,314-tok session written to 26 rows (5,668 phantom minutes); 80% of recorded minutes were duplicates, making the ledger unusable for `/sdd-estimate`.
 
 **Idempotency**: if a task already has `tokens_estimated=0` (real data), skip it.
 
@@ -127,43 +97,11 @@ For each feature, call the timeline REST API via the em proxy:
 curl -s "http://127.0.0.1:<PORT>/api/timeline?project=<slug>" | jq .
 ```
 
-Get the PORT from:
-```bash
-em status 2>/dev/null | grep port
-# or check the process
-ss -tlnp | grep em
-```
+Get the PORT: `em status 2>/dev/null | grep port` or `ss -tlnp | grep em`.
 
 ### Create or update the record
 
-**POST** (new record):
-```bash
-curl -s -X POST "http://127.0.0.1:<PORT>/api/timeline" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "featureName": "<feature name>",
-    "estStart":    "<planned start YYYY-MM-DD>",
-    "estEnd":      "<planned end YYYY-MM-DD>",
-    "owner":       "claude",
-    "status":      "in-progress",
-    "source":      "git"
-  }'
-```
-
-**PATCH** (update with real dates and cost):
-```bash
-curl -s -X PATCH "http://127.0.0.1:<PORT>/api/timeline/<id>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "featureSlug": "<slug>",
-    "actualStart": "<first-commit-date YYYY-MM-DD>",
-    "actualEnd":   "<last-commit-date YYYY-MM-DD>",
-    "estCost":     <estimated USD — tokens * $0.003 / 1000>,
-    "actualCost":  <same formula applied to real token count>
-  }'
-```
-
-Cost formula: `total_tokens * 0.000003` (blended Sonnet/Opus rate, $3/Mtok).
+Create or update the timeline record via the em proxy. Read `references/api-payloads.md` for the full POST and PATCH curl payloads and cost formula.
 
 ## PHASE 4 — Update Unit-test-coverage plugin
 
@@ -175,35 +113,10 @@ curl -s "http://127.0.0.1:<PORT>/api/plugins/unit-test-coverage/summary?project=
 If this returns `{"error": "Plugin unit-test-coverage not running"}`, run `em restart` and retry.
 
 ### Post a coverage run
-```bash
-curl -s -X POST "http://127.0.0.1:<PORT>/api/plugins/unit-test-coverage/record?project=<project-slug>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "feature_slug":    "<feature-slug>",
-    "run_id":          "<feature-slug>-<scope>-<YYYY-MM-DD>",
-    "tests_written":   <count>,
-    "passed":          <count>,
-    "failed":          <count>,
-    "coverage_pct":    <0..100 — use 0 if tests fail to run>,
-    "est_coverage_pct":<estimated % if tests ran; null if unknown>,
-    "agent_model":     "<model>",
-    "scope":           "typescript-be|typescript-fe|typescript|rust|python",
-    "source":          "manual",
-    "notes":           "<brief status — blocker reason if 0%, QA tasks remaining>",
-    "modules": [
-      {
-        "module":       "<path/to/module>",
-        "layer":        "backend|frontend",
-        "coverage_pct": 0,
-        "lines_total":  <wc -l estimate>,
-        "lines_covered": 0,
-        "tests":        <test count for this module>
-      }
-    ]
-  }'
-```
 
-Post one run per `(feature, scope)` pair — e.g. separate runs for BE and FE of the same feature.
+Post coverage via the em proxy. Read `references/api-payloads.md` for the full POST payload including the `modules` array schema.
+
+Use `run_id` format: `<feature-slug>-<scope>-<YYYY-MM-DD>`.
 
 ### Idempotency
 If a `run_id` already exists, the backend updates in place (no duplicate rows).
@@ -216,43 +129,21 @@ curl -s -X POST "http://127.0.0.1:<PORT>/api/plugins/unit-test-coverage/sync?pro
 
 ## PHASE 5 — Verify
 
-After all updates, verify each surface:
-
 ```bash
-# Task tracking — check a feature's tasks show real tokens (tokens_estimated=0)
-# Use: bash em tasks -f <slug> -s all --json | jq '.[].tokens_estimated'
+# Task tracking (tokens_estimated=0 = real data)
+bash em tasks -f <slug> -s all --json | jq '.[].tokens_estimated'
 
-# Smearing check — MUST exit 0 before reporting success. `em metrics` detects session
-# totals stamped per-row instead of divided, and exits 1 when it finds any.
+# Smearing check — MUST exit 0 before reporting success
 em metrics && echo "ledger clean" || echo "SMEARED — sync is wrong, do not report success"
 
-# Timeline
 curl -s "http://127.0.0.1:<PORT>/api/timeline?project=<slug>" | jq .
-
-# Coverage summary
 curl -s "http://127.0.0.1:<PORT>/api/plugins/unit-test-coverage/summary?project=<project-slug>" | jq .
-
-# Project report (browser or curl)
 curl -s "http://127.0.0.1:<PORT>/api/project-report" | jq .
 ```
 
 ## Report when done
 
-```
-📊 /sdd-sync-metrics: <project>
-
-Features synced: N
-
-Per feature:
-  <slug>
-    Tasks:    N done, N todo — tokens backfilled, time_spent set
-    Timeline: actualStart=YYYY-MM-DD, actualEnd=YYYY-MM-DD, actualCost=$X.XX
-    Coverage: <BE|FE> — N tests written, N passed, N failed — 0.0% (reason if 0%)
-              Modules: N recorded
-
-Coverage plugin: run_count=N, module_count=N
-Project report:  SDD Progress N/N, Coverage 0.0%
-```
+Report. Read `references/api-payloads.md` for the exact report format.
 
 ## Rules
 

@@ -29,18 +29,8 @@ git add specs/<slug> && git commit -m "feat(<slug>): add spec/plan/tasks"
 
 ### 2. Isolate the feature
 
-**Via CLI (preferred):**
-```bash
-bash em worktree create <slug>
-```
-
+**Via CLI (preferred):** `bash em worktree create <slug>` — creates branch `em-wt-<slug>` and `.worktrees/<slug>/`.
 **Via Task Board UI:** Select feature → click **Isolate** button.
-
-
-This calls `core/worktree.js → createWorktree(projectRoot, slug)` which:
-- Creates branch `em-wt-<slug>`
-- Creates `.worktrees/<slug>/` pointing to that branch
-- Ensures `.worktrees/` is in `.gitignore`
 
 ### 3. Implement
 
@@ -48,21 +38,12 @@ This calls `core/worktree.js → createWorktree(projectRoot, slug)` which:
 /sdd-implement <slug>
 ```
 
-The server auto-routes tool calls to the correct worktree path.
-
-Or run the War Room for role-based parallel execution.
+Server auto-routes to the correct worktree. Or run the War Room for parallel execution.
 
 ### 4. Check overlap
 
-Before starting parallel features, check shared files:
-
-```bash
-# Task Board worktrees panel shows a pre-flight warning on shared files.
-# Or via CLI:
-bash em worktree list
-```
-
-The overlap detector is in `core/worktree.js → detectOverlap()`.
+Task Board worktrees panel shows a pre-flight warning on shared files, or run `bash em worktree list`.
+Overlap detector: `core/worktree.js → detectOverlap()`.
 
 ### 5. Finish
 
@@ -79,28 +60,12 @@ git worktree remove .worktrees/<slug>
 
 ## Key modules
 
-| File | Purpose |
-|------|---------|
-| `core/worktree.js` | Worktree manager: create, list, remove, detectOverlap |
-| `em validate <slug> <phase>` | Artifact gate CLI (blocks empty/stub phases) |
-| `rust-server/src/api/worktrees.rs` | Worktree endpoint handlers |
-| `rust-core/src/worktree.rs` | Worktree manager + unit tests |
+Worktree manager: `core/worktree.js` (create/list/remove/detectOverlap), `rust-core/src/worktree.rs`; API handlers `rust-server/src/api/worktrees.rs`; gate CLI `em validate <slug> <phase>`. Table: `references/reference.md` §1.
 
 ## Useful commands
 
-```bash
-# List active worktrees (CLI preferred):
-bash em worktree list
-
-# Or git directly:
-git worktree list --porcelain
-```
+`bash em worktree list` (preferred) or `git worktree list --porcelain`. Details: `references/reference.md` §2.
 
 ## Common errors
 
-| Error | Cause | Fix |
-|-------|-------|-----|
-| 409 Conflict | Feature already has an active worktree | Remove existing worktree first |
-| Branch already exists | Prior failed isolation | `git branch -D em-wt-<slug>` then retry |
-| Specs not found | Specs not committed before isolation | Commit `specs/<slug>/` to the branch |
-| Overlap warning | Two features touch the same file | Serialise those features or resolve conflict plan |
+409 Conflict → remove the existing worktree; Branch already exists → `git branch -D em-wt-<slug>` and retry; Specs not found → commit `specs/<slug>/` first; Overlap warning → serialise the features. Full table: `references/reference.md` §3.

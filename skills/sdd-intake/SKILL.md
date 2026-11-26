@@ -66,44 +66,9 @@ Never load a whole input document when the map can point at the sections you nee
 
 ### Step 0.5 — Classifier Pre-Pass
 
-> `classify` has no CLI equivalent; this is an intentional MCP-only call.
+Read `references/classifier.md` for the full classifier JSON schema, decision logic, and data-privacy note.
 
-After reading all documents (Step 1), concatenate the requirements text and call the `classify`
-MCP tool (truncated to first ~20 000 tokens):
-
-```json
-{
-  "state": "<requirements text, truncated to ~20k tokens>",
-  "questions": {
-    "actors":             { "type": "noul", "instructions": "Do the documents clearly identify distinct user actors with named roles and responsibilities?" },
-    "features":           { "type": "noul", "instructions": "Are discrete, countable features or user stories enumerated (not just described in prose)?" },
-    "acceptance_criteria":{ "type": "noul", "instructions": "Do the documents contain testable acceptance criteria (Given/When/Then or numbered conditions) per feature?" },
-    "data_model":         { "type": "noul", "instructions": "Are key entities, relationships, and cardinality described?" },
-    "integrations":       { "type": "noul", "instructions": "Are external systems named with integration direction, or is standalone scope explicit?" },
-    "scope_boundary":     { "type": "noul", "instructions": "Are both in-scope and out-of-scope boundaries stated?" },
-    "tech_constraints":   { "type": "noul", "instructions": "Are stack, deployment target, or NFRs (performance, security, scale) stated?" },
-    "overall":            { "type": "score", "instructions": "Overall SDD pipeline readiness of this requirements document.", "range": [1, 5] }
-  }
-}
-```
-
-**Decision logic** (confidence threshold default 0.75; override with `CLASSIFIER_CONFIDENCE_THRESHOLD`):
-
-- **Fast-pass**: every `noul` probability ≥ 0.8 AND `overall` score ≥ 4.0 AND every answer `confidence` ≥ threshold
-  → report `✅ INTAKE PASSED (classifier fast-pass)` with per-dimension scores, set `classifier: "fast-pass"` in
-  `.intake-passed.json`. **Still write `.intake-passed.json` with all fields the LLM path writes** (score, dimensions, source_hashes, requirements_inventory). Skip Step 2–3.
-
-- **Fast-fail**: any of `actors`, `features`, or `acceptance_criteria` (the critical dimensions) has `noul`
-  probability < 0.2 AND its `confidence` ≥ threshold
-  → report `❌ INTAKE: NOT READY (classifier fast-fail)` naming the failing dimensions. Skip Step 2–3.
-
-- **Otherwise** (borderline scores, any answer `confidence` < threshold, error, `CLASSIFY_NO_BACKEND`,
-  `CLASSIFY_MODEL_NOT_FOUND`, `CLASSIFY_UNSUPPORTED_QUESTION`): silently fall through to Step 2 —
-  behavior is identical to today.
-
-**Data-privacy note:** when `backend` is `ollama`, all processing is local. If the optional TypeSafe
-cloud backend is configured (`TYPESAFE_API_KEY`), the requirements text is sent to `api.typesafe.ai`.
-
+### Step 2 — Score the 7 Dimensions
 
 Evaluate each dimension on a 3-point scale:
 
@@ -133,11 +98,7 @@ Count the number of questions you need to ask to reach READY:
 
 ### Step 4a — Greenlight (READY)
 
-Compute a SHA-256 hash for each assessed document:
-```bash
-sha256sum <file1> <file2> ...
-```
-Store the results in `source_hashes` (path → hash) so downstream skills can detect requirement drift.
+Compute sha256 for each file. Write `docs/input/.intake-passed.json`. Read `references/templates.md` for the full schema and report format.
 
 ### Step 4a.1 — Build the Requirements Inventory
 
@@ -149,21 +110,7 @@ line in the SRS — not just to the AI's summary of it.
 1. Walk each assessed document section (use the `_map.md` line ranges from Step 1).
 2. Extract every atomic, testable statement — one requirement, business rule, constraint, or
    validation rule per entry. Split compound sentences ("X shall do A and B") into separate entries.
-3. Assign IDs `REQ-NNN`, sequential across the whole project. If `docs/input/requirements-inventory.json`
-   already exists, read it first and continue the counter — never renumber existing entries.
-4. Each entry:
-   ```json
-   {
-     "id": "REQ-014",
-     "text": "One atomic requirement statement, close to the source wording.",
-     "source": "docs/input/srs.md:118-121",
-     "category": "functional | non-functional | constraint | business-rule",
-     "status": "active"
-   }
-   ```
-5. Merge into `docs/input/requirements-inventory.json` (a JSON array). Append new entries; never
-   edit or renumber existing ones. If a document revision changes a requirement's meaning, add a
-   new entry and mark the old one `"status": "superseded"`, `"superseded_by": "<new-id>"`.
+3. Extract atomic REQ-NNN entries to `docs/input/requirements-inventory.json`. Read `references/templates.md` for the entry schema and idempotency rules.
 
 This inventory is read by `/sdd-specify` (every FR must cite the REQ-IDs it derives from) and
 `/sdd-trace-audit` (flags REQs with no FR, and FRs with no REQ — orphan detection in both
@@ -171,76 +118,13 @@ directions). If `/sdd-specify` runs without intake ever having been run, it buil
 itself using this same procedure — this step is not a hard prerequisite, just the earliest point
 to do it once.
 
-
-Write `docs/input/.intake-passed.json`:
-
-```json
-{
-  "status": "ready",
-  "assessed_at": "<ISO date>",
-  "score": "<N>/14",
-  "documents_assessed": ["<list of files>"],
-  "source_hashes": {
-    "<file-path>": "<sha256>"
-  },
-  "dimensions": {
-    "actors": "present",
-    "features": "present",
-    "acceptance_criteria": "present",
-    "data_model": "present|partial",
-    "integrations": "present|partial|n/a",
-    "scope_boundary": "present|partial",
-    "tech_constraints": "present|partial"
-  },
-  "requirements_inventory": {
-    "path": "docs/input/requirements-inventory.json",
-    "count": "<N entries added this run>"
-  },
-  "notes": "<any advisory observations>"
-}
-```
-
-Report:
-```
-✅ INTAKE PASSED — ready for /sdd-feature or /sdd-project-plan
-   Score: <N>/14
-   Documents: <count> files assessed
-   Requirements extracted: <N> → docs/input/requirements-inventory.json
-   Advisory: <any non-blocking observations>
-▶ Next: /sdd-project-plan (multi-feature) or /sdd-feature <slug> (single feature)
-```
-
 ### Step 4b — Lightweight Ask (1–2 questions)
 
-Do NOT write a file. Just ask the questions directly:
-
-```
-⚠️ INTAKE: Almost ready — <N> clarification(s) needed before pipeline
-
-1. <specific question about the gap>
-2. <specific question about the gap>
-
-Once answered, re-run /sdd-intake to confirm readiness.
-```
-
-Questions must be **specific and bounded** — not "tell me more about X" but
-"What happens when a user tries to [action] without [precondition]?"
+Ask questions directly (no file). Read `references/templates.md` for the report format.
 
 ### Step 4c — Clarity Report (3+ questions)
 
-Write `docs/input/clarity-report.md` — read `clarity-report-template.md` for the full document template.
-
-Report to user:
-```
-❌ INTAKE: NOT READY — <N>/7 dimensions need clarification (<M> questions total)
-   Clarity Report written to: docs/input/clarity-report.md
-   Critical gaps: <list the ❌ dimensions>
-
-   Share the report with your stakeholder — it includes example answers
-   to show them what "enough detail" looks like.
-
-▶ After answers received: update docs/input/, then re-run /sdd-intake
-```
+Write `docs/input/clarity-report.md` (read `clarity-report-template.md`). Read `references/templates.md` for the report format.
 
 ## RULES
 

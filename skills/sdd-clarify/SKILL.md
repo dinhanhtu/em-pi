@@ -15,16 +15,7 @@ is blocked until every item is resolved.
 
 **Never assume. Never infer. Surface everything and wait.**
 
-> **Input document quality standard:**
-> SRS and requirement docs should be written specifically and completely before this gate runs.
-> - State exact behavior, not general intent ("clicking Save writes the record immediately" not "Save should work as expected")
-> - Name exact actors, roles, and data ("the project owner" not "the user")
-> - Use measurable targets ("response under 200ms" not "fast")
-> - Avoid "should", "may", "can" unless optionality is intentional
-> - Avoid passive voice without a named actor ("entries are shown" → "shown to whom?")
-> - Do not leave open questions in the document — resolve them before writing the SRS
->
-> Docs that do not meet this standard will generate a long clarifications list. Fix the doc instead.
+> **Input document quality standard:** SRS docs must be specific, named-actor, measurable, and free of open questions before this gate runs. Read `references/input-quality.md` for the full standard — docs failing it generate long clarification lists.
 
 ## Input
 
@@ -80,8 +71,6 @@ Never load a whole input document when the map can point at the sections you nee
 
 ### Step 2 — Extract Items Needing Clarification
 
-Scan all inputs for items in these four categories:
-
 #### Category A — Visual Observations (images, HTML, Figma, prototypes)
 Any behavioral detail that is only visible (not written). For each:
 - What element/screen it appears in
@@ -100,7 +89,6 @@ Patterns to flag:
 - Conflicting statements between sections
 
 #### Category C — Architecture Decisions (not yet made)
-
 Any structural choice that affects how the system is built and has not been decided in the inputs.
 
 **Trigger scan** — read `category-c-triggers.md` for the full trigger phrase → missing decision table plus structural choices to flag.
@@ -114,17 +102,12 @@ Any choice of library, algorithm, integration, or implementation approach:
 - Whether to reuse an existing component or build new
 
 #### Category E — Other (user-supplied questions)
-Anything the user explicitly flags as needing an answer before spec can be written, but does not fit
-categories A–D. These come from the user, not from scanning the inputs. Examples:
+Anything the user explicitly flags as needing an answer that does not fit categories A–D (not from scanning inputs):
 - A business rule not in any document that the user knows is undecided
 - A policy question that depends on a stakeholder conversation
 - A constraint that was mentioned verbally but never written down
 
-Use this category when the user adds their own item to the clarifications list.
-
 ### Step 3 — Score & Decide Output Mode
-
-Count total unresolved items across all categories:
 
 - **0 items** → all clear, write a brief PASS report and proceed to `/sdd-specify`
 - **1–3 items** → ask directly in response, no file needed
@@ -132,38 +115,11 @@ Count total unresolved items across all categories:
 
 ### Step 4a — All Clear (0 items)
 
-```
-✅ CLARIFY PASSED — no open decisions or unconfirmed observations
-   All inputs are sufficiently clear to proceed to spec authoring.
-▶ Next: /sdd-specify {slug}
-```
+Read `references/report-formats.md` §3 for the ✅ CLARIFY PASSED format.
 
 ### Step 4b — Lightweight (1–3 items)
 
-Ask directly without writing a file:
-
-```
-⚠️ CLARIFY: {N} item(s) need confirmation before spec can be written
-
-[A] Visual observation from {source}:
-    I see: {what you observe}
-    I would interpret this as: {behavioral rule}
-    → Is this correct? If not, what is the correct behavior?
-
-[B] Ambiguous requirement in {source}, section {X}:
-    The text says: "{quote}"
-    This could mean: (1) {interpretation A} or (2) {interpretation B}
-    → Which is correct?
-
-[C] Architecture decision not found in inputs:
-    {decision that needs to be made}
-    → What is the chosen approach?
-
-[E] Other — {describe the question or undecided item}:
-    → Your answer:
-
-Once answered, re-run /sdd-clarify or proceed directly to /sdd-specify with answers in hand.
-```
+Ask questions directly without writing a file. Read `references/report-formats.md` §1 for the ⚠️ format with [A]/[B]/[C]/[E] question blocks.
 
 ### Step 4c — Full Clarifications Document (4+ items)
 
@@ -176,15 +132,7 @@ When `clarifications.md` exists, check resolution status:
 1. Count rows with ⬜ (unresolved)
 2. Count rows with ✅ or ❌ (resolved)
 3. If any ⬜ remain → report which items are still open, block pipeline
-4. If all resolved → write resolved answers into `clarifications-resolved.md` as the audit trail,
-   then issue PASS
-
-```
-✅ CLARIFY PASSED — all {N} items resolved
-   Audit trail: specs/{slug}/clarifications-resolved.md
-▶ Next: /sdd-specify {slug}
-   (the spec should be authored using the resolved answers as ground truth)
-```
+4. If all resolved → write `clarifications-resolved.md` as audit trail, then issue PASS. Read `references/report-formats.md` §2 for the ✅ CLARIFY PASSED format.
 
 ## RULES
 
