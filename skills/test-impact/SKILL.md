@@ -10,7 +10,7 @@ One shared planner so no skill hand-writes `cargo test -p <crate>` (which misses
 dependents: a `rust-core` change breaks `rust-server` tests that `-p rust-core` never runs).
 
 ```bash
-TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
+TI="em test-impact"
 $TI plan                       # what would run and why (working tree + index + untracked vs HEAD)
 $TI run                        # run it; exit 1 if a test command fails, 2 if the planner itself fails
 $TI plan --base origin/main    # everything on this branch
@@ -23,7 +23,7 @@ $TI run --only cargo --cargo-args=--no-default-features   # CI-style: keep only 
 $TI run --compare-base         # re-run failing commands on a clean checkout of --base (or --compare-base REF); only NEW failures fail the run
 ```
 
-Run from inside the repo (or `--root`). Python stdlib only; needs `git`, and `cargo` for Rust.
+Run from inside the repo (or `--root`). Needs `git`, and `cargo` for Rust; Python tests need `python3`, JS tests `npx`.
 
 ## How a change becomes a test list
 

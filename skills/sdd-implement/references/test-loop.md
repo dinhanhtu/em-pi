@@ -8,7 +8,7 @@
    ```bash
    $TI run   # uncommitted changes vs HEAD
    ```
-   - `$TI` = `python3 $SKILL_DIR/scripts/impact.py` (`.claude/skills/test-impact` or `~/.claude/skills/test-impact`)
+   - `$TI` = `em test-impact`
    - Report scope verbatim: `coverage: N of M known test targets`; never write "all tests pass"
    - On the **last task of a feature**: `$TI run --base <main branch>` to cover everything on the branch
    - If no dedicated test exists and Step 1.5 didn't run: run a quick smoke check (import the module, call main function)

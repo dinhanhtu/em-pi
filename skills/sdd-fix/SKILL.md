@@ -96,7 +96,7 @@ For each file to modify:
 1. Derive a slug from the bug (e.g., `fix-rag-connection-leak`)
 2. Create `specs/{slug}/bugfix.md` with the analysis from Phase 1 and 2
 3. Apply the fix to the source files
-4. Verify with the `test-impact` skill: `python3 $SKILL_DIR/scripts/impact.py run` runs the tests of the changed code
+4. Verify with the `test-impact` skill: `em test-impact run` runs the tests of the changed code
    and of its callers in dependent packages. That output is the evidence for the "related callers verified" checklist
    item; report its scope (`coverage: N of M`), and a failure that also fails on a clean checkout is pre-existing
 5. **Lock the fix.** Commit the fix and its guard test together, then run `em bugs fix`. Read `references/phase3-commands.md` §1 for the full command flags, two-worktree verification semantics, runner examples, gitignored-file handling, and the waive fallback.

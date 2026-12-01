@@ -61,6 +61,8 @@ Selection is the gate, so keep `full` globs honest (lockfiles, CI, proto) and ne
 hook content stays; running it again replaces only its own block; `hook uninstall` removes it). pre-push
 diffs against `@{upstream}`, else `origin/main`/`origin/master`; pre-commit against `HEAD`. Failing tests
 block (exit 1); a planner failure only warns, because CI is the gate. `SKIP_TEST_IMPACT=1` bypasses it once.
+The hook calls the `em` binary that installed it (falling back to `em` on PATH; if neither exists it warns and
+does not block). A hook block written by the former Python script is replaced by the next `hook install`.
 Hooks are local to each clone and are not versioned.
 
 If `git config core.hooksPath` points at a shared or read-only directory (a Nix store, a dotfiles repo),

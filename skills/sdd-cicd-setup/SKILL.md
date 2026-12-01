@@ -27,7 +27,7 @@ Generate a production-ready CI/CD pipeline with security scanning, testing, and 
 
 ### Stage 1: Build & Test (5-10 mins)
 
-Checkout, setup env, install deps, lint, build artifacts, and run tests. On PRs run only affected tests via the `test-impact` skill (`impact.py run --base origin/$BASE --tier unit,integration,regression`, full suite on exit code 2); full suite on tags, nightly, manual runs — a large suite must never be the per-PR gate.
+Checkout, setup env, install deps, lint, build artifacts, and run tests. On PRs run only affected tests via the `test-impact` skill (`em test-impact run --base origin/$BASE --tier unit,integration,regression`, full suite on exit code 2); full suite on tags, nightly, manual runs — a large suite must never be the per-PR gate.
 
 Read `references/pipeline-stages.md` §1
 
@@ -39,7 +39,7 @@ Read `references/pipeline-stages.md` §1
 
 ### Stage 3: Integration Tests (5-15 mins)
 
-Spin up ephemeral services, run API and E2E tests, performance, and accessibility checks. E2E on PRs is the affected subset (`impact.py run --base origin/$BASE --tier e2e`), the whole E2E suite only nightly.
+Spin up ephemeral services, run API and E2E tests, performance, and accessibility checks. E2E on PRs is the affected subset (`em test-impact run --base origin/$BASE --tier e2e`), the whole E2E suite only nightly.
 
 Read `references/pipeline-stages.md` §2
 

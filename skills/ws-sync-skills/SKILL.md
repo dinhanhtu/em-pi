@@ -36,7 +36,7 @@ Without `--pi` the last target is skipped. The command writes these targets in o
 | `<--pi dir>/<n>/` | em-pi (`@em-ai/pi-skills`): same layout as `.gemini/skills/` |
 
 Whole skill folders are copied, not just `SKILL.md`: projects run scripts from the em-pi copy
-(for example a husky hook calling `em-pi/skills/test-impact/scripts/impact.py`), and a stale
+(for example a husky hook calling a script under `em-pi/skills/<skill>/scripts/`), and a stale
 `scripts/` fails there. A file removed from a skill is removed from every mirror; skills that
 exist only in em-pi are left alone, and `__pycache__` is never touched.
 

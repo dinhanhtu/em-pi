@@ -46,7 +46,7 @@ Select the tests for every module in scope with the shared planner (the `test-im
 reverse dependents, which a per-crate `cargo test -p <crate>` does not:
 
 ```bash
-TI="python3 $SKILL_DIR/scripts/impact.py"   # SKILL_DIR: .claude/skills/test-impact, else ~/.claude/skills/test-impact
+TI="em test-impact"
 $TI run --files <files in refactor scope>
 ```
 

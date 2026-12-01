@@ -82,8 +82,8 @@ Re-running every feature's e2e after each change does not scale. Once features h
 ask the diff which ones a change can break instead of running them all:
 
 ```bash
-python3 $SKILL_DIR/../test-impact/scripts/impact.py plan --base origin/main   # lists [e2e] steps per feature
-python3 $SKILL_DIR/../test-impact/scripts/impact.py run  --base origin/main --tier e2e   # BASE_URL must point at the app
+em test-impact plan --base origin/main   # lists [e2e] steps per feature
+em test-impact run  --base origin/main --tier e2e   # BASE_URL must point at the app
 ```
 
 A feature is selected when its `tasks.md` names a changed file (backticked path or directory) or the change is

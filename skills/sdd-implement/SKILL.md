@@ -42,7 +42,7 @@ Parallel tasks (marked `[P]`) may be done in any order within their phase. At ea
 | **Baseline tests** | `$TI plan + run --files <files this task will modify>` | GREEN → note "baseline: N passing"; RED → list as pre-existing, log learning, WARN and continue; not found → note and continue |
 
 > `docs/input/.intake-passed.json` absent → warn "intake never run"; ask whether to run `/sdd-intake` first.  
-> `$TI` = `python3 $SKILL_DIR/scripts/impact.py` (`.claude/skills/test-impact` or `~/.claude/skills/test-impact`). Follow the `test-impact` skill if it prints `FULL SUITE REQUIRED` or `unmapped`.  
+> `$TI` = `em test-impact`. Follow the `test-impact` skill if it prints `FULL SUITE REQUIRED` or `unmapped`.  
 > Do NOT fix pre-existing failures as part of this task.
 
 Drift confirm: log `bash em record-learning --skill sdd-implement --slug {slug} --outcome friction --signal gotcha --content "Proceeded despite requirement drift in <files>" --agent claude`
