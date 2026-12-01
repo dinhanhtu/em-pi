@@ -29,5 +29,5 @@ After the fix is applied, run:
 bash em record-learning --skill sdd-fix --slug {slug} --outcome success --signal gotcha --content "Root cause: [one sentence]. Fix: [one sentence]. Non-obvious because: [why]" --context "file paths and error messages involved" --agent claude
 ```
 
-Use `--signal mistake` if the bug was caused by a recurring anti-pattern worth avoiding.
+Use `--signal friction` if the bug was caused by a recurring anti-pattern worth avoiding.
 Use `--outcome friction` if multiple diagnostic attempts were needed before finding root cause.

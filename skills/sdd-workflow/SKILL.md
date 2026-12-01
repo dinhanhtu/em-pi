@@ -14,7 +14,7 @@ Every non-trivial idea or feature follows this pipeline end-to-end. **Do not jum
 This skill runs **continuously** through all stages:
 
 1. **Stage 1**: Write input doc → `docs/input/<slug>.md`
-2. **Stage 2**: Index → `index_project({ changed: true })`
+2. **Stage 2**: Index → `em index --changed`
 3. **Stage 3**: Plan → **[subagent]** invoke `/sdd-feature <slug>` → commit specs → **auto-proceed**
 4. **Stage 3b**: Behaviors → **[subagent]** invoke `/sdd-behaviors <slug>` → commit behavior store → **auto-proceed**
 5. **Stage 4**: Implement → **[subagent]** invoke `/sdd-implement <slug>` → **auto-proceed**
@@ -43,12 +43,10 @@ One file per idea. Use a short kebab-case slug.
 
 After writing the input doc, re-index so agents can retrieve it as context:
 
+```bash
+em index --changed   # only files git reports changed (fast)
+em index             # full re-index
 ```
-index_project({ path: "<project-root>", largeOnly: false })   # full re-index
-index_project({ path: "<project-root>", largeOnly: true })    # large files only (fast)
-```
-
-> Fallback (if MCP unavailable): `em index --changed` or `em index`
 
 ## Stage 3 — Plan (gated) [subagent]
 

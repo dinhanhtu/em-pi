@@ -5,11 +5,10 @@
 ```
 plugins/<id>/
 ├── plugin.json          # manifest (id, name, nav icon, views, optional backend)
-└── frontend/
-    └── view.js          # ES module: export function mount(container) { ... }
+├── frontend/
+│   └── view.js          # ES module: export function mount(container) { ... }
+└── backend.js           # optional; started by backend.cmd
 ```
-
-An optional `backend.js` (Node/any HTTP server) handles API routes when the plugin needs server-side logic.
 
 ```json
 {
@@ -19,18 +18,19 @@ An optional `backend.js` (Node/any HTTP server) handles API routes when the plug
   "author": "you",
   "description": "What this plugin does.",
   "apiVersion": "2.0.0",
-  "builtin": false,
+  "backend": { "cmd": "node backend.js" },
   "contributions": {
     "nav": { "title": "My Plugin", "path": "#/plugin/my-plugin", "icon": "fa-star" },
-    "views": ["frontend/view.js"],
-    "routes": "backend.js"
+    "views": ["view.js"]
   }
 }
 ```
 
+`em plugin scaffold <id> [--backend]` writes exactly this shape.
+
 - `builtin: true` — always enabled, no toggle in UI
-- `views` — array of frontend JS module paths (loaded via dynamic import)
-- `routes` — optional backend entry point (started as subprocess on plugin enable)
+- `views` — module names relative to `frontend/` (the dashboard imports `/api/plugins/<id>/frontend/<view>`, so write `view.js`, not `frontend/view.js`)
+- `backend.cmd` — optional command run in the plugin directory when the plugin is enabled, with `PLUGIN_PORT`, `PROJECT_ROOT` and `PROJECT_SLUG` in its environment. Nothing starts without it (`contributions.routes` is parsed but unused)
 - `icon` — any Font Awesome 6 class (e.g. `fa-chart-line`, `fa-code`, `fa-database`)
 
 ## §2 Frontend Contract
@@ -49,13 +49,15 @@ export function mount(container) {
 
 ```js
 // backend.js — plain HTTP server on process.env.PLUGIN_PORT
-const express = require('express');
-const app = express();
-app.get('/your-route', (req, res) => res.json({ data: 'hello' }));
-app.listen(process.env.PLUGIN_PORT || 4000, '127.0.0.1');
+const http = require('node:http');
+http.createServer((req, res) => {
+  if (req.url === '/your-route') { res.setHeader('Content-Type', 'application/json'); return res.end('{"data":"hello"}'); }
+  res.statusCode = 404; res.end();
+}).listen(process.env.PLUGIN_PORT || 4000, '127.0.0.1');
 ```
 
-Routes are proxied at `/api/plugins/<id>/your-route`.
+Routes are proxied at `/api/plugins/<id>/your-route` with the prefix removed. Prefer `node:http`: a
+plugin that needs an npm package must ship a `package.json`, which `em plugin install` runs `npm install` on.
 
 ## §4 Available Built-in APIs
 

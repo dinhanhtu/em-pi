@@ -35,7 +35,7 @@ Run `/sdd-behavior-audit <slug>` to compare the behavior store against implement
 
 - **Divergences** (code contradicts spec) → fix code or update spec, then commit as `fix(<slug>): align with BH-NNN`
 - **Untested P1 behaviors** → add missing tests immediately; do not sign off with uncovered P1s
-- **Untested P2/P3** → add to backlog via `update_task` for a follow-up, note in the report
+- **Untested P2/P3** → record a follow-up in the report (the task board has no create-task command: add a row to `specs/<slug>/tasks.md` and run `em import-tasks <slug>`), note in the report
 - **Stale tests** (deprecated behavior still asserted) → remove the test, commit as `test(<slug>): remove stale assertion for BH-NNN`
 
 If `behaviors.jsonl` does not exist (behaviors step was skipped), note it and continue — audit is a no-op without the oracle.
@@ -52,7 +52,7 @@ in the spec is satisfied by the implementation:
 
 Classify each AC: ✅ NEW | 📎 PRE-EXISTING | ⚠️ PARTIAL | ❌ MISSING
 
-- **❌ MISSING** → **HARD GATE — feature is NOT done.** Fix inline if small (S/XS lane). For larger gaps, open a follow-up task via `update_task`, link it to the MISSING AC ID, and get explicit user sign-off before closing the feature. Record a learning noting the gap.
+- **❌ MISSING** → **HARD GATE — feature is NOT done.** Fix inline if small (S/XS lane). For larger gaps, open a follow-up task (a row in `specs/<slug>/tasks.md`, then `em import-tasks <slug>`), link it to the MISSING AC ID, and get explicit user sign-off before closing the feature. Record a learning noting the gap.
 - **⚠️ PARTIAL** → document the gap. If intentional (out of scope, follow-up planned), note reason in the task update. If unintentional, treat as MISSING.
 - **📎 PRE-EXISTING** → acceptable. Note it so reviewers know the AC was not newly implemented.
 
@@ -65,7 +65,7 @@ After all tasks complete, examine any deferred tasks for patterns:
 
 ```bash
 # List deferred tasks and their last error
-list_tasks | grep FAILED
+em tasks -f <slug> --status failed
 ```
 
 Classify each deferral by gate type:
@@ -99,8 +99,8 @@ Run it if you want a regression test for this feature's implement patterns.
 
 ## 5. Sync feature status
 
-- All tasks done → `update_feature_status({ slug: "<slug>", status: "done" })` (project-hub MCP)
-- Some done, some deferred → `update_feature_status({ slug: "<slug>", status: "in-progress" })`
+- All tasks done → `em update-feature-status <slug> done`
+- Some done, some deferred → `em update-feature-status <slug> in-progress`
 
 ## 6. Report
 

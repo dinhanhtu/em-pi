@@ -100,7 +100,7 @@ When finished, report:
 - Sections included per file
 - Total line count
 - File paths
-- Suggest next steps (e.g., call `index_project({ path: ".", largeOnly: false })` to add these docs to RAG, or CLI fallback: `em index --changed`)
+- Suggest next steps (e.g., run `em index --changed` to add these docs to RAG)
 
 ## Documentation Freshness Tracking
 

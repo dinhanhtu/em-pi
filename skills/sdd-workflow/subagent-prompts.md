@@ -96,7 +96,7 @@ Proceed to 5e when tests pass (or skipped).
 Invoke /sdd-behavior-audit <slug>.
 - Divergences → fix code or spec, commit as "fix(<slug>): align with BH-NNN"
 - Untested P1 behaviors → add missing tests
-- Untested P2/P3 → add to backlog via update_task
+- Untested P2/P3 → add a row to `specs/<slug>/tasks.md` and run `em import-tasks <slug>`
 - Stale tests → remove, commit as "test(<slug>): remove stale assertion for BH-NNN"
 If specs/<slug>/behaviors.json does not exist, skip this gate.
 
@@ -110,7 +110,7 @@ If spec.md does not exist (S-lane or direct implementation), skip this gate.
 
 ### 5g. Mark Done
 After all gates pass, run:
-  update_feature_status({ slug: "<slug>", status: "done" })
+  em update-feature-status <slug> done
 Do not mark done until all applicable gates pass.
 
 Report: DONE (all gates passed) or BLOCKED at gate <5x> with the issue.

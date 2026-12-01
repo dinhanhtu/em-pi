@@ -11,9 +11,8 @@ Plan and execute a structured code refactor.
 1. Use `search_project` to understand the current architecture and all usages of the target code
 2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`
 3. Use `mcp_run` to inspect the code to be refactored and all its callers/dependents
-4. Use `list_tasks` to check if this refactor is already tracked
-5. Use `query_learnings` to load relevant experience:
-   - `bash em learnings --skill sdd-refactor --slug {slug} --compaction`
+4. Run `em tasks --status all` to check if this refactor is already tracked
+5. Load relevant experience: `em learnings --skill sdd-refactor --slug {slug}` (add `--compaction` to see whether compaction is due)
    - Apply prior learnings as context for this run
 
 ## What to refactor

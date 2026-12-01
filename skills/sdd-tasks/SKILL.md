@@ -121,10 +121,10 @@ Skipping this means the FE must use hardcoded strings or identity checks instead
 
 ## Record Token Usage
 
-After completing this phase (when running standalone, not via `sdd-feature`), record token usage so the tasks phase cost is captured. Skip this step if tasks were generated inside a full `sdd-feature` run — that skill calls `record_pipeline_tokens` once with all three phases at the end.
+After completing this phase (when running standalone, not via `sdd-feature`), record token usage so the tasks phase cost is captured. Skip this step if tasks were generated inside a full `sdd-feature` run — that skill calls `em record-tokens` once with all three phases at the end.
 
-Call via the `project-hub` MCP. Read `references/mcp-calls.md` §2 for the full `record_pipeline_tokens` call schema and token estimation guidance (~30–75k tasks phase).
+Run `em record-tokens <slug> --tasks <tokens> --time <minutes> --model "<id>"` — `references/mcp-calls.md` §2 has the token estimation guidance (~30–75k tasks phase).
 
-When finished, report: total tasks, parallel tasks, number of phases, and remind the user to import tasks into the dashboard with the `project-hub` MCP tool: `import_tasks({ slug: "{slug}" })` (or the `/sdd-import {slug}` command)
+When finished, report: total tasks, parallel tasks, number of phases, and remind the user to import tasks into the dashboard with `em import-tasks {slug}` (or the `/sdd-import {slug}` command)
 
 ▶ Next: `/sdd-import <slug>`  then `/sdd-implement <slug>`

@@ -29,8 +29,7 @@ If `specs/features.json` exists AND `$ARGUMENTS` were provided:
 - Check if `$ARGUMENTS` matches a feature ID (FEAT-XXX) or slug from the backlog
 - If matched, use that feature's full context (name, description, notes) as additional input
 - After generating the spec, update the feature status to "in-progress":
-  1. **CLI** (preferred): `bash em update-feature-status {slug} in-progress`
-  2. **Fallback MCP**: `update_feature_status({ slug: "{slug}", status: "in-progress" })`
+  `em update-feature-status {slug} in-progress`
 
 ### Step 0.5 — UI/Visual gate (run before any spec work)
 

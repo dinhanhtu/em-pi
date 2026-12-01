@@ -133,10 +133,10 @@ Verdict: `[PASS]` → record "Security: PASS" in task notes, proceed. `[FAIL]` �
 
 **Capture learning** (after each task):
 ```bash
-bash em record-learning --skill sdd-implement --slug {slug} --outcome <success|friction> --signal <mistake|positive|pattern> --content "<what went wrong / what worked and why>" --agent claude
+bash em record-learning --skill sdd-implement --slug {slug} --outcome <success|friction> --signal <positive|friction|gotcha|workaround|decision> --content "<what went wrong / what worked and why>" --agent claude
 ```
 
-**Compaction** (when `query_learnings` reports it needed): merge all entries into `specs/.learnings/active.md` grouped by Patterns That Work / Mistakes to Avoid / Gotchas / Workarounds. Footer: `<!-- compacted: {ISO timestamp} | entries: {count} -->`. Commit.
+**Compaction** (when `em learnings --compaction` reports it needed): merge all entries into `specs/.learnings/active.md` grouped by Patterns That Work / Mistakes to Avoid / Gotchas / Workarounds. Footer: `<!-- compacted: {ISO timestamp} | entries: {count} -->`. Commit.
 
 **Token estimation:** ~4 tokens/word read + generated. Small task: ~2k–5k prompt, ~1k–3k completion. Complex multi-file: ~8k–15k prompt, ~3k–8k completion.
 

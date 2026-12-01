@@ -49,7 +49,7 @@ For each directory found, check:
 
 ### Step 3 — Feature coverage gap
 
-Read `specs/features.json` (or `list_tasks` MCP) to find all features with
+Read `specs/features.json` (or `em tasks --status all --json`) to find all features with
 `status: done`. Cross-reference with Step 2:
 
 - Features with cassettes: `tests/sim/cassettes/<slug>/` exists

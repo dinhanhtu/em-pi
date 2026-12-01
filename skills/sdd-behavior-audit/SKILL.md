@@ -69,7 +69,7 @@ Say which behaviors you read code for; do not claim "no divergences" for ones yo
 - Untested behaviors feed `/sdd-testcases`; missing or wrong rules feed `/sdd-behaviors-update`.
 - Divergences: fix code or spec, commit, re-run until clean.
 
-▶ Next (all gates green): mark feature done — `update_feature_status({ slug: "<slug>", status: "done" })`
+▶ Next (all gates green): mark feature done — `em update-feature-status <slug> done`
 ▶ Next (divergences found): fix code/spec, commit, re-run audit until clean
 
 ## Input

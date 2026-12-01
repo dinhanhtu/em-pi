@@ -148,7 +148,7 @@ re-import would orphan runtime state. Instead:
    the B4 roll-up. **List** any unmatched new row (genuinely new) or old row (renamed/removed) — never
    drop silently.
 
-A plain `import_tasks({ slug })` is **insufficient** alone: its `INSERT OR REPLACE`
+A plain `em import-tasks <slug>` is **insufficient** alone: its `INSERT OR REPLACE`
 (`tasks.js:372-374`) restores only `done/todo` from the checkbox and drops in-progress/time/tokens.
 Stash and replay the runtime columns around it, or do the reconcile in SQL as above.
 

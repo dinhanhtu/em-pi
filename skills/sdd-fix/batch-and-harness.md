@@ -27,7 +27,7 @@ Commit the replay report:
 ```bash
 git add .em-sdd/sim/runs/   # gitignored — do not commit run output
 # Instead, note the verdict in the task update:
-update_task({ notes: "Harness replay: DIVERGED on status (blocked→done) — fix confirmed" })
+em update-task <TASK-ID> --notes "Harness replay: DIVERGED on status (blocked→done) — fix confirmed"
 ```
 
 **If no cassettes exist** (first time working on this slug):

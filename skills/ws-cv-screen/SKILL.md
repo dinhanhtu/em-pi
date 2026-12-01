@@ -96,5 +96,5 @@ other from the rubric alone; list differences in evidence and leave ranking to t
 
 ## Learnings
 
-If the human overrides a recommendation, ask why in one line and `record_learning` the criterion and the signal
+If the human overrides a recommendation, ask why in one line and `em record-learning --skill ws-cv-screen --signal friction --content "…"` the criterion and the signal
 that was misjudged so the rubric improves.

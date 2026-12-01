@@ -90,9 +90,9 @@ Read `reuse-table.md` for the full reuse-table format, `em inventory` invocation
 
 ## Record Token Usage
 
-After completing this phase (when running standalone, not via `sdd-feature`), record token usage so the plan phase cost is captured. Skip this step if the plan was authored inside a full `sdd-feature` run — that skill calls `record_pipeline_tokens` once with all three phases at the end.
+After completing this phase (when running standalone, not via `sdd-feature`), record token usage so the plan phase cost is captured. Skip this step if the plan was authored inside a full `sdd-feature` run — that skill calls `em record-tokens` once with all three phases at the end.
 
-Call via the `project-hub` MCP — read `references/plan-details.md` §2 for the exact `record_pipeline_tokens` call (plan_tokens/plan_time_secs fields) and token estimate (~25–80k, midpoint ~50k).
+Run `em record-tokens <slug> --plan <tokens> --time <minutes> --model "<id>"` — `references/plan-details.md` §2 has the token estimate (~25–80k, midpoint ~50k).
 
 When finished, report: number of files affected, research sources consulted, any constitution concerns, and the file path.
 

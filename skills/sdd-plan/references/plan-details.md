@@ -25,20 +25,10 @@ Before writing the plan, research better solutions:
    - Approach comparison table
    - Chosen approach and why
 
-## §2 — record_pipeline_tokens
+## §2 — Record plan tokens
 
-Call via the `project-hub` MCP:
-
-```
-record_pipeline_tokens({
-  slug: "<slug>",
-  plan_tokens: <tokens_used>,
-  plan_time_secs: <elapsed_seconds>,
-  time_mins: 0,
-  tokens_estimated: true,
-  implementer_type: "claude",
-  implementer_model: "<model-id>"
-})
+```bash
+em record-tokens <slug> --plan <tokens_used> --time <elapsed_minutes> --model "<model-id>"
 ```
 
 Estimate tokens: ~4 tokens/word for context read + generated text. Plan phase typically ~25–80k tokens. When unsure, use the midpoint (~50k).

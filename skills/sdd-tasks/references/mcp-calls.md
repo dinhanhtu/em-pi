@@ -10,20 +10,10 @@ check_permission_mirror({})
 
 If it returns `MISSING` strings for this feature's new permission group, add the FE INFRA task (step 2) before the tasks.md is committed. `ORPHAN` results are informational — no action required.
 
-## §2 — record_pipeline_tokens
+## §2 — Record tasks tokens
 
-Call via the `project-hub` MCP:
-
-```
-record_pipeline_tokens({
-  slug: "<slug>",
-  tasks_tokens: <tokens_used>,
-  tasks_time_secs: <elapsed_seconds>,
-  time_mins: 0,
-  tokens_estimated: true,
-  implementer_type: "claude",
-  implementer_model: "<model-id>"
-})
+```bash
+em record-tokens <slug> --tasks <tokens_used> --time <elapsed_minutes> --model "<model-id>"
 ```
 
 Estimate tokens: ~4 tokens/word for context read + generated text. Tasks phase typically ~30–75k tokens (single-stack ~30k, full-stack ~75k). When unsure, use the midpoint (~45k).

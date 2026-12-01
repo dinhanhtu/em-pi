@@ -18,7 +18,7 @@ A plugin extends the em dashboard with a new page/feature. It lives in `plugins/
 
 ## Plugin Manifest Shape
 
-Fields: id, name, version, author, description, apiVersion "2.0.0", builtin, contributions{nav{title,path,icon},views[],routes}. Full manifest + field notes: `references/plugin-contract.md` §1.
+Fields: id, name, version, author, description, apiVersion "2.0.0", optional backend{cmd}, contributions{nav{title,path,icon},views[]}. Full manifest + field notes: `references/plugin-contract.md` §1.
 
 ## Frontend Contract
 
@@ -35,16 +35,19 @@ Plain HTTP server on `process.env.PLUGIN_PORT`; routes proxied at `/api/plugins/
 ## Instructions
 
 1. **Understand the plugin idea** from `$ARGUMENTS`
-2. **Search for related code**: `search_project` for any existing feature it connects to
+2. **Search for related code**: `em search "<keywords>"` for any existing feature it connects to
 3. **Run the SDD pipeline** for this plugin as a feature:
    - Use `/sdd-feature <plugin-name>` to generate spec → plan → tasks
    - Category: `feature`, priority based on complexity
 4. **Scaffold the files** after tasks are imported:
-   - Create `plugins/<id>/plugin.json` with correct manifest
-   - Create `plugins/<id>/frontend/view.js` with `mount(container)` function
-   - If backend needed: create `plugins/<id>/backend.js`
-5. **Enable the plugin**: call `update_task` to mark tasks done, then instruct user to restart em to load the plugin
-6. **Verify**: `GET /api/plugins` should list the new plugin; navigate to `#/plugin/<id>` in the dashboard
+   ```bash
+   em plugin scaffold <id> --name "<Name>" --description "<one line>" --icon fa-<icon> [--backend]
+   ```
+   It creates `plugins/<id>/plugin.json`, `frontend/view.js` and, with `--backend`, `backend.js`;
+   edit them to implement the spec. It refuses a bad id or an existing directory.
+5. **Install and enable**: `em plugin install plugins/<id>` (copies it into `.em-sdd/plugins/`; rerun with `--force` after each edit), mark the tasks
+   done with `em update-task <TASK-ID> --status done`, then tell the user to restart em
+6. **Verify**: `em plugin list` shows it `enabled`; `GET /api/plugins` lists it; open `#/plugin/<id>` in the dashboard
 7. **Sync skills**: if you added any new skills during plugin development, run `/ws-sync-skills` to propagate them to Gemini CLI and OpenCode
 
 ## Rules

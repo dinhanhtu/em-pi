@@ -8,19 +8,19 @@ Sync skills from `.claude/skills/` (source of truth) to every agent target.
 
 ## How it works
 
-The `sync_skills` MCP tool (Rust, cross-platform) handles all file writes and
-removals. Call it, check the report, then rebuild the binary so updated
-templates are embedded.
+`em sync-skills` (Rust, cross-platform) writes every target and removes stale ones; the
+`sync_skills` MCP tool is the same code. It runs the skill lint first and refuses to write when
+the lint reports errors. Then rebuild the binary so the updated templates are embedded.
 
 ## Instructions
 
-### Step 1 — Run the sync tool
+### Step 1 — Run the sync, including em-pi
 
-```
-sync_skills({})
+```bash
+em sync-skills --pi /home/travis/Develop/em-pi/skills   # or: export EM_PI_SKILLS=… once
 ```
 
-This writes to all 9 targets in one call:
+Without `--pi` the last target is skipped. The command writes these targets in one pass:
 
 | Target | Format |
 |---|---|
@@ -33,8 +33,12 @@ This writes to all 9 targets in one call:
 | `~/.gemini/skills/<n>/SKILL.md` | global Gemini skills (shared across projects) |
 | `~/.gemini/antigravity-cli/skills/<n>/SKILL.md` | global Antigravity (agy) skills |
 | `~/.config/opencode/skills/<n>/SKILL.md` | global OpenCode skills (shared across projects) |
+| `<--pi dir>/<n>/` | em-pi (`@em-ai/pi-skills`): same layout as `.gemini/skills/` |
 
-Stale entries (in any target but not in `.claude/skills/`) are removed automatically.
+Whole skill folders are copied, not just `SKILL.md`: projects run scripts from the em-pi copy
+(for example a husky hook calling `em-pi/skills/test-impact/scripts/impact.py`), and a stale
+`scripts/` fails there. A file removed from a skill is removed from every mirror; skills that
+exist only in em-pi are left alone, and `__pycache__` is never touched.
 
 ### Step 2 — Rebuild the binary
 
@@ -42,36 +46,19 @@ Stale entries (in any target but not in `.claude/skills/`) are removed automatic
 cargo build
 ```
 
-`build.rs` automatically copies the updated live dirs into
-`rust-core/src/assets/templates/` so `em init` and `em install-global`
-embed the latest skills on the next build. **No manual template editing needed.**
+`build.rs` copies the updated live dirs into `rust-core/src/assets/templates/` so `em init` and
+`em install-global` embed the latest skills on the next build. No manual template editing.
 
-### Step 3 — Sync to em-pi
-
-`/home/travis/Develop/em-pi/skills/` is the source for the `@em-ai/pi-skills` npm package
-(installed at `~/.omp/plugins/node_modules/@em-ai/pi-skills/`). It uses the same format as
-`.gemini/skills/` — `name:` + `tags:` in frontmatter, no `required_tools:`.
-
-Copy every skill folder from the already-formatted `.gemini/skills/` into em-pi. Copy the whole folder, not
-just `SKILL.md`: projects run scripts from this copy (for example a husky hook calling
-`em-pi/skills/test-impact/scripts/impact.py`), and a stale `scripts/` fails there with errors like
-`unrecognized arguments`.
-
-```bash
-for skill_dir in .gemini/skills/*/; do
-  name=$(basename "$skill_dir")
-  mkdir -p /home/travis/Develop/em-pi/skills/$name
-  rsync -a --exclude __pycache__ "$skill_dir" /home/travis/Develop/em-pi/skills/$name/
-done
-```
-
-Then commit in em-pi:
+### Step 3 — Commit em-pi
 
 ```bash
 cd /home/travis/Develop/em-pi
 git add skills/
 git commit -m "chore(skills): sync from em main"
 ```
+
+Do not `git add -A` there: the repo may also show a modified submodule pointer and untracked
+caches that are not part of this sync.
 
 ### Step 4 — Commit (em repo)
 
@@ -82,12 +69,13 @@ Stage and commit the changed files in this repo:
 - `.opencode/commands/`
 - `.opencode/skills/`
 - `.cursor/commands/`
+- `rust-core/src/assets/templates/` (refreshed by the rebuild in Step 2)
 
 Note: `~/.gemini/skills/`, `~/.gemini/antigravity-cli/skills/`, and `~/.config/opencode/skills/` are global (home dir) — they are synced but not committed to this repo.
 
 ## Rules
 
 - `.claude/skills/` is ALWAYS the source of truth — never sync in reverse
-- Run `em sync-skills` (or `sync_skills` MCP tool) after every skill edit
+- Run `em sync-skills --pi <em-pi skills dir>` after every skill edit
 - After syncing, run `cargo build` to embed updated templates into the binary
-- Always run Step 3 (em-pi sync) after Step 1 — em-pi must stay in lockstep with em
+- Always pass `--pi` (Step 1) so em-pi stays in lockstep with em

@@ -17,9 +17,10 @@ Read `owasp-checklist.md` for the full OWASP Top 10 checklist — per-category b
    - Note any security-sensitive areas (auth, payments, file uploads)
 
 2. **Automated Checks**
-   - Run `npm audit` or equivalent
-   - Grep for common vulnerability patterns
-   - Check for exposed secrets
+   - Run `em security-scan` first: regex SAST, secret and IaC findings with file:line, secrets redacted,
+     saved to `.em-sdd/security-report.json` (exit 1 on critical). Treat each finding as a candidate
+     for the resolve pass below, not as a verdict; it does not cover reachability or business logic
+   - Run `npm audit` or the ecosystem equivalent for dependency CVEs
 
 3. **Manual Code Review**
    - Review authentication/authorization logic
