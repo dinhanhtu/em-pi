@@ -1,6 +1,6 @@
 # SDD Sync Metrics — API Payloads & Reference
 
-## Section 1 — Session-token command variants (Phase 1c)
+## Section 1 — Session-token command variants
 
 ```bash
 # Single file
@@ -17,9 +17,9 @@ The output includes `start_date`, `input_tokens`, `output_tokens`, and `total_to
 
 `input_tokens` / `output_tokens` from this tool are **not trustworthy** — observed output/input
 ratios of 30–458× indicate cache tokens are folded into `output`. Use `total_tokens` only, and
-price it with a blended rate (see PHASE 3); never bill input and output separately from these figures.
+price it with a blended rate; never bill input and output separately from these figures.
 
-## Section 2 — Phase 3 Timeline POST + PATCH payloads
+## Section 2 — Timeline POST (create the row `em sync-metrics` fills)
 
 **POST** (new record):
 ```bash
@@ -30,25 +30,14 @@ curl -s -X POST "http://127.0.0.1:<PORT>/api/timeline" \
     "estStart":    "<planned start YYYY-MM-DD>",
     "estEnd":      "<planned end YYYY-MM-DD>",
     "owner":       "claude",
+    "featureSlug": "<slug>",
     "status":      "in-progress",
     "source":      "git"
   }'
 ```
 
-**PATCH** (update with real dates and cost):
-```bash
-curl -s -X PATCH "http://127.0.0.1:<PORT>/api/timeline/<id>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "featureSlug": "<slug>",
-    "actualStart": "<first-commit-date YYYY-MM-DD>",
-    "actualEnd":   "<last-commit-date YYYY-MM-DD>",
-    "estCost":     <estimated USD — tokens * $0.003 / 1000>,
-    "actualCost":  <same formula applied to real token count>
-  }'
-```
-
-Cost formula: `total_tokens * 0.000003` (blended Sonnet/Opus rate, $3/Mtok).
+`em sync-metrics --apply` then fills `actualStart`, `actualEnd` and `actualCost` on the row. It
+finds the row by `featureSlug`, so always set it.
 
 ## Section 3 — Phase 4 Coverage POST payload
 

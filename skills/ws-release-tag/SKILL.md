@@ -35,7 +35,7 @@ git commit -m "chore(release): bump version to $VERSION"
 
 ### 3. Generate release notes
 
-Use `ws-release-notes` from `$(git describe --tags --abbrev=0 HEAD^)..HEAD`. Save to `release-notes.md`.
+Run `em release-notes --version "v$VERSION" --out release-notes.md` (previous tag..HEAD). Use `--user-facing` for a public changelog.
 
 ### 4. Create and push tag
 

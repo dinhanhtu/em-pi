@@ -1,28 +1,34 @@
 ---
 name: ws-update-help
-description: Update all skill/command reference sections in the dashboard (CLI Mirror ? panel, Help page CLI Skills, .claude/rules/skill-triggers.md and GEMINI.md trigger tables) to match the current .claude/skills/ files. Only for the em source project.
+description: Update the hand-written skill lists (Help page CLI Skills Reference in public/index.html, .claude/rules/skill-triggers.md, .gemini/GEMINI.md trigger table) to match the current .claude/skills/ files. Only for the em source project.
 tags: [workspace, help, skills, maintenance]
 ---
 
-Sync the hardcoded skill reference sections with the actual installed skills.
+Bring the hand-written skill lists back in line with the installed skills.
 
 ## When to use
 
-Run this after adding, removing, or renaming any skill in `.claude/skills/` or `.gemini/skills/`.
+After adding, removing, or renaming a skill in `.claude/skills/`, or when `em skills-help --check` fails.
 
 ## Instructions
 
-### Step 1 — Discover current skills
+### Step 1 — Find the drift
 
 ```bash
-ls .claude/skills/*.md | sort
+em skills-help
 ```
 
-For each file read the frontmatter (`description:`, `tags:`) and build a complete skill inventory.
+Read-only. For each list it prints the skills with no entry (with the first sentence of their
+description) and the entries that name a skill that no longer exists:
 
-### Step 2 — Group by category
+- `public/index.html` — the **CLI Skills Reference** section only
+- `.claude/rules/skill-triggers.md` and `.gemini/GEMINI.md` (when present) — trigger-table rows
+- whether `public/index.html` and `rust-core/src/assets/web/index.html` differ
 
-Assign each skill to a group using these rules:
+The `?` panel in the dashboard terminal is filled from the skill files at runtime
+(`public/js/skills.js`), so it needs no edit.
+
+### Step 2 — Group each missing skill
 
 | Group | Skills |
 |---|---|
@@ -33,44 +39,37 @@ Assign each skill to a group using these rules:
 | Workspace Utilities | all `ws-*` skills |
 | Other | anything that doesn't fit above |
 
+Prefer an existing section in the HTML (e.g. Testing & Behaviors) over a new one.
+
 ### Step 3 — Update `public/index.html`
 
-Two sections to update:
+In the `<!-- CLI Skills Reference -->` section, add one row per missing skill and delete rows for
+stale ones, copying the surrounding markup:
+`<code>/skill-name</code>` + a short description (max 8 words; full text lives in the skill file).
+Preserve the structure; touch only that section.
 
-**A) CLI Mirror `?` panel** (`id="terminal-help"`)
-- One entry per skill: `/<name>` — first sentence of description
-- Group by category with `<h4>` headers
-- MCP tools section at bottom (read from `rust-core/src/mcp/tools/mod.rs`)
+### Step 4 — Update the trigger tables
 
-**B) Help page CLI Skills section** (`<!-- CLI Skills Reference -->`)
-- Two-column grid, same grouping
-- Each row: `<code>/skill-name</code>` + short description
+In `.claude/rules/skill-triggers.md` (and `.gemini/GEMINI.md` if it exists), add a row for each missing
+skill — natural-language phrases in the left cell, `` `/skill-name` `` in the right — and remove rows
+for stale ones. Do not reuse a phrase another row already claims; `em sim skills lint` flags collisions.
 
-### Step 4 — Update `.claude/rules/skill-triggers.md` and `GEMINI.md`
-
-In `.claude/rules/skill-triggers.md` (imported by `.claude/CLAUDE.md`) and in
-`GEMINI.md`'s `## SDD Skill Triggers` table, ensure every skill has a trigger row:
-- Pattern: natural language phrase → `/skill-name`
-- Add missing skills, remove deleted ones
-
-### Step 5 — Sync embedded assets
+### Step 5 — Sync the embedded copy and skills
 
 ```bash
 cp public/index.html rust-core/src/assets/web/index.html
+em skills-help --check      # must exit 0
+em sim skills lint          # must report 0 errors
 ```
 
-### Step 6 — Sync skills to Gemini + OpenCode
+Then run `/ws-sync-skills` to propagate to the other agents.
 
-After updating references, run `/ws-sync-skills` to propagate the skill list to Gemini CLI and OpenCode so all three agents stay in sync.
+### Step 6 — Report
 
-### Step 7 — Report
-
-List: skills added to reference, skills removed, files updated, sync status.
+List: skills added to each list, entries removed, files updated, and the final `--check` result.
 
 ## Rules
 
-- This skill is ONLY for the `em` source project (check for `public/index.html`)
-- For any other project, stop and say: "This skill only works in the em source project. Other projects use the Skills Browser plugin at #/plugin/skills-browser"
-- Keep descriptions short (max 8 words) in the reference panels — full descriptions live in the skill files
-- Preserve existing HTML structure — only update the content inside the designated sections
-- Run `cargo build -p rust-cli` after updating if you changed any Rust files
+- Only for the `em` source project (`public/index.html` exists). Elsewhere stop and say: "This skill only works in the em source project. Other projects use the Skills Browser plugin at #/plugin/skills-browser"
+- `em skills-help` reports; it never edits. The wording of descriptions and trigger phrases is yours.
+- Run `cargo build -p rust-cli` after the HTML copy so the dashboard embeds the new file.

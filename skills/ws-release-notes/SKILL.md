@@ -5,87 +5,35 @@ description: Use when generating release notes, a changelog entry, or a version 
 
 # Release Notes Generator
 
-Produces structured release notes from the git log between two refs.
+Release notes from the conventional commits between two refs, produced by `em release-notes`.
 
-## Inputs
+## Run
 
-| Field | Default | Example |
-|---|---|---|
-| `FROM` | previous tag | `v1.0.9` |
-| `TO` | `HEAD` or current tag | `v1.0.10` |
-| Audience | technical | `technical` / `user-facing` |
-
-If `FROM` is unknown: `git describe --tags --abbrev=0 HEAD^` finds the previous tag.
-
-## Step-by-step
-
-1. **Collect commits**
-   ```bash
-   git log v1.0.9..v1.0.10 --oneline --no-merges
-   ```
-2. **For each commit** — expand body if needed:
-   ```bash
-   git log v1.0.9..v1.0.10 --pretty=format:"%h %s%n%b" --no-merges
-   ```
-3. **Group by type** from the conventional commit prefix:
-   - `feat` → Features
-   - `fix` → Bug Fixes
-   - `perf` → Performance
-   - `refactor` + `style` → Internal Changes (omit from user-facing notes)
-   - `docs` → Documentation
-   - `chore` + `ci` + `test` → Maintenance (omit from user-facing notes)
-   - `BREAKING CHANGE` footer → Breaking Changes (always first, always shown)
-4. **Write the note**
-
-## Output Template
-
-```markdown
-## [VERSION] — YYYY-MM-DD
-
-### Breaking Changes
-- description (commit abc1234)
-
-### Features
-- description (commit abc1234)
-
-### Bug Fixes
-- description
-
-### Performance
-- description
-
-### Documentation
-- description
-
-### Maintenance
-- description
+```bash
+em release-notes                          # previous tag..HEAD, technical, to stdout
+em release-notes v1.0.9 v1.0.10           # or v1.0.9..v1.0.10
+em release-notes v1.0.9 v1.0.10 --user-facing
+em release-notes --out release-notes.md   # write a file instead of stdout
+# --version <v>  heading version (default: TO if it is a tag, else "Unreleased")
+# --date YYYY-MM-DD  heading date (default: committer date of TO)
 ```
 
-- Omit empty sections.
-- User-facing notes: omit Maintenance and Internal Changes; rewrite descriptions in plain language.
-- Technical notes: keep all sections; include commit hash references.
+With no FROM, the previous tag is used: the tag before TO when TO is itself a tag, otherwise the
+latest tag. A repository with no earlier tag needs an explicit FROM.
 
-## Rules
+## What it produces
 
-- One bullet per commit; do not merge unrelated commits.
-- Bullet starts with a capital letter, ends without a period.
-- Breaking changes always appear first regardless of commit order.
-- If a commit body contains `BREAKING CHANGE:`, extract that text as the bullet.
-- Scope in parentheses is optional in the bullet: include when it aids clarity.
+`## [VERSION] — DATE`, then these sections in order, empty ones omitted:
+Breaking Changes · Features · Bug Fixes · Performance · Documentation · Internal Changes · Maintenance · Other Changes.
 
-## Example
+- `feat`, `fix`, `perf`, `docs` map to their own sections; `refactor`/`style` → Internal Changes;
+  `chore`/`ci`/`test`/`build`/`revert` → Maintenance; a subject that is not `type(scope): text` → Other Changes (never dropped).
+- A `!` marker or a `BREAKING CHANGE:` footer puts the commit under Breaking Changes, using the footer text
+  as the bullet. It appears only there.
+- One bullet per commit, git order (newest first), first letter capitalised, trailing period removed.
+  Technical bullets end `(scope, hash)`; `--user-facing` omits hashes and the Internal, Maintenance and Other sections.
 
-```markdown
-## [v1.0.10] — 2025-08-20
+## After running
 
-### Features
-- Add RAG search fallback for blocked task implementation (core)
-- Add `em metrics` command for ledger calibration
-
-### Bug Fixes
-- Resolve stuck "Running…" button in batch task modal (taskboard)
-
-### Maintenance
-- Bump rust-core to edition 2024
-- Update GitHub Actions to use ubuntu-24.04
-```
+The wording is the commit subjects verbatim. For user-facing notes, **rewrite the bullets in plain
+language yourself** — the command filters, it does not rephrase. Do not add, merge or reorder commits.
