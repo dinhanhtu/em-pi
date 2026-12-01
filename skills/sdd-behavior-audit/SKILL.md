@@ -6,100 +6,72 @@ tags: [sdd, qa, audit, gap-analysis, behaviors]
 
 # Behavior Gap Audit
 
-Compare the behavior store (`behaviors.jsonl`) against implementation and test coverage to surface:
-- Untested behaviors (spec says X, no test covers it)
-- Unspecified code (implementation does Y, no behavior rule for it)
-- Divergences (store says X, code does Z)
-- Stale tests (deprecated behavior still tested)
+Compares the project behavior store (`specs/behaviors.jsonl`) with the tests that cite it. Auditing
+the **project store**, not a feature snapshot, is what catches a later feature breaking an earlier
+feature's rule.
 
-## Audit Dimensions
+`em behavior-audit` does the mechanical half. Deciding whether code actually does what a rule says
+is a reading task, and stays with you.
 
-### Coverage Matrix
-For each domain (UI, auth, business-logic, API, data, integration):
-- Count total active behaviors
-- Count behaviors with test coverage (manual testcases.json + unit tests + e2e)
-- Identify gaps and divergences
+## Run
 
-### Severity Classification
-- 🔴 **Critical**: Divergences — code contradicts spec
-- 🟡 **Warning**: Untested P1 behaviors — critical paths without coverage
-- 🟢 **Info**: Untested P2/P3 — lower priority, add to backlog
-- ℹ️ **Cleanup**: Stale tests for deprecated behaviors
-
-## Output
-
-Produces a coverage matrix table and actionable recommendations:
-- Which behaviors need tests
-- Which code needs spec backing
-- Which divergences need resolution (fix code or update spec)
-
-## Workflow
-
-### Step 1: Load Project Behavior Store
-
-**Source**: `specs/behaviors.jsonl` (project-level store, not per-feature snapshots)
-
-```javascript
-const fs = require('fs');
-const projectBehaviors = fs.readFileSync('specs/behaviors.jsonl', 'utf-8')
-  .split('\n')
-  .filter(Boolean)
-  .map(line => JSON.parse(line));
-
-// Filter for ACTIVE behaviors only
-const activeBehaviors = projectBehaviors.filter(b => b.status === 'active');
+```bash
+em behavior-audit [SLUG]
 ```
 
-**Important**: Audit against the **project store** (`specs/behaviors.jsonl`), not the feature snapshot (`specs/{slug}/behaviors-snapshot.jsonl`). This enables cross-feature regression detection.
+Writes `specs/<SLUG>/behavior-audit.md` (`specs/behavior-audit.md` without a slug; the slug's `specs/`
+folder must exist) and prints the findings. Exit 0.
 
-### Step 2: Audit Implementation Coverage
+A behavior counts as **covered** when its exact ID appears in a test file or in a
+`specs/*/testcases.json` (matched as a whole token: `BH-001` does not match `BH-0011` or `RENAME-BH-001`).
+Test files: `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `test/`, `e2e/`, `cypress/`, `tests.rs`,
+`*_test.go`, `*_test.py`, `test_*.py`, `*.feature`. Mentions in source files or docs are not evidence.
 
-For each active behavior:
-1. **Check if code implements it**: Search for the function/module that should implement this behavior
-   - Use `mcp_run` with `grep` to find relevant files
-   - Manually verify the logic matches the `given/when/then`
-2. **Flag gaps**:
-   - **Divergence** (🔴): Code contradicts the behavior rule
-   - **Missing** (🟡): No code found for this behavior
-   - **Covered** (✅): Code correctly implements behavior
+| Finding | Meaning |
+|---|---|
+| 🟡 Untested P1 | active P1 behavior no test or testcase cites |
+| 🟢 Untested P2/P3 | same, lower priority |
+| ℹ️ Stale test | a test cites a `deprecated`/`superseded` behavior (the report names the replacement) |
+| 🟡 Unknown ID | a test cites an ID shaped like the store's (`PREFIX-<n>`) that the store lacks |
 
-### Step 3: Audit Test Coverage
+The coverage matrix splits each domain into automated, manual-only and untested.
 
-For each active behavior:
-1. **Check unit tests**: Search for test files that assert this behavior
-   - Use `mcp_run` with `grep` to find test assertions
-2. **Check e2e tests**: Look for Playwright/Cypress tests covering this behavior
-3. **Check manual testcases**: Read `specs/{slug}/testcases.json` files
-4. **Flag gaps**:
-   - **Untested P1** (🟡): Critical behavior with no test coverage
-   - **Untested P2/P3** (🟢): Lower priority, note for backlog
+## What the command does not decide
 
-### Step 4: Detect Cross-Feature Regressions
+A cited ID proves a test *mentions* a behavior, not that it asserts it. These need you:
 
-**This is the key advantage of auditing against the project store.**
+1. **Divergences** (🔴, code contradicts the rule). For each untested P1 behavior, and any behavior
+   whose test looks thin, find the implementing code (`grep`/`search_project`) and compare it with the
+   rule's given/when/then.
+2. **Unspecified code**: implementation with no rule behind it, when you come across it.
+3. **Cross-feature regressions**: when a divergent behavior belongs to an earlier feature, find which
+   later commit changed the code (`git log -S`, `git blame`).
 
-When Feature A defined behavior `BH-001` and Feature B's code later broke it:
-1. Audit Feature A's code against **all active behaviors** (not just Feature A's snapshot)
-2. If `BH-001` is no longer implemented or contradicted, flag as **cross-feature regression**
-3. Report which feature introduced the divergence (via `git blame` or recent commits)
+Record these inside the report's `<!-- review:start -->` … `<!-- review:end -->` block, one bullet per
+finding: the behavior ID, `file:line`, what the code does, and the action (`/sdd-fix`, or update the
+spec if the change was intentional). Re-running the command regenerates everything else and keeps that
+block.
 
-### Step 5: Identify Stale Tests
+## Report to the user
 
-For each test that references a behavior ID (via comments or test names):
-1. Check if the behavior's `status` is `deprecated` or `superseded`
-2. If YES → **Stale test** (ℹ️): Test asserts old behavior, should be removed or updated
+```
+BEHAVIOR AUDIT  (<n> active behaviors)
+  Untested P1: <n>   Untested P2/P3: <n>   Stale tests: <n>   Unknown IDs: <n>
+  Divergences: <the ones you confirmed, each with file:line | none found in the behaviors you reviewed>
+  Report: <path>
+```
 
-### Step 6: Generate Audit Report
-
-Produce `specs/{slug}/behavior-audit.md`. Read `report-template.md` for the full report format, section headings, table structure, and populated example.
+Say which behaviors you read code for; do not claim "no divergences" for ones you did not check.
 
 ## Integration
 
-- Triggered after spec updates or behavior store changes
-- Feeds into /sdd-testcases (guides what to generate next)
-- Feeds into /sdd-behaviors (identifies missing rules)
-- Notifies BA/Dev/QA based on finding severity
-- **Detects cross-feature regressions** by auditing against the full project store
+- Run after spec updates or behavior-store changes.
+- Untested behaviors feed `/sdd-testcases`; missing or wrong rules feed `/sdd-behaviors-update`.
+- Divergences: fix code or spec, commit, re-run until clean.
 
 ▶ Next (all gates green): mark feature done — `update_feature_status({ slug: "<slug>", status: "done" })`
 ▶ Next (divergences found): fix code/spec, commit, re-run audit until clean
+
+## Input
+
+$ARGUMENTS
