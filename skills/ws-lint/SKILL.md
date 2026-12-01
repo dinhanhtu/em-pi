@@ -4,51 +4,43 @@ description: Run format check and lint for detected languages in the workspace
 tags: [workspace, lint, format, quality]
 ---
 
-Run formatting and lint checks, auto-detecting languages by manifest files.
+Run formatting and lint checks for every language in the project with `em lint`.
 
-## Instructions
+## Run
 
-1. Detect languages by checking for manifest files in the project root:
+```bash
+em lint              # first 12 lines of output per failing step
+em lint --verbose    # full tool output
+```
 
-| File | Language | Format check | Lint |
-|------|----------|-------------|------|
-| `Cargo.toml` | Rust | `cargo fmt --all -- --check` | `cargo clippy --all -- -D warnings` |
-| `package.json` | JS/TS | `npx prettier --check .` or `npm run format:check` | `npx eslint .` or `npm run lint` |
-| `pyproject.toml` / `setup.py` | Python | `ruff format --check .` | `ruff check .` |
-| `go.mod` | Go | `gofmt -l .` (non-empty = fail) | `golangci-lint run` |
-| `flake.nix` / `*.nix` | Nix | `nixfmt --check .` or `alejandra --check .` | `statix check .` |
-| `deno.json` | Deno | `deno fmt --check` | `deno lint` |
-
-2. For JS/TS: prefer scripts from `package.json` (`format:check`, `lint`) if they exist; fall back to direct tool invocation.
-3. For Python: prefer `ruff` if available; fall back to `black --check .` + `flake8`.
-4. For Nix: prefer `nixfmt` if available; fall back to `alejandra`.
-5. Run all detected languages — don't stop at the first.
-
-## Output Format
-
-Start your response with exactly one of:
-- `[PASS]` — All checks passed
-- `[FAIL]` — Formatting or lint issues found
-
-Group results by language:
+Output starts with exactly one of `[PASS]` or `[FAIL]` and exits 1 on `[FAIL]`. It is then grouped by
+language, each with its `fmt` and `lint` result:
 
 ```
-### Rust [PASS/FAIL]
-- fmt: OK
-- clippy: 2 warnings (file:line — message)
-
-### Python [PASS/FAIL]
-- format: 3 files need reformatting
-- lint: OK
+### Rust [FAIL]
+- fmt: OK  (cargo fmt --all -- --check)
+- lint: FAIL  (cargo clippy --all -- -D warnings)
+    <first lines of tool output>
 ```
+
+## What it runs
+
+| Manifest | Format check | Lint |
+|---|---|---|
+| `Cargo.toml` | `cargo fmt --all -- --check` | `cargo clippy --all -- -D warnings` (`--no-default-features` on macOS) |
+| `package.json` | `npm run format:check` if that script exists, else `npx prettier --check .` | `npm run lint` if it exists, else `npx eslint .` |
+| `pyproject.toml` / `setup.py` | `ruff format --check .` (else `black --check .`) | `ruff check .` (else `flake8 .`) |
+| `go.mod` | `gofmt -l .` (any output = fail) | `golangci-lint run` |
+| `flake.nix` / `*.nix` | `nixfmt --check .` (else `alejandra --check .`) | `statix check .` |
+| `deno.json` | `deno fmt --check` | `deno lint` |
+
+Every detected language runs, format before lint, and a failure never stops later steps. A tool that
+is not installed prints `[SKIPPED] — tool not found: <tool>`; it does not fail the run.
 
 ## Rules
 
-- Always run format first (cheaper, faster feedback)
-- If format fails, still run lint to surface all issues in one pass
-- On macOS or when ort feature is unavailable, use `--no-default-features` for Rust clippy
-- Do not auto-fix without user confirmation — show what would change and ask
-- Skip a language's lint tool if not installed (note it as `[SKIPPED] — tool not found`)
+- Do not auto-fix: show what the tool reports and ask before running a formatter that rewrites files.
+- For a failure, quote the file:line and message from the output rather than paraphrasing.
 
 ## Capture Learning (friction only)
 

@@ -5,100 +5,48 @@ description: Use when starting work on a ticket that touches submodules, or when
 
 # Submodule Sync — Pre-Implementation Branch Setup
 
-When a project has submodules, each submodule that needs code changes must be on its own feature branch derived from the latest upstream integration branch. This skill automates the audit, pull, and branch-creation steps before implementation begins.
+When a project has submodules, each submodule that needs code changes must be on its own feature
+branch cut from the latest upstream integration branch. `em submodule-sync` does the git work.
 
 ## When to run
 
 - Before implementing any ticket that touches a submodule's source files
-- When you notice a submodule is on the wrong branch or detached HEAD
-- To get a status overview of all submodules in the repo
+- When a submodule is on the wrong branch or detached HEAD
+- To get a status overview of all submodules
 
 ## Usage
 
-```
-/ws-submodule-sync [ticket-id]
-```
-
-`ticket-id` is the branch name suffix (e.g. `EM-123`, `feature/my-feature`). If omitted, you will be prompted.
-
-## Step-by-step procedure
-
-### 0. Resolve ticket ID
-
-If `ticket-id` was not supplied, ask:
-
-> What is the ticket / branch ID for this work? (e.g. `EM-123`)
-
-### 1. List all submodules and their current state
-
 ```bash
-git submodule status
+em submodule-sync                                   # table: path, commit, branch, dirty
+em submodule-sync EM-123 --needs libs/a --needs libs/b            # dry run: print the plan
+em submodule-sync EM-123 --needs libs/a --needs libs/b --apply    # do it
 ```
 
-Report each submodule's:
-- Path
-- Current commit SHA (short)
-- Current branch (`git -C <path> branch --show-current` — empty means detached HEAD)
-- Whether it has uncommitted changes (`git -C <path> status --short`)
+`TICKET` is the branch suffix (`EM-123` → `feature/EM-123`; a value starting with `feature/` is used as is).
 
-Present as a table:
+## Procedure
 
-| Submodule | Branch | Dirty? | Action needed |
-|-----------|--------|--------|---------------|
-| ai-w-releases | v2.x (detached) | No | Sync + branch |
-| … | … | … | … |
+1. **Status** — run `em submodule-sync` with no arguments and show the table.
+2. **Decide which submodules need source changes** — this is the one judgment step. A submodule needs a
+   branch if a planned file change falls under its path. If it is unclear, ask the user before
+   continuing. If no ticket ID was given, ask: "What is the ticket / branch ID for this work?"
+3. **Dry run** — `em submodule-sync <ticket> --needs <path>...` prints, per submodule, what it would do.
+4. **Apply** — rerun with `--apply`. For **every** submodule, including read-only ones, it fetches and
+   pulls the integration branch (`origin/develop`, else `dev`, `main`, `master`) with `--ff-only`. For each
+   `--needs` submodule it then creates `feature/<ticket>`, or checks the existing one out and warns.
+5. **Report** the command's summary: `✓` branched, `-` pulled only, `✗` blocked, and the follow-up
+   command to commit the submodule pointer(s) in the parent repo.
 
-### 2. Identify submodules that need source changes
+Exit code is 1 if any submodule was blocked or failed.
 
-For each submodule, determine if the current ticket requires changes inside it:
-- Check if any planned file modifications fall under the submodule path
-- If yes → mark as **needs branch**
-- If no → mark as **read-only / skip**
+## Guards
 
-> If it is unclear which submodules need changes, ask the user before proceeding.
-
-### 3. Pull latest on ALL submodules (mandatory regardless of scope)
-
-For **every** submodule — even ones that won't be modified — pull the integration branch so the entire repo starts from a clean baseline:
-
-```bash
-cd <submodule-path>
-
-# Abort if dirty
-git status --short   # must be empty; if not → BLOCKED
-
-INTEGRATION=$(git branch -r | grep -E 'origin/(develop|dev|main|master)' | head -1 | sed 's|origin/||' | xargs)
-git fetch origin
-git checkout $INTEGRATION
-git pull origin $INTEGRATION
-```
-
-Report each update before moving on to branch creation.
-
-### 4. For each submodule that needs a branch
-
-Read `references/branch-procedure.md` §1 for the full fetch → integration-branch → feature-branch bash sequence, and the already-exists warning.
-
-### 5. Verify final state
-
-After processing all submodules, run:
-
-```bash
-git submodule status
-```
-
-And show the updated table. Every submodule that needed a branch should now show `feature/<ticket-id>` as its current branch.
-
-### 6. Notify the user
-
-Read `references/branch-procedure.md` §2 for the exact summary format (✓/— lines, submodule-pointer commit instruction).
-
-## Dirty submodule guard
-
-If a submodule has uncommitted changes at step 3, **do not pull or branch**. Instead warn:
-
-> `<submodule>` has uncommitted changes. Stash or commit them first, then re-run `/ws-submodule-sync`.
+- A submodule with uncommitted changes is **never** pulled or branched; it is reported `BLOCKED`. Tell the
+  user to stash or commit, then re-run.
+- A submodule that is not initialized is reported with `git submodule update --init <path>`.
+- `--needs` naming a path that is not a submodule is an error before anything runs.
+- A repository with no `origin/develop|dev|main|master` branch in a submodule is reported, not guessed.
 
 ## Integration with worktree workflow
 
-Read `submodule-reference.md` for the worktree integration sequence, key git commands reference, and common errors table.
+Read `submodule-reference.md` for the worktree integration sequence, key git commands and common errors.
