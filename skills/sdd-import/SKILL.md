@@ -5,32 +5,17 @@ description: Import tasks from a tasks.md file into the project's task board (li
 
 # SDD Import — Task Board Integration
 
-Use this skill to import a feature's task checklist into the central database for tracking and autonomous implementation.
+Import a feature's task checklist into the central database for tracking and autonomous implementation.
 
-## Instructions
-
-1. **Verify `tasks.md` exists**: Use `mcp_run` to check `ls specs/{feature-slug}/tasks.md`.
-2. **Run the import**: Use the `import_tasks` tool (project-hub MCP server):
-
-```
-import_tasks({ slug: "{feature-slug}" })
+```bash
+em import-tasks <feature-slug>
+em tasks -f <feature-slug> -s all      # verify
 ```
 
-> **Fallback** (if MCP tool unavailable): `em import-tasks {feature-slug}`
+`em import-tasks` parses `specs/<slug>/tasks.md` (task IDs, phases, stories, descriptions, file paths) and
+upserts into the `sdd_tasks` table in `lifecycle.db`; tasks already marked done are preserved. A missing
+`tasks.md` is an error. Verify with `em tasks`: the slug must appear with the expected number of `todo` tasks.
 
-## What it does
-- Parses `specs/{feature-slug}/tasks.md`.
-- Extracts task IDs, phases, stories, descriptions, and file paths.
-- Populates the `sdd_tasks` table in `lifecycle.db`.
-- Enables the feature to be implemented via `/sdd-implement` or the War Room.
-
-## Validation
-After importing, verify the status using the `list_tasks` tool (project-hub MCP):
-
-```
-list_tasks({ slug: "{feature-slug}" })
-```
-
-Confirm that the feature slug appears with the correct number of `todo` tasks.
+If `em` is unavailable, the project-hub MCP tools `import_tasks({ slug })` and `list_tasks({ slug })` do the same.
 
 ▶ Next: `/sdd-implement <slug>`  (or the War Room for role-based runs)

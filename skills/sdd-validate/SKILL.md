@@ -6,33 +6,28 @@ tags: [sdd, validation, gate]
 
 # SDD Validate — Artifact Quality Gate
 
-Run the shared SDD phase validator on a feature's artifact.
+`$ARGUMENTS` = `<slug> <phase>`, phase ∈ `spec` | `plan` | `testcases` | `tasks`.
 
-## Arguments
+```bash
+em validate <slug> <phase>
+```
 
-`$ARGUMENTS` — space-separated: `<slug> <phase>`
+Prints `WARNING: …` lines (stdout), `ERROR: …` lines (stderr), and a final verdict line:
 
-Examples:
-- `/sdd-validate testcase-execution spec`
-- `/sdd-validate my-feature tasks`
+```
+Gate: OK (<slug> <phase>)                      exit 0
+Gate: OK with N warning(s) (<slug> <phase>)    exit 0
+Gate: BLOCKED (<slug> <phase>): N error(s), M warning(s)    exit 1
+```
 
-Phase must be one of: `spec`, `plan`, `testcases`, `tasks`
-
-## Instructions
-
-1. Parse `$ARGUMENTS` into `slug` and `phase`.
-2. Call `validate_artifact({ slug: "<slug>", phase: "<phase>" })` (project-hub MCP).
-3. Report the result:
-   - **OK** — gate passes, proceed to the next phase.
-   - **OK with warnings** — surface warnings, continue.
-   - **Errors (blocked)** — report every error; do NOT advance past this gate.
-
-Fallback if MCP unavailable: `em validate <slug> <phase>`
-
-## Gate semantics
+It is the same validator the War Room and `sdd-feature` use; it reads `specs/<slug>/{spec,plan,testcases,tasks}`
+and rejects empty or stub artifacts.
 
 | Result | Action |
 |--------|--------|
-| OK | Proceed |
-| Warnings | Surface and continue |
-| Errors / blocked | STOP — fix artifact first, then re-run |
+| OK | Proceed to the next phase |
+| OK with warnings | Surface every warning, then proceed |
+| BLOCKED | Report every error and STOP — fix the artifact, re-run; never advance past a blocked gate |
+
+An unknown phase or a missing `specs/<slug>/<artifact>` is an error (exit 1). If `em` is unavailable, the
+`validate_artifact({ slug, phase })` MCP tool runs the same check.

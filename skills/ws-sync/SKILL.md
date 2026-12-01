@@ -6,15 +6,14 @@ description: Re-index changed files into the RAG knowledge base
 Current git status (to identify changed files):
 !`git status --short`
 
-Files changed since last commit:
-!`git diff --name-only HEAD 2>/dev/null`
+Re-index changed files so agents retrieve updated context:
 
-Use the `index_project` tool (project-hub MCP server) to re-index changed files into the RAG vector database so agents can retrieve updated context:
-
-```
-index_project({ changed: true })
+```bash
+em index --changed
 ```
 
-> **Fallback** (if MCP tool unavailable): `em index --changed`
+It prints how many files and chunks were indexed. Then confirm which files were covered and, before starting
+implementation work, check one of them is findable: `em search "<keywords from a changed doc>"` (needs the dashboard: `em start`) or the
+`search_project` MCP tool.
 
-After indexing, confirm which files were indexed and remind me to search them with `search_project` (via the project-hub MCP tool) before starting implementation work.
+If `em` is unavailable, the project-hub MCP tool `index_project({ changed: true })` does the same.
