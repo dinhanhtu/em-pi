@@ -60,7 +60,7 @@ the live-model property, not for savings that do not exist.
 |---|---|
 | `openpyxl.load_workbook(data_only=True)` | `None` |
 | `pandas.read_excel` | `NaN` |
-| `convert_office` / RAG indexing (calamine, `rust-core/src/converter/xlsx.rs` → `Data::Empty`) | empty string |
+| `em convert` / RAG indexing (calamine, `rust-core/src/converter/xlsx.rs` → `Data::Empty`) | empty string |
 | Excel / LibreOffice | the correct number, on open |
 
 So the XLSX is for humans and must never be the machine-readable source. Consequences, all required:
@@ -68,7 +68,7 @@ So the XLSX is for humans and must never be the machine-readable source. Consequ
 - Set `wb.calculation.fullCalcOnLoad = True` so the file recalculates the moment it opens
   (writes `<calcPr fullCalcOnLoad="1"/>` — verified). Without it a reader may show blanks.
 - Keep the computed figures in Python and emit them to the HTML (inline JSON). The HTML is the artefact that gets indexed, diffed, and quoted.
-- Never point a later step, script, or `convert_office` call at the formula cells of the workbook
+- Never point a later step, script, or `em convert` call at the formula cells of the workbook
   you just wrote — it will read empty and silently report zeros.
 - If Excel or LibreOffice is available, bake the cache once so the file is also machine-readable:
   `soffice --headless --convert-to xlsx --outdir <dir> <file>`. Optional, not assumed present.

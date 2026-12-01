@@ -12,7 +12,7 @@ Screen one or more CVs against one JD. Output is a scorecard a human hiring mana
 
 `$ARGUMENTS`: a JD path (PDF/DOCX/MD) and one or more CV paths. If the JD is missing, ask for it. If it is the
 Product Engineer JD, use `rubric-product-engineer.md` in this folder; otherwise build a rubric first (below).
-Read PDFs/DOCX with the `convert_office` MCP tool (or the `read` tool); never summarise from filenames.
+Read PDFs/DOCX with `em convert <file>` (or the `read` tool); never summarise from filenames.
 
 ## Hard rules
 

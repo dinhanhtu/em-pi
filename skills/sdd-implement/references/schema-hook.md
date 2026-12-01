@@ -15,8 +15,8 @@ npx prisma generate
 
 **HARD GATE:** do not mark a schema task done without confirming the generated client compiles against the new schema. A stale client causes runtime TS errors that per-file lint alone will not catch.
 
-**Preferred verify via MCP:**
+**Verify:**
+```bash
+em check schema-drift --prisma-root resource-planning-be-nodejs
 ```
-check_schema_drift({ prisma_root: "resource-planning-be-nodejs" })
-```
-`OK` → proceed. `DRIFT` → run the fix command it prints, re-call until `OK`.
+`OK` → proceed. `DRIFT` (exit 1) → run the fix command it prints, re-run until `OK`. `SKIP` means no `prisma/schema.prisma` at that root: check `--prisma-root`.

@@ -44,9 +44,9 @@ The command prints the bug ID (`BUG-AIW-NNN`). Use it in the slug and in the com
 
 Before the full RCA pipeline, classify the bug:
 
-- **Mechanical** (unused import, typo, format, off-by-one in a single expression) → use `run_subagent` for a fast patch, skip to Phase 3:
-  ```
-  run_subagent({ runner: "local", prompt: "Fix this issue:\n<error>\n\nRelevant code:\n<snippet>" })
+- **Mechanical** (unused import, typo, format, off-by-one in a single expression) → use `em subagent` for a fast patch, skip to Phase 3:
+  ```bash
+  em subagent --runner local "Fix this issue:\n<error>\n\nRelevant code:\n<snippet>"
   ```
 - **Logic / design** (wrong algorithm, missing auth check, data race, architectural flaw) → proceed with the full Phase 1 → 3 pipeline below.
 

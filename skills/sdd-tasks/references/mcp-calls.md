@@ -1,14 +1,14 @@
 # MCP Call Reference — sdd-tasks
 
-## §1 — check_permission_mirror
+## §1 — em check permission-mirror
 
-**After writing tasks.md**, verify the mirror is already complete by calling:
+**After writing tasks.md**, verify the mirror is already complete:
 
+```bash
+em check permission-mirror [--be-file <path>] [--fe-file <path>]
 ```
-check_permission_mirror({})
-```
 
-If it returns `MISSING` strings for this feature's new permission group, add the FE INFRA task (step 2) before the tasks.md is committed. `ORPHAN` results are informational — no action required.
+Defaults point at the resource-planning layout; pass the flags for any other project. `SKIP` (a file not found) is not a pass: re-run with the right paths. If it exits 1 with `MISSING` strings for this feature's new permission group, add the FE INFRA task (step 2) before the tasks.md is committed. `ORPHAN` results are informational — no action required.
 
 ## §2 — Record tasks tokens
 

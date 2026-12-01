@@ -4,7 +4,7 @@
 
 When used alongside `/ws-worktree-workflow`, run this skill **after** creating the worktree but **before** `sdd-implement`:
 
-1. `worktree_create({ slug: "<slug>" })`
+1. `em worktree create <slug>`
 2. `/ws-submodule-sync <ticket-id>`  ← this skill
 3. `/sdd-implement <slug>`
 

@@ -32,9 +32,9 @@ If a specific path was given, use that instead.
 
 For each document:
 - **Markdown** → read directly (up to 500 lines per file)
-- **PDF/PPTX/DOCX/XLSX** → convert first using the `convert_office` tool (project-hub MCP), then read the returned markdown:
-  ```
-  convert_office({ path: "<absolute-path-to-file>" })
+- **PDF/PPTX/DOCX/XLSX** → convert first with `em convert`, then read the markdown:
+  ```bash
+  em convert <path-to-file> --out <path-to-file>.md
   ```
 - **PNG/JPG** → read the image directly (multimodal) to extract requirements info
 

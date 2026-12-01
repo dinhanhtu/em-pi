@@ -42,7 +42,7 @@ Read `references/calibration.md` for the Mode gate (N thresholds A/B/C), 0c base
 
 ## Step 1 — Convert inputs, chunk, and index
 
-Convert every input (PDF, DOCX, PPTX, XLSX) to Markdown with `convert_office`. Save alongside
+Convert every input (PDF, DOCX, PPTX, XLSX) to Markdown with `em convert <file> --out <name>.md`. Save alongside
 originals as `{name}.md`. Split files exceeding 500 lines on logical boundaries
 (`{name}-part1.md`, …). Index all converted chunks with `index_files`. Query via `search_project`
 during later steps instead of re-reading raw files.

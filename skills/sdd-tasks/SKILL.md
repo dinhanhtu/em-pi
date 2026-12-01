@@ -101,7 +101,7 @@ When a task adds new permission strings to the backend (e.g. `libs/common/permis
 2. **Emit a paired FE INFRA task**: add matching constants mirroring the exact BE string values.
    - Example: `Add PROJECT.DELIVERY_MILESTONE.{VIEW,CREATE,UPDATE,DELETE} to src/constants/permission.ts`
 3. Tag the task `[FE]` and `[P]` alongside the BE permission task (they are independent).
-4. After writing tasks.md, run `check_permission_mirror({})` — read `references/mcp-calls.md` §1 for the call and MISSING/ORPHAN result handling.
+4. After writing tasks.md, run `em check permission-mirror` (exits 1 on MISSING) — read `references/mcp-calls.md` §1 for the flags and MISSING/ORPHAN result handling.
 
 Skipping this means the FE must use hardcoded strings or identity checks instead of typed constants — both are bugs waiting to happen.
 

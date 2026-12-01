@@ -85,18 +85,18 @@ terminal and typing the command fresh. No `/clear` is needed.
 
 ## Subagent delegation
 
-Not every task needs a full `em orchestrate` session. Use the `run_subagent` MCP tool
+Not every task needs a full `em orchestrate` session. Use `em subagent`
 for bounded, text-in/text-out work that needs no file access or multi-step reasoning:
 
 | Task type | Use |
 |-----------|-----|
 | Full feature implementation | `em orchestrate <slug>` (isolated subprocess) |
 | Native subagent with tool access | Claude `Agent` tool |
-| Lint/format fix, one-liner patch, code snippet | `run_subagent(runner="local", prompt="...")` |
-| Gemini-model subtask | `run_subagent(runner="agy", prompt="...")` |
-| OpenAI Codex subtask | `run_subagent(runner="codex", prompt="...")` |
+| Lint/format fix, one-liner patch, code snippet | `em subagent --runner local "..."` |
+| Gemini-model subtask | `em subagent --runner agy "..."` |
+| OpenAI Codex subtask | `em subagent --runner codex "..."` |
 
-`run_subagent` is fastest for cheap text tasks — no session startup overhead, uses
+`em subagent` is fastest for cheap text tasks — no session startup overhead, uses
 the local LLM gateway. The response is raw text; you apply it yourself.
 
 ## Rules

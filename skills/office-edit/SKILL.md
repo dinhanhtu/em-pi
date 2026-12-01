@@ -133,7 +133,7 @@ Scanned PDFs have no text layer; `text` returns nothing for them.
 - If an op fails, nothing was written: fix the op and rerun the whole batch.
 - Do not change content the user did not ask to change. Report the op summary lines the tool prints.
 - Tracked changes, comments and images are not editable here (text inside a text box is reached by `replace` but has no block number). To add an image to a docx/xlsx use the `docx_insert_image` / `xlsx_insert_image` tools if available.
-- Convert a binary document to markdown for reading with `convert_office` (or `pandoc FILE.docx -t markdown`).
+- Convert a binary document to markdown for reading with `em convert FILE [--out FILE.md]` (or `pandoc FILE.docx -t markdown`).
 
 ## Limits
 
