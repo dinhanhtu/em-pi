@@ -6,14 +6,12 @@ Works on **any** project's `.em-sdd/data/lifecycle.db`.
 
 ## What changed (and what didn't)
 
-- **Schema migration is automatic.** `core/db.js:51-65` runs idempotent `ALTER TABLE sdd_tasks ADD
-  COLUMN …` for `parent_task_id` / `contract_id` (and token / git-user columns) on every open. The
-  *columns* already exist — do **not** re-add them as new work.
-- **The data is what's stale.** Rows imported before the new parser have `parent_task_id` and
+- **Schema migration is automatic.** `rust-core/src/db/migrations` runs on every open (`init_db`); the
+  `parent_task_id` / `contract_id` columns already exist — do **not** re-add them.
+- **The data is what's stale.** Rows imported before the current parser have `parent_task_id` and
   `contract_id` left `NULL`, even when the `task_id` is a dotted sub-task (`CKK-AUTH-BE-001.1`) or the
-  description still carries an inline `[CT:<id>]` tag. The board's parent⇄child roll-up
-  (`applyStatusHierarchy`, `server/internal/routes/tasks.js:188-247` / `448-469`) is a no-op until
-  `parent_task_id` is populated, so sub-task parents show wrong done/total badges.
+  description still carries an inline `[CT:<id>]` tag. The parent⇄child roll-up only runs when a child's
+  status changes, so sub-task parents show wrong done/total badges until the links exist.
 - **A fully pre-scheme project needs more than a backfill.** If every id is still legacy `{slug}-T###`
   *and* the `tasks.md` files were never regenerated (no PROJ / Feature Code declared), there are no
   new-scheme ids to link or reconcile against — the markdown must be **re-schemed first** (**B0**)
@@ -21,52 +19,43 @@ Works on **any** project's `.em-sdd/data/lifecycle.db`.
 - **Only `sdd_tasks` is affected.** `project_tasks` (the War Room execution log) is untouched — leave
   it alone.
 
-## Canonical rules (must match the parser/server)
+## Canonical rules (the command and the importer share them)
 
-From `parseTasksMd` (`server/internal/routes/tasks.js:188-247`):
-- New-scheme id: `^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){2,}-\d{1,4}(?:\.\d+)?$`. Legacy id `T\d+` is stored
-  namespaced as `{slug}-T001`.
-- `parent_task_id` = a non-legacy id's substring before its **last** dot; `NULL` otherwise (parents
-  are one level deep — single dot).
-- `contract_id` = the value inside a `[CT:<id>]` tag; `NULL` otherwise.
+From `rust-core/src/task_import.rs`:
+- New-scheme id: `{PROJ}-{FEAT}-{LAYER}-{NNN}` with an optional `.N` sub-task suffix. Legacy id `T\d+` is
+  stored namespaced as `{slug}-T001`.
+- `parent_task_id` = a non-legacy id's substring before its **last** dot; `NULL` otherwise.
+- `contract_id` = the value inside a `[CT:<id>]` tag (description first, then notes); `NULL` otherwise.
 
-Roll-up from `applyStatusHierarchy`: all children `done` → parent `done`; any child started/done but
+Roll-up (`TaskRepo::rollup_parent`): all children `done` → parent `done`; any child started/done but
 not all done → parent `in-progress`; otherwise `todo`.
 
 ## WORKFLOW
 
-**B1 — Locate db & confirm schema.** `$ARGUMENTS` gives the project root.
+**B1–B4, B6 — one command.** `$ARGUMENTS` gives the project root (`em --root <path>`).
 ```bash
-DB="$ROOT/.em-sdd/data/lifecycle.db"; test -f "$DB" || { echo "No db at $DB"; exit 1; }
-sqlite3 "$DB" "ALTER TABLE sdd_tasks ADD COLUMN parent_task_id TEXT;" 2>/dev/null || true
-sqlite3 "$DB" "ALTER TABLE sdd_tasks ADD COLUMN contract_id TEXT;"   2>/dev/null || true
+em migrate task-links            # assess: counts, then one line per row it would patch (writes nothing)
+em migrate task-links --apply    # snapshot lifecycle.db, backfill, roll parents up, verify
 ```
+- It refuses when `.em-sdd/data/lifecycle.db` does not exist. Stop `em` first if it is serving that db.
+- The first line gives `parent_task_id to set`, `contract_id to set` and `legacy T### ids`.
+- `--apply` snapshots the db to `lifecycle.db.bak-pre-scheme-migration` (a numbered name if one exists),
+  fills only empty slots through the task repo (so the git-tracked task log records the change and every
+  runtime column survives), then rolls every parent's status up from its children.
+- It ends with `orphan_children=N ct_still_missing=M`; expect both `0`. An orphan child is listed with
+  the parent id that is not on the board. A second run reports `nothing to backfill`.
+- Rollback: stop em, `cp <db>.bak-pre-scheme-migration <db>`.
 
-**B2 — Back up first (non-negotiable).** Stop the server if it's writing this db (`ss -tulwn | grep 3300`).
-```bash
-cp "$DB" "$DB.bak-pre-scheme-migration"   # rollback: cp "$DB.bak-pre-scheme-migration" "$DB"
-```
-
-**B3 — Assess.**
-```bash
-sqlite3 -box "$DB" "
-SELECT COUNT(*) AS total,
-  SUM(task_id LIKE '%.%' AND (parent_task_id IS NULL OR parent_task_id='')) AS need_parent,
-  SUM(description LIKE '%[CT:%]%' AND (contract_id IS NULL OR contract_id='')) AS need_ct_desc,
-  SUM(COALESCE(notes,'') LIKE '%[CT:%]%' AND (contract_id IS NULL OR contract_id='')) AS need_ct_notes,
-  SUM(task_id GLOB '*-T[0-9]*' OR task_id GLOB 'T[0-9]*') AS legacy_ids
-FROM sdd_tasks;"
-```
-Also probe whether the **markdown** is already re-schemed and whether the project even has the codes:
+**Route.** After the assess run, also probe whether the **markdown** is already re-schemed and whether
+the project even has the codes:
 ```bash
 grep -rlqE '[A-Z]{2,}-[A-Z0-9]+-(BE|FE|AND|IOS|INFRA|DATA|QA|DOC)-[0-9]' "$ROOT"/specs/*/tasks.md && echo "md=new-scheme" || echo "md=legacy"
 grep -qiE 'Project Code \(PROJ\)' "$ROOT/specs/constitution.md" && echo "PROJ=declared" || echo "PROJ=missing"
 ```
-Route:
-- `need_*` > 0 (ids already new-scheme, links unpopulated) → **B4** (lossless in-place backfill).
-- `legacy_ids` > 0 **and** `md=new-scheme` (markdown re-schemed, db still legacy) → **B5** (reconcile db ↔ md).
-- `legacy_ids` > 0 **and** `md=legacy` (nothing re-schemed yet — the common case) → **B0** (full re-scheme),
-  then **B5** to reconcile, then **B4** for any sub-task links.
+- `to set` > 0 (ids already new-scheme, links unpopulated) → `--apply` (**B4**, lossless in-place backfill).
+- `legacy T### ids` > 0 **and** `md=new-scheme` (markdown re-schemed, db still legacy) → **B5** (reconcile db ↔ md).
+- `legacy T### ids` > 0 **and** `md=legacy` (nothing re-schemed yet — the common case) → **B0** (full re-scheme),
+  then **B5** to reconcile, then `em migrate task-links --apply` for any sub-task links.
 
 **B0 — Full re-scheme (pre-scheme project → new globally-unique ids).** Use when both the db **and**
 the `tasks.md` files are still legacy `T###` (and likely no PROJ/Feature Code exists). This rewrites
@@ -94,77 +83,29 @@ writing anything.** The legacy tasks carry enough signal to derive the rest.
    notes / git_user_*` from each old `{slug}-T###` row onto its new id, then **B4** for any sub-tasks.
 
 > Re-scheme is **not idempotent** by nature (ids change once). Guard it: if `md=new-scheme` already,
-> skip B0. Always keep the B2 backup and the old→new map file until you've verified the board.
+> skip B0. Always keep the `em migrate task-links` snapshot and the old→new map file until you've verified the board.
 
-**B4 — In-place backfill (preserves all runtime state).** Idempotent; only touches `NULL` rows.
-```bash
-sqlite3 "$DB" <<'SQL'
-BEGIN;
-UPDATE sdd_tasks SET parent_task_id = substr(task_id, 1, instr(task_id, '.') - 1)
- WHERE task_id LIKE '%.%' AND task_id NOT GLOB '*T[0-9]*'
-   AND (parent_task_id IS NULL OR parent_task_id = '');
+**B4 — In-place backfill** is `em migrate task-links --apply` above (idempotent; only touches empty slots).
 
-UPDATE sdd_tasks SET contract_id = trim(substr(description,
-         instr(description,'[CT:')+4,
-         instr(substr(description, instr(description,'[CT:')+4), ']')-1))
- WHERE description LIKE '%[CT:%]%' AND (contract_id IS NULL OR contract_id = '');
-
-UPDATE sdd_tasks SET contract_id = trim(substr(notes,
-         instr(notes,'[CT:')+4,
-         instr(substr(notes, instr(notes,'[CT:')+4), ']')-1))
- WHERE COALESCE(notes,'') LIKE '%[CT:%]%' AND (contract_id IS NULL OR contract_id = '');
-COMMIT;
-SQL
-```
-Then roll parent status up (mirrors `applyStatusHierarchy`):
-```bash
-sqlite3 "$DB" <<'SQL'
-BEGIN;
-UPDATE sdd_tasks SET status='done', updated_at=CURRENT_TIMESTAMP
- WHERE task_id IN (SELECT DISTINCT parent_task_id FROM sdd_tasks WHERE parent_task_id IS NOT NULL)
-   AND NOT EXISTS (SELECT 1 FROM sdd_tasks c WHERE c.parent_task_id=sdd_tasks.task_id AND c.status<>'done');
-UPDATE sdd_tasks SET status='in-progress', updated_at=CURRENT_TIMESTAMP
- WHERE task_id IN (SELECT DISTINCT parent_task_id FROM sdd_tasks WHERE parent_task_id IS NOT NULL)
-   AND EXISTS (SELECT 1 FROM sdd_tasks c WHERE c.parent_task_id=sdd_tasks.task_id AND c.status IN ('in-progress','done'))
-   AND EXISTS (SELECT 1 FROM sdd_tasks c WHERE c.parent_task_id=sdd_tasks.task_id AND c.status<>'done');
-UPDATE sdd_tasks SET status='todo', updated_at=CURRENT_TIMESTAMP
- WHERE task_id IN (SELECT DISTINCT parent_task_id FROM sdd_tasks WHERE parent_task_id IS NOT NULL)
-   AND NOT EXISTS (SELECT 1 FROM sdd_tasks c WHERE c.parent_task_id=sdd_tasks.task_id AND c.status IN ('in-progress','done'));
-COMMIT;
-SQL
-```
-
-**B5 — Legacy `T###` ids (re-parse, reconcile, preserve state).** Runs when `legacy_ids > 0` and the
+**B5 — Legacy `T###` ids (re-parse, reconcile, preserve state).** Runs when legacy ids remain and the
 `specs/{slug}/tasks.md` is in the new scheme — either because the project was already half-migrated, or
 because **B0** just re-schemed it. The id changes (`{slug}-T001` → `KOU-CAMP-BE-001`), so a plain
-re-import would orphan runtime state. Instead:
-1. Snapshot old rows per feature, keyed by **normalized description** (lowercased, `[P]`/`[US#]`/`[CT:]`
-   stripped), carrying `status, time_spent_mins, assigned_to, notes, *_tokens, git_user_*`.
-2. Parse the new `tasks.md` with the **same rules** as `parseTasksMd` to get new-scheme rows.
+re-import would orphan runtime state. No command does this reconcile yet, and it must not be done with
+hand-written SQL, so go through the CLI:
+1. Snapshot the old rows per feature (`em tasks -f <slug> --status all --json`), keyed by **normalized description**
+   (lowercased, `[P]`/`[US#]`/`[CT:]` stripped), carrying `status, time_spent_mins, assigned_to, notes,
+   *_tokens, git_user_*`. Copy the db first (`cp lifecycle.db lifecycle.db.bak-pre-reconcile`).
+2. `em import-tasks <slug>` parses the new `tasks.md` with the current rules and creates the new-scheme rows.
+   It restores only `done/todo` from the checkbox, so it drops in-progress, time, tokens and notes.
 3. Match new↔old: if B0 produced an **old→new map**, use it directly (exact). Otherwise match by
-   normalized description within the feature (fall back to phase + file order). Copy the old runtime
-   columns onto the matched new row.
-4. In one transaction: `DELETE FROM sdd_tasks WHERE feature_slug=?` then insert reconciled rows; re-run
-   the B4 roll-up. **List** any unmatched new row (genuinely new) or old row (renamed/removed) — never
-   drop silently.
+   normalized description within the feature (fall back to phase + file order). Replay the old runtime
+   values onto each matched new row with `em update-task <new-id> --status … --time … --tokens … --notes …`
+   (`assigned_to` and `git_user_*` have no flag and are not carried).
+4. **List** any unmatched new row (genuinely new) or old row (renamed/removed) — never drop silently.
+   Legacy rows are left on the board until the user approves removing them.
+5. Run `em migrate task-links --apply` for any sub-task links.
 
-A plain `em import-tasks <slug>` is **insufficient** alone: its `INSERT OR REPLACE`
-(`tasks.js:372-374`) restores only `done/todo` from the checkbox and drops in-progress/time/tokens.
-Stash and replay the runtime columns around it, or do the reconcile in SQL as above.
-
-**B6 — Verify.**
-```bash
-sqlite3 -box "$DB" "
-SELECT (SELECT COUNT(*) FROM sdd_tasks) AS total,
-  (SELECT COUNT(*) FROM sdd_tasks WHERE parent_task_id IS NOT NULL) AS children,
-  (SELECT COUNT(*) FROM sdd_tasks c WHERE c.parent_task_id IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM sdd_tasks p WHERE p.task_id=c.parent_task_id)) AS orphan_children,
-  (SELECT COUNT(*) FROM sdd_tasks WHERE contract_id IS NOT NULL) AS with_contract,
-  (SELECT COUNT(*) FROM sdd_tasks WHERE description LIKE '%[CT:%]%'
-     AND (contract_id IS NULL OR contract_id='')) AS ct_still_missing;"
-```
-Expect `orphan_children = 0` and `ct_still_missing = 0`. Boot the server; confirm sub-tasks nest under
-parents with correct done/total badges.
+**B6 — Verify.** `em migrate task-links` (no flag) must report `to set: 0 … 0`, and its `orphan_children=0 ct_still_missing=0` line. Boot the server; confirm sub-tasks nest under parents with correct done/total badges.
 
 **B7 — Report.**
 ```

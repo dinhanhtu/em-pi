@@ -88,9 +88,9 @@ Every spec MUST include `## Non-Functional Requirements`. Read `references/nfr-t
 - Derive the feature slug from the description (e.g., "add mobile payments" → `add-mobile-payments`)
 - **Number the slug** — if the slug is not already prefixed (does not match `^[0-9]{3}-`), compute the next available number:
   ```bash
-  ls specs/ | grep -E '^[0-9]{3}-' | sort | tail -1 | grep -oE '^[0-9]+'
+  em next-slug <slug>      # prints {NNN}-{slug}: highest numbered specs/ directory + 1, 001 if none
   ```
-  Take that number + 1, zero-pad to 3 digits, and prefix: `{NNN}-{slug}`. Use this prefixed slug for **all** directory paths, `em` commands, and MCP calls throughout. If no numbered directories exist yet, start at `001`.
+  Use the printed slug for **all** directory paths, `em` commands, and MCP calls throughout.
 - If creating a git branch, name it `{proj}-{feat}-{slug}` in lowercase (e.g. `ai-w-pay-add-mobile-payments`) so it carries the same PROJ-FEAT codes as the IDs (proj from the constitution, feat = the Feature Code)
 - Create directory `specs/{feature-slug}/` if it doesn't exist
 - Save to `specs/{feature-slug}/spec.md`
@@ -106,7 +106,11 @@ FR actually traces to a written SRS line, and flags any SRS requirement the spec
 Not agent judgment — a mechanical cross-reference between `requirements-inventory.json` and the
 `[REQ-NNN]` citations you just wrote into `spec.md`.
 
-Read `req-coverage-script.md` for the Python script to run — copy it verbatim.
+```bash
+em check req-coverage {slug}
+```
+
+It reads `docs/input/requirements-inventory.json` and `spec.md` (same engine as `em trace-audit`, every active REQ in scope), prints `OK`, `SKIP` (no inventory, empty inventory or no spec) or `MISSING` with one line per dropped REQ (never cited by an FR) and per invented FR (cites no active REQ), and exits 1 on `MISSING`.
 
 - **Exit 1** → pipeline STOPS. Fix citations (or write a justification), then re-run until exit 0.
 - **Exit 0** → write `specs/{slug}/req-coverage.md` (same table shape as `tc-coverage.md`: REQ ID |

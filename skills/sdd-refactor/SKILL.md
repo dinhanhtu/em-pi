@@ -26,10 +26,8 @@ $ARGUMENTS
 Before starting audit work, compute the next available numbered slug:
 
 ```bash
-ls specs/ | grep -E '^[0-9]{3}-' | sort | tail -1 | grep -oE '^[0-9]+'
+em next-slug refactor-<slug>     # prints {NNN}-refactor-{slug}
 ```
-
-Add 1, zero-pad to 3 digits, prepend `refactor-` to the description slug: `{NNN}-refactor-{slug}`. 
 
 Example: if last is `042-feature-xyz`, next refactor is `043-refactor-auth-middleware`.
 
@@ -37,7 +35,7 @@ Use this numbered slug for all subsequent steps, directory paths, `em` commands,
 
 ### Submodule Gate
 
-Run before authoring any artifacts. Read `references/submodule-gate.md` for the full procedure (fetch, feature branch, BLOCKED condition, report). Or invoke `/ws-submodule-sync <slug>` to run it in one command.
+Run before authoring any artifacts. Read `references/submodule-gate.md` (`em submodule-sync`: pull, feature branch, BLOCKED condition, report). Or invoke `/ws-submodule-sync <slug>`.
 
 ## Pre-flight: Baseline Test Health
 

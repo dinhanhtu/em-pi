@@ -42,10 +42,10 @@ em validate <slug> <phase>     # exit 0 = pass, 1 = blocked; phase ∈ spec|plan
 **Number the slug immediately** — before any triage or artifact work, compute the next available prefix:
 
 ```bash
-ls specs/ | grep -E '^[0-9]{3}-' | sort | tail -1 | grep -oE '^[0-9]+'
+em next-slug <slug>      # prints {NNN}-{slug}; 001 when specs/ has no numbered directory
 ```
 
-Add 1, zero-pad to 3 digits, prepend: `{NNN}-{slug}`. If the backlog slug is already prefixed (`^[0-9]{3}-`), reuse it as-is. Use this numbered slug for all subsequent steps, directory paths, `em` commands, and MCP calls.
+If the backlog slug is already prefixed (`^[0-9]{3}-`), reuse it as-is. Use this numbered slug for all subsequent steps, directory paths, `em` commands, and MCP calls.
 
 ## WORKFLOW
 
@@ -71,7 +71,7 @@ Read `references/triage.md` for the full classifier fast-path JSON block, confid
 
 **Run this before authoring any artifact (all lanes, including XS/S).** Every submodule must be current before any work begins.
 
-Read `submodule-gate.md` for the full gate procedure (Part A: pull latest; Part B: create feature branch for M/L). Or invoke `/ws-submodule-sync <slug>` to run both parts in one step.
+Read `submodule-gate.md` for the gate (`em submodule-sync`: Part A pulls latest, Part B creates the feature branch for M/L). Or invoke `/ws-submodule-sync <slug>`.
 
 **BLOCKED** if a feature branch cannot be created. Fix and re-run before proceeding to Step 1.
 

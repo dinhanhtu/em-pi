@@ -22,7 +22,7 @@ em submodule-sync EM-123 --needs libs/a --needs libs/b            # dry run: pri
 em submodule-sync EM-123 --needs libs/a --needs libs/b --apply    # do it
 ```
 
-`TICKET` is the branch suffix (`EM-123` → `feature/EM-123`; a value starting with `feature/` is used as is).
+The base branch is `origin/production` when the submodule has one, else `develop`, `dev`, `main`, `master`. `TICKET` is the branch suffix (`EM-123` → `feature/EM-123`; a value starting with `feature/` is used as is).
 
 ## Procedure
 
@@ -32,7 +32,7 @@ em submodule-sync EM-123 --needs libs/a --needs libs/b --apply    # do it
    continuing. If no ticket ID was given, ask: "What is the ticket / branch ID for this work?"
 3. **Dry run** — `em submodule-sync <ticket> --needs <path>...` prints, per submodule, what it would do.
 4. **Apply** — rerun with `--apply`. For **every** submodule, including read-only ones, it fetches and
-   pulls the integration branch (`origin/develop`, else `dev`, `main`, `master`) with `--ff-only`. For each
+   pulls its base branch with `--ff-only`. For each
    `--needs` submodule it then creates `feature/<ticket>`, or checks the existing one out and warns.
 5. **Report** the command's summary: `✓` branched, `-` pulled only, `✗` blocked, and the follow-up
    command to commit the submodule pointer(s) in the parent repo.
@@ -41,11 +41,11 @@ Exit code is 1 if any submodule was blocked or failed.
 
 ## Guards
 
-- A submodule with uncommitted changes is **never** pulled or branched; it is reported `BLOCKED`. Tell the
+- A submodule with uncommitted changes is **never** pulled or branched; it is reported `BLOCKED`. Untracked `.em-sdd/`, `.mcp.json`, `AGENTS.md`, `AGENTS.project.md` and `docs/` are not counted. Tell the
   user to stash or commit, then re-run.
 - A submodule that is not initialized is reported with `git submodule update --init <path>`.
 - `--needs` naming a path that is not a submodule is an error before anything runs.
-- A repository with no `origin/develop|dev|main|master` branch in a submodule is reported, not guessed.
+- A submodule with none of `origin/production|develop|dev|main|master` is reported, not guessed.
 
 ## Integration with worktree workflow
 

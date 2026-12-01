@@ -60,18 +60,11 @@ grep -rl "sdd-" docs/ | head
 ### 5. Data Consistency
 
 ```bash
-# Specs with tasks.md but not imported
-for dir in specs/*/; do
-  slug=$(basename "$dir"); [ -f "$dir/tasks.md" ] || continue
-  count=$(sqlite3 .em-sdd/data/lifecycle.db "SELECT COUNT(*) FROM sdd_tasks WHERE feature_slug='$slug';" 2>/dev/null)
-  [ "$count" = "0" ] && echo "NOT IMPORTED: $slug"
-done
-
-# DB features not matching any spec dir
-sqlite3 .em-sdd/data/lifecycle.db "SELECT DISTINCT feature_slug FROM sdd_tasks;" 2>/dev/null | while read slug; do
-  [ -d "specs/$slug" ] || echo "ORPHAN IN DB: $slug"
-done
+em check import-drift
 ```
+
+`MISSING: <slug>` (exit 1) = `specs/<slug>/tasks.md` has no rows on the board: run `em import-tasks <slug>`.
+`ORPHAN: <slug>` (informational) = board rows with no `specs/<slug>/` directory.
 
 ### 6. Config & Gitignore
 

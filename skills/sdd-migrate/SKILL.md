@@ -110,7 +110,7 @@ See `artifact-formats.md` (Mode A report template section) for the exact report 
 
 ## MODE B — Lifecycle DB migration
 
-Full Mode B workflow (B0–B7, SQL, verification): read `references/mode-b-db.md`.
+Full Mode B workflow (B0–B7): read `references/mode-b-db.md`. The deterministic part (links, roll-up, snapshot, verification) is `em migrate task-links [--apply]`.
 
 ### Mode B rules
 
@@ -120,7 +120,6 @@ Full Mode B workflow (B0–B7, SQL, verification): read `references/mode-b-db.md
 - **B0 changes identifiers and needs human sign-off.** Get approval on the PROJ code and the
   slug→FEAT map before writing; mark ambiguous LAYER assignments `[NEEDS CLARIFICATION]` rather than
   guessing; keep the old→new map alongside the backup.
-- Reproduce `parseTasksMd` / `applyStatusHierarchy` semantics **exactly** — the server and board depend
-  on them. Prefer routing through the running server's endpoints when it's the source of truth.
+- Never edit `lifecycle.db` with raw SQL: use `em migrate task-links`, `em import-tasks`, `em update-task`. The parser and roll-up rules live in `rust-core/src/task_import.rs` and `TaskRepo`.
 - Touch only `sdd_tasks`; `project_tasks` is out of scope.
 - Idempotent **except B0** (ids change once): B4/B5 re-run as no-ops; skip B0 when `md=new-scheme`.

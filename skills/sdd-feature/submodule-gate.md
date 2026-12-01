@@ -1,65 +1,29 @@
 ### Step 0b — SUBMODULE GATE
 
-**Run this before authoring any artifact (all lanes, including XS/S).** Every submodule must be current before any work begins.
+**Run this before authoring any artifact (all lanes, including XS/S).** Every submodule must be current before any work begins. `em submodule-sync` does the git work; the only judgment is which submodules need source changes.
 
 #### Part A — Pull latest on ALL submodules (mandatory, no exceptions)
 
-For every submodule in the repo:
-
 ```bash
-git submodule status
+em submodule-sync                      # table: path, commit, branch, dirty
+em submodule-sync <slug> --apply       # fetch + fast-forward every submodule's base branch
 ```
 
-Then for each submodule:
+The base branch is `origin/production` if the submodule has one (feature branches must base off production, not integration), else `develop`, `dev`, `main`, `master`. A submodule with uncommitted changes is never touched and reported `BLOCKED` (untracked `.em-sdd/`, `.mcp.json`, `AGENTS.md`, `AGENTS.project.md` and `docs/` do not count). The command exits 1 on any blocked or failed submodule: instruct the user to stash or commit in `<submodule-path>`, then re-run. Do not continue.
 
-```bash
-cd <submodule-path>
-
-# Abort if dirty — uncommitted changes must be resolved first
-# Exclude workspace metadata: .em-sdd/, .mcp.json, AGENTS.md, docs/
-DIRTY=$(git status --short | grep -vE '^\?\? (\.em-sdd/|\.mcp\.json|AGENTS\.md|AGENTS\.project\.md|docs/)')
-if [ -n "$DIRTY" ]; then
-  echo "BLOCKED: uncommitted changes in $submodule-path"
-  echo "$DIRTY"
-  exit 1
-fi
-
-# Determine base branch:
-# 1. Use production if it exists — feature branches must base off production, not integration
-# 2. Fall back to integration branch (develop > dev > main > master)
-BASE=$(git branch -r | grep -E 'origin/production$' | head -1 | sed 's|origin/||' | xargs)
-if [ -z "$BASE" ]; then
-  BASE=$(git branch -r | grep -E 'origin/(develop|dev|main|master)' | head -1 | sed 's|origin/||' | xargs)
-fi
-
-git fetch origin
-git checkout $BASE
-git pull origin $BASE
-```
-
-**BLOCKED** if any submodule has uncommitted changes — do not pull or continue. Instruct the user to stash or commit changes in `<submodule-path>` first, then re-run.
-
-Report after Part A:
-
-```
-Submodules updated:
-  ✓ <submodule-1>  →  <base-branch> @ <short-sha>   # production if exists, else develop/main
-  ✓ <submodule-2>  →  <base-branch> @ <short-sha>
-```
+Report the command's summary (`✓` branched, `-` pulled only, `✗` blocked).
 
 #### Part B — Create feature branch in affected submodules (M/L only)
 
 Skip for XS/S — no feature branch needed.
 
-For M/L: based on the triage scope, determine which submodules will need source changes, then:
+For M/L: from the triage scope, list the submodules that will need source changes, preview, then apply both parts in one run:
 
 ```bash
-cd <submodule-path>
-git checkout -b feature/<slug>
+em submodule-sync <slug> --needs <submodule-path> [--needs <other-path>]          # dry run
+em submodule-sync <slug> --needs <submodule-path> [--needs <other-path>] --apply
 ```
 
-If `feature/<slug>` already exists, check it out and warn that it may need rebasing onto the just-pulled integration branch.
-
-Invoke `/ws-submodule-sync <slug>` to run both parts in one step if preferred.
+It creates `feature/<slug>` in each `--needs` submodule, or checks out the existing one and warns that it may need rebasing onto the just-pulled base. `/ws-submodule-sync <slug>` is the same procedure with the ticket-ID prompt.
 
 **BLOCKED** if a feature branch cannot be created. Fix and re-run before proceeding to Step 1.

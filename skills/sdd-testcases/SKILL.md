@@ -72,11 +72,15 @@ Fix any errors (invalid JSON, missing required fields: `ID`, `Testcase descripti
 
 ### Step 4b — Automated FR coverage check (deterministic, runs on every project)
 
-After the gate passes, run this script to mechanically verify every FR from the spec is referenced
-in at least one TC's `Notes` field. This check is **not agent judgment** — it is a deterministic
-cross-reference that cannot be fooled by well-written prose.
+After the gate passes, mechanically verify every FR from the spec is referenced in at least one TC's
+`Notes` field. This check is **not agent judgment** — it is a deterministic cross-reference that cannot
+be fooled by well-written prose.
 
-Read `fr-coverage-check.md` for the Python script — run it verbatim.
+```bash
+em check fr-coverage {slug}
+```
+
+It prints `OK`, `SKIP` (no `spec.md`, no FRs, or no `testcases.json`) or `MISSING` with one line per FR no TC names; superseded FRs are excluded. Exit 1 on `MISSING`.
 
 - **Exit 1** → pipeline STOPS. Add missing TCs or add FR IDs to existing TC `Notes` fields, then re-run Step 4b until it exits 0.
 - **Exit 0** → proceed to Step 5.

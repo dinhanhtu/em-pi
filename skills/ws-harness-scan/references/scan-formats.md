@@ -29,18 +29,3 @@ PRIORITISED ACTIONS
 ▶ To fix skill routing:           /ws-skill-calibrate
 ▶ To improve the harness:         /ws-harness-tune --corpus <slug>
 ```
-
-## §2
-
-```bash
-python3 -c "
-import json, subprocess, os
-for slug in os.listdir('tests/sim/cassettes'):
-    b = f'tests/sim/cassettes/{slug}/baseline.json'
-    if not os.path.exists(b): continue
-    recorded = json.load(open(b)).get('harness_commit','?')
-    head = subprocess.check_output(['git','rev-parse','--short','HEAD']).decode().strip()
-    match = '✅' if recorded == head else '⚠️ stale'
-    print(f'  {slug}: {match} (recorded at {recorded}, HEAD is {head})')
-"
-```
