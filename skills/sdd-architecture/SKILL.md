@@ -1,6 +1,6 @@
 ---
 name: sdd-architecture
-description: Scan a project via the project-hub MCP and generate a C4 architecture model (architecture.json) + a rendered, self-contained architecture.html (4 levels — Context/Container/Component/Code, with typed relationships) in the PRESENTATION.html style — project-wide (docs/) or per-feature (specs/{slug}/)
+description: Scan a project with `em search` and the shell and generate a C4 architecture model (architecture.json) + a rendered, self-contained architecture.html (4 levels — Context/Container/Component/Code, with typed relationships) in the PRESENTATION.html style — project-wide (docs/) or per-feature (specs/{slug}/)
 tags: [sdd, architecture, c4, diagram, documentation]
 ---
 
@@ -16,12 +16,12 @@ the dashboard's **Architecture** page (loaded in an iframe via `/api/architectur
 You are **describing what exists**, not proposing a redesign. Every element traces to something real in
 the repo (a process, file, dependency, route). Mark genuine unknowns `[NEEDS CLARIFICATION: …]` in a desc.
 
-## Tooling — use the project-hub MCP (portable)
+## Tooling — `em` and plain shell (portable)
 
-Scan with the **project-hub MCP** tools — `search_project` (semantic breadth) and `mcp_run` (run
-`cat`/`grep`/`fd`/`ls`/`sqlite3`/`jq` in the project). These ship with the project and work on any
+Scan with `em search "<query>"` (semantic breadth over the project RAG) and the shell
+(`cat`/`grep`/`fd`/`ls`/`sqlite3`/`jq`). Both ship with the project and work on any
 machine. **Do NOT depend on machine-local servers** (e.g. ai-hub's `ast_grep`) — they may be absent
-elsewhere; derive code-level detail with `grep`/`mcp_run` instead.
+elsewhere; derive code-level detail with `grep` instead.
 
 ## Scope
 
@@ -39,9 +39,9 @@ em render-architecture --help              # renderer CLI usage (schema: the JSO
 em template architecture         # the visual vocabulary (reference only)
 ```
 
-### Step 2 — Scan the project (evidence for each level) via project-hub MCP
+### Step 2 — Scan the project (evidence for each level)
 
-Use `search_project` for breadth and `mcp_run` to run what applies:
+Use `em search` for breadth and the shell to run what applies:
 
 Read `references/architecture-model.md` §1 for the scan commands per C4 level (package.json/deployment files, sub-services, ports → C2, externals → C1, routes → C3, function/class grep → C4, lifecycle.db schema), the constitution/CLAUDE.md cross-check, and per-feature scope sources.
 
@@ -83,7 +83,7 @@ Read `references/architecture-model.md` §3 for the exact report block (scope, C
   hand-edit the HTML (it carries a "do not hand-edit" banner).
 - **Describe reality.** Every node traces to a real process/file/dependency/route; no aspirational boxes.
   Use `evidence` to cite the file. Name only patterns actually present.
-- Scan with the **project-hub MCP** (`search_project`/`mcp_run`) so it works on any machine; don't rely on
+- Scan with `em search` and the shell so it works on any machine; don't rely on
   machine-local MCP servers.
 - Correct `type` per element (color = legend = C4 kind). Every relationship references defined ids.
 - Idempotent & deterministic: same model → byte-identical HTML. Regenerate after structural changes (new

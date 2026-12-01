@@ -25,7 +25,11 @@ VERSION=X.Y.Z                    # next version (no 'v' prefix)
 
 ### 2. Bump project version
 
-Locate the project's version declaration and update it. Per-ecosystem files/commands (Rust `Cargo.toml` + `cargo check`, Node.js `npm version $VERSION --no-git-tag-version`, Python `pyproject.toml`/`setup.cfg`, Go `VERSION` file, other): `references/publish-commands.md` §1.
+```bash
+em release bump $VERSION           # or patch|minor|major; dry run, shows every file it would touch
+em release bump $VERSION --apply
+```
+Handles root `Cargo.toml`, `package.json`, `pyproject.toml` and `VERSION`; refuses disagreeing files or a version not greater than the current one. Edits are line-local, so dependency `version =` lines are never touched. Other ecosystems and Cargo.lock refresh: `references/publish-commands.md` §1.
 
 Commit the bump:
 ```bash

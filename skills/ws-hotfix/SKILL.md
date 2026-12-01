@@ -38,9 +38,7 @@ Commit using `ws-commit` with type `fix`. (Read `references/hotfix-commands.md` 
 
 ### 4. Bump patch version
 
-Update the project's version declaration to `$NEXT_PATCH`.
-
-Read `references/hotfix-commands.md` §2 for the per-ecosystem bump commands (Rust, Node.js, Python, other) and the `chore(release): bump version to $NEXT_PATCH` commit.
+Run `em release bump patch --apply` (dry run without `--apply`), then commit with `chore(release): bump version to $NEXT_PATCH`. `references/hotfix-commands.md` §2 has the non-standard cases.
 
 ### 5. Generate release notes
 

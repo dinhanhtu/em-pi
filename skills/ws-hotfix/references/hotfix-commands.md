@@ -16,14 +16,11 @@ EOF
 
 ## §2 — Per-ecosystem version bump
 
-Update the project's version declaration to `$NEXT_PATCH`:
-
-| Ecosystem | Command |
-|---|---|
-| Rust | `sed -i "s/^version = \".*\"/version = \"$NEXT_PATCH\"/" Cargo.toml && cargo check` |
-| Node.js | `npm version $NEXT_PATCH --no-git-tag-version` |
-| Python | `sed -i "s/^version = .*/version = $NEXT_PATCH/" pyproject.toml` |
-| Other | edit the canonical version file manually |
+```bash
+em release bump patch --apply        # Cargo.toml / package.json / pyproject.toml / VERSION
+cargo check                          # Rust only: refreshes Cargo.lock
+```
+Other ecosystems (`setup.cfg`, Go embed) and workspace members with their own literal `version`: edit by hand.
 
 Commit the bump:
 ```bash

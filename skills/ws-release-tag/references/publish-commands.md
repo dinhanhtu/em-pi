@@ -1,12 +1,12 @@
 ## §1 — Version bump by ecosystem
 
-| Ecosystem | File | Command |
-|---|---|---|
-| Rust | `Cargo.toml` | `sed -i "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml` then `cargo check` |
-| Node.js | `package.json` | `npm version $VERSION --no-git-tag-version` |
-| Python | `pyproject.toml` / `setup.cfg` | `sed -i "s/^version = .*/version = $VERSION/" pyproject.toml` |
-| Go | `VERSION` file or embed | edit manually |
-| Other | whatever the project uses | edit the canonical version source |
+`em release bump <patch|minor|major|X.Y.Z> --apply` covers the root `Cargo.toml` (`[package]` / `[workspace.package]`), `package.json`, `pyproject.toml` (`[project]` / `[tool.poetry]`) and a `VERSION` file. Do not use `sed 's/^version = .../'`: it also rewrites `version =` lines under `[dependencies.*]`.
+
+| Case | What to do |
+|---|---|
+| Rust | after the bump run `cargo check` to refresh `Cargo.lock`; commit both |
+| Workspace members with their own literal `version` | not touched by `em release bump`; edit them by hand |
+| `setup.cfg`, Go embed, other | edit the canonical version source by hand |
 
 ## §2 — Publish platform commands
 
