@@ -1,20 +1,20 @@
 ---
 name: office-edit
-description: "Make and edit PowerPoint, Word, Excel and PDF files with one stdlib CLI instead of throwaway scripts: build a .pptx from markdown, edit .pptx/.docx/.xlsx in place (text, tables, cells, slides), split/merge/read .pdf. Trigger: make a powerpoint, create slides, build a deck, update the pptx, edit this docx, edit the Word document, change a cell in the xlsx, add a row to the table, extract pdf pages, merge pdfs."
+description: "Make and edit PowerPoint, Word, Excel and PDF files with `em office` instead of throwaway scripts: build a .pptx from markdown, edit .pptx/.docx/.xlsx in place (text, tables, cells, slides), split/merge/read .pdf. Trigger: make a powerpoint, create slides, build a deck, update the pptx, edit this docx, edit the Word document, change a cell in the xlsx, add a row to the table, extract pdf pages, merge pdfs."
 tags: [docs, docx, xlsx, pptx, powerpoint, slides, pdf, office, edit, spreadsheet, word]
 ---
 
 # Office edit: make and change pptx / docx / xlsx / pdf without writing scripts
 
-**Never write a temporary Python/Node script to edit an office file.** Use `office.py`: it edits the OOXML in place, keeps everything it does not touch byte-identical (styles, headers, images, charts, macros, custom XML), applies a batch atomically (all ops succeed or nothing is written), and re-reads what it wrote before replacing the original.
+**Never write a temporary Python/Node script to edit an office file.** Use `em office`: it edits the OOXML in place, keeps everything it does not touch byte-identical (styles, headers, images, charts, macros, custom XML), applies a batch atomically (all ops succeed or nothing is written), and re-reads what it wrote before replacing the original.
 
 Use this for files that are the source of truth (a client's `.docx`, a quotation `.xlsx`). A document generated from markdown by `sdd-docgen` is the opposite: change the `.md` and rebuild.
 
 ```bash
-OFFICE="python3 $SKILL_DIR/scripts/office.py"   # SKILL_DIR: .claude/skills/office-edit, else ~/.claude/skills/office-edit
+OFFICE="em office"
 ```
 
-Python 3 stdlib only. `pptx build` needs `pandoc`; PDFs need poppler (`pdfinfo`, `pdftotext`, `pdfseparate`, `pdfunite`, `pdftoppm`).
+`pptx build` needs `pandoc`; PDFs need poppler (`pdfinfo`, `pdftotext`, `pdfseparate`, `pdfunite`, `pdftoppm`).
 
 ## Workflow
 
@@ -140,3 +140,4 @@ Scanned PDFs have no text layer; `text` returns nothing for them.
 - Word, Excel and PowerPoint were not available in the dev environment; output is verified by re-parsing, `pandoc`, relationship/content-type consistency checks and unchanged-part byte comparison, not by opening Office. Open an edited file once when the stakes are high. Slides were not rendered either, so check layout (text overflow) by eye.
 - Text split by tabs or fields (page numbers, cross-references) does not match `replace`.
 - Namespace prefixes are preserved, XML comments inside edited parts are dropped.
+- `--regex` patterns use Rust regex syntax (no lookaround or backreferences); replacements may use `\1` or `\g<name>`.
