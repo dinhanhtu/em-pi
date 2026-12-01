@@ -29,7 +29,9 @@ git add specs/<slug> && git commit -m "feat(<slug>): add spec/plan/tasks"
 
 ### 2. Isolate the feature
 
-**Via CLI (preferred):** `bash em worktree create <slug>` — creates branch `em-wt-<slug>` and `.worktrees/<slug>/`.
+**Via CLI (preferred):** `em worktree create <slug>` — creates branch `feature/<slug>` and `.worktrees/<slug>/`.
+It refuses when `specs/<slug>/` has uncommitted changes (the branch would not carry them); commit first.
+With no `specs/<slug>/` directory it prints a note and proceeds. Re-running on an existing worktree is a no-op.
 **Via Task Board UI:** Select feature → click **Isolate** button.
 
 ### 3. Implement
@@ -42,30 +44,29 @@ Server auto-routes to the correct worktree. Or run the War Room for parallel exe
 
 ### 4. Check overlap
 
-Task Board worktrees panel shows a pre-flight warning on shared files, or run `bash em worktree list`.
-Overlap detector: `core/worktree.js → detectOverlap()`.
+`em worktree overlap` diffs every worktree's branch against `main` and lists files touched by more than one feature
+(`--json` for scripts). Exit 1 when any overlap exists, so serialise those features or plan the conflict resolution.
+The Task Board worktrees panel shows the same pre-flight warning.
 
 ### 5. Finish
 
 ```bash
 # Merge the feature branch into main (or open a PR)
 git checkout main
-git merge em-wt-<slug>
+git merge feature/<slug>
 
-# Remove the worktree (branch is preserved)
-# Task Board → worktrees panel → Remove
-# or:
-git worktree remove .worktrees/<slug>
+# Remove the worktree (the branch is preserved)
+em worktree delete <slug>
 ```
 
 ## Key modules
 
-Worktree manager: `core/worktree.js` (create/list/remove/detectOverlap), `rust-core/src/worktree.rs`; API handlers `rust-server/src/api/worktrees.rs`; gate CLI `em validate <slug> <phase>`. Table: `references/reference.md` §1.
+`rust-core/src/worktree.rs` (create/list/remove/overlap), `rust-server/src/api/worktrees.rs` (API handlers), gate CLI `em validate <slug> <phase>`. Table: `references/reference.md` §1.
 
 ## Useful commands
 
-`bash em worktree list` (preferred) or `git worktree list --porcelain`. Details: `references/reference.md` §2.
+`em worktree list` (`[STALE]` marks a worktree whose directory is gone; `em worktree create <slug>` recreates it) or `git worktree list --porcelain`. Details: `references/reference.md` §2.
 
 ## Common errors
 
-409 Conflict → remove the existing worktree; Branch already exists → `git branch -D em-wt-<slug>` and retry; Specs not found → commit `specs/<slug>/` first; Overlap warning → serialise the features. Full table: `references/reference.md` §3.
+409 Conflict → remove the existing worktree; Branch already exists → `git branch -D feature/<slug>` and retry; `specs/<slug>/ has uncommitted changes` → commit `specs/<slug>/` first; Overlap warning → serialise the features. Full table: `references/reference.md` §3.

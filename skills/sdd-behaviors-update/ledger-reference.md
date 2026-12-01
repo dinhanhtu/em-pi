@@ -13,6 +13,8 @@ specs/behaviors/
 ## Ledger Op Entry Formats
 
 All entries are single-line JSON objects appended to `specs/behaviors/ledger.jsonl`.
+`em behaviors add|deprecate|merge|update` writes them; the shapes below are for reading the ledger.
+Every entry carries `domain` (the CLI copies it from the target). An entry without it fails to parse and is dropped on replay.
 
 ### `add` op
 
@@ -22,7 +24,7 @@ All entries are single-line JSON objects appended to `specs/behaviors/ledger.jso
   "id": "UI-043",
   "ts": "YYYY-MM-DD",
   "feature_id": "005",
-  "feature_slug": "{looked up from features.json}",
+  "feature_slug": "{directory name under specs/}",
   "domain": "ui",
   "rule": "User can export data as CSV",
   "given": "...", "when": "...", "then": "...",
@@ -38,21 +40,22 @@ All entries are single-line JSON objects appended to `specs/behaviors/ledger.jso
 ### `deprecate` op
 
 ```json
-{"op": "deprecate", "id": "UI-023", "ts": "YYYY-MM-DD", "notes": "Feature removed in v2.0"}
+{"op": "deprecate", "id": "UI-023", "ts": "YYYY-MM-DD", "domain": "ui", "status": "deprecated", "reason": "Feature removed in v2.0"}
 ```
 
-### `merge` op (two entries, append both)
+### `merge` op (one entry, on the survivor)
 
 ```json
-{"op": "merge", "id": "UI-005", "ts": "YYYY-MM-DD", "status": "superseded", "superseded_by": "UI-112", "notes": "..."}
-{"op": "merge", "id": "UI-112", "ts": "YYYY-MM-DD", "supersedes": ["UI-005"], "notes": "..."}
+{"op": "merge", "id": "UI-112", "ts": "YYYY-MM-DD", "domain": "ui", "supersedes": ["UI-005"], "reason": "...", "notes": "..."}
 ```
+
+Replay marks each id in `supersedes` as `superseded` with `superseded_by` set to the survivor.
 
 ### `update` op
 
-Contains only changed fields plus `op`, `id`, `ts`, `reason`.
+Contains only changed fields plus `op`, `id`, `ts`, `domain`, `reason`.
 Supported fields: `rule`, `given`, `when`, `then`, `priority`, `owner`, `tags`, `notes`, `source`
 
 ```json
-{"op": "update", "id": "UI-089", "ts": "YYYY-MM-DD", "priority": "P1", "notes": "Critical per SRS-v1.4 change", "reason": "SRS-v1.4 escalated priority"}
+{"op": "update", "id": "UI-089", "ts": "YYYY-MM-DD", "domain": "ui", "priority": "P1", "notes": "Critical per SRS-v1.4 change", "reason": "SRS-v1.4 escalated priority"}
 ```

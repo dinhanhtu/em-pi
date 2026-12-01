@@ -6,8 +6,8 @@ tags: [sdd, behaviors, maintenance, utility]
 
 # Behavior Store Update Utility
 
-Manually modify the behavior ledger (`specs/behaviors/ledger.jsonl`) with structured ops.
-After every change, views are rematerialized automatically.
+Modify the behavior ledger (`specs/behaviors/ledger.jsonl`) with `em behaviors`.
+Each command validates against the current ledger, appends one entry, and rebuilds the views.
 
 ## Purpose
 
@@ -17,7 +17,7 @@ Refactors and audits surface behavior gaps that need fixing:
 - Duplicate behaviors → merge them
 - Incorrect behavior metadata → update it
 
-This skill appends to the ledger and regenerates views. It never edits existing ledger lines.
+The CLI only appends; it never edits existing ledger lines.
 
 ## Storage Layout (reminder)
 
@@ -25,39 +25,46 @@ Read `ledger-reference.md` for storage layout, JSON entry schema, and op-type re
 
 ## Actions
 
+Run `em behaviors <action>` from the project root. Show the user what will change and get approval first;
+each command applies immediately. A refusal prints the reason on stderr and exits 1, with nothing written.
+
 ### Action: `add`
 
-**Syntax**: `/sdd-behaviors-update add "{rule}" --domain={domain} --feature={feature_id} --priority={P1|P2|P3}`
+```bash
+em behaviors add --domain ui --feature 005 --priority P2 \
+  --rule "User can export data as CSV" \
+  --given "..." --when "..." --then "..." [--owner X] [--tags a,b] [--notes "..."] [--source manual]
+```
 
-**Example**: `/sdd-behaviors-update add "User can export data as CSV" --domain=ui --feature=005 --priority=P2`
-
-**Workflow**: Read `references/action-workflows.md` §add.
+- `--domain`: `ui`, `api`, `auth`, `business-logic` (`bl`), `data`, `integration` (`int`).
+- `--feature`: a feature id (`005`) or slug; resolved against the directories under `specs/`. Unknown or ambiguous → error.
+- `--priority`: `P1`, `P2` or `P3` (default `P2`). `--source` defaults to `manual`.
+- Assigns the next ID in the domain and prints `Added UI-043`. Empty `rule`/`given`/`when`/`then` are rejected.
 
 ### Action: `deprecate`
 
-**Syntax**: `/sdd-behaviors-update deprecate {id} --reason="{reason}"`
+```bash
+em behaviors deprecate UI-023 --reason "Feature removed in v2.0"
+```
 
-**Example**: `/sdd-behaviors-update deprecate UI-023 --reason="Feature removed in v2.0"`
-
-**Workflow**: Read `references/action-workflows.md` §deprecate.
+The behavior must exist and be active.
 
 ### Action: `merge`
 
-**Syntax**: `/sdd-behaviors-update merge {old-id} {surviving-id} --reason="{reason}"`
+```bash
+em behaviors merge UI-005 UI-112 --reason "Consolidated duplicate loading-state rules"
+```
 
-**Example**: `/sdd-behaviors-update merge UI-005 UI-112 --reason="Consolidated duplicate loading-state rules"`
-
-**Workflow**: Read `references/action-workflows.md` §merge.
+`UI-005` becomes `superseded` (pointing at `UI-112`); `UI-112` stays active. Both must be active.
 
 ### Action: `update`
 
-**Syntax**: `/sdd-behaviors-update update {id} [--field=value ...]`
+```bash
+em behaviors update UI-089 --priority P1 --notes "Critical per SRS-v1.4 change" --reason "SRS-v1.4 escalated priority"
+```
 
-**Supported fields**: `rule`, `given`, `when`, `then`, `priority`, `owner`, `tags`, `notes`, `source`
-
-**Example**: `/sdd-behaviors-update update UI-089 --priority=P1 --notes="Critical per SRS-v1.4 change"`
-
-**Workflow**: Read `references/action-workflows.md` §update.
+Fields: `--rule --given --when --then --priority --owner --tags --notes --source`, plus `--reason` for the change.
+At least one field is required. `--tags` replaces the tag list.
 
 ### Action: `migrate`
 
@@ -65,25 +72,27 @@ Read `migrate-legacy.md` for the full migration procedure (old flat `behaviors.j
 
 ### Action: `materialize`
 
-**Syntax**: `/sdd-behaviors-update materialize`
+```bash
+em behaviors materialize
+```
 
 Rebuilds all view files from the ledger. Run when views are missing, stale, or corrupted.
 
-**Workflow**: Read `references/action-workflows.md` §materialize.
+Other reads: `em behaviors query [--domain ui] [--feature 005]` (active behaviors as JSON), `em behaviors next-id <domain>`.
+For bulk changes, `em behaviors append` reads entries from stdin (JSON array or JSONL); every entry needs `domain`.
 
 ## Safety Rules
 
 - **Never edit ledger lines** — only append. The ledger is an immutable event log
-- **ID uniqueness**: scan ledger for max sequence in domain before assigning new ID
-- **Validation**: each proposed entry must be valid JSON before appending
+- **IDs and validation** are enforced by the CLI: IDs come from `next-id`, ops on unknown IDs are rejected
+- **Never hand-write a ledger line.** Every entry needs `domain`; one without it is silently dropped on replay and the change never takes effect
 - **Git required**: all actions create commits — warn if working tree is dirty
 - **Immutability of superseded**: once `status` is `superseded` or `deprecated`, refuse further `update` ops on content fields (`rule`, `given`, `when`, `then`) — emit a new `add` op instead
 
 ## Output
 
 After each action, report:
-- Op appended (id, op type, fields changed)
-- View files updated (count per domain)
+- The CLI's result line (e.g. `Deprecated UI-023`) and the active total it prints
 - Commit hash
 - Reminder to push if needed
 
