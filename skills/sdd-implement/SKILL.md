@@ -90,7 +90,7 @@ Scope to changed files only. Detect language from manifest (`Cargo.toml` / `pack
 
 Also: `em design-check --files {files}` — errors block like lint; warnings require fix or `em-allow: <RULE-ID> — <reason>` inline. Never edit a rule to make it pass. Name the `engineering_principles` IDs in the commit body. Note lint result (PASS/FAIL + issues fixed) for the commit message.
 
-Lint-only mechanical fixes (unused import, format): delegate via `em subagent --runner local` with file + error snippet; apply patch, re-run lint to confirm.
+Lint-only mechanical fixes (unused import, format): delegate via `em subagent --runner local` with file + error snippet (needs `EM_ALLOW_AI_RUNNERS=1`; if it refuses, fix it yourself); apply patch, re-run lint to confirm.
 
 Do NOT run full-project lint per-task (save for post-batch review).
 

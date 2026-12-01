@@ -83,7 +83,7 @@ Invoke /ws-lint. Fallbacks:
 - Rust: cargo fmt --all -- --check && cargo clippy --all -- -D warnings
 - JS/TS: npx eslint . --quiet or npm run lint
 - Python: ruff check .
-For mechanical lint failures (unused import, formatter disagreement, trivial typo) with no logic change needed, delegate to a cheap subagent: `em subagent --runner local "Fix this lint error:\n<error>\n\nCode:\n<snippet>"` (`-` reads the prompt from stdin) — apply the patch and re-run lint.
+For mechanical lint failures (unused import, formatter disagreement, trivial typo) with no logic change needed, delegate to a cheap subagent: `em subagent --runner local "Fix this lint error:\n<error>\n\nCode:\n<snippet>"` (`-` reads the prompt from stdin; needs `EM_ALLOW_AI_RUNNERS=1`, otherwise fix it yourself) — apply the patch and re-run lint.
 Fix and commit if needed, re-run until clean. Proceed to 5d when lint passes.
 
 ### 5d. E2E Tests (web-UI projects only)
