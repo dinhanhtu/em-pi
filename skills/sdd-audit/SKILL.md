@@ -26,29 +26,11 @@ Two modes depending on `$ARGUMENTS`:
 
 Invoked as: `sdd-audit <slug>`
 
-### Step 1: Load ACs
+### Step 1–2: Load ACs and locate evidence
 
-Read `specs/<slug>/spec.md` and extract every acceptance criterion. AC lines are typically
-in a numbered or bulleted list under an "Acceptance Criteria" heading. If the spec has a
-`testcases.json`, cross-reference it — each TC maps to one or more ACs.
-
-If no `spec.md` exists, fall back to reading the source input document
-(`docs/input/<slug>/description.md` or similar) for the AC list.
-
-### Step 2: For each AC, locate implementation evidence
-
-Use `search_project` and targeted `mcp_run` reads to find the code that satisfies each AC.
-
-Classify each AC with one of four statuses:
-
-| Status | Meaning |
-|--------|---------|
-| ✅ **NEW** | Explicitly implemented as part of this change — file:line evidence in changed code |
-| 📎 **PRE-EXISTING** | Satisfied by code that predates this change — still passes but wasn't added for this ticket |
-| ⚠️ **PARTIAL** | Condition is met incidentally or only for a subset of the specified scope |
-| ❌ **MISSING** | No implementation evidence found — the AC is not satisfied |
-
-For every non-MISSING AC, cite the file and line range where the behaviour is implemented.
+Run `em ac-verify <slug>`, then classify every AC (✅ NEW / 📎 PRE-EXISTING / ⚠️ PARTIAL / ❌ MISSING,
+with `file:line` evidence) in the report it wrote — the procedure, status definitions and spec/`testcases.json`
+handling are in the `sdd-ac-verify` skill. Do not rebuild the AC list by hand.
 
 ### Step 3: Identify gaps
 
@@ -64,11 +46,10 @@ Additionally check for structural gaps the AC list does not cover:
   check that all expand/sub-row helpers use the same guard
 - **Label/naming inconsistency**: spec names a concept one way; rendered label differs
 
-### Step 4: Produce ac-coverage.md
+### Step 4: Finish ac-coverage.md
 
-Write `specs/<slug>/ac-coverage.md`:
-
-Read `ac-coverage-template.md` for the full `ac-coverage.md` document template.
+Record the findings and structural gaps in the report's review block (format: `sdd-ac-verify` step 3), then run
+`em ac-verify <slug> --check` for the verdict line (exit 1 while any AC is MISSING or unreviewed).
 
 For each gap marked `sdd-feature`, also write `docs/input/<slug>-<finding-id>.md`.
 

@@ -3,13 +3,26 @@ name: ws-daily
 description: Summarise what happened in this repo today and suggest next steps
 ---
 
-Today's commits:
-!`git log --since="yesterday" --oneline --author="$(git config user.name)" 2>/dev/null || git log --since="yesterday" --oneline`
+# Daily summary
 
-Files changed today:
-!`git diff --name-only HEAD@{yesterday} HEAD 2>/dev/null || git diff --name-only HEAD~5 HEAD`
+```bash
+em daily                  # since local midnight, your commits (git user.name)
+em daily --days 2         # include yesterday
+em daily --all-authors    # whole team
+```
 
-Current task board state:
-!`sqlite3 -column .em-sdd/data/lifecycle.db "SELECT feature_slug, status, COUNT(*) FROM sdd_tasks GROUP BY feature_slug, status ORDER BY feature_slug;" 2>/dev/null || echo "(no lifecycle.db found)"`
+It prints, from git and the task board only (nothing inferred): commits grouped by conventional-commit
+type, files touched by top-level directory, tasks marked done in the window, uncommitted files, a
+status table per feature, and up to three next actions chosen in a fixed order — failed/blocked tasks,
+in-progress tasks, then the first todo of each feature that saw work today.
 
-Write a short daily summary (3–5 bullets) of what was accomplished. Then suggest the top 1–3 next actions based on in-progress and todo tasks visible above. Be specific — reference actual task IDs or file names where possible.
+Then write the reply from that output:
+
+1. A 3–5 bullet summary of what was accomplished. Merge related commits into one bullet in plain words;
+   cite commit hashes, task IDs and file names from the output, never from memory.
+2. The top 1–3 next actions. Start from the command's **Next** list; reorder or drop items only for a
+   reason visible in the output (e.g. an uncommitted file that belongs to a listed task).
+
+If the output says `no task board`, say so and base next steps on the uncommitted files and commits only.
+Commits by other authors, or work not yet committed, are not in the summary: mention that when `--all-authors`
+or a look at `git status` would change the picture.
