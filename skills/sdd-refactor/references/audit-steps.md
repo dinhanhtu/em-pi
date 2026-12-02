@@ -4,17 +4,13 @@
 
 **BEFORE** analyzing current code, load the project behavior store:
 
-```javascript
-const fs = require('fs');
-let projectBehaviors = [];
-if (fs.existsSync('specs/behaviors.jsonl')) {
-  projectBehaviors = fs.readFileSync('specs/behaviors.jsonl', 'utf-8')
-    .split('\n')
-    .filter(Boolean)
-    .map(line => JSON.parse(line));
-}
-const activeBehaviors = projectBehaviors.filter(b => b.status === 'active');
+```bash
+em refactor brief <files in scope>        # behaviors tied to the scope, with why
+em behaviors query --domain <domain>      # every active behavior in a domain (JSON)
 ```
+
+`em refactor brief` lists active behaviors cited by tests that name or sit beside the scope, plus ledger entries whose text names a scope file.
+It is a starting set: also query the domains the scope touches.
 
 This provides the oracle for comparing code vs. documented behaviors.
 
@@ -39,4 +35,4 @@ This provides the oracle for comparing code vs. documented behaviors.
 Add a **Behavior Gaps** section to `specs/{slug}/refactor.md`.
 Read `gap-report-template.md` for gap-type examples (Type 1/2/3) and the "no gaps found" template.
 
-**IMPORTANT**: This is a **READ-ONLY** audit. Do NOT modify `specs/behaviors.jsonl` during a refactor. Gaps are reported for follow-up actions only.
+**IMPORTANT**: This is a **READ-ONLY** audit. Do NOT modify the behavior ledger (`specs/behaviors/`) during a refactor. Gaps are reported for follow-up actions only.

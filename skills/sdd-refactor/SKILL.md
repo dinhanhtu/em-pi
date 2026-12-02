@@ -9,6 +9,10 @@ Plan and execute a structured code refactor.
 ## Instructions
 
 1. Use `search_project` to understand the current architecture and all usages of the target code
+   Once the scope files are known, `em refactor brief <files> --name <short-name>` gathers the mechanical context in one call:
+   next numbered slug, the tests that name or sit beside the files, import-shaped dependents, the active behaviors tied to them
+   (cited by those tests, or named in the ledger text), and earlier `refactor.md` files covering the same code.
+   Its dependents list is name-based; still grep or use LSP for re-exports and dynamic use before changing a signature.
 2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`
 3. Use `mcp_run` to inspect the code to be refactored and all its callers/dependents
 4. Run `em tasks --status all` to check if this refactor is already tracked
@@ -26,7 +30,7 @@ $ARGUMENTS
 Before starting audit work, compute the next available numbered slug:
 
 ```bash
-em next-slug refactor-<slug>     # prints {NNN}-refactor-{slug}
+em next-slug refactor-<slug>     # prints {NNN}-refactor-{slug}  (`em refactor brief --name <slug>` prints the same)
 ```
 
 Example: if last is `042-feature-xyz`, next refactor is `043-refactor-auth-middleware`.
@@ -62,12 +66,12 @@ regressions introduced by the refactor. Do NOT fix them here — that's `sdd-fix
 Produce a thorough assessment of the current state:
 
 ### Read Project Store
-Before analyzing current code, load the behavior store. Read `references/audit-steps.md` §1.
+Before analyzing current code, load the behavior ledger (`em refactor brief` lists the behaviors tied to the scope). Read `references/audit-steps.md` §1.
 
 ### Current State
 - What does the code do today?
 - Which files, functions, and modules are involved?
-- Use `mcp_run` with `grep` to find ALL callers, importers, and dependents
+- Use `mcp_run` with `grep` to find ALL callers, importers, and dependents (start from the `em refactor brief` dependents list)
 
 ### Pain Points
 - Why does this need refactoring? (duplication, complexity, performance, readability, coupling)
@@ -138,7 +142,11 @@ Follow project style exactly. Keep files small (~200 lines max with multiple res
 
 When finished: read `references/register-import.md` §2 for the execution token and feature-status update commands.
 
-3. Report: files changed, steps completed, and any follow-up items discovered during the refactor.
+3. Gate the document: `em refactor check <slug>` exits 1 unless `specs/{slug}/refactor.md` has every Phase 1/2 section
+   (Current State, Pain Points, Scope Boundary, Behavior Gaps, Migration Steps, Safety Checklist, Risk Assessment) with content
+   and every Safety Checklist item ticked. It warns when the behavior store has uncommitted changes. Fix what it reports.
+
+4. Report: files changed, steps completed, and any follow-up items discovered during the refactor.
 
 ## Capture Learning
 
