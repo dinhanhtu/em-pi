@@ -10,12 +10,15 @@ Diagnose and fix a bug using structured analysis.
 
 1. Use `search_project` to find related code, past fixes, and context around the bug area
 2. Use `mcp_run` to read the constitution: `cat specs/constitution.md`
-3. **Consult `bug_patterns` before diagnosing** — read `.em-sdd/rules.json` and check if the symptom matches a known pattern:
+3. **Consult `bug_patterns` and the bug ledger before diagnosing:**
    ```bash
-   jq -r '.bug_patterns.patterns[] | "\(.id) - \(.category)\n  symptoms: \(.symptoms)"' .em-sdd/rules.json
+   em fix brief --text "<bug description or error text>" [suspect files…]
    ```
-   If a pattern matches: start the RCA from the `check` field of that pattern — skip re-deriving what is already known. State which pattern matched and why.
-   If no pattern matches: proceed with full Phase 1 RCA and add a new pattern entry at the end if the root cause proves to be a recurring anti-pattern (3+ similar commits in git log).
+   It lists the `.em-sdd/rules.json` patterns whose symptoms match (with their usual cause and the `check` to start the RCA from),
+   bugs already in `specs/bugs/ledger.jsonl` that share words with the report (reuse one instead of adding a duplicate),
+   and earlier `fix…` commits touching the files you name.
+   If a pattern matches: start the RCA from its `check` field — skip re-deriving what is already known. State which pattern matched and why.
+   If none matches (or the project defines no `bug_patterns`): do the full Phase 1 RCA, and add a new pattern entry at the end if the root cause proves to be a recurring anti-pattern (3+ similar commits in git log).
 4. Use `mcp_run` to inspect the buggy code, logs, and related files
 5. Use `bash em tasks` to check if this bug is already tracked
 6. Load relevant experience:
@@ -102,6 +105,8 @@ For each file to modify:
 5. **Lock the fix.** Commit the fix and its guard test together, then run `em bugs fix`. Read `references/phase3-commands.md` §1 for the full command flags, two-worktree verification semantics, runner examples, gitignored-file handling, and the waive fallback.
 6. If a task exists in the board, run `bash em update-task <task-id> --status done --time <minutes> --notes "<summary>"` to mark it done
 7. If no task exists, log the fix so it can be tracked
+8. Gate the paper trail: `em fix check <slug>` exits 1 unless `specs/{slug}/bugfix.md` has Symptoms, Investigation, Root Cause,
+   Impact Assessment, Proposed Changes and a fully ticked Regression Checklist, and every `BUG-…` id it cites is `fixed` or `waived` in the ledger.
 
 ## Phase 3b: Harness Verification (when cassettes exist)
 
