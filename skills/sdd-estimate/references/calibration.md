@@ -54,12 +54,11 @@ use median only for a first pass. If your decomposition lands far from 0.1 BE da
 decomposition, not the rate.
 
 Token cost: the original referenced a "per-category tokens-per-AI-dev-day model (Step 7)" but
-that model has no definition in any sibling file and "Step 7" is HTML completeness, not a token
-cost step — **⚠ unresolved**. Use 18.3k/task as a lower-bound floor. The `tab-tokens` section
-of `html-report-spec.md` covers how to display cost once total tokens are computed; it does not
-define the per-category computation formula. Real projects routinely land 30–50× higher at the
-project level. When measuring actuals, divide the token total by **all** done tasks — the total
-covers planning and abandoned work too.
+that model has no definition in any sibling file — **⚠ unresolved**. Use 18.3k/task as a
+lower-bound floor. The `tab-tokens` tab in the HTML report shows cost once total tokens are
+provided in `estimate.json`; it does not define the per-category computation formula. Real
+projects routinely land 30–50× higher at the project level. When measuring actuals, divide the
+token total by **all** done tasks — the total covers planning and abandoned work too.
 
 ## 0d. Hard limit detail
 

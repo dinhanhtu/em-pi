@@ -7,7 +7,7 @@ tags: [sdd, estimate, pm, planning]
 ## Arguments
 
 `$ARGUMENTS` — one of:
-- Path to a WBS / CSV product breakdown, or a **Product Structure workbook** (PBS from `/product-structure-generator`) — the Product Breakdown tab is treated as a function list; existing FE/BE/QC/BA/Design/PM columns are anchored as the Human estimate baseline
+- Path to a WBS / CSV product breakdown, or a **Product Structure workbook** (PBS from `/product-structure-generator`)
 - Path to a tender / SOW / requirements doc (PDF, XLSX, or MD)
 - A free-text project description
 - Multiple paths separated by space
@@ -18,36 +18,31 @@ Two files saved to `docs/backlog/srs/estimates/` (or a path you specify):
 
 | File | Purpose |
 |------|---------|
-| `{slug}-Estimate.xlsx` | Per-function estimate with role breakdown (colour coding, freeze panes, multiple sheets, live formulas) |
-| `{slug}-Estimate.html` | Self-contained interactive report. All estimate data embedded as `<script type="application/json" id="data">` blocks rendered by JS. Uses CDN-hosted libraries. Tabbed layout: Role Breakdown · Phase Summary · Timeline · Calendar · AI Saving Rates · Token Cost · WBS Detail · Risk Table · Assumptions · Next Steps · Calibration |
+| `{slug}-Estimate.xlsx` | Per-function estimate with role breakdown (colour coding, freeze panes, multiple sheets, live formulas with **cached values**) |
+| `{slug}-Estimate.html` | Self-contained interactive report. All estimate data embedded as `<script type="application/json" id="data">` block rendered by JS. Tabbed layout: Role Breakdown · Phase Summary · Timeline · Calendar · AI Saving Rates · Token Cost · WBS Detail · Risk Table · Assumptions · Next Steps · Calibration |
 
-Both produced by default. If the input WBS already has BE estimates per row, anchor to them; add `AI BE = Human BE × (1 − saving rate)` as a derived column.
+Built by `em estimate` — an agent supplies **judgment only** (task list with sizing); the tool handles all arithmetic and output.
 
 ---
 
 ## Step 0 — Calibrate granularity and token cost from actuals
 
-Calibrates **two things only**: task granularity and token cost.
+Calibrates **two things only**: task granularity and token cost. Read `references/calibration.md` for the Mode gate (N thresholds A/B/C), 0c baseline statistics, 0b session-token bash block, 0d hard limit, and Mode A borrow procedure.
 
 ```bash
 em metrics             # human-readable report; exit 1 = do not calibrate
-em metrics --json      # same figures for scripting
+em metrics --json
 em metrics -f <slug>   # scope to one feature
 em metrics -r <path>   # read another project's ledger (Mode A)
 ```
-
-Read `references/calibration.md` for the Mode gate (N thresholds A/B/C), 0c baseline statistics, 0b session-token bash block, 0d hard limit, and Mode A borrow procedure.
 
 ---
 
 ## Step 1 — Convert inputs, chunk, and index
 
-Convert every input (PDF, DOCX, PPTX, XLSX) to Markdown with `em convert <file> --out <name>.md`. Save alongside
-originals as `{name}.md`. Split files exceeding 500 lines on logical boundaries
-(`{name}-part1.md`, …). Index all converted chunks with `index_files`. Query via `search_project`
-during later steps instead of re-reading raw files.
+Convert every input (PDF, DOCX, PPTX, XLSX) to Markdown with `em convert <file> --out <name>.md`. Split files exceeding 500 lines. Index all converted chunks with `index_files`. Query via `search_project` during later steps.
 
-Extract: task/function list (ID, name, layer, role), existing BE estimates (authoritative — do not change), tech stack (propose two labelled options if unspecified), and unknowns (mark A1, A2, … for the assumptions register).
+Extract: task/function list, existing BE estimates (authoritative), tech stack, unknowns (mark A1, A2, …).
 
 ---
 
@@ -55,103 +50,71 @@ Extract: task/function list (ID, name, layer, role), existing BE estimates (auth
 
 Estimate `Human FE` and `Human BE` independently per task. `Total Dev = FE + BE`. Read `sizing-heuristics.md` for sizing bands, bidding calibration, and integration overhead constants.
 
+---
+
 ## Step 3 — Derive AI FE, AI BE, and dev self-test overhead
+
+Apply per-category rates from `saving-rates.md`. Do not use a flat 50%.
 
 ```
 AI FE = Human FE × (1 − saving_rate)
 AI BE = Human BE × (1 − saving_rate)
+AI Self-Test total = Σ (self_test_overhead_d per task)   ← not scaled ×2.5
+AI Total (incl. self-test) = AI FE + AI BE + AI Self-Test total
+Effective AI saving % = 1 − (AI FE + AI BE + AI Self-Test) / (Human FE + Human BE)
 ```
 
-Apply per-category rates from `saving-rates.md`. Do not use a flat 50%.
+For integration tasks: add +1.0 h-day / +0.55 AI-day overhead to BE. Set `integration: true` on the task row.
 
-Add dev self-test overhead per task (human supervision not compressed by saving rate — AI mode
-only, not added to human estimate). See `sizing-heuristics.md` → "Dev self-test overhead" for
-per-complexity band values (0.01–0.10 d/task).
-
-```
-AI Self-Test total         = Σ (self_test_overhead_d per task)
-AI Total (incl. self-test) = AI FE + AI BE + AI Self-Test total   ← headline AI figure
-Effective AI saving %      = 1 − (AI FE + AI BE + AI Self-Test) / (Human FE + Human BE)
-```
-
-Self-test total does **not** scale through the 2.5× role multiplier. Report both raw saving %
-(implementation only) and effective saving % (including self-test).
+Read `sizing-heuristics.md` → "Dev self-test overhead" for per-complexity band values (0.01–0.10 d/task).
 
 ---
 
-## Step 4 — Apply role breakdown
+## Step 4 — Write estimate.json and run em estimate
 
-`Total Dev = Human FE + Human BE` = 40% of the full-team project total.
+Encode all judgment into `estimate.json` (see `references/estimate-json.md` for the full field table and default rates). Then:
 
-| Role | % of Total | Multiplier on Total Dev |
-|------|---|---|
-| Dev – Frontend (FE) | ~14–20% | FE ÷ (FE+BE) × 1.0 |
-| Dev – Backend (BE) | ~20–26% | BE ÷ (FE+BE) × 1.0 |
-| QC / Testing | 15% | 0.375× |
-| BA | 15% | 0.375× |
-| Design / UX | 7.5% | 0.1875× |
-| DevOps / Infra | 7.5% | 0.1875× |
-| PM | 15% | 0.375× |
-| **Total** | **100%** | **2.5×** |
+```bash
+# Print a minimal starting template
+em estimate example > my-project-estimate.json
 
-```
-Human Total MD = (Human FE + Human BE) × 2.5
-AI Total MD    = (AI FE    + AI BE   ) × 2.5
+# Validate + show all computed figures (exits 2 on any error)
+em estimate calc my-project-estimate.json
+
+# Build XLSX + HTML to docs/backlog/srs/estimates/
+em estimate build my-project-estimate.json
+
+# Or specify output directory and formats
+em estimate build my-project-estimate.json --out-dir /tmp/estimates --formats xlsx,html
 ```
 
-## Step 5 — Build the XLSX estimate
-
-Read `xlsx-spec.md` for sheet structure, column schema, colour conventions, formula patterns, and formula trap warnings.
----
-## Step 6 — Build the HTML report
-
-Read `html-report-spec.md` for the full HTML report specification — CDN stack, persistent header/cards, all eleven required tab specs, AG Grid configuration, Frappe Gantt setup, and print CSS rules.
----
-
-## Step 7 — Verify HTML completeness
-
-Before marking the HTML done, confirm every content area has a tab:
-
-| Content area | Required tab |
-|---|---|
-| Summary totals · FE/BE split | Persistent header summary cards |
-| Role Breakdown | `tab-roles` |
-| Calendar months (raw + ×1.4) | `tab-calendar` |
-| AI Token Cost with Risk column | `tab-tokens` |
-| Phased Delivery Plan / Gantt | `tab-timeline` |
-| Risk Assessment | `tab-risk` |
-| Assumptions Register (A1–AN) | `tab-assumptions` |
-| Next Steps | `tab-nextsteps` |
-| Calibration provenance | `tab-calibration` |
-
-Absent or thin tabs must be completed before reporting done. HTML must be self-contained.
-
-## Step 8 — AI chatbot / virtual assistant (if in scope)
-
-Read `ams-and-chatbot.md` (chatbot section) for scope-locking questions and typical effort ranges.
-## Step 9 — Maintenance & AMS phase (if in scope)
-
-Read `ams-and-chatbot.md` (AMS section) for P16 task template, Gantt format, and SLA/phase summary rules.
+The tool enforces:
+- All derived figures computed from formulas
+- Every formula cell written **with a cached result** (XLSX is machine-readable)
+- All eleven HTML tabs populated; inline JSON is the data source
+- Save-rate badges: green ≥50% / orange ≥35% / red <35%
+- Fixed phases P0/P14/P15 returned from `fixed_months`, never derived from dev effort
+- Contingency: human +12%, AI +20%
 
 ---
 
-## Rules & Output
+## Step 5 — AMS / chatbot (if in scope)
 
-Hard rules — apply throughout:
+Read `ams-and-chatbot.md` for P16 task template, Gantt format, scope-locking questions, SLA rollover rules, and chatbot effort ranges.
 
-- Anchor to existing WBS estimates — if the input has FE/BE per row, those are authoritative; add AI columns only.
-- Estimate FE and BE independently per task; full-team man-days = (FE+BE) × 2.5.
-- Human and AI columns always side by side — never just one.
-- Add dev self-test overhead per task (AI mode only); it does not scale through the 2.5× multiplier.
-- Apply category-specific saving rates from `saving-rates.md`; never a flat 50%.
-- Mark every non-confirmed item as an assumption (A1–AN).
-- No invented tech stacks — use the given stack or propose two clearly labelled options.
-- Read the ledger through `em metrics` only; raw SQL `SUM()` over `time_spent_mins`/`total_tokens` overstates by ~5×.
-- Never derive a saving rate from the ledger — `human_time_mins` is a sizing bucket, not a measurement.
-- Never calibrate on estimated rows — honour `tokens_estimated=1` warnings and `/sdd-track` defaults (2000 / 6000 / 21000 / 22000).
-- An empty ledger is not a clean ledger — read the `Mode:` line first; Mode A means borrow a comparable project.
-- HTML data source is always inline JSON (`<script type="application/json">`); XLSX is never the machine-readable source.
-- Fixed phases P0 / P14 / P15 are not derived from dev effort — store as `fixed_months` and return directly.
-- All eleven HTML tabs are required; never invent a go-live date.
+---
 
-Before producing XLSX/HTML read `references/checklist.md` (full HTML/XLSX rules incl. fixed-phase durations, palette, sticky-table rules). Before reporting done, include every item in its Output checklist.
+## Rules
+
+- **Anchor to existing estimates.** If the input WBS already has FE/BE figures per row, those are authoritative; add AI FE and AI BE as derived columns only.
+- **FE and BE are separate.** Never collapse to a single "dev days" figure.
+- **Mark all non-confirmed items** as assumptions (A1–AN).
+- **No flat AI multiplier.** Apply category-specific saving rates.
+- **Read the ledger through `em metrics`**, never raw SQL.
+- **Never derive a saving rate from the ledger.** Use it for granularity and token cost only.
+- **Never calibrate on estimated rows.** Honour `tokens_estimated=1` warnings.
+- **An empty ledger is not a clean ledger.** Read the `Mode:` line first.
+- **Fixed phases P0/P14/P15/P16** are stored as `fixed_months`; not derived from dev effort.
+- **Never invent a go-live date.** Use relative months (M1…) unless a real start date is supplied.
+
+Before reporting done, include every item in the Output checklist in `references/checklist.md`.

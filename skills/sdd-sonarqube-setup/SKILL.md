@@ -3,81 +3,42 @@ name: sdd-sonarqube-setup
 description: Generate SonarQube configuration with quality gates for continuous code analysis
 ---
 
-# SonarQube Setup Skill
+# SonarQube Setup
 
-Automatically generate SonarQube configuration files with Quality Gates for continuous code quality monitoring.
-
-## Skill Overview
-
-This skill sets up SonarQube static code analysis with:
-- **sonar-project.properties** - Project configuration
-- **GitHub Actions workflow** or **GitLab CI** - CI/CD integration
-- **Quality Gate** configuration - Pass/fail criteria
-- **Docker Compose** (optional) - Self-hosted SonarQube
-- **package.json scripts** - Local scanning commands
-
-## Parameters
+`em sonarqube` detects the project and writes its SonarQube setup. Dry run by default.
 
 ```bash
-/sdd-sonarqube-setup [--platform=cloud|self-hosted] [--ci=github|gitlab] [--quality-gate=strict|balanced|lenient]
+em sonarqube [--platform cloud|self-hosted] [--ci github] [--quality-gate strict|balanced|lenient]            # prints the plan, writes nothing
+em sonarqube [--platform …] [--quality-gate …] --apply          # writes the files
+# --force   overwrite a file that already exists with different content (default: keep it)
 ```
 
-**Defaults**:
-- `platform`: cloud (SonarCloud)
-- `ci`: github
-- `quality-gate`: balanced
+Defaults: `cloud`, `github`, `balanced`. Run from the project root.
 
-## Implementation Steps
+## What it detects and writes
 
-### Step 1: Detect Project Type
+Detects `package.json` (name, version, Jest/Vitest), `tsconfig.json`, `package-lock.json`, and which of `src lib core server public` / `tests __tests__ test` exist. Writes:
 
-```javascript
-const projectRoot = process.cwd();
-const packageJson = fs.existsSync('package.json') ? JSON.parse(fs.readFileSync('package.json', 'utf8')) : null;
+| File | Notes |
+|---|---|
+| `sonar-project.properties` | Lists only the source/test directories that exist. |
+| `.github/workflows/sonarqube.yml` | Node steps only when there is a `package.json`; `npm ci` and the npm cache only when there is a `package-lock.json`. |
+| `docs/SONARQUBE_QUALITY_GATE.md` | Thresholds for the chosen gate. |
+| `docs/SONARQUBE_SETUP.md` | SonarCloud / self-hosted quick start. |
+| `docker-compose.sonarqube.yml` | `--platform self-hosted` only. |
+| `package.json` | Adds `sonar`, `sonar:ci`, `quality:check` scripts and the `@sonar/scan` dev dependency; existing scripts, key order and indentation are kept. |
+| `.gitignore` | Adds `.scannerwork/` and `.sonar/`. |
 
-const isTypeScript = fs.existsSync('tsconfig.json');
-const hasJest = packageJson?.devDependencies?.jest || packageJson?.dependencies?.jest;
-const hasVitest = packageJson?.devDependencies?.vitest;
+Each file prints as `create`, `update`, `overwrite`, `unchanged`, or `exists, kept`. The command never runs `npm install`; run it after `--apply`.
 
-console.log(`Detected: ${isTypeScript ? 'TypeScript' : 'JavaScript'} project with ${hasJest ? 'Jest' : hasVitest ? 'Vitest' : 'no test framework'}`);
-```
+## After applying
 
-### Step 2: Generate sonar-project.properties
+1. `npm install` (installs the scanner).
+2. Add `SONAR_TOKEN` (and `SONAR_HOST_URL` for self-hosted) as CI secrets.
+3. Push to trigger the first analysis and review the gate result.
 
-```javascript
-const projectName = packageJson?.name || path.basename(projectRoot);
-const projectKey = projectName.replace(/[^a-zA-Z0-9_-]/g, '-');
+## Limits
 
-const sonarConfig = `# Project identification
-sonar.projectKey=${projectKey}
-sonar.projectName=${projectName}
-sonar.projectVersion=${packageJson?.version || '1.0.0'}
-
-# Source code location
-sonar.sources=src,lib,core,server,public
-sonar.tests=tests,__tests__
-sonar.test.inclusions=**/*.test.${isTypeScript ? 'ts' : 'js'},**/*.spec.${isTypeScript ? 'ts' : 'js'}
-
-# Exclude patterns
-sonar.exclusions=**/node_modules/**,**/dist/**,**/build/**,**/coverage/**,**/*.min.js,**/vendor/**,**/.next/**
-
-# Coverage report path
-sonar.${isTypeScript ? 'typescript' : 'javascript'}.lcov.reportPaths=coverage/lcov.info
-
-# Language-specific settings
-sonar.sourceEncoding=UTF-8
-
-# Quality Gate
-sonar.qualitygate.wait=true
-sonar.qualitygate.timeout=300
-`;
-
-fs.writeFileSync('sonar-project.properties', sonarConfig);
-console.log('✓ Created sonar-project.properties');
-```
-
-### Step 3–7: Generate workflow, config, Docker Compose, and setup guide
-
-Read `workflow-templates.md` for the GitHub Actions workflow, package.json scripts, quality gate config (documentation), and Docker Compose template.
-
-Read `setup-guide.md` for the full setup guide (Quick Start options, local scanning, quality gate status, files created, troubleshooting, and next steps).
+- `--ci gitlab` is refused: there is no GitLab template. Add a `sonar-scanner` job to `.gitlab-ci.yml` (see `sdd-cicd-setup`) and reuse the generated `sonar-project.properties`.
+- Only npm projects get package scripts. Other stacks get the properties file, a Node-free workflow and the docs; point `sonar.sources` and the coverage report at the project's own paths by hand.
+- Known defects of the old JS recipe, fixed in the command, so do not restore them: nonexistent `sonar.sources`/`sonar.tests` directories (the scanner aborts), the ignored `sonar.typescript.lcov.reportPaths` key, `cache: 'npm'` with no lockfile, `context.repo.name` in the PR comment, and both Sonar actions pinned to `@master`.

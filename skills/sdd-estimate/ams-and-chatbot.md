@@ -113,8 +113,8 @@ from the DELIVERY TOTAL row. Add a separate **AMS annual budget** row at the bot
   Render fixed-phase bars with a dashed white border so reviewers can distinguish them from dev phases.
 - **HTML report is tabbed, never one scroll page.** All eleven required tabs (Step 6 table) or the report is incomplete — Timeline, Assumptions, and Calibration included. Header, summary cards, and explainer stay outside the tab bar; print CSS expands all panels so a PDF export keeps every section.
 - **Timeline must be internally consistent.** Same phases and durations as the Gantt; dependency-driven bar positions; both Human and AI-assisted modes. Relative months (`M1…`) unless the input supplies a real start date — never invent a go-live date.
-- **Derived XLSX cells are formulas, source cells are literals.** Rates live once on a `Rates` sheet and are referenced by lookup. Set `wb.calculation.fullCalcOnLoad = True`.
-- **The XLSX is never the machine-readable source.** openpyxl writes formulas with no cached value. Emit computed figures to the HTML inline JSON; that is the artefact that gets indexed, diffed, and quoted. Never re-read the workbook you just wrote.
+- **Derived XLSX cells are formulas, source cells are literals.** Rates live once on a `Rates` sheet and are referenced by lookup. `em estimate` writes every formula cell with a cached result, so calamine/pandas can read the workbook without Excel evaluating it.
+- **The HTML inline JSON is the canonical data source** for indexing, diffing, and quoting. The XLSX is for human reviewers who may edit a saving rate and see all figures update live.
 - **One color-token palette across the whole report.** `--brand-header: #1f3a63` for the page
   banner, every `<thead>`, and the active tab — never mix in a second Tailwind blue for the same
   role. Save-rate badges use the shared `saveBadgeClass()` thresholds (≥50% green / ≥35% orange /

@@ -15,44 +15,43 @@ A hotfix branches from a release tag, applies a focused fix, tags a new patch re
 
 ## Step-by-step
 
-### 1. Identify base
+### 1. Create the hotfix branch
 
 ```bash
-BASE_TAG=$(git describe --tags --abbrev=0)   # e.g. v2.0.0
-NEXT_PATCH=X.Y.Z+1                           # increment patch only
+em release hotfix start             # dry run: base tag, next patch, branch name
+em release hotfix start --apply     # git checkout -b hotfix/vX.Y.(Z+1) <tag>
+# --base vX.Y.Z   patch an older release line (takes that line's next free patch)
 ```
 
-### 2. Create hotfix branch
+The base is the highest plain `vX.Y.Z` tag, never main. Refuses a dirty tree, an existing branch, or a repo with no release tag.
 
-```bash
-git checkout -b "hotfix/v$NEXT_PATCH" "$BASE_TAG"
-```
-
-Branch from the **tag**, not from main.
-
-### 3. Apply the fix
+### 2. Apply the fix
 
 Keep the change minimal and focused — one logical fix only.
 
 Commit using `ws-commit` with type `fix`. (Read `references/hotfix-commands.md` §1 for the commit-message template with Root cause / Impact / Closes #N.)
 
-### 4. Bump patch version
+### 3. Bump patch version
 
-Run `em release bump patch --apply` (dry run without `--apply`), then commit with `chore(release): bump version to $NEXT_PATCH`. `references/hotfix-commands.md` §2 has the non-standard cases.
+Run `em release bump patch --apply` (dry run without `--apply`), then commit with `chore(release): bump version to <X.Y.Z+1>`. `references/hotfix-commands.md` §2 has the non-standard cases.
 
-### 5. Generate release notes
+### 4. Generate release notes
 
-Use `ws-release-notes` with `FROM=$BASE_TAG TO=HEAD`. Prepend a hotfix callout — template in `references/hotfix-commands.md` §3.
+Use `ws-release-notes` with `FROM=<base tag> TO=HEAD`. Prepend a hotfix callout — template in `references/hotfix-commands.md` §3.
 
-### 6. Tag and publish
+### 5. Tag and publish
 
-Then publish using `ws-release-tag` step 5 (GitHub CLI / GitLab script / npm / PyPI — whichever the project uses).
+Tag and push (`references/hotfix-commands.md` §4), then publish using `ws-release-tag` step 5 (GitHub CLI / GitLab script / npm / PyPI — whichever the project uses). Both stay explicit steps.
 
-Read `references/hotfix-commands.md` §4 for `git tag -a` + push.
+### 6. Merge back to main
 
-### 7. Merge back to main
+```bash
+em release hotfix finish            # dry run: branch, tag, merge target
+em release hotfix finish --apply    # checkout main, merge --no-ff, delete the local branch
+# --into <branch>   merge target (default: main, else master)
+```
 
-Read `references/hotfix-commands.md` §4 for `git merge --no-ff` back to main and hotfix-branch deletion (local + remote).
+Refuses unless you are on a clean `hotfix/vX.Y.Z` branch whose tag already exists. On a merge conflict (usually the version file, since main moved on) it stops with the merge in progress and keeps the branch: resolve, commit, then `git branch -d hotfix/vX.Y.Z`. Pushing `main` and deleting the remote branch: `references/hotfix-commands.md` §4.
 
 ## Checklist
 

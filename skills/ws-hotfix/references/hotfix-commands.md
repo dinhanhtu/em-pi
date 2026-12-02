@@ -25,7 +25,7 @@ Other ecosystems (`setup.cfg`, Go embed) and workspace members with their own li
 Commit the bump:
 ```bash
 git add <version file(s)>
-git commit -m "chore(release): bump version to $NEXT_PATCH"
+git commit -m "chore(release): bump version to $NEXT_PATCH"   # NEXT_PATCH = the version `em release hotfix start` printed
 ```
 
 ## §3 — Release notes hotfix callout template
@@ -48,15 +48,10 @@ git tag -a "v$NEXT_PATCH" -m "Hotfix v$NEXT_PATCH"
 git push origin "v$NEXT_PATCH"
 ```
 
-Merge back to main:
-```bash
-git checkout main
-git merge --no-ff "hotfix/v$NEXT_PATCH" -m "chore: merge hotfix/v$NEXT_PATCH back to main"
-git push origin main
-```
+Merge back and delete the local branch: `em release hotfix finish --apply` (see the skill, step 6).
 
-Delete the hotfix branch:
+Then push main and delete the remote branch:
 ```bash
-git branch -d "hotfix/v$NEXT_PATCH"
+git push origin main
 git push origin --delete "hotfix/v$NEXT_PATCH"
 ```

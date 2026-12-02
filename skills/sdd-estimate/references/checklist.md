@@ -36,8 +36,8 @@
 - Every plain HTML table gets a sticky header and sticky first column. Wrap in `.tbl-wrap`; AG Grid on the WBS tab is exempt (uses its own fixed header and `pinned: 'left'`). Every `<th>` sized to fit its header label without wrapping or clipping.
 
 **XLSX**
-- Derived XLSX cells are formulas; source cells are literals. Rates live once on a `Rates` sheet, referenced by lookup. Set `wb.calculation.fullCalcOnLoad = True`.
-- The XLSX is never the machine-readable source. openpyxl writes formulas with no cached value. Emit computed figures to the HTML inline JSON — that is the artefact that gets indexed, diffed, and quoted. Never re-read the workbook you just wrote.
+- Derived XLSX cells are formulas; source cells are literals. Rates live once on a `Rates` sheet, referenced by lookup. `em estimate` writes every formula cell with a **cached result** (`Formula::set_result`), so calamine/pandas can read the workbook without Excel evaluating it.
+- The HTML inline JSON remains the canonical data source for indexing, diffing, and quoting. The XLSX is for human reviewers who may want to edit a saving rate and see all figures update live.
 
 ## Output checklist
 
