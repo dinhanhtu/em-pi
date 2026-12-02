@@ -115,7 +115,7 @@ Invoke the `sdd-testcases` skill to produce:
 - `specs/<slug>/testcases.json` — one test case per acceptance scenario, ITSM-compatible, traceable to US#/FR ids
 - `specs/<slug>/tc-coverage.md` — FR coverage matrix proving every FR is referenced by at least one TC
 
-Read `references/pipeline-steps.md` for the FR-coverage rationale. Gate: `em validate <slug> testcases`. If blocked (exit 1) → stop. If passed (exit 0) AND `tc-coverage.md` has no unresolved ❌ rows → continue automatically to Step 4.
+Read `references/pipeline-steps.md` for the FR-coverage rationale. Gate: `em testcases check <slug>` (structure, tags, Notes references, FR/US/edge-case coverage) and `em testcases coverage <slug> --apply`. If either exits 1 → stop. Both exit 0 → continue automatically to Step 4.
 
 ### Step 4 — TASKS
 

@@ -67,9 +67,9 @@ can be added later via `/sdd-behaviors <slug>`.
 > for 40 FRs and silently pass the structural gate. The deterministic script makes gaps impossible
 > to miss — for every feature, every project, regardless of how the agent runs the skill.
 
-The skill runs a **deterministic FR coverage script** (Step 4b in `sdd-testcases`) that mechanically
-cross-references spec FRs against TC `Notes` fields. This check exits 1 on any gap — pipeline STOPS
-until every FR is either covered by a TC or has a written justification in `tc-coverage.md`.
+`em testcases check` (Step 4 in `sdd-testcases`) mechanically cross-references the spec's FRs, user
+stories and edge cases against TC `Notes` fields. It exits 1 on any gap — pipeline STOPS until every
+target is named in some TC's `Notes`; `tc-coverage.md` is generated from the same data.
 
 ---
 

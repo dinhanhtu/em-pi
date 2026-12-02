@@ -101,7 +101,7 @@ Every spec MUST include `## Non-Functional Requirements`. Read `references/nfr-t
 
 ## Requirement Coverage Gate (mandatory, deterministic — run after saving spec.md)
 
-This mirrors the FR-coverage script in `sdd-testcases` Step 4b, one layer earlier: it proves every
+This mirrors the coverage gate in `sdd-testcases` (`em testcases check`), one layer earlier: it proves every
 FR actually traces to a written SRS line, and flags any SRS requirement the spec silently dropped.
 Not agent judgment — a mechanical cross-reference between `requirements-inventory.json` and the
 `[REQ-NNN]` citations you just wrote into `spec.md`.
