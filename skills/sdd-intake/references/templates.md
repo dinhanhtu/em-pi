@@ -1,14 +1,10 @@
 # Intake Templates — Full Reference
 
-## Step 4a — Greenlight JSON schema and report
+## Greenlight JSON schema and report
 
-Compute SHA-256 for each assessed document:
-```bash
-sha256sum <file1> <file2> ...
-```
-Store the results in `source_hashes` (path → hash) so downstream skills can detect requirement drift.
-
-Write `docs/input/.intake-passed.json`:
+`em intake gate --apply` writes `docs/input/.intake-passed.json` and computes the SHA-256 of
+every assessed document itself (`source_hashes`, path → hash), so downstream skills can detect
+requirement drift with `em intake check`. Do not write it by hand. Shape:
 
 ```json
 {
@@ -26,13 +22,14 @@ Write `docs/input/.intake-passed.json`:
     "data_model": "present|partial",
     "integrations": "present|partial|n/a",
     "scope_boundary": "present|partial",
-    "tech_constraints": "present|partial"
+    "tech_constraints": "present|partial|n/a"
   },
   "requirements_inventory": {
     "path": "docs/input/requirements-inventory.json",
-    "count": "<N entries added this run>"
+    "count": "<N active requirements in the inventory>"
   },
-  "notes": "<any advisory observations>"
+  "classifier": "fast-pass (only when --classifier was given)",
+  "notes": "<--notes text, if any>"
 }
 ```
 
@@ -46,9 +43,11 @@ Report:
 ▶ Next: /sdd-project-plan (multi-feature) or /sdd-feature <slug> (single feature)
 ```
 
-## Step 4a.1 — Requirements Inventory entry schema and idempotency rules
+## Requirements Inventory entry schema and idempotency rules
 
-Each entry in `docs/input/requirements-inventory.json`:
+`em intake inventory add` writes `docs/input/requirements-inventory.json`. You supply
+`{text, source, category}` (and optionally `supersedes`); the command adds `id` and `status`.
+Each stored entry:
 ```json
 {
   "id": "REQ-014",
@@ -59,12 +58,15 @@ Each entry in `docs/input/requirements-inventory.json`:
 }
 ```
 
-Idempotency rules:
-- Merge into `docs/input/requirements-inventory.json` (a JSON array). Append new entries; never edit or renumber existing ones.
-- If a document revision changes a requirement's meaning, add a new entry and mark the old one `"status": "superseded"`, `"superseded_by": "<new-id>"`.
-- Assign IDs `REQ-NNN`, sequential across the whole project. If the file already exists, read it first and continue the counter — never renumber existing entries.
+Rules enforced by `em intake inventory add`:
+- The file is a JSON array. New entries are appended; existing ones are never edited or renumbered.
+- IDs are `REQ-NNN`, sequential across the whole project, continuing from the highest existing id.
+- An entry with the same `source` and (whitespace-normalised) `text` as an existing one is skipped, so re-running is safe.
+- `"supersedes": "REQ-014"` marks that active entry `"status": "superseded"` with `"superseded_by": "<new-id>"`. Use it when a document revision changes a requirement's meaning.
+- `source` is `path:start-end` or `path:line`, relative, inside the file's line count. One invalid entry rejects the whole batch.
+- `em intake inventory check` validates ids, categories, supersession links and that active citations still resolve.
 
-## Step 4b — Almost ready report format
+## Lightweight ask — almost ready report format
 
 ```
 ⚠️ INTAKE: Almost ready — <N> clarification(s) needed before pipeline
@@ -78,7 +80,7 @@ Once answered, re-run /sdd-intake to confirm readiness.
 Questions must be **specific and bounded** — not "tell me more about X" but
 "What happens when a user tries to [action] without [precondition]?"
 
-## Step 4c — NOT READY report format
+## Clarity Report — NOT READY report format
 
 Write `docs/input/clarity-report.md` — read `clarity-report-template.md` for the full document template.
 

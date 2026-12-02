@@ -13,6 +13,11 @@ else and either greenlights or blocks with a Clarity Report.
 
 Authors can self-check against these dimensions with `docs/BA_SRS_GUIDE.md` before submitting.
 
+**Split of work.** You read the documents and judge the seven dimensions. `em intake` does the
+mechanical part: file discovery, hashing, the scoring rule, the greenlight file, the requirements
+inventory and the drift check. Never hand-write `.intake-passed.json` or
+`requirements-inventory.json`.
+
 ## Input
 
 `$ARGUMENTS` is one of:
@@ -25,17 +30,15 @@ Authors can self-check against these dimensions with `docs/BA_SRS_GUIDE.md` befo
 ### Step 1 — Discover & Read Documents
 
 ```bash
-find docs/input -type f \( -name "*.md" -o -name "*.pdf" -o -name "*.pptx" -o -name "*.docx" -o -name "*.png" -o -name "*.jpg" \) | sort
+em intake scan [path]          # default docs/input
 ```
 
-If a specific path was given, use that instead.
+Lists each document with its sha256, line count and whether intake has already seen it
+(`new` / `CHANGED since intake` / unchanged). A `.pdf`, `.docx`, `.pptx` or `.xlsx` with no
+markdown sibling is flagged `not converted` — run `em doc map` (below) first.
 
-For each document:
-- **Markdown** → read directly (up to 500 lines per file)
-- **PDF/PPTX/DOCX/XLSX** → convert first with `em convert`, then read the markdown:
-  ```bash
-  em convert <path-to-file> --out <path-to-file>.md
-  ```
+- **Markdown** → read directly
+- **PDF/PPTX/DOCX/XLSX** → read the markdown sibling that `em doc map` creates
 - **PNG/JPG** → read the image directly (multimodal) to extract requirements info
 
 ### Reading large input documents
@@ -62,15 +65,15 @@ Input SRS and requirement docs routinely exceed 1 000 lines. They are too large 
 
 Never load a whole input document when the map can point at the sections you need.
 
-**After `em doc map` runs,** `.pdf`, `.docx`, `.pptx` files have sibling `.md` files in the same directory. Assessment of readiness dimensions must be based on the markdown files, not the binary originals.
+Assess the markdown siblings, not the binary originals.
 
-### Step 0.5 — Classifier Pre-Pass
+### Step 1.5 — Classifier Pre-Pass
 
 Read `references/classifier.md` for the full classifier JSON schema, decision logic, and data-privacy note.
 
 ### Step 2 — Score the 7 Dimensions
 
-Evaluate each dimension on a 3-point scale:
+Judge each dimension as `present`, `partial` or `missing`:
 
 | # | Dimension | ✅ Present | ⚠️ Partial | ❌ Missing |
 |---|---|---|---|---|
@@ -78,61 +81,78 @@ Evaluate each dimension on a 3-point scale:
 | 2 | **Discrete Features** | Bounded, countable capabilities (US-NNN or clear feature list) | Features implied in prose but not enumerated | Just a high-level vision |
 | 3 | **Acceptance Criteria** | Testable conditions per feature (Given/When/Then or numbered criteria) | Some features have criteria, others don't | No testable conditions |
 | 4 | **Data Model** | Key entities, relationships, cardinality | Entities named but relationships unclear | No data structure info |
-| 5 | **Integrations** | External systems named with direction (calls/receives) | "Integrates with X" but no detail on how | No integration info (or N/A for standalone) |
+| 5 | **Integrations** | External systems named with direction (calls/receives) | "Integrates with X" but no detail on how | No integration info (`n/a` for standalone) |
 | 6 | **Scope Boundary** | Explicit in-scope AND out-of-scope | In-scope implied, out-of-scope not stated | Unbounded / "everything" |
-| 7 | **Tech Constraints** | Stack, deployment, NFRs (perf, security, scale) stated | Some tech mentioned but NFRs missing | No technical context |
+| 7 | **Tech Constraints** | Stack, deployment, NFRs (perf, security, scale) stated | Some tech mentioned but NFRs missing | No technical context (`n/a` for greenfield with no NFRs yet) |
 
-**Scoring rules:**
-- Each ✅ = 2 points, ⚠️ = 1, ❌ = 0
-- **Dimensions 1–3 are critical** — any ❌ in these = NOT READY regardless of total score
-- Total ≥ 10/14 AND no critical ❌ = READY
-- Otherwise = NOT READY
+`em intake gate` applies the arithmetic: present = 2, partial = 1, missing = 0, `n/a` = 2 (only
+integrations and tech_constraints accept it). Dimensions 1–3 are critical — a `missing` there is
+NOT READY regardless of score. READY needs ≥ 10/14 and no critical `missing`.
 
-### Step 3 — Determine Output Mode
+### Step 3 — Extract the Requirements Inventory
 
-Count the number of questions you need to ask to reach READY:
+Before the gate, extract every atomic requirement statement from the assessed documents. This is
+the anchor artifact that lets downstream phases prove every functional requirement in the spec
+traces back to a written line in the SRS — not just to the AI's summary of it. It is read by
+`/sdd-specify` (every FR must cite the REQ-IDs it derives from) and `/sdd-trace-audit` (orphan
+detection in both directions). If `/sdd-specify` runs without intake ever having been run, it
+builds the file itself the same way, so this step is not a hard prerequisite.
 
-- **0 questions** → READY, produce greenlight
-- **1–2 questions** → ask them directly in your response (lightweight mode), no Clarity Report file needed. Keep questions short and specific.
-- **3+ questions** → produce a full **Clarity Report** with example answers to coach the stakeholder
+1. Walk each assessed section (use the `_map.md` line ranges).
+2. One requirement, business rule, constraint or validation rule per entry. Split compound
+   sentences ("X shall do A and B") into separate entries.
+3. Write a JSON array of `{text, source, category}` (plus `supersedes: "REQ-014"` when a revision
+   changes a requirement's meaning), then:
 
-### Step 4a — Greenlight (READY)
+   ```bash
+   em intake inventory add reqs.json            # dry run: shows ids, writes nothing
+   em intake inventory add reqs.json --apply
+   em intake inventory check                    # validate ids, links and citations
+   ```
 
-Compute sha256 for each file. Write `docs/input/.intake-passed.json`. Read `references/templates.md` for the full schema and report format.
+`source` must be `path:start-end` or `path:line`, relative, and inside the file. `inventory add`
+assigns `REQ-NNN` ids continuing from the highest existing one, skips entries already present
+(same source and text), and rejects the whole batch if any entry is invalid. See
+`references/templates.md` for the entry schema.
 
-### Step 4a.1 — Build the Requirements Inventory
+### Step 4 — Run the Gate
 
-Before writing the greenlight file, extract every atomic requirement statement from the assessed
-documents into `docs/input/requirements-inventory.json`. This is the anchor artifact that lets
-downstream phases prove every functional requirement in the spec actually traces back to a written
-line in the SRS — not just to the AI's summary of it.
+```bash
+em intake gate --actors present --features present --acceptance-criteria partial \
+  --data-model present --integrations n/a --scope-boundary partial \
+  --tech-constraints present --questions 0 [--classifier fast-pass] [--notes "<advisory>"]
+```
 
-1. Walk each assessed document section (use the `_map.md` line ranges from Step 1).
-2. Extract every atomic, testable statement — one requirement, business rule, constraint, or
-   validation rule per entry. Split compound sentences ("X shall do A and B") into separate entries.
-3. Extract atomic REQ-NNN entries to `docs/input/requirements-inventory.json`. Read `references/templates.md` for the entry schema and idempotency rules.
+Without `--apply` it only prints the verdict. Add `--apply` once you are happy with it:
 
-This inventory is read by `/sdd-specify` (every FR must cite the REQ-IDs it derives from) and
-`/sdd-trace-audit` (flags REQs with no FR, and FRs with no REQ — orphan detection in both
-directions). If `/sdd-specify` runs without intake ever having been run, it builds this file
-itself using this same procedure — this step is not a hard prerequisite, just the earliest point
-to do it once.
+- **READY** → writes `docs/input/.intake-passed.json` (score, hashes of every assessed document,
+  dimensions, inventory count) and deletes any stale `clarity-report.md`. Exit 0.
+- **NOT READY** → deletes any stale `.intake-passed.json`. Exit 1. `--questions N` is the number
+  of questions you need answered to reach READY; the output tells you which mode follows:
+  - **1–2 questions** → ask them directly in your reply (lightweight mode), no file.
+  - **3+ questions** → write `docs/input/clarity-report.md` (`clarity-report-template.md`).
 
-### Step 4b — Lightweight Ask (1–2 questions)
+`--questions 0` on a NOT READY verdict is wrong — if it is not READY there is at least one
+question. The command warns when the inventory is empty or a binary is unconverted.
 
-Ask questions directly (no file). Read `references/templates.md` for the report format.
+Report formats for READY, the lightweight ask and the Clarity Report are in `references/templates.md`.
 
-### Step 4c — Clarity Report (3+ questions)
+### Step 5 — Drift check (used by later phases)
 
-Write `docs/input/clarity-report.md` (read `clarity-report-template.md`). Read `references/templates.md` for the report format.
+```bash
+em intake check
+```
+
+Re-hashes every document in `source_hashes`. Exit 1 if any changed or went missing, or if intake
+never ran; new documents are only advisory. `/sdd-implement` runs this before each task.
 
 ## RULES
 
 - **Extract from images/prototypes/HTML/Figma — but never assume, always confirm.** These inputs may contain enough information to score dimensions. Read them carefully and extract what is observable (actors, flows, labels, states). But never assume that what you see is the correct or complete intended behavior. For every behavioral detail extracted from a visual source, mark it as needing confirmation: add it to the Clarity Report questions as "From the image I see [X] — please confirm this is correct." Dimensions that rely entirely on visual inference with no written backup score as ⚠️ (partial) at best, not ✅.
 - **Read before judging** — always read the full document(s) before scoring. Don't judge by length alone — a short doc with structured user stories (like VMS) beats a long prose SRS.
-- **N/A is valid** — if the project is standalone with no integrations, score Integrations as ✅ (N/A). Same for Tech Constraints on a greenfield with no specific NFRs yet.
+- **N/A is valid** — if the project is standalone with no integrations, pass `--integrations n/a`. Same for `--tech-constraints` on a greenfield with no specific NFRs yet.
 - **Don't fabricate requirements** — if something is unclear, ask. Never invent acceptance criteria or scope boundaries to make it pass.
-- **Idempotent** — re-running after answers should score the updated state. Delete old `clarity-report.md` when the gate passes.
+- **Idempotent** — re-running after answers should score the updated state; `inventory add` skips what is already recorded and `gate --apply` replaces the greenlight and removes the old `clarity-report.md`.
 - **Example answers only when 3+ questions** — for 1–2 questions, keep it lightweight. The threshold is about not overwhelming for small gaps vs. coaching for large gaps.
 - **Domain-specific examples** — when providing example answers, use the project's own domain terms (their entities, their actors, their workflows). Generic examples are useless.
 - **This gate does NOT implement anything** — it only assesses and reports. No specs, no plans, no code.

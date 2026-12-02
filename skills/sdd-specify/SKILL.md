@@ -44,8 +44,8 @@ Input requirements are often large multi-section documents. Read strategically:
 3. Read only the sections this phase needs with `head -n <end> <file> | tail -n +<start>`
 4. Cite sources in the spec as `file:start-end` so reviewers can verify requirements against the exact lines
 5. Read `docs/input/requirements-inventory.json`. If it doesn't exist yet (intake was skipped),
-   build it now using the same extraction procedure as `sdd-intake` Step 4a.1 (atomic `REQ-NNN`
-   entries with `source: file:start-end`) before continuing — every FR you write below must cite
+   build it now using the same extraction procedure as `sdd-intake` Step 3 (atomic entries with
+   `source: file:start-end`, written through `em intake inventory add --apply`) before continuing — every FR you write below must cite
    the REQ-ID(s) it derives from.
 
 For this phase, pull: **use case flows, main and alternate flows, business rules, default state**.

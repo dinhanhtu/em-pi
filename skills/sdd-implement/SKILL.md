@@ -37,7 +37,7 @@ Parallel tasks (marked `[P]`) may be done in any order within their phase. At ea
 |------|-------|------------|
 | **Submodule branch** | Each touched submodule on `feature/{slug}`; `git -C <path> branch --show-current` | BLOCK → `/ws-submodule-sync {slug}`, re-verify; uncommitted changes → pause, do not implement |
 | **Written requirements** | `cat specs/{slug}/spec.md` — scan for `[NEEDS CLARIFICATION]` markers | BLOCK — list each marker; ask user to confirm or correct; re-run after all resolved |
-| **Requirement drift** | `sha256sum <file>` each entry in `docs/input/.intake-passed.json` `source_hashes`; all match | WARN + ask to continue; if proceed, log learning; missing file = drift |
+| **Requirement drift** | `em intake check` — re-hashes every `source_hashes` entry in `docs/input/.intake-passed.json` (exit 0 = all match) | WARN + ask to continue; if proceed, log learning; missing file = drift (exit 1) |
 | **Harness health** | `em sim skills lint` | Non-blocking — WARN on collision/malformed/orphan with owning skills; user decides; log learning |
 | **Baseline tests** | `$TI plan + run --files <files this task will modify>` | GREEN → note "baseline: N passing"; RED → list as pre-existing, log learning, WARN and continue; not found → note and continue |
 

@@ -24,12 +24,13 @@ MCP tool (truncated to first ~20 000 tokens):
 **Decision logic** (confidence threshold default 0.75; override with `CLASSIFIER_CONFIDENCE_THRESHOLD`):
 
 - **Fast-pass**: every `noul` probability ≥ 0.8 AND `overall` score ≥ 4.0 AND every answer `confidence` ≥ threshold
-  → report `✅ INTAKE PASSED (classifier fast-pass)` with per-dimension scores, set `classifier: "fast-pass"` in
-  `.intake-passed.json`. **Still write `.intake-passed.json` with all fields the LLM path writes** (score, dimensions, source_hashes, requirements_inventory). Skip Step 2–3.
+  → report `✅ INTAKE PASSED (classifier fast-pass)` with per-dimension scores, run `em intake gate --classifier fast-pass …`
+  with the dimension verdicts the classifier implies (`present` where `noul` ≥ 0.8). The greenlight file is
+  written by the command, so it carries every field the LLM path writes. Skip Step 2 (scoring); still do Step 3 (inventory).
 
 - **Fast-fail**: any of `actors`, `features`, or `acceptance_criteria` (the critical dimensions) has `noul`
   probability < 0.2 AND its `confidence` ≥ threshold
-  → report `❌ INTAKE: NOT READY (classifier fast-fail)` naming the failing dimensions. Skip Step 2–3.
+  → report `❌ INTAKE: NOT READY (classifier fast-fail)` naming the failing dimensions. Skip Steps 2–3; run `em intake gate … --questions N` so any stale greenlight is dropped.
 
 - **Otherwise** (borderline scores, any answer `confidence` < threshold, error, `CLASSIFY_NO_BACKEND`,
   `CLASSIFY_MODEL_NOT_FOUND`, `CLASSIFY_UNSUPPORTED_QUESTION`): silently fall through to Step 2 —
