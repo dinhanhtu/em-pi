@@ -34,7 +34,7 @@ Observed in the approved Koufu SAD, Technology Stack and flow documents. Follow 
 
 ## Before you call it done
 
-1. `docgen.py check <doc.md>` returns 0 errors and every warning is understood.
+1. `em docgen check <doc.md>` returns 0 errors and every warning is understood.
 2. Every `Q-xxx` is defined; every `(proposed)` is a real choice.
 3. Build and open the docx: cover, header logo, footer page numbers, contents (Word: right-click the contents, Update Field), figures and tables.
 4. Bump the version and add a Version History row for every re-issue.

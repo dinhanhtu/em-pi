@@ -11,7 +11,7 @@ questions: clarification-questions.md
 
 <!--
   Authoring guide (comments are stripped from the output).
-  - Replace every «...» placeholder; `docgen.py check` fails while any remain.
+  - Replace every «...» placeholder; `em docgen check` fails while any remain.
   - Mark Vinova's own design choices "(proposed)" and open points "Q-xxx" (defined in the questions file above).
   - Diagrams are ```mermaid blocks. Put a "Figure N. Title" line directly under a block, or caption="..." on the fence.
   - Tables are pipe tables; a "Table: title" line directly above overrides the caption taken from the heading.
