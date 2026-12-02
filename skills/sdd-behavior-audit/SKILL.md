@@ -6,7 +6,7 @@ tags: [sdd, qa, audit, gap-analysis, behaviors]
 
 # Behavior Gap Audit
 
-Compares the project behavior store (`specs/behaviors.jsonl`) with the tests that cite it. Auditing
+Compares the project behavior ledger (`specs/behaviors/ledger.jsonl`, replayed) with the tests that cite it. Auditing
 the **project store**, not a feature snapshot, is what catches a later feature breaking an earlier
 feature's rule.
 
@@ -16,11 +16,13 @@ is a reading task, and stays with you.
 ## Run
 
 ```bash
-em behavior-audit [SLUG]
+em behavior-audit [SLUG] [--check]
 ```
 
 Writes `specs/<SLUG>/behavior-audit.md` (`specs/behavior-audit.md` without a slug; the slug's `specs/`
-folder must exist) and prints the findings. Exit 0.
+folder must exist) and prints the findings. Exit 0; with `--check`, exit 1 unless the audit is clean (no
+untested P1, stale test, unknown ID or unreadable ledger line). A project still on the flat
+`specs/behaviors.jsonl` is told to run `/sdd-behaviors-update migrate` first.
 
 A behavior counts as **covered** when its exact ID appears in a test file or in a
 `specs/*/testcases.json` (matched as a whole token: `BH-001` does not match `BH-0011` or `RENAME-BH-001`).
@@ -33,6 +35,7 @@ Test files: `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `test/`, `e2e/`, `cy
 | 🟢 Untested P2/P3 | same, lower priority |
 | ℹ️ Stale test | a test cites a `deprecated`/`superseded` behavior (the report names the replacement) |
 | 🟡 Unknown ID | a test cites an ID shaped like the store's (`PREFIX-<n>`) that the store lacks |
+| 🟡 Unreadable line | a ledger line that is not a valid entry (e.g. a `domain` outside the six); its behavior is not audited |
 
 The coverage matrix splits each domain into automated, manual-only and untested.
 
@@ -56,7 +59,7 @@ block.
 
 ```
 BEHAVIOR AUDIT  (<n> active behaviors)
-  Untested P1: <n>   Untested P2/P3: <n>   Stale tests: <n>   Unknown IDs: <n>
+  Untested P1: <n>   Untested P2/P3: <n>   Stale tests: <n>   Unknown IDs: <n>   Unreadable lines: <n>
   Divergences: <the ones you confirmed, each with file:line | none found in the behaviors you reviewed>
   Report: <path>
 ```
@@ -67,7 +70,7 @@ Say which behaviors you read code for; do not claim "no divergences" for ones yo
 
 - Run after spec updates or behavior-store changes.
 - Untested behaviors feed `/sdd-testcases`; missing or wrong rules feed `/sdd-behaviors-update`.
-- Divergences: fix code or spec, commit, re-run until clean.
+- Divergences: fix code or spec, commit, re-run until `em behavior-audit --check` exits 0.
 
 ▶ Next (all gates green): mark feature done — `em update-feature-status <slug> done`
 ▶ Next (divergences found): fix code/spec, commit, re-run audit until clean
