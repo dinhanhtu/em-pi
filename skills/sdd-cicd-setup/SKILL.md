@@ -1,70 +1,53 @@
 ---
 name: sdd-cicd-setup
-description: Generate CI/CD pipeline with Build → Scan → Deploy workflow
+description: Generate CI/CD pipeline (build, test, scan, publish) with em cicd init
 tags: [cicd, pipeline, devops, deployment]
 ---
 
 # /sdd-cicd-setup
 
-Generate a production-ready CI/CD pipeline with security scanning, testing, and deployment stages.
+Write a CI pipeline for the stacks in this project with `em cicd init`. It never guesses: a step is emitted only when the project has what it runs.
 
 ## Usage
 
 ```bash
-/sdd-cicd-setup [--platform=github|gitlab|jenkins|azure] [--env=dev|staging|prod]
+em cicd init [--platform github|gitlab] [--services postgres,redis] [--no-secret-scan] [--default-branch main] [--apply] [--force]
 ```
 
-## Parameters
+Dry run by default: prints the stacks found, the file and what writing it would do (`create`, `unchanged`, `exists, kept`), plus notes about anything skipped. `--apply` writes. A pipeline file that already exists with different content is kept unless `--force`. Exit 1 on an error.
 
-- `--platform`: CI/CD platform (default: github)
-  - `github` - GitHub Actions
-  - `gitlab` - GitLab CI
-  - `jenkins` - Jenkins Pipeline
-  - `azure` - Azure DevOps
-- `--env`: Target environment (default: all)
+- `--platform`: `github` (default) writes `.github/workflows/cicd.yml`; `gitlab` writes `.gitlab-ci.yml`. `jenkins` and `azure` are refused (no template).
+- `--services`: attaches Postgres and/or Redis to the test job, with matching `DATABASE_URL` / `REDIS_URL`.
+- `--no-secret-scan`: drop the gitleaks job (GitHub: `gitleaks-action` needs a `GITLEAKS_LICENSE` secret on organization-owned repositories).
+- `--default-branch`: GitHub push trigger; defaults to `origin/HEAD`, else `main`. GitLab uses `$CI_DEFAULT_BRANCH`.
 
-## Pipeline Stages
+## What it generates
 
-### Stage 1: Build & Test (5-10 mins)
+| Stage | Jobs | Emitted when |
+|---|---|---|
+| Build & test | one per stack: `node`, `rust`, `python`, `go` | `package.json`, `Cargo.toml`, `pyproject.toml`/`requirements.txt`/`setup.py`, `go.mod` |
+| Dependency audit | `<stack>-audit`, parallel | lockfile present (npm/yarn/pnpm, `Cargo.lock`); always for Python and Go |
+| Secret scan | gitleaks | unless `--no-secret-scan` |
+| Container | build, scan (fails on CRITICAL, reports HIGH), publish | `Dockerfile` at the root |
 
-Checkout, setup env, install deps, lint, build artifacts, and run tests. On PRs run only affected tests via the `test-impact` skill (`em test-impact run --base origin/$BASE --tier unit,integration,regression`, full suite on exit code 2); full suite on tags, nightly, manual runs — a large suite must never be the per-PR gate.
+Node steps are `install`, then `lint`, `test`, `test:integration`, `build` only for scripts `package.json` defines (npm, yarn and pnpm detected from the lockfile). `test:e2e` is never added: it needs browsers and a running app, so the command prints a note and you wire it by hand.
 
-Read `references/pipeline-stages.md` §1
+Container flow: GitHub builds, scans, then pushes to GHCR on non-PR runs. GitLab pushes `:$CI_COMMIT_SHA`, scans that image, then promotes it to `:latest` (default branch) or the tag. Pull/merge requests build without pushing.
 
-### Stage 2: Security Scanning (3-5 mins)
+Not generated, by design: deployment (target-specific), SAST (use `em sonarqube`), release notes (`em release-notes`), monorepo subdirectories (only the project root is inspected).
 
-SAST, SCA, secret detection, container scan, and IaC scan via ESLint Security/Bandit/Trivy/Checkov and similar. Fail on Critical, warn on High, pass with Medium/Low only.
+## Steps
 
-Read `references/pipeline-stages.md` §1
+1. `em cicd init` — read the dry run; the notes name every skipped step. Resolve those (commit a lockfile, add a `test` script) or accept them.
+2. `em cicd init --apply`, then review the file.
+3. Add the CI secrets and variables the pipeline needs (see the `next:` lines). On GitHub, enable Actions package write for GHCR; on GitLab, the container registry must be enabled.
+4. Add a deploy job for the real environment. Read `references/deploy.md` (strategies, GitHub and GitLab kubectl jobs, rollback, affected-test gate for pull requests).
+5. Open a test PR/MR and watch the first run. Generated pipelines have been linted (`actionlint` for GitHub) but not run on a live runner.
 
-### Stage 3: Integration Tests (5-15 mins)
+Read `references/pipeline-stages.md` for the stage definitions and `references/best-practices.md` for caching, quality gates, secrets and progressive delivery.
 
-Spin up ephemeral services, run API and E2E tests, performance, and accessibility checks. E2E on PRs is the affected subset (`em test-impact run --base origin/$BASE --tier e2e`), the whole E2E suite only nightly.
+## Rules
 
-Read `references/pipeline-stages.md` §2
-
-### Stage 4: Package & Publish (2-5 mins)
-
-Version tagging, production build, artifact signing, registry push, and release notes generation.
-
-Read `references/pipeline-stages.md` §2
-
-### Stage 5: Deploy (5-20 mins)
-
-Strategies: blue-green, canary (5% → 100%, auto-rollback), rolling.
-
-Read `references/pipeline-stages.md` §3
-
-### Stage 6: Post-Deploy Validation (2-5 mins)
-
-Synthetic monitoring, metrics verification, log check (first 5 minutes), and stakeholder notification.
-
-Read `references/pipeline-stages.md` §2
-
-## Generated Pipeline Files
-
-Read `templates-github-actions.md` for the full GitHub Actions YAML template.
-
-Read `templates-gitlab-ci.md` for the full GitLab CI YAML template.
-
-Read `best-practices.md` for improvements & best practices, next steps, and an example output block.
+- Never hand-write the pipeline when `em cicd init` covers the stack; edit its output instead.
+- Never commit a deploy job made of `echo` lines, fixed `sleep` waits or placeholder URLs.
+- Pin third-party actions to a commit SHA, as the generated file does for gitleaks and trivy.

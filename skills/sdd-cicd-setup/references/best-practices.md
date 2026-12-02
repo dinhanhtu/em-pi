@@ -1,4 +1,4 @@
-## Improvements & Best Practices
+# Pipeline Best Practices
 
 ### 1. Parallel Execution
 
@@ -74,48 +74,3 @@ Run independent stages in parallel:
 - Prometheus + Grafana
 - CloudWatch
 - Application Insights
-
-## Next Steps
-
-After running `/sdd-cicd-setup`:
-
-1. **Review generated files** - Customize for your needs
-2. **Add secrets** - Configure API keys, credentials
-3. **Test pipeline** - Create test PR
-4. **Monitor first deploy** - Watch metrics closely
-5. **Iterate** - Adjust based on feedback
-
-## Related Commands
-
-- `/sdd-security-scan` - Run security analysis
-- `/sdd-test-coverage` - Generate coverage report
-- `/sdd-deploy` - Manual deployment command
-- `/sdd-rollback` - Rollback to previous version
-
-## Example Output
-
-```
-🚀 Generating CI/CD Pipeline...
-
-Platform: GitHub Actions
-Environments: dev, staging, production
-
-✅ Created .github/workflows/cicd.yml
-✅ Created .github/workflows/security.yml
-✅ Created .github/workflows/deploy.yml
-✅ Created deployment/kubernetes/deployment.yml
-✅ Created deployment/kubernetes/service.yml
-✅ Created deployment/kubernetes/ingress.yml
-
-📝 Next steps:
-1. Add GitHub Secrets:
-   - DOCKER_USERNAME
-   - DOCKER_PASSWORD
-   - KUBE_CONFIG (base64)
-   - SLACK_WEBHOOK
-2. Review and customize workflows
-3. Create test PR to trigger pipeline
-4. Monitor first deployment
-
-🔗 GitHub Actions: https://github.com/your-repo/actions
-```

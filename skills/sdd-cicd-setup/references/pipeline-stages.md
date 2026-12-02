@@ -1,5 +1,7 @@
 # Pipeline Stage Details
 
+`em cicd init` generates stages 1, 2 and the build/scan/publish half of 4. Stage 3 service wiring comes from `--services`; stages 5 and 6 are added by hand (`deploy.md`).
+
 ## §1 — Stages 1–2
 
 ### Stage 1: Build & Test
