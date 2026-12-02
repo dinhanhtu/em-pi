@@ -68,7 +68,17 @@ At least one field is required. `--tags` replaces the tag list.
 
 ### Action: `migrate`
 
-Read `migrate-legacy.md` for the full migration procedure (old flat `behaviors.jsonl` → new ledger layout).
+```bash
+em behaviors migrate --dry-run   # list the flat files and records, validate, write nothing
+em behaviors migrate             # import, rebuild views, rename sources to behaviors-snapshot.jsonl
+```
+
+Imports the old flat `specs/behaviors.jsonl` and `specs/<slug>/behaviors.jsonl` files as `add` entries, keeping each id.
+Refuses the whole batch (exit 1, nothing written) on a bad JSON line, a domain outside the six, an unknown status,
+missing rule/given/when/then, a conflicting repeated id, or an existing `behaviors-snapshot.jsonl`.
+Records repeated verbatim across files are imported once.
+With a ledger already present it stops ("already migrated"); `--append` imports only legacy ids the ledger lacks.
+Show the dry-run summary and get approval before the real run.
 
 ### Action: `materialize`
 
