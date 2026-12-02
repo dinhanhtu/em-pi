@@ -8,17 +8,14 @@ Turn a feature's manual test cases (`specs/{slug}/testcases.json`) into executab
 e2e tests, run them against the live app, and write the real pass/fail results back into
 `testcases.json` so `/sdd-export-tests` reflects actual runs — not just "Not Run".
 
-**Runner.** Detect the project's own Playwright first: a `playwright.config.{ts,js,mjs,cjs}` or
-`@playwright/test` in `package.json`.
-- **Present (project-native)** → write `*.spec.ts` tests in the project's runner, in its `testDir`
-  (from the config, else `e2e/`) under `<testDir>/{slug}/`, using its config, fixtures and base URL.
-  Run with `npx playwright test <testDir>/{slug}`. Never add a second Playwright or a new dependency.
-- **Absent** → use `webapp-testing` as the execution engine (Python Playwright +
-  `scripts/with_server.py` for server lifecycle) and write to `specs/{slug}/e2e/`. Do NOT add a Node
-  test toolchain — the Python harness drives a target app in any language.
+`em e2e` does the mechanical parts (web-UI gate, runner and directory, skeleton specs, recording
+results). You do the judgment: real selectors, booting the app, running the browser.
 
-Below, `<e2e dir>` means `<testDir>/{slug}/` (project-native) or `specs/{slug}/e2e/` (Python harness).
-`test-impact` derives the same directory from the config, so affected-e2e selection finds these tests.
+**Runner.** `em e2e detect` picks it: the project's own Playwright (`playwright.config.*` or
+`@playwright/test`) → `*.spec.ts` under `<testDir>/{slug}/`, never a second Playwright or new
+dependency; otherwise the `webapp-testing` Python harness (`with_server.py` for server lifecycle) →
+`test_*.py` under `specs/{slug}/e2e/` (the `test_` prefix is what pytest collects), no Node toolchain.
+Below, `<e2e dir>` is that directory; `test-impact` derives the same one.
 
 This is a standalone, NON-BLOCKING step. It never gates a feature's `done` status and there is
 no phase artifact validator for e2e. If the app can't boot or the project has no web UI, report
@@ -29,7 +26,7 @@ and exit cleanly — do not fail the pipeline.
 $ARGUMENTS
 
 `<slug>` — the feature slug (directory under `specs/`). Optional flags: `--headed` (watch the
-run), `--report-only` (regenerate the report from the last run without re-running).
+run), `--report-only` (skip steps 4-6 and re-record the last run's report).
 
 ## Instructions
 
@@ -38,43 +35,37 @@ run), `--report-only` (regenerate the report from the last run without re-runnin
    bash em learnings --skill sdd-e2e --slug {slug}
    ```
    Apply prior learnings as context for this run
-1. **Web-UI gate.** Detect whether the target project has a web UI:
-   - a `dev`/`start`/`serve` script in `package.json` plus a frontend dep (react/vue/svelte/vite/next/…),
-     OR a served `index.html`/`public/`, OR a web server entrypoint (`manage.py runserver`,
-     `flask run`, a Rust/Go HTTP server that serves HTML).
-   - **No web UI** (CLI/library/pure-API project) → report "no web UI detected, skipping e2e" and
-     exit 0. e2e is not universal like unit tests.
-2. **Require test cases.** Read `specs/{slug}/testcases.json`. If missing, stop and tell the user to
+1. **Web-UI gate and runner.**
+   ```bash
+   em e2e detect {slug} [--url <app url>]   # --url or $BASE_URL probes whether the app already answers
+   ```
+   `web-ui: no` (CLI/library/pure-API project) → report "no web UI detected, skipping e2e" and exit 0.
+2. **Require test cases.** If `specs/{slug}/testcases.json` is missing, stop and tell the user to
    run `/sdd-testcases {slug}` first — that artifact is the source of truth for what to test.
-3. **Reuse a running instance, else boot.** FIRST probe whether the app is already serving (e.g. the
-   em dashboard via `em start` is a **singleton per project root** — trying to boot a second
-   instance fails with "already running on port N"). If something answers, set `BASE_URL` to it and skip
-   booting. Only if nothing is running: find the dev-server command + port (npm/pnpm/yarn script, framework
-   default port, Procfile, backend run command) and start it via `with_server.py` (`--help` shows
-   multi-server usage for an API+frontend split).
-4. **Generate one Playwright test per test case** under `<e2e dir>`, named from the ID
-   (`tc_001_<short_scenario>.spec.ts`, or `.py` for the Python harness). Tag it `@feature:{slug}` in the
-   title so a run can be filtered with `--grep`. Map the structured fields:
-   - `Pre-condition` (the Given) → `page.goto(...)` + any setup/auth/seed navigation.
-   - `Test steps` (the When, numbered) → actions: `get_by_test_id`, `get_by_role`, `get_by_text`,
-     `click`, `fill`, `select_option`.
-   - `Expected result` (the Then) → assertions (`expect(...).to_be_visible()`, text/URL/state checks).
-   - Always `page.wait_for_load_state('networkidle')` before inspecting a dynamic app.
-5. **Reconnaissance before finalizing selectors.** Boot the app once, screenshot / inspect the rendered
-   DOM, and derive real selectors from rendered state — prefer `data-testid`, then `role`, then `text`.
-   Never hard-code a guessed CSS path.
-6. **Honest gaps.** If a step or assertion cannot be mapped to a concrete selector/behavior from the
-   spec, emit `test.skip(true, "TODO: <what's ambiguous>")` (Python harness: `pytest.skip(...)`) rather than a
-   brittle guess. A skipped step is recorded as `Status: "Blocked"` — it must never be reported as Pass.
-7. **Run** the suite headless (chromium) via `with_server.py`, capturing a screenshot + console log on
-   failure into `<e2e dir>/artifacts/`.
-8. **Write results back** into `specs/{slug}/testcases.json` for each test case:
-   - `Status` → `"Pass"` / `"Fail"` / `"Blocked"` (Blocked = skipped/unmappable).
-   - `Actual result` → what was observed (or the failure/skip reason).
-   - `Tester` → `"sdd-e2e (playwright)"`.
-   Keep the file valid JSON (no trailing commas).
-9. **Emit** `specs/{slug}/e2e-report.json`: counts (pass/fail/blocked), per-case results, artifact paths,
-   and the boot command used.
+3. **Reuse a running instance, else boot.** If `detect` says the app answers, set `BASE_URL` and skip
+   booting (the em dashboard via `em start` is a singleton per project root; a second boot fails
+   with "already running on port N"). Otherwise start it with the boot script `detect` printed, or the
+   project's dev-server command, via `with_server.py` (`--help` shows multi-server usage).
+4. **Scaffold.** `em e2e scaffold {slug} --apply` writes one skeleton per test case, named from its ID,
+   titled with the ID and `@feature:{slug}`, Given/When/Then as comments, `skip`ped with a TODO. It never
+   overwrites, so re-running only adds new cases.
+5. **Fill the skeletons, one per case.** Boot the app once, screenshot / inspect the rendered DOM, and derive
+   real selectors from rendered state — prefer `data-testid`, then `role`, then `text`; never a guessed CSS path.
+   - `Pre-condition` (Given) → `goto` + setup/auth/seed. `Test steps` (When) → actions.
+     `Expected result` (Then) → assertions. `wait_for_load_state('networkidle')` before inspecting a dynamic app.
+   - **Honest gaps.** If a step cannot be mapped to a concrete selector/behavior, keep the skeleton's
+     `test.skip(true, "TODO: <what's ambiguous>")` / `pytest.skip(...)` with the specific reason. That records
+     `Blocked`; it must never be reported as Pass.
+6. **Run** headless chromium with the command `detect` printed (failure screenshots and logs into
+   `<e2e dir>/artifacts/`). Project Playwright:
+   `PLAYWRIGHT_JSON_OUTPUT_NAME=<e2e dir>/artifacts/results.json npx playwright test <e2e dir> --reporter=json --grep @feature:{slug}`;
+   Python harness: `python3 -m pytest -q <e2e dir> --junitxml=<e2e dir>/artifacts/results.xml`.
+   A failing run is a finding, not an error.
+7. **Record.** `em e2e record {slug} --boot "<boot command>" --apply` (omit `--apply` to preview; `--report <file>` for a
+   non-default report). It writes `Status` (Pass/Fail/Blocked), `Actual result` and `Tester` (`sdd-e2e (playwright)`)
+   into `testcases.json` and emits `specs/{slug}/e2e-report.json` (counts, per-case results, artifacts, boot
+   command). Cases the run never reached keep their status and are listed as `no result`; test titles that
+   match no case are listed too — fix the title (it must contain the case ID).
 
 ## Affected mode (large projects)
 
@@ -92,7 +83,7 @@ does not name (the `test-impact` skill). Report the scope as "affected e2e: N of
 
 ## Output
 
-Report: web-UI verdict, app boot command + port, number of specs generated, pass/fail/blocked counts,
+Report the `em e2e record` summary: web-UI verdict, boot command + port, specs scaffolded, pass/fail/blocked counts,
 paths to `e2e/` and `e2e-report.json`, and any TODO/Blocked gaps that need human selectors.
 
 ## Rules
