@@ -6,8 +6,8 @@
 |---|---|
 | Logic + tests | `rust-core/src/<name>/mod.rs`, `rust-core/src/<name>/tests.rs` (`#[cfg(test)] mod tests;`); `pub mod <name>;` in `rust-core/src/lib.rs` |
 | Printer | `rust-cli/src/commands/<name>.rs`; `pub mod <name>;` in `rust-cli/src/commands/mod.rs` |
-| CLI shape | variant in `Commands` and, for groups, an `…Action` enum in `rust-cli/src/cli.rs` |
-| Dispatch | arm in `rust-cli/src/main.rs`; add new `…Action` to its `use cli::{…}` list |
+| CLI shape | variant in the matching group enum (`SkillCmd`, `OpsCmd`, `QualityCmd`, …) in `rust-cli/src/cli/group_*.rs` and, for subcommand groups, an `…Action` enum in that file or a topic file under `rust-cli/src/cli/`; both re-exported by `cli/mod.rs` |
+| Dispatch | match arm in the same group's `rust-cli/src/dispatch/<group>.rs`; add a new `…Action` to its `use crate::cli::{…}` list |
 
 Subcommand examples: `CheckAction`, `WorktreeAction`, `ReleaseAction`. Wrapper examples:
 `commands/export_tests.rs`, `commands/check.rs`. Exit code that survives anyhow:
@@ -18,7 +18,7 @@ line-locally with section tracking, and refuse files it cannot handle.
 
 ## Formatting
 
-`rustfmt --edition 2024 <only the files you touched>`. rustfmt on `main.rs` or `cli.rs` follows
+`rustfmt --edition 2024 <only the files you touched>`. rustfmt on `main.rs` or `cli/mod.rs` follows
 `mod` declarations and can reorder `rust-cli/src/commands/mod.rs`. Check `git diff` on it; if it only
 reordered, restore it (`git checkout`) and re-add your single `pub mod` line. Never blanket-checkout
 it before looking, or your own `pub mod` lines go too.

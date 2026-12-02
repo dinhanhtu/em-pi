@@ -69,7 +69,7 @@ that fails on an empty dir. The command should fix them, not port them.
 ## 4. Implement
 
 Logic in `rust-core/src/<name>/mod.rs` (+ `tests.rs`), a thin printer in
-`rust-cli/src/commands/<name>.rs`, wiring in `cli.rs`, `main.rs`, `commands/mod.rs`, `lib.rs`.
+`rust-cli/src/commands/<name>.rs`, wiring in `cli/group_*.rs`, `dispatch/<group>.rs`, `commands/mod.rs`, `lib.rs`.
 Step-by-step with the build, lint and mirror-sync gotchas: `references/implementation.md`.
 
 Tests defend observable contracts: bad input is refused, dry run writes nothing, the original bug
