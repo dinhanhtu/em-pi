@@ -95,3 +95,25 @@ export async function readClaudeUsage(root = claudeDir()): Promise<UsageRow[]> {
   }
   return [...byId.values()].map(({ key: _, ...row }) => row);
 }
+
+/** Tokens (input, output and cached) in each session file, keyed by session id. */
+export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string, number>> {
+  const totals = new Map<string, number>();
+  const projects = join(root, "projects");
+  let dirs: string[] = [];
+  try {
+    dirs = readdirSync(projects);
+  } catch {}
+  for (const dir of dirs) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(join(projects, dir));
+    } catch {}
+    for (const name of names) {
+      if (!name.endsWith(".jsonl")) continue;
+      const rows = await readFile(join(projects, dir, name));
+      totals.set(name.slice(0, -6), rows.reduce((n, r) => n + r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0), 0));
+    }
+  }
+  return totals;
+}

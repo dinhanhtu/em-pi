@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions, sessionCost } from "../claude-sessions.ts";
 import { parseClaudeLine } from "../claude-transcript.ts";
-import { parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
+import { claudeTokenTotals, parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
 import { buildTokenReport } from "../token-stats.ts";
 
 const root = mkdtempSync(join(tmpdir(), "claude-"));
@@ -92,5 +92,14 @@ describe("claude usage", () => {
     expect(r.byModel[0]!.cost).toBeCloseTo(2);
     expect(r.series.reduce((n, x) => n + x.cost, 0)).toBeCloseTo(2);
     expect(buildTokenReport("claude", "today", rows, Date.parse("2026-12-20T00:00:00Z")).overall.cost).toBe(0);
+  });
+});
+
+describe("claudeTokenTotals", () => {
+  test("sums each session file's own requests: input, output, cache read and write", async () => {
+    const t = await claudeTokenTotals(root);
+    // msg_1 final (5+40+100+20) and msg_2 (5+7+100+20); the resumed copy counts in its own file.
+    expect(t.get(ID_A)).toBe(165 + 132);
+    expect(t.get(ID_B)).toBe(165);
   });
 });

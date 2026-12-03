@@ -7,10 +7,11 @@ import { agyTokenTotals } from "./agy-totals.ts";
 import { parseAgyLine } from "./agy-transcript.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { parseClaudeLine } from "./claude-transcript.ts";
+import { claudeTokenTotals } from "./claude-usage.ts";
 import { requireWrite } from "./auth.ts";
 import { resolveOmpTargets } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
-import { costOfSession, sessionCosts } from "./session-costs.ts";
+import { sessionTotals, totalsOfSession } from "./session-totals.ts";
 import { refreshStats } from "./stats.ts";
 import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, listSessions, readHeader } from "./sessions.ts";
@@ -41,11 +42,13 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     ]);
     // Costs come from omp's stats database: top it up in the background (throttled) for the next poll.
     if (omp.length) void refreshStats(0);
-    const costs = omp.length ? sessionCosts() : new Map<string, number>();
-    const ompMapped = omp.map(({ file, ...s }) => ({ ...s, cost: costOfSession(costs, file), agent: "omp" as const }));
+    const totals = omp.length ? sessionTotals() : new Map();
+    const ompMapped = omp.map(({ file, ...s }) => ({ ...s, ...totalsOfSession(totals, file), agent: "omp" as const }));
     const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
     const agyMapped = agy.map((s) => ({ ...s, tokens: tokens.get(s.id) ?? 0 }));
-    const merged = [...ompMapped, ...agyMapped, ...claude].sort((a, b) => b.updated - a.updated);
+    const claudeTokens = claude.length ? await claudeTokenTotals() : new Map<string, number>();
+    const claudeMapped = claude.map((s) => ({ ...s, tokens: claudeTokens.get(s.id) ?? 0 }));
+    const merged = [...ompMapped, ...agyMapped, ...claudeMapped].sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
 
