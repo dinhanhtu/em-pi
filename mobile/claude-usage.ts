@@ -1,7 +1,7 @@
 // Per-request usage for Claude Code, from the assistant lines of each session file.
 // Claude Code writes one line per content block with the same message id, so a request
 // is the last line seen for its id; resumed sessions copy earlier lines, so ids are
-// deduplicated across files too.
+// deduplicated across files too. Cost comes from the session's own cost-state line.
 
 import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -39,6 +39,25 @@ export function parseUsageLine(line: string): Seen | null {
   }
 }
 
+// What a request weighs in its session's bill: output costs about 5x input, cache reads a tenth, cache writes 1.25x.
+const weight = (r: UsageRow): number => r.input + r.output * 5 + r.cacheRead * 0.1 + (r.cacheWrite ?? 0) * 1.25;
+
+/** Total cost Claude Code recorded for the session: the last cost-state line, which is cumulative. */
+export function sessionCost(text: string): number {
+  const at = text.lastIndexOf('"type":"cost-state"');
+  if (at < 0) return 0;
+  const end = text.indexOf("\n", at);
+  const m = /"totalCostUSD":([0-9.eE+-]+)/.exec(text.slice(at, end < 0 ? undefined : end));
+  return m ? Number(m[1]) || 0 : 0;
+}
+
+/** Spreads a session's cost over its requests by weight, so ranges and charts can split it by time. */
+export function spreadCost(rows: Seen[], total: number): void {
+  const sum = rows.reduce((n, r) => n + weight(r), 0);
+  if (total <= 0 || sum <= 0) return;
+  for (const r of rows) r.cost = (total * weight(r)) / sum;
+}
+
 const cache = new Map<string, { sig: string; rows: Seen[] }>();
 
 async function readFile(file: string): Promise<Seen[]> {
@@ -47,12 +66,14 @@ async function readFile(file: string): Promise<Seen[]> {
   const hit = cache.get(file);
   if (hit?.sig === sig) return hit.rows;
   const byId = new Map<string, Seen>();
-  for (const line of (await Bun.file(file).text()).split("\n")) {
+  const text = await Bun.file(file).text();
+  for (const line of text.split("\n")) {
     const r = parseUsageLine(line);
     const prev = r && byId.get(r.key);
     if (r && (!prev || r.output >= prev.output)) byId.set(r.key, r);
   }
   const rows = [...byId.values()];
+  spreadCost(rows, sessionCost(text));
   cache.set(file, { sig, rows });
   return rows;
 }

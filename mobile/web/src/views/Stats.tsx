@@ -21,7 +21,7 @@ const SOURCES: { id: StatsSource; label: string }[] = [
 const FOOT: Record<StatsSource, (ago: string) => string> = {
   omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
   agy: (ago) => `Decoded from agy conversation logs, newest request ${ago}. Token counts are approximate.`,
-  claude: (ago) => `From Claude Code session logs, newest request ${ago}. Output tokens are under-reported by the logs, and only the sessions still on disk count.`,
+  claude: (ago) => `From Claude Code session logs, newest request ${ago}. Cost is each session's recorded total spread over its requests; output tokens are under-reported by the logs. Only sessions still on disk count.`,
 };
 
 const tokensOf = (r: StatsGroup): number => r.input + r.output + r.cacheRead + r.cacheWrite;
@@ -84,7 +84,7 @@ export function Stats() {
   const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
   const shown = data?.range === range && data.source === source ? data : null;
-  const m = source === "omp" ? COST : TOKENS;
+  const m = source === "agy" ? TOKENS : COST;
 
   return (
     <>
@@ -108,7 +108,7 @@ export function Stats() {
             <Tile label="Requests" value={compact(o.requests)} sub={o.errors > 0 ? `${compact(o.errors)} errors` : "no errors"} />
             {m === COST ? (
               <>
-                <Tile label="Est. cost" value={money(o.cost)} sub="API-equivalent" />
+                <Tile label={source === "omp" ? "Est. cost" : "Cost"} value={money(o.cost)} sub={source === "claude" ? "from Claude Code" : "API-equivalent"} />
                 <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub={`${compact(o.output)} output`} />
               </>
             ) : (

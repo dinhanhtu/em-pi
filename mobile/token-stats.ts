@@ -1,5 +1,6 @@
 // Token-based usage report in omp's shape, for agents that bill by quota rather than
-// per request (agy, Claude Code). Cost is 0; the UI ranks and charts by tokens.
+// per request (agy, Claude Code). Cost is whatever the rows carry: 0 for agy, and for
+// Claude Code a session's recorded cost spread over its requests.
 
 import { sinceMs, type Group, type Range, type StatsReport, type Totals } from "./stats.ts";
 
@@ -11,6 +12,7 @@ export interface UsageRow {
   output: number;
   cacheRead: number;
   cacheWrite?: number;
+  cost?: number; // USD, when the agent records one
 }
 
 const empty = (): Totals => ({ requests: 0, errors: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 });
@@ -20,6 +22,7 @@ const add = (t: Totals, r: UsageRow): void => {
   t.output += r.output;
   t.cacheRead += r.cacheRead;
   t.cacheWrite += r.cacheWrite ?? 0;
+  t.cost += r.cost ?? 0;
 };
 const tokens = (t: Totals): number => t.input + t.output + t.cacheRead + t.cacheWrite;
 
@@ -31,7 +34,7 @@ function top(rows: UsageRow[], key: (r: UsageRow) => string): Group[] {
     if (!g) groups.set(name, (g = { name, ...empty() }));
     add(g, r);
   }
-  return [...groups.values()].sort((a, b) => tokens(b) - tokens(a)).slice(0, 8);
+  return [...groups.values()].sort((a, b) => b.cost - a.cost || tokens(b) - tokens(a)).slice(0, 8);
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -48,6 +51,7 @@ export function buildTokenReport(source: "agy" | "claude", range: Range, rows: U
     let b = buckets.get(label);
     if (!b) buckets.set(label, (b = { label, requests: 0, cost: 0, tokens: 0 }));
     b.requests++;
+    b.cost += r.cost ?? 0;
     b.tokens += r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0);
   }
   const base = overall.input + overall.cacheRead + overall.cacheWrite;

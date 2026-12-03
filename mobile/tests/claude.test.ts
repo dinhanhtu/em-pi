@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "../claude-sessions.ts";
 import { parseClaudeLine } from "../claude-transcript.ts";
-import { parseUsageLine, readClaudeUsage } from "../claude-usage.ts";
+import { parseUsageLine, readClaudeUsage, sessionCost, spreadCost } from "../claude-usage.ts";
 import { buildTokenReport } from "../token-stats.ts";
 
 const root = mkdtempSync(join(tmpdir(), "claude-"));
@@ -19,7 +19,7 @@ const user = (text: unknown, extra: object = {}) => JSON.stringify({ type: "user
 mkdirSync(join(root, "projects", "-home-u-proj"), { recursive: true });
 writeFileSync(
   join(root, "projects", "-home-u-proj", `${ID_A}.jsonl`),
-  [user("Fix the login bug\nmore"), asst("msg_1", "2026-12-02T10:00:01Z", 10), asst("msg_1", "2026-12-02T10:00:02Z", 40), asst("msg_2", "2026-12-02T10:00:09Z", 7), JSON.stringify({ type: "ai-title", aiTitle: "Login bug", sessionId: ID_A })].join("\n") + "\n",
+  [user("Fix the login bug\nmore"), asst("msg_1", "2026-12-02T10:00:01Z", 10), asst("msg_1", "2026-12-02T10:00:02Z", 40), asst("msg_2", "2026-12-02T10:00:09Z", 7), JSON.stringify({ type: "ai-title", aiTitle: "Login bug", sessionId: ID_A }), JSON.stringify({ type: "cost-state", totalCostUSD: 1, sessionId: ID_A }), JSON.stringify({ type: "cost-state", totalCostUSD: 2, sessionId: ID_A })].join("\n") + "\n",
 );
 // A resumed session repeats msg_1.
 writeFileSync(join(root, "projects", "-home-u-proj", `${ID_B}.jsonl`), [user("<command-name>/clear</command-name>"), user("Second"), asst("msg_1", "2026-12-02T10:00:02Z", 40)].join("\n") + "\n");
@@ -67,5 +67,28 @@ describe("claude usage", () => {
     expect(r.overall).toMatchObject({ requests: 2, input: 10, output: 47, cacheRead: 200, cacheWrite: 40 });
     expect(r.byFolder[0]!.name).toBe("proj");
     expect(r.overall.cacheRate).toBeCloseTo(200 / 250);
+  });
+
+  test("a session's recorded cost is the last cost-state, spread over its requests by weight", async () => {
+    expect(sessionCost('{"type":"cost-state","totalCostUSD":1.5}\n{"type":"cost-state","totalCostUSD":2.5,"x":1}\n')).toBe(2.5);
+    expect(sessionCost('{"type":"user"}\n')).toBe(0);
+    const rows = [
+      { key: "a", ts: 1, model: "m", project: "p", input: 0, output: 100, cacheRead: 0, cacheWrite: 0 },
+      { key: "b", ts: 2, model: "m", project: "p", input: 0, output: 300, cacheRead: 0, cacheWrite: 0 },
+    ];
+    spreadCost(rows, 4);
+    expect(rows.map((r) => (r as { cost?: number }).cost)).toEqual([1, 3]);
+    const noBill = [{ key: "a", ts: 1, model: "m", project: "p", input: 1, output: 1, cacheRead: 0 }];
+    spreadCost(noBill, 0);
+    expect((noBill[0] as { cost?: number }).cost).toBeUndefined();
+  });
+
+  test("cost survives the report and stays within the requested range", async () => {
+    const rows = await readClaudeUsage(root);
+    const r = buildTokenReport("claude", "all", rows, Date.parse("2026-12-03T00:00:00Z"));
+    expect(r.overall.cost).toBeCloseTo(2);
+    expect(r.byModel[0]!.cost).toBeCloseTo(2);
+    expect(r.series.reduce((n, x) => n + x.cost, 0)).toBeCloseTo(2);
+    expect(buildTokenReport("claude", "today", rows, Date.parse("2026-12-20T00:00:00Z")).overall.cost).toBe(0);
   });
 });

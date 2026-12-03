@@ -2,6 +2,7 @@
 
 import { agentOf } from "./agents.ts";
 import { collabLinks } from "./collab.ts";
+import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { hasPendingAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
@@ -24,7 +25,7 @@ export async function paneSnapshot() {
   const out = [];
   for (const p of panes) {
     const target = targets.get(p.paneId);
-    const captured = target ? await captureTarget(target, 20) : await capturePane(p.paneId, 20);
+    const captured = stripComposer(target ? await captureTarget(target, 20) : await capturePane(p.paneId, 20));
     const h = hashText(captured);
     if (lastHash.get(p.paneId) !== h) lastChangedAt.set(p.paneId, now);
     lastHash.set(p.paneId, h);

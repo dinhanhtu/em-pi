@@ -277,6 +277,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   form always reads *needs you*: the form is not in the captured screen, so the server
   looks for an `ask` in the session log that has no result yet. The bottom-bar
   badge counts panes that need you. Toggle **All panes** to include shells.
+- **Composer predictions**: omp's ghost-text guess at your next message is part of a
+  plain-text screen capture, so the pane list preview, the busy check and the question
+  check ignore the composer (the lines between the last two rules). The pane view still
+  shows the screen as it is.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick
   keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the
@@ -307,7 +311,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   - *claude* counts each assistant message id once from the session logs. Claude Code
     records output tokens before a reply finishes, so output is under-reported (about 4x on
     the one session checked against its own `cost-state`); cache and input counts match
-    closely. Only sessions still on disk count. Tokens only: no cost.
+    closely. Only sessions still on disk count. Cost is the session's last `cost-state`
+    total spread over its requests by weight (output 5x, cache read 0.1x, cache write 1.25x),
+    so ranges and charts can split it by time; it sums to within 1% of what Claude Code
+    recorded (a session with only synthetic error messages keeps its cost unattributed).
 - **Theme** follows the phone; the sun button cycles auto, light, dark.
 - Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
   transcript grouping). The bundle is about 75 KB gzipped.
