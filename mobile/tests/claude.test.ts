@@ -2,9 +2,9 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "../claude-sessions.ts";
+import { claudeSessForCwd, findClaudeSession, listClaudeSessions, sessionCost } from "../claude-sessions.ts";
 import { parseClaudeLine } from "../claude-transcript.ts";
-import { parseUsageLine, readClaudeUsage, sessionCost, spreadCost } from "../claude-usage.ts";
+import { parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
 import { buildTokenReport } from "../token-stats.ts";
 
 const root = mkdtempSync(join(tmpdir(), "claude-"));
@@ -31,6 +31,8 @@ describe("claude sessions", () => {
     const a = s.find((x) => x.id === ID_A)!;
     expect(a).toMatchObject({ title: "Login bug", project: "proj", cwd: "/home/u/proj", agent: "claude" });
     expect(s.find((x) => x.id === ID_B)!.title).toBe("Second");
+    expect(a.cost).toBe(2); // the last cost-state wins
+    expect(s.find((x) => x.id === ID_B)!.cost).toBe(0);
   });
 
   test("lookup takes only UUIDs and maps a directory to its newest session", () => {

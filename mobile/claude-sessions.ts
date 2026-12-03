@@ -1,7 +1,7 @@
 // Claude Code conversation listing and lookup.
 // Layout: ~/.claude/projects/<encoded-cwd>/<session-uuid>.jsonl, one JSON object per line.
 
-import { existsSync, openSync, readdirSync, readSync, closeSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { UUID_RE } from "./sessions.ts";
@@ -16,6 +16,7 @@ export interface ClaudeSession {
   title: string;
   updated: number;
   size: number;
+  cost: number; // USD Claude Code recorded for the session, 0 when it recorded none
   agent: "claude";
 }
 
@@ -48,6 +49,15 @@ function firstPrompt(head: string): string {
   return "";
 }
 
+/** Total cost Claude Code recorded for the session: the last cost-state line, which is cumulative. */
+export function sessionCost(text: string): number {
+  const at = text.lastIndexOf('"type":"cost-state"');
+  if (at < 0) return 0;
+  const end = text.indexOf("\n", at);
+  const m = /"totalCostUSD":([0-9.eE+-]+)/.exec(text.slice(at, end < 0 ? undefined : end));
+  return m ? Number(m[1]) || 0 : 0;
+}
+
 const cache = new Map<string, { sig: string; session: ClaudeSession }>();
 
 function describe(file: string, id: string): ClaudeSession | null {
@@ -58,6 +68,8 @@ function describe(file: string, id: string): ClaudeSession | null {
   if (hit?.sig === sig) return hit.session;
   const head = slice(file, 0, Math.min(st.size, HEAD_BYTES));
   const tail = st.size > HEAD_BYTES ? slice(file, Math.max(0, st.size - TAIL_BYTES), TAIL_BYTES) : head;
+  // cost-state lines are written throughout, so the tail has one unless a very long reply followed the last.
+  const cost = sessionCost(tail) || (st.size > TAIL_BYTES + HEAD_BYTES ? sessionCost(readFileSync(file, "utf8")) : 0);
   const cwd = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(head)?.[1]?.replace(/\\\\/g, "\\") ?? "";
   const titles = [...tail.matchAll(/"aiTitle":"((?:[^"\\]|\\.)*)"/g)];
   let title = "";
@@ -71,6 +83,7 @@ function describe(file: string, id: string): ClaudeSession | null {
     title: title.trim() || firstPrompt(head) || "(untitled)",
     updated: st.mtimeMs,
     size: st.size,
+    cost,
     agent: "claude",
   };
   cache.set(file, { sig, session });

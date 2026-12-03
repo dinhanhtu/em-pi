@@ -5,7 +5,7 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { claudeDir } from "./claude-sessions.ts";
+import { claudeDir, sessionCost } from "./claude-sessions.ts";
 import type { UsageRow } from "./token-stats.ts";
 
 interface Seen extends UsageRow {
@@ -41,15 +41,6 @@ export function parseUsageLine(line: string): Seen | null {
 
 // What a request weighs in its session's bill: output costs about 5x input, cache reads a tenth, cache writes 1.25x.
 const weight = (r: UsageRow): number => r.input + r.output * 5 + r.cacheRead * 0.1 + (r.cacheWrite ?? 0) * 1.25;
-
-/** Total cost Claude Code recorded for the session: the last cost-state line, which is cumulative. */
-export function sessionCost(text: string): number {
-  const at = text.lastIndexOf('"type":"cost-state"');
-  if (at < 0) return 0;
-  const end = text.indexOf("\n", at);
-  const m = /"totalCostUSD":([0-9.eE+-]+)/.exec(text.slice(at, end < 0 ? undefined : end));
-  return m ? Number(m[1]) || 0 : 0;
-}
 
 /** Spreads a session's cost over its requests by weight, so ranges and charts can split it by time. */
 export function spreadCost(rows: Seen[], total: number): void {
