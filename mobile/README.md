@@ -294,6 +294,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   share sheet (Web Share API, titled with the project and pane). The button only exists where the
   browser has a share sheet (Chrome and Safari on a phone, over HTTPS); on a desktop browser without
   one it is not shown. Closing the sheet without choosing an app is not an error.
+- **Clear** (pane toolbar, after a confirmation): clears the screen like `clear` and erases the pane's
+  scrollback, so the dashboard shows a clean screen. It sends Ctrl-L, then drops the tmux scrollback
+  (for a terminal inside nvim, the terminal buffer's scrollback). Only for a pane with an agent or at a
+  shell prompt; any other pane is refused (`POST /api/panes/:id/clear`, 403). The text is gone from the
+  desktop tmux pane too.
 - **Search** (pane toolbar): opens a find bar over the screen. Typing marks every match (ignoring case,
   matching plain text, not a pattern; a match can cross a colour change), the count shows `n/total`, and
   the arrows or Enter / Shift+Enter step through them, scrolling the current one into view. It starts at

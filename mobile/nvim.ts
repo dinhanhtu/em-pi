@@ -157,3 +157,9 @@ export async function terminalWindow(socket: string, buf: number): Promise<TermW
     return null;
   }
 }
+
+/** Drops a terminal buffer's scrollback: shrinking 'scrollback' to one line discards the rest, then it is restored. */
+export async function clearTerminalScrollback(socket: string, buf: number): Promise<boolean> {
+  const lua = 'local o=vim.bo[_A].scrollback vim.bo[_A].scrollback=1 vim.bo[_A].scrollback=o return "ok"';
+  return (await remoteExpr(socket, `luaeval('(function() ${lua} end)()', ${Math.trunc(buf)})`)) === "ok";
+}

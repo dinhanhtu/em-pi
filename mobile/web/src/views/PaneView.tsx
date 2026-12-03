@@ -61,6 +61,9 @@ export function PaneView({ id }: { id: string }) {
         {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
         {!reading && <ShareButton text={() => plainScreen(data?.lines ?? "")} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
         {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
+        {!reading && (data?.agent || data?.launch === "shell") && (
+          <button onClick={() => window.confirm("Clear the screen? This also erases this pane's scrollback.") && void act(() => post(`${base}/clear`, {}))}>Clear</button>
+        )}
         {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />
       </div>

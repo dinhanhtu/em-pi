@@ -83,6 +83,11 @@ export async function isScrolled(paneId: string): Promise<boolean | null> {
   return line === undefined ? null : line.endsWith(" 1");
 }
 
+/** Drops the pane's scrollback (what is above its visible screen). */
+export async function clearHistory(paneId: string): Promise<void> {
+  await $`tmux clear-history -t ${paneId}`.nothrow().quiet();
+}
+
 export async function sendKey(paneId: string, key: string): Promise<void> {
   await $`tmux send-keys -t ${paneId} ${key}`.nothrow().quiet();
 }

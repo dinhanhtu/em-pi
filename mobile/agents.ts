@@ -27,6 +27,7 @@ export const KEY_BYTES: Record<string, string> = {
   Enter: "\r",
   Escape: "\x1b",
   "C-c": "\x03",
+  "C-l": "\x0c",
   Tab: "\t",
   Up: "\x1b[A",
   Down: "\x1b[B",
