@@ -117,12 +117,16 @@ export function listAgySessions(limit = 60, root = agyDir()): AgySession[] {
   let db: Database | null = null;
   try {
     db = new Database(dbPath, { readonly: true });
+    // The newest `limit` conversations, plus any older one that spawned sub-agents so those are never lost past the cut.
     const rows = db
       .query<DbRow, [number]>(
         `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id, agent_name, preview
          FROM conversation_summaries
          WHERE parent_conversation_id = ''
-         ORDER BY last_modified_time DESC LIMIT ?`,
+           AND (conversation_id IN (SELECT parent_conversation_id FROM conversation_summaries WHERE parent_conversation_id != '')
+                OR conversation_id IN (SELECT conversation_id FROM conversation_summaries WHERE parent_conversation_id = ''
+                                       ORDER BY last_modified_time DESC LIMIT ?))
+         ORDER BY last_modified_time DESC`,
       )
       .all(Math.min(Math.max(limit, 1), 1000));
     const byParent = subAgentsByParent(db, root);

@@ -122,15 +122,17 @@ function describeSubagent(a: SubagentFile, parent: string): ClaudeSession | null
   return s && { ...s, title: a.description || s.title, agentName: a.agentType || "sub-agent", parent };
 }
 
+/** The newest `limit` sessions, plus any older one that has sub-agents, so those are never lost past the cut. */
 export function listClaudeSessions(limit = 60, root = claudeDir()): ClaudeSession[] {
-  return files(root)
-    .slice(0, Math.min(Math.max(limit, 1), 1000))
-    .flatMap((f) => {
-      const s = describe(f.file, f.id);
-      if (!s) return [];
-      const kids = subagentFiles(f.file, f.id).flatMap((a) => describeSubagent(a, f.id) ?? []);
-      return [kids.length ? { ...s, children: kids } : s];
-    });
+  const cap = Math.min(Math.max(limit, 1), 1000);
+  return files(root).flatMap((f, i) => {
+    const agents = subagentFiles(f.file, f.id);
+    if (i >= cap && agents.length === 0) return [];
+    const s = describe(f.file, f.id);
+    if (!s) return [];
+    const kids = agents.flatMap((a) => describeSubagent(a, f.id) ?? []);
+    return [kids.length ? { ...s, children: kids } : s];
+  });
 }
 
 /** Only a session UUID, or a session UUID and an agent id of safe characters, reaches the file system: an id can never name a path. */

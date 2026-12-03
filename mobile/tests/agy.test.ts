@@ -148,6 +148,23 @@ describe("listAgySessions / findAgyConversation", () => {
     db.close();
     expect(listAgySessions(60, root).find((s) => s.id === CONV_A)!.children?.map((c) => c.id)).toEqual([CONV_SUB]);
   });
+  test("the limit cuts older conversations, but one that has sub-agents always stays", () => {
+    const NEW = "aa000005-0000-4000-8000-000000000005";
+    const OLD = "aa000006-0000-4000-8000-000000000006";
+    const db = new Database(join(root, "conversation_summaries.db"));
+    for (const [id, at] of [[NEW, "2026-12-05"], [OLD, "2026-11-01"]] as const) {
+      db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, id, `${at} 10:00:00.000000000+00:00`, "[]", "", 1, "", ""]);
+      mkdirSync(join(root, "brain", id, ".system_generated", "logs"), { recursive: true });
+      writeFileSync(join(root, "brain", id, ".system_generated", "logs", "transcript.jsonl"), "{}\n");
+    }
+    db.close();
+    // CONV_A (has a sub-agent) is older than NEW; OLD is older than both and has none.
+    expect(listAgySessions(1, root).map((s) => s.id)).toEqual([NEW, CONV_A]);
+    expect(listAgySessions(60, root).map((s) => s.id)).toContain(OLD);
+    const del = new Database(join(root, "conversation_summaries.db"));
+    del.run(`DELETE FROM conversation_summaries WHERE conversation_id IN (?, ?)`, [NEW, OLD]);
+    del.close();
+  });
   test("findAgyConversation returns sub-agents for transcript reads", () => {
     const sub = findAgyConversation(CONV_SUB, root);
     expect(sub?.id).toBe(CONV_SUB);

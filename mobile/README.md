@@ -344,7 +344,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   them under the bar with their tokens; `GET /api/sessions/:id` returns `children` and
   `totals.own` / `totals.subagents` for it.
 - **Sessions**: omp, agy and Claude Code together, the latest 100 per agent with a *Load more
-  sessions* button (100 more each tap, up to 1000 per agent); filter by agent, search by title, project
+  sessions* button (100 more each tap, up to 1000 per agent). An older session that has sub-agents is always listed, past that cut too; filter by agent, search by title, project
   or path. Transcripts collapse runs of tool calls, render code fences, inline
   code and bold, and page back automatically until they reach real messages.
 - **Quota, battery, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux

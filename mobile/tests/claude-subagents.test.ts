@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleClaudeImage } from "../claude-images.ts";
@@ -64,6 +64,18 @@ describe("claude sub-agents", () => {
     expect(list.find((s) => s.id === OTHER)!.children).toBeUndefined();
     expect(list.map((s) => s.id)).not.toContain(childId(PARENT, A1)); // not listed on its own
     expect(claudeChildren(PARENT, root)).toHaveLength(2);
+  });
+
+  test("the limit cuts older sessions, but one that has sub-agents always stays", () => {
+    const OLD = "77777777-7777-4777-8777-777777777777";
+    const day = (n: number) => new Date(Date.UTC(2026, 10, n));
+    writeFileSync(join(proj, `${OLD}.jsonl`), user("Ancient") + "\n");
+    utimesSync(join(proj, `${OLD}.jsonl`), day(1), day(1));
+    utimesSync(join(proj, `${PARENT}.jsonl`), day(5), day(5));
+    utimesSync(join(proj, `${OTHER}.jsonl`), day(9), day(9));
+    expect(listClaudeSessions(1, root).map((s) => s.id)).toEqual([OTHER, PARENT]);
+    expect(listClaudeSessions(60, root).map((s) => s.id)).toContain(OLD);
+    rmSync(join(proj, `${OLD}.jsonl`));
   });
 
   test("a sub-agent opens as a session whose transcript keeps its sidechain turns", async () => {
