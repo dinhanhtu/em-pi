@@ -81,6 +81,16 @@ export const money = (n: number): string => (n >= 100 ? `$${Math.round(n)}` : n 
 /** omp stores folders as "-Develop-koufu-v1" (path with / replaced by -): show the project part. */
 export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-]+-)?Develop-/, "").replace(/^-+/, "") || folder;
 
+/** Totals over the sessions on screen. agy rows carry tokens but no price, so cost covers the rest. */
+export function summarizeSessions(rows: SessionRow[]): { count: number; cost: number; tokens: number; unpriced: boolean } {
+  return {
+    count: rows.length,
+    cost: rows.reduce((n, r) => n + (r.cost ?? 0), 0),
+    tokens: rows.reduce((n, r) => n + (r.tokens ?? 0), 0),
+    unpriced: rows.some((r) => r.agent === "agy"),
+  };
+}
+
 export function bytesLabel(n: number): string {
   const gb = n / 1024 ** 3;
   return gb >= 100 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;

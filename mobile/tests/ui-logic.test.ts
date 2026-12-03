@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { summarizeSessions, compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -117,5 +117,15 @@ describe("stats formatting", () => {
   });
   test("folderLabel drops the encoded Develop prefix", () => {
     expect([folderLabel("-Develop-koufu-v1"), folderLabel("-Develop-Hyprland-NixOS-Hyprland"), folderLabel("-tmp-x")]).toEqual(["koufu-v1", "Hyprland-NixOS-Hyprland", "tmp-x"]);
+  });
+});
+
+describe("summarizeSessions", () => {
+  const row = (agent: "omp" | "agy" | "claude", cost?: number, tokens?: number) => ({ id: agent, agent, project: "p", cwd: "", title: "t", updated: 0, size: 0, cost, tokens });
+
+  test("adds cost and tokens, treating missing values as zero, and flags unpriced agy rows", () => {
+    expect(summarizeSessions([row("omp", 1.5, 100), row("claude", undefined, 50), row("agy", undefined, 25)])).toEqual({ count: 3, cost: 1.5, tokens: 175, unpriced: true });
+    expect(summarizeSessions([row("omp", 2, 10)]).unpriced).toBe(false);
+    expect(summarizeSessions([])).toEqual({ count: 0, cost: 0, tokens: 0, unpriced: false });
   });
 });

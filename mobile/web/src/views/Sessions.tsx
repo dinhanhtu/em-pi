@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
-import { agoLabel, compact, filterSessions, money, sizeLabel } from "../logic.ts";
+import { agoLabel, compact, filterSessions, money, sizeLabel, summarizeSessions } from "../logic.ts";
 import type { SessionAgent, SessionRow } from "../types.ts";
 
 type Agent = "all" | SessionAgent;
+const LIMIT = 100; // sessions loaded per agent
 
 export function Sessions() {
-  const list = usePoll<{ sessions: SessionRow[] }>("/api/sessions?limit=100");
+  const list = usePoll<{ sessions: SessionRow[] }>(`/api/sessions?limit=${LIMIT}`);
   const [agent, setAgent] = useState<Agent>("all");
   const [query, setQuery] = useState("");
   const rows = (list.data?.sessions ?? []).map((r) => ({ ...r, agent: r.agent ?? "omp" }));
   const shown = filterSessions(rows, agent, query);
+  const sum = summarizeSessions(shown);
+  const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= LIMIT);
   const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => r.agent === a).length);
 
   return (
@@ -23,6 +26,13 @@ export function Sessions() {
           <button key={a} className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
         ))}
       </div>
+      {list.data && shown.length > 0 && (
+        <div className="tiles three" aria-label="Totals for the sessions listed">
+          <div className="tile"><div className="tile-label">Sessions</div><div className="tile-value">{sum.count}</div><div className="tile-sub">{capped ? `latest ${LIMIT} per agent` : "all loaded"}</div></div>
+          <div className="tile"><div className="tile-label">Cost</div><div className="tile-value">{sum.cost === 0 && sum.unpriced ? "n/a" : money(sum.cost)}</div><div className="tile-sub">{sum.unpriced ? "agy has no price" : "omp, Claude"}</div></div>
+          <div className="tile"><div className="tile-label">Tokens</div><div className="tile-value">{compact(sum.tokens)}</div><div className="tile-sub">incl. cached</div></div>
+        </div>
+      )}
       {list.error && <div className="error">Could not load sessions: {list.error}</div>}
       {list.loading && !list.data && <div className="notice">Loading sessions…</div>}
       {list.data && shown.length === 0 && <div className="notice">No sessions match.</div>}
