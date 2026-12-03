@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { recentImages, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -135,5 +135,15 @@ describe("totalsLabel", () => {
     expect(totalsLabel({ cost: 148.6, tokens: 570_272_020 })).toBe("$149 · 570M tokens");
     expect(totalsLabel({ cost: null, tokens: 52_104_993 })).toBe("52.1M tokens");
     expect(totalsLabel({ cost: 0, tokens: 900 })).toBe("900 tokens");
+  });
+});
+
+describe("recentImages", () => {
+  const e = (id: string, images?: string[]) => ({ id, ts: "", kind: "user" as const, text: "", images });
+
+  test("keeps the newest images in order without repeats, and nothing when there are none", () => {
+    expect(recentImages([e("1", ["a", "b"]), e("2"), e("3", ["b", "c"])])).toEqual(["a", "b", "c"]);
+    expect(recentImages([e("1", ["a", "b", "c", "d"])], 2)).toEqual(["c", "d"]);
+    expect(recentImages([e("1")])).toEqual([]);
   });
 });

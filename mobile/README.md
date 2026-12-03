@@ -285,6 +285,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   title (omp from `stats.db`, Claude Code from its `cost-state`, agy tokens only). A direct
   Claude Code or agy pane is matched to the newest session in its working directory.
   Opening the list also tops up omp's stats in the background, at most once a minute.
+- **Pane images**: the pane view's live screen is plain text, so a pasted screenshot only reads
+  `[Image #1]` there. Under the screen, a collapsed "Recent images" strip shows the newest images
+  (up to 8) from the pane's session, found through the same pane-to-session match as the Transcript
+  button; tap one to open it full size. Only images already sent show: an unsent draft does not.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick
   keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the

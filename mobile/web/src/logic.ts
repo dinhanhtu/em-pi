@@ -84,6 +84,11 @@ export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-
 /** "$149 · 570M tokens"; agy has no price, so it shows tokens only. */
 export const totalsLabel = (t: { cost: number | null; tokens: number }): string => `${t.cost ? `${money(t.cost)} · ` : ""}${compact(t.tokens)} tokens`;
 
+/** Newest images in a session's recent entries, oldest first, without repeats. */
+export function recentImages(entries: Entry[], max = 8): string[] {
+  return [...new Set(entries.flatMap((e) => e.images ?? []))].slice(-max);
+}
+
 /** Totals over the sessions on screen. agy rows carry tokens but no price, so cost covers the rest. */
 export function summarizeSessions(rows: SessionRow[]): { count: number; cost: number; tokens: number; unpriced: boolean } {
   return {

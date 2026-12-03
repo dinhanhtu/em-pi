@@ -4,6 +4,7 @@ import { usePoll } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
+import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { Screen } from "../ui/Screen.tsx";
 
@@ -37,6 +38,7 @@ export function PaneView({ id }: { id: string }) {
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <Screen text={data?.lines ?? ""} />
+      {data?.agent && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
           <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />
