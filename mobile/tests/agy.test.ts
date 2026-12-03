@@ -233,3 +233,21 @@ describe("agy session routes", () => {
     expect((await get(`/api/sessions/00000000-0000-4000-8000-000000000099`, "t"))?.status).toBe(404);
   });
 });
+
+describe("listing more than 200 conversations", () => {
+  test("the limit is honoured past the old cap of 200", () => {
+    const db = new Database(join(root, "conversation_summaries.db"));
+    for (let i = 0; i < 230; i++) {
+      const id = `bb${String(i).padStart(6, "0")}-0000-4000-8000-000000000000`;
+      db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, `Bulk ${i}`, "2026-11-01 00:00:00.000000000+00:00", "[]", "", 1, "", ""]);
+      const dir = join(root, "brain", id, ".system_generated", "logs");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "transcript.jsonl"), "\n");
+    }
+    db.close();
+    expect(listAgySessions(1000, root).length).toBeGreaterThan(230);
+    const some = listAgySessions(220, root).length; // a row without a transcript is dropped after the limit
+    expect(some).toBeGreaterThan(200);
+    expect(some).toBeLessThanOrEqual(220);
+  });
+});

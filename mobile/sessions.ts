@@ -68,7 +68,7 @@ export async function readHeader(f: FileStat): Promise<SessionInfo | null> {
 }
 
 export async function listSessions(limit = 60, dir = sessionsDir()): Promise<SessionInfo[]> {
-  const newest = allFiles(dir).slice(0, Math.min(Math.max(limit, 1), 200));
+  const newest = allFiles(dir).slice(0, Math.min(Math.max(limit, 1), 1000));
   const infos = await Promise.all(newest.map(readHeader));
   return infos.filter((i): i is SessionInfo => i !== null);
 }

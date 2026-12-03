@@ -114,7 +114,7 @@ function files(root: string): { file: string; id: string; mtime: number }[] {
 
 export function listClaudeSessions(limit = 60, root = claudeDir()): ClaudeSession[] {
   return files(root)
-    .slice(0, Math.min(Math.max(limit, 1), 200))
+    .slice(0, Math.min(Math.max(limit, 1), 1000))
     .map((f) => describe(f.file, f.id))
     .filter((s): s is ClaudeSession => s !== null);
 }

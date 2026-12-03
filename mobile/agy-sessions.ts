@@ -124,7 +124,7 @@ export function listAgySessions(limit = 60, root = agyDir()): AgySession[] {
          WHERE parent_conversation_id = ''
          ORDER BY last_modified_time DESC LIMIT ?`,
       )
-      .all(Math.min(Math.max(limit, 1), 200));
+      .all(Math.min(Math.max(limit, 1), 1000));
     const byParent = subAgentsByParent(db, root);
     return nestChildren(rows.filter((r) => readable(root, r)).map((r) => rowToSession(r, root)), byParent);
   } catch {
