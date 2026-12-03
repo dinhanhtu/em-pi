@@ -290,6 +290,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   dashboard's theme applies. That only works while the window follows the output (terminal mode or at
   the last line): a window left scrolled up in normal mode shows other lines than the latest, so the
   plain text is used and has no colour. Scrollback of the terminal buffer is always plain.
+- **Share** (pane toolbar): hands the same plain screen text as Copy to another app through the phone's
+  share sheet (Web Share API, titled with the project and pane). The button only exists where the
+  browser has a share sheet (Chrome and Safari on a phone, over HTTPS); on a desktop browser without
+  one it is not shown. Closing the sheet without choosing an app is not an error.
 - **Search** (pane toolbar): opens a find bar over the screen. Typing marks every match (ignoring case,
   matching plain text, not a pattern; a match can cross a colour change), the count shows `n/total`, and
   the arrows or Enter / Shift+Enter step through them, scrolling the current one into view. It starts at

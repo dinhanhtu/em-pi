@@ -7,6 +7,7 @@ import { plainScreen } from "../logic.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
+import { ShareButton } from "../ui/ShareButton.tsx";
 import { FindBar } from "../ui/FindBar.tsx";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
@@ -58,6 +59,7 @@ export function PaneView({ id }: { id: string }) {
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
+        {!reading && <ShareButton text={() => plainScreen(data?.lines ?? "")} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
         {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
         {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />
