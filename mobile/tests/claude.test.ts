@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { handleSessions } from "../session-routes.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions, sessionCost } from "../claude-sessions.ts";
 import { parseClaudeLine } from "../claude-transcript.ts";
 import { claudeTokenTotals, parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
@@ -101,5 +102,22 @@ describe("claudeTokenTotals", () => {
     // msg_1 final (5+40+100+20) and msg_2 (5+7+100+20); the resumed copy counts in its own file.
     expect(t.get(ID_A)).toBe(165 + 132);
     expect(t.get(ID_B)).toBe(165);
+  });
+});
+
+describe("claude session route", () => {
+  test("a session page carries the session's recorded cost and token total", async () => {
+    const saved = process.env.CLAUDE_DIR;
+    process.env.CLAUDE_DIR = root;
+    try {
+      const path = `/api/sessions/${ID_A}?limit=5`;
+      const res = await handleSessions(new Request(`http://x${path}`, { headers: { authorization: "Bearer t" } }), new URL(`http://x${path}`), "t");
+      const body = (await res!.json()) as { agent: string; totals: { cost: number | null; tokens: number } };
+      expect(body.agent).toBe("claude");
+      expect(body.totals).toEqual({ cost: 2, tokens: 165 + 132 });
+    } finally {
+      if (saved === undefined) delete process.env.CLAUDE_DIR;
+      else process.env.CLAUDE_DIR = saved;
+    }
   });
 });

@@ -100,3 +100,4 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .agent-totals-row.head { min-height: 28px; font-size: 12px; color: var(--muted); }
 .agent-totals-name { font-weight: 650; }
 .agent-totals-row[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.totals-bar { padding: 6px 14px; font-size: 13px; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }

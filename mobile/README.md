@@ -289,6 +289,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   does not jump while you read; a **Latest** button returns to the bottom. Quick
   keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the
   home indicator.
+- **Session view**: a "Session total" bar under the title shows that session's cost and
+  tokens (same sources as the list; agy tokens only).
 - **Sessions**: omp and agy together, filter by agent, search by title, project
   or path. Transcripts collapse runs of tool calls, render code fences, inline
   code and bold, and page back automatically until they reach real messages.

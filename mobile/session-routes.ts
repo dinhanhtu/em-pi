@@ -83,18 +83,22 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   if (ompFile) {
     const head = await readHeader({ file: ompFile, mtime: 0, size: 0 });
     const page = await readPage(ompFile, num(url.searchParams.get("before")), num(url.searchParams.get("limit")));
-    return Response.json({ ok: true, agent: "omp", project: head?.project ?? "", title: head?.title ?? "", ...page });
+    void refreshStats(0);
+    const totals = totalsOfSession(sessionTotals(), ompFile);
+    return Response.json({ ok: true, agent: "omp", project: head?.project ?? "", title: head?.title ?? "", totals, ...page });
   }
 
   const claude = findClaudeSession(rawId);
   if (claude) {
     const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), parseClaudeLine);
-    return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, ...page });
+    const totals = { cost: claude.cost, tokens: (await claudeTokenTotals()).get(rawId) ?? 0 };
+    return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, totals, ...page });
   }
 
   const agySession = findAgyConversation(rawId);
   if (!agySession) return fail(404, "Session not found.");
   const tp = transcriptPath(agyDir(), rawId);
   const page = await readPage(tp, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), parseAgyLine);
-  return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, ...page });
+  const totals = { cost: null, tokens: agyTokenTotals().get(rawId) ?? 0 }; // agy records no price
+  return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, totals, ...page });
 }

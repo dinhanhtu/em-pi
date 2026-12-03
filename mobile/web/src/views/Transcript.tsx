@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { go } from "../router.ts";
-import { groupEntries } from "../logic.ts";
+import { groupEntries, totalsLabel } from "../logic.ts";
 import type { Entry } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
@@ -10,6 +10,7 @@ interface Page {
   project: string;
   title: string;
   agent?: string;
+  totals?: { cost: number | null; tokens: number };
   entries: Entry[];
   cursor: number | null;
 }
@@ -98,6 +99,7 @@ export function Transcript({ id }: { id: string }) {
         <h1>{page?.project ?? "Session"}<small>{page?.title}</small></h1>
         <button onClick={() => { autoLoads.current = 0; void load(null, true); }} disabled={busy}>Latest</button>
       </header>
+      {page?.totals && page.totals.tokens > 0 && <div className="totals-bar">Session total · {totalsLabel(page.totals)}</div>}
       <div className="content" ref={box}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, false)}>Load earlier</button>}
