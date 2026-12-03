@@ -18,7 +18,8 @@ function paneCard(pane) {
     "div",
     { class: "badges" },
     pane.isOmp ? el("span", { class: "badge omp", text: pane.nested ? "omp (nvim)" : "omp" }) : null,
-    pane.isOmp ? el("span", { class: `badge ${pane.busy ? "busy" : "idle"}`, text: pane.busy ? "busy" : "idle" }) : null,
+    pane.agent && !pane.isOmp ? el("span", { class: "badge omp", text: pane.agent }) : null,
+    pane.agent ? el("span", { class: `badge ${pane.busy ? "busy" : "idle"}`, text: pane.busy ? "busy" : "idle" }) : null,
     pane.focused ? el("span", { class: "badge", text: "focused" }) : null,
   );
 
@@ -36,6 +37,12 @@ function paneCard(pane) {
     el("div", { class: "cwd", text: `${pane.session} · ${pane.command} · ${pane.cwd}` }),
     el("pre", { class: "preview", text: pane.preview || "(no output)" }),
   );
+
+  if (pane.agent) {
+    const open = el("div", { class: "actions" });
+    open.append(button("Open", "primary", false, () => window.openPane(pane)));
+    card.append(open);
+  }
 
   if (pane.isOmp) {
     const busy = pending.has(pane.paneId);
@@ -107,6 +114,16 @@ async function refresh() {
     // transient network hiccup (e.g. tunnel reconnecting); keep last render
   }
 }
+
+window.showView = (name) => {
+  for (const v of ["panes", "tasks", "pane"]) {
+    document.getElementById(`view-${v}`).classList.toggle("hidden", v !== name);
+  }
+  document.getElementById("tab-panes").classList.toggle("active", name === "panes");
+  document.getElementById("tab-tasks").classList.toggle("active", name === "tasks");
+};
+document.getElementById("tab-panes").addEventListener("click", () => window.showView("panes"));
+document.getElementById("tab-tasks").addEventListener("click", () => window.showView("tasks"));
 
 refresh();
 setInterval(refresh, POLL_MS);

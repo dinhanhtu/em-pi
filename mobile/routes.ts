@@ -1,0 +1,112 @@
+// HTTP routes added for the remote control plane (contract EPI-RCP-CT-001).
+
+import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
+import { isAuthed, isDirect, requireWrite } from "./auth.ts";
+import { listEmTasks } from "./emtasks.ts";
+import type { FinishEvent, Notifier } from "./notify.ts";
+import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
+import { getScreen, sendNamedKey, sendText } from "./screen.ts";
+
+export interface ApiContext {
+  token: string | null;
+  store: SubscriptionStore;
+  vapid: Vapid;
+  send: Sender;
+  notifier: Notifier;
+}
+
+const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
+
+async function readJson(req: Request): Promise<Record<string, unknown>> {
+  try {
+    const body = await req.json();
+    return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+
+function result({ status, ...body }: { ok: boolean; status?: number } & Record<string, unknown>): Response {
+  return Response.json(body, { status: body.ok ? 200 : (status ?? 500) });
+}
+
+/** Returns null when the path is not one of these routes. */
+export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promise<Response | null> {
+  const path = url.pathname;
+  const post = req.method === "POST";
+
+  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key)$/);
+  if (pane) {
+    const [, rawId, action] = pane;
+    const paneId = decodeURIComponent(rawId!);
+    if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
+    if (action === "screen" && req.method === "GET") {
+      if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
+      return result(await getScreen(paneId, Number(url.searchParams.get("lines") ?? 60)));
+    }
+    if (post && (action === "send" || action === "key")) {
+      const denied = requireWrite(req, ctx.token);
+      if (denied) return denied;
+      const body = await readJson(req);
+      if (action === "key") return result(await sendNamedKey(paneId, str(body.key, 16)));
+      const text = str(body.text, MAX_LINE_CHARS + 1);
+      if (!text || text.length > MAX_LINE_CHARS) return fail(400, `Text must be 1-${MAX_LINE_CHARS} characters.`);
+      return result(await sendText(paneId, text));
+    }
+    return null;
+  }
+
+  if (path === "/api/em/tasks" && req.method === "GET") {
+    if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
+    try {
+      return Response.json({ ok: true, tasks: await listEmTasks(url.searchParams.get("status") ?? "todo") });
+    } catch (err) {
+      return fail(502, (err as Error).message);
+    }
+  }
+
+  if (path === "/api/push/key" && req.method === "GET") {
+    if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
+    return Response.json({ publicKey: ctx.vapid.publicKey });
+  }
+
+  if (post && path.startsWith("/api/push/")) {
+    const denied = requireWrite(req, ctx.token);
+    if (denied) return denied;
+    const body = await readJson(req);
+    if (path === "/api/push/subscribe") {
+      if (!isSubscription(body)) return fail(400, "Not a push subscription.");
+      ctx.store.add(body);
+      return Response.json({ ok: true });
+    }
+    if (path === "/api/push/unsubscribe") {
+      ctx.store.remove(str(body.endpoint, 2048));
+      return Response.json({ ok: true });
+    }
+    if (path === "/api/push/test") {
+      const sent = await sendToAll(ctx.store, ctx.send, { title: "em-pi", body: "Test notification", paneId: null, tag: "test" });
+      return Response.json({ ok: true, ...sent });
+    }
+    return null;
+  }
+
+  if (post && path === "/api/notify") {
+    const denied = requireWrite(req, ctx.token);
+    if (denied) return denied;
+    if (!isDirect(req)) return fail(403, "Finish events must come from this machine, not through a proxy.");
+    const body = await readJson(req);
+    const paneId = str(body.paneId, 16);
+    const ev: FinishEvent = {
+      paneId: PANE_ID_RE.test(paneId) ? paneId : null,
+      agent: str(body.agent, 32) || "agent",
+      project: str(body.project, 80) || "unknown",
+      summary: str(body.summary, 300),
+      source: "hook",
+    };
+    return Response.json({ ok: true, ...(await ctx.notifier.finish(ev)) });
+  }
+
+  return null;
+}

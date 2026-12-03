@@ -19,6 +19,7 @@
     "@oh-my-pi/snapcompact": "*",
     "@types/bun": "^1.4.0",
     "@types/node": "^22",
+    "@types/web-push": "^3.6.4",
     "typebox": "^1.3.7",
     "typescript": "^5.9"
   },
@@ -80,5 +81,8 @@
       "optional": true
     }
   },
-  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g && pi install npm:agent-comms -g && omp plugin install @runkids/figlens && omp install github:travisdinh/omp-designer"
+  "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g && pi install npm:agent-comms -g && omp plugin install @runkids/figlens && omp install github:travisdinh/omp-designer",
+  "dependencies": {
+    "web-push": "^4.0.0"
+  }
 }

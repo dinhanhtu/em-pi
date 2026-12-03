@@ -1,0 +1,41 @@
+// Idle watcher: polls agent panes and reports runs that went quiet.
+
+import { basename } from "node:path";
+import { agentOf } from "./agents.ts";
+import { captureTarget, resolveOmpTargets } from "./detect.ts";
+import type { IdleTracker, Notifier } from "./notify.ts";
+import { capturePane, listPanes } from "./tmux.ts";
+
+const hash = (s: string): string => String(Bun.hash(s));
+
+export async function pollOnce(tracker: IdleTracker, notifier: Notifier, now = Date.now()): Promise<void> {
+  const panes = await listPanes();
+  const targets = await resolveOmpTargets(panes);
+  const live = new Set<string>();
+  for (const pane of panes) {
+    const target = targets.get(pane.paneId);
+    const agent = target ? "omp" : agentOf(pane.command);
+    if (!agent) continue;
+    live.add(pane.paneId);
+    const text = target ? await captureTarget(target, 20) : await capturePane(pane.paneId, 20);
+    if (!tracker.observe(pane.paneId, hash(text), now)) continue;
+    const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
+    await notifier.finish({ paneId: pane.paneId, agent, project: basename(pane.cwd), summary: last, source: "idle" });
+  }
+  tracker.forgetExcept(live);
+}
+
+export function startWatcher(tracker: IdleTracker, notifier: Notifier, hasSubscribers: () => boolean, everyMs = 3000): void {
+  let running = false;
+  setInterval(async () => {
+    if (running || !hasSubscribers()) return;
+    running = true;
+    try {
+      await pollOnce(tracker, notifier);
+    } catch (err) {
+      console.warn(`idle watcher: ${(err as Error).message}`);
+    } finally {
+      running = false;
+    }
+  }, everyMs).unref();
+}

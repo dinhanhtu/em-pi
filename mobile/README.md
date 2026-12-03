@@ -150,3 +150,57 @@ processes pointed at the same local port.
   something else directly in that pane/terminal.
 - The "Open session" link is the same `/collab` web link `omp` prints
   itself; this tool never sees session content, tokens, or transcripts.
+
+## Control plane: tasks, agent panes, finish notifications
+
+The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
+**agent view** opened with the pane card's *Open* button. Spec:
+`specs/001-remote-control-plane/`.
+
+- **Tasks** lists `em tasks --json --status <s>` (default `todo`), grouped by
+  feature. It shells out to the CLI because the em HTTP server is not always
+  running. `EM_PROJECT_ROOT` (default `~/Develop/em`) and `EM_BIN` (default
+  `em`) override where and what it runs.
+- **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
+  sends one literal line, or one of these keys: Enter, Escape, C-c, Tab, Up,
+  Down, y, n. Input is accepted only for panes running `omp` (directly or in an
+  nvim `:terminal`), `agy`, `claude`, `opencode`, `gemini` or `codex`; add more
+  with `MOBILE_AGENT_COMMANDS=name1,name2`. A plain shell pane is read-only.
+- **Notifications** use Web Push from the installed PWA.
+
+### Access token (required for anything that writes)
+
+Send, subscribe and notify routes return 403 when no token is configured.
+Set `MOBILE_DASHBOARD_TOKEN`, or put the token in `~/.config/em-pi/mobile-token`
+(the omp hook below reads the same file, since omp does not inherit the
+server's environment):
+
+```bash
+mkdir -p ~/.config/em-pi && openssl rand -hex 24 > ~/.config/em-pi/mobile-token
+chmod 600 ~/.config/em-pi/mobile-token
+```
+
+### Enabling notifications
+
+1. Open the dashboard over **HTTPS** (the Cloudflare tunnel URL; a service
+   worker is refused on plain HTTP except `localhost`). On iPhone/iPad use
+   *Share → Add to Home Screen* first and open it from the icon (iOS 16.4+).
+2. Tap **Notify: off**, allow notifications. The browser's subscription is
+   stored in `~/.config/em-pi/push-subs.json`; the VAPID key pair is created on
+   first start in `~/.config/em-pi/vapid.json` (both mode 0600).
+   `EM_PI_VAPID_SUBJECT` sets the contact URL sent to push services
+   (default `https://em-pi.ninosh.us`).
+3. Two sources trigger a push, at most one per pane per 30 s:
+   - **omp hook** (`extensions/em-mobile-notify.ts`, loaded from this package;
+     restart omp to pick it up): posts to `/api/notify` when the main agent's
+     run ends. It reads `MOBILE_DASHBOARD_URL` (default `http://127.0.0.1:4790`).
+     A finish event through a proxy/tunnel (`cf-connecting-ip` or
+     `x-forwarded-for` present) is refused, so only local processes can post.
+   - **Idle watcher** for agents with no hook (agy, claude, ...) and for omp
+     sessions started before the hook existed: a pane that was changing for at
+     least `MOBILE_ACTIVE_MS` (10 000) and then stays unchanged for
+     `MOBILE_IDLE_MS` (20 000) is reported as "looks idle". This is a heuristic:
+     a long silent tool call can trigger it. The watcher polls only while at
+     least one device is subscribed.
+
+Tests: `bun test mobile/tests`.

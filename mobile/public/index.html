@@ -62,11 +62,48 @@
   button.danger { background: #5a2a2a; border-color: #5a2a2a; }
   button:disabled { opacity: 0.5; }
   .link-box { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+  nav { display: flex; gap: 6px; margin: 0 0 12px; align-items: center; }
+  nav button.active { background: #2a3f5f; border-color: #3a5a8a; }
+  nav .spacer { flex: 1; }
+  .hidden { display: none !important; }
+  .err { color: #ff6b6b; padding: 8px 4px; }
+  .feature { color: #8fb8ff; font-weight: 600; margin: 14px 4px 6px; font-size: 13px; }
+  .task { display: flex; gap: 8px; align-items: baseline; padding: 8px 4px; border-bottom: 1px solid #222; }
+  .task .id { font-family: ui-monospace, monospace; font-size: 11px; color: #888; white-space: nowrap; }
+  .task .desc { flex: 1; font-size: 13px; }
+  .badge.st-in-progress { background: #4a3a1a; color: #ffcc66; }
+  .badge.st-done { background: #253825; color: #7fcf7f; }
+  .badge.st-blocked, .badge.st-failed { background: #5a2a2a; color: #ff9a9a; }
+  #screen { margin: 0; padding: 10px; background: #0a0a0a; border-radius: 8px; font-size: 11px; line-height: 1.25; height: 52vh; overflow: auto; white-space: pre-wrap; word-break: break-all; color: #ccc; }
+  .keys { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  form.send { display: flex; gap: 6px; }
+  form.send input { flex: 1; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #3a3a3a; background: #0a0a0a; color: #eee; min-width: 0; }
 </style>
 </head>
 <body>
 <h1>em-pi dashboard <small id="clock"></small></h1>
-<div id="panes" class="empty">Loading tmux panes…</div>
+<nav>
+  <button id="tab-panes" class="active">Panes</button>
+  <button id="tab-tasks">Tasks</button>
+  <span class="spacer"></span>
+  <button id="push-btn" class="hidden">Notify</button>
+</nav>
+<div id="push-msg" class="err hidden"></div>
+<section id="view-panes"><div id="panes" class="empty">Loading tmux panes…</div></section>
+<section id="view-tasks" class="hidden">
+  <div class="actions"><select id="task-status"><option value="todo">todo</option><option value="in-progress">in-progress</option><option value="blocked">blocked</option><option value="failed">failed</option><option value="done">done</option><option value="all">all</option></select></div>
+  <div id="tasks" class="empty">Loading tasks…</div>
+</section>
+<section id="view-pane" class="hidden">
+  <div class="row"><button id="pane-back">&larr; Back</button><span id="pane-title" class="target"></span></div>
+  <div id="pane-msg" class="err hidden"></div>
+  <pre id="screen"></pre>
+  <div class="keys" id="pane-keys"></div>
+  <form class="send" id="pane-send"><input id="pane-text" autocomplete="off" autocapitalize="off" placeholder="Type to the agent…"><button class="primary" type="submit">Send</button></form>
+</section>
 <script src="/app.js"></script>
+<script type="module" src="/tasks.js"></script>
+<script type="module" src="/pane.js"></script>
+<script type="module" src="/push.js"></script>
 </body>
 </html>

@@ -1,0 +1,59 @@
+// Read and drive one agent pane. Direct panes go through tmux; an omp nested
+// in an nvim :terminal goes through nvim's RPC socket (see detect.ts).
+
+import { KEY_BYTES, agentOf, isAllowedKey } from "./agents.ts";
+import { captureTarget, resolveOmpTargets, type OmpTarget } from "./detect.ts";
+import { sendToChannel } from "./nvim.ts";
+import { capturePane, listPanes, sendKey, sendLiteralLine } from "./tmux.ts";
+
+export type Failure = { ok: false; error: string; status: number };
+interface Resolved {
+  paneId: string;
+  agent: string | null;
+  target: OmpTarget | undefined;
+}
+
+async function resolve(paneId: string): Promise<Resolved | Failure> {
+  const panes = await listPanes();
+  const pane = panes.find((p) => p.paneId === paneId);
+  if (!pane) return { ok: false, error: "Pane no longer exists.", status: 404 };
+  const target = (await resolveOmpTargets(panes)).get(paneId);
+  return { paneId, target, agent: target ? "omp" : agentOf(pane.command) };
+}
+
+const isFailure = (r: Resolved | Failure): r is Failure => "ok" in r;
+const notAgent: Failure = { ok: false, error: "This pane is not running an agent.", status: 403 };
+
+export async function getScreen(paneId: string, lines: number) {
+  const r = await resolve(paneId);
+  if (isFailure(r)) return r;
+  const n = Math.min(Math.max(Math.trunc(lines) || 60, 1), 200);
+  const text = r.target ? await captureTarget(r.target, n) : await capturePane(paneId, n);
+  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent };
+}
+
+export async function sendText(paneId: string, text: string): Promise<{ ok: true } | Failure> {
+  const r = await resolve(paneId);
+  if (isFailure(r)) return r;
+  if (!r.agent) return notAgent;
+  if (r.target?.kind === "nested") {
+    // \x15 clears the half-typed line first, as sendLiteralLine does for tmux.
+    const ok = await sendToChannel(r.target.socket, r.target.channel, `\x15${text}\r`);
+    return ok ? { ok: true } : { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };
+  }
+  await sendLiteralLine(paneId, text);
+  return { ok: true };
+}
+
+export async function sendNamedKey(paneId: string, key: string): Promise<{ ok: true } | Failure> {
+  if (!isAllowedKey(key)) return { ok: false, error: "Key not allowed.", status: 400 };
+  const r = await resolve(paneId);
+  if (isFailure(r)) return r;
+  if (!r.agent) return notAgent;
+  if (r.target?.kind === "nested") {
+    const ok = await sendToChannel(r.target.socket, r.target.channel, KEY_BYTES[key]!);
+    return ok ? { ok: true } : { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };
+  }
+  await sendKey(paneId, key);
+  return { ok: true };
+}

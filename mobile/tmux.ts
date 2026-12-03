@@ -68,7 +68,7 @@ export async function capturePane(paneId: string, lines = 30): Promise<string> {
   return res.stdout.toString("utf8");
 }
 
-async function sendKey(paneId: string, key: string): Promise<void> {
+export async function sendKey(paneId: string, key: string): Promise<void> {
   await $`tmux send-keys -t ${paneId} ${key}`.nothrow().quiet();
 }
 
