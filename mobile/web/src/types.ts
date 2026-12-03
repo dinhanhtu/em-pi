@@ -28,6 +28,7 @@ export interface SessionRow {
   updated: number;
   size: number;
   cost?: number; // USD, omp and Claude Code sessions
+  tokens?: number; // agy sessions: quota-based, so tokens instead of a price
 }
 
 export interface Entry {

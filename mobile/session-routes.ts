@@ -3,6 +3,7 @@
 
 import { PANE_ID_RE } from "./agents.ts";
 import { agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
+import { agyTokenTotals } from "./agy-totals.ts";
 import { parseAgyLine } from "./agy-transcript.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { parseClaudeLine } from "./claude-transcript.ts";
@@ -42,7 +43,9 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     if (omp.length) void refreshStats(0);
     const costs = omp.length ? sessionCosts() : new Map<string, number>();
     const ompMapped = omp.map(({ file, ...s }) => ({ ...s, cost: costOfSession(costs, file), agent: "omp" as const }));
-    const merged = [...ompMapped, ...agy, ...claude].sort((a, b) => b.updated - a.updated);
+    const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
+    const agyMapped = agy.map((s) => ({ ...s, tokens: tokens.get(s.id) ?? 0 }));
+    const merged = [...ompMapped, ...agyMapped, ...claude].sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
 

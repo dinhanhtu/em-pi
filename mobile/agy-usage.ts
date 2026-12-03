@@ -99,6 +99,7 @@ export function parseStep(blob: Uint8Array): (AgyRequest & { key: string }) | nu
 
 export interface AgyUsageRow extends AgyRequest {
   project: string;
+  conversation: string;
 }
 
 const cache = new Map<string, { sig: string; rows: AgyRequest[] }>();
@@ -154,8 +155,9 @@ export function readAgyUsage(root = agyDir()): AgyUsageRow[] {
   const out: AgyUsageRow[] = [];
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".db")) continue;
-    const project = projects.get(name.slice(0, -3)) ?? "agy";
-    for (const q of readConversation(join(dir, name))) out.push({ ...q, project });
+    const conversation = name.slice(0, -3);
+    const project = projects.get(conversation) ?? "agy";
+    for (const q of readConversation(join(dir, name))) out.push({ ...q, project, conversation });
   }
   return out;
 }

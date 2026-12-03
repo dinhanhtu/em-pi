@@ -297,6 +297,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **Session cost**: omp and Claude Code rows show what the session cost. omp's figure is the
   sum of its messages in `stats.db`, sub-agents included (an estimate, like the Stats tab);
   Claude Code's is the session's last recorded `cost-state`. Sessions with none show nothing.
+  agy records no price (it is quota-based), so its rows show total tokens instead (input,
+  output and cached, sub-agents included).
 - **Claude Code**: sessions from `~/.claude/projects/<cwd>/<uuid>.jsonl` (override `CLAUDE_DIR`)
   appear in Sessions with a `claude` filter, and a direct Claude pane links to the newest
   session in its directory. Transcripts show your prompts, replies, tool calls and results;

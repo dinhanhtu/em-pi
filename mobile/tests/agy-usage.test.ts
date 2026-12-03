@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { totalTokens } from "../agy-totals.ts";
 import { buildTokenReport } from "../token-stats.ts";
 import { parseGen, parseStep } from "../agy-usage.ts";
 import { readBattery } from "../system.ts";
@@ -76,5 +77,20 @@ describe("readBattery", () => {
 
   test("no battery directory means null", () => {
     expect(readBattery(join(dir, "missing"))).toBeNull();
+  });
+});
+
+describe("totalTokens", () => {
+  const row = (conversation: string, tokens: number) => ({ ts: 1, model: "m", project: "p", conversation, input: tokens, output: 0, cacheRead: 0 });
+
+  test("a conversation's total includes its sub-agents, and siblings stay apart", () => {
+    const parents = new Map([["sub", "main"], ["subsub", "sub"]]);
+    const t = totalTokens([row("main", 10), row("sub", 5), row("subsub", 1), row("other", 7)], parents);
+    expect([t.get("main"), t.get("sub"), t.get("subsub"), t.get("other")]).toEqual([16, 6, 1, 7]);
+  });
+
+  test("a parent cycle in corrupt data cannot loop", () => {
+    const t = totalTokens([row("a", 3)], new Map([["a", "b"], ["b", "a"]]));
+    expect([t.get("a"), t.get("b")]).toEqual([3, 3]);
   });
 });

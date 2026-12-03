@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
-import { agoLabel, filterSessions, money, sizeLabel } from "../logic.ts";
+import { agoLabel, compact, filterSessions, money, sizeLabel } from "../logic.ts";
 import type { SessionAgent, SessionRow } from "../types.ts";
 
 type Agent = "all" | SessionAgent;
@@ -34,7 +34,7 @@ export function Sessions() {
               <span className="chip agent">{s.agent}</span>
             </div>
             <div className="prompt">{s.title}</div>
-            <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}</div>
+            <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}{s.tokens ? ` · ${compact(s.tokens)} tokens` : ""}</div>
           </a>
         </article>
       ))}
