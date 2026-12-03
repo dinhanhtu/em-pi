@@ -9,6 +9,7 @@ const svg = (d: ReactNode) => (
 export const PanesIcon = () => svg(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></>);
 export const SessionsIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 export const TasksIcon = () => svg(<><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3.5 6 1.5 1.5L7 5M3.5 12l1.5 1.5L7 11M3.5 18l1.5 1.5L7 17" /></>);
+export const StatsIcon = () => svg(<><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></>);
 export const BellIcon = ({ on }: { on: boolean }) => svg(<><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />{!on && <path d="m4 4 16 16" />}</>);
 export const ThemeIcon = () => svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>);
 export const BackIcon = () => svg(<path d="m15 18-6-6 6-6" />);

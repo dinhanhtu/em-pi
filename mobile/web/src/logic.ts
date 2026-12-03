@@ -51,3 +51,32 @@ export function groupEntries(entries: Entry[]): Block[] {
   }
   return blocks;
 }
+
+/** "2h 10m" / "3d 4h" until a unix-seconds reset, "now" once passed. */
+export function resetLabel(resetsAtSec: number, nowMs = Date.now()): string {
+  const m = Math.max(0, Math.round((resetsAtSec * 1000 - nowMs) / 60000));
+  if (m < 1) return "now";
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h ${m % 60}m`;
+  return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
+}
+
+export type QuotaTone = "ok" | "warn" | "bad";
+export const quotaTone = (remaining: number): QuotaTone => (remaining >= 40 ? "ok" : remaining >= 15 ? "warn" : "bad");
+
+/** 1.2K / 3.4M / 5.6B for token and request counts. */
+export function compact(n: number): string {
+  const units: [number, string][] = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
+  for (const [size, unit] of units) {
+    if (Math.abs(n) >= size) {
+      const v = n / size;
+      return `${v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")}${unit}`;
+    }
+  }
+  return String(Math.round(n));
+}
+
+export const money = (n: number): string => (n >= 100 ? `$${Math.round(n)}` : n >= 1 ? `$${n.toFixed(2)}` : n > 0 ? `$${n.toFixed(3)}` : "$0");
+
+/** omp stores folders as "-Develop-koufu-v1" (path with / replaced by -): show the project part. */
+export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-]+-)?Develop-/, "").replace(/^-+/, "") || folder;

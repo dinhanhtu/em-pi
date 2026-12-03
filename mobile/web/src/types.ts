@@ -60,4 +60,47 @@ export type Route =
   | { name: "pane"; id: string }
   | { name: "sessions" }
   | { name: "session"; id: string }
-  | { name: "tasks" };
+  | { name: "tasks" }
+  | { name: "stats" };
+
+export interface QuotaWindow {
+  key: "5h" | "7d";
+  remaining: number;
+  resetsAt: number | null;
+}
+
+export interface QuotaProvider {
+  id: string;
+  label: string;
+  windows: QuotaWindow[];
+}
+
+export interface Quota {
+  fetchedAt: number | null;
+  providers: QuotaProvider[];
+}
+
+export type StatsRange = "today" | "7d" | "30d" | "all";
+
+export interface StatsTotals {
+  requests: number;
+  errors: number;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  cost: number;
+}
+
+export interface StatsGroup extends StatsTotals {
+  name: string;
+}
+
+export interface StatsReport {
+  range: StatsRange;
+  asOf: number | null;
+  overall: StatsTotals & { cacheRate: number; avgTtftMs: number | null; tokensPerSecond: number | null };
+  byModel: StatsGroup[];
+  byFolder: StatsGroup[];
+  series: { label: string; requests: number; cost: number }[];
+}

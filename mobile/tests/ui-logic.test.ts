@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { filterPanes, filterSessions, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -105,5 +105,17 @@ describe("transcript grouping", () => {
     const { agoLabel } = await import("../web/src/logic.ts");
     expect(agoLabel(0, 10_000)).toBe("just now");
     expect(agoLabel(0, 120_000)).toBe("2m ago");
+  });
+});
+
+describe("stats formatting", () => {
+  test("compact scales counts", () => {
+    expect([compact(950), compact(1200), compact(15_300), compact(3_500_000), compact(1_043_299_130)]).toEqual(["950", "1.2K", "15.3K", "3.5M", "1B"]);
+  });
+  test("money keeps precision for small amounts", () => {
+    expect([money(262.7), money(12.345), money(0.248), money(0)]).toEqual(["$263", "$12.35", "$0.248", "$0"]);
+  });
+  test("folderLabel drops the encoded Develop prefix", () => {
+    expect([folderLabel("-Develop-koufu-v1"), folderLabel("-Develop-Hyprland-NixOS-Hyprland"), folderLabel("-tmp-x")]).toEqual(["koufu-v1", "Hyprland-NixOS-Hyprland", "tmp-x"]);
   });
 });

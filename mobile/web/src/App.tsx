@@ -8,10 +8,11 @@ import { ThemeButton } from "./ui/ThemeButton.tsx";
 import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
 import { Sessions } from "./views/Sessions.tsx";
+import { Stats } from "./views/Stats.tsx";
 import { Tasks } from "./views/Tasks.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 
-const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks" } as const;
+const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "Stats" } as const;
 
 export function App() {
   const route = useRoute();
@@ -43,6 +44,7 @@ export function App() {
         {route.name === "panes" && <PaneList panes={panes.data} error={panes.error} reload={panes.reload} />}
         {route.name === "sessions" && <Sessions />}
         {route.name === "tasks" && <Tasks />}
+        {route.name === "stats" && <Stats />}
       </main>
       <BottomNav route={route} attention={attention} />
     </div>

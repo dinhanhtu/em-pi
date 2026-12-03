@@ -1,5 +1,5 @@
 import type { Route } from "../types.ts";
-import { PanesIcon, SessionsIcon, TasksIcon } from "./icons.tsx";
+import { PanesIcon, SessionsIcon, StatsIcon, TasksIcon } from "./icons.tsx";
 
 interface Props {
   route: Route;
@@ -22,6 +22,10 @@ export function BottomNav({ route, attention }: Props) {
       <a href="#/tasks" aria-current={on("tasks")}>
         <TasksIcon />
         Tasks
+      </a>
+      <a href="#/stats" aria-current={on("stats")}>
+        <StatsIcon />
+        Stats
       </a>
     </nav>
   );

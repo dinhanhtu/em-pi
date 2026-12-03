@@ -4,6 +4,8 @@ import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
+import { readQuota } from "./quota.ts";
+import { buildReport, isRange, refreshStats, statsAvailable } from "./stats.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { handleSessions } from "./session-routes.ts";
@@ -60,6 +62,24 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       return result(await sendText(paneId, text));
     }
     return null;
+  }
+
+  if (path === "/api/quota" && req.method === "GET") {
+    if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
+    return Response.json({ ok: true, ...readQuota() });
+  }
+
+  if (path === "/api/stats" && req.method === "GET") {
+    if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
+    const range = url.searchParams.get("range") ?? "7d";
+    if (!isRange(range)) return fail(400, "range must be today, 7d, 30d or all");
+    if (!statsAvailable()) return fail(404, "No omp stats database yet: run `omp stats` once.");
+    await refreshStats();
+    try {
+      return Response.json({ ok: true, ...buildReport(range) });
+    } catch (err) {
+      return fail(500, (err as Error).message);
+    }
   }
 
   if (path === "/api/em/tasks" && req.method === "GET") {

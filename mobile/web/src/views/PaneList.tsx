@@ -4,6 +4,7 @@ import { filterPanes, projectOf, sortPanes, timeAgo } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
+import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 
 function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -71,6 +72,7 @@ export function PaneList({ panes, error, reload }: Props) {
   const visible = panes ? sortPanes(filterPanes(panes, showAll)) : [];
   return (
     <>
+      <QuotaStrip />
       <div className="toolbar">
         <div className="chips">
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
