@@ -30,7 +30,10 @@ export interface SessionRow {
   size: number;
   cost?: number; // USD, omp and Claude Code sessions
   tokens?: number; // input, output and cached; agy has no price, so this is its only total
-  agentName?: string; // agy sub-agents: what it was spawned as
+  input?: number; // uncached prompt tokens, counting what it spawned
+  output?: number;
+  model?: string; // the one it ran on itself
+  agentName?: string; // sub-agents: what it was spawned as
   children?: SessionRow[]; // sub-agents under this one, each with its own nested
 }
 

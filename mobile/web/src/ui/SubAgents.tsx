@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { agoLabel, compact, countRows, RECENT_DAYS, recentSubAgents } from "../logic.ts";
+import { agoLabel, compact, countRows, RECENT_DAYS, recentSubAgents, usageLine } from "../logic.ts";
 import type { SessionRow } from "../types.ts";
 
 function Rows({ rows, depth }: { rows: SessionRow[]; depth: number }) {
@@ -9,7 +9,7 @@ function Rows({ rows, depth }: { rows: SessionRow[]; depth: number }) {
         <div key={c.id}>
           <a href={`#/session/${c.id}`} style={{ paddingLeft: depth * 14 }}>
             <span className="chip agent">{c.agentName || "sub-agent"}</span>
-            <span className="grow">{c.title}</span>
+            <span className="grow"><span className="t">{c.title}</span><span className="meta">{usageLine(c)}</span></span>
             <span className="sub">{agoLabel(c.updated)}{c.tokens ? ` · ${compact(c.tokens)}` : ""}</span>
           </a>
           {c.children && <Rows rows={c.children} depth={depth + 1} />}

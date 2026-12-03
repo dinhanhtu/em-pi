@@ -6,7 +6,7 @@ import { handleClaudeImage } from "../claude-images.ts";
 import { handleSessions } from "../session-routes.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions, sessionCost } from "../claude-sessions.ts";
 import { claudeLineParser, listImages } from "../claude-transcript.ts";
-import { claudeTokenTotals, parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
+import { claudeTokenTotals, claudeUsage, parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
 import { buildTokenReport } from "../token-stats.ts";
 
 const root = mkdtempSync(join(tmpdir(), "claude-"));
@@ -104,6 +104,11 @@ describe("claudeTokenTotals", () => {
     // msg_1 final (5+40+100+20) and msg_2 (5+7+100+20); the resumed copy counts in its own file.
     expect(t.get(ID_A)).toBe(165 + 132);
     expect(t.get(ID_B)).toBe(165);
+  });
+
+  test("usage splits input from output and names the model", async () => {
+    const u = await claudeUsage(root);
+    expect(u.get(ID_A)).toEqual({ tokens: 297, input: 10, output: 47, model: "claude-sonnet" });
   });
 });
 

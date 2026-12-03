@@ -3,12 +3,13 @@
 
 import { PANE_ID_RE } from "./agents.ts";
 import { agyChildren, agyDir, agySessForCwd, type AgySession, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
-import { agyOwnTokens, agyTokenTotals } from "./agy-totals.ts";
+import { agyOwnTokens, agyUsage } from "./agy-totals.ts";
 import { agyPage } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
 import { claudeChildren, claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
-import { claudeTokenTotals } from "./claude-usage.ts";
+import { claudeUsage } from "./claude-usage.ts";
+import type { SessionUsage } from "./usage-shape.ts";
 import { requireWrite } from "./auth.ts";
 import { resolveOmpTargets } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
@@ -24,12 +25,11 @@ import { readPage } from "./transcript.ts";
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const num = (v: string | null): number | undefined => (v !== null && /^\d+$/.test(v) ? Number(v) : undefined);
 
-/** A session and its sub-agents, each with the tokens it and everything below it used. */
-const withTokens = <T extends { id: string; children?: T[] }>(s: T, tokens: Map<string, number>): T & { tokens: number } => ({
-  ...s,
-  tokens: tokens.get(s.id) ?? 0,
-  ...(s.children ? { children: s.children.map((c) => withTokens(c, tokens)) } : {}),
-});
+/** A session and its sub-agents, each with the tokens it and everything below it used, and the model it ran on. */
+const withUsage = <T extends { id: string; children?: T[] }>(s: T, usage: Map<string, SessionUsage>): T & { tokens: number; input: number; output: number; model?: string } => {
+  const u = usage.get(s.id);
+  return { ...s, tokens: u?.tokens ?? 0, input: u?.input ?? 0, output: u?.output ?? 0, ...(u?.model ? { model: u.model } : {}), ...(s.children ? { children: s.children.map((c) => withUsage(c, usage)) } : {}) };
+};
 
 /** An omp session as the list shows it: its totals (sub-agents included) and its sub-agents, without file paths. */
 const ompRow = ({ file, children, ...s }: SessionInfo, totals: ReturnType<typeof sessionTotals>, nested = false): Record<string, unknown> & { updated: number } => {
@@ -61,10 +61,10 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     if (omp.length) void refreshStats(0);
     const totals = omp.length ? sessionTotals() : new Map();
     const ompMapped = omp.map((s) => ompRow(s, totals));
-    const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
-    const agyMapped = agy.map((s) => withTokens(s, tokens));
-    const claudeTokens = claude.length ? await claudeTokenTotals() : new Map<string, number>();
-    const claudeMapped = claude.map((s) => withTokens(s, claudeTokens));
+    const agyUse = agy.length ? agyUsage() : new Map<string, SessionUsage>();
+    const agyMapped = agy.map((s) => withUsage(s, agyUse));
+    const claudeUse = claude.length ? await claudeUsage() : new Map<string, SessionUsage>();
+    const claudeMapped = claude.map((s) => withUsage(s, claudeUse));
     const merged = [...ompMapped, ...agyMapped, ...claudeMapped].sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
@@ -103,7 +103,8 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const page = await readPage(ompFile, num(url.searchParams.get("before")), num(url.searchParams.get("limit")));
     void refreshStats(0);
     const all = sessionTotals();
-    const totals: Record<string, number> = { ...totalsOfSession(all, ompFile) };
+    const own = totalsOfSession(all, ompFile);
+    const totals: { cost: number; tokens: number; own?: number; subagents?: number } = { cost: own.cost, tokens: own.tokens };
     const info = { project: head?.project ?? "", cwd: head?.cwd ?? "" };
     const subs = ompSubagents(ompFile, ompChild?.uuid ?? rawId, ompChild?.segs);
     const flat = subs.map((s) => ompRow(subInfo(s, info), all, true));
@@ -112,7 +113,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
       // Cost and tokens are cumulative down the tree, so what the sub-agents it spawned itself used comes off the total.
       const direct = subs.flatMap((s, i) => (s.parent === rawId ? [flat[i] as unknown as { tokens: number }] : []));
       const spent = direct.reduce((n, c) => n + c.tokens, 0);
-      Object.assign(totals, { own: totals.tokens! - spent, subagents: spent });
+      Object.assign(totals, { own: totals.tokens - spent, subagents: spent });
     }
     // A sub-agent is named by its file; its parent is the top-level session (titled by its header) or another sub-agent.
     const top = ompChild && ompChild.parent === ompChild.uuid ? findSessionFile(ompChild.uuid) : null;
@@ -124,11 +125,11 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   const claude = findClaudeSession(rawId);
   if (claude) {
     const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), claudeLineParser(rawId));
-    const tokens = await claudeTokenTotals();
+    const usage = await claudeUsage();
     const flat = claudeChildren(rawId);
-    const children = nestSubs(flat, rawId).map((c) => withTokens(c, tokens));
-    const total = tokens.get(rawId) ?? 0;
-    const subagents = flat.filter((c) => c.parent === rawId).reduce((n, c) => n + (tokens.get(c.id) ?? 0), 0);
+    const children = nestSubs(flat, rawId).map((c) => withUsage(c, usage));
+    const total = usage.get(rawId)?.tokens ?? 0;
+    const subagents = flat.filter((c) => c.parent === rawId).reduce((n, c) => n + (usage.get(c.id)?.tokens ?? 0), 0);
     // Claude Code's cost is the session's own running total. `own` is the main thread alone.
     const totals = { cost: claude.cost, tokens: total, ...(flat.length ? { own: total - subagents, subagents } : {}) };
     const parent = claude.parent ? findClaudeSession(claude.parent) : null;
@@ -138,9 +139,9 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   const agySession = findAgyConversation(rawId);
   if (!agySession) return fail(404, "Session not found.");
   const page = await agyPage(rawId, num(url.searchParams.get("before")), num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId));
-  const tokens = agyTokenTotals();
-  const children = agyChildren(rawId).map((c) => withTokens(c, tokens));
-  const total = tokens.get(rawId) ?? 0;
+  const usage = agyUsage();
+  const children = agyChildren(rawId).map((c) => withUsage(c, usage));
+  const total = usage.get(rawId)?.tokens ?? 0;
   // agy records no price. `own` is this conversation alone, `subagents` everything spawned below it.
   const totals = { cost: null, tokens: total, ...(children.length ? { own: agyOwnTokens().get(rawId) ?? 0, subagents: children.reduce((n, c) => n + c.tokens, 0) } : {}) };
   const parent = agySession.parent ? findAgyConversation(agySession.parent) : null;

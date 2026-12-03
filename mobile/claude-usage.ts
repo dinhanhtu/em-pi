@@ -8,6 +8,7 @@ import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claudeDir, sessionCost } from "./claude-sessions.ts";
 import type { UsageRow } from "./token-stats.ts";
+import { type SessionUsage, topModel } from "./usage-shape.ts";
 
 interface Seen extends UsageRow {
   key: string;
@@ -97,11 +98,19 @@ export async function readClaudeUsage(root = claudeDir()): Promise<UsageRow[]> {
   return [...byId.values()].map(({ key: _, ...row }) => row);
 }
 
-const tokens = (rows: UsageRow[]): number => rows.reduce((n, r) => n + r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0), 0);
+const sum = (rows: UsageRow[]): { input: number; output: number; tokens: number } => ({
+  input: rows.reduce((n, r) => n + r.input, 0),
+  output: rows.reduce((n, r) => n + r.output, 0),
+  tokens: rows.reduce((n, r) => n + r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0), 0),
+});
 
-/** Tokens (input, output and cached) in each session file, keyed by session id; a sub-agent's counts what it spawned too. */
-export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string, number>> {
-  const totals = new Map<string, number>();
+/** Usage of each session file, keyed by session id; a sub-agent's counts what it spawned too. */
+export async function claudeUsage(root = claudeDir()): Promise<Map<string, SessionUsage>> {
+  const totals = new Map<string, SessionUsage>();
+  const add = (id: string, u: { input: number; output: number; tokens: number }, model?: string): void => {
+    const t = totals.get(id) ?? { tokens: 0, input: 0, output: 0 };
+    totals.set(id, { tokens: t.tokens + u.tokens, input: t.input + u.input, output: t.output + u.output, ...(t.model ?? model ? { model: t.model ?? model } : {}) });
+  };
   const projects = join(root, "projects");
   let dirs: string[] = [];
   try {
@@ -115,21 +124,27 @@ export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string,
     for (const name of names) {
       if (!name.endsWith(".jsonl")) continue;
       const id = name.slice(0, -6);
-      let total = tokens(await readFile(join(projects, dir, name)));
+      const rows = await readFile(join(projects, dir, name));
+      add(id, sum(rows), topModel(rows.map((r) => r.model)));
       // A session's total includes its sub-agents, each of which is also listed with what it and its own sub-agents used.
       const agents = subagentFiles(join(projects, dir, name), id);
       const by = spawners(agents);
       for (const a of agents) {
-        const own = tokens(await readFile(a.file));
-        total += own;
+        const sub = await readFile(a.file);
+        const own = sum(sub);
+        add(id, own);
         const seen = new Set<string>();
         for (let at: string | undefined = a.agentId; at && !seen.has(at); at = by.get(at)) {
           seen.add(at);
-          totals.set(childId(id, at), (totals.get(childId(id, at)) ?? 0) + own);
+          add(childId(id, at), own, at === a.agentId ? topModel(sub.map((r) => r.model)) : undefined);
         }
       }
-      totals.set(id, total);
     }
   }
   return totals;
+}
+
+/** Tokens (input, output and cached) in each session file, keyed by session id. */
+export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string, number>> {
+  return new Map([...(await claudeUsage(root))].map(([id, u]) => [id, u.tokens]));
 }

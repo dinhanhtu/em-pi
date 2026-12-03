@@ -355,6 +355,9 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   code and bold, and page back automatically until they reach real messages.
   The "N sub-agents" fold under a session (every agent) lists the last 3 days, newest first at every
   level; a *Show N older* button reveals the rest. An older sub-agent stays when one below it is recent.
+  Under each sub-agent's title: the model it ran on, its input and output tokens (counting what it
+  spawned) and its cost where the agent records one (omp; Claude Code and agy show none per sub-agent).
+  `GET /api/sessions` rows carry `input`, `output` and `model` for this; omp's come from `stats.db`.
 - **Quota, battery, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
   5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and

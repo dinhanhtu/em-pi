@@ -15,6 +15,15 @@ export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll
 
 const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) => `${c.title} ${descendantTitles(c)}`).join(" ");
 
+/** "anthropic/claude-sonnet-4-6" and "claude-sonnet-4-6-20250929" both read "sonnet-4-6". */
+export const shortModel = (m: string): string => m.replace(/^.*\//, "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
+
+/** The small print under a sub-agent: model, input and output tokens, cost; whatever is known. */
+export function usageLine(r: Pick<SessionRow, "model" | "input" | "output" | "cost">): string {
+  const parts = [r.model && shortModel(r.model), r.input || r.output ? `in ${compact(r.input ?? 0)} · out ${compact(r.output ?? 0)}` : "", r.cost ? money(r.cost) : ""];
+  return parts.filter(Boolean).join(" · ");
+}
+
 export const RECENT_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

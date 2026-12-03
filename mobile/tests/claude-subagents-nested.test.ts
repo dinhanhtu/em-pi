@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claudeChildren, findClaudeSession, listClaudeSessions } from "../claude-sessions.ts";
 import { childId, spawners, subagentFiles } from "../claude-subagents.ts";
-import { claudeTokenTotals } from "../claude-usage.ts";
+import { claudeTokenTotals, claudeUsage } from "../claude-usage.ts";
 import { handleSessions } from "../session-routes.ts";
 
 const root = mkdtempSync(join(tmpdir(), "claude-nest-"));
@@ -14,11 +14,11 @@ const proj = join(root, "projects", "-home-u-proj");
 const sub = join(proj, SESSION, "subagents");
 const [LEAD, WORKER, DEEP, SOLO] = ["a0000001lead", "a0000002worker", "a0000003deep", "a0000004solo"];
 
-const line = (type: string, text: string, output: number, blocks: unknown[] = []) =>
-  JSON.stringify({ type, uuid: `u-${text.length}-${output}`, isSidechain: true, timestamp: "2026-12-02T10:00:00Z", cwd: "/home/u/proj", message: { id: `m-${text}`, model: "claude-sonnet", usage: { input_tokens: 0, output_tokens: output, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, content: [{ type: "text", text }, ...blocks] } });
+const line = (type: string, text: string, output: number, blocks: unknown[] = [], model = "claude-sonnet") =>
+  JSON.stringify({ type, uuid: `u-${text.length}-${output}`, isSidechain: true, timestamp: "2026-12-02T10:00:00Z", cwd: "/home/u/proj", message: { id: `m-${text}`, model, usage: { input_tokens: 0, output_tokens: output, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, content: [{ type: "text", text }, ...blocks] } });
 const toolCall = (id: string) => ({ type: "tool_use", id, name: "Agent", input: { description: "delegate" } });
-const agent = (id: string, task: string, output: number, meta: object, calls: string[] = []) => {
-  writeFileSync(join(sub, `agent-${id}.jsonl`), line("assistant", task, output, calls.map(toolCall)) + "\n");
+const agent = (id: string, task: string, output: number, meta: object, calls: string[] = [], model?: string) => {
+  writeFileSync(join(sub, `agent-${id}.jsonl`), line("assistant", task, output, calls.map(toolCall), model) + "\n");
   writeFileSync(join(sub, `agent-${id}.meta.json`), JSON.stringify({ agentType: "general-purpose", description: task, ...meta }));
 };
 
@@ -29,7 +29,7 @@ beforeAll(() => {
   // LEAD is spawned by the session and spawns WORKER, which spawns DEEP; SOLO is spawned by the session.
   agent(LEAD, "Lead", 10, { toolUseId: "toolu_lead" }, ["toolu_worker"]);
   agent(WORKER, "Worker", 20, { toolUseId: "toolu_worker" }, ["toolu_deep"]);
-  agent(DEEP, "Deep", 40, { toolUseId: "toolu_deep" });
+  agent(DEEP, "Deep", 40, { toolUseId: "toolu_deep" }, [], "claude-haiku");
   agent(SOLO, "Solo", 5, { toolUseId: "toolu_solo" });
 });
 afterAll(() => {
@@ -63,6 +63,12 @@ describe("nested claude sub-agents", () => {
     expect(worker.parent).toMatchObject({ id: childId(SESSION, LEAD), title: "Lead" });
     expect(worker.children.map((c: any) => c.title)).toEqual(["Deep"]);
     expect(worker.totals).toMatchObject({ tokens: 60, own: 20, subagents: 40 });
+  });
+
+  test("each sub-agent names its own model, not those of what it spawned", async () => {
+    const u = await claudeUsage(root);
+    expect(u.get(childId(SESSION, LEAD))).toMatchObject({ model: "claude-sonnet", tokens: 70, output: 70 });
+    expect(u.get(childId(SESSION, DEEP))).toMatchObject({ model: "claude-haiku", tokens: 40, output: 40 });
   });
 
   test("tokens add up the tree: a sub-agent counts what it spawned, the session everything", async () => {

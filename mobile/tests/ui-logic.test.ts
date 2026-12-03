@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { recentImages, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { recentImages, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -70,6 +70,16 @@ describe("session filtering", () => {
   });
   test("search also matches the path", () => {
     expect(filterSessions(rows, "all", "/x/nixos").map((r) => r.id)).toEqual(["2"]);
+  });
+});
+
+describe("usageLine", () => {
+  test("model, input and output tokens and cost, with whatever is missing left out", () => {
+    expect(usageLine({ model: "anthropic/claude-sonnet-4-6", input: 12_300, output: 450, cost: 0.3012 })).toBe("sonnet-4-6 · in 12.3K · out 450 · $0.301");
+    expect(usageLine({ model: "claude-haiku-4-5-20251001", input: 0, output: 900 })).toBe("haiku-4-5 · in 0 · out 900");
+    expect(usageLine({ input: 5, output: 1 })).toBe("in 5 · out 1"); // agy and Claude Code rows have no price
+    expect(usageLine({})).toBe("");
+    expect(shortModel("gemini-3-pro")).toBe("gemini-3-pro");
   });
 });
 

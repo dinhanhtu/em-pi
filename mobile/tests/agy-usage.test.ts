@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ownTokens, totalTokens } from "../agy-totals.ts";
+import { ownTokens, totalTokens, usageTotals } from "../agy-totals.ts";
 import { buildTokenReport } from "../token-stats.ts";
 import { parseGen, parseStep } from "../agy-usage.ts";
 import { readBattery } from "../system.ts";
@@ -95,6 +95,14 @@ describe("totalTokens", () => {
     const total = totalTokens(rows, new Map([["sub", "main"]]));
     expect([own.get("main"), own.get("sub")]).toEqual([12, 5]);
     expect(own.get("main")! + own.get("sub")!).toBe(total.get("main")!);
+  });
+
+  test("usage splits input and output, rolls up the tree, and names each conversation's own model", () => {
+    const r = (conversation: string, model: string, input: number, output: number, cacheRead = 0) => ({ ts: 1, model, project: "p", conversation, input, output, cacheRead });
+    const u = usageTotals([r("main", "opus", 10, 4, 100), r("main", "opus", 10, 1), r("main", "haiku", 1, 1), r("sub", "haiku", 5, 2, 50)], new Map([["sub", "main"]]));
+    expect(u.get("main")).toEqual({ tokens: 184, input: 26, output: 8, model: "opus" }); // everything below counts, the model is its own
+    expect(u.get("sub")).toEqual({ tokens: 57, input: 5, output: 2, model: "haiku" });
+    expect(usageTotals([r("x", "unknown", 1, 1)], new Map()).get("x")!.model).toBeUndefined();
   });
 
   test("a parent cycle in corrupt data cannot loop", () => {
