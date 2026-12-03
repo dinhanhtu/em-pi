@@ -48,10 +48,10 @@ beforeAll(() => {
 
   // Create SQLite DB with test rows
   const db = new Database(join(root, "conversation_summaries.db"));
-  db.run(`CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT NOT NULL DEFAULT "", last_modified_time TEXT NOT NULL, workspace_uris TEXT NOT NULL, parent_conversation_id TEXT NOT NULL DEFAULT "", step_count INTEGER NOT NULL DEFAULT 0)`);
-  db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)`, [CONV_A, "\uF115 Agy Project One", "2026-12-02 10:00:00.000000000+00:00", JSON.stringify(["file:///home/u/agy-proj"]), "", 400]);
-  db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)`, [CONV_SUB, "Sub Agent Work", "2026-12-02 11:00:00.000000000+00:00", JSON.stringify(["file:///home/u/agy-proj"]), CONV_A, 10]);
-  db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)`, [CONV_NO_T, "No Transcript", "2026-12-02 09:00:00.000000000+00:00", JSON.stringify(["file:///home/u/other"]), "", 5]);
+  db.run(`CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT NOT NULL DEFAULT "", last_modified_time TEXT NOT NULL, workspace_uris TEXT NOT NULL, parent_conversation_id TEXT NOT NULL DEFAULT "", step_count INTEGER NOT NULL DEFAULT 0, agent_name TEXT NOT NULL DEFAULT "", preview TEXT NOT NULL DEFAULT "")`);
+  db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [CONV_A, "\uF115 Agy Project One", "2026-12-02 10:00:00.000000000+00:00", JSON.stringify(["file:///home/u/agy-proj"]), "", 400, "", ""]);
+  db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [CONV_SUB, "Sub Agent Work", "2026-12-02 11:00:00.000000000+00:00", JSON.stringify(["file:///home/u/agy-proj"]), CONV_A, 10, "research", "Sub Agent Preview"]);
+  db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [CONV_NO_T, "No Transcript", "2026-12-02 09:00:00.000000000+00:00", JSON.stringify(["file:///home/u/other"]), "", 5, "", ""]);
   db.close();
 
   // Create transcript for CONV_A
@@ -131,9 +131,27 @@ describe("listAgySessions / findAgyConversation", () => {
     expect(sessions[0]!.project).toBe("agy-proj");
     expect(sessions[0]!.title).toBe("Agy Project One"); // stripped glyph
   });
+  test("an untitled conversation is named by its preview", () => {
+    const db = new Database(join(root, "conversation_summaries.db"));
+    db.run(`UPDATE conversation_summaries SET title = '', preview = 'What it was about' WHERE conversation_id = ?`, [CONV_SUB]);
+    db.close();
+    expect(findAgyConversation(CONV_SUB, root)?.title).toBe("What it was about");
+  });
+  test("sub-agents nest under their parent, not in the top-level list", () => {
+    const top = listAgySessions(60, root).find((s) => s.id === CONV_A)!;
+    expect(top.children?.map((c) => [c.id, c.agentName, c.parent])).toEqual([[CONV_SUB, "research", CONV_A]]);
+    expect(top.parent).toBeUndefined();
+  });
+  test("a sub-agent without a transcript is not listed under its parent", () => {
+    const db = new Database(join(root, "conversation_summaries.db"));
+    db.run(`INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, ["aa000004-0000-4000-8000-000000000004", "Ghost", "2026-12-02 12:00:00.000000000+00:00", "[]", CONV_A, 1, "self", ""]);
+    db.close();
+    expect(listAgySessions(60, root).find((s) => s.id === CONV_A)!.children?.map((c) => c.id)).toEqual([CONV_SUB]);
+  });
   test("findAgyConversation returns sub-agents for transcript reads", () => {
     const sub = findAgyConversation(CONV_SUB, root);
     expect(sub?.id).toBe(CONV_SUB);
+    expect(sub?.parent).toBe(CONV_A);
   });
   test("findAgyConversation rejects bad UUIDs", () => {
     expect(findAgyConversation("../../etc/passwd", root)).toBeNull();
@@ -195,6 +213,16 @@ describe("agy session routes", () => {
     const resp = (await (await get(`/api/sessions/${CONV_SUB}`, "t"))!.json()) as Page;
     expect(resp.ok).toBe(true);
     expect(resp.agent).toBe("agy");
+  });
+
+  test("the list carries nested sub-agents with tokens; a sub-agent's page names its parent", async () => {
+    type Row = { id: string; children?: { id: string; agentName?: string; tokens?: number }[] };
+    const list = (await (await get("/api/sessions?agent=agy", "t"))!.json()) as { sessions: Row[] };
+    expect(list.sessions.find((x) => x.id === CONV_A)?.children?.map((c) => [c.id, c.agentName, typeof c.tokens])).toEqual([[CONV_SUB, "research", "number"]]);
+    const page = (await (await get(`/api/sessions/${CONV_SUB}`, "t"))!.json()) as { parent?: { id: string; title: string }; agentName?: string };
+    expect(page).toMatchObject({ agentName: "research", parent: { id: CONV_A, title: "Agy Project One" } });
+    const top = (await (await get(`/api/sessions/${CONV_A}?limit=5`, "t"))!.json()) as { parent?: unknown };
+    expect(top.parent).toBeUndefined();
   });
 
   test("unknown uuid returns 404", async () => {

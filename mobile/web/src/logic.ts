@@ -16,7 +16,7 @@ export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll
 export function filterSessions(rows: SessionRow[], agent: "all" | SessionAgent, query: string): SessionRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(
-    (r) => (agent === "all" || r.agent === agent) && (!q || `${r.title} ${r.project} ${r.cwd}`.toLowerCase().includes(q)),
+    (r) => (agent === "all" || r.agent === agent) && (!q || `${r.title} ${r.project} ${r.cwd} ${(r.children ?? []).map((c) => c.title).join(" ")}`.toLowerCase().includes(q)),
   );
 }
 

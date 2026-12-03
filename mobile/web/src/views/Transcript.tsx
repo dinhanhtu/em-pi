@@ -10,6 +10,8 @@ interface Page {
   project: string;
   title: string;
   agent?: string;
+  agentName?: string;
+  parent?: { id: string; title: string };
   totals?: { cost: number | null; tokens: number };
   entries: Entry[];
   cursor: number | null;
@@ -120,6 +122,11 @@ export function Transcript({ id }: { id: string }) {
         <h1>{page?.project ?? "Session"}<small>{page?.title}</small></h1>
         <button onClick={() => { autoLoads.current = 0; void load(null, true); }} disabled={busy}>Latest</button>
       </header>
+      {page?.parent && (
+        <a className="totals-bar parent-link" href={`#/session/${page.parent.id}`}>
+          {page.agentName ? `${page.agentName} sub-agent` : "Sub-agent"} of · {page.parent.title}
+        </a>
+      )}
       {page?.totals && page.totals.tokens > 0 && <div className="totals-bar">Session total · {totalsLabel(page.totals)}</div>}
       <div className="content" ref={box}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}

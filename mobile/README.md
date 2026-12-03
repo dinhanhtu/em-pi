@@ -242,8 +242,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Source.** Conversation metadata is read from
   `~/.gemini/antigravity-cli/conversation_summaries.db` (`AGY_DIR` overrides), opened
   read-only. Transcripts live at `brain/<id>/.system_generated/logs/transcript.jsonl`.
-- **Filtering.** Sub-agent conversations (`parent_conversation_id` non-empty) and conversations
-  with no transcript file are hidden from the list; they remain readable by id.
+- **Sub-agents.** Conversations with a `parent_conversation_id` are not listed on their own: each
+  comes back as `children` of its parent (oldest first, with `agentName` and tokens), and the
+  Sessions tab folds them under the parent's card as "N sub-agents". A sub-agent's own page names
+  its parent and links back to it. Conversations with no transcript file are not listed.
+- **Titles.** Most conversations, and every sub-agent, have an empty `title`; the summary's
+  `preview` is used instead.
 - **Paging.** The same backward byte-cursor pager is used. `readPage` accepts a `lineParser`
   parameter; agy conversations use `parseAgyLine` from `agy-transcript.ts`.
 - **Rendered step types.** `USER_INPUT` → `user` (text extracted from `<USER_REQUEST>` wrapper);

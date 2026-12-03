@@ -2,7 +2,7 @@
 // Transcripts contain whatever the agent saw, secrets included; a configured token is required.
 
 import { PANE_ID_RE } from "./agents.ts";
-import { agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
+import { agyDir, agySessForCwd, type AgySession, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
 import { agyTokenTotals } from "./agy-totals.ts";
 import { agyPage } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
@@ -46,7 +46,8 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const totals = omp.length ? sessionTotals() : new Map();
     const ompMapped = omp.map(({ file, ...s }) => ({ ...s, ...totalsOfSession(totals, file), agent: "omp" as const }));
     const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
-    const agyMapped = agy.map((s) => ({ ...s, tokens: tokens.get(s.id) ?? 0 }));
+    const withTokens = (s: AgySession): AgySession & { tokens: number } => ({ ...s, tokens: tokens.get(s.id) ?? 0, ...(s.children ? { children: s.children.map(withTokens) } : {}) });
+    const agyMapped = agy.map(withTokens);
     const claudeTokens = claude.length ? await claudeTokenTotals() : new Map<string, number>();
     const claudeMapped = claude.map((s) => ({ ...s, tokens: claudeTokens.get(s.id) ?? 0 }));
     const merged = [...ompMapped, ...agyMapped, ...claudeMapped].sort((a, b) => b.updated - a.updated);
@@ -100,5 +101,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   if (!agySession) return fail(404, "Session not found.");
   const page = await agyPage(rawId, num(url.searchParams.get("before")), num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId));
   const totals = { cost: null, tokens: agyTokenTotals().get(rawId) ?? 0 }; // agy records no price
-  return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, totals, ...page });
+  const parent = agySession.parent ? findAgyConversation(agySession.parent) : null;
+  const parentOf = parent ? { id: parent.id, title: parent.title } : undefined;
+  return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, agentName: agySession.agentName, parent: parentOf, totals, ...page });
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { agoLabel, compact, filterSessions, money, sizeLabel, summarizeSessions } from "../logic.ts";
+import { SubAgents } from "../ui/SubAgents.tsx";
 import type { SessionAgent, SessionRow } from "../types.ts";
 
 type Agent = "all" | SessionAgent;
@@ -46,6 +47,7 @@ export function Sessions() {
             <div className="prompt">{s.title}</div>
             <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}{s.tokens ? ` · ${compact(s.tokens)} tokens` : ""}</div>
           </a>
+          <SubAgents rows={s.children ?? []} />
         </article>
       ))}
     </>

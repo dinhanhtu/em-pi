@@ -19,6 +19,9 @@ export interface AgySession {
   updated: number;
   size: number;
   agent: "agy";
+  agentName?: string; // what a sub-agent was spawned as, e.g. "research"
+  parent?: string; // id of the conversation that spawned it
+  children?: AgySession[]; // sub-agent conversations, oldest first
 }
 
 export function transcriptPath(root: string, id: string): string {
@@ -31,6 +34,8 @@ type DbRow = {
   last_modified_time: string;
   workspace_uris: string;
   parent_conversation_id: string;
+  agent_name: string;
+  preview: string;
 };
 
 /** First workspace of a conversation row: its directory and short project name. */
@@ -52,14 +57,27 @@ function rowToSession(row: DbRow, root: string): AgySession {
     id: row.conversation_id,
     project,
     cwd,
-    title: row.title.replace(/[\uE000-\uF8FF\u{F0000}-\u{10FFFF}]/gu, "").trim() || "(untitled)",
+    // Most conversations, and every sub-agent, have no title: the preview names what they were about.
+    title: [row.title, row.preview].map((t) => t.replace(/[\uE000-\uF8FF\u{F0000}-\u{10FFFF}]/gu, "").trim()).find(Boolean) ?? "(untitled)",
     updated: new Date(row.last_modified_time.replace(" ", "T")).getTime(),
     size: st?.size ?? 0,
     agent: "agy",
+    ...(row.agent_name ? { agentName: row.agent_name } : {}),
+    ...(row.parent_conversation_id ? { parent: row.parent_conversation_id } : {}),
   };
 }
 
-/** List non-sub-agent conversations that have a transcript file, newest first. */
+const MAX_DEPTH = 4; // agy nests one level today; the guard stops a corrupt cycle
+
+/** Pure: hang each session's sub-agents under it. Rows whose parent is missing are dropped. */
+export function nestChildren(sessions: AgySession[], byParent: Map<string, AgySession[]>, depth = 0): AgySession[] {
+  return sessions.map((s) => {
+    const kids = depth < MAX_DEPTH ? byParent.get(s.id) : undefined;
+    return kids?.length ? { ...s, children: nestChildren(kids, byParent, depth + 1) } : s;
+  });
+}
+
+/** List top-level conversations that have a transcript file, newest first, each with its sub-agents nested. */
 export function listAgySessions(limit = 60, root = agyDir()): AgySession[] {
   const dbPath = join(root, "conversation_summaries.db");
   if (!existsSync(dbPath)) return [];
@@ -68,15 +86,24 @@ export function listAgySessions(limit = 60, root = agyDir()): AgySession[] {
     db = new Database(dbPath, { readonly: true });
     const rows = db
       .query<DbRow, [number]>(
-        `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id
+        `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id, agent_name, preview
          FROM conversation_summaries
          WHERE parent_conversation_id = ''
          ORDER BY last_modified_time DESC LIMIT ?`,
       )
       .all(Math.min(Math.max(limit, 1), 200));
-    return rows
-      .filter((r) => UUID_RE.test(r.conversation_id) && existsSync(transcriptPath(root, r.conversation_id)))
-      .map((r) => rowToSession(r, root));
+    const kids = db
+      .query<DbRow, []>(
+        `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id, agent_name, preview
+         FROM conversation_summaries
+         WHERE parent_conversation_id != ''
+         ORDER BY last_modified_time ASC`,
+      )
+      .all();
+    const readable = (r: DbRow) => UUID_RE.test(r.conversation_id) && existsSync(transcriptPath(root, r.conversation_id));
+    const byParent = new Map<string, AgySession[]>();
+    for (const r of kids.filter(readable)) byParent.set(r.parent_conversation_id, [...(byParent.get(r.parent_conversation_id) ?? []), rowToSession(r, root)]);
+    return nestChildren(rows.filter(readable).map((r) => rowToSession(r, root)), byParent);
   } catch {
     return [];
   } finally {
@@ -97,7 +124,7 @@ export function findAgyConversation(id: string, root = agyDir()): AgySession | n
       db = new Database(dbPath, { readonly: true });
       const row = db
         .query<DbRow, [string]>(
-          `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id
+          `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id, agent_name, preview
            FROM conversation_summaries WHERE conversation_id = ?`,
         )
         .get(id);
