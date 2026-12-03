@@ -4,6 +4,7 @@ import { usePoll } from "../hooks.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
+import { OpenAgent } from "../ui/OpenAgent.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { Screen } from "../ui/Screen.tsx";
@@ -50,7 +51,7 @@ export function PaneView({ id }: { id: string }) {
           <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} />
         </>
       ) : (
-        data && <div className="readonly">This pane is not running an agent: view only.</div>
+        data && (data.launch ? <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} /> : <div className="readonly">This pane is not running an agent: view only.</div>)
       )}
     </div>
   );

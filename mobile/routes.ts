@@ -10,6 +10,7 @@ import { isRange } from "./stats.ts";
 import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
+import { isLaunchAgent, openAgent } from "./launch.ts";
 import { handleAgyMedia } from "./agy-media.ts";
 import { handleBlob } from "./blobs.ts";
 import { handleClaudeImage } from "./claude-images.ts";
@@ -50,7 +51,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const sessions = await handleSessions(req, url, ctx.token);
   if (sessions) return sessions;
 
-  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key)$/);
+  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open)$/);
   if (pane) {
     const [, rawId, action] = pane;
     const paneId = decodeURIComponent(rawId!);
@@ -58,6 +59,12 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     if (action === "screen" && req.method === "GET") {
       if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
       return result(await getScreen(paneId, Number(url.searchParams.get("lines") ?? 60), url.searchParams.get("color") === "1"));
+    }
+    if (post && action === "open") {
+      const denied = requireWrite(req, ctx.token);
+      if (denied) return denied;
+      const agent = (await readJson(req)).agent;
+      return isLaunchAgent(agent) ? result(await openAgent(paneId, agent)) : fail(400, "agent must be omp, agy or claude.");
     }
     if (post && (action === "send" || action === "key")) {
       const denied = requireWrite(req, ctx.token);

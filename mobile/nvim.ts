@@ -111,3 +111,17 @@ export async function sendToChannel(socket: string, channel: number, text: strin
       .catch(() => {});
   }
 }
+
+/**
+ * Opens `command` in a toggleterm float in that nvim. `command` is only ever one of the fixed agent
+ * command lines (see launch.ts), and travels as a luaeval argument, so it needs no quoting.
+ * The window is made on the next tick: nvim refuses to change windows while it evaluates a remote expression.
+ */
+export async function openToggleterm(socket: string, command: string): Promise<"ok" | "no-toggleterm" | "unreachable"> {
+  const lua =
+    'local ok,T=pcall(function() return require("toggleterm.terminal").Terminal end) ' +
+    'if not ok then return "no-toggleterm" end ' +
+    'vim.schedule(function() T:new({cmd=_A,direction="float",hidden=true}):toggle() end) return "ok"';
+  const result = await remoteExpr(socket, `luaeval('(function() ${lua} end)()', '${command}')`);
+  return result === "ok" || result === "no-toggleterm" ? result : "unreachable";
+}

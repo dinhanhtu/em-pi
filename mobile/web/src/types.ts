@@ -62,6 +62,7 @@ export interface Screen {
   lines: string;
   interactive: boolean;
   agent: string | null;
+  launch: "shell" | "nvim" | null; // where an agent could be started when none runs here
   project: string;
   label: string;
 }

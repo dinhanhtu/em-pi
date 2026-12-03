@@ -260,6 +260,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   `PLANNER_RESPONSE` → `assistant` text + `tool` lines (JSON-encoded args are unwrapped);
   `GENERIC` → `result` (leading `Created At:` / `Completed At:` header lines stripped);
   `CHECKPOINT` → `marker` ("context compacted"); `SYSTEM_MESSAGE` → omitted.
+- **Open an agent** (`POST /api/panes/:id/open`, body `{agent: "omp"|"agy"|"claude"}`, write
+  token): a pane with no agent shows three buttons. At a shell prompt the full-permission command
+  (`omp --approval-mode=yolo`, `agy --dangerously-skip-permissions`,
+  `claude --dangerously-skip-permissions`) is typed into the pane. In nvim it opens in a toggleterm
+  float instead (found via the pane's nvim socket). Other programs (yazi, htop, ssh…) and panes
+  that already run an agent are refused, so nothing is typed into them. `GET .../screen` reports
+  `launch: "shell" | "nvim" | null`. An agent other than omp inside an nvim terminal is not
+  detected, so the buttons can show there.
 - **Pane link.** `/api/panes/:id/session` now also resolves agy panes: finds the `agy`
   process under the pane via `/proc`, reads its cwd, and matches it against the conversation
   workspace list. No live agy process is required for the pure `agySessForCwd` mapping.

@@ -12,6 +12,15 @@ export function agentOf(command: string, agents = agentCommands()): string | nul
   return agents.includes(command) ? command : null;
 }
 
+const SHELLS = new Set(["bash", "zsh", "fish", "sh", "dash", "ksh", "tcsh", "nu", "elvish", "xonsh"]);
+
+/** Where an agent could be started in a pane whose foreground command is `command`; null when typing into it would be unsafe. */
+export function launchHost(command: string): "shell" | "nvim" | null {
+  if (agentOf(command)) return null;
+  if (command === "nvim") return "nvim";
+  return SHELLS.has(command) ? "shell" : null;
+}
+
 // Keys are mapped to the bytes a terminal sends, used where tmux cannot be
 // addressed (an omp nested in an nvim :terminal buffer).
 export const KEY_BYTES: Record<string, string> = {
