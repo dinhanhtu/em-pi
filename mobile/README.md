@@ -280,6 +280,20 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   left out so typing does not count), `GET /api/panes/:id/screen` returns it as `busy`. A first look at a
   pane is not busy until its output changes, so the list may call an agent idle for one poll after a
   server restart. A turn that prints nothing for 4 s shows Send; use the Esc key then.
+- **Screen layout and colour.** A terminal is wider than a phone, and wrapping its lines tore boxes and
+  rules apart. The pane screen now keeps lines whole and shrinks the text (12 px down to 8 px) until
+  the widest line fits; anything wider scrolls sideways. *Wrap lines* in the toolbar switches back to
+  wrapping (remembered per browser). Colour: omp straight in a pane now keeps its colours (they were
+  being dropped). omp in an nvim `:terminal` has none in nvim's buffer, so the rows its window shows
+  come from tmux's capture of the pane, cropped to the window (full width, a split, or a float, border
+  excluded) with older lines above them as plain text, and nvim's own Normal colours removed so the
+  dashboard's theme applies. That only works while the window follows the output (terminal mode or at
+  the last line): a window left scrolled up in normal mode shows other lines than the latest, so the
+  plain text is used and has no colour. Scrollback of the terminal buffer is always plain.
+- **Jump to the bottom of the Terminal view** (`GET /api/panes/:id/scroll`, `POST /api/panes/:id/bottom`):
+  swiping up in the ttyd terminal puts tmux in its scrollback (copy mode). While the pane is scrolled a
+  *Bottom* button appears over the terminal and leaves copy mode, back at the live end. The pane
+  screen already has *Latest* for the same thing.
 - **Attach a picture** (`POST /api/panes/:id/image`, raw body, write token): the composer has a paperclip
   that picks pictures from the phone's library or camera. Each is scaled to at most 2048 px on its long
   side (JPEG; HEIC from an iPhone is converted), uploaded, and shown as a thumbnail you can tap to

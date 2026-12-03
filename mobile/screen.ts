@@ -32,7 +32,7 @@ export async function getScreen(paneId: string, lines: number, color = false) {
   const r = await resolve(paneId);
   if (isFailure(r)) return r;
   const n = Math.min(Math.max(Math.trunc(lines) || 60, 1), 200);
-  const text = r.target ? await captureTarget(r.target, n) : await capturePane(paneId, n, color);
+  const text = r.target ? await captureTarget(r.target, n, color) : await capturePane(paneId, n, color);
   const project = projectName(await projectCwd(r.pane, r.target));
   // The same look at the pane as the list takes (plain, last 20 lines, no input box), so both call it busy alike.
   const watched = stripComposer(r.target ? await captureTarget(r.target, 20) : await capturePane(paneId, 20));

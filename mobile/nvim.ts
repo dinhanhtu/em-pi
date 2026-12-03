@@ -125,3 +125,35 @@ export async function openToggleterm(socket: string, command: string): Promise<"
   const result = await remoteExpr(socket, `luaeval('(function() ${lua} end)()', '${command.replaceAll("'", "''")}')`);
   return result === "ok" || result === "no-toggleterm" ? result : "unreachable";
 }
+
+export interface TermWindow {
+  row: number; // 1-based screen row of the window's top line
+  col: number;
+  height: number;
+  width: number;
+  cols: number; // nvim's whole screen width
+  fg: [number, number, number] | null; // nvim's Normal colours, which it paints on every cell
+  bg: [number, number, number] | null;
+  atEnd: boolean; // the window shows the end of the buffer, i.e. follows the output
+}
+
+/** Where a terminal buffer is drawn in nvim's current tab page (a split or a float), or null when it is hidden. */
+export async function terminalWindow(socket: string, buf: number): Promise<TermWindow | null> {
+  const lua =
+    'local w=vim.fn.bufwinid(_A) if w==-1 or vim.api.nvim_win_get_tabpage(w)~=vim.api.nvim_get_current_tabpage() ' +
+    'then return "" end local p=vim.fn.win_screenpos(w) ' +
+    // win_screenpos gives a float's border corner, not its first text cell
+    'local c=vim.api.nvim_win_get_config(w) local bd=c.relative~="" and c.border or nil local dr,dc=0,0 ' +
+    'if type(bd)=="table" then local function ch(x) if type(x)=="table" then return x[1] end return x end ' +
+    'if ch(bd[2])~="" then dr=1 end if ch(bd[8])~="" then dc=1 end end ' +
+    'local n=vim.api.nvim_get_hl(0,{name="Normal",link=false}) local function rgb(v) if not v then return vim.NIL end ' +
+    'return {math.floor(v/65536)%256,math.floor(v/256)%256,v%256} end ' +
+    'return vim.json.encode({fg=rgb(n.fg),bg=rgb(n.bg),row=p[1]+dr,col=p[2]+dc,height=vim.api.nvim_win_get_height(w),width=vim.api.nvim_win_get_width(w),cols=vim.o.columns,atEnd=vim.fn.getwininfo(w)[1].botline>=vim.api.nvim_buf_line_count(_A)})';
+  const raw = await remoteExpr(socket, `luaeval('(function() ${lua} end)()', ${Math.trunc(buf)})`);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as TermWindow;
+  } catch {
+    return null;
+  }
+}

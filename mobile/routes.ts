@@ -10,6 +10,7 @@ import { isRange } from "./stats.ts";
 import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
+import { isScrolled, leaveScrollback } from "./tmux.ts";
 import { MAX_IMAGE_BYTES, attachImage } from "./uploads.ts";
 import { closeAgent, restartAgent } from "./lifecycle.ts";
 import { isLaunchAgent, openAgent } from "./launch.ts";
@@ -53,7 +54,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const sessions = await handleSessions(req, url, ctx.token);
   if (sessions) return sessions;
 
-  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image)$/);
+  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|bottom|scroll)$/);
   if (pane) {
     const [, rawId, action] = pane;
     const paneId = decodeURIComponent(rawId!);
@@ -66,6 +67,16 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
       return result(await (action === "close" ? closeAgent(paneId) : restartAgent(paneId, action)));
+    }
+    if (action === "scroll" && req.method === "GET") {
+      if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
+      const scrolled = await isScrolled(paneId);
+      return scrolled === null ? fail(404, "Pane no longer exists.") : Response.json({ ok: true, scrolled });
+    }
+    if (post && action === "bottom") {
+      const denied = requireWrite(req, ctx.token);
+      if (denied) return denied;
+      return (await leaveScrollback(paneId)) ? Response.json({ ok: true }) : fail(404, "Pane no longer exists.");
     }
     if (post && action === "image") {
       const denied = requireWrite(req, ctx.token);

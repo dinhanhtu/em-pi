@@ -3,8 +3,9 @@
 // its `:terminal` buffers — and gives capture/send operations that work
 // identically for both, so callers never branch on how a session is hosted.
 
+import { cropColumns, dropColors } from "./ansi-rows.ts";
 import { capturePane, extractCollabLink, sendLiteralLine, type PaneInfo } from "./tmux.ts";
-import { discoverNvimSockets, listTerminals, readTerminalTail, sendToChannel } from "./nvim.ts";
+import { discoverNvimSockets, listTerminals, readTerminalTail, sendToChannel, terminalWindow } from "./nvim.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 
 export type OmpTarget =
@@ -41,9 +42,24 @@ export async function resolveOmpTargets(panes: PaneInfo[]): Promise<Map<string, 
   return targets;
 }
 
-export async function captureTarget(target: OmpTarget, lines = 30): Promise<string> {
-  if (target.kind === "direct") return capturePane(target.paneId, lines);
-  return readTerminalTail(target.socket, target.buf, lines);
+/**
+ * The pane's recent output. With `color`, a terminal inside nvim gets its colours too: nvim's buffer holds only text, so the
+ * rows its window shows are taken from tmux's capture of the pane instead (cropped to the window when it is a split or a
+ * float), with the older lines above them as plain text. That needs the window to show the end of the output;
+ * otherwise the plain text is returned.
+ */
+export async function captureTarget(target: OmpTarget, lines = 30, color = false): Promise<string> {
+  if (target.kind === "direct") return capturePane(target.paneId, lines, color);
+  const plain = await readTerminalTail(target.socket, target.buf, lines);
+  if (!color) return plain;
+  const win = await terminalWindow(target.socket, target.buf);
+  if (!win || !win.atEnd) return plain;
+  const rows = (await capturePane(target.paneId, 0, true)).split("\n").slice(win.row - 1, win.row - 1 + win.height);
+  if (rows.length < win.height) return plain;
+  const framed = win.col === 1 && win.width === win.cols ? rows : rows.map((r) => cropColumns(r, win.col - 1, win.width));
+  const shown = framed.map((r) => dropColors(r, win.fg, win.bg));
+  const older = plain.split("\n").slice(0, Math.max(0, plain.split("\n").length - win.height));
+  return [...older, ...shown].slice(-lines).join("\n");
 }
 
 /**

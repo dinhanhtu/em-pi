@@ -69,6 +69,20 @@ export async function capturePane(paneId: string, lines = 30, color = false): Pr
   return res.stdout.toString("utf8");
 }
 
+/** Leaves tmux's scrollback view (copy mode) on the pane, which puts it back at the live bottom; false when there is no such pane. Harmless when it is not scrolled. */
+export async function leaveScrollback(paneId: string): Promise<boolean> {
+  return (await $`tmux copy-mode -q -t ${paneId}`.nothrow().quiet()).exitCode === 0;
+}
+
+/** Whether the pane is showing tmux's scrollback (copy mode) instead of the live bottom; null when there is no such pane. */
+export async function isScrolled(paneId: string): Promise<boolean | null> {
+  // Listed rather than asked about by id: tmux answers for the current pane when the id does not exist.
+  const res = await $`tmux list-panes -a -F ${"#{pane_id} #{pane_in_mode}"}`.nothrow().quiet();
+  if (res.exitCode !== 0) return null;
+  const line = res.stdout.toString("utf8").split("\n").find((l) => l.startsWith(`${paneId} `));
+  return line === undefined ? null : line.endsWith(" 1");
+}
+
 export async function sendKey(paneId: string, key: string): Promise<void> {
   await $`tmux send-keys -t ${paneId} ${key}`.nothrow().quiet();
 }

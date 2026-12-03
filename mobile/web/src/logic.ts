@@ -157,3 +157,19 @@ export function fitWithin(w: number, h: number, max: number): { w: number; h: nu
   const k = Math.min(1, max / Math.max(w, h));
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
 }
+
+const ANSI = /\x1b\[[0-9;:?]*[A-Za-z]/g;
+const CHAR_EM = 0.6; // width of a monospace character in em, close enough for the UI monospace fonts
+
+/** Widest line of a screen, in characters, without its colour codes. */
+export function screenCols(text: string): number {
+  let cols = 0;
+  for (const line of text.replace(ANSI, "").split("\n")) cols = Math.max(cols, [...line.trimEnd()].length);
+  return cols;
+}
+
+/** Font size (px, in half steps) at which `cols` characters fill `width` px, kept between `min` and `max`; at `min` the screen scrolls sideways. */
+export function fitFont(width: number, cols: number, min = 8, max = 12): number {
+  if (cols <= 0 || width <= 0) return max;
+  return Math.min(max, Math.max(min, Math.floor((width / (cols * CHAR_EM)) * 2) / 2));
+}

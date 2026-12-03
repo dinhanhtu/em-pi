@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { fitWithin, recentImages, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -221,5 +221,20 @@ describe("scaling a picture before upload", () => {
   test("a small one is never enlarged, and a thin one never rounds to nothing", () => {
     expect(fitWithin(800, 600, 2048)).toEqual({ w: 800, h: 600 });
     expect(fitWithin(10000, 1, 2048)).toEqual({ w: 2048, h: 1 });
+  });
+});
+
+describe("fitting a terminal screen on a phone", () => {
+  test("the width is the longest line, trailing spaces and colour codes not counted", () => {
+    expect(screenCols("ab\n\x1b[31mred line\x1b[0m   \nx")).toBe(8);
+    expect(screenCols("")).toBe(0);
+  });
+
+  test("a narrow screen keeps the normal size, a wide one shrinks to fit, a very wide one stops at the smallest size", () => {
+    expect(fitFont(366, 40)).toBe(12);
+    expect(fitFont(366, 60)).toBe(10); // 366 / (60 * 0.6) = 10.1
+    expect(fitFont(366, 100)).toBe(8); // would be 6.1: stops at 8 and scrolls sideways
+    expect(fitFont(366, 0)).toBe(12);
+    expect(fitFont(0, 80)).toBe(12);
   });
 });

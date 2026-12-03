@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post, upload } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
@@ -29,6 +29,7 @@ export function PaneView({ id }: { id: string }) {
     }
   };
   const [reading, setReading] = useState(false);
+  const [wrap, setWrap] = useStoredFlag("screen-wrap", false);
   // The pane's current session, followed while the transcript is open so a new session replaces the old one.
   const session = usePoll<{ id: string }>(reading ? `${base}/session` : null, 5000);
 
@@ -42,13 +43,14 @@ export function PaneView({ id }: { id: string }) {
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit width" : "Wrap lines"}</button>}
         {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />
       </div>
       {reading ? (
         session.data ? <TranscriptBody key={session.data.id} id={session.data.id} live /> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
-        <Screen text={data?.lines ?? ""} />
+        <Screen text={data?.lines ?? ""} wrap={wrap} />
       )}
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
