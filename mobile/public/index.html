@@ -75,6 +75,20 @@
   .badge.st-done { background: #253825; color: #7fcf7f; }
   .badge.st-blocked, .badge.st-failed { background: #5a2a2a; color: #ff9a9a; }
   #screen { margin: 0; padding: 10px; background: #0a0a0a; border-radius: 8px; font-size: 11px; line-height: 1.25; height: 52vh; overflow: auto; white-space: pre-wrap; word-break: break-all; color: #ccc; }
+  .proj { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj small { color: #888; font-weight: normal; font-family: ui-monospace, monospace; margin-left: 6px; }
+  .sess { cursor: pointer; }
+  .sess .title { font-size: 13px; margin-top: 4px; }
+  .sess .meta { color: #888; font-size: 11px; margin-top: 2px; }
+  .msg { margin: 8px 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { background: #1f3350; margin-left: 24px; }
+  .msg.assistant { background: #1c1c1c; margin-right: 24px; border: 1px solid #2a2a2a; }
+  .msg.tool { background: none; padding: 2px 8px; color: #8fb8ff; font: 11px ui-monospace, monospace; }
+  .msg.marker { background: none; color: #888; text-align: center; font-size: 11px; }
+  details.msg.result { background: #141414; padding: 4px 8px; font-size: 11px; color: #999; }
+  details.msg.result pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; }
+  .msg time { display: block; color: #777; font-size: 10px; margin-top: 4px; }
+  #view-transcript > .row { position: sticky; top: 0; background: #111; padding: 6px 0; z-index: 2; }
   .keys { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   form.send { display: flex; gap: 6px; }
   form.send input { flex: 1; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #3a3a3a; background: #0a0a0a; color: #eee; min-width: 0; }
@@ -85,6 +99,7 @@
 <nav>
   <button id="tab-panes" class="active">Panes</button>
   <button id="tab-tasks">Tasks</button>
+  <button id="tab-sessions">Sessions</button>
   <span class="spacer"></span>
   <button id="push-btn" class="hidden">Notify</button>
 </nav>
@@ -94,8 +109,15 @@
   <div class="actions"><select id="task-status"><option value="todo">todo</option><option value="in-progress">in-progress</option><option value="blocked">blocked</option><option value="failed">failed</option><option value="done">done</option><option value="all">all</option></select></div>
   <div id="tasks" class="empty">Loading tasks…</div>
 </section>
+<section id="view-sessions" class="hidden"><div id="sessions" class="empty">Loading sessions…</div></section>
+<section id="view-transcript" class="hidden">
+  <div class="row"><button id="tr-back">&larr; Back</button><span id="tr-title" class="proj"></span></div>
+  <div id="tr-msg" class="err hidden"></div>
+  <div class="actions"><button id="tr-more">Load earlier</button><button id="tr-refresh">Latest</button></div>
+  <div id="tr-list"></div>
+</section>
 <section id="view-pane" class="hidden">
-  <div class="row"><button id="pane-back">&larr; Back</button><span id="pane-title" class="target"></span></div>
+  <div class="row"><button id="pane-back">&larr; Back</button><span id="pane-title" class="proj"></span><button id="pane-transcript">Transcript</button></div>
   <div id="pane-msg" class="err hidden"></div>
   <pre id="screen"></pre>
   <div class="keys" id="pane-keys"></div>
@@ -104,6 +126,7 @@
 <script src="/app.js"></script>
 <script type="module" src="/tasks.js"></script>
 <script type="module" src="/pane.js"></script>
+<script type="module" src="/sessions.js"></script>
 <script type="module" src="/push.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// HTTP routes added for the remote control plane (contract EPI-RCP-CT-001).
+// HTTP routes added for the remote control plane (contracts EPI-RCP-CT-001 and EPI-STR-CT-001).
 
 import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
@@ -6,6 +6,7 @@ import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
+import { handleSessions } from "./session-routes.ts";
 
 export interface ApiContext {
   token: string | null;
@@ -36,6 +37,9 @@ function result({ status, ...body }: { ok: boolean; status?: number } & Record<s
 export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promise<Response | null> {
   const path = url.pathname;
   const post = req.method === "POST";
+
+  const sessions = await handleSessions(req, url, ctx.token);
+  if (sessions) return sessions;
 
   const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key)$/);
   if (pane) {

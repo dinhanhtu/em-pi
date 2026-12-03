@@ -11,6 +11,11 @@ const api = (action, init) => fetch(`/api/panes/${encodeURIComponent(current)}/$
 const post = (action, body) =>
   api(action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+function setTitle(project, label) {
+  const title = document.getElementById("pane-title");
+  title.replaceChildren(project ?? current, Object.assign(document.createElement("small"), { textContent: label ?? "" }));
+}
+
 function showError(text) {
   msgEl.textContent = text ?? "";
   msgEl.classList.toggle("hidden", !text);
@@ -25,6 +30,7 @@ async function refresh() {
       return;
     }
     showError(null);
+    setTitle(body.project, body.label);
     const pinned = screenEl.scrollHeight - screenEl.scrollTop - screenEl.clientHeight < 40;
     screenEl.textContent = body.lines;
     if (pinned) screenEl.scrollTop = screenEl.scrollHeight;
@@ -42,7 +48,8 @@ async function act(promise) {
 
 window.openPane = (pane) => {
   current = typeof pane === "string" ? pane : pane.paneId;
-  document.getElementById("pane-title").textContent = typeof pane === "string" ? pane : pane.target;
+  const cwd = typeof pane === "string" ? null : pane.cwd;
+  setTitle(cwd && cwd.split("/").filter(Boolean).pop(), typeof pane === "string" ? "" : pane.target);
   screenEl.textContent = "";
   showError(null);
   window.showView("pane");
@@ -58,6 +65,11 @@ function close() {
 }
 
 document.getElementById("pane-back").addEventListener("click", close);
+document.getElementById("pane-transcript").addEventListener("click", async () => {
+  const body = await api("session");
+  if (!body.ok) showError(body.error);
+  else window.openSession(body.id);
+});
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = textEl.value;

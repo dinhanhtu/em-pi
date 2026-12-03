@@ -9,7 +9,7 @@ import { ProcessTree, listProcesses } from "./proctree.ts";
 
 export type OmpTarget =
   | { kind: "direct"; paneId: string }
-  | { kind: "nested"; paneId: string; socket: string; channel: number; buf: number };
+  | { kind: "nested"; paneId: string; socket: string; channel: number; buf: number; jobPid: number };
 
 export { extractCollabLink };
 
@@ -32,7 +32,7 @@ export async function resolveOmpTargets(panes: PaneInfo[]): Promise<Map<string, 
       const terminals = await listTerminals(socket);
       const hit = terminals.find((t) => t.jobPid != null && tree.findOmpDescendant(t.jobPid) != null);
       if (hit && hit.channel != null) {
-        targets.set(pane.paneId, { kind: "nested", paneId: pane.paneId, socket, channel: hit.channel, buf: hit.buf });
+        targets.set(pane.paneId, { kind: "nested", paneId: pane.paneId, socket, channel: hit.channel, buf: hit.buf, jobPid: hit.jobPid! });
         break;
       }
     }

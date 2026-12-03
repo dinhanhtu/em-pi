@@ -204,3 +204,30 @@ chmod 600 ~/.config/em-pi/mobile-token
      least one device is subscribed.
 
 Tests: `bun test mobile/tests`.
+
+## Session transcripts and project labels
+
+Spec: `specs/002-session-transcripts/`.
+
+- **Project label.** Every pane card and the pane view header show the project
+  folder first (`em`, `koufu-v1`) and the tmux label (`0:5.1`) second. For omp
+  the folder is the omp process's own working directory (`/proc/<pid>/cwd`),
+  which can differ from the nvim pane that hosts it.
+- **Sessions tab.** The 60 newest files in `~/.omp/agent/sessions`
+  (`OMP_SESSIONS_DIR` overrides), newest first, with project, title, time and
+  size. Tap one to read it: the last 40 messages load first and *Load earlier*
+  pages back. Files reach 150 MB, so a page reads backward from a byte cursor
+  in 1 MB chunks and never loads the whole file.
+- **Transcript button** in an omp pane's view opens that pane's own session:
+  exact when the omp process holds its session file open, otherwise the newest
+  session with the same working directory (so two omp panes in one project can
+  resolve to the same session).
+- Rendered: user and assistant text, one-line tool calls, tool results
+  (collapsed, cut to 600 chars), compaction markers. Thinking blocks are left
+  out; text over 4000 chars is cut and flagged.
+- Transcripts contain whatever the agent saw, secrets included, so these routes
+  return 403 unless an access token is configured.
+- Format caveat: the reader relies on the current JSONL layout (`session` and
+  `title` records, `message` entries with `role`/`content` blocks). It is not a
+  documented omp contract; unknown lines are skipped, so a format change shows
+  up as missing messages, not errors.

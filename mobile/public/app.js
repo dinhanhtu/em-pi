@@ -13,6 +13,8 @@ function el(tag, attrs, ...children) {
   return node;
 }
 
+const projectOf = (cwd) => cwd.split("/").filter(Boolean).pop() || cwd;
+
 function paneCard(pane) {
   const badges = el(
     "div",
@@ -26,7 +28,7 @@ function paneCard(pane) {
   const header = el(
     "div",
     { class: "row" },
-    el("span", { class: "target", text: pane.target }),
+    el("span", { class: "proj", text: projectOf(pane.cwd) }),
     badges,
   );
 
@@ -34,7 +36,7 @@ function paneCard(pane) {
     "div",
     { class: `card${pane.isOmp ? " omp" : ""}` },
     header,
-    el("div", { class: "cwd", text: `${pane.session} · ${pane.command} · ${pane.cwd}` }),
+    el("div", { class: "cwd", text: `${pane.target} · ${pane.command} · ${pane.cwd}` }),
     el("pre", { class: "preview", text: pane.preview || "(no output)" }),
   );
 
@@ -116,14 +118,16 @@ async function refresh() {
 }
 
 window.showView = (name) => {
-  for (const v of ["panes", "tasks", "pane"]) {
+  for (const v of ["panes", "tasks", "sessions", "transcript", "pane"]) {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== name);
   }
   document.getElementById("tab-panes").classList.toggle("active", name === "panes");
   document.getElementById("tab-tasks").classList.toggle("active", name === "tasks");
+  document.getElementById("tab-sessions").classList.toggle("active", name === "sessions");
 };
 document.getElementById("tab-panes").addEventListener("click", () => window.showView("panes"));
 document.getElementById("tab-tasks").addEventListener("click", () => window.showView("tasks"));
+document.getElementById("tab-sessions").addEventListener("click", () => window.showView("sessions"));
 
 refresh();
 setInterval(refresh, POLL_MS);

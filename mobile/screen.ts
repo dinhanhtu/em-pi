@@ -3,12 +3,14 @@
 
 import { KEY_BYTES, agentOf, isAllowedKey } from "./agents.ts";
 import { captureTarget, resolveOmpTargets, type OmpTarget } from "./detect.ts";
+import { projectCwd, projectName } from "./pane-session.ts";
 import { sendToChannel } from "./nvim.ts";
-import { capturePane, listPanes, sendKey, sendLiteralLine } from "./tmux.ts";
+import { capturePane, listPanes, sendKey, sendLiteralLine, type PaneInfo } from "./tmux.ts";
 
 export type Failure = { ok: false; error: string; status: number };
 interface Resolved {
   paneId: string;
+  pane: PaneInfo;
   agent: string | null;
   target: OmpTarget | undefined;
 }
@@ -18,7 +20,7 @@ async function resolve(paneId: string): Promise<Resolved | Failure> {
   const pane = panes.find((p) => p.paneId === paneId);
   if (!pane) return { ok: false, error: "Pane no longer exists.", status: 404 };
   const target = (await resolveOmpTargets(panes)).get(paneId);
-  return { paneId, target, agent: target ? "omp" : agentOf(pane.command) };
+  return { paneId, pane, target, agent: target ? "omp" : agentOf(pane.command) };
 }
 
 const isFailure = (r: Resolved | Failure): r is Failure => "ok" in r;
@@ -29,7 +31,8 @@ export async function getScreen(paneId: string, lines: number) {
   if (isFailure(r)) return r;
   const n = Math.min(Math.max(Math.trunc(lines) || 60, 1), 200);
   const text = r.target ? await captureTarget(r.target, n) : await capturePane(paneId, n);
-  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent };
+  const project = projectName(await projectCwd(r.pane, r.target));
+  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, project, label: r.pane.target };
 }
 
 export async function sendText(paneId: string, text: string): Promise<{ ok: true } | Failure> {
