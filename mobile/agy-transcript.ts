@@ -2,6 +2,7 @@
 // Produces the same Entry kind set as the omp parser so the same pager + UI handles both.
 
 import { isMediaPath, mediaUrl } from "./agy-media.ts";
+import { tempMediaIndex } from "./agy-tempmedia.ts";
 import type { Entry, LineParser } from "./transcript.ts";
 
 const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
@@ -58,7 +59,7 @@ function agySummary(name: string, args: Record<string, unknown>): string {
   return `${name}: ${first !== undefined ? unwrapArg(first) : ""}`.replace(/\s+/g, " ");
 }
 
-export function renderAgyEntry(obj: AgyStep, conversationId = ""): Entry[] {
+export function renderAgyEntry(obj: AgyStep, conversationId = "", copies: string[] = []): Entry[] {
   const idx = obj.step_index ?? 0;
   const ts = obj.created_at ?? "";
   const make = (n: number, kind: Entry["kind"], text: string, tool?: string, images: string[] = []): Entry => ({
@@ -88,11 +89,20 @@ export function renderAgyEntry(obj: AgyStep, conversationId = ""): Entry[] {
         const viewed = tc.name === "view_file" && tc.args?.AbsolutePath !== undefined ? urls([unwrapArg(tc.args.AbsolutePath)]) : [];
         out.push(make(i + 1, "tool", agySummary(tc.name, tc.args ?? {}), tc.name, viewed));
       });
+      // Browser screenshots agy copied during this step go under its first line.
+      const shots = urls(copies);
+      const first = out.find((e) => e.kind === "tool") ?? out[0];
+      if (first && shots.length) first.images = [...(first.images ?? []), ...shots];
       return out;
+    }
+    case "VIEW_FILE": {
+      const shots = urls(copies);
+      return shots.length ? [make(0, "result", "viewed image", "view_file", shots)] : [];
     }
     case "GENERIC": {
       const text = stripGenericHeader(obj.content ?? "").trim();
-      return text ? [make(0, "result", text)] : [];
+      const shots = urls(copies);
+      return text || shots.length ? [make(0, "result", text, undefined, shots)] : [];
     }
     case "CHECKPOINT":
       return [make(0, "marker", "context compacted")];
@@ -106,7 +116,8 @@ export function renderAgyEntry(obj: AgyStep, conversationId = ""): Entry[] {
 export const agyLineParser = (conversationId: string): LineParser => (line) => {
   if (!line.startsWith("{")) return [];
   try {
-    return renderAgyEntry(JSON.parse(line) as AgyStep, conversationId);
+    const step = JSON.parse(line) as AgyStep;
+    return renderAgyEntry(step, conversationId, tempMediaIndex(conversationId).get(step.step_index ?? -1));
   } catch {
     return [];
   }

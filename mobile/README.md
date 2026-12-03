@@ -303,6 +303,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   `GET /api/sessions/<id>/media?path=`. That route only serves files under the conversation's own
   `brain/<id>` folder and `~/Pictures` (add folders with `MOBILE_IMAGE_DIRS`, comma separated), after
   resolving symlinks, and only if the bytes are an image.
+  agy also copies images it views and browser screenshots into `brain/<id>/.tempmediaStorage`
+  without naming them in the log, so a copy is matched to the step that produced it by time
+  (within a second; the viewed-file step, else a tool result, else the call). A copy of an image
+  the transcript already previews from its original path is not shown twice.
 - **Tasks**: the page opens with today's per-agent totals; tap a row to open Stats.
 - **Session view**: a "Session total" bar under the title shows that session's cost and
   tokens (same sources as the list; agy tokens only).
