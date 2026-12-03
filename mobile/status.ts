@@ -17,8 +17,9 @@ const ASKING = [
 
 const TAIL_LINES = 8;
 
-/** Output still changing means working; quiet output ending in a question means the agent needs you. */
-export function inferStatus(text: string, busy: boolean): PaneStatus {
+/** An open ask form needs you whatever the screen is doing; otherwise output still changing means working, and quiet output ending in a question means the agent needs you. */
+export function inferStatus(text: string, busy: boolean, asking = false): PaneStatus {
+  if (asking) return "attention";
   if (busy) return "working";
   const tail = text.split("\n").map((l) => l.trim()).filter(Boolean).slice(-TAIL_LINES).join("\n");
   return ASKING.some((re) => re.test(tail)) ? "attention" : "idle";

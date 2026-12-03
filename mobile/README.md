@@ -273,7 +273,9 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **Panes**: agent panes sorted *needs you*, *working*, *idle* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,
-  "Do you want to proceed", permission wording) is *needs you*. The bottom-bar
+  "Do you want to proceed", permission wording) is *needs you*. An open omp `ask`
+  form always reads *needs you*: the form is not in the captured screen, so the server
+  looks for an `ask` in the session log that has no result yet. The bottom-bar
   badge counts panes that need you. Toggle **All panes** to include shells.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick

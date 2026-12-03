@@ -3,7 +3,8 @@
 import { agentOf } from "./agents.ts";
 import { collabLinks } from "./collab.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
-import { lastPromptCached } from "./prompts.ts";
+import { hasPendingAsk } from "./pending-ask.ts";
+import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus } from "./status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
 
@@ -31,6 +32,9 @@ export async function paneSnapshot() {
     // would resurrect a link that /collab stop already revoked.
     const busy = now - (lastChangedAt.get(p.paneId) ?? now) < 4000;
     const agent = target ? "omp" : agentOf(p.command);
+    const lastPrompt = target ? lastPromptCached(p, target) : null;
+    const file = target ? sessionFileCached(p.paneId) : null;
+    const asking = file !== null && hasPendingAsk(file);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     out.push({
       paneId: p.paneId,
@@ -44,9 +48,9 @@ export async function paneSnapshot() {
       agent,
       nested: target?.kind === "nested",
       busy,
-      status: agent ? inferStatus(captured, busy) : "idle",
+      status: agent ? inferStatus(captured, busy, asking) : "idle",
       lastChange: lastChangedAt.get(p.paneId) ?? now,
-      lastPrompt: target ? lastPromptCached(p, target) : null,
+      lastPrompt,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
     });
