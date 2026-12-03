@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildAgyReport } from "../agy-stats.ts";
+import { buildTokenReport } from "../token-stats.ts";
 import { parseGen, parseStep } from "../agy-usage.ts";
 import { readBattery } from "../system.ts";
 
@@ -38,13 +38,13 @@ describe("agy usage decoding", () => {
   });
 });
 
-describe("buildAgyReport", () => {
+describe("buildTokenReport", () => {
   const NOW = new Date(2026, 11, 3, 12).getTime();
   const row = (ts: number, model: string, project: string, output: number) => ({ ts, model, project, input: 10, output, cacheRead: 90 });
   const rows = [row(NOW - 1000, "pro", "em", 100), row(NOW - 2000, "flash", "em", 50), row(NOW - 3 * 86_400_000, "pro", "koufu", 10), row(NOW - 90 * 86_400_000, "pro", "old", 999)];
 
   test("ranks by tokens and leaves out rows before the range", () => {
-    const r = buildAgyReport("7d", rows, NOW);
+    const r = buildTokenReport("agy", "7d", rows, NOW);
     expect(r.source).toBe("agy");
     expect(r.overall.requests).toBe(3);
     expect(r.byFolder.map((g) => g.name)).toEqual(["em", "koufu"]);
@@ -55,7 +55,7 @@ describe("buildAgyReport", () => {
   });
 
   test("an empty range has no newest request", () => {
-    expect(buildAgyReport("today", [], NOW).asOf).toBeNull();
+    expect(buildTokenReport("agy", "today", [], NOW).asOf).toBeNull();
   });
 });
 

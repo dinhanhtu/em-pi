@@ -1,0 +1,119 @@
+// Claude Code conversation listing and lookup.
+// Layout: ~/.claude/projects/<encoded-cwd>/<session-uuid>.jsonl, one JSON object per line.
+
+import { existsSync, openSync, readdirSync, readSync, closeSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+import { UUID_RE } from "./sessions.ts";
+
+export const claudeDir = (env: Record<string, string | undefined> = process.env): string =>
+  env.CLAUDE_DIR ?? join(homedir(), ".claude");
+
+export interface ClaudeSession {
+  id: string;
+  project: string;
+  cwd: string;
+  title: string;
+  updated: number;
+  size: number;
+  agent: "claude";
+}
+
+const HEAD_BYTES = 256 * 1024;
+const TAIL_BYTES = 512 * 1024;
+
+function slice(file: string, from: number, len: number): string {
+  const fd = openSync(file, "r");
+  try {
+    const buf = Buffer.alloc(len);
+    const n = readSync(fd, buf, 0, len, from);
+    return buf.toString("utf8", 0, n);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** First user prompt line of a transcript head, used when Claude Code wrote no title. */
+function firstPrompt(head: string): string {
+  for (const line of head.split("\n")) {
+    if (!line.includes('"type":"user"')) continue;
+    try {
+      const o = JSON.parse(line) as { isMeta?: boolean; message?: { content?: unknown } };
+      const c = o.message?.content;
+      const text = typeof c === "string" ? c : "";
+      const first = text.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("<") && !l.startsWith("---"));
+      if (!o.isMeta && first) return first.slice(0, 120);
+    } catch {}
+  }
+  return "";
+}
+
+const cache = new Map<string, { sig: string; session: ClaudeSession }>();
+
+function describe(file: string, id: string): ClaudeSession | null {
+  const st = statSync(file, { throwIfNoEntry: false });
+  if (!st) return null;
+  const sig = `${st.mtimeMs}:${st.size}`;
+  const hit = cache.get(file);
+  if (hit?.sig === sig) return hit.session;
+  const head = slice(file, 0, Math.min(st.size, HEAD_BYTES));
+  const tail = st.size > HEAD_BYTES ? slice(file, Math.max(0, st.size - TAIL_BYTES), TAIL_BYTES) : head;
+  const cwd = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(head)?.[1]?.replace(/\\\\/g, "\\") ?? "";
+  const titles = [...tail.matchAll(/"aiTitle":"((?:[^"\\]|\\.)*)"/g)];
+  let title = "";
+  try {
+    title = titles.length ? (JSON.parse(`"${titles[titles.length - 1]![1]}"`) as string) : "";
+  } catch {}
+  const session: ClaudeSession = {
+    id,
+    project: basename(cwd) || "claude",
+    cwd,
+    title: title.trim() || firstPrompt(head) || "(untitled)",
+    updated: st.mtimeMs,
+    size: st.size,
+    agent: "claude",
+  };
+  cache.set(file, { sig, session });
+  return session;
+}
+
+function files(root: string): { file: string; id: string; mtime: number }[] {
+  const projects = join(root, "projects");
+  if (!existsSync(projects)) return [];
+  const out: { file: string; id: string; mtime: number }[] = [];
+  for (const dir of readdirSync(projects)) {
+    let names: string[];
+    try {
+      names = readdirSync(join(projects, dir));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const id = name.slice(0, -6);
+      if (!name.endsWith(".jsonl") || !UUID_RE.test(id)) continue;
+      const file = join(projects, dir, name);
+      const st = statSync(file, { throwIfNoEntry: false });
+      if (st) out.push({ file, id, mtime: st.mtimeMs });
+    }
+  }
+  return out.sort((a, b) => b.mtime - a.mtime);
+}
+
+export function listClaudeSessions(limit = 60, root = claudeDir()): ClaudeSession[] {
+  return files(root)
+    .slice(0, Math.min(Math.max(limit, 1), 200))
+    .map((f) => describe(f.file, f.id))
+    .filter((s): s is ClaudeSession => s !== null);
+}
+
+/** Only UUIDs reach the file system, so an id can never name a path. */
+export function findClaudeSession(id: string, root = claudeDir()): (ClaudeSession & { file: string }) | null {
+  if (!UUID_RE.test(id)) return null;
+  const f = files(root).find((x) => x.id === id);
+  const s = f && describe(f.file, f.id);
+  return f && s ? { ...s, file: f.file } : null;
+}
+
+/** Pure: newest session started in this directory. */
+export const claudeSessForCwd = (sessions: ClaudeSession[], cwd: string): ClaudeSession | null =>
+  sessions.find((s) => s.cwd === cwd) ?? null;

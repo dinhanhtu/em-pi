@@ -4,12 +4,9 @@
 
 import { Database } from "bun:sqlite";
 import { existsSync, statSync } from "node:fs";
-import { readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { listProcesses, ProcessTree } from "./proctree.ts";
 import { UUID_RE } from "./sessions.ts";
-import type { PaneInfo } from "./tmux.ts";
 
 export const agyDir = (env: Record<string, string | undefined> = process.env): string =>
   env.AGY_DIR ?? join(homedir(), ".gemini", "antigravity-cli");
@@ -121,17 +118,4 @@ export function findAgyConversation(id: string, root = agyDir()): AgySession | n
 /** Pure: map cwd to the newest agy session with that workspace. Used directly in tests. */
 export function agySessForCwd(sessions: AgySession[], cwd: string): AgySession | null {
   return sessions.find((s) => s.cwd === cwd) ?? null;
-}
-
-/** Working directory of the agy process under this pane, else the pane's cwd. */
-export async function agyCwdForPane(pane: PaneInfo): Promise<string> {
-  const processes = await listProcesses();
-  const tree = new ProcessTree(processes);
-  const agyProc = processes.find((p) => p.comm === "agy" && tree.isAncestor(pane.pid, p.pid));
-  if (agyProc) {
-    try {
-      return readlinkSync(`/proc/${agyProc.pid}/cwd`);
-    } catch {}
-  }
-  return pane.cwd;
 }

@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { Entry, Pane, SessionRow, Status } from "./types.ts";
+import type { SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
 
@@ -13,7 +13,7 @@ export function sortPanes(panes: Pane[]): Pane[] {
 
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));
 
-export function filterSessions(rows: SessionRow[], agent: "all" | "omp" | "agy", query: string): SessionRow[] {
+export function filterSessions(rows: SessionRow[], agent: "all" | SessionAgent, query: string): SessionRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(
     (r) => (agent === "all" || r.agent === agent) && (!q || `${r.title} ${r.project} ${r.cwd}`.toLowerCase().includes(q)),

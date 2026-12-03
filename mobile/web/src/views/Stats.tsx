@@ -15,7 +15,14 @@ const RANGES: { id: StatsRange; label: string }[] = [
 const SOURCES: { id: StatsSource; label: string }[] = [
   { id: "omp", label: "omp" },
   { id: "agy", label: "agy" },
+  { id: "claude", label: "Claude" },
 ];
+
+const FOOT: Record<StatsSource, (ago: string) => string> = {
+  omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
+  agy: (ago) => `Decoded from agy conversation logs, newest request ${ago}. Token counts are approximate.`,
+  claude: (ago) => `From Claude Code session logs, newest request ${ago}. Output tokens are under-reported by the logs, and only the sessions still on disk count.`,
+};
 
 const tokensOf = (r: StatsGroup): number => r.input + r.output + r.cacheRead + r.cacheWrite;
 // omp reports estimated cost; agy is quota-based, so its figures are tokens.
@@ -77,7 +84,7 @@ export function Stats() {
   const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
   const shown = data?.range === range && data.source === source ? data : null;
-  const m = source === "agy" ? TOKENS : COST;
+  const m = source === "omp" ? COST : TOKENS;
 
   return (
     <>
@@ -106,7 +113,7 @@ export function Stats() {
               </>
             ) : (
               <>
-                <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead)} sub="incl. cached" />
+                <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub="incl. cached" />
                 <Tile label="Output" value={compact(o.output)} sub="response + thinking" />
               </>
             )}
@@ -115,7 +122,7 @@ export function Stats() {
           {shown.series.length > 1 && <Bars series={shown.series} m={m} />}
           <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} />
           <Ranking title="By project" rows={shown.byFolder} label={source === "omp" ? folderLabel : (n) => n} m={m} />
-          {shown.asOf && <div className="stats-foot">{source === "omp" ? `Data from omp stats, newest request ${agoLabel(shown.asOf)}. Costs are estimates, not bills.` : `Decoded from agy conversation logs, newest request ${agoLabel(shown.asOf)}. Token counts are approximate.`}</div>}
+          {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}
     </>

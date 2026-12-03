@@ -290,7 +290,12 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   shows a stale note when the cache is over 5 minutes old (the bar only refreshes it
   while a tmux client is attached). `GET /api/system` reports battery (sysfs, override
   `MOBILE_POWER_DIR`; minutes left only while discharging) and free space on `/`.
-- **Stats**: `GET /api/stats?range=today|7d|30d|all&source=omp|agy`.
+- **Claude Code**: sessions from `~/.claude/projects/<cwd>/<uuid>.jsonl` (override `CLAUDE_DIR`)
+  appear in Sessions with a `claude` filter, and a direct Claude pane links to the newest
+  session in its directory. Transcripts show your prompts, replies, tool calls and results;
+  thinking, injected reminders and sub-agent turns are left out. The session list returns
+  up to `limit` sessions per agent.
+- **Stats**: `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`.
   - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`) read-only, after a throttled
     (1/min) incremental `omp stats --summary`. Costs are omp's API-equivalent estimates.
   - *agy* decodes per-request usage from the protobuf in each
@@ -299,6 +304,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
     The protobuf schema is not published: field meanings were inferred from real data
     (output = response + thinking tokens on every sampled row), so treat counts as
     approximate. Requests with no matching model row show as "unknown".
+  - *claude* counts each assistant message id once from the session logs. Claude Code
+    records output tokens before a reply finishes, so output is under-reported (about 4x on
+    the one session checked against its own `cost-state`); cache and input counts match
+    closely. Only sessions still on disk count. Tokens only: no cost.
 - **Theme** follows the phone; the sun button cycles auto, light, dark.
 - Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
   transcript grouping). The bundle is about 75 KB gzipped.

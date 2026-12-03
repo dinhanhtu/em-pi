@@ -4,6 +4,8 @@
 // `pane_current_command`).
 
 import { $ } from "bun";
+import { readlinkSync } from "node:fs";
+import type { PaneInfo } from "./tmux.ts";
 
 export interface ProcInfo {
   pid: number;
@@ -70,4 +72,17 @@ export class ProcessTree {
     }
     return null;
   }
+}
+
+/** Working directory of the `comm` process under this pane, else the pane's own cwd. */
+export async function agentCwdForPane(pane: PaneInfo, comm: string): Promise<string> {
+  const processes = await listProcesses();
+  const tree = new ProcessTree(processes);
+  const proc = processes.find((p) => p.comm === comm && tree.isAncestor(pane.pid, p.pid));
+  if (proc) {
+    try {
+      return readlinkSync(`/proc/${proc.pid}/cwd`);
+    } catch {}
+  }
+  return pane.cwd;
 }

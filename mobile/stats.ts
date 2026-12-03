@@ -24,7 +24,7 @@ export interface Group extends Totals {
   name: string;
 }
 export interface StatsReport {
-  source: "omp" | "agy";
+  source: "omp" | "agy" | "claude";
   range: Range;
   asOf: number | null; // newest request, unix ms
   overall: Totals & { cacheRate: number; avgTtftMs: number | null; tokensPerSecond: number | null };

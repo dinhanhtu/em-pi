@@ -1,19 +1,29 @@
-// agy usage report in the same shape as omp's. agy is quota-based, so cost is 0;
-// the UI ranks and charts by tokens for this source.
+// Token-based usage report in omp's shape, for agents that bill by quota rather than
+// per request (agy, Claude Code). Cost is 0; the UI ranks and charts by tokens.
 
-import { readAgyUsage, type AgyUsageRow } from "./agy-usage.ts";
 import { sinceMs, type Group, type Range, type StatsReport, type Totals } from "./stats.ts";
 
+export interface UsageRow {
+  ts: number; // unix ms
+  model: string;
+  project: string;
+  input: number; // uncached prompt tokens
+  output: number;
+  cacheRead: number;
+  cacheWrite?: number;
+}
+
 const empty = (): Totals => ({ requests: 0, errors: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 });
-const add = (t: Totals, r: AgyUsageRow): void => {
+const add = (t: Totals, r: UsageRow): void => {
   t.requests++;
   t.input += r.input;
   t.output += r.output;
   t.cacheRead += r.cacheRead;
+  t.cacheWrite += r.cacheWrite ?? 0;
 };
-const tokens = (t: Totals): number => t.input + t.output + t.cacheRead;
+const tokens = (t: Totals): number => t.input + t.output + t.cacheRead + t.cacheWrite;
 
-function top(rows: AgyUsageRow[], key: (r: AgyUsageRow) => string): Group[] {
+function top(rows: UsageRow[], key: (r: UsageRow) => string): Group[] {
   const groups = new Map<string, Group>();
   for (const r of rows) {
     const name = key(r);
@@ -26,7 +36,7 @@ function top(rows: AgyUsageRow[], key: (r: AgyUsageRow) => string): Group[] {
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 
-export function buildAgyReport(range: Range, rows: AgyUsageRow[] = readAgyUsage(), now = Date.now()): StatsReport {
+export function buildTokenReport(source: "agy" | "claude", range: Range, rows: UsageRow[], now = Date.now()): StatsReport {
   const since = sinceMs(range, now);
   const inRange = rows.filter((r) => r.ts >= since).sort((a, b) => a.ts - b.ts);
   const overall = empty();
@@ -38,12 +48,12 @@ export function buildAgyReport(range: Range, rows: AgyUsageRow[] = readAgyUsage(
     let b = buckets.get(label);
     if (!b) buckets.set(label, (b = { label, requests: 0, cost: 0, tokens: 0 }));
     b.requests++;
-    b.tokens += r.input + r.output + r.cacheRead;
+    b.tokens += r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0);
   }
-  const base = overall.input + overall.cacheRead;
+  const base = overall.input + overall.cacheRead + overall.cacheWrite;
   const series = [...buckets.values()];
   return {
-    source: "agy",
+    source,
     range,
     asOf: inRange.at(-1)?.ts ?? null,
     overall: { ...overall, cacheRate: base > 0 ? overall.cacheRead / base : 0, avgTtftMs: null, tokensPerSecond: null },

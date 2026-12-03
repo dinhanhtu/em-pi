@@ -4,7 +4,9 @@ import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
-import { buildAgyReport } from "./agy-stats.ts";
+import { readAgyUsage } from "./agy-usage.ts";
+import { readClaudeUsage } from "./claude-usage.ts";
+import { buildTokenReport } from "./token-stats.ts";
 import { readBattery, readDisk } from "./system.ts";
 import { readQuota } from "./quota.ts";
 import { buildReport, isRange, refreshStats, statsAvailable } from "./stats.ts";
@@ -76,9 +78,10 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     const range = url.searchParams.get("range") ?? "7d";
     if (!isRange(range)) return fail(400, "range must be today, 7d, 30d or all");
     const source = url.searchParams.get("source") ?? "omp";
-    if (source !== "omp" && source !== "agy") return fail(400, "source must be omp or agy");
+    if (source !== "omp" && source !== "agy" && source !== "claude") return fail(400, "source must be omp, agy or claude");
     try {
-      if (source === "agy") return Response.json({ ok: true, ...buildAgyReport(range) });
+      if (source === "agy") return Response.json({ ok: true, ...buildTokenReport("agy", range, readAgyUsage()) });
+      if (source === "claude") return Response.json({ ok: true, ...buildTokenReport("claude", range, await readClaudeUsage()) });
       if (!statsAvailable()) return fail(404, "No omp stats database yet: run `omp stats` once.");
       await refreshStats();
       return Response.json({ ok: true, ...buildReport(range) });

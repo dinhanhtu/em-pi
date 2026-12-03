@@ -21,7 +21,7 @@ export interface Pane {
 
 export interface SessionRow {
   id: string;
-  agent: "omp" | "agy";
+  agent: SessionAgent;
   project: string;
   cwd: string;
   title: string;
@@ -81,7 +81,8 @@ export interface Quota {
 }
 
 export type StatsRange = "today" | "7d" | "30d" | "all";
-export type StatsSource = "omp" | "agy";
+export type SessionAgent = "omp" | "agy" | "claude";
+export type StatsSource = SessionAgent;
 
 export interface StatsTotals {
   requests: number;

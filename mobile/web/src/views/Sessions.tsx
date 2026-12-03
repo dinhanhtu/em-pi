@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { agoLabel, filterSessions, sizeLabel } from "../logic.ts";
-import type { SessionRow } from "../types.ts";
+import type { SessionAgent, SessionRow } from "../types.ts";
 
-type Agent = "all" | "omp" | "agy";
+type Agent = "all" | SessionAgent;
 
 export function Sessions() {
   const list = usePoll<{ sessions: SessionRow[] }>("/api/sessions?limit=100");
@@ -19,7 +19,7 @@ export function Sessions() {
         <input type="search" value={query} placeholder="Search title, project, path" aria-label="Search sessions" onChange={(e) => setQuery(e.target.value)} />
       </div>
       <div className="toolbar chips">
-        {(["all", "omp", "agy"] as const).map((a) => (
+        {(["all", "omp", "agy", "claude"] as const).map((a) => (
           <button key={a} className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
         ))}
       </div>

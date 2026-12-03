@@ -43,6 +43,7 @@ function bigAgySession(): { lines: string[]; ids: string[] } {
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "em-pi-agy-"));
   process.env.AGY_DIR = root;
+  process.env.CLAUDE_DIR = root; // no projects/ here: keeps the real ~/.claude out of the merged list
 
   // Create SQLite DB with test rows
   const db = new Database(join(root, "conversation_summaries.db"));
@@ -68,6 +69,7 @@ beforeAll(() => {
 
 afterAll(() => {
   delete process.env.AGY_DIR;
+  delete process.env.CLAUDE_DIR;
 });
 
 describe("renderAgyEntry", () => {

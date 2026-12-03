@@ -2,11 +2,14 @@
 // Transcripts contain whatever the agent saw, secrets included; a configured token is required.
 
 import { PANE_ID_RE } from "./agents.ts";
-import { agyCwdForPane, agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
+import { agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
 import { parseAgyLine } from "./agy-transcript.ts";
+import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
+import { parseClaudeLine } from "./claude-transcript.ts";
 import { requireWrite } from "./auth.ts";
 import { resolveOmpTargets } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
+import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, listSessions, readHeader } from "./sessions.ts";
 import { listPanes } from "./tmux.ts";
 import { readPage } from "./transcript.ts";
@@ -25,13 +28,16 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   if (path === "/api/sessions") {
     const limit = num(url.searchParams.get("limit")) ?? 60;
-    const agentFilter = url.searchParams.get("agent");
-    const [omp, agy] = await Promise.all([
-      agentFilter === "agy" ? [] : listSessions(limit),
-      agentFilter === "omp" ? [] : listAgySessions(limit),
+    // `limit` applies per agent so a busy omp history cannot push agy or Claude Code sessions out of the list.
+    const only = url.searchParams.get("agent");
+    const want = (a: string) => only === null || only === a;
+    const [omp, agy, claude] = await Promise.all([
+      want("omp") ? listSessions(limit) : [],
+      want("agy") ? listAgySessions(limit) : [],
+      want("claude") ? listClaudeSessions(limit) : [],
     ]);
     const ompMapped = omp.map(({ file: _, ...s }) => ({ ...s, agent: "omp" as const }));
-    const merged = [...ompMapped, ...agy].sort((a, b) => b.updated - a.updated).slice(0, limit);
+    const merged = [...ompMapped, ...agy, ...claude].sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
 
@@ -51,22 +57,28 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
         : fail(404, "No session found.");
     }
 
-    // Try agy: find the agy process cwd, then match to the session list.
-    const cwd = await agyCwdForPane(pane);
-    const sessions = listAgySessions(200, agyDir());
-    const sess = agySessForCwd(sessions, cwd);
-    return sess
-      ? Response.json({ ok: true, id: sess.id, project: sess.project, agent: "agy" })
-      : fail(404, "This pane is not running omp or agy.");
+    // Direct agent panes: match the agent process's directory to its newest session.
+    const sessions = pane.command === "claude"
+      ? claudeSessForCwd(listClaudeSessions(200), await agentCwdForPane(pane, "claude"))
+      : agySessForCwd(listAgySessions(200, agyDir()), await agentCwdForPane(pane, "agy"));
+    return sessions
+      ? Response.json({ ok: true, id: sessions.id, project: sessions.project, agent: sessions.agent })
+      : fail(404, "This pane is not running omp, agy or Claude Code.");
   }
 
-  // /api/sessions/:id — omp first, then agy.
+  // /api/sessions/:id — omp, then Claude Code, then agy.
   const rawId = decodeURIComponent(idMatch![1]!);
   const ompFile = findSessionFile(rawId);
   if (ompFile) {
     const head = await readHeader({ file: ompFile, mtime: 0, size: 0 });
     const page = await readPage(ompFile, num(url.searchParams.get("before")), num(url.searchParams.get("limit")));
     return Response.json({ ok: true, agent: "omp", project: head?.project ?? "", title: head?.title ?? "", ...page });
+  }
+
+  const claude = findClaudeSession(rawId);
+  if (claude) {
+    const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), parseClaudeLine);
+    return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, ...page });
   }
 
   const agySession = findAgyConversation(rawId);
