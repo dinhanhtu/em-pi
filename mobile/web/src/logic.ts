@@ -39,12 +39,13 @@ export const agoLabel = (ms: number, now = Date.now()): string => {
 
 export type Block = { type: "entry"; entry: Entry } | { type: "tools"; entries: Entry[] };
 
-/** Runs of tool calls and their results collapse into one block: a phone cannot read twenty of them. */
+/** Runs of tool calls and their results collapse into one block: a phone cannot read twenty of them.
+ *  An entry carrying images stays outside it, so a screenshot is not hidden behind a fold. */
 export function groupEntries(entries: Entry[]): Block[] {
   const blocks: Block[] = [];
   for (const entry of entries) {
     const last = blocks[blocks.length - 1];
-    if (entry.kind === "tool" || entry.kind === "result") {
+    if ((entry.kind === "tool" || entry.kind === "result") && !entry.images?.length) {
       if (last?.type === "tools") last.entries.push(entry);
       else blocks.push({ type: "tools", entries: [entry] });
     } else blocks.push({ type: "entry", entry });

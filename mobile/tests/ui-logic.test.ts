@@ -101,6 +101,12 @@ describe("transcript grouping", () => {
     const blocks = groupEntries([e("u", "user"), e("t1", "tool"), e("r1", "result"), e("t2", "tool"), e("a", "assistant"), e("t3", "tool")]);
     expect(blocks.map((b) => (b.type === "tools" ? `tools:${b.entries.map((x) => x.id).join(",")}` : b.entry.id))).toEqual(["u", "tools:t1,r1,t2", "a", "tools:t3"]);
   });
+  test("a tool call with images stays out of the fold and splits the run around it", async () => {
+    const { groupEntries } = await import("../web/src/logic.ts");
+    const shot = { ...e("t2", "tool"), images: ["/x.png"] };
+    const blocks = groupEntries([e("t1", "tool"), shot, e("t3", "tool"), e("r3", "result")]);
+    expect(blocks.map((b) => (b.type === "tools" ? `tools:${b.entries.map((x) => x.id).join(",")}` : b.entry.id))).toEqual(["tools:t1", "t2", "tools:t3,r3"]);
+  });
   test("just-now label reads naturally", async () => {
     const { agoLabel } = await import("../web/src/logic.ts");
     expect(agoLabel(0, 10_000)).toBe("just now");

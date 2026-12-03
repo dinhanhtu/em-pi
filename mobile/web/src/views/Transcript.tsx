@@ -32,10 +32,17 @@ function Images({ urls }: { urls: string[] }) {
 function Bubble({ e }: { e: Entry }) {
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
   if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
-  if (e.kind === "tool") return <div className="msg tool">{text}</div>;
+  if (e.kind === "tool") {
+    return (
+      <div className="msg tool">
+        {text}
+        {e.images && <Images urls={e.images} />}
+      </div>
+    );
+  }
   if (e.kind === "result") {
     return (
-      <details className="result">
+      <details className="result" open={!!e.images}>
         <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
         {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>

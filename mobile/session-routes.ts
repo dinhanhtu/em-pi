@@ -4,6 +4,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
 import { agyTokenTotals } from "./agy-totals.ts";
+import { agyHistory } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
@@ -99,6 +100,8 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   if (!agySession) return fail(404, "Session not found.");
   const tp = transcriptPath(agyDir(), rawId);
   const page = await readPage(tp, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), agyLineParser(rawId));
+  // The first page of the log is the oldest reachable one; what agy dropped from it comes before.
+  if (page.cursor === null) page.entries = [...agyHistory(rawId), ...page.entries];
   const totals = { cost: null, tokens: agyTokenTotals().get(rawId) ?? 0 }; // agy records no price
   return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, totals, ...page });
 }

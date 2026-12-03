@@ -97,6 +97,18 @@ export function parseStep(blob: Uint8Array): (AgyRequest & { key: string }) | nu
   }
 }
 
+/** Unix seconds a step's metadata blob was stamped at, or 0. */
+export function stepSeconds(blob: Uint8Array): number {
+  try {
+    const stamp = sub(blob, 1);
+    if (!stamp) return 0;
+    for (const x of fields(stamp)) if (x.f === 1 && !x.b) return x.n;
+  } catch {
+    // A damaged blob has no time.
+  }
+  return 0;
+}
+
 export interface AgyUsageRow extends AgyRequest {
   project: string;
   conversation: string;
