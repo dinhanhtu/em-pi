@@ -353,6 +353,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   sessions* button (100 more each tap, up to 1000 per agent). An older session that has sub-agents is always listed, past that cut too; filter by agent, search by title, project
   or path. Transcripts collapse runs of tool calls, render code fences, inline
   code and bold, and page back automatically until they reach real messages.
+  The "N sub-agents" fold under a session (every agent) lists the last 3 days, newest first at every
+  level; a *Show N older* button reveals the rest. An older sub-agent stays when one below it is recent.
 - **Quota, battery, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
   5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and

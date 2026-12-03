@@ -15,6 +15,25 @@ export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll
 
 const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) => `${c.title} ${descendantTitles(c)}`).join(" ");
 
+export const RECENT_DAYS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Sub-agents newest first at every level; unless `all`, only those updated in the last RECENT_DAYS, keeping an older one that has a recent one below it. */
+export function recentSubAgents(rows: SessionRow[], all: boolean, now = Date.now()): SessionRow[] {
+  const cutoff = now - RECENT_DAYS * DAY_MS;
+  const walk = (list: SessionRow[]): SessionRow[] =>
+    list
+      .map((r) => {
+        const kids = walk(r.children ?? []);
+        return { ...r, children: kids.length ? kids : undefined };
+      })
+      .filter((r) => all || r.updated >= cutoff || r.children)
+      .sort((a, b) => b.updated - a.updated);
+  return walk(rows);
+}
+
+export const countRows = (rows: SessionRow[]): number => rows.reduce((n, r) => n + 1 + countRows(r.children ?? []), 0);
+
 export function filterSessions(rows: SessionRow[], agent: "all" | SessionAgent, query: string): SessionRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(

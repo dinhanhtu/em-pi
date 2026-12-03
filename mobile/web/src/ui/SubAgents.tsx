@@ -1,7 +1,6 @@
-import { agoLabel, compact } from "../logic.ts";
+import { useState } from "react";
+import { agoLabel, compact, countRows, RECENT_DAYS, recentSubAgents } from "../logic.ts";
 import type { SessionRow } from "../types.ts";
-
-const count = (rows: SessionRow[]): number => rows.reduce((n, r) => n + 1 + count(r.children ?? []), 0);
 
 function Rows({ rows, depth }: { rows: SessionRow[]; depth: number }) {
   return (
@@ -20,14 +19,18 @@ function Rows({ rows, depth }: { rows: SessionRow[]; depth: number }) {
   );
 }
 
-/** The sub-agent conversations a session spawned, folded under its card, each with its own below it; each opens as a session of its own. */
+/** The sub-agents a session spawned, newest first, folded under its card with each one's own below it. Only the last few days show until asked. */
 export function SubAgents({ rows }: { rows: SessionRow[] }) {
+  const [all, setAll] = useState(false);
   if (!rows.length) return null;
-  const n = count(rows);
+  const shown = recentSubAgents(rows, all);
+  const hidden = countRows(rows) - countRows(shown);
+  const n = countRows(shown);
   return (
     <details className="subagents">
-      <summary>{n} sub-agent{n === 1 ? "" : "s"}</summary>
-      <Rows rows={rows} depth={0} />
+      <summary>{n ? `${n} sub-agent${n === 1 ? "" : "s"}` : `No sub-agents in ${RECENT_DAYS} days`}</summary>
+      <Rows rows={shown} depth={0} />
+      {hidden > 0 && <button className="chip-btn" style={{ width: "100%", minHeight: 44 }} onClick={() => setAll(true)}>Show {hidden} older</button>}
     </details>
   );
 }

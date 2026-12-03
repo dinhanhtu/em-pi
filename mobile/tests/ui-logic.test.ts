@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { recentImages, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { recentImages, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -70,6 +70,26 @@ describe("session filtering", () => {
   });
   test("search also matches the path", () => {
     expect(filterSessions(rows, "all", "/x/nixos").map((r) => r.id)).toEqual(["2"]);
+  });
+});
+
+describe("recentSubAgents", () => {
+  const DAY = 86_400_000;
+  const now = 100 * DAY;
+  const at = (id: string, daysAgo: number, children: SessionRow[] = []): SessionRow => ({ id, agent: "omp", title: id, project: "p", cwd: "/x/p", size: 1, updated: now - daysAgo * DAY, children: children.length ? children : undefined });
+  const ids = (rs: SessionRow[]): string[] => rs.map((r) => r.id);
+  test("only the last three days, newest first", () => {
+    const rows = [at("old", 5), at("a", 2), at("b", 0.5), at("edge", 3.5)];
+    expect(ids(recentSubAgents(rows, false, now))).toEqual(["b", "a"]);
+    expect(ids(recentSubAgents(rows, true, now))).toEqual(["b", "a", "edge", "old"]);
+  });
+  test("an old sub-agent stays when one below it is recent, and nested levels sort too", () => {
+    const rows = [at("lead", 9, [at("x", 2), at("y", 1), at("z", 8)]), at("solo", 0.1)];
+    const shown = recentSubAgents(rows, false, now);
+    expect(ids(shown)).toEqual(["solo", "lead"]);
+    expect(ids(shown[1]!.children!)).toEqual(["y", "x"]);
+    expect(countRows(rows) - countRows(shown)).toBe(1); // z
+    expect(recentSubAgents([at("gone", 9, [at("gone2", 8)])], false, now)).toEqual([]);
   });
 });
 
