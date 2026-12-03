@@ -316,10 +316,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   page to be secure (the tunnel is; `localhost` counts), and falls back to the older copy command
   otherwise. It copies what the screen shows (the last 120 lines); for the whole conversation use the
   Transcript.
-- **Jump to the bottom of the Terminal view** (`GET /api/panes/:id/scroll`, `POST /api/panes/:id/bottom`):
-  swiping up in the ttyd terminal puts tmux in its scrollback (copy mode). While the pane is scrolled a
-  *Bottom* button appears over the terminal and leaves copy mode, back at the live end. The pane
-  screen already has *Latest* for the same thing.
+- **Jump to the top or bottom of the Terminal view** (`GET /api/panes/:id/scroll` answers `{scrolled, canTop}`,
+  `POST /api/panes/:id/top` and `/bottom`): swiping up in the ttyd terminal puts tmux in its scrollback
+  (copy mode). While the pane is scrolled a *Bottom* button appears at the bottom right of the terminal and
+  leaves copy mode, back at the live end; while there is history above what is shown a *Top* button appears
+  at the top right and scrolls to the first line of it. The pane screen has *Top* and *Latest* for the same.
+  A program on the alternate screen (such as nvim itself) has no tmux history, so there is no Top there;
+  scroll inside the program instead.
 - **Attach a picture** (`POST /api/panes/:id/image`, raw body, write token): the composer has a paperclip
   that picks pictures from the phone's library or camera. Each is scaled to at most 2048 px on its long
   side (JPEG; HEIC from an iPhone is converted), uploaded, and shown as a thumbnail you can tap to

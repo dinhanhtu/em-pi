@@ -17,9 +17,9 @@ export function TerminalView({ id }: { id: string }) {
       .catch((err: Error) => setError(err.message));
   }, [id]);
 
-  // tmux shows scrollback after a swipe up in the terminal; the button puts the pane back at the live bottom.
-  const scroll = usePoll<{ scrolled: boolean }>(src ? `/api/panes/${encodeURIComponent(id)}/scroll` : null, 1000);
-  const toBottom = () => post(`/api/panes/${encodeURIComponent(id)}/bottom`).then(scroll.reload, (err: Error) => setError(err.message));
+  // tmux shows scrollback after a swipe up in the terminal; Bottom puts the pane back at the live bottom, Top goes to the first line of its history.
+  const scroll = usePoll<{ scrolled: boolean; canTop: boolean }>(src ? `/api/panes/${encodeURIComponent(id)}/scroll` : null, 1000);
+  const jump = (where: "top" | "bottom") => post(`/api/panes/${encodeURIComponent(id)}/${where}`).then(scroll.reload, (err: Error) => setError(err.message));
 
   return (
     <div className="pane">
@@ -32,7 +32,8 @@ export function TerminalView({ id }: { id: string }) {
       {src && (
         <div className="terminal-wrap">
           <iframe className="terminal-frame" src={src} title={`Terminal for pane ${id}`} allow="clipboard-read; clipboard-write" />
-          {scroll.data?.scrolled && <button className="latest primary" onClick={() => void toBottom()}>Bottom</button>}
+          {scroll.data?.canTop && <button className="latest top primary" onClick={() => void jump("top")}>Top</button>}
+          {scroll.data?.scrolled && <button className="latest primary" onClick={() => void jump("bottom")}>Bottom</button>}
         </div>
       )}
     </div>

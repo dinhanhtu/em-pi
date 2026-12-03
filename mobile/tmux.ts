@@ -74,13 +74,22 @@ export async function leaveScrollback(paneId: string): Promise<boolean> {
   return (await $`tmux copy-mode -q -t ${paneId}`.nothrow().quiet()).exitCode === 0;
 }
 
-/** Whether the pane is showing tmux's scrollback (copy mode) instead of the live bottom; null when there is no such pane. */
-export async function isScrolled(paneId: string): Promise<boolean | null> {
+/** Where the pane is in its scrollback: `scrolled` is whether tmux shows it (copy mode) instead of the live bottom; `canTop` whether there is history above what is shown. Null when there is no such pane. */
+export async function scrollState(paneId: string): Promise<{ scrolled: boolean; canTop: boolean } | null> {
   // Listed rather than asked about by id: tmux answers for the current pane when the id does not exist.
-  const res = await $`tmux list-panes -a -F ${"#{pane_id} #{pane_in_mode}"}`.nothrow().quiet();
+  const res = await $`tmux list-panes -a -F ${"#{pane_id} #{pane_in_mode} #{?pane_in_mode,#{scroll_position},0} #{history_size}"}`.nothrow().quiet();
   if (res.exitCode !== 0) return null;
   const line = res.stdout.toString("utf8").split("\n").find((l) => l.startsWith(`${paneId} `));
-  return line === undefined ? null : line.endsWith(" 1");
+  if (line === undefined) return null;
+  const [, mode, above, history] = line.split(" ");
+  return { scrolled: mode === "1", canTop: Number(history) > Number(above) };
+}
+
+/** Scrolls the pane's tmux scrollback view to its first line; false when there is no such pane. Harmless when there is no history. */
+export async function scrollToTop(paneId: string): Promise<boolean> {
+  if ((await $`tmux copy-mode -t ${paneId}`.nothrow().quiet()).exitCode !== 0) return false;
+  await $`tmux send-keys -t ${paneId} -X history-top`.nothrow().quiet();
+  return true;
 }
 
 /** Drops the pane's scrollback (what is above its visible screen). */
