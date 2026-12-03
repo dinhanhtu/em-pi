@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { get, post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
-import { go } from "../router.ts";
+import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { Screen } from "../ui/Screen.tsx";
+import { SshPanel } from "../ui/SshPanel.tsx";
 
 export function PaneView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
@@ -37,6 +38,10 @@ export function PaneView({ id }: { id: string }) {
         {data?.agent && <button onClick={transcript}>Transcript</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
+      <div className="pane-tools">
+        <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        <SshPanel paneId={id} />
+      </div>
       <Screen text={data?.lines ?? ""} />
       {data?.agent && <PaneImages paneId={id} />}
       {data?.interactive ? (

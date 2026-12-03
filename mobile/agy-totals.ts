@@ -22,6 +22,15 @@ export function totalTokens(rows: AgyUsageRow[], parentOf: Map<string, string>):
   return totals;
 }
 
+/** Pure: each conversation's own tokens, sub-agents left out. */
+export function ownTokens(rows: AgyUsageRow[]): Map<string, number> {
+  const own = new Map<string, number>();
+  for (const r of rows) own.set(r.conversation, (own.get(r.conversation) ?? 0) + r.input + r.output + r.cacheRead);
+  return own;
+}
+
+export const agyOwnTokens = (root = agyDir()): Map<string, number> => ownTokens(readAgyUsage(root));
+
 export function agyTokenTotals(root = agyDir()): Map<string, number> {
   const parentOf = new Map<string, string>();
   const file = join(root, "conversation_summaries.db");

@@ -77,6 +77,39 @@ export function nestChildren(sessions: AgySession[], byParent: Map<string, AgySe
   });
 }
 
+const readable = (root: string, r: DbRow) => UUID_RE.test(r.conversation_id) && existsSync(transcriptPath(root, r.conversation_id));
+
+/** Every sub-agent conversation with a transcript, grouped by the conversation that spawned it, oldest first. */
+function subAgentsByParent(db: Database, root: string): Map<string, AgySession[]> {
+  const kids = db
+    .query<DbRow, []>(
+      `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id, agent_name, preview
+       FROM conversation_summaries
+       WHERE parent_conversation_id != ''
+       ORDER BY last_modified_time ASC`,
+    )
+    .all();
+  const byParent = new Map<string, AgySession[]>();
+  for (const r of kids.filter((k) => readable(root, k))) byParent.set(r.parent_conversation_id, [...(byParent.get(r.parent_conversation_id) ?? []), rowToSession(r, root)]);
+  return byParent;
+}
+
+/** The sub-agents of one conversation, nested as in the list. */
+export function agyChildren(id: string, root = agyDir()): AgySession[] {
+  const dbPath = join(root, "conversation_summaries.db");
+  if (!existsSync(dbPath)) return [];
+  let db: Database | null = null;
+  try {
+    db = new Database(dbPath, { readonly: true });
+    const byParent = subAgentsByParent(db, root);
+    return nestChildren(byParent.get(id) ?? [], byParent, 1);
+  } catch {
+    return [];
+  } finally {
+    db?.close();
+  }
+}
+
 /** List top-level conversations that have a transcript file, newest first, each with its sub-agents nested. */
 export function listAgySessions(limit = 60, root = agyDir()): AgySession[] {
   const dbPath = join(root, "conversation_summaries.db");
@@ -92,18 +125,8 @@ export function listAgySessions(limit = 60, root = agyDir()): AgySession[] {
          ORDER BY last_modified_time DESC LIMIT ?`,
       )
       .all(Math.min(Math.max(limit, 1), 200));
-    const kids = db
-      .query<DbRow, []>(
-        `SELECT conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id, agent_name, preview
-         FROM conversation_summaries
-         WHERE parent_conversation_id != ''
-         ORDER BY last_modified_time ASC`,
-      )
-      .all();
-    const readable = (r: DbRow) => UUID_RE.test(r.conversation_id) && existsSync(transcriptPath(root, r.conversation_id));
-    const byParent = new Map<string, AgySession[]>();
-    for (const r of kids.filter(readable)) byParent.set(r.parent_conversation_id, [...(byParent.get(r.parent_conversation_id) ?? []), rowToSession(r, root)]);
-    return nestChildren(rows.filter(readable).map((r) => rowToSession(r, root)), byParent);
+    const byParent = subAgentsByParent(db, root);
+    return nestChildren(rows.filter((r) => readable(root, r)).map((r) => rowToSession(r, root)), byParent);
   } catch {
     return [];
   } finally {

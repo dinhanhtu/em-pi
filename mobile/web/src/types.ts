@@ -64,6 +64,7 @@ export interface Screen {
 export type Route =
   | { name: "panes" }
   | { name: "pane"; id: string }
+  | { name: "terminal"; id: string }
   | { name: "sessions" }
   | { name: "session"; id: string }
   | { name: "tasks" }

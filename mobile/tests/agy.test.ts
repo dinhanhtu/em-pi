@@ -221,8 +221,12 @@ describe("agy session routes", () => {
     expect(list.sessions.find((x) => x.id === CONV_A)?.children?.map((c) => [c.id, c.agentName, typeof c.tokens])).toEqual([[CONV_SUB, "research", "number"]]);
     const page = (await (await get(`/api/sessions/${CONV_SUB}`, "t"))!.json()) as { parent?: { id: string; title: string }; agentName?: string };
     expect(page).toMatchObject({ agentName: "research", parent: { id: CONV_A, title: "Agy Project One" } });
-    const top = (await (await get(`/api/sessions/${CONV_A}?limit=5`, "t"))!.json()) as { parent?: unknown };
+    const top = (await (await get(`/api/sessions/${CONV_A}?limit=5`, "t"))!.json()) as { parent?: unknown; children: { id: string; agentName?: string; tokens: number }[]; totals: { own?: number; subagents?: number } };
     expect(top.parent).toBeUndefined();
+    // The session view nests its sub-agents and splits the total; a conversation with none has no split.
+    expect(top.children.map((c) => [c.id, c.agentName, typeof c.tokens])).toEqual([[CONV_SUB, "research", "number"]]);
+    expect(top.totals).toMatchObject({ own: expect.any(Number), subagents: expect.any(Number) });
+    expect(page).not.toHaveProperty("totals.subagents");
   });
 
   test("unknown uuid returns 404", async () => {

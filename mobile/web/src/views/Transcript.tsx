@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { go } from "../router.ts";
-import { groupEntries, totalsLabel } from "../logic.ts";
-import type { Entry } from "../types.ts";
+import { groupEntries, splitLabel, totalsLabel } from "../logic.ts";
+import type { Entry, SessionRow } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
+import { SubAgents } from "../ui/SubAgents.tsx";
 
 interface Page {
   project: string;
@@ -12,7 +13,8 @@ interface Page {
   agent?: string;
   agentName?: string;
   parent?: { id: string; title: string };
-  totals?: { cost: number | null; tokens: number };
+  totals?: { cost: number | null; tokens: number; own?: number; subagents?: number };
+  children?: SessionRow[];
   entries: Entry[];
   cursor: number | null;
 }
@@ -127,7 +129,13 @@ export function Transcript({ id }: { id: string }) {
           {page.agentName ? `${page.agentName} sub-agent` : "Sub-agent"} of · {page.parent.title}
         </a>
       )}
-      {page?.totals && page.totals.tokens > 0 && <div className="totals-bar">Session total · {totalsLabel(page.totals)}</div>}
+      {page?.totals && page.totals.tokens > 0 && (
+        <div className="totals-bar">
+          Session total · {totalsLabel(page.totals)}
+          {splitLabel(page.totals) && <div className="sub">{splitLabel(page.totals)}</div>}
+        </div>
+      )}
+      {!!page?.children?.length && <div className="totals-bar"><SubAgents rows={page.children} /></div>}
       <div className="content" ref={box}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, false)}>Load earlier</button>}

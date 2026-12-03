@@ -15,6 +15,7 @@ import { IdleTracker, Notifier } from "./notify.ts";
 import { loadVapid, makeSender, sendToAll, SubscriptionStore } from "./push.ts";
 import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
+import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
 import { startWatcher } from "./watch.ts";
 import { loginPage, serveStatic } from "./web.ts";
 
@@ -50,10 +51,11 @@ const notifier = new Notifier(
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier };
 startWatcher(tracker, notifier, () => store.list().length > 0);
 
-Bun.serve({
+Bun.serve<WsData>({
   port,
   hostname: host,
-  async fetch(req) {
+  websocket: terminalSocket,
+  async fetch(req, srv) {
     const url = new URL(req.url);
 
     if (url.pathname === "/login") {
@@ -82,6 +84,10 @@ Bun.serve({
       if (!isAuthed(req, TOKEN)) return Response.json({ error: "unauthorized" }, { status: 401 });
       return Response.json(await triggerCollab(decodeURIComponent(collabMatch[1]!), collabMatch[2] as CollabMode));
     }
+
+    const term = await handleTerminal(req, url, srv, TOKEN);
+    if (term === "upgraded") return undefined;
+    if (term) return term;
 
     const handled = await handleApi(req, url, api);
     if (handled) return handled;

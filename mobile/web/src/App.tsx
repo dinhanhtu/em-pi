@@ -10,6 +10,7 @@ import { PaneView } from "./views/PaneView.tsx";
 import { Sessions } from "./views/Sessions.tsx";
 import { Stats } from "./views/Stats.tsx";
 import { Tasks } from "./views/Tasks.tsx";
+import { TerminalView } from "./views/TerminalView.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 
 const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "Stats" } as const;
@@ -29,6 +30,7 @@ export function App() {
   }, []);
 
   if (route.name === "pane") return <PaneView id={route.id} />;
+  if (route.name === "terminal") return <TerminalView id={route.id} />;
   if (route.name === "session") return <Transcript id={route.id} />;
 
   const attention = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;

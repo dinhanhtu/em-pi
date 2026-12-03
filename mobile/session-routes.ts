@@ -2,8 +2,8 @@
 // Transcripts contain whatever the agent saw, secrets included; a configured token is required.
 
 import { PANE_ID_RE } from "./agents.ts";
-import { agyDir, agySessForCwd, type AgySession, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
-import { agyTokenTotals } from "./agy-totals.ts";
+import { agyChildren, agyDir, agySessForCwd, type AgySession, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
+import { agyOwnTokens, agyTokenTotals } from "./agy-totals.ts";
 import { agyPage } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
@@ -21,6 +21,13 @@ import { readPage } from "./transcript.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const num = (v: string | null): number | undefined => (v !== null && /^\d+$/.test(v) ? Number(v) : undefined);
+
+/** A conversation and its sub-agents, each with the tokens it and everything below it used. */
+const withTokens = (s: AgySession, tokens: Map<string, number>): AgySession & { tokens: number } => ({
+  ...s,
+  tokens: tokens.get(s.id) ?? 0,
+  ...(s.children ? { children: s.children.map((c) => withTokens(c, tokens)) } : {}),
+});
 
 export async function handleSessions(req: Request, url: URL, token: string | null): Promise<Response | null> {
   const path = url.pathname;
@@ -46,8 +53,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const totals = omp.length ? sessionTotals() : new Map();
     const ompMapped = omp.map(({ file, ...s }) => ({ ...s, ...totalsOfSession(totals, file), agent: "omp" as const }));
     const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
-    const withTokens = (s: AgySession): AgySession & { tokens: number } => ({ ...s, tokens: tokens.get(s.id) ?? 0, ...(s.children ? { children: s.children.map(withTokens) } : {}) });
-    const agyMapped = agy.map(withTokens);
+    const agyMapped = agy.map((s) => withTokens(s, tokens));
     const claudeTokens = claude.length ? await claudeTokenTotals() : new Map<string, number>();
     const claudeMapped = claude.map((s) => ({ ...s, tokens: claudeTokens.get(s.id) ?? 0 }));
     const merged = [...ompMapped, ...agyMapped, ...claudeMapped].sort((a, b) => b.updated - a.updated);
@@ -100,8 +106,12 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   const agySession = findAgyConversation(rawId);
   if (!agySession) return fail(404, "Session not found.");
   const page = await agyPage(rawId, num(url.searchParams.get("before")), num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId));
-  const totals = { cost: null, tokens: agyTokenTotals().get(rawId) ?? 0 }; // agy records no price
+  const tokens = agyTokenTotals();
+  const children = agyChildren(rawId).map((c) => withTokens(c, tokens));
+  const total = tokens.get(rawId) ?? 0;
+  // agy records no price. `own` is this conversation alone, `subagents` everything spawned below it.
+  const totals = { cost: null, tokens: total, ...(children.length ? { own: agyOwnTokens().get(rawId) ?? 0, subagents: children.reduce((n, c) => n + c.tokens, 0) } : {}) };
   const parent = agySession.parent ? findAgyConversation(agySession.parent) : null;
   const parentOf = parent ? { id: parent.id, title: parent.title } : undefined;
-  return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, agentName: agySession.agentName, parent: parentOf, totals, ...page });
+  return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, agentName: agySession.agentName, parent: parentOf, children, totals, ...page });
 }

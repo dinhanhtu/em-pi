@@ -261,6 +261,26 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   or as a `brain/<id>` directory before any file is opened. The transcript layout is observed,
   not a documented agy contract; unknown lines are skipped silently.
 
+## Terminal and SSH from a pane
+
+The pane view has a **Terminal** button and an **SSH** panel.
+
+- **Terminal** (`POST /api/panes/:id/terminal`, then `/term/<n>/`): starts `ttyd` for that pane
+  and opens it in the page, typeable. ttyd listens on 127.0.0.1 only; the dashboard proxies
+  HTTP and the websocket and requires the same token as every write route, so it works through
+  the tunnel. It runs `tmux new-session -t <session>` (a second client in the pane's session
+  group, so the desktop client's current window does not move), selects the pane's window and
+  pane, and drops that client when the page closes. tmux sizes a window to its smallest client:
+  while the phone is attached, the desktop window shrinks to the phone's width, and returns on
+  disconnect. ttyd stops after 10 idle minutes with no open socket; at most 4 run at once.
+- **SSH** (`GET /api/panes/:id/ssh`): the `ssh -t user@host '...tmux new-session -t ...'` command
+  for the same attach, with Copy and an `ssh://` link for SSH apps. The host is `MOBILE_SSH_HOST`,
+  else this machine's Tailscale IPv4, else its hostname; `MOBILE_SSH_PORT` overrides 22. The
+  phone needs a route to the host (Tailscale) and a key authorised for your user: the dashboard
+  token does not grant SSH access.
+- **Risk.** A terminal is a full shell on this machine behind one token, through a public tunnel
+  if you use Option B. Set `MOBILE_TERMINAL=off` to refuse both routes; `TTYD_BIN` picks the ttyd binary.
+
 ## The dashboard UI (React)
 
 Spec: `specs/004-mobile-ui-react/`. The page is a Vite + React + TypeScript app in
@@ -320,6 +340,9 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **Tasks**: the page opens with today's per-agent totals; tap a row to open Stats.
 - **Session view**: a "Session total" bar under the title shows that session's cost and
   tokens (same sources as the list; agy tokens only).
+  An agy conversation that spawned sub-agents splits it ("own 4.1M + sub-agents 54.8M") and lists
+  them under the bar with their tokens; `GET /api/sessions/:id` returns `children` and
+  `totals.own` / `totals.subagents` for it.
 - **Sessions**: omp and agy together, filter by agent, search by title, project
   or path. Transcripts collapse runs of tool calls, render code fences, inline
   code and bold, and page back automatically until they reach real messages.

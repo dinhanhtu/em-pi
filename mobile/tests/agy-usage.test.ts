@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { totalTokens } from "../agy-totals.ts";
+import { ownTokens, totalTokens } from "../agy-totals.ts";
 import { buildTokenReport } from "../token-stats.ts";
 import { parseGen, parseStep } from "../agy-usage.ts";
 import { readBattery } from "../system.ts";
@@ -87,6 +87,14 @@ describe("totalTokens", () => {
     const parents = new Map([["sub", "main"], ["subsub", "sub"]]);
     const t = totalTokens([row("main", 10), row("sub", 5), row("subsub", 1), row("other", 7)], parents);
     expect([t.get("main"), t.get("sub"), t.get("subsub"), t.get("other")]).toEqual([16, 6, 1, 7]);
+  });
+
+  test("own tokens leave the sub-agents out, so own + sub-agents = total", () => {
+    const rows = [row("main", 10), row("sub", 5), row("main", 2)];
+    const own = ownTokens(rows);
+    const total = totalTokens(rows, new Map([["sub", "main"]]));
+    expect([own.get("main"), own.get("sub")]).toEqual([12, 5]);
+    expect(own.get("main")! + own.get("sub")!).toBe(total.get("main")!);
   });
 
   test("a parent cycle in corrupt data cannot loop", () => {

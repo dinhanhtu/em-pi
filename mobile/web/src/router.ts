@@ -5,6 +5,7 @@ export function parseHash(hash: string): Route {
   const [, name, id] = hash.replace(/^#/, "").split("/");
   const arg = id ? decodeURIComponent(id) : "";
   if (name === "pane" && arg) return { name: "pane", id: arg };
+  if (name === "terminal" && arg) return { name: "terminal", id: arg };
   if (name === "session" && arg) return { name: "session", id: arg };
   if (name === "sessions") return { name: "sessions" };
   if (name === "tasks") return { name: "tasks" };
@@ -16,6 +17,7 @@ export const go = (path: string): void => {
   location.hash = path;
 };
 
+export const terminalHash = (id: string): string => `#/terminal/${encodeURIComponent(id)}`;
 export const paneHash = (id: string): string => `#/pane/${encodeURIComponent(id)}`;
 
 /** Notification links arrive as /?pane=%12: turn that into a hash route once. */

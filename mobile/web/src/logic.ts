@@ -85,6 +85,10 @@ export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-
 /** "$149 · 570M tokens"; agy has no price, so it shows tokens only. */
 export const totalsLabel = (t: { cost: number | null; tokens: number }): string => `${t.cost ? `${money(t.cost)} · ` : ""}${compact(t.tokens)} tokens`;
 
+/** "own 4.1M + sub-agents 54.8M" for a session that spawned sub-agents, else "". */
+export const splitLabel = (t: { own?: number; subagents?: number }): string =>
+  t.subagents ? `own ${compact(t.own ?? 0)} + sub-agents ${compact(t.subagents)}` : "";
+
 /** Newest images in a session's recent entries, oldest first, without repeats. */
 export function recentImages(entries: Entry[], max = 8): string[] {
   return [...new Set(entries.flatMap((e) => e.images ?? []))].slice(-max);
