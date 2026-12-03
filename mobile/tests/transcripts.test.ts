@@ -169,14 +169,14 @@ describe("pasted images", () => {
 
   test("omp blob references become image hashes; inline images keep a text placeholder", () => {
     const user = (content: unknown[]) => renderEntry({ type: "message", id: "u", timestamp: "t", message: { role: "user", content } });
-    expect(user([{ type: "text", text: "see" }, image(`blob:sha256:${HASH}`)])).toMatchObject([{ kind: "user", text: "see", images: [HASH] }]);
-    expect(user([image(`blob:sha256:${HASH}`)])).toMatchObject([{ kind: "user", text: "", images: [HASH] }]);
+    expect(user([{ type: "text", text: "see" }, image(`blob:sha256:${HASH}`)])).toMatchObject([{ kind: "user", text: "see", images: [`/api/blobs/${HASH}`] }]);
+    expect(user([image(`blob:sha256:${HASH}`)])).toMatchObject([{ kind: "user", text: "", images: [`/api/blobs/${HASH}`] }]);
     expect(user([image("data:image/png;base64,AAAA")])).toMatchObject([{ kind: "user", text: "[image]" }]);
     expect(user([image("blob:sha256:../../etc/passwd")])[0]!.images).toBeUndefined();
   });
 
   test("a tool result keeps the images it returned", () => {
     const r = renderEntry({ type: "message", id: "r", timestamp: "t", message: { role: "toolResult", toolName: "browser", content: [{ type: "text", text: "shot" }, image(`blob:sha256:${HASH}`)] } });
-    expect(r[0]).toMatchObject({ kind: "result", images: [HASH] });
+    expect(r[0]).toMatchObject({ kind: "result", images: [`/api/blobs/${HASH}`] });
   });
 });

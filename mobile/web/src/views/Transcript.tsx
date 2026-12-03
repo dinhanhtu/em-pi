@@ -17,12 +17,12 @@ interface Page {
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
-function Images({ hashes }: { hashes: string[] }) {
+function Images({ urls }: { urls: string[] }) {
   return (
     <div className="images">
-      {hashes.map((h) => (
-        <a key={h} href={`/api/blobs/${h}`} target="_blank" rel="noreferrer" aria-label="Open image full size">
-          <img src={`/api/blobs/${h}`} loading="lazy" alt="Pasted image" />
+      {urls.map((u) => (
+        <a key={u} href={u} target="_blank" rel="noreferrer" aria-label="Open image full size">
+          <img src={u} loading="lazy" alt="Pasted image" />
         </a>
       ))}
     </div>
@@ -37,7 +37,7 @@ function Bubble({ e }: { e: Entry }) {
     return (
       <details className="result">
         <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
-        {e.images && <Images hashes={e.images} />}
+        {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>
       </details>
     );
@@ -45,7 +45,7 @@ function Bubble({ e }: { e: Entry }) {
   return (
     <div className={`msg ${e.kind}`}>
       {e.kind === "assistant" ? <Markdown text={text} /> : text}
-      {e.images && <Images hashes={e.images} />}
+      {e.images && <Images urls={e.images} />}
       <time>{stamp(e.ts)}</time>
     </div>
   );

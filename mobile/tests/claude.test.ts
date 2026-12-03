@@ -2,9 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { handleClaudeImage } from "../claude-images.ts";
 import { handleSessions } from "../session-routes.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions, sessionCost } from "../claude-sessions.ts";
-import { parseClaudeLine } from "../claude-transcript.ts";
+import { claudeLineParser, listImages } from "../claude-transcript.ts";
 import { claudeTokenTotals, parseUsageLine, readClaudeUsage, spreadCost } from "../claude-usage.ts";
 import { buildTokenReport } from "../token-stats.ts";
 
@@ -13,6 +14,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const ID_A = "11111111-1111-4111-8111-111111111111";
 const ID_B = "22222222-2222-4222-8222-222222222222";
+const parseClaudeLine = claudeLineParser(ID_A);
 const asst = (id: string, ts: string, output: number, blocks: unknown[] = [{ type: "text", text: "hi" }], extra: object = {}) =>
   JSON.stringify({ type: "assistant", uuid: `u-${id}-${output}`, timestamp: ts, cwd: "/home/u/proj", message: { id, model: "claude-sonnet", usage: { input_tokens: 5, output_tokens: output, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 }, content: blocks }, ...extra });
 const user = (text: unknown, extra: object = {}) => JSON.stringify({ type: "user", uuid: "uu", timestamp: "2026-12-02T10:00:00Z", cwd: "/home/u/proj", message: { content: text }, ...extra });
@@ -115,6 +117,45 @@ describe("claude session route", () => {
       const body = (await res!.json()) as { agent: string; totals: { cost: number | null; tokens: number } };
       expect(body.agent).toBe("claude");
       expect(body.totals).toEqual({ cost: 2, tokens: 165 + 132 });
+    } finally {
+      if (saved === undefined) delete process.env.CLAUDE_DIR;
+      else process.env.CLAUDE_DIR = saved;
+    }
+  });
+});
+
+describe("claude images", () => {
+  const PNG_B64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]).toString("base64");
+  const TEXT_B64 = Buffer.from("<script>alert(1)</script>").toString("base64");
+  const UU = "33333333-3333-4333-8333-333333333333";
+  const image = (data: string) => ({ type: "image", source: { type: "base64", media_type: "image/png", data } });
+  const userLine = (uuid: string, content: unknown[]) => JSON.stringify({ type: "user", uuid, timestamp: "2026-12-02T10:00:00Z", cwd: "/home/u/proj", message: { content } });
+
+  test("images in a user message and in a tool result get stable URLs, in document order", () => {
+    const entries = claudeLineParser(ID_A)(userLine(UU, [{ type: "text", text: "see [Image #1]" }, image(PNG_B64), { type: "tool_result", content: [{ type: "text", text: "shot" }, image(PNG_B64)] }]));
+    expect(entries.map((e) => [e.kind, e.text, e.images])).toEqual([
+      ["user", "see [Image #1]", undefined],
+      ["user", "", [`/api/sessions/${ID_A}/images/${UU}/0`]],
+      ["result", "shot", [`/api/sessions/${ID_A}/images/${UU}/1`]],
+    ]);
+    expect(listImages([{ type: "text", text: "x" }, { type: "image", source: { type: "url" } }])).toEqual([]);
+  });
+
+  test("the route decodes the nth image and refuses non-images and bad ids", async () => {
+    const saved = process.env.CLAUDE_DIR;
+    process.env.CLAUDE_DIR = root;
+    try {
+      writeFileSync(join(root, "projects", "-home-u-proj", "44444444-4444-4444-8444-444444444444.jsonl"), [userLine("55555555-5555-4555-8555-555555555555", [image(TEXT_B64)]), userLine(UU, [image(PNG_B64), image(TEXT_B64)])].join("\n") + "\n");
+      const S = "44444444-4444-4444-8444-444444444444";
+      const get = (path: string, auth = true) => handleClaudeImage(new Request(`http://x${path}`, { headers: auth ? { authorization: "Bearer t" } : {} }), new URL(`http://x${path}`), "t");
+      const ok = (await get(`/api/sessions/${S}/images/${UU}/0`))!;
+      expect([ok.status, ok.headers.get("content-type")]).toEqual([200, "image/png"]);
+      expect((await get(`/api/sessions/${S}/images/${UU}/1`))!.status).toBe(415);
+      expect((await get(`/api/sessions/${S}/images/${UU}/5`))!.status).toBe(404);
+      expect((await get(`/api/sessions/${S}/images/66666666-6666-4666-8666-666666666666/0`))!.status).toBe(404);
+      expect((await get(`/api/sessions/${S}/images/..%2Fx/0`))!.status).toBe(400);
+      expect((await get(`/api/sessions/${S}/images/${UU}/0`, false))!.status).toBe(401);
+      expect(await get("/api/sessions")).toBeNull();
     } finally {
       if (saved === undefined) delete process.env.CLAUDE_DIR;
       else process.env.CLAUDE_DIR = saved;

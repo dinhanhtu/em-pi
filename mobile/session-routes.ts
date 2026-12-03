@@ -6,7 +6,7 @@ import { agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcript
 import { agyTokenTotals } from "./agy-totals.ts";
 import { parseAgyLine } from "./agy-transcript.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
-import { parseClaudeLine } from "./claude-transcript.ts";
+import { claudeLineParser } from "./claude-transcript.ts";
 import { claudeTokenTotals } from "./claude-usage.ts";
 import { requireWrite } from "./auth.ts";
 import { resolveOmpTargets } from "./detect.ts";
@@ -90,7 +90,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   const claude = findClaudeSession(rawId);
   if (claude) {
-    const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), parseClaudeLine);
+    const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), claudeLineParser(rawId));
     const totals = { cost: claude.cost, tokens: (await claudeTokenTotals()).get(rawId) ?? 0 };
     return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, totals, ...page });
   }

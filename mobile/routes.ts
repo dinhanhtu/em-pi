@@ -11,6 +11,7 @@ import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { handleBlob } from "./blobs.ts";
+import { handleClaudeImage } from "./claude-images.ts";
 import { handleSessions } from "./session-routes.ts";
 
 export interface ApiContext {
@@ -43,7 +44,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const path = url.pathname;
   const post = req.method === "POST";
 
-  const blob = await handleBlob(req, url, ctx.token);
+  const blob = (await handleBlob(req, url, ctx.token)) ?? (await handleClaudeImage(req, url, ctx.token));
   if (blob) return blob;
   const sessions = await handleSessions(req, url, ctx.token);
   if (sessions) return sessions;

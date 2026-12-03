@@ -293,7 +293,9 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   PNG) show as previews in the transcript; tap one to open it full size. They are served from
   omp's blob store (`OMP_BLOBS_DIR`, default `~/.omp/agent/blobs`) by `GET /api/blobs/<sha256>`,
   which needs the token and refuses anything whose bytes are not PNG, JPEG, GIF or WebP.
-  Claude Code and agy transcripts do not show images yet.
+  Claude Code images (base64 inside the session file) preview the same way, decoded on demand by
+  `GET /api/sessions/<id>/images/<uuid>/<n>` with the same image check. agy transcripts do not show
+  images yet.
 - **Tasks**: the page opens with today's per-agent totals; tap a row to open Stats.
 - **Session view**: a "Session total" bar under the title shows that session's cost and
   tokens (same sources as the list; agy tokens only).

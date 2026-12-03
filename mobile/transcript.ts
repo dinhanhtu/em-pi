@@ -13,7 +13,7 @@ export interface Entry {
   text: string;
   tool?: string;
   truncated?: boolean;
-  images?: string[]; // sha256 of pasted images in omp's blob store
+  images?: string[]; // URLs of images attached to the entry
 }
 
 const CHUNK = 1024 * 1024;
@@ -39,12 +39,12 @@ function blocksText(content: unknown): string {
 
 const BLOB_REF = /^blob:sha256:([0-9a-f]{64})$/;
 
-/** Blob hashes of the images in a message; inline (non-blob) images stay a text placeholder. */
+/** URLs of omp blob-store images in a message; inline (non-blob) images stay a text placeholder. */
 function blobImages(content: unknown): string[] {
   if (!Array.isArray(content)) return [];
   return (content as Block[]).flatMap((b) => {
     const hash = b.type === "image" && typeof b.data === "string" ? BLOB_REF.exec(b.data)?.[1] : undefined;
-    return hash ? [hash] : [];
+    return hash ? [`/api/blobs/${hash}`] : [];
   });
 }
 
