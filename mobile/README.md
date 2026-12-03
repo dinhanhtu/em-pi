@@ -268,6 +268,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   that already run an agent are refused, so nothing is typed into them. `GET .../screen` reports
   `launch: "shell" | "nvim" | null`. An agent other than omp inside an nvim terminal is not
   detected, so the buttons can show there.
+- **Restart / Close** (`POST /api/panes/:id/restart|close`, write token): a pane with an agent gets
+  both buttons (each asks first). The agent is found from the pane (the foreground job on its tty, or
+  the omp inside an nvim terminal), never from the request, and its whole process group gets SIGTERM,
+  then SIGKILL after 3 s. Close leaves the pane at its shell. Restart waits for the prompt and types
+  the command line the agent was started with (flags kept, from `/proc/<pid>/cmdline`, run from its
+  directory); in nvim it types into the terminal when a shell is still there, else opens a new
+  toggleterm float. It does not resume the conversation. An agent that is the pane's own process cannot
+  be restarted (closing it closes the pane), but can be closed.
 - **Pane link.** `/api/panes/:id/session` now also resolves agy panes: finds the `agy`
   process under the pane via `/proc`, reads its cwd, and matches it against the conversation
   workspace list. No live agy process is required for the pure `agySessForCwd` mapping.

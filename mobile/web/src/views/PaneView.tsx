@@ -3,6 +3,7 @@ import { get, post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
+import { AgentControls } from "../ui/AgentControls.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
@@ -16,11 +17,12 @@ export function PaneView({ id }: { id: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const data = screen.data;
 
-  const act = async (run: () => Promise<unknown>) => {
+  const act = async <T,>(run: () => Promise<T>): Promise<T | undefined> => {
     setMessage(null);
     try {
-      await run();
+      const out = await run();
       screen.reload();
+      return out;
     } catch (err) {
       setMessage((err as Error).message);
     }
@@ -41,6 +43,7 @@ export function PaneView({ id }: { id: string }) {
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />
       </div>
       <Screen text={data?.lines ?? ""} />
