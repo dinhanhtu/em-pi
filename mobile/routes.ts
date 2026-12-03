@@ -4,12 +4,10 @@ import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
-import { readAgyUsage } from "./agy-usage.ts";
-import { readClaudeUsage } from "./claude-usage.ts";
-import { buildTokenReport } from "./token-stats.ts";
 import { readBattery, readDisk } from "./system.ts";
 import { readQuota } from "./quota.ts";
-import { buildReport, isRange, refreshStats, statsAvailable } from "./stats.ts";
+import { isRange } from "./stats.ts";
+import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { handleSessions } from "./session-routes.ts";
@@ -73,18 +71,16 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     return Response.json({ ok: true, ...readQuota() });
   }
 
-  if (path === "/api/stats" && req.method === "GET") {
+  if ((path === "/api/stats" || path === "/api/stats/summary") && req.method === "GET") {
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
     const range = url.searchParams.get("range") ?? "7d";
     if (!isRange(range)) return fail(400, "range must be today, 7d, 30d or all");
+    if (path === "/api/stats/summary") return Response.json({ ok: true, range, agents: await buildSummary(range) });
     const source = url.searchParams.get("source") ?? "omp";
-    if (source !== "omp" && source !== "agy" && source !== "claude") return fail(400, "source must be omp, agy or claude");
+    if (!isSource(source)) return fail(400, "source must be omp, agy or claude");
     try {
-      if (source === "agy") return Response.json({ ok: true, ...buildTokenReport("agy", range, readAgyUsage()) });
-      if (source === "claude") return Response.json({ ok: true, ...buildTokenReport("claude", range, await readClaudeUsage()) });
-      if (!statsAvailable()) return fail(404, "No omp stats database yet: run `omp stats` once.");
-      await refreshStats();
-      return Response.json({ ok: true, ...buildReport(range) });
+      const report = await reportFor(source, range);
+      return report ? Response.json({ ok: true, ...report }) : fail(404, "No omp stats database yet: run `omp stats` once.");
     } catch (err) {
       return fail(500, (err as Error).message);
     }

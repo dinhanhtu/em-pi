@@ -304,8 +304,11 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   session in its directory. Transcripts show your prompts, replies, tool calls and results;
   thinking, injected reminders and sub-agent turns are left out. The session list returns
   up to `limit` sessions per agent.
-- **Stats**: `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`.
-  - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`) read-only, after a throttled
+- **Stats**: the page opens with a per-agent totals table (requests, cost, tokens for the chosen
+  range; `GET /api/stats/summary?range=`). Tap a row to open that agent's details below.
+  agy shows `n/a` for cost. `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`
+  returns one agent's full report.
+  - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`, read on each request) read-only, after a throttled
     (1/min) incremental `omp stats --summary`. Costs are omp's API-equivalent estimates.
   - *agy* decodes per-request usage from the protobuf in each
     `~/.gemini/antigravity-cli/conversations/<id>.db` (step metadata for tokens and time,

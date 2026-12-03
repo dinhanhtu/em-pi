@@ -7,7 +7,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const STATS_DB = process.env.OMP_STATS_DB ?? join(homedir(), ".omp", "stats.db");
+/** Read on each call so a test or a restarted service can point at another database. */
+export const statsDbPath = (): string => process.env.OMP_STATS_DB ?? join(homedir(), ".omp", "stats.db");
 export const RANGES = ["today", "7d", "30d", "all"] as const;
 export type Range = (typeof RANGES)[number];
 
@@ -56,7 +57,7 @@ export function openStats(file: string): Database {
   return conn;
 }
 
-export function buildReport(range: Range, file = STATS_DB, now = Date.now()): StatsReport {
+export function buildReport(range: Range, file = statsDbPath(), now = Date.now()): StatsReport {
   const conn = openStats(file);
   const since = sinceMs(range, now);
   const group = (col: "model" | "folder"): Group[] =>
@@ -97,4 +98,4 @@ export async function refreshStats(waitMs = 3000, now = Date.now()): Promise<voi
   }
 }
 
-export const statsAvailable = (file = STATS_DB): boolean => existsSync(file);
+export const statsAvailable = (file = statsDbPath()): boolean => existsSync(file);

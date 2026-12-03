@@ -3,7 +3,7 @@
 // counts toward every ancestor path and a session looks itself up by its own path.
 
 import { dirname } from "node:path";
-import { STATS_DB, openStats, statsAvailable } from "./stats.ts";
+import { openStats, statsAvailable, statsDbPath } from "./stats.ts";
 
 const TTL_MS = 30_000;
 export interface Totals {
@@ -12,7 +12,7 @@ export interface Totals {
 }
 let cached: { at: number; file: string; totals: Map<string, Totals> } | null = null;
 
-export function sessionTotals(file = STATS_DB, now = Date.now()): Map<string, Totals> {
+export function sessionTotals(file = statsDbPath(), now = Date.now()): Map<string, Totals> {
   if (cached && cached.file === file && now - cached.at < TTL_MS) return cached.totals;
   const totals = new Map<string, Totals>();
   if (statsAvailable(file)) {

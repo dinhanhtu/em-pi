@@ -2,6 +2,7 @@ import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money } from "../logic.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
+import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 
@@ -88,16 +89,17 @@ export function Stats() {
 
   return (
     <>
+      <div className="toolbar chips" role="group" aria-label="Time range">
+        {RANGES.map((r) => (
+          <button key={r.id} className="chip-btn" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
+        ))}
+      </div>
+      <AgentTotals range={range} selected={source} onSelect={setSource} />
       <QuotaStrip />
       <SystemStrip />
       <div className="toolbar chips source-switch" role="group" aria-label="Usage source">
         {SOURCES.map((x) => (
           <button key={x.id} className="chip-btn" aria-pressed={source === x.id} onClick={() => setSource(x.id)}>{x.label}</button>
-        ))}
-      </div>
-      <div className="toolbar chips" role="group" aria-label="Time range">
-        {RANGES.map((r) => (
-          <button key={r.id} className="chip-btn" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
         ))}
       </div>
       {error && <div className="error">Could not load stats: {error}</div>}

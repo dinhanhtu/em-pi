@@ -114,3 +114,12 @@ export interface SystemInfo {
   battery: { percent: number; status: string; minutesLeft: number | null } | null;
   disk: { path: string; totalBytes: number; freeBytes: number } | null;
 }
+
+export interface AgentTotal {
+  source: StatsSource;
+  available: boolean;
+  requests: number;
+  cost: number | null;
+  tokens: number;
+  asOf: number | null;
+}
