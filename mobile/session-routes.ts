@@ -4,7 +4,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { agyDir, agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
 import { agyTokenTotals } from "./agy-totals.ts";
-import { parseAgyLine } from "./agy-transcript.ts";
+import { agyLineParser } from "./agy-transcript.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { claudeTokenTotals } from "./claude-usage.ts";
@@ -98,7 +98,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   const agySession = findAgyConversation(rawId);
   if (!agySession) return fail(404, "Session not found.");
   const tp = transcriptPath(agyDir(), rawId);
-  const page = await readPage(tp, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), parseAgyLine);
+  const page = await readPage(tp, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), agyLineParser(rawId));
   const totals = { cost: null, tokens: agyTokenTotals().get(rawId) ?? 0 }; // agy records no price
   return Response.json({ ok: true, agent: "agy", project: agySession.project, title: agySession.title, totals, ...page });
 }

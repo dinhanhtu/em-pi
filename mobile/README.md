@@ -294,8 +294,11 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   omp's blob store (`OMP_BLOBS_DIR`, default `~/.omp/agent/blobs`) by `GET /api/blobs/<sha256>`,
   which needs the token and refuses anything whose bytes are not PNG, JPEG, GIF or WebP.
   Claude Code images (base64 inside the session file) preview the same way, decoded on demand by
-  `GET /api/sessions/<id>/images/<uuid>/<n>` with the same image check. agy transcripts do not show
-  images yet.
+  `GET /api/sessions/<id>/images/<uuid>/<n>` with the same image check. agy previews cover images
+  you uploaded to the conversation and screenshots its `view_file` opened, served by
+  `GET /api/sessions/<id>/media?path=`. That route only serves files under the conversation's own
+  `brain/<id>` folder and `~/Pictures` (add folders with `MOBILE_IMAGE_DIRS`, comma separated), after
+  resolving symlinks, and only if the bytes are an image.
 - **Tasks**: the page opens with today's per-agent totals; tap a row to open Stats.
 - **Session view**: a "Session total" bar under the title shows that session's cost and
   tokens (same sources as the list; agy tokens only).

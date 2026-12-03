@@ -4,13 +4,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agySessForCwd, findAgyConversation, listAgySessions, transcriptPath } from "../agy-sessions.ts";
-import { parseAgyLine, renderAgyEntry } from "../agy-transcript.ts";
+import { agyLineParser, renderAgyEntry } from "../agy-transcript.ts";
 import { handleSessions } from "../session-routes.ts";
 import { readPage } from "../transcript.ts";
 
 const CONV_A = "aa000001-0000-4000-8000-000000000001"; // main conversation with transcript
 const CONV_SUB = "aa000002-0000-4000-8000-000000000002"; // sub-agent (parent set)
 const CONV_NO_T = "aa000003-0000-4000-8000-000000000003"; // no transcript file
+const parseAgyLine = agyLineParser(CONV_A);
 
 let root = "";
 let transcriptA = "";

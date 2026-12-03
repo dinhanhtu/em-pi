@@ -1,6 +1,7 @@
 // agy transcript JSONL parser for brain/<id>/.system_generated/logs/transcript.jsonl.
 // Produces the same Entry kind set as the omp parser so the same pager + UI handles both.
 
+import { isMediaPath, mediaUrl } from "./agy-media.ts";
 import type { Entry, LineParser } from "./transcript.ts";
 
 const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
@@ -32,6 +33,13 @@ function unwrapArg(v: unknown): string {
   return v;
 }
 
+/** Paths listed under "The user has uploaded N image(s):" in a user step's metadata. */
+function uploadedImages(raw: string): string[] {
+  const at = raw.indexOf("has uploaded");
+  if (at < 0) return [];
+  return [...raw.slice(at).matchAll(/^- (\/.+)$/gm)].map((m) => m[1]!.trim());
+}
+
 type AgyToolCall = { name: string; args: Record<string, unknown> };
 
 type AgyStep = {
@@ -50,31 +58,36 @@ function agySummary(name: string, args: Record<string, unknown>): string {
   return `${name}: ${first !== undefined ? unwrapArg(first) : ""}`.replace(/\s+/g, " ");
 }
 
-export function renderAgyEntry(obj: AgyStep): Entry[] {
+export function renderAgyEntry(obj: AgyStep, conversationId = ""): Entry[] {
   const idx = obj.step_index ?? 0;
   const ts = obj.created_at ?? "";
-  const make = (n: number, kind: Entry["kind"], text: string, tool?: string): Entry => ({
+  const make = (n: number, kind: Entry["kind"], text: string, tool?: string, images: string[] = []): Entry => ({
     id: `${idx}:${n}`,
     ts,
     kind,
     ...(tool ? { tool } : {}),
     ...clip(kind, text),
+    ...(images.length ? { images } : {}),
   });
+  const urls = (paths: string[]): string[] => paths.filter((p) => isMediaPath(conversationId, p)).map((p) => mediaUrl(conversationId, p));
 
   switch (obj.type) {
     case "USER_INPUT": {
       const raw = obj.content ?? "";
       const m = raw.match(/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/);
       const text = (m ? m[1]! : raw).trim();
-      return text ? [make(0, "user", text)] : [];
+      const images = urls(uploadedImages(raw));
+      return text || images.length ? [make(0, "user", text, undefined, images)] : [];
     }
     case "PLANNER_RESPONSE": {
       const out: Entry[] = [];
       const content = (obj.content ?? "").trim();
       if (content) out.push(make(0, "assistant", content));
-      (obj.tool_calls ?? []).forEach((tc, i) =>
-        out.push(make(i + 1, "tool", agySummary(tc.name, tc.args ?? {}), tc.name)),
-      );
+      (obj.tool_calls ?? []).forEach((tc, i) => {
+        // A viewed screenshot is shown under the call that opened it.
+        const viewed = tc.name === "view_file" && tc.args?.AbsolutePath !== undefined ? urls([unwrapArg(tc.args.AbsolutePath)]) : [];
+        out.push(make(i + 1, "tool", agySummary(tc.name, tc.args ?? {}), tc.name, viewed));
+      });
       return out;
     }
     case "GENERIC": {
@@ -89,10 +102,11 @@ export function renderAgyEntry(obj: AgyStep): Entry[] {
   }
 }
 
-export const parseAgyLine: LineParser = (line) => {
+/** Line parser for one conversation; its id is what image URLs point back to. */
+export const agyLineParser = (conversationId: string): LineParser => (line) => {
   if (!line.startsWith("{")) return [];
   try {
-    return renderAgyEntry(JSON.parse(line) as AgyStep);
+    return renderAgyEntry(JSON.parse(line) as AgyStep, conversationId);
   } catch {
     return [];
   }
