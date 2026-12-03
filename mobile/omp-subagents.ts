@@ -6,6 +6,7 @@
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { nestSubs } from "./nest.ts";
 import { allFiles, findSessionFile, readHeader, type SessionInfo, sessionsDir, UUID_RE } from "./sessions.ts";
 
 const SEG = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -76,16 +77,6 @@ export function resolveOmpChild(id: string, dir?: string): OmpChild | null {
   const above = c.segs.slice(0, -1);
   const parent = above.length && existsSync(join(noExt(top), ...above.slice(0, -1), `${above[above.length - 1]}.jsonl`)) ? idOf(c.uuid, above) : c.uuid;
   return existsSync(file) ? { file, uuid: c.uuid, segs: c.segs, name, parent } : null;
-}
-
-/** Flat sub-agents as a tree under `root`: each below the one that delegated to it, or at the top if that one is not in the list. */
-export function nestSubs<T extends { id: string; parent?: string; children?: T[] }>(flat: T[], root: string): T[] {
-  const ids = new Set(flat.map((s) => s.id));
-  const build = (s: T): T => {
-    const kids = flat.filter((k) => k.parent === s.id).map(build); // a parent is a path prefix, so this cannot loop
-    return kids.length ? { ...s, children: kids } : s;
-  };
-  return flat.filter((s) => s.parent === root || !ids.has(s.parent ?? "")).map(build);
 }
 
 /** A sub-agent as a session of its own, in the project of the one that spawned it. */

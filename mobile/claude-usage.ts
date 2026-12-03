@@ -3,7 +3,7 @@
 // is the last line seen for its id; resumed sessions copy earlier lines, so ids are
 // deduplicated across files too. Cost comes from the session's own cost-state line.
 
-import { childId, subagentFiles } from "./claude-subagents.ts";
+import { childId, spawners, subagentFiles } from "./claude-subagents.ts";
 import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claudeDir, sessionCost } from "./claude-sessions.ts";
@@ -99,7 +99,7 @@ export async function readClaudeUsage(root = claudeDir()): Promise<UsageRow[]> {
 
 const tokens = (rows: UsageRow[]): number => rows.reduce((n, r) => n + r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0), 0);
 
-/** Tokens (input, output and cached) in each session file, keyed by session id. */
+/** Tokens (input, output and cached) in each session file, keyed by session id; a sub-agent's counts what it spawned too. */
 export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string, number>> {
   const totals = new Map<string, number>();
   const projects = join(root, "projects");
@@ -116,11 +116,17 @@ export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string,
       if (!name.endsWith(".jsonl")) continue;
       const id = name.slice(0, -6);
       let total = tokens(await readFile(join(projects, dir, name)));
-      // A session's total includes its sub-agents, each of which is also listed with its own.
-      for (const a of subagentFiles(join(projects, dir, name), id)) {
+      // A session's total includes its sub-agents, each of which is also listed with what it and its own sub-agents used.
+      const agents = subagentFiles(join(projects, dir, name), id);
+      const by = spawners(agents);
+      for (const a of agents) {
         const own = tokens(await readFile(a.file));
-        totals.set(childId(id, a.agentId), own);
         total += own;
+        const seen = new Set<string>();
+        for (let at: string | undefined = a.agentId; at && !seen.has(at); at = by.get(at)) {
+          seen.add(at);
+          totals.set(childId(id, at), (totals.get(childId(id, at)) ?? 0) + own);
+        }
       }
       totals.set(id, total);
     }

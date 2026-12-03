@@ -16,7 +16,8 @@ import { sessionTotals, totalsOfSession } from "./session-totals.ts";
 import { refreshStats } from "./stats.ts";
 import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, readHeader, type SessionInfo } from "./sessions.ts";
-import { listOmpSessions, nestSubs, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
+import { nestSubs } from "./nest.ts";
+import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
 import { listPanes } from "./tmux.ts";
 import { readPage } from "./transcript.ts";
 
@@ -124,11 +125,12 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   if (claude) {
     const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), claudeLineParser(rawId));
     const tokens = await claudeTokenTotals();
-    const children = claudeChildren(rawId).map((c) => withTokens(c, tokens));
+    const flat = claudeChildren(rawId);
+    const children = nestSubs(flat, rawId).map((c) => withTokens(c, tokens));
     const total = tokens.get(rawId) ?? 0;
-    const subagents = children.reduce((n, c) => n + c.tokens, 0);
+    const subagents = flat.filter((c) => c.parent === rawId).reduce((n, c) => n + (tokens.get(c.id) ?? 0), 0);
     // Claude Code's cost is the session's own running total. `own` is the main thread alone.
-    const totals = { cost: claude.cost, tokens: total, ...(children.length ? { own: total - subagents, subagents } : {}) };
+    const totals = { cost: claude.cost, tokens: total, ...(flat.length ? { own: total - subagents, subagents } : {}) };
     const parent = claude.parent ? findClaudeSession(claude.parent) : null;
     return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, agentName: claude.agentName, parent: parent ? { id: parent.id, title: parent.title } : undefined, children, totals, ...page });
   }

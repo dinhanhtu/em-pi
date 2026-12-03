@@ -372,8 +372,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   - *Sub-agents*: transcripts in `<uuid>/subagents/agent-<id>.jsonl` (with a `.meta.json`
     naming the agent type and task) fold under their session as "N sub-agents", like agy's.
     Each opens at `#/session/<uuid>--<id>` with its own transcript and a link to its parent;
-    the parent's page splits "own X + sub-agents Y" tokens. Claude Code stores nested sub-agents
-    flat, so every one is listed under the top-level session, not under the one that spawned it. Cost is the parent's
+    the parent's page splits "own X + sub-agents Y" tokens. Claude Code files nested sub-agents
+    flat, so the nesting is recovered by joining each one's `toolUseId` (from its `.meta.json`) to the
+    transcript that made that tool call; one no sub-agent claims sits under the session. Each row
+    counts the tokens of what it spawned, and is indented under its spawner. Cost is the parent's
     recorded `cost-state` (which already covers its sub-agents; [INFERENCE]), so children show tokens only.
     Built from the documented file layout and fixtures: no local session has sub-agents to check against.
 - **Stats**: the page opens with a per-agent totals table (requests, cost, tokens for the chosen

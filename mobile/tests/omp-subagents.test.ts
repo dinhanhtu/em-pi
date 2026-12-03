@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listOmpSessions, nestSubs, ompSubagents, parseOmpChildId, resolveOmpChild } from "../omp-subagents.ts";
+import { nestSubs } from "../nest.ts";
+import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild } from "../omp-subagents.ts";
 import { handleSessions } from "../session-routes.ts";
 
 const root = mkdtempSync(join(tmpdir(), "omp-sub-"));

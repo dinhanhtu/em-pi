@@ -1,10 +1,11 @@
 // Claude Code conversation listing and lookup.
 // Layout: ~/.claude/projects/<encoded-cwd>/<session-uuid>.jsonl, one JSON object per line.
 
+import { nestSubs } from "./nest.ts";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { childId, parseChildId, subagentFiles, type SubagentFile } from "./claude-subagents.ts";
+import { childId, parseChildId, spawners, subagentFiles, type SubagentFile } from "./claude-subagents.ts";
 import { UUID_RE } from "./sessions.ts";
 
 export const claudeDir = (env: Record<string, string | undefined> = process.env): string =>
@@ -117,20 +118,27 @@ function files(root: string): { file: string; id: string; mtime: number }[] {
 }
 
 /** A sub-agent as a session of its own: its transcript's head and tail, named by the task it was given. */
-function describeSubagent(a: SubagentFile, parent: string): ClaudeSession | null {
-  const s = describe(a.file, childId(parent, a.agentId));
+function describeSubagent(a: SubagentFile, session: string, parent: string): ClaudeSession | null {
+  const s = describe(a.file, childId(session, a.agentId));
   return s && { ...s, title: a.description || s.title, agentName: a.agentType || "sub-agent", parent };
+}
+
+/** Every sub-agent of a session, flat, each naming the session or sub-agent that spawned it. */
+function allSubagents(file: string, id: string): ClaudeSession[] {
+  const agents = subagentFiles(file, id);
+  const by = spawners(agents);
+  return agents.flatMap((a) => describeSubagent(a, id, by.has(a.agentId) ? childId(id, by.get(a.agentId)!) : id) ?? []);
 }
 
 /** The newest `limit` sessions, plus any older one that has sub-agents, so those are never lost past the cut. */
 export function listClaudeSessions(limit = 60, root = claudeDir()): ClaudeSession[] {
   const cap = Math.min(Math.max(limit, 1), 1000);
   return files(root).flatMap((f, i) => {
-    const agents = subagentFiles(f.file, f.id);
-    if (i >= cap && agents.length === 0) return [];
+    const flat = allSubagents(f.file, f.id);
+    if (i >= cap && flat.length === 0) return [];
     const s = describe(f.file, f.id);
     if (!s) return [];
-    const kids = agents.flatMap((a) => describeSubagent(a, f.id) ?? []);
+    const kids = nestSubs(flat, f.id);
     return [kids.length ? { ...s, children: kids } : s];
   });
 }
@@ -143,17 +151,25 @@ export function findClaudeSession(id: string, root = claudeDir()): (ClaudeSessio
   if (!f) return null;
   if (child) {
     const a = subagentFiles(f.file, f.id).find((x) => x.agentId === child.agentId);
-    const s = a && describeSubagent(a, f.id);
+    const s = a && allSubagents(f.file, f.id).find((x) => x.id === id);
     return a && s ? { ...s, file: a.file } : null;
   }
   const s = describe(f.file, f.id);
   return s ? { ...s, file: f.file } : null;
 }
 
-/** The sub-agents of one session, for its own page. */
+/** Everything below one session or sub-agent, flat, for its own page. */
 export function claudeChildren(id: string, root = claudeDir()): ClaudeSession[] {
-  const f = files(root).find((x) => x.id === id);
-  return f ? subagentFiles(f.file, f.id).flatMap((a) => describeSubagent(a, f.id) ?? []) : [];
+  const own = parseChildId(id);
+  const f = files(root).find((x) => x.id === (own ? own.parent : id));
+  if (!f) return [];
+  const flat = allSubagents(f.file, f.id);
+  const below = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of flat) if (below.has(s.parent ?? "") && !below.has(s.id)) grew = !!below.add(s.id);
+  }
+  return flat.filter((s) => s.id !== id && below.has(s.id));
 }
 
 /** Pure: newest session started in this directory. */
