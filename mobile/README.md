@@ -281,6 +281,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   plain-text screen capture, so the pane list preview, the busy check and the question
   check ignore the composer (the lines between the last two rules). The pane view still
   shows the screen as it is.
+- **Pane totals**: each agent pane shows its session's total cost and tokens under the
+  title (omp from `stats.db`, Claude Code from its `cost-state`, agy tokens only). A direct
+  Claude Code or agy pane is matched to the newest session in its working directory.
+  Opening the list also tops up omp's stats in the background, at most once a minute.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick
   keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the

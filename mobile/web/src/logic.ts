@@ -81,6 +81,9 @@ export const money = (n: number): string => (n >= 100 ? `$${Math.round(n)}` : n 
 /** omp stores folders as "-Develop-koufu-v1" (path with / replaced by -): show the project part. */
 export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-]+-)?Develop-/, "").replace(/^-+/, "") || folder;
 
+/** "$149 · 570M tokens"; agy has no price, so it shows tokens only. */
+export const totalsLabel = (t: { cost: number | null; tokens: number }): string => `${t.cost ? `${money(t.cost)} · ` : ""}${compact(t.tokens)} tokens`;
+
 /** Totals over the sessions on screen. agy rows carry tokens but no price, so cost covers the rest. */
 export function summarizeSessions(rows: SessionRow[]): { count: number; cost: number; tokens: number; unpriced: boolean } {
   return {

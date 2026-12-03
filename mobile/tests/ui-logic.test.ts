@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { summarizeSessions, compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -127,5 +127,13 @@ describe("summarizeSessions", () => {
     expect(summarizeSessions([row("omp", 1.5, 100), row("claude", undefined, 50), row("agy", undefined, 25)])).toEqual({ count: 3, cost: 1.5, tokens: 175, unpriced: true });
     expect(summarizeSessions([row("omp", 2, 10)]).unpriced).toBe(false);
     expect(summarizeSessions([])).toEqual({ count: 0, cost: 0, tokens: 0, unpriced: false });
+  });
+});
+
+describe("totalsLabel", () => {
+  test("shows cost and tokens, tokens alone when the agent has no price", () => {
+    expect(totalsLabel({ cost: 148.6, tokens: 570_272_020 })).toBe("$149 · 570M tokens");
+    expect(totalsLabel({ cost: null, tokens: 52_104_993 })).toBe("52.1M tokens");
+    expect(totalsLabel({ cost: 0, tokens: 900 })).toBe("900 tokens");
   });
 });

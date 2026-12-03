@@ -15,6 +15,7 @@ export interface Pane {
   status: Status;
   lastChange: number;
   lastPrompt?: string | null;
+  totals?: { cost: number | null; tokens: number } | null; // session total for the agent in this pane
   preview: string;
   collabLink: string | null;
 }

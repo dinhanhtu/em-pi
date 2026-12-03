@@ -4,6 +4,7 @@ import { agentOf } from "./agents.ts";
 import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
+import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { hasPendingAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus } from "./status.ts";
@@ -52,6 +53,7 @@ export async function paneSnapshot() {
       status: agent ? inferStatus(captured, busy, asking) : "idle",
       lastChange: lastChangedAt.get(p.paneId) ?? now,
       lastPrompt,
+      totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
     });
