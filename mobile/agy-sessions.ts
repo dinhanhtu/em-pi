@@ -36,15 +36,19 @@ type DbRow = {
   parent_conversation_id: string;
 };
 
-function rowToSession(row: DbRow, root: string): AgySession {
-  let cwd = "";
-  let project = "agy";
+/** First workspace of a conversation row: its directory and short project name. */
+export function workspaceOf(workspaceUris: string): { cwd: string; project: string } {
   try {
-    const uris = JSON.parse(row.workspace_uris) as string[];
-    const first = uris[0] ?? "";
-    cwd = first.startsWith("file://") ? first.slice(7) : first;
-    project = basename(cwd) || "agy";
-  } catch {}
+    const first = (JSON.parse(workspaceUris) as string[])[0] ?? "";
+    const cwd = first.startsWith("file://") ? first.slice(7) : first;
+    return { cwd, project: basename(cwd) || "agy" };
+  } catch {
+    return { cwd: "", project: "agy" };
+  }
+}
+
+function rowToSession(row: DbRow, root: string): AgySession {
+  const { cwd, project } = workspaceOf(row.workspace_uris);
   const tp = transcriptPath(root, row.conversation_id);
   const st = statSync(tp, { throwIfNoEntry: false });
   return {

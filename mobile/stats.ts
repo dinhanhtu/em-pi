@@ -24,12 +24,13 @@ export interface Group extends Totals {
   name: string;
 }
 export interface StatsReport {
+  source: "omp" | "agy";
   range: Range;
   asOf: number | null; // newest request, unix ms
   overall: Totals & { cacheRate: number; avgTtftMs: number | null; tokensPerSecond: number | null };
   byModel: Group[];
   byFolder: Group[];
-  series: { label: string; requests: number; cost: number }[];
+  series: { label: string; requests: number; cost: number; tokens: number }[];
 }
 
 export const isRange = (v: unknown): v is Range => typeof v === "string" && (RANGES as readonly string[]).includes(v);
@@ -67,10 +68,11 @@ export function buildReport(range: Range, file = STATS_DB, now = Date.now()): St
   // Today is hourly, longer ranges daily; both in the server's local time.
   const bucket = range === "today" ? "%H:00" : "%m-%d";
   const series = conn
-    .query(`SELECT strftime('${bucket}', timestamp / 1000, 'unixepoch', 'localtime') AS label, count(*) AS requests, coalesce(sum(cost_total), 0) AS cost FROM messages WHERE timestamp >= ?1 GROUP BY label ORDER BY min(timestamp)`)
+    .query(`SELECT strftime('${bucket}', timestamp / 1000, 'unixepoch', 'localtime') AS label, count(*) AS requests, coalesce(sum(cost_total), 0) AS cost, coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens FROM messages WHERE timestamp >= ?1 GROUP BY label ORDER BY min(timestamp)`)
     .all(since) as StatsReport["series"];
   const cacheBase = totals.input + totals.cacheRead;
   return {
+    source: "omp",
     range,
     asOf: totals.asOf,
     overall: { ...totals, cacheRate: cacheBase > 0 ? totals.cacheRead / cacheBase : 0, avgTtftMs: speed.ttft, tokensPerSecond: speed.tps },

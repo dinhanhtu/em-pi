@@ -1,0 +1,80 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildAgyReport } from "../agy-stats.ts";
+import { parseGen, parseStep } from "../agy-usage.ts";
+import { readBattery } from "../system.ts";
+
+// Minimal protobuf writer for fixtures.
+const varint = (n: number): number[] => {
+  const out: number[] = [];
+  while (n >= 128) {
+    out.push((n % 128) | 128);
+    n = Math.floor(n / 128);
+  }
+  return [...out, n];
+};
+const v = (f: number, n: number): number[] => [...varint(f * 8), ...varint(n)];
+const b = (f: number, body: number[] | string): number[] => {
+  const bytes = typeof body === "string" ? [...new TextEncoder().encode(body)] : body;
+  return [...varint(f * 8 + 2), ...varint(bytes.length), ...bytes];
+};
+const usage = (id: string): number[] => [...v(1, 1016), ...v(2, 2500), ...v(3, 490), ...v(5, 36631), ...b(11, id)];
+
+describe("agy usage decoding", () => {
+  test("a step carries usage and time; a gen blob carries the model under the same request id", () => {
+    const step = new Uint8Array([...b(1, v(1, 1_795_775_501)), ...b(9, usage("req-1"))]);
+    const gen = new Uint8Array(b(1, [...b(4, usage("req-1")), ...b(21, "Gemini 3.1 Pro (High)")]));
+    expect(parseStep(step)).toEqual({ key: "req-1", ts: 1_795_775_501_000, model: "", input: 2500, output: 490, cacheRead: 36631 });
+    expect(parseGen(gen)).toEqual({ key: "req-1", model: "Gemini 3.1 Pro (High)" });
+  });
+
+  test("falls back to the model alias and rejects blobs without usage", () => {
+    const gen = new Uint8Array(b(1, [...b(4, usage("r")), ...b(19, "gemini-4-hydrogen")]));
+    expect(parseGen(gen)?.model).toBe("gemini-4-hydrogen");
+    expect(parseStep(new Uint8Array(b(1, v(1, 5))))).toBeNull();
+    expect(parseStep(new Uint8Array([0xff, 0xff]))).toBeNull();
+  });
+});
+
+describe("buildAgyReport", () => {
+  const NOW = new Date(2026, 11, 3, 12).getTime();
+  const row = (ts: number, model: string, project: string, output: number) => ({ ts, model, project, input: 10, output, cacheRead: 90 });
+  const rows = [row(NOW - 1000, "pro", "em", 100), row(NOW - 2000, "flash", "em", 50), row(NOW - 3 * 86_400_000, "pro", "koufu", 10), row(NOW - 90 * 86_400_000, "pro", "old", 999)];
+
+  test("ranks by tokens and leaves out rows before the range", () => {
+    const r = buildAgyReport("7d", rows, NOW);
+    expect(r.source).toBe("agy");
+    expect(r.overall.requests).toBe(3);
+    expect(r.byFolder.map((g) => g.name)).toEqual(["em", "koufu"]);
+    expect(r.byModel[0]).toMatchObject({ name: "pro", requests: 2, output: 110 });
+    expect(r.overall.cacheRate).toBeCloseTo(0.9);
+    expect(r.series.reduce((n, s) => n + s.requests, 0)).toBe(3);
+    expect(r.overall.cost).toBe(0);
+  });
+
+  test("an empty range has no newest request", () => {
+    expect(buildAgyReport("today", [], NOW).asOf).toBeNull();
+  });
+});
+
+describe("readBattery", () => {
+  const dir = mkdtempSync(join(tmpdir(), "power-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const bat = (name: string, files: Record<string, string>) => {
+    mkdirSync(join(dir, name), { recursive: true });
+    for (const [k, val] of Object.entries(files)) writeFileSync(join(dir, name, k), `${val}\n`);
+  };
+
+  test("reports minutes left only while discharging", () => {
+    bat("BAT0", { capacity: "50", status: "Discharging", energy_now: "30000000", power_now: "15000000" });
+    expect(readBattery(dir)).toEqual({ percent: 50, status: "Discharging", minutesLeft: 120 });
+    bat("BAT0", { capacity: "95", status: "Not charging", energy_now: "30000000", power_now: "0" });
+    expect(readBattery(dir)).toEqual({ percent: 95, status: "Not charging", minutesLeft: null });
+  });
+
+  test("no battery directory means null", () => {
+    expect(readBattery(join(dir, "missing"))).toBeNull();
+  });
+});

@@ -81,6 +81,7 @@ export interface Quota {
 }
 
 export type StatsRange = "today" | "7d" | "30d" | "all";
+export type StatsSource = "omp" | "agy";
 
 export interface StatsTotals {
   requests: number;
@@ -97,10 +98,16 @@ export interface StatsGroup extends StatsTotals {
 }
 
 export interface StatsReport {
+  source: StatsSource;
   range: StatsRange;
   asOf: number | null;
   overall: StatsTotals & { cacheRate: number; avgTtftMs: number | null; tokensPerSecond: number | null };
   byModel: StatsGroup[];
   byFolder: StatsGroup[];
-  series: { label: string; requests: number; cost: number }[];
+  series: { label: string; requests: number; cost: number; tokens: number }[];
+}
+
+export interface SystemInfo {
+  battery: { percent: number; status: string; minutesLeft: number | null } | null;
+  disk: { path: string; totalBytes: number; freeBytes: number } | null;
 }

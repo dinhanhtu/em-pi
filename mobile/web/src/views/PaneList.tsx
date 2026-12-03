@@ -5,6 +5,7 @@ import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
+import { SystemStrip } from "../ui/SystemStrip.tsx";
 
 function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -73,6 +74,7 @@ export function PaneList({ panes, error, reload }: Props) {
   return (
     <>
       <QuotaStrip />
+      <SystemStrip />
       <div className="toolbar">
         <div className="chips">
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>

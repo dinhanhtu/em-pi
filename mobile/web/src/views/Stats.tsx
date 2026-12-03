@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money } from "../logic.ts";
-import type { StatsGroup, StatsRange, StatsReport } from "../types.ts";
+import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
+import { SystemStrip } from "../ui/SystemStrip.tsx";
 
 const RANGES: { id: StatsRange; label: string }[] = [
   { id: "today", label: "Today" },
@@ -10,6 +11,17 @@ const RANGES: { id: StatsRange; label: string }[] = [
   { id: "30d", label: "30 days" },
   { id: "all", label: "All" },
 ];
+
+const SOURCES: { id: StatsSource; label: string }[] = [
+  { id: "omp", label: "omp" },
+  { id: "agy", label: "agy" },
+];
+
+const tokensOf = (r: StatsGroup): number => r.input + r.output + r.cacheRead + r.cacheWrite;
+// omp reports estimated cost; agy is quota-based, so its figures are tokens.
+type Metric = { value: (r: StatsGroup) => number; show: (n: number) => string; noun: string };
+const COST: Metric = { value: (r) => r.cost, show: money, noun: "cost" };
+const TOKENS: Metric = { value: tokensOf, show: compact, noun: "tokens" };
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -21,26 +33,27 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-function Bars({ series }: { series: StatsReport["series"] }) {
-  const max = Math.max(...series.map((s) => s.cost), 0.0001);
+function Bars({ series, m }: { series: StatsReport["series"]; m: Metric }) {
+  const of = (s: StatsReport["series"][number]): number => (m === COST ? s.cost : s.tokens);
+  const max = Math.max(...series.map(of), 0.0001);
   return (
-    <figure className="bars" aria-label="Estimated cost over time">
+    <figure className="bars" aria-label={`${m.noun} over time`}>
       <div className="bars-plot">
         {series.map((s) => (
-          <span key={s.label} className="bar" title={`${s.label}: ${money(s.cost)}, ${s.requests} requests`} style={{ height: `${Math.max(3, (s.cost / max) * 100)}%` }} />
+          <span key={s.label} className="bar" title={`${s.label}: ${m.show(of(s))}, ${s.requests} requests`} style={{ height: `${Math.max(3, (of(s) / max) * 100)}%` }} />
         ))}
       </div>
       <figcaption>
         <span>{series[0]?.label}</span>
-        <span>peak {money(max)}</span>
+        <span>peak {m.show(max)}</span>
         <span>{series[series.length - 1]?.label}</span>
       </figcaption>
     </figure>
   );
 }
 
-function Ranking({ title, rows, label }: { title: string; rows: StatsGroup[]; label: (name: string) => string }) {
-  const max = Math.max(...rows.map((r) => r.cost), 0.0001);
+function Ranking({ title, rows, label, m }: { title: string; rows: StatsGroup[]; label: (name: string) => string; m: Metric }) {
+  const max = Math.max(...rows.map(m.value), 0.0001);
   return (
     <section className="rank">
       <h2>{title}</h2>
@@ -48,10 +61,10 @@ function Ranking({ title, rows, label }: { title: string; rows: StatsGroup[]; la
         <div className="rank-row" key={r.name}>
           <div className="rank-head">
             <span className="rank-name">{label(r.name)}</span>
-            <span className="rank-cost">{money(r.cost)}</span>
+            <span className="rank-cost">{m.show(m.value(r))}</span>
           </div>
-          <span className="meter-track"><span className="meter-fill ok" style={{ width: `${Math.max(2, (r.cost / max) * 100)}%` }} /></span>
-          <div className="rank-sub">{compact(r.requests)} requests · {compact(r.input + r.output + r.cacheRead + r.cacheWrite)} tokens</div>
+          <span className="meter-track"><span className="meter-fill ok" style={{ width: `${Math.max(2, (m.value(r) / max) * 100)}%` }} /></span>
+          <div className="rank-sub">{compact(r.requests)} requests{m === COST ? ` · ${compact(tokensOf(r))} tokens` : ` · ${compact(r.output)} output`}</div>
         </div>
       ))}
     </section>
@@ -60,32 +73,49 @@ function Ranking({ title, rows, label }: { title: string; rows: StatsGroup[]; la
 
 export function Stats() {
   const [range, setRange] = useState<StatsRange>("7d");
-  const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}`, 60000);
+  const [source, setSource] = useState<StatsSource>("omp");
+  const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
-  const shown = data?.range === range ? data : null;
+  const shown = data?.range === range && data.source === source ? data : null;
+  const m = source === "agy" ? TOKENS : COST;
 
   return (
     <>
       <QuotaStrip />
+      <SystemStrip />
+      <div className="toolbar chips source-switch" role="group" aria-label="Usage source">
+        {SOURCES.map((x) => (
+          <button key={x.id} className="chip-btn" aria-pressed={source === x.id} onClick={() => setSource(x.id)}>{x.label}</button>
+        ))}
+      </div>
       <div className="toolbar chips" role="group" aria-label="Time range">
         {RANGES.map((r) => (
           <button key={r.id} className="chip-btn" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
         ))}
       </div>
       {error && <div className="error">Could not load stats: {error}</div>}
-      {loading && !shown && <div className="notice">Reading omp stats…</div>}
+      {loading && !shown && <div className="notice">Reading {source} stats…</div>}
       {shown && o && (
         <>
           <div className="tiles">
             <Tile label="Requests" value={compact(o.requests)} sub={o.errors > 0 ? `${compact(o.errors)} errors` : "no errors"} />
-            <Tile label="Est. cost" value={money(o.cost)} sub="API-equivalent" />
-            <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub={`${compact(o.output)} output`} />
+            {m === COST ? (
+              <>
+                <Tile label="Est. cost" value={money(o.cost)} sub="API-equivalent" />
+                <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub={`${compact(o.output)} output`} />
+              </>
+            ) : (
+              <>
+                <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead)} sub="incl. cached" />
+                <Tile label="Output" value={compact(o.output)} sub="response + thinking" />
+              </>
+            )}
             <Tile label="Cache hit" value={`${(o.cacheRate * 100).toFixed(1)}%`} sub={o.tokensPerSecond ? `${Math.round(o.tokensPerSecond)} tok/s` : undefined} />
           </div>
-          {shown.series.length > 1 && <Bars series={shown.series} />}
-          <Ranking title="By model" rows={shown.byModel} label={(n) => n} />
-          <Ranking title="By project" rows={shown.byFolder} label={folderLabel} />
-          {shown.asOf && <div className="stats-foot">Data from omp stats, newest request {agoLabel(shown.asOf)}. Costs are estimates, not bills.</div>}
+          {shown.series.length > 1 && <Bars series={shown.series} m={m} />}
+          <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} />
+          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" ? folderLabel : (n) => n} m={m} />
+          {shown.asOf && <div className="stats-foot">{source === "omp" ? `Data from omp stats, newest request ${agoLabel(shown.asOf)}. Costs are estimates, not bills.` : `Decoded from agy conversation logs, newest request ${agoLabel(shown.asOf)}. Token counts are approximate.`}</div>}
         </>
       )}
     </>

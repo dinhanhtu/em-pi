@@ -282,6 +282,21 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **Sessions**: omp and agy together, filter by agent, search by title, project
   or path. Transcripts collapse runs of tool calls, render code fences, inline
   code and bold, and page back automatically until they reach real messages.
+- **Quota, battery, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
+  status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
+  5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and
+  shows a stale note when the cache is over 5 minutes old (the bar only refreshes it
+  while a tmux client is attached). `GET /api/system` reports battery (sysfs, override
+  `MOBILE_POWER_DIR`; minutes left only while discharging) and free space on `/`.
+- **Stats**: `GET /api/stats?range=today|7d|30d|all&source=omp|agy`.
+  - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`) read-only, after a throttled
+    (1/min) incremental `omp stats --summary`. Costs are omp's API-equivalent estimates.
+  - *agy* decodes per-request usage from the protobuf in each
+    `~/.gemini/antigravity-cli/conversations/<id>.db` (step metadata for tokens and time,
+    `gen_metadata` for the model). agy is quota-based, so it shows tokens, not cost.
+    The protobuf schema is not published: field meanings were inferred from real data
+    (output = response + thinking tokens on every sampled row), so treat counts as
+    approximate. Requests with no matching model row show as "unknown".
 - **Theme** follows the phone; the sun button cycles auto, light, dark.
 - Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
   transcript grouping). The bundle is about 75 KB gzipped.

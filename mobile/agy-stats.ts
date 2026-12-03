@@ -1,0 +1,54 @@
+// agy usage report in the same shape as omp's. agy is quota-based, so cost is 0;
+// the UI ranks and charts by tokens for this source.
+
+import { readAgyUsage, type AgyUsageRow } from "./agy-usage.ts";
+import { sinceMs, type Group, type Range, type StatsReport, type Totals } from "./stats.ts";
+
+const empty = (): Totals => ({ requests: 0, errors: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 });
+const add = (t: Totals, r: AgyUsageRow): void => {
+  t.requests++;
+  t.input += r.input;
+  t.output += r.output;
+  t.cacheRead += r.cacheRead;
+};
+const tokens = (t: Totals): number => t.input + t.output + t.cacheRead;
+
+function top(rows: AgyUsageRow[], key: (r: AgyUsageRow) => string): Group[] {
+  const groups = new Map<string, Group>();
+  for (const r of rows) {
+    const name = key(r);
+    let g = groups.get(name);
+    if (!g) groups.set(name, (g = { name, ...empty() }));
+    add(g, r);
+  }
+  return [...groups.values()].sort((a, b) => tokens(b) - tokens(a)).slice(0, 8);
+}
+
+const pad = (n: number): string => String(n).padStart(2, "0");
+
+export function buildAgyReport(range: Range, rows: AgyUsageRow[] = readAgyUsage(), now = Date.now()): StatsReport {
+  const since = sinceMs(range, now);
+  const inRange = rows.filter((r) => r.ts >= since).sort((a, b) => a.ts - b.ts);
+  const overall = empty();
+  const buckets = new Map<string, StatsReport["series"][number]>();
+  for (const r of inRange) {
+    add(overall, r);
+    const d = new Date(r.ts);
+    const label = range === "today" ? `${pad(d.getHours())}:00` : `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    let b = buckets.get(label);
+    if (!b) buckets.set(label, (b = { label, requests: 0, cost: 0, tokens: 0 }));
+    b.requests++;
+    b.tokens += r.input + r.output + r.cacheRead;
+  }
+  const base = overall.input + overall.cacheRead;
+  const series = [...buckets.values()];
+  return {
+    source: "agy",
+    range,
+    asOf: inRange.at(-1)?.ts ?? null,
+    overall: { ...overall, cacheRate: base > 0 ? overall.cacheRead / base : 0, avgTtftMs: null, tokensPerSecond: null },
+    byModel: top(inRange, (r) => r.model),
+    byFolder: top(inRange, (r) => r.project),
+    series: range === "all" ? series.slice(-60) : series,
+  };
+}

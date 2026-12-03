@@ -80,3 +80,12 @@ export const money = (n: number): string => (n >= 100 ? `$${Math.round(n)}` : n 
 
 /** omp stores folders as "-Develop-koufu-v1" (path with / replaced by -): show the project part. */
 export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-]+-)?Develop-/, "").replace(/^-+/, "") || folder;
+
+export function bytesLabel(n: number): string {
+  const gb = n / 1024 ** 3;
+  return gb >= 100 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
+}
+
+export function minutesLabel(min: number): string {
+  return min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`;
+}
