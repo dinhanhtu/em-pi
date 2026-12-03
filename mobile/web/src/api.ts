@@ -19,3 +19,15 @@ export async function post<T = { ok: boolean }>(url: string, data?: unknown): Pr
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
+
+/** Sends one file as the raw request body; the server tells the format from its bytes. */
+export async function upload<T>(url: string, file: Blob): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": file.type || "application/octet-stream" }, body: file });
+  if (res.status === 401) {
+    location.reload();
+    throw new Error("unauthorized");
+  }
+  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  if (body.ok === false) throw new Error(body.error ?? "Upload failed");
+  return body;
+}

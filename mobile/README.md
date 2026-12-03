@@ -272,6 +272,17 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   that already run an agent are refused, so nothing is typed into them. `GET .../screen` reports
   `launch: "shell" | "nvim" | null`. An agent other than omp inside an nvim terminal is not
   detected, so the buttons can show there.
+- **Attach a picture** (`POST /api/panes/:id/image`, raw body, write token): the composer has a paperclip
+  that picks pictures from the phone's library or camera. Each is scaled to at most 2048 px on its long
+  side (JPEG; HEIC from an iPhone is converted), uploaded, and shown as a thumbnail you can tap to
+  remove. On Send the message starts with `@<path>` for each picture, then your words; omp reads it
+  as a file mention (verified: it described the picture). Claude Code and agy are [INFERENCE]: they
+  are given the same `@path`, and a path they can open either way, but I did not try them. The server
+  checks the bytes (PNG, JPEG, GIF or WebP only, 15 MB at most), only accepts it for a pane that runs
+  an agent, and saves it as `~/.cache/em-pi/uploads/<time>-<random>.<ext>` (`MOBILE_UPLOAD_DIR` to move
+  it; mode 0600 in a 0700 directory), deleting files older than a week on the next upload. An agent
+  that asks before reading outside its project (Claude Code without full permissions) will ask: answer
+  with the quick keys.
 - **Session menu** (`POST /api/panes/:id/new|resume|restart|close`, write token): a pane with an agent
   gets a Session menu, each action asking first. *New session* and *Resume last* stop the agent and
   start it again in the same pane and directory: resume adds `--continue` (omp, claude and agy all

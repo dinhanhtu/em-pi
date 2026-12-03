@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { recentImages, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { fitWithin, recentImages, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -209,5 +209,17 @@ describe("following a live transcript", () => {
 
   test("an empty view takes the page as it is", () => {
     expect(ids(mergeLatest([], m("4", "5")))).toEqual(["4", "5"]);
+  });
+});
+
+describe("scaling a picture before upload", () => {
+  test("a large one is brought inside the limit keeping its proportions", () => {
+    expect(fitWithin(4000, 3000, 2048)).toEqual({ w: 2048, h: 1536 });
+    expect(fitWithin(3000, 4000, 2048)).toEqual({ w: 1536, h: 2048 });
+  });
+
+  test("a small one is never enlarged, and a thin one never rounds to nothing", () => {
+    expect(fitWithin(800, 600, 2048)).toEqual({ w: 800, h: 600 });
+    expect(fitWithin(10000, 1, 2048)).toEqual({ w: 2048, h: 1 });
   });
 });

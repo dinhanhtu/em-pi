@@ -151,3 +151,9 @@ export function mergeLatest(shown: Entry[], newest: Entry[]): Entry[] {
   if (!fresh.length) return shown;
   return shown.length === 0 || seen.has(newest[0]!.id) ? [...shown, ...fresh] : newest;
 }
+
+/** Size that fits `w`×`h` inside a `max` square, never enlarging. */
+export function fitWithin(w: number, h: number, max: number): { w: number; h: number } {
+  const k = Math.min(1, max / Math.max(w, h));
+  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}

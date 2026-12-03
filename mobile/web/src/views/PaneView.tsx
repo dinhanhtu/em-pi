@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { post } from "../api.ts";
+import { post, upload } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
@@ -54,7 +54,7 @@ export function PaneView({ id }: { id: string }) {
       {data?.interactive ? (
         <>
           <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />
-          <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} />
+          <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} />
         </>
       ) : (
         data && (data.launch ? <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} /> : <div className="readonly">This pane is not running an agent: view only.</div>)

@@ -10,6 +10,7 @@ import { isRange } from "./stats.ts";
 import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
+import { MAX_IMAGE_BYTES, attachImage } from "./uploads.ts";
 import { closeAgent, restartAgent } from "./lifecycle.ts";
 import { isLaunchAgent, openAgent } from "./launch.ts";
 import { handleAgyMedia } from "./agy-media.ts";
@@ -52,7 +53,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const sessions = await handleSessions(req, url, ctx.token);
   if (sessions) return sessions;
 
-  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume)$/);
+  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image)$/);
   if (pane) {
     const [, rawId, action] = pane;
     const paneId = decodeURIComponent(rawId!);
@@ -65,6 +66,12 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
       return result(await (action === "close" ? closeAgent(paneId) : restartAgent(paneId, action)));
+    }
+    if (post && action === "image") {
+      const denied = requireWrite(req, ctx.token);
+      if (denied) return denied;
+      if (Number(req.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) return fail(413, "Image is too large.");
+      return result(await attachImage(paneId, new Uint8Array(await req.arrayBuffer())));
     }
     if (post && action === "open") {
       const denied = requireWrite(req, ctx.token);

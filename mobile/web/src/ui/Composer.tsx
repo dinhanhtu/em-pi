@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { prepareImage } from "../image.ts";
+import { PaperclipIcon } from "./icons.tsx";
 
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
@@ -28,17 +30,53 @@ export function QuickKeys({ onKey }: Pick<Props, "onKey">) {
   );
 }
 
-export function Composer({ onSend }: Pick<Props, "onSend">) {
+interface Attached {
+  path: string;
+  preview: string;
+}
+
+/** A message box. `onAttach` uploads one picture and returns the path the agent can read it at. */
+export function Composer({ onSend, onAttach }: Pick<Props, "onSend"> & { onAttach: (file: Blob) => Promise<string> }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<Attached[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const attach = async (picked: FileList | null) => {
+    if (!picked) return;
+    setError(null);
+    for (const file of Array.from(picked)) {
+      setUploading((n) => n + 1);
+      try {
+        const blob = await prepareImage(file);
+        const path = await onAttach(blob);
+        setFiles((old) => [...old, { path, preview: URL.createObjectURL(blob) }]);
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+    if (picker.current) picker.current.value = "";
+  };
+  const drop = (f: Attached) => {
+    URL.revokeObjectURL(f.preview);
+    setFiles((old) => old.filter((x) => x !== f));
+  };
 
   const send = async () => {
     const value = text.trim();
-    if (!value || busy) return;
+    if ((!value && files.length === 0) || busy || uploading > 0) return;
+    // `@path` first, then a space even with no words after it: that closes the agent's file picker so Enter submits.
+    const refs = files.map((f) => `@${f.path}`).join(" ");
     setBusy(true);
     try {
-      await onSend(value);
+      await onSend(files.length ? `${refs} ${value}` : value);
+      files.forEach((f) => URL.revokeObjectURL(f.preview));
+      setFiles([]);
       setText("");
     } finally {
       setBusy(false);
@@ -47,19 +85,35 @@ export function Composer({ onSend }: Pick<Props, "onSend">) {
   };
 
   return (
-    <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      <textarea
-        ref={box}
-        rows={1}
-        value={text}
-        placeholder="Message the agent"
-        aria-label="Message to the agent"
-        enterKeyHint="send"
-        autoCapitalize="off"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
-      />
-      <button type="submit" className="primary" disabled={busy || !text.trim()}>Send</button>
-    </form>
+    <>
+      {(files.length > 0 || uploading > 0 || error) && (
+        <div className="attachments">
+          {files.map((f) => (
+            <button key={f.path} type="button" className="attachment" aria-label="Remove picture" onClick={() => drop(f)}>
+              <img src={f.preview} alt="" />
+              <span aria-hidden="true">{"\u00d7"}</span>
+            </button>
+          ))}
+          {uploading > 0 && <span className="attachment-note">Uploading…</span>}
+          {error && <span className="attachment-note error" role="alert">{error}</span>}
+        </div>
+      )}
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
+        <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>
+        <textarea
+          ref={box}
+          rows={1}
+          value={text}
+          placeholder="Message the agent"
+          aria-label="Message to the agent"
+          enterKeyHint="send"
+          autoCapitalize="off"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
+        />
+        <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
+      </form>
+    </>
   );
 }
