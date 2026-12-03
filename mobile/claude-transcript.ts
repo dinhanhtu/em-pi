@@ -1,6 +1,7 @@
 // Claude Code transcript lines to the shared Entry kinds. One assistant block per line:
 // text becomes a message, tool_use a tool line, thinking is left out.
 
+import { parseChildId } from "./claude-subagents.ts";
 import type { Entry, LineParser } from "./transcript.ts";
 
 const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
@@ -41,7 +42,8 @@ function resultText(content: unknown): string {
 // Harness-injected user turns (command echoes, reminders) start with a tag, not the person's words.
 const injected = (text: string): boolean => text.trimStart().startsWith("<");
 
-export function renderClaudeEntry(obj: Line, sessionId = ""): Entry[] {
+/** `ownSidechain`: the file is a sub-agent's own transcript, where every line is a sidechain line and all of them belong. */
+export function renderClaudeEntry(obj: Line, sessionId = "", ownSidechain = false): Entry[] {
   const id = obj.uuid ?? "";
   const ts = obj.timestamp ?? "";
   const out: Entry[] = [];
@@ -55,7 +57,7 @@ export function renderClaudeEntry(obj: Line, sessionId = ""): Entry[] {
     seen += count;
     return urls;
   };
-  if (obj.isSidechain) return out;
+  if (obj.isSidechain && !ownSidechain) return out; // a sub-agent's turns are not the main conversation
   const content = obj.message?.content;
   if (obj.type === "user" && !obj.isMeta) {
     if (typeof content === "string") {
@@ -84,7 +86,7 @@ export const claudeLineParser = (sessionId: string): LineParser => (line) => {
   // Most lines are request blobs and attachments: skip them without parsing.
   if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes("compact_boundary")) return [];
   try {
-    return renderClaudeEntry(JSON.parse(line) as Line, sessionId);
+    return renderClaudeEntry(JSON.parse(line) as Line, sessionId, parseChildId(sessionId) !== null);
   } catch {
     return [];
   }

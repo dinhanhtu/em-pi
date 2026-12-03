@@ -356,13 +356,20 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **Session cost**: omp and Claude Code rows show what the session cost. omp's figure is the
   sum of its messages in `stats.db`, sub-agents included (an estimate, like the Stats tab);
   Claude Code's is the session's last recorded `cost-state`. Sessions with none show nothing.
-  Every row also shows the session's total tokens (input, output and cached; omp and agy
+  Every row also shows the session's total tokens (input, output and cached; omp, agy and Claude Code
   include sub-agents). agy records no price, so tokens are all its rows show.
 - **Claude Code**: sessions from `~/.claude/projects/<cwd>/<uuid>.jsonl` (override `CLAUDE_DIR`)
   appear in Sessions with a `claude` filter, and a direct Claude pane links to the newest
   session in its directory. Transcripts show your prompts, replies, tool calls and results;
-  thinking, injected reminders and sub-agent turns are left out. The session list returns
-  up to `limit` sessions per agent.
+  thinking and injected reminders are left out. The session list returns up to `limit`
+  sessions per agent.
+  - *Sub-agents*: transcripts in `<uuid>/subagents/agent-<id>.jsonl` (with a `.meta.json`
+    naming the agent type and task) fold under their session as "N sub-agents", like agy's.
+    Each opens at `#/session/<uuid>--<id>` with its own transcript and a link to its parent;
+    the parent's page splits "own X + sub-agents Y" tokens. Claude Code nested sub-agents
+    are stored flat, so every one is listed under the top-level session. Cost is the parent's
+    recorded `cost-state` (which already covers its sub-agents; [INFERENCE]), so children show tokens only.
+    Built from the documented file layout and fixtures: no local session has sub-agents to check against.
 - **Stats**: the page opens with a per-agent totals table (requests, cost, tokens for the chosen
   range; `GET /api/stats/summary?range=`). Tap a row to open that agent's details below.
   agy shows `n/a` for cost. `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`

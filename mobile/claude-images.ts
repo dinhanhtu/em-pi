@@ -6,6 +6,7 @@ import { requireWrite } from "./auth.ts";
 import { sniffImage } from "./blobs.ts";
 import { listImages } from "./claude-transcript.ts";
 import { findClaudeSession } from "./claude-sessions.ts";
+import { parseChildId } from "./claude-subagents.ts";
 import { UUID_RE } from "./sessions.ts";
 
 const ROUTE = /^\/api\/sessions\/([^/]+)\/images\/([^/]+)\/(\d{1,3})$/;
@@ -33,7 +34,7 @@ export async function handleClaudeImage(req: Request, url: URL, token: string | 
   const denied = requireWrite(req, token);
   if (denied) return denied;
   const [, sessionId, uuid, n] = m as unknown as [string, string, string, string];
-  if (!UUID_RE.test(sessionId) || !UUID_RE.test(uuid)) return fail(400, "Bad id.");
+  if ((!UUID_RE.test(sessionId) && !parseChildId(sessionId)) || !UUID_RE.test(uuid)) return fail(400, "Bad id.");
   const session = findClaudeSession(sessionId);
   if (!session) return fail(404, "Session not found.");
   const line = await lineOf(session.file, uuid);

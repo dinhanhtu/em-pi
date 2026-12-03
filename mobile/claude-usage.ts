@@ -3,6 +3,7 @@
 // is the last line seen for its id; resumed sessions copy earlier lines, so ids are
 // deduplicated across files too. Cost comes from the session's own cost-state line.
 
+import { childId, subagentFiles } from "./claude-subagents.ts";
 import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claudeDir, sessionCost } from "./claude-sessions.ts";
@@ -96,6 +97,8 @@ export async function readClaudeUsage(root = claudeDir()): Promise<UsageRow[]> {
   return [...byId.values()].map(({ key: _, ...row }) => row);
 }
 
+const tokens = (rows: UsageRow[]): number => rows.reduce((n, r) => n + r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0), 0);
+
 /** Tokens (input, output and cached) in each session file, keyed by session id. */
 export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string, number>> {
   const totals = new Map<string, number>();
@@ -111,8 +114,15 @@ export async function claudeTokenTotals(root = claudeDir()): Promise<Map<string,
     } catch {}
     for (const name of names) {
       if (!name.endsWith(".jsonl")) continue;
-      const rows = await readFile(join(projects, dir, name));
-      totals.set(name.slice(0, -6), rows.reduce((n, r) => n + r.input + r.output + r.cacheRead + (r.cacheWrite ?? 0), 0));
+      const id = name.slice(0, -6);
+      let total = tokens(await readFile(join(projects, dir, name)));
+      // A session's total includes its sub-agents, each of which is also listed with its own.
+      for (const a of subagentFiles(join(projects, dir, name), id)) {
+        const own = tokens(await readFile(a.file));
+        totals.set(childId(id, a.agentId), own);
+        total += own;
+      }
+      totals.set(id, total);
     }
   }
   return totals;

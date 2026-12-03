@@ -6,7 +6,7 @@ import { agyChildren, agyDir, agySessForCwd, type AgySession, findAgyConversatio
 import { agyOwnTokens, agyTokenTotals } from "./agy-totals.ts";
 import { agyPage } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
-import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
+import { claudeChildren, claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { claudeTokenTotals } from "./claude-usage.ts";
 import { requireWrite } from "./auth.ts";
@@ -22,8 +22,8 @@ import { readPage } from "./transcript.ts";
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const num = (v: string | null): number | undefined => (v !== null && /^\d+$/.test(v) ? Number(v) : undefined);
 
-/** A conversation and its sub-agents, each with the tokens it and everything below it used. */
-const withTokens = (s: AgySession, tokens: Map<string, number>): AgySession & { tokens: number } => ({
+/** A session and its sub-agents, each with the tokens it and everything below it used. */
+const withTokens = <T extends { id: string; children?: T[] }>(s: T, tokens: Map<string, number>): T & { tokens: number } => ({
   ...s,
   tokens: tokens.get(s.id) ?? 0,
   ...(s.children ? { children: s.children.map((c) => withTokens(c, tokens)) } : {}),
@@ -55,7 +55,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
     const agyMapped = agy.map((s) => withTokens(s, tokens));
     const claudeTokens = claude.length ? await claudeTokenTotals() : new Map<string, number>();
-    const claudeMapped = claude.map((s) => ({ ...s, tokens: claudeTokens.get(s.id) ?? 0 }));
+    const claudeMapped = claude.map((s) => withTokens(s, claudeTokens));
     const merged = [...ompMapped, ...agyMapped, ...claudeMapped].sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
@@ -99,8 +99,14 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   const claude = findClaudeSession(rawId);
   if (claude) {
     const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), claudeLineParser(rawId));
-    const totals = { cost: claude.cost, tokens: (await claudeTokenTotals()).get(rawId) ?? 0 };
-    return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, totals, ...page });
+    const tokens = await claudeTokenTotals();
+    const children = claudeChildren(rawId).map((c) => withTokens(c, tokens));
+    const total = tokens.get(rawId) ?? 0;
+    const subagents = children.reduce((n, c) => n + c.tokens, 0);
+    // Claude Code's cost is the session's own running total. `own` is the main thread alone.
+    const totals = { cost: claude.cost, tokens: total, ...(children.length ? { own: total - subagents, subagents } : {}) };
+    const parent = claude.parent ? findClaudeSession(claude.parent) : null;
+    return Response.json({ ok: true, agent: "claude", project: claude.project, title: claude.title, agentName: claude.agentName, parent: parent ? { id: parent.id, title: parent.title } : undefined, children, totals, ...page });
   }
 
   const agySession = findAgyConversation(rawId);

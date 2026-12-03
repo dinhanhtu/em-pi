@@ -4,6 +4,7 @@
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { childId, parseChildId, subagentFiles, type SubagentFile } from "./claude-subagents.ts";
 import { UUID_RE } from "./sessions.ts";
 
 export const claudeDir = (env: Record<string, string | undefined> = process.env): string =>
@@ -18,6 +19,9 @@ export interface ClaudeSession {
   size: number;
   cost: number; // USD Claude Code recorded for the session, 0 when it recorded none
   agent: "claude";
+  agentName?: string; // sub-agents: what it was spawned as
+  parent?: string; // sub-agents: the session that spawned it
+  children?: ClaudeSession[]; // sub-agents, oldest first
 }
 
 const HEAD_BYTES = 256 * 1024;
@@ -112,19 +116,42 @@ function files(root: string): { file: string; id: string; mtime: number }[] {
   return out.sort((a, b) => b.mtime - a.mtime);
 }
 
+/** A sub-agent as a session of its own: its transcript's head and tail, named by the task it was given. */
+function describeSubagent(a: SubagentFile, parent: string): ClaudeSession | null {
+  const s = describe(a.file, childId(parent, a.agentId));
+  return s && { ...s, title: a.description || s.title, agentName: a.agentType || "sub-agent", parent };
+}
+
 export function listClaudeSessions(limit = 60, root = claudeDir()): ClaudeSession[] {
   return files(root)
     .slice(0, Math.min(Math.max(limit, 1), 1000))
-    .map((f) => describe(f.file, f.id))
-    .filter((s): s is ClaudeSession => s !== null);
+    .flatMap((f) => {
+      const s = describe(f.file, f.id);
+      if (!s) return [];
+      const kids = subagentFiles(f.file, f.id).flatMap((a) => describeSubagent(a, f.id) ?? []);
+      return [kids.length ? { ...s, children: kids } : s];
+    });
 }
 
-/** Only UUIDs reach the file system, so an id can never name a path. */
+/** Only a session UUID, or a session UUID and an agent id of safe characters, reaches the file system: an id can never name a path. */
 export function findClaudeSession(id: string, root = claudeDir()): (ClaudeSession & { file: string }) | null {
-  if (!UUID_RE.test(id)) return null;
+  const child = parseChildId(id);
+  if (!UUID_RE.test(id) && !child) return null;
+  const f = files(root).find((x) => x.id === (child ? child.parent : id));
+  if (!f) return null;
+  if (child) {
+    const a = subagentFiles(f.file, f.id).find((x) => x.agentId === child.agentId);
+    const s = a && describeSubagent(a, f.id);
+    return a && s ? { ...s, file: a.file } : null;
+  }
+  const s = describe(f.file, f.id);
+  return s ? { ...s, file: f.file } : null;
+}
+
+/** The sub-agents of one session, for its own page. */
+export function claudeChildren(id: string, root = claudeDir()): ClaudeSession[] {
   const f = files(root).find((x) => x.id === id);
-  const s = f && describe(f.file, f.id);
-  return f && s ? { ...s, file: f.file } : null;
+  return f ? subagentFiles(f.file, f.id).flatMap((a) => describeSubagent(a, f.id) ?? []) : [];
 }
 
 /** Pure: newest session started in this directory. */
