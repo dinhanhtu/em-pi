@@ -13,6 +13,7 @@ export interface Entry {
   text: string;
   tool?: string;
   truncated?: boolean;
+  images?: string[]; // sha256 of pasted images in omp's blob store
 }
 
 const CHUNK = 1024 * 1024;
@@ -25,15 +26,26 @@ function clip(kind: Entry["kind"], text: string): Pick<Entry, "text" | "truncate
   return text.length > max ? { text: text.slice(0, max), truncated: true } : { text };
 }
 
-type Block = { type?: string; text?: unknown; name?: unknown; arguments?: unknown };
+type Block = { type?: string; text?: unknown; name?: unknown; arguments?: unknown; data?: unknown };
 
 function blocksText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return (content as Block[])
-    .map((b) => (b.type === "text" ? String(b.text ?? "") : b.type === "image" ? "[image]" : ""))
+    .map((b) => (b.type === "text" ? String(b.text ?? "") : b.type === "image" && !(typeof b.data === "string" && BLOB_REF.test(b.data)) ? "[image]" : ""))
     .filter(Boolean)
     .join("\n");
+}
+
+const BLOB_REF = /^blob:sha256:([0-9a-f]{64})$/;
+
+/** Blob hashes of the images in a message; inline (non-blob) images stay a text placeholder. */
+function blobImages(content: unknown): string[] {
+  if (!Array.isArray(content)) return [];
+  return (content as Block[]).flatMap((b) => {
+    const hash = b.type === "image" && typeof b.data === "string" ? BLOB_REF.exec(b.data)?.[1] : undefined;
+    return hash ? [hash] : [];
+  });
 }
 
 function toolSummary(b: Block): string {
@@ -54,11 +66,13 @@ export function renderEntry(obj: Record<string, unknown>): Entry[] {
   });
   if (m.role === "user") {
     const text = blocksText(m.content);
-    return text ? [make(0, "user", text)] : [];
+    const images = blobImages(m.content);
+    return text || images.length ? [{ ...make(0, "user", text), ...(images.length ? { images } : {}) }] : [];
   }
   if (m.role === "toolResult") {
     const text = blocksText(m.content);
-    return [make(0, "result", m.isError ? `error: ${text}` : text, m.toolName)];
+    const images = blobImages(m.content);
+    return [{ ...make(0, "result", m.isError ? `error: ${text}` : text, m.toolName), ...(images.length ? { images } : {}) }];
   }
   if (m.role !== "assistant") return [];
   if (typeof m.content === "string") return m.content ? [make(0, "assistant", m.content)] : [];

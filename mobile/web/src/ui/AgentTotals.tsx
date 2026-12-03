@@ -6,7 +6,7 @@ const NAMES: Record<StatsSource, string> = { omp: "omp", agy: "agy", claude: "Cl
 
 interface Props {
   range: StatsRange;
-  selected: StatsSource;
+  selected?: StatsSource;
   onSelect: (source: StatsSource) => void;
 }
 
@@ -24,7 +24,7 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
         <span>Tokens</span>
       </div>
       {agents.map((a) => (
-        <button key={a.source} className="agent-totals-row" aria-pressed={selected === a.source} onClick={() => onSelect(a.source)}>
+        <button key={a.source} className="agent-totals-row" aria-pressed={selected === undefined ? undefined : selected === a.source} onClick={() => onSelect(a.source)}>
           <span className="agent-totals-name">{NAMES[a.source]}</span>
           <span>{a.available ? compact(a.requests) : "–"}</span>
           <span>{!a.available ? "–" : a.cost === null ? "n/a" : money(a.cost)}</span>

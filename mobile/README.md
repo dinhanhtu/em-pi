@@ -289,6 +289,12 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   does not jump while you read; a **Latest** button returns to the bottom. Quick
   keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the
   home indicator.
+- **Images**: screenshots pasted into omp (and images omp's tools return, such as a `read` of a
+  PNG) show as previews in the transcript; tap one to open it full size. They are served from
+  omp's blob store (`OMP_BLOBS_DIR`, default `~/.omp/agent/blobs`) by `GET /api/blobs/<sha256>`,
+  which needs the token and refuses anything whose bytes are not PNG, JPEG, GIF or WebP.
+  Claude Code and agy transcripts do not show images yet.
+- **Tasks**: the page opens with today's per-agent totals; tap a row to open Stats.
 - **Session view**: a "Session total" bar under the title shows that session's cost and
   tokens (same sources as the list; agy tokens only).
 - **Sessions**: omp and agy together, filter by agent, search by title, project

@@ -39,6 +39,7 @@ export interface Entry {
   text: string;
   tool?: string;
   truncated?: boolean;
+  images?: string[];
 }
 
 export interface Task {

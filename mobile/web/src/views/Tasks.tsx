@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
+import { go } from "../router.ts";
 import type { Task } from "../types.ts";
+import { AgentTotals } from "../ui/AgentTotals.tsx";
 
 const STATUSES = ["todo", "in-progress", "blocked", "failed", "done", "all"] as const;
 
@@ -12,6 +14,8 @@ export function Tasks() {
 
   return (
     <>
+      <div className="section-label">Agent usage today</div>
+      <AgentTotals range="today" onSelect={() => go("#/stats")} />
       <div className="toolbar chips" role="group" aria-label="Task status">
         {STATUSES.map((s) => (
           <button key={s} className="chip-btn" aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</button>
