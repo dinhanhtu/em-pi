@@ -143,3 +143,11 @@ export function bytesLabel(n: number): string {
 export function minutesLabel(min: number): string {
   return min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`;
 }
+
+/** Adds the messages of the newest page that the reader does not have yet; a gap (none of the shown ones in it) starts over from that page. */
+export function mergeLatest(shown: Entry[], newest: Entry[]): Entry[] {
+  const seen = new Set(shown.map((e) => e.id));
+  const fresh = newest.filter((e) => !seen.has(e.id));
+  if (!fresh.length) return shown;
+  return shown.length === 0 || seen.has(newest[0]!.id) ? [...shown, ...fresh] : newest;
+}

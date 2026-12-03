@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { recentImages, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { recentImages, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -187,5 +187,27 @@ describe("recentImages", () => {
     expect(recentImages([e("1", ["a", "b"]), e("2"), e("3", ["b", "c"])])).toEqual(["a", "b", "c"]);
     expect(recentImages([e("1", ["a", "b", "c", "d"])], 2)).toEqual(["c", "d"]);
     expect(recentImages([e("1")])).toEqual([]);
+  });
+});
+
+describe("following a live transcript", () => {
+  const m = (...ids: string[]) => ids.map((id) => ({ id, ts: "", kind: "assistant" as const, text: id }));
+  const ids = (es: { id: string }[]) => es.map((e) => e.id);
+
+  test("new messages are added after the ones shown, once, and earlier ones the reader paged back to stay", () => {
+    expect(ids(mergeLatest(m("1", "2", "3"), m("2", "3", "4", "5")))).toEqual(["1", "2", "3", "4", "5"]);
+  });
+
+  test("nothing new keeps the very same list, so nothing re-renders or scrolls", () => {
+    const shown = m("1", "2");
+    expect(mergeLatest(shown, m("1", "2"))).toBe(shown);
+  });
+
+  test("more new messages than a page holds start over from the newest page instead of leaving a hole", () => {
+    expect(ids(mergeLatest(m("1", "2"), m("8", "9")))).toEqual(["8", "9"]);
+  });
+
+  test("an empty view takes the page as it is", () => {
+    expect(ids(mergeLatest([], m("4", "5")))).toEqual(["4", "5"]);
   });
 });

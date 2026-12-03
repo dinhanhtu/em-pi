@@ -1,0 +1,56 @@
+import type { Entry } from "../types.ts";
+import { Markdown } from "./Markdown.tsx";
+
+const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+
+function Images({ urls }: { urls: string[] }) {
+  return (
+    <div className="images">
+      {urls.map((u) => (
+        <a key={u} href={u} target="_blank" rel="noreferrer" aria-label="Open image full size">
+          <img src={u} loading="lazy" alt="Pasted image" />
+        </a>
+      ))}
+    </div>
+  );
+}
+
+export function Bubble({ e }: { e: Entry }) {
+  const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
+  if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
+  if (e.kind === "tool") {
+    return (
+      <div className="msg tool">
+        {text}
+        {e.images && <Images urls={e.images} />}
+      </div>
+    );
+  }
+  if (e.kind === "result") {
+    return (
+      <details className="result" open={!!e.images}>
+        <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
+        {e.images && <Images urls={e.images} />}
+        <pre>{text}</pre>
+      </details>
+    );
+  }
+  return (
+    <div className={`msg ${e.kind}`}>
+      {e.kind === "assistant" ? <Markdown text={text} /> : text}
+      {e.images && <Images urls={e.images} />}
+      <time>{stamp(e.ts)}</time>
+    </div>
+  );
+}
+
+export function ToolGroup({ entries }: { entries: Entry[] }) {
+  const calls = entries.filter((e) => e.kind === "tool");
+  const names = [...new Set(calls.map((e) => e.tool ?? e.text.split(":")[0]))].slice(0, 4).join(", ");
+  return (
+    <details className="tools">
+      <summary>{calls.length || entries.length} tool call{(calls.length || entries.length) === 1 ? "" : "s"}{names && ` · ${names}`}</summary>
+      {entries.map((e) => <Bubble key={e.id} e={e} />)}
+    </details>
+  );
+}

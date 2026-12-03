@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { get, post } from "../api.ts";
+import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
+import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -27,18 +28,16 @@ export function PaneView({ id }: { id: string }) {
       setMessage((err as Error).message);
     }
   };
-  const transcript = () =>
-    act(async () => {
-      const s = await get<{ id: string }>(`${base}/session`);
-      go(`#/session/${s.id}`);
-    });
+  const [reading, setReading] = useState(false);
+  // The pane's current session, followed while the transcript is open so a new session replaces the old one.
+  const session = usePoll<{ id: string }>(reading ? `${base}/session` : null, 5000);
 
   return (
     <div className="pane">
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
-        {data?.agent && <button onClick={transcript}>Transcript</button>}
+        {data?.agent && <button onClick={() => setReading((r) => !r)}>{reading ? "Screen" : "Transcript"}</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
@@ -46,8 +45,12 @@ export function PaneView({ id }: { id: string }) {
         {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />
       </div>
-      <Screen text={data?.lines ?? ""} />
-      {data?.agent && <PaneImages paneId={id} />}
+      {reading ? (
+        session.data ? <TranscriptBody key={session.data.id} id={session.data.id} live /> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+      ) : (
+        <Screen text={data?.lines ?? ""} />
+      )}
+      {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
           <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />

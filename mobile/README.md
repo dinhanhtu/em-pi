@@ -224,10 +224,14 @@ Spec: `specs/002-session-transcripts/`.
     (`~` joins the names of a nested one). A sub-agent's page names its parent; a session's
     totals split "own X + sub-agents Y". An older session that has sub-agents stays in the list
     past the 60-newest cut.
-- **Transcript button** in an omp pane's view opens that pane's own session:
-  exact when the omp process holds its session file open, otherwise the newest
-  session with the same working directory (so two omp panes in one project can
-  resolve to the same session).
+- **Transcript button** in a pane's view swaps the terminal for that pane's own session, in the same
+  view, so the quick keys and the composer stay under it; the same button then reads **Screen**.
+  It follows the session: new messages are added every 4 s (the view stays at the end only if you
+  were there, otherwise *Latest* appears), and a New session or Resume from the Session menu switches
+  to the new session. The session is exact when the omp process holds its session file open,
+  otherwise the newest session with the same working directory (so two omp panes in one project can
+  resolve to the same session). The full-page transcript (`#/session/<id>`, from Sessions) is the
+  same component.
 - Rendered: user and assistant text, one-line tool calls, tool results
   (collapsed, cut to 600 chars), compaction markers. Thinking blocks are left
   out; text over 4000 chars is cut and flagged.
