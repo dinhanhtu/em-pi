@@ -307,10 +307,12 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   without naming them in the log, so a copy is matched to the step that produced it by time
   (within a second; the viewed-file step, else a tool result, else the call). A copy of an image
   the transcript already previews from its original path is not shown twice.
-  agy also truncates `transcript.jsonl` to its last few dozen steps; the screenshots of the steps it
-  dropped are recovered from the conversation database (`step_payload` strings, read as text) and
-  shown ahead of the log: a viewed file under its `view_file` call, a browser subagent's captures
-  as one result. Each image appears once. Only images come back, not the older text.
+  agy also truncates `transcript.jsonl` to its last few dozen steps. The steps it dropped are decoded
+  from the conversation database (protobuf; the field numbers were read off real steps, so treat the
+  text as best effort) and paged in ahead of the log by a cursor above any file offset: what you and
+  the model said, each tool call, its result (command output, file contents, a listing), and the
+  images a step viewed or captured. A viewed file shows the original if it can be served, else agy's
+  copy; each image appears once. Injected context and system messages stay hidden, as in the log.
 - **Tasks**: the page opens with today's per-agent totals; tap a row to open Stats.
 - **Session view**: a "Session total" bar under the title shows that session's cost and
   tokens (same sources as the list; agy tokens only).

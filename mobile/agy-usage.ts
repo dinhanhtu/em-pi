@@ -18,9 +18,9 @@ export interface AgyRequest {
   cacheRead: number;
 }
 
-type Field = { f: number; n: number; b: Uint8Array | null };
+export type Field = { f: number; n: number; b: Uint8Array | null };
 
-function* fields(buf: Uint8Array): Generator<Field> {
+export function* fields(buf: Uint8Array): Generator<Field> {
   let i = 0;
   const varint = (): number => {
     let r = 0;
@@ -49,7 +49,7 @@ function* fields(buf: Uint8Array): Generator<Field> {
   }
 }
 
-const sub = (buf: Uint8Array, f: number): Uint8Array | null => {
+export const sub = (buf: Uint8Array, f: number): Uint8Array | null => {
   for (const x of fields(buf)) if (x.f === f && x.b) return x.b;
   return null;
 };

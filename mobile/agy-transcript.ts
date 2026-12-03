@@ -7,7 +7,7 @@ import type { Entry, LineParser } from "./transcript.ts";
 
 const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
 
-function clip(kind: Entry["kind"], text: string): Pick<Entry, "text" | "truncated"> {
+export function clip(kind: Entry["kind"], text: string): Pick<Entry, "text" | "truncated"> {
   const max = LIMITS[kind];
   return text.length > max ? { text: text.slice(0, max), truncated: true } : { text };
 }
@@ -51,7 +51,7 @@ type AgyStep = {
   tool_calls?: AgyToolCall[];
 };
 
-function agySummary(name: string, args: Record<string, unknown>): string {
+export function agySummary(name: string, args: Record<string, unknown>): string {
   // Prefer the most informative arg in priority order.
   const main = args.Path ?? args.CommandLine ?? args.Query ?? args.Url ?? args.url ?? args.path ?? args.Content;
   if (main !== undefined) return `${name}: ${unwrapArg(main)}`.replace(/\s+/g, " ");

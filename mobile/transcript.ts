@@ -96,8 +96,10 @@ function parseLine(line: string): Entry[] {
   }
 }
 
+export const pageSize = (limit: number): number => Math.min(Math.max(Math.trunc(limit) || 40, 1), 100);
+
 export async function readPage(file: string, before?: number, limit = 40, lineParser: LineParser = parseLine): Promise<{ entries: Entry[]; cursor: number | null }> {
-  const want = Math.min(Math.max(Math.trunc(limit) || 40, 1), 100);
+  const want = pageSize(limit);
   const fh = await open(file, "r");
   try {
     const size = (await fh.stat()).size;

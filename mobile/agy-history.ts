@@ -1,20 +1,25 @@
-// agy keeps only the tail of a long conversation in transcript.jsonl. Steps before it
-// survive in the conversation database, as protobuf whose strings (tool arguments,
-// screenshot paths) can be read as text. Of those only the images are recovered: a
-// viewed screenshot, or the files a browser subagent captured. They are shown ahead of
-// the transcript, under the step that produced them.
+// agy keeps only the tail of a long conversation in transcript.jsonl. The steps before it
+// survive in the conversation database, as protobuf. They are decoded into the same entries
+// the log produces: what the user and the model said, each tool call, its result, and the
+// images a step viewed or captured. They sit ahead of the log, paged by a cursor above any
+// file offset so the client keeps passing "before" back unchanged.
 
 import { Database } from "bun:sqlite";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isMediaPath, mediaUrl } from "./agy-media.ts";
+import { all, at, stepResult, str } from "./agy-decode.ts";
 import { agyDir, transcriptPath } from "./agy-sessions.ts";
+import { agySummary, clip } from "./agy-transcript.ts";
 import { stepSeconds } from "./agy-usage.ts";
-import type { Entry } from "./transcript.ts";
+import { pageSize, readPage, type Entry, type LineParser } from "./transcript.ts";
 
-const MAX_ENTRIES = 300;
+export const HIST_BASE = 2 ** 40;
 const COPY = /\/[^\x00-\x1f"]*?\.tempmediaStorage\/media_[^\x00-\x1f"\s/]*?\.(?:png|jpe?g|webp|gif)/gi;
-const VIEWED = /"AbsolutePath":"((?:[^"\\]|\\.)*)"/;
+const USER = 14;
+const PLANNER = 15;
+const BROWSER = 23;
+const SKIPPED = new Set([98, 101]); // injected context and system messages: the log hides them too
 const cache = new Map<string, { sig: string; entries: Entry[] }>();
 
 /** Index of the first step in transcript.jsonl, or null when it has none. */
@@ -24,47 +29,74 @@ export function firstTranscriptStep(file: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-function viewedPath(payload: string): string {
-  const m = VIEWED.exec(payload);
-  if (!m) return "";
+const parseArgs = (json: string): Record<string, unknown> => {
   try {
-    return JSON.parse(`"${m[1]}"`) as string;
+    const v: unknown = JSON.parse(json);
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
   } catch {
-    return "";
+    return {};
   }
+};
+
+interface Row {
+  idx: number;
+  type: number;
+  metadata: Uint8Array | null;
+  payload: Uint8Array;
+}
+
+function stepEntries(r: Row, id: string, seen: Set<string>): Entry[] {
+  if (SKIPPED.has(r.type)) return [];
+  const secs = r.metadata ? stepSeconds(r.metadata) : 0;
+  const ts = secs ? new Date(secs * 1000).toISOString() : "";
+  const make = (n: number, kind: Entry["kind"], text: string, tool?: string, images?: string[]): Entry => ({
+    id: `${r.idx}:${n}`,
+    ts,
+    kind,
+    ...(tool ? { tool } : {}),
+    ...clip(kind, text),
+    ...(images?.length ? { images } : {}),
+  });
+  if (r.type === USER) {
+    const text = str(r.payload, 2, 19).trim();
+    return text ? [make(0, "user", text)] : [];
+  }
+  if (r.type === PLANNER) {
+    const body = at(r.payload, 20);
+    if (!body) return [];
+    const out: Entry[] = [];
+    const content = str(body, 1).trim();
+    if (content) out.push(make(0, "assistant", content));
+    all(body, 7).forEach((call, i) => {
+      const name = str(call, 2);
+      if (name) out.push(make(i + 1, "tool", agySummary(name, parseArgs(str(call, 3))), name));
+    });
+    return out;
+  }
+  // Any other step is a tool's result; the call itself is on the planner step before it.
+  const head = at(r.payload, 5, 4);
+  const name = head ? str(head, 2) : r.type === BROWSER ? "browser" : "";
+  if (!name) return [];
+  const copies = [...new Set(Buffer.from(r.payload).toString("utf8").match(COPY) ?? [])].filter((p) => !seen.has(p) && isMediaPath(id, p) && existsSync(p));
+  copies.forEach((p) => seen.add(p)); // a browser step lists every earlier capture again
+  const viewed = name === "view_file" && head ? String(parseArgs(str(head, 3)).AbsolutePath ?? "") : "";
+  // The original is shown when it can be served, else the copy agy made of it.
+  const shown = viewed && isMediaPath(id, viewed) && existsSync(viewed) ? [viewed] : copies;
+  const text = stepResult(r.payload) || (shown.length ? viewed || `${shown.length} screenshot${shown.length === 1 ? "" : "s"}` : "");
+  return text ? [make(0, "result", text, name, shown.map((p) => mediaUrl(id, p)))] : [];
 }
 
 function build(db: Database, id: string, before: number): Entry[] {
-  const rows = db
-    .query<{ idx: number; metadata: Uint8Array | null; payload: Uint8Array }, [number]>(
-      `SELECT idx, metadata, step_payload AS payload FROM steps
-       WHERE idx < ? AND step_payload IS NOT NULL
-         AND (instr(CAST(step_payload AS BLOB), CAST('.tempmediaStorage/' AS BLOB)) > 0)
-       ORDER BY idx`,
-    )
-    .all(before);
   const out: Entry[] = [];
-  const seen = new Set<string>(); // a browser subagent step lists every earlier capture again
-  for (const r of rows) {
-    const payload = Buffer.from(r.payload).toString("utf8");
-    const copies = [...new Set(payload.match(COPY) ?? [])].filter((p) => !seen.has(p) && isMediaPath(id, p) && existsSync(p));
-    if (!copies.length) continue;
-    copies.forEach((p) => seen.add(p));
-    const secs = r.metadata ? stepSeconds(r.metadata) : 0;
-    const base = { id: `${r.idx}:0`, ts: secs ? new Date(secs * 1000).toISOString() : "" };
-    const viewed = viewedPath(payload);
-    if (viewed) {
-      // The original is shown when it can be served, else the copy agy made of it.
-      const images = (isMediaPath(id, viewed) && existsSync(viewed) ? [viewed] : copies).map((p) => mediaUrl(id, p));
-      out.push({ ...base, kind: "tool", tool: "view_file", text: `view_file: ${viewed}`.slice(0, 160), images });
-    } else {
-      out.push({ ...base, kind: "result", tool: "browser", text: `browser screenshots (${copies.length})`, images: copies.map((p) => mediaUrl(id, p)) });
-    }
-  }
-  return out.slice(-MAX_ENTRIES);
+  const seen = new Set<string>();
+  const rows = db
+    .query<Row, [number]>("SELECT idx, step_type AS type, metadata, step_payload AS payload FROM steps WHERE idx < ? AND step_payload IS NOT NULL ORDER BY idx")
+    .iterate(before);
+  for (const r of rows) out.push(...stepEntries(r, id, seen));
+  return out;
 }
 
-/** Image entries for steps that are in the conversation database but no longer in the transcript. */
+/** Entries for the steps that are in the conversation database but no longer in the transcript, oldest first. */
 export function agyHistory(id: string, root = agyDir()): Entry[] {
   const tp = transcriptPath(root, id);
   const file = join(root, "conversations", `${id}.db`);
@@ -87,4 +119,22 @@ export function agyHistory(id: string, root = agyDir()): Entry[] {
   }
   cache.set(file, { sig, entries });
   return entries;
+}
+
+type Page = { entries: Entry[]; cursor: number | null };
+
+const olderThan = (hist: Entry[], end: number, want: number): Page => {
+  const start = Math.max(0, end - want);
+  return { entries: hist.slice(start, end), cursor: start > 0 ? HIST_BASE + start : null };
+};
+
+/** One page of an agy conversation: the log first, then, once it runs out, the older steps from the database. */
+export async function agyPage(id: string, before: number | undefined, limit: number, parser: LineParser, root = agyDir()): Promise<Page> {
+  const want = pageSize(limit);
+  if (before !== undefined && before >= HIST_BASE) return olderThan(agyHistory(id, root), before - HIST_BASE, want);
+  const page = await readPage(transcriptPath(root, id), before, limit, parser);
+  if (page.cursor !== null) return page;
+  const hist = agyHistory(id, root);
+  const fill = olderThan(hist, hist.length, Math.max(want - page.entries.length, 0));
+  return { entries: [...fill.entries, ...page.entries], cursor: fill.cursor };
 }
