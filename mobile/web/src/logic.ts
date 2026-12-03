@@ -173,3 +173,8 @@ export function fitFont(width: number, cols: number, min = 8, max = 12): number 
   if (cols <= 0 || width <= 0) return max;
   return Math.min(max, Math.max(min, Math.floor((width / (cols * CHAR_EM)) * 2) / 2));
 }
+
+/** A screen as plain text to paste: colour codes gone, trailing spaces and blank lines at the end cut. */
+export function plainScreen(text: string): string {
+  return text.replace(ANSI, "").split("\n").map((l) => l.trimEnd()).join("\n").replace(/\n+$/, "");
+}

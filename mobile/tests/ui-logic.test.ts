@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -236,5 +236,12 @@ describe("fitting a terminal screen on a phone", () => {
     expect(fitFont(366, 100)).toBe(8); // would be 6.1: stops at 8 and scrolls sideways
     expect(fitFont(366, 0)).toBe(12);
     expect(fitFont(0, 80)).toBe(12);
+  });
+});
+
+describe("screen text to copy", () => {
+  test("colour codes are gone, trailing spaces and the blank lines at the end are cut, inner blank lines stay", () => {
+    expect(plainScreen("\x1b[31mred\x1b[0m   \n\n  indented\n   \n\n")).toBe("red\n\n  indented");
+    expect(plainScreen("")).toBe("");
   });
 });

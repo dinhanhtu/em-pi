@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
+import { plainScreen } from "../logic.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
+import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
@@ -43,6 +45,7 @@ export function PaneView({ id }: { id: string }) {
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
         {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit width" : "Wrap lines"}</button>}
         {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />

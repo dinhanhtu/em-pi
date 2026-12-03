@@ -290,6 +290,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   dashboard's theme applies. That only works while the window follows the output (terminal mode or at
   the last line): a window left scrolled up in normal mode shows other lines than the latest, so the
   plain text is used and has no colour. Scrollback of the terminal buffer is always plain.
+- **Copy** (pane toolbar): puts the screen text on the clipboard as plain text (colour codes removed,
+  trailing spaces and blank lines at the end cut). It uses the browser's clipboard API, which needs the
+  page to be secure (the tunnel is; `localhost` counts), and falls back to the older copy command
+  otherwise. It copies what the screen shows (the last 120 lines); for the whole conversation use the
+  Transcript.
 - **Jump to the bottom of the Terminal view** (`GET /api/panes/:id/scroll`, `POST /api/panes/:id/bottom`):
   swiping up in the ttyd terminal puts tmux in its scrollback (copy mode). While the pane is scrolled a
   *Bottom* button appears over the terminal and leaves copy mode, back at the live end. The pane
