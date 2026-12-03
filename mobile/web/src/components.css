@@ -147,3 +147,4 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .attachment span { position: absolute; top: 0; right: 0; width: 22px; height: 22px; line-height: 20px; text-align: center; background: #000a; color: #fff; border-bottom-left-radius: 8px; font-size: 16px; }
 .attachment-note { font-size: 13px; color: var(--muted); }
 .attachment-note.error { color: var(--bad); }
+.composer .stop { min-width: 64px; min-height: 44px; background: var(--bad); border-color: var(--bad); color: var(--bg); font-weight: 600; }

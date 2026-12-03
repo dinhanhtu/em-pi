@@ -2,6 +2,8 @@
 // in an nvim :terminal goes through nvim's RPC socket (see detect.ts).
 
 import { KEY_BYTES, agentOf, isAllowedKey, launchHost } from "./agents.ts";
+import { outputWatch } from "./busy.ts";
+import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets, type OmpTarget } from "./detect.ts";
 import { projectCwd, projectName } from "./pane-session.ts";
 import { sendToChannel } from "./nvim.ts";
@@ -32,7 +34,10 @@ export async function getScreen(paneId: string, lines: number, color = false) {
   const n = Math.min(Math.max(Math.trunc(lines) || 60, 1), 200);
   const text = r.target ? await captureTarget(r.target, n) : await capturePane(paneId, n, color);
   const project = projectName(await projectCwd(r.pane, r.target));
-  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, launch: r.agent ? null : launchHost(r.pane.command), project, label: r.pane.target };
+  // The same look at the pane as the list takes (plain, last 20 lines, no input box), so both call it busy alike.
+  const watched = stripComposer(r.target ? await captureTarget(r.target, 20) : await capturePane(paneId, 20));
+  const { busy } = outputWatch.note(paneId, watched, Date.now());
+  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: r.agent !== null && busy, launch: r.agent ? null : launchHost(r.pane.command), project, label: r.pane.target };
 }
 
 export async function sendText(paneId: string, text: string): Promise<{ ok: true } | Failure> {

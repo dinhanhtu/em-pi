@@ -272,6 +272,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   that already run an agent are refused, so nothing is typed into them. `GET .../screen` reports
   `launch: "shell" | "nvim" | null`. An agent other than omp inside an nvim terminal is not
   detected, so the buttons can show there.
+- **Stop** (the Send button, while the agent works): when the pane's output has changed in the last 4 s
+  and the message box is empty, Send turns into a red Stop that sends Esc, which interrupts the current
+  turn and leaves the agent running (verified with omp: the running command showed `[aborted]` and omp
+  stayed up). Typing a message or attaching a picture brings Send back, and the Esc quick key stays.
+  "Working" is the same output-change check the pane list uses (`busy.ts`, shared; the composer box is
+  left out so typing does not count), `GET /api/panes/:id/screen` returns it as `busy`. A first look at a
+  pane is not busy until its output changes, so the list may call an agent idle for one poll after a
+  server restart. A turn that prints nothing for 4 s shows Send; use the Esc key then.
 - **Attach a picture** (`POST /api/panes/:id/image`, raw body, write token): the composer has a paperclip
   that picks pictures from the phone's library or camera. Each is scaled to at most 2048 px on its long
   side (JPEG; HEIC from an iPhone is converted), uploaded, and shown as a thumbnail you can tap to

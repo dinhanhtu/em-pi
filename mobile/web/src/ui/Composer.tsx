@@ -35,8 +35,11 @@ interface Attached {
   preview: string;
 }
 
-/** A message box. `onAttach` uploads one picture and returns the path the agent can read it at. */
-export function Composer({ onSend, onAttach }: Pick<Props, "onSend"> & { onAttach: (file: Blob) => Promise<string> }) {
+/**
+ * A message box. `onAttach` uploads one picture and returns the path the agent can read it at.
+ * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
+ */
+export function Composer({ onSend, onAttach, working, onStop }: Pick<Props, "onSend"> & { onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<Attached[]>([]);
@@ -84,6 +87,8 @@ export function Composer({ onSend, onAttach }: Pick<Props, "onSend"> & { onAttac
     }
   };
 
+  const stop = working && !text.trim() && files.length === 0 && uploading === 0;
+
   return (
     <>
       {(files.length > 0 || uploading > 0 || error) && (
@@ -112,7 +117,11 @@ export function Composer({ onSend, onAttach }: Pick<Props, "onSend"> & { onAttac
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
         />
-        <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
+        {stop ? (
+          <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>
+        ) : (
+          <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
+        )}
       </form>
     </>
   );
