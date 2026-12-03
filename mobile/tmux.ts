@@ -62,8 +62,9 @@ export async function listPanes(): Promise<PaneInfo[]> {
   });
 }
 
-export async function capturePane(paneId: string, lines = 30): Promise<string> {
-  const res = await $`tmux capture-pane -t ${paneId} -p -S -${lines}`.nothrow().quiet();
+export async function capturePane(paneId: string, lines = 30, color = false): Promise<string> {
+  const flags = color ? ["-p", "-e"] : ["-p"];
+  const res = await $`tmux capture-pane -t ${paneId} ${flags} -S -${lines}`.nothrow().quiet();
   if (res.exitCode !== 0) return "";
   return res.stdout.toString("utf8");
 }

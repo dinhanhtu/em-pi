@@ -1,0 +1,64 @@
+import { useEffect, useState } from "react";
+import { get, post } from "../api.ts";
+import { BellIcon } from "./icons.tsx";
+
+const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+const keyBytes = (b64: string): Uint8Array<ArrayBuffer> => {
+  const raw = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
+async function current() {
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+export function PushButton({ onMessage }: { onMessage: (m: string | null) => void }) {
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    if (!supported) return;
+    navigator.serviceWorker.register("/sw.js").then(current).then((s) => setOn(!!s)).catch(() => {});
+  }, []);
+
+  if (!supported) {
+    return (
+      <button className="icon-btn" aria-label="Notifications unsupported" onClick={() => onMessage("Push needs HTTPS; on iPhone or iPad add this page to the Home Screen first.")}>
+        <BellIcon on={false} />
+      </button>
+    );
+  }
+
+  const toggle = async () => {
+    onMessage(null);
+    try {
+      const existing = await current();
+      if (existing) {
+        await post("/api/push/unsubscribe", { endpoint: existing.endpoint });
+        await existing.unsubscribe();
+        setOn(false);
+        return;
+      }
+      if ((await Notification.requestPermission()) !== "granted") return onMessage("Notification permission was not granted.");
+      const { publicKey } = await get<{ publicKey: string }>("/api/push/key");
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+      try {
+        await post("/api/push/subscribe", sub.toJSON());
+        setOn(true);
+      } catch (err) {
+        await sub.unsubscribe();
+        throw err;
+      }
+    } catch (err) {
+      onMessage(`Notifications failed: ${(err as Error).message}`);
+    }
+  };
+
+  return (
+    <button className="icon-btn" aria-label={on ? "Turn notifications off" : "Turn notifications on"} aria-pressed={on} onClick={toggle}>
+      <BellIcon on={on} />
+    </button>
+  );
+}

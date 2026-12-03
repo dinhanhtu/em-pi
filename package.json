@@ -1,16 +1,33 @@
 {
   "name": "@em-ai/pi-skills",
   "version": "0.5.0",
-  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent — unified em-pi-core",
-  "keywords": ["pi-package", "sdd", "ai-workspace", "em", "sdlc", "dag", "pipeline", "multi-agent"],
+  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent \u2014 unified em-pi-core",
+  "keywords": [
+    "pi-package",
+    "sdd",
+    "ai-workspace",
+    "em",
+    "sdlc",
+    "dag",
+    "pipeline",
+    "multi-agent"
+  ],
   "license": "MIT",
   "type": "module",
-  "files": ["skills", "extensions", "themes", "pipeline.json", "pipeline.schema.json"],
+  "files": [
+    "skills",
+    "extensions",
+    "themes",
+    "pipeline.json",
+    "pipeline.schema.json"
+  ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p mobile/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p mobile/tsconfig.json && tsc -p mobile/web/tsconfig.json",
     "lint:skills": "em sim skills lint",
     "lint:pipeline": "node scripts/validate-pipeline.mjs",
-    "check": "npm run typecheck && npm run lint:pipeline && npm run lint:skills"
+    "check": "npm run typecheck && npm run lint:pipeline && npm run lint:skills",
+    "build:mobile": "vite build mobile/web",
+    "dev:mobile": "vite mobile/web"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "^0.83.0",
@@ -19,9 +36,13 @@
     "@oh-my-pi/snapcompact": "*",
     "@types/bun": "^1.4.0",
     "@types/node": "^22",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
+    "@vitejs/plugin-react": "^6.3.1",
     "typebox": "^1.3.7",
-    "typescript": "^5.9"
+    "typescript": "^5.9",
+    "vite": "^8.4.1"
   },
   "optionalDependencies": {
     "agent-comms": "*",
@@ -32,9 +53,15 @@
     "url": "https://github.com/travisdinh/ai-workspace"
   },
   "pi": {
-    "skills": ["./skills"],
-    "extensions": ["./extensions"],
-    "themes": ["./themes"]
+    "skills": [
+      "./skills"
+    ],
+    "extensions": [
+      "./extensions"
+    ],
+    "themes": [
+      "./themes"
+    ]
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
@@ -83,6 +110,8 @@
   },
   "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g && pi install npm:agent-comms -g && omp plugin install @runkids/figlens && omp install github:travisdinh/omp-designer",
   "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "web-push": "^4.0.0"
   }
 }

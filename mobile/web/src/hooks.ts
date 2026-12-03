@@ -1,0 +1,48 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { get } from "./api.ts";
+
+export interface Polled<T> {
+  data: T | null;
+  error: string | null;
+  loading: boolean;
+  reload: () => void;
+}
+
+/** Fetches `url` now and every `ms` while the page is visible; keeps the last good data on error. ms=0 fetches once. */
+export function usePoll<T>(url: string | null, ms = 0): Polled<T> {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(url !== null);
+  const [tick, setTick] = useState(0);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    if (url === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = async () => {
+      if (document.visibilityState === "visible") {
+        try {
+          const next = await get<T>(url);
+          if (alive.current) {
+            setData(next);
+            setError(null);
+          }
+        } catch (err) {
+          if (alive.current) setError((err as Error).message);
+        }
+        if (alive.current) setLoading(false);
+      }
+      if (ms > 0 && alive.current) timer = setTimeout(run, ms);
+    };
+    setLoading(true);
+    run();
+    return () => {
+      alive.current = false;
+      clearTimeout(timer);
+    };
+  }, [url, ms, tick]);
+
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { data, error, loading, reload };
+}

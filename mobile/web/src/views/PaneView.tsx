@@ -1,0 +1,50 @@
+import { useState } from "react";
+import { get, post } from "../api.ts";
+import { usePoll } from "../hooks.ts";
+import { go } from "../router.ts";
+import type { Screen as ScreenData } from "../types.ts";
+import { Composer, QuickKeys } from "../ui/Composer.tsx";
+import { BackIcon } from "../ui/icons.tsx";
+import { Screen } from "../ui/Screen.tsx";
+
+export function PaneView({ id }: { id: string }) {
+  const base = `/api/panes/${encodeURIComponent(id)}`;
+  const screen = usePoll<ScreenData>(`${base}/screen?lines=120&color=1`, 1500);
+  const [message, setMessage] = useState<string | null>(null);
+  const data = screen.data;
+
+  const act = async (run: () => Promise<unknown>) => {
+    setMessage(null);
+    try {
+      await run();
+      screen.reload();
+    } catch (err) {
+      setMessage((err as Error).message);
+    }
+  };
+  const transcript = () =>
+    act(async () => {
+      const s = await get<{ id: string }>(`${base}/session`);
+      go(`#/session/${s.id}`);
+    });
+
+  return (
+    <div className="pane">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <h1>{data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
+        {data?.agent && <button onClick={transcript}>Transcript</button>}
+      </header>
+      {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
+      <Screen text={data?.lines ?? ""} />
+      {data?.interactive ? (
+        <>
+          <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />
+          <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} />
+        </>
+      ) : (
+        data && <div className="readonly">This pane is not running an agent: view only.</div>
+      )}
+    </div>
+  );
+}

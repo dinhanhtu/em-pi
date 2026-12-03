@@ -1,0 +1,109 @@
+import { describe, expect, test } from "bun:test";
+import { parseAnsi } from "../web/src/ansi.ts";
+import { filterPanes, filterSessions, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import type { Pane, SessionRow } from "../web/src/types.ts";
+import { inferStatus } from "../status.ts";
+
+const pane = (over: Partial<Pane>): Pane => ({
+  paneId: "%1", target: "0:1.1", session: "s", windowName: "w", command: "omp", cwd: "/home/u/Develop/em", focused: false,
+  isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: 0, preview: "", collabLink: null, ...over,
+});
+
+describe("inferStatus", () => {
+  test("changing output is working, whatever it says", () => {
+    expect(inferStatus("Do you want to proceed? (y/n)", true)).toBe("working");
+  });
+  test("quiet output ending in a question needs you", () => {
+    expect(inferStatus("edit file\nDo you want to proceed? (y/n)\n", false)).toBe("attention");
+    expect(inferStatus("Allow this command to run?", false)).toBe("attention");
+  });
+  test("quiet output without a question is idle; old questions scrolled away do not count", () => {
+    expect(inferStatus("Done.\n", false)).toBe("idle");
+    const old = "Proceed? (y/n)\n" + Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n");
+    expect(inferStatus(old, false)).toBe("idle");
+  });
+});
+
+describe("pane list logic", () => {
+  test("needs-you first, then working, then idle, newest first inside a group", () => {
+    const sorted = sortPanes([
+      pane({ paneId: "%idle-new", status: "idle", lastChange: 900 }),
+      pane({ paneId: "%work", status: "working", lastChange: 500 }),
+      pane({ paneId: "%idle-old", status: "idle", lastChange: 100 }),
+      pane({ paneId: "%ask", status: "attention", lastChange: 1 }),
+    ]);
+    expect(sorted.map((p) => p.paneId)).toEqual(["%ask", "%work", "%idle-new", "%idle-old"]);
+  });
+  test("sorting does not mutate its input; agents-only hides plain panes", () => {
+    const input = [pane({ paneId: "%b", agent: null }), pane({ paneId: "%a" })];
+    expect(filterPanes(input, false).map((p) => p.paneId)).toEqual(["%a"]);
+    expect(filterPanes(input, true)).toHaveLength(2);
+    sortPanes(input);
+    expect(input[0]!.paneId).toBe("%b");
+  });
+  test("project is the last path segment", () => {
+    expect(projectOf("/home/u/Develop/em")).toBe("em");
+    expect(projectOf("/")).toBe("/");
+  });
+  test("time and size labels", () => {
+    expect(timeAgo(0, 30_000)).toBe("now");
+    expect(timeAgo(0, 5 * 60_000)).toBe("5m");
+    expect(timeAgo(0, 3 * 3_600_000)).toBe("3h");
+    expect(timeAgo(0, 2 * 86_400_000)).toBe("2d");
+    expect(sizeLabel(2 * 1048576)).toBe("2.0 MB");
+    expect(sizeLabel(10)).toBe("1 KB");
+  });
+});
+
+describe("session filtering", () => {
+  const row = (id: string, agent: "omp" | "agy", title: string, project: string): SessionRow => ({ id, agent, title, project, cwd: `/x/${project}`, updated: 0, size: 1 });
+  const rows = [row("1", "omp", "Fix login bug", "koufu-v1"), row("2", "agy", "Statusline setup", "NixOS"), row("3", "omp", "Disk cleanup", "em")];
+  test("agent chip and search combine", () => {
+    expect(filterSessions(rows, "agy", "").map((r) => r.id)).toEqual(["2"]);
+    expect(filterSessions(rows, "all", "KOUFU").map((r) => r.id)).toEqual(["1"]);
+    expect(filterSessions(rows, "omp", "cleanup").map((r) => r.id)).toEqual(["3"]);
+    expect(filterSessions(rows, "agy", "cleanup")).toEqual([]);
+  });
+  test("search also matches the path", () => {
+    expect(filterSessions(rows, "all", "/x/nixos").map((r) => r.id)).toEqual(["2"]);
+  });
+});
+
+describe("parseAnsi", () => {
+  test("applies colour and bold, resets, and keeps text order", () => {
+    const spans = parseAnsi("a\x1b[1;31mred\x1b[0m b");
+    expect(spans.map((s) => s.text)).toEqual(["a", "red", " b"]);
+    expect(spans[1]!.style).toEqual({ bold: true, fg: "var(--ansi-1)" });
+    expect(spans[2]!.style).toEqual({});
+  });
+  test("256-colour and truecolour", () => {
+    expect(parseAnsi("\x1b[38;5;196mx")[0]!.style.fg).toBe("rgb(255,0,0)");
+    expect(parseAnsi("\x1b[48;2;1;2;3mx")[0]!.style.bg).toBe("rgb(1,2,3)");
+    expect(parseAnsi("\x1b[38;5;240mx")[0]!.style.fg).toBe("rgb(88,88,88)");
+  });
+  test("non-colour escapes are dropped and never leak as text", () => {
+    const text = parseAnsi("\x1b[2J\x1b[H\x1b]0;title\x07hello\x1b[?25l \x1b(Bworld")
+      .map((s) => s.text)
+      .join("");
+    expect(text).not.toContain("\x1b");
+    expect(text).toContain("hello");
+    expect(text).toContain("world");
+  });
+  test("HTML in terminal output stays plain text", () => {
+    expect(parseAnsi("<img src=x onerror=1>")[0]!.text).toBe("<img src=x onerror=1>");
+  });
+});
+
+describe("transcript grouping", () => {
+  const e = (id: string, kind: "user" | "assistant" | "tool" | "result"): import("../web/src/types.ts").Entry => ({ id, ts: "", kind, text: id });
+  test("runs of tool calls and results collapse; messages stay separate", async () => {
+    const { groupEntries } = await import("../web/src/logic.ts");
+    const blocks = groupEntries([e("u", "user"), e("t1", "tool"), e("r1", "result"), e("t2", "tool"), e("a", "assistant"), e("t3", "tool")]);
+    expect(blocks.map((b) => (b.type === "tools" ? `tools:${b.entries.map((x) => x.id).join(",")}` : b.entry.id))).toEqual(["u", "tools:t1,r1,t2", "a", "tools:t3"]);
+  });
+  test("just-now label reads naturally", async () => {
+    const { agoLabel } = await import("../web/src/logic.ts");
+    expect(agoLabel(0, 10_000)).toBe("just now");
+    expect(agoLabel(0, 120_000)).toBe("2m ago");
+  });
+});

@@ -48,7 +48,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
     if (action === "screen" && req.method === "GET") {
       if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-      return result(await getScreen(paneId, Number(url.searchParams.get("lines") ?? 60)));
+      return result(await getScreen(paneId, Number(url.searchParams.get("lines") ?? 60), url.searchParams.get("color") === "1"));
     }
     if (post && (action === "send" || action === "key")) {
       const denied = requireWrite(req, ctx.token);

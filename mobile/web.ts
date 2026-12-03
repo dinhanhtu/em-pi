@@ -2,7 +2,8 @@
 
 import { join, normalize, sep } from "node:path";
 
-const PUBLIC_DIR = join(import.meta.dir, "public");
+// The React app is built into web/dist (`bun run build:mobile`).
+const PUBLIC_DIR = join(import.meta.dir, "web", "dist");
 
 export function loginPage(error?: string): Response {
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -35,9 +36,14 @@ export async function serveStatic(pathname: string): Promise<Response> {
   if (!filePath.startsWith(PUBLIC_DIR + sep) && filePath !== PUBLIC_DIR) {
     return new Response("Forbidden", { status: 403 });
   }
-  const file = Bun.file(filePath);
-  if (!(await file.exists())) return new Response("Not found", { status: 404 });
-  const ext = filePath.slice(filePath.lastIndexOf("."));
+  let file = Bun.file(filePath);
+  if (!(await file.exists())) {
+    // Unknown paths without an extension belong to the SPA; missing assets stay 404.
+    if (/\.[a-z0-9]+$/i.test(rel)) return new Response("Not found", { status: 404 });
+    file = Bun.file(join(PUBLIC_DIR, "index.html"));
+    if (!(await file.exists())) return new Response("UI not built: run `bun run build:mobile`.", { status: 503 });
+  }
+  const ext = file.name?.slice(file.name.lastIndexOf(".")) ?? "";
   const headers: Record<string, string> = { "content-type": MIME[ext] ?? "application/octet-stream" };
   // The service worker must never be served stale, or push handling cannot be updated.
   if (rel === "/sw.js") headers["cache-control"] = "no-cache";

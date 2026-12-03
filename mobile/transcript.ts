@@ -70,6 +70,8 @@ export function renderEntry(obj: Record<string, unknown>): Entry[] {
   return out;
 }
 
+export type LineParser = (line: string) => Entry[];
+
 function parseLine(line: string): Entry[] {
   // Skip usage/custom lines without parsing them: they dominate the file.
   if (!line.startsWith('{"type":"message"') && !line.startsWith('{"type":"compaction"')) return [];
@@ -80,7 +82,7 @@ function parseLine(line: string): Entry[] {
   }
 }
 
-export async function readPage(file: string, before?: number, limit = 40): Promise<{ entries: Entry[]; cursor: number | null }> {
+export async function readPage(file: string, before?: number, limit = 40, lineParser: LineParser = parseLine): Promise<{ entries: Entry[]; cursor: number | null }> {
   const want = Math.min(Math.max(Math.trunc(limit) || 40, 1), 100);
   const fh = await open(file, "r");
   try {
@@ -112,7 +114,7 @@ export async function readPage(file: string, before?: number, limit = 40): Promi
         from = to + 1;
       }
       for (let i = lines.length - 1; i >= 0; i--) {
-        const got = parseLine(lines[i]!.text);
+        const got = lineParser(lines[i]!.text);
         if (got.length) {
           pages.push(got);
           count += got.length;

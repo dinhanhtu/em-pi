@@ -4,3 +4,4 @@
 .em-sdd
 node_modules
 *.tsbuildinfo
+mobile/web/dist

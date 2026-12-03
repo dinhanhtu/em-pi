@@ -49,5 +49,9 @@ tasks:
     em tasks
 
 # Run the tmux/collab mobile dashboard (see mobile/README.md for Tailscale/Cloudflare exposure)
-mobile port="4790":
+mobile port="4790": build-mobile
     bun run mobile/server.ts --port {{port}}
+
+# Build the React dashboard into mobile/web/dist (the server serves it)
+build-mobile:
+    bun run build:mobile

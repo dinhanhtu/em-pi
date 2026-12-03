@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { usePoll } from "./hooks.ts";
+import { useRoute, go, paneHash } from "./router.ts";
+import type { Pane } from "./types.ts";
+import { BottomNav } from "./ui/BottomNav.tsx";
+import { PushButton } from "./ui/PushButton.tsx";
+import { ThemeButton } from "./ui/ThemeButton.tsx";
+import { PaneList } from "./views/PaneList.tsx";
+import { PaneView } from "./views/PaneView.tsx";
+import { Sessions } from "./views/Sessions.tsx";
+import { Tasks } from "./views/Tasks.tsx";
+import { Transcript } from "./views/Transcript.tsx";
+
+const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks" } as const;
+
+export function App() {
+  const route = useRoute();
+  const panes = usePoll<Pane[]>("/api/panes", 3000);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    // A notification tap focuses an already-open window instead of loading a new one.
+    const on = (e: MessageEvent) => {
+      if (e.data?.type === "open-pane" && e.data.paneId) go(paneHash(e.data.paneId));
+    };
+    navigator.serviceWorker?.addEventListener("message", on);
+    return () => navigator.serviceWorker?.removeEventListener("message", on);
+  }, []);
+
+  if (route.name === "pane") return <PaneView id={route.id} />;
+  if (route.name === "session") return <Transcript id={route.id} />;
+
+  const attention = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>{TITLES[route.name]}</h1>
+        <PushButton onMessage={setNote} />
+        <ThemeButton />
+      </header>
+      <main className="content">
+        {note && <div className="error" role="alert">{note}</div>}
+        {route.name === "panes" && <PaneList panes={panes.data} error={panes.error} reload={panes.reload} />}
+        {route.name === "sessions" && <Sessions />}
+        {route.name === "tasks" && <Tasks />}
+      </main>
+      <BottomNav route={route} attention={attention} />
+    </div>
+  );
+}

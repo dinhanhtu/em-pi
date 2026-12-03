@@ -3,6 +3,8 @@
 import { agentOf } from "./agents.ts";
 import { collabLinks } from "./collab.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
+import { lastPromptCached } from "./prompts.ts";
+import { inferStatus } from "./status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
 
 const lastHash = new Map<string, string>();
@@ -27,6 +29,8 @@ export async function paneSnapshot() {
     lastHash.set(p.paneId, h);
     // collabLinks is only written by triggerCollab: scanning scrollback here
     // would resurrect a link that /collab stop already revoked.
+    const busy = now - (lastChangedAt.get(p.paneId) ?? now) < 4000;
+    const agent = target ? "omp" : agentOf(p.command);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     out.push({
       paneId: p.paneId,
@@ -37,9 +41,12 @@ export async function paneSnapshot() {
       cwd: p.cwd,
       focused: p.focused,
       isOmp: target !== undefined,
-      agent: target ? "omp" : agentOf(p.command),
+      agent,
       nested: target?.kind === "nested",
-      busy: now - (lastChangedAt.get(p.paneId) ?? now) < 4000,
+      busy,
+      status: agent ? inferStatus(captured, busy) : "idle",
+      lastChange: lastChangedAt.get(p.paneId) ?? now,
+      lastPrompt: target ? lastPromptCached(p, target) : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
     });

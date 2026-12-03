@@ -1,0 +1,86 @@
+import { useState } from "react";
+import { post } from "../api.ts";
+import { filterPanes, projectOf, sortPanes, timeAgo } from "../logic.ts";
+import { paneHash } from "../router.ts";
+import type { Pane } from "../types.ts";
+import { AgentChip, StatusChip } from "../ui/Chip.tsx";
+
+function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (mode: "collab" | "collab-view" | "collab-stop") => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/${mode}`);
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div className="actions">
+        {pane.collabLink ? (
+          <>
+            <a className="chip" href={pane.collabLink} target="_blank" rel="noopener" style={{ minHeight: 44, padding: "0 14px" }}>Open shared session</a>
+            <button className="danger" disabled={busy} onClick={() => run("collab-stop")}>Stop sharing</button>
+          </>
+        ) : (
+          <>
+            <button disabled={busy} onClick={() => run("collab")}>Share</button>
+            <button disabled={busy} onClick={() => run("collab-view")}>View only</button>
+          </>
+        )}
+      </div>
+      {error && <div className="error">{error}</div>}
+    </>
+  );
+}
+
+function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
+  const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
+  return (
+    <article className={`card ${pane.status === "attention" ? "attention" : ""}`}>
+      <a className="card-link" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+        <div className="row">
+          <div className="grow">
+            <div className="project">{projectOf(pane.cwd)}</div>
+            <div className="sub">{pane.target} · {timeAgo(pane.lastChange)}</div>
+          </div>
+          {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
+          {pane.agent && <StatusChip status={pane.status} />}
+        </div>
+        {pane.lastPrompt ? <div className="prompt">{pane.lastPrompt}</div> : <div className="prompt dim">{last || "(no output)"}</div>}
+      </a>
+      {pane.isOmp && <Collab pane={pane} onDone={onChange} />}
+    </article>
+  );
+}
+
+interface Props {
+  panes: Pane[] | null;
+  error: string | null;
+  reload: () => void;
+}
+
+export function PaneList({ panes, error, reload }: Props) {
+  const [showAll, setShowAll] = useState(false);
+  const visible = panes ? sortPanes(filterPanes(panes, showAll)) : [];
+  return (
+    <>
+      <div className="toolbar">
+        <div className="chips">
+          <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
+          <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
+        </div>
+      </div>
+      {error && <div className="error">Could not refresh: {error}</div>}
+      {!panes && !error && <div className="notice">Loading panes…</div>}
+      {panes && visible.length === 0 && <div className="notice">{showAll ? "No tmux panes found." : "No agent panes running."}</div>}
+      {visible.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
+    </>
+  );
+}

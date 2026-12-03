@@ -26,11 +26,11 @@ async function resolve(paneId: string): Promise<Resolved | Failure> {
 const isFailure = (r: Resolved | Failure): r is Failure => "ok" in r;
 const notAgent: Failure = { ok: false, error: "This pane is not running an agent.", status: 403 };
 
-export async function getScreen(paneId: string, lines: number) {
+export async function getScreen(paneId: string, lines: number, color = false) {
   const r = await resolve(paneId);
   if (isFailure(r)) return r;
   const n = Math.min(Math.max(Math.trunc(lines) || 60, 1), 200);
-  const text = r.target ? await captureTarget(r.target, n) : await capturePane(paneId, n);
+  const text = r.target ? await captureTarget(r.target, n) : await capturePane(paneId, n, color);
   const project = projectName(await projectCwd(r.pane, r.target));
   return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, project, label: r.pane.target };
 }

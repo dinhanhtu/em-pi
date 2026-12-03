@@ -231,3 +231,57 @@ Spec: `specs/002-session-transcripts/`.
   `title` records, `message` entries with `role`/`content` blocks). It is not a
   documented omp contract; unknown lines are skipped, so a format change shows
   up as missing messages, not errors.
+
+## agy conversation history
+
+Spec: `specs/003-agy-sessions/`.
+
+The Sessions tab merges [Gemini Antigravity CLI](https://deepmind.google/agy/) (`agy`) conversations
+with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "agy"`.
+
+- **Source.** Conversation metadata is read from
+  `~/.gemini/antigravity-cli/conversation_summaries.db` (`AGY_DIR` overrides), opened
+  read-only. Transcripts live at `brain/<id>/.system_generated/logs/transcript.jsonl`.
+- **Filtering.** Sub-agent conversations (`parent_conversation_id` non-empty) and conversations
+  with no transcript file are hidden from the list; they remain readable by id.
+- **Paging.** The same backward byte-cursor pager is used. `readPage` accepts a `lineParser`
+  parameter; agy conversations use `parseAgyLine` from `agy-transcript.ts`.
+- **Rendered step types.** `USER_INPUT` → `user` (text extracted from `<USER_REQUEST>` wrapper);
+  `PLANNER_RESPONSE` → `assistant` text + `tool` lines (JSON-encoded args are unwrapped);
+  `GENERIC` → `result` (leading `Created At:` / `Completed At:` header lines stripped);
+  `CHECKPOINT` → `marker` ("context compacted"); `SYSTEM_MESSAGE` → omitted.
+- **Pane link.** `/api/panes/:id/session` now also resolves agy panes: finds the `agy`
+  process under the pane via `/proc`, reads its cwd, and matches it against the conversation
+  workspace list. No live agy process is required for the pure `agySessForCwd` mapping.
+- **Security.** Same token gate as omp. agy ids are UUID-validated and must exist in the DB
+  or as a `brain/<id>` directory before any file is opened. The transcript layout is observed,
+  not a documented agy contract; unknown lines are skipped silently.
+
+## The dashboard UI (React)
+
+Spec: `specs/004-mobile-ui-react/`. The page is a Vite + React + TypeScript app in
+`mobile/web/`, built to `mobile/web/dist` and served as static files by
+`mobile/server.ts` (API, token cookie, push and `/?pane=` notification links are
+unchanged). Next.js was not used: nothing needs server rendering and the Bun
+server already owns auth and the API.
+
+```bash
+bun run build:mobile   # or: just build-mobile  (the systemd unit builds before it starts)
+bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
+```
+
+- **Panes**: agent panes sorted *needs you*, *working*, *idle* (most recent first),
+  each with its last omp prompt. Status is a heuristic: output changing in the
+  last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,
+  "Do you want to proceed", permission wording) is *needs you*. The bottom-bar
+  badge counts panes that need you. Toggle **All panes** to include shells.
+- **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
+  does not jump while you read; a **Latest** button returns to the bottom. Quick
+  keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the
+  home indicator.
+- **Sessions**: omp and agy together, filter by agent, search by title, project
+  or path. Transcripts collapse runs of tool calls, render code fences, inline
+  code and bold, and page back automatically until they reach real messages.
+- **Theme** follows the phone; the sun button cycles auto, light, dark.
+- Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
+  transcript grouping). The bundle is about 75 KB gzipped.
