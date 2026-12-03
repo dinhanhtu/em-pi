@@ -40,7 +40,13 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
         setOn(false);
         return;
       }
-      if ((await Notification.requestPermission()) !== "granted") return onMessage("Notification permission was not granted.");
+      if ((await Notification.requestPermission()) !== "granted") {
+        return onMessage(
+          Notification.permission === "denied"
+            ? "Notifications are blocked for this site. In the browser menu open Site permissions, allow Notifications for this address, then tap the bell again."
+            : "The permission prompt was dismissed. Tap the bell again and choose Allow.",
+        );
+      }
       const { publicKey } = await get<{ publicKey: string }>("/api/push/key");
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
