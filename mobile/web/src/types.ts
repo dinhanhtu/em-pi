@@ -31,7 +31,7 @@ export interface SessionRow {
   cost?: number; // USD, omp and Claude Code sessions
   tokens?: number; // input, output and cached; agy has no price, so this is its only total
   agentName?: string; // agy sub-agents: what it was spawned as
-  children?: SessionRow[]; // agy sub-agent conversations under this one
+  children?: SessionRow[]; // sub-agents under this one, each with its own nested
 }
 
 export interface Entry {

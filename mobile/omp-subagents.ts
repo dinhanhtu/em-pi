@@ -78,6 +78,16 @@ export function resolveOmpChild(id: string, dir?: string): OmpChild | null {
   return existsSync(file) ? { file, uuid: c.uuid, segs: c.segs, name, parent } : null;
 }
 
+/** Flat sub-agents as a tree under `root`: each below the one that delegated to it, or at the top if that one is not in the list. */
+export function nestSubs<T extends { id: string; parent?: string; children?: T[] }>(flat: T[], root: string): T[] {
+  const ids = new Set(flat.map((s) => s.id));
+  const build = (s: T): T => {
+    const kids = flat.filter((k) => k.parent === s.id).map(build); // a parent is a path prefix, so this cannot loop
+    return kids.length ? { ...s, children: kids } : s;
+  };
+  return flat.filter((s) => s.parent === root || !ids.has(s.parent ?? "")).map(build);
+}
+
 /** A sub-agent as a session of its own, in the project of the one that spawned it. */
 export const subInfo = (s: OmpSub, of: Pick<SessionInfo, "project" | "cwd">): SessionInfo => ({
   id: s.id,
@@ -96,7 +106,7 @@ export async function listOmpSessions(limit = 60, dir = sessionsDir()): Promise<
   const kept = allFiles(dir).filter((f, i) => i < cap || ompSubagents(f.file, "").length > 0);
   const infos = (await Promise.all(kept.map(readHeader))).filter((i): i is SessionInfo => i !== null);
   return infos.map((i) => {
-    const kids = ompSubagents(i.file, i.id).map((s) => subInfo(s, i));
+    const kids = nestSubs(ompSubagents(i.file, i.id).map((s) => subInfo(s, i)), i.id);
     return kids.length ? { ...i, children: kids } : i;
   });
 }

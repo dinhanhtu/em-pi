@@ -16,7 +16,7 @@ import { sessionTotals, totalsOfSession } from "./session-totals.ts";
 import { refreshStats } from "./stats.ts";
 import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, readHeader, type SessionInfo } from "./sessions.ts";
-import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
+import { listOmpSessions, nestSubs, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
 import { listPanes } from "./tmux.ts";
 import { readPage } from "./transcript.ts";
 
@@ -105,10 +105,11 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const totals: Record<string, number> = { ...totalsOfSession(all, ompFile) };
     const info = { project: head?.project ?? "", cwd: head?.cwd ?? "" };
     const subs = ompSubagents(ompFile, ompChild?.uuid ?? rawId, ompChild?.segs);
-    const children = subs.map((s) => ompRow(subInfo(s, info), all, true));
+    const flat = subs.map((s) => ompRow(subInfo(s, info), all, true));
+    const children = nestSubs(flat as (typeof flat[number] & { id: string; parent?: string })[], rawId);
     if (children.length) {
       // Cost and tokens are cumulative down the tree, so what the sub-agents it spawned itself used comes off the total.
-      const direct = subs.flatMap((s, i) => (s.parent === rawId ? [children[i] as unknown as { tokens: number }] : []));
+      const direct = subs.flatMap((s, i) => (s.parent === rawId ? [flat[i] as unknown as { tokens: number }] : []));
       const spent = direct.reduce((n, c) => n + c.tokens, 0);
       Object.assign(totals, { own: totals.tokens! - spent, subagents: spent });
     }

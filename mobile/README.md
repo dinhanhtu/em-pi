@@ -220,7 +220,7 @@ Spec: `specs/002-session-transcripts/`.
   in 1 MB chunks and never loads the whole file.
   - *Sub-agents*: a session's delegated work sits in a sibling directory `<session>/<name>.jsonl`
     (and `<session>/<name>/` for a sub-agent's own). They fold under the session's card as "N
-    sub-agents", flat, each titled by its file name and opening at `#/session/<uuid>--<name>`
+    sub-agents" (all levels counted), each sub-agent's own indented below it and titled by its file name and opening at `#/session/<uuid>--<name>`
     (`~` joins the names of a nested one). A sub-agent's page names its parent; a session's
     totals split "own X + sub-agents Y". An older session that has sub-agents stays in the list
     past the 60-newest cut.
@@ -372,8 +372,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   - *Sub-agents*: transcripts in `<uuid>/subagents/agent-<id>.jsonl` (with a `.meta.json`
     naming the agent type and task) fold under their session as "N sub-agents", like agy's.
     Each opens at `#/session/<uuid>--<id>` with its own transcript and a link to its parent;
-    the parent's page splits "own X + sub-agents Y" tokens. Claude Code nested sub-agents
-    are stored flat, so every one is listed under the top-level session. Cost is the parent's
+    the parent's page splits "own X + sub-agents Y" tokens. Claude Code stores nested sub-agents
+    flat, so every one is listed under the top-level session, not under the one that spawned it. Cost is the parent's
     recorded `cost-state` (which already covers its sub-agents; [INFERENCE]), so children show tokens only.
     Built from the documented file layout and fixtures: no local session has sub-agents to check against.
 - **Stats**: the page opens with a per-agent totals table (requests, cost, tokens for the chosen

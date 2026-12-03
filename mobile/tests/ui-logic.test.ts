@@ -64,6 +64,10 @@ describe("session filtering", () => {
     expect(filterSessions(rows, "omp", "cleanup").map((r) => r.id)).toEqual(["3"]);
     expect(filterSessions(rows, "agy", "cleanup")).toEqual([]);
   });
+  test("search reaches sub-agents at any depth", () => {
+    const nested = { ...row("4", "omp", "Parent", "em"), children: [{ ...row("5", "omp", "Scout", "em"), children: [row("6", "omp", "Deep worker", "em")] }] };
+    expect(filterSessions([...rows, nested], "all", "deep worker").map((r) => r.id)).toEqual(["4"]);
+  });
   test("search also matches the path", () => {
     expect(filterSessions(rows, "all", "/x/nixos").map((r) => r.id)).toEqual(["2"]);
   });

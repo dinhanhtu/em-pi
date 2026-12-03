@@ -13,10 +13,12 @@ export function sortPanes(panes: Pane[]): Pane[] {
 
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));
 
+const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) => `${c.title} ${descendantTitles(c)}`).join(" ");
+
 export function filterSessions(rows: SessionRow[], agent: "all" | SessionAgent, query: string): SessionRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(
-    (r) => (agent === "all" || r.agent === agent) && (!q || `${r.title} ${r.project} ${r.cwd} ${(r.children ?? []).map((c) => c.title).join(" ")}`.toLowerCase().includes(q)),
+    (r) => (agent === "all" || r.agent === agent) && (!q || `${r.title} ${r.project} ${r.cwd} ${descendantTitles(r)}`.toLowerCase().includes(q)),
   );
 }
 

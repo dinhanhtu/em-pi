@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild } from "../omp-subagents.ts";
+import { listOmpSessions, nestSubs, ompSubagents, parseOmpChildId, resolveOmpChild } from "../omp-subagents.ts";
 import { handleSessions } from "../session-routes.ts";
 
 const root = mkdtempSync(join(tmpdir(), "omp-sub-"));
@@ -67,11 +67,20 @@ describe("omp sub-agents", () => {
     expect(resolveOmpChild(worker.id)).toMatchObject({ name: "batch.Worker", parent: `${TOP}--batch`, uuid: TOP });
   });
 
+  test("nesting puts each under its delegating parent, and an orphan at the top", () => {
+    type N = { id: string; parent?: string; children?: N[] };
+    const row = (id: string, parent?: string): N => ({ id, parent });
+    expect(nestSubs([row("a", "root"), row("b", "a"), row("c", "gone")], "root")).toEqual([{ id: "a", parent: "root", children: [{ id: "b", parent: "a" }] }, row("c", "gone")]);
+    expect(nestSubs([], "root")).toEqual([]);
+  });
+
   test("they nest in the list and an older session with sub-agents survives the limit", async () => {
     const list = await listOmpSessions(1, root);
     const ids = list.map((s) => s.id);
     expect(ids).toEqual([PLAIN, TOP]); // newest, then the older one that has sub-agents; OLD is cut
-    expect(list.find((s) => s.id === TOP)!.children).toHaveLength(4);
+    const kids = list.find((s) => s.id === TOP)!.children!;
+    expect(kids.map((c) => c.title).sort()).toEqual(["BEScout", "FEScout", "batch"]); // batch.Worker is below batch
+    expect(kids.find((c) => c.title === "batch")!.children!.map((c) => c.title)).toEqual(["batch.Worker"]);
     expect(list.find((s) => s.id === PLAIN)!.children).toBeUndefined();
     expect((await listOmpSessions(60, root)).map((s) => s.id)).toContain(OLD);
   });
@@ -87,7 +96,8 @@ describe("omp sub-agents", () => {
   test("the session page splits tokens; a sub-agent's page names its parent and shows its transcript", async () => {
     const page = await get(`/api/sessions/${TOP}?limit=5`);
     expect(page.totals).toMatchObject({ tokens: 155, own: 100, subagents: 55 });
-    expect(page.children).toHaveLength(4);
+    expect(page.children).toHaveLength(3);
+    expect(page.children.find((c: any) => c.title === "batch").children[0]).toMatchObject({ title: "batch.Worker", tokens: 5 });
     const child = await get(`/api/sessions/${TOP}--FEScout?limit=5`);
     expect(child).toMatchObject({ agent: "omp", title: "FEScout", project: "app", parent: { id: TOP, title: "Main work" }, totals: { tokens: 40 } });
     expect(child.entries.map((e: any) => e.text)).toEqual(["Scout the front end"]);
