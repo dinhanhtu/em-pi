@@ -129,3 +129,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .ssh-actions { display: flex; gap: 8px; }
 .ssh-actions button, .ssh-actions a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; text-decoration: none; }
 .terminal-frame { flex: 1; width: 100%; border: 0; background: #000; }
+.open-agent { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+.open-agent p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.open-agent-row { display: flex; gap: 8px; }
+.open-agent-row button { flex: 1; min-height: 44px; font-family: ui-monospace, monospace; }
