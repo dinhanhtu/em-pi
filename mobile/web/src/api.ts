@@ -31,3 +31,10 @@ export async function upload<T>(url: string, file: Blob): Promise<T> {
   if (body.ok === false) throw new Error(body.error ?? "Upload failed");
   return body;
 }
+
+export async function del<T = { ok: boolean }>(url: string): Promise<T> {
+  const res = await fetch(url, { method: "DELETE" });
+  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  if (body.ok === false) throw new Error(body.error ?? "Request failed");
+  return body;
+}

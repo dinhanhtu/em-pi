@@ -27,7 +27,8 @@
     "lint:pipeline": "node scripts/validate-pipeline.mjs",
     "check": "npm run typecheck && npm run lint:pipeline && npm run lint:skills",
     "build:mobile": "vite build mobile/web",
-    "dev:mobile": "vite mobile/web"
+    "dev:mobile": "vite mobile/web",
+    "mobile:pair": "bun mobile/pair.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "^0.83.0",
@@ -42,6 +43,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "typebox": "^1.3.7",
     "typescript": "^5.9",
+    "uqr": "^0.1.3",
     "vite": "^8.4.1"
   },
   "optionalDependencies": {

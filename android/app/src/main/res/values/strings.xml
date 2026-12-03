@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">em-pi</string>
+    <string name="pair_title">Pair with em-pi</string>
+    <string name="pair_help">On the computer run <b>bun run mobile:pair</b>, or open <b>Devices</b> in the dashboard and tap <b>Show QR code</b>. Then scan it here.</string>
+    <string name="scan">Scan QR code</string>
+    <string name="paste_hint">Or paste the pairing link</string>
+    <string name="pair_with_link">Pair</string>
+    <string name="bad_link">That is not an em-pi pairing link.</string>
+    <string name="pair_failed">The code expired or was already used. Make a new QR code.</string>
+    <string name="scan_failed">Could not scan: %1$s</string>
+    <string name="signed_out">This device was revoked. Pair it again.</string>
+</resources>

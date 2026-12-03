@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
+import type { Project, SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
 
@@ -182,4 +182,16 @@ export function plainScreen(text: string): string {
 /** Where a scrolled box sits: within `edge` px of its top, or of its bottom (a box that does not overflow is both). */
 export function scrollEnds(scrollTop: number, scrollHeight: number, clientHeight: number, edge = 48): { atTop: boolean; atBottom: boolean } {
   return { atTop: scrollTop < edge, atBottom: scrollHeight - scrollTop - clientHeight < edge };
+}
+
+/** Seconds left as m:ss, for a pairing code's countdown. */
+export function countdownLabel(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Projects whose name contains every word of the query (any case); with no query, all of them. */
+export function filterProjects(projects: Project[], query: string): Project[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return projects.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
 }

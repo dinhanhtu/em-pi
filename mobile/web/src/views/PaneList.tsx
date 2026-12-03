@@ -81,6 +81,7 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
           <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
         </div>
+        <a className="chip-btn open-project" href="#/projects">+ Project</a>
       </div>
       {error && <div className="error">Could not refresh: {error}</div>}
       {!panes && !error && <div className="notice">Loading panes…</div>}

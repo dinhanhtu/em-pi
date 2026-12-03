@@ -1,0 +1,57 @@
+import { del } from "../api.ts";
+import { usePoll } from "../hooks.ts";
+import { agoLabel } from "../logic.ts";
+import { go } from "../router.ts";
+import { BackIcon } from "../ui/icons.tsx";
+import { PairQr } from "../ui/PairQr.tsx";
+import { useState } from "react";
+
+interface Device {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastSeen: number;
+  current: boolean;
+}
+
+/** Pair another device by QR code, and see or revoke the ones already paired. */
+export function Devices() {
+  const list = usePoll<{ devices: Device[] }>("/api/devices");
+  const [error, setError] = useState<string | null>(null);
+
+  const revoke = async (d: Device) => {
+    const ask = d.current ? `Revoke ${d.name}? That is this device: it is signed out.` : `Revoke ${d.name}? It is signed out.`;
+    if (!window.confirm(ask)) return;
+    try {
+      await del(`/api/devices/${d.id}`);
+      list.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <h1>Devices</h1>
+      </header>
+      <main className="content">
+        {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+        <PairQr onPaired={list.reload} />
+        <h2 className="section">Paired devices</h2>
+        {list.data?.devices.length === 0 && <div className="notice">No paired devices yet. This browser signed in with the access token.</div>}
+        {list.data?.devices.map((d) => (
+          <div className="card device" key={d.id}>
+            <div>
+              <strong>{d.name}</strong>
+              {d.current && <span className="tag">this device</span>}
+              <div className="sub">Paired {agoLabel(d.createdAt)} · last seen {agoLabel(d.lastSeen)}</div>
+            </div>
+            <button className="danger" onClick={() => void revoke(d)}>Revoke</button>
+          </div>
+        ))}
+      </main>
+    </div>
+  );
+}

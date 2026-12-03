@@ -365,6 +365,33 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   or as a `brain/<id>` directory before any file is opened. The transcript layout is observed,
   not a documented agy contract; unknown lines are skipped silently.
 
+## Pairing a device by QR code
+
+Instead of typing the access token on a phone, pair it: the QR code carries a one-time code, never the token, and
+the phone gets a token of its own that you can revoke alone (a lost phone does not mean rotating the shared token).
+
+- **Show the QR code** in the terminal with `bun run mobile:pair` (asks the running dashboard for a code), or in the
+  dashboard: the phone icon in the top bar opens **Devices**, where **Show QR code** makes one for another phone.
+- **Scan it** with the em-pi Android app (`android/`) or any camera app: the link is `<address>/pair?code=…`. The code
+  works once and expires after 2 minutes (`POST /api/pair` makes one and needs a sign-in; `GET /pair?code=…` spends it
+  and sets the device's cookie: `dash_token=dev_…`, HttpOnly, one year, `Secure` over https).
+- **The address in the QR** is `EM_PI_PUBLIC_URL`, else the first line of `~/.config/em-pi/public-url`, else the address
+  the request came to (so a code made on the phone through the tunnel already says the tunnel's address; `bun run
+  mobile:pair` talks to localhost, so it needs one of the first two).
+- **Devices** (`GET /api/devices`, `DELETE /api/devices/:id`): the list shows each device's name (the phone's model
+  when the Android app pairs), when it paired and was last seen. **Revoke** signs it out at its next request. Only a
+  hash of each token is kept, in `~/.config/em-pi/devices.json` (mode 600). The shared token keeps working.
+- A paired device may itself show a QR code for the next one.
+
+## Opening a project in a new tmux window
+
+**+ Project** on the Panes view lists the folders under `~/Develop` (`EM_PI_PROJECTS_DIR` changes it; hidden folders
+and files are left out). Type to search: every word must be in the name, any case. Each row says whether it is a git
+repo and how many panes already work in it. Tapping one (`POST /api/projects/open {name}`, write token) starts a new
+tmux window there, in the session you are looking at (the most recently active client, else the first session), left
+unselected so nobody's screen jumps. The dashboard then opens that pane, which is a shell pane, so it offers
+**omp**, **agy** and **claude**. A name must be one visible folder name: `..`, paths and hidden folders are refused.
+
 ## Terminal and SSH from a pane
 
 The pane view has a **Terminal** button and an **SSH** panel.

@@ -1,0 +1,65 @@
+import { useMemo, useState } from "react";
+import { post } from "../api.ts";
+import { usePoll } from "../hooks.ts";
+import { filterProjects } from "../logic.ts";
+import { go, paneHash } from "../router.ts";
+import type { Project } from "../types.ts";
+import { BackIcon } from "../ui/icons.tsx";
+
+/** Pick a folder under the projects directory (search by name) to open in a new tmux window, then start an agent there. */
+export function Projects() {
+  const list = usePoll<{ projects: Project[] }>("/api/projects");
+  const [query, setQuery] = useState("");
+  const [opening, setOpening] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shown = useMemo(() => filterProjects(list.data?.projects ?? [], query), [list.data, query]);
+
+  const open = async (p: Project) => {
+    setOpening(p.name);
+    setError(null);
+    try {
+      const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name });
+      go(paneHash(r.paneId)); // the new shell pane offers omp, agy and claude
+    } catch (err) {
+      setError((err as Error).message);
+      setOpening(null);
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <h1>Open a project</h1>
+      </header>
+      <div className="find-bar">
+        <input
+          type="search"
+          value={query}
+          placeholder="Search projects"
+          aria-label="Search projects"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && shown.length === 1 && void open(shown[0]!)}
+        />
+        <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${list.data.projects.length}` : ""}</span>
+      </div>
+      <main className="content">
+        {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+        {!list.data && !list.error && <div className="notice">Loading projects…</div>}
+        {list.data && shown.length === 0 && <div className="notice">{query ? "No project matches." : "No project folders found."}</div>}
+        {shown.map((p) => (
+          <button className="card project-row" key={p.name} disabled={opening !== null} onClick={() => void open(p)}>
+            <span className="grow">
+              <span className="project">{p.name}</span>
+              <span className="sub">{[p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
+            </span>
+            <span className="open-label">{opening === p.name ? "Opening…" : "Open"}</span>
+          </button>
+        ))}
+      </main>
+    </div>
+  );
+}

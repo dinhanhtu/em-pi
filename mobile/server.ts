@@ -17,6 +17,7 @@ import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
 import { startWatcher } from "./watch.ts";
+import { handlePairing } from "./pair-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
 
 function parseArgs(argv: string[]): { port: number; host: string } {
@@ -57,6 +58,9 @@ Bun.serve<WsData>({
   websocket: terminalSocket,
   async fetch(req, srv) {
     const url = new URL(req.url);
+
+    const pairing = await handlePairing(req, url, TOKEN);
+    if (pairing) return pairing;
 
     if (url.pathname === "/login") {
       const token = url.searchParams.get("token") ?? "";

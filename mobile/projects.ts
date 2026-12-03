@@ -1,0 +1,73 @@
+// The project folders under ~/Develop (or EM_PI_PROJECTS_DIR), and opening one in a new tmux window so an agent can be
+// started there from the dashboard (the pane then shows the open-an-agent buttons, like any shell pane).
+
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { $ } from "bun";
+import { listPanes, type PaneInfo } from "./tmux.ts";
+
+export interface Project {
+  name: string;
+  git: boolean;
+  open: number; // panes with a shell or agent already working in it
+}
+
+export const projectsRoot = (): string => process.env.EM_PI_PROJECTS_DIR?.trim() || join(homedir(), "Develop");
+
+/** One folder name: no path, no hidden folders. */
+export const isProjectName = (name: unknown): name is string =>
+  typeof name === "string" && name !== "" && name.length <= 200 && !name.startsWith(".") && !/[/\\\0]/.test(name);
+
+const isDir = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory(); // a symlink to a folder counts
+  } catch {
+    return false;
+  }
+};
+
+const insideOf = (cwd: string, dir: string): boolean => cwd === dir || cwd.startsWith(`${dir}/`);
+
+export function listProjects(root: string, panes: PaneInfo[]): Project[] {
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch {
+    return [];
+  }
+  return names
+    .filter((n) => isProjectName(n) && isDir(join(root, n)))
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
+    .map((name) => {
+      const dir = join(root, name);
+      return { name, git: existsSync(join(dir, ".git")), open: panes.filter((p) => insideOf(p.cwd, dir)).length };
+    });
+}
+
+/** The tmux session you are looking at (the most recently active client), else the first one; null when tmux has none. */
+export async function pickSession(): Promise<string | null> {
+  const clients = await $`tmux list-clients -F ${"#{client_activity} #{session_name}"}`.nothrow().quiet();
+  const newest = clients.stdout.toString("utf8").split("\n").filter(Boolean).map((l) => l.split(" ")).sort((a, b) => Number(b[0]) - Number(a[0]))[0];
+  if (newest?.[1]) return newest[1];
+  const sessions = await $`tmux list-sessions -F ${"#{session_name}"}`.nothrow().quiet();
+  return sessions.stdout.toString("utf8").split("\n").find(Boolean) ?? null;
+}
+
+export type Opened = { ok: true; paneId: string } | { ok: false; error: string; status: number };
+
+/** A new tmux window in `session` (none: a new session) started in the project, left unselected so nobody's screen jumps. */
+export async function openProject(root: string, name: unknown, session: string | null): Promise<Opened> {
+  if (!isProjectName(name)) return { ok: false, error: "Not a project name.", status: 400 };
+  const dir = join(root, name);
+  if (!isDir(dir)) return { ok: false, error: "No such project folder.", status: 404 };
+  const fmt = "#{pane_id}";
+  const res = session
+    ? await $`tmux new-window -d -P -F ${fmt} -t ${`${session}:`} -c ${dir} -n ${name}`.nothrow().quiet()
+    : await $`tmux new-session -d -P -F ${fmt} -c ${dir} -n ${name}`.nothrow().quiet();
+  const paneId = res.stdout.toString("utf8").trim();
+  if (res.exitCode !== 0 || !paneId) return { ok: false, error: `tmux could not open it: ${res.stderr.toString("utf8").trim() || "failed"}`, status: 502 };
+  return { ok: true, paneId };
+}
+
+export const projectList = async (): Promise<Project[]> => listProjects(projectsRoot(), await listPanes());

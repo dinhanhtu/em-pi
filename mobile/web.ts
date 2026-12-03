@@ -5,7 +5,7 @@ import { join, normalize, sep } from "node:path";
 // The React app is built into web/dist (`bun run build:mobile`).
 const PUBLIC_DIR = join(import.meta.dir, "web", "dist");
 
-export function loginPage(error?: string): Response {
+export function loginPage(error?: string, status = 401): Response {
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>em-pi dashboard — sign in</title>
 <style>body{font:16px system-ui;background:#111;color:#eee;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
@@ -19,7 +19,7 @@ ${error ? `<p class="err">${error}</p>` : ""}
 <input type="password" name="token" placeholder="Access token" autofocus required>
 <button type="submit">Sign in</button>
 </form></body></html>`;
-  return new Response(html, { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
+  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
 const MIME: Record<string, string> = {

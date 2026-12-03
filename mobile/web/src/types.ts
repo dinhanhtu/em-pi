@@ -75,7 +75,9 @@ export type Route =
   | { name: "sessions" }
   | { name: "session"; id: string }
   | { name: "tasks" }
-  | { name: "stats" };
+  | { name: "stats" }
+  | { name: "devices" }
+  | { name: "projects" };
 
 export interface QuotaWindow {
   key: "5h" | "7d";
@@ -134,4 +136,10 @@ export interface AgentTotal {
   cost: number | null;
   tokens: number;
   asOf: number | null;
+}
+
+export interface Project {
+  name: string;
+  git: boolean;
+  open: number; // panes already working in it
 }

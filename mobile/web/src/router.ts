@@ -10,6 +10,8 @@ export function parseHash(hash: string): Route {
   if (name === "sessions") return { name: "sessions" };
   if (name === "tasks") return { name: "tasks" };
   if (name === "stats") return { name: "stats" };
+  if (name === "devices") return { name: "devices" };
+  if (name === "projects") return { name: "projects" };
   return { name: "panes" };
 }
 

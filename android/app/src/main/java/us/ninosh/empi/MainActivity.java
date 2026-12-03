@@ -1,0 +1,241 @@
+package us.ninosh.empi;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.Html;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.window.OnBackInvokedDispatcher;
+
+import java.util.Locale;
+
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+
+/**
+ * The em-pi dashboard in a WebView. Until the app is paired it shows a pairing screen: scan the QR code the
+ * dashboard makes, the link in it signs this device in (the server hands the WebView a cookie of its own), and the
+ * server it came from is remembered. If the device is revoked the dashboard answers 401 and the pairing screen returns.
+ */
+public final class MainActivity extends Activity {
+    private static final String PREFS = "empi";
+    private static final String KEY_SERVER = "server";
+    private static final int REQ_FILE = 1;
+
+    private SharedPreferences prefs;
+    private FrameLayout root;
+    private WebView web;
+    private View pairScreen;
+    private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
+    private ValueCallback<Uri[]> fileCallback;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.bg));
+        // Targeting API 35+ draws edge to edge, so keep the page clear of the system bars and the keyboard.
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+        setContentView(root);
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
+        }
+
+        String server = prefs.getString(KEY_SERVER, null);
+        if (server != null) showDashboard(server);
+        else showPairScreen(null);
+    }
+
+    // ---- pairing screen -------------------------------------------------------------------------------------
+
+    private void showPairScreen(String problem) {
+        if (web != null) web.setVisibility(View.GONE);
+        if (pairScreen == null) {
+            pairScreen = LayoutInflater.from(this).inflate(R.layout.pair, root, false);
+            ((TextView) pairScreen.findViewById(R.id.help)).setText(Html.fromHtml(getString(R.string.pair_help), Html.FROM_HTML_MODE_COMPACT));
+            pairScreen.findViewById(R.id.scan).setOnClickListener(v -> scan());
+            pairScreen.findViewById(R.id.pair).setOnClickListener(v -> {
+                EditText link = pairScreen.findViewById(R.id.link);
+                handleLink(link.getText().toString());
+            });
+            root.addView(pairScreen, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        pairScreen.setVisibility(View.VISIBLE);
+        ((TextView) pairScreen.findViewById(R.id.status)).setText(problem == null ? "" : problem);
+    }
+
+    private void scan() {
+        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build();
+        GmsBarcodeScanning.getClient(this, options)
+                .startScan()
+                .addOnSuccessListener(barcode -> handleLink(barcode.getRawValue()))
+                .addOnFailureListener(e -> {
+                    // Closing the scanner counts as a failure too; say nothing then.
+                    String why = e.getMessage();
+                    if (why != null && !why.toLowerCase(Locale.ROOT).contains("cancel")) showPairScreen(getString(R.string.scan_failed, why));
+                });
+    }
+
+    private void handleLink(String raw) {
+        PairLink link = PairLink.parse(raw);
+        if (link == null) {
+            showPairScreen(getString(R.string.bad_link));
+            return;
+        }
+        pendingOrigin = link.origin;
+        pairScreen.setVisibility(View.GONE);
+        webView().setVisibility(View.VISIBLE);
+        web.loadUrl(link.withName(Build.MANUFACTURER + " " + Build.MODEL));
+    }
+
+    // ---- dashboard ------------------------------------------------------------------------------------------
+
+    private void showDashboard(String server) {
+        webView().setVisibility(View.VISIBLE);
+        web.loadUrl(server + "/");
+    }
+
+    @SuppressLint("SetJavaScriptEnabled") // the app is only a shell for the paired server: navigation is host-checked below
+    private WebView webView() {
+        if (web != null) return web;
+        web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.bg));
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true); // the dashboard keeps its choices in localStorage
+        CookieManager.getInstance().setAcceptCookie(true);
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chooser());
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return web;
+    }
+
+    /** The server this app is paired with, or is being paired with. */
+    private String server() {
+        return pendingOrigin != null ? pendingOrigin : prefs.getString(KEY_SERVER, null);
+    }
+
+    private static String originOf(Uri uri) {
+        return uri.getScheme() + "://" + uri.getAuthority();
+    }
+
+    private final class Client extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            if (originOf(request.getUrl()).equals(server())) return false;
+            // The page is only ours on the paired server: everything else opens in the browser.
+            startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+            return true;
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            Uri uri = Uri.parse(url);
+            // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
+            if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
+                    && String.valueOf(CookieManager.getInstance().getCookie(pendingOrigin)).contains("dash_token=")) {
+                prefs.edit().putString(KEY_SERVER, pendingOrigin).apply();
+                pendingOrigin = null;
+                CookieManager.getInstance().flush();
+            }
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (!request.isForMainFrame()) return;
+            int status = response.getStatusCode();
+            if ("/pair".equals(request.getUrl().getPath()) && status >= 400) {
+                pendingOrigin = null;
+                showPairScreen(getString(R.string.pair_failed));
+            } else if (status == 401 && pendingOrigin == null) {
+                // The dashboard no longer knows this device: it was revoked.
+                prefs.edit().remove(KEY_SERVER).apply();
+                CookieManager.getInstance().removeAllCookies(null);
+                showPairScreen(getString(R.string.signed_out));
+            }
+        }
+    }
+
+    /** Lets the dashboard's picture button open the phone's file picker. */
+    private final class Chooser extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (fileCallback != null) fileCallback.onReceiveValue(null);
+            fileCallback = callback;
+            try {
+                startActivityForResult(params.createIntent(), REQ_FILE);
+            } catch (RuntimeException e) {
+                fileCallback = null;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation") // the file picker result; the Activity result API needs AppCompat
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_FILE || fileCallback == null) return;
+        fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+        fileCallback = null;
+    }
+
+    // ---- lifecycle ------------------------------------------------------------------------------------------
+
+    @Override
+    protected void onPause() {
+        CookieManager.getInstance().flush(); // keep the device's cookie through a restart
+        super.onPause();
+    }
+
+    // Before API 33 the system calls this; from 33 the registered callback above handles back.
+    @Override
+    @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation") // API 33+ goes through the registered callback instead
+    public void onBackPressed() {
+        goBackOrFinish();
+    }
+
+    private void goBackOrFinish() {
+        if (web != null && web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack();
+        else finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+}

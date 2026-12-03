@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -261,5 +261,34 @@ describe("scrollEnds", () => {
   });
   test("text that fits without scrolling is at both ends", () => {
     expect(scrollEnds(0, 300, 400)).toEqual({ atTop: true, atBottom: true });
+  });
+});
+
+describe("countdownLabel", () => {
+  test("seconds left as m:ss, never below zero, rounding up so 0:00 means it is over", () => {
+    expect(countdownLabel(120)).toBe("2:00");
+    expect(countdownLabel(61.2)).toBe("1:02");
+    expect(countdownLabel(9)).toBe("0:09");
+    expect(countdownLabel(0.1)).toBe("0:01");
+    expect(countdownLabel(-5)).toBe("0:00");
+  });
+});
+
+describe("filterProjects", () => {
+  const projects = [
+    { name: "em-pi", git: true, open: 0 },
+    { name: "Koufu-CMS", git: true, open: 1 },
+    { name: "sleepcycle", git: false, open: 0 },
+  ];
+  test("no query shows everything, in the given order", () => {
+    expect(filterProjects(projects, "  ").map((p) => p.name)).toEqual(["em-pi", "Koufu-CMS", "sleepcycle"]);
+  });
+  test("it matches inside the name, ignoring case", () => {
+    expect(filterProjects(projects, "KOUFU").map((p) => p.name)).toEqual(["Koufu-CMS"]);
+    expect(filterProjects(projects, "cyc").map((p) => p.name)).toEqual(["sleepcycle"]);
+  });
+  test("every word must match", () => {
+    expect(filterProjects(projects, "koufu cms").map((p) => p.name)).toEqual(["Koufu-CMS"]);
+    expect(filterProjects(projects, "koufu pi")).toEqual([]);
   });
 });

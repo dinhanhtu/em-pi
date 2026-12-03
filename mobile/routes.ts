@@ -2,6 +2,7 @@
 
 import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
+import { handleProjects } from "./project-routes.ts";
 import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
 import { readBattery, readDisk } from "./system.ts";
@@ -52,7 +53,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   const blob = (await handleBlob(req, url, ctx.token)) ?? (await handleClaudeImage(req, url, ctx.token)) ?? (await handleAgyMedia(req, url, ctx.token));
   if (blob) return blob;
-  const sessions = await handleSessions(req, url, ctx.token);
+  const sessions = (await handleSessions(req, url, ctx.token)) ?? (await handleProjects(req, url, ctx.token));
   if (sessions) return sessions;
 
   const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|bottom|top|scroll|clear)$/);

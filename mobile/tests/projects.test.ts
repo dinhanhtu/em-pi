@@ -1,0 +1,111 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { handleProjects } from "../project-routes.ts";
+import { isProjectName, listProjects, openProject } from "../projects.ts";
+import type { PaneInfo } from "../tmux.ts";
+
+const hasTmux = Bun.which("tmux") !== null;
+const root = mkdtempSync(join(tmpdir(), "projects-"));
+const SESSION = `emtest-proj-${process.pid}`;
+const sh = (cmd: string[]) => Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" }).stdout.toString().trim();
+const pane = (cwd: string): PaneInfo => ({ paneId: "%1", pid: 1, session: "0", window: 0, windowName: "", index: 0, target: "0:0.0", command: "bash", cwd, focused: false, isOmp: false });
+
+beforeAll(() => {
+  for (const d of ["zeta", "Alpha", "beta/.git", ".hidden", "node_modules"]) mkdirSync(join(root, d), { recursive: true });
+  writeFileSync(join(root, "notes.xlsx"), "x"); // a file next to the folders
+  mkdirSync(join(root, "real-target"));
+  symlinkSync(join(root, "real-target"), join(root, "linked")); // a link to a folder is a project too
+  if (hasTmux) sh(["tmux", "new-session", "-d", "-s", SESSION, "-x", "80", "-y", "20", "-c", tmpdir(), "bash --norc -i"]);
+});
+afterAll(() => {
+  if (hasTmux) sh(["tmux", "kill-session", "-t", SESSION]);
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("the project folders", () => {
+  test("only visible folders, sorted ignoring case, with whether each is a git repo", () => {
+    const names = listProjects(root, []).map((p) => p.name);
+    expect(names).toEqual(["Alpha", "beta", "linked", "node_modules", "real-target", "zeta"]);
+    expect(listProjects(root, []).find((p) => p.name === "beta")?.git).toBe(true);
+    expect(listProjects(root, []).find((p) => p.name === "zeta")?.git).toBe(false);
+  });
+
+  test("a pane working in a project or below it counts as open there, a sibling with the same prefix does not", () => {
+    const panes = [pane(join(root, "beta")), pane(join(root, "beta/src/deep")), pane(join(root, "beta-two")), pane("/elsewhere")];
+    const open = Object.fromEntries(listProjects(root, panes).map((p) => [p.name, p.open]));
+    expect(open.beta).toBe(2);
+    expect(open.Alpha).toBe(0);
+  });
+
+  test("a missing root lists nothing", () => {
+    expect(listProjects(join(root, "nope"), [])).toEqual([]);
+  });
+
+  test("a name is one visible folder name and nothing like a path", () => {
+    for (const bad of ["", ".", "..", ".hidden", "a/b", "../x", "a\\b", "x\0y", 5, null, undefined]) expect(isProjectName(bad)).toBe(false);
+    for (const good of ["beta", "My Project", "SIT-Job-Career-M-Portal", "a.b"]) expect(isProjectName(good)).toBe(true);
+  });
+});
+
+describe.skipIf(!hasTmux)("opening a project in a new tmux window", () => {
+  const windows = () => sh(["tmux", "list-windows", "-t", SESSION, "-F", "#{window_name}"]).split("\n");
+
+  test("it starts a window in the folder without taking the selection", async () => {
+    const before = sh(["tmux", "display-message", "-p", "-t", SESSION, "#{window_index}"]);
+    const opened = await openProject(root, "beta", SESSION);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    expect(windows()).toContain("beta");
+    for (let t0 = Date.now(); Date.now() - t0 < 3000 && !sh(["tmux", "display-message", "-p", "-t", opened.paneId, "#{pane_current_path}"]).endsWith("/beta"); ) await Bun.sleep(50);
+    expect(sh(["tmux", "display-message", "-p", "-t", opened.paneId, "#{pane_current_path}"])).toBe(join(root, "beta"));
+    expect(sh(["tmux", "display-message", "-p", "-t", SESSION, "#{window_index}"])).toBe(before);
+  });
+
+  test("a bad or missing name opens nothing", async () => {
+    const count = windows().length;
+    expect(await openProject(root, "../etc", SESSION)).toMatchObject({ ok: false, status: 400 });
+    expect(await openProject(root, ".hidden", SESSION)).toMatchObject({ ok: false, status: 400 });
+    expect(await openProject(root, "notes.xlsx", SESSION)).toMatchObject({ ok: false, status: 404 }); // a file
+    expect(await openProject(root, "missing", SESSION)).toMatchObject({ ok: false, status: 404 });
+    expect(windows().length).toBe(count);
+  });
+});
+
+describe("the project routes", () => {
+  const call = (method: string, path: string, headers: Record<string, string> = {}, body?: unknown) => {
+    const u = new URL(`http://dash.test${path}`);
+    return handleProjects(new Request(u.href, { method, headers: { ...headers, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }), u, "tok").then((r) => r!);
+  };
+  const auth = { authorization: "Bearer tok" };
+
+  test("the list needs a sign-in", async () => {
+    process.env.EM_PI_PROJECTS_DIR = root;
+    try {
+      expect((await call("GET", "/api/projects")).status).toBe(401);
+      const list = (await (await call("GET", "/api/projects", auth)).json()) as { projects: { name: string }[] };
+      expect(list.projects.map((p) => p.name)).toContain("Alpha");
+    } finally {
+      delete process.env.EM_PI_PROJECTS_DIR;
+    }
+  });
+
+  test("opening needs a token, and a name that is not a project is refused before tmux is touched", async () => {
+    process.env.EM_PI_PROJECTS_DIR = root;
+    try {
+      expect((await call("POST", "/api/projects/open", {}, { name: "beta" })).status).toBe(401);
+      const res = await call("POST", "/api/projects/open", auth, { name: "../etc" });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ ok: false, error: "Not a project name." });
+      expect((await call("POST", "/api/projects/open", auth, {})).status).toBe(400);
+    } finally {
+      delete process.env.EM_PI_PROJECTS_DIR;
+    }
+  });
+
+  test("other paths are not for this module", async () => {
+    const u = new URL("http://dash.test/api/panes");
+    expect(await handleProjects(new Request(u.href), u, "tok")).toBeNull();
+  });
+});
