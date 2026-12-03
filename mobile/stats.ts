@@ -50,14 +50,14 @@ const SUMS = `count(*) AS requests, coalesce(sum(stop_reason = 'error'), 0) AS e
   coalesce(sum(cost_total), 0) AS cost`;
 
 const dbs = new Map<string, Database>();
-function open(file: string): Database {
+export function openStats(file: string): Database {
   let conn = dbs.get(file);
   if (!conn) dbs.set(file, (conn = new Database(file, { readonly: true })));
   return conn;
 }
 
 export function buildReport(range: Range, file = STATS_DB, now = Date.now()): StatsReport {
-  const conn = open(file);
+  const conn = openStats(file);
   const since = sinceMs(range, now);
   const group = (col: "model" | "folder"): Group[] =>
     conn.query(`SELECT ${col} AS name, ${SUMS} FROM messages WHERE timestamp >= ?1 GROUP BY ${col} ORDER BY cost DESC, requests DESC LIMIT 8`).all(since) as Group[];

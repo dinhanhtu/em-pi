@@ -27,7 +27,7 @@ export interface SessionRow {
   title: string;
   updated: number;
   size: number;
-  cost?: number; // Claude Code sessions only
+  cost?: number; // USD, omp and Claude Code sessions
 }
 
 export interface Entry {

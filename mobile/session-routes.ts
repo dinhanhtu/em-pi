@@ -9,6 +9,8 @@ import { parseClaudeLine } from "./claude-transcript.ts";
 import { requireWrite } from "./auth.ts";
 import { resolveOmpTargets } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
+import { costOfSession, sessionCosts } from "./session-costs.ts";
+import { refreshStats } from "./stats.ts";
 import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, listSessions, readHeader } from "./sessions.ts";
 import { listPanes } from "./tmux.ts";
@@ -36,7 +38,10 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
       want("agy") ? listAgySessions(limit) : [],
       want("claude") ? listClaudeSessions(limit) : [],
     ]);
-    const ompMapped = omp.map(({ file: _, ...s }) => ({ ...s, agent: "omp" as const }));
+    // Costs come from omp's stats database: top it up in the background (throttled) for the next poll.
+    if (omp.length) void refreshStats(0);
+    const costs = omp.length ? sessionCosts() : new Map<string, number>();
+    const ompMapped = omp.map(({ file, ...s }) => ({ ...s, cost: costOfSession(costs, file), agent: "omp" as const }));
     const merged = [...ompMapped, ...agy, ...claude].sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }

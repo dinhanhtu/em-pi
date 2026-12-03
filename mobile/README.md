@@ -294,6 +294,9 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   shows a stale note when the cache is over 5 minutes old (the bar only refreshes it
   while a tmux client is attached). `GET /api/system` reports battery (sysfs, override
   `MOBILE_POWER_DIR`; minutes left only while discharging) and free space on `/`.
+- **Session cost**: omp and Claude Code rows show what the session cost. omp's figure is the
+  sum of its messages in `stats.db`, sub-agents included (an estimate, like the Stats tab);
+  Claude Code's is the session's last recorded `cost-state`. Sessions with none show nothing.
 - **Claude Code**: sessions from `~/.claude/projects/<cwd>/<uuid>.jsonl` (override `CLAUDE_DIR`)
   appear in Sessions with a `claude` filter, and a direct Claude pane links to the newest
   session in its directory. Transcripts show your prompts, replies, tool calls and results;
