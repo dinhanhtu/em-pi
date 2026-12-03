@@ -66,6 +66,21 @@ describe.skipIf(!hasTmux)("close and restart an agent in a pane", () => {
     expect(running("30.123")).toBe(false);
   });
 
+  test("resume and new session keep the permission flags, drop the opening prompt, and say --continue only for resume", async () => {
+    const script = `sleep 30.123; :`;
+    const typed = (extra: string) => sh(["tmux", "send-keys", "-t", shellPane, `clear; claude -c '${script}' claude --dangerously-skip-permissions --model opus 'secret prompt' ${extra}`, "Enter"]);
+    const screen = () => sh(["tmux", "capture-pane", "-p", "-t", shellPane]);
+    for (const [mode, tail] of [["resume", "--continue"], ["new", ""]] as const) {
+      typed("");
+      expect(await until(() => command(shellPane) === "claude")).toBe(true);
+      expect(await restartAgent(shellPane, mode)).toEqual({ ok: true, where: "terminal" });
+      const want = `claude --dangerously-skip-permissions --model opus${tail ? ` ${tail}` : ""}`;
+      expect(await until(() => screen().split("\n").some((l) => l.endsWith(want)))).toBe(true);
+      expect(screen().split("\n").filter((l) => l.includes("&& claude")).every((l) => !l.includes("secret"))).toBe(true); // the opening prompt is not replayed
+      await until(() => command(shellPane) === "bash");
+    }
+  });
+
   test("an agent that is the pane's own process is not restarted, but can be closed", async () => {
     expect(await restartAgent(ownPane)).toMatchObject({ ok: false, status: 409 });
     expect(command(ownPane)).toBe("claude");

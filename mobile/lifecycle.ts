@@ -8,6 +8,7 @@ import { basename } from "node:path";
 import { launchHost } from "./agents.ts";
 import { LAUNCH_AGENTS, isLaunchAgent } from "./launch.ts";
 import { openToggleterm, sendToChannel } from "./nvim.ts";
+import { relaunchArgs, type Relaunch } from "./relaunch.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 import { resolve, type Failure, type Resolved } from "./screen.ts";
 import { listPanes, sendLiteralLine } from "./tmux.ts";
@@ -67,15 +68,15 @@ async function stop(p: AgentProc): Promise<boolean> {
 const quote = (s: string): string => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
 const plain = (s: string): boolean => !/[\x00-\x1f\x7f]/.test(s);
 
-/** The command line the agent was started with (flags kept), run from the directory it is in. */
-function relaunchCommand(pid: number, agent: string): string {
+/** The command line to start in place of the agent, run from the directory it is in. */
+function relaunchCommand(pid: number, agent: string, mode: Relaunch): string {
   let args: string[] = [];
   try {
     args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").filter(Boolean);
   } catch {}
   const at = args.findIndex((a) => basename(a) === agent);
-  let command = isLaunchAgent(agent) ? LAUNCH_AGENTS[agent] : agent;
-  if (at >= 0 && args.every(plain)) command = [agent, ...args.slice(at + 1)].map(quote).join(" ");
+  let command = mode !== "restart" ? [agent, ...relaunchArgs([], mode)].join(" ") : isLaunchAgent(agent) ? LAUNCH_AGENTS[agent] : agent;
+  if (at >= 0 && args.every(plain)) command = [agent, ...relaunchArgs(args.slice(at + 1), mode)].map(quote).join(" ");
   try {
     return `cd ${quote(readlinkSync(`/proc/${pid}/cwd`))} && ${command}`;
   } catch {
@@ -98,11 +99,11 @@ export async function closeAgent(paneId: string): Promise<{ ok: true; paneClosed
   return (await stop(f.p)) ? { ok: true, paneClosed: f.p.ownsPane } : { ok: false, error: "The agent did not exit.", status: 500 };
 }
 
-export async function restartAgent(paneId: string): Promise<{ ok: true; where: "terminal" | "toggleterm" } | Failure> {
+export async function restartAgent(paneId: string, mode: Relaunch = "restart"): Promise<{ ok: true; where: "terminal" | "toggleterm" } | Failure> {
   const f = await locate(paneId);
   if ("ok" in f) return f;
   if (f.p.ownsPane) return { ok: false, error: "The agent is this pane's own process: closing it would close the pane.", status: 409 };
-  const command = relaunchCommand(f.p.pid, f.agent);
+  const command = relaunchCommand(f.p.pid, f.agent, mode);
   if (!(await stop(f.p))) return { ok: false, error: "The agent did not exit.", status: 500 };
   const t = f.r.target;
   if (t?.kind === "nested") {

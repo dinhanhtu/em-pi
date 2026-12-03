@@ -121,7 +121,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .parent-link { display: block; line-height: 32px; color: var(--accent); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .totals-bar .subagents { margin: 0; border: 0; }
 .pane-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
-.pane-tools > button, .ssh-panel summary { min-height: 44px; display: inline-flex; align-items: center; }
+.pane-tools > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .ssh-panel { flex: 1 1 100%; min-width: 0; max-width: 100%; }
 .ssh-panel .sub { white-space: normal; }
 .ssh-panel summary { cursor: pointer; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); width: fit-content; }
@@ -133,3 +133,8 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .open-agent p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .open-agent-row { display: flex; gap: 8px; }
 .open-agent-row button { flex: 1; min-height: 44px; font-family: ui-monospace, monospace; }
+.agent-menu { flex: 0 1 auto; min-width: 0; }
+.agent-menu[open] { flex: 1 1 100%; }
+.agent-menu summary { cursor: pointer; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); width: fit-content; }
+.agent-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.agent-menu-grid button { min-height: 44px; }
