@@ -294,6 +294,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   share sheet (Web Share API, titled with the project and pane). The button only exists where the
   browser has a share sheet (Chrome and Safari on a phone, over HTTPS); on a desktop browser without
   one it is not shown. Closing the sheet without choosing an app is not an error.
+- **Pane toolbar layout**: one row: **Terminal**, **Search**, **Keys** and **More**. *Keys* shows or hides the
+  quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
+  Clear, Session and SSH. Both choices are remembered on the phone; the keys start shown and More starts closed.
+- **Top** / **Latest** (floating on the screen): once you scroll down from the first line, **Top** appears at the
+  top right and jumps back to it; once you scroll up from the newest output, **Latest** appears at the bottom right
+  and jumps there (and follows new output again). The screen shows the last 120 lines; older ones are in the Transcript.
 - **Clear** (pane toolbar, after a confirmation): clears the screen like `clear` and erases the pane's
   scrollback, so the dashboard shows a clean screen. It sends Ctrl-L, then drops the tmux scrollback
   (for a terminal inside nvim, the terminal buffer's scrollback). Only for a pane with an agent or at a

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -243,5 +243,23 @@ describe("screen text to copy", () => {
   test("colour codes are gone, trailing spaces and the blank lines at the end are cut, inner blank lines stay", () => {
     expect(plainScreen("\x1b[31mred\x1b[0m   \n\n  indented\n   \n\n")).toBe("red\n\n  indented");
     expect(plainScreen("")).toBe("");
+  });
+});
+
+describe("scrollEnds", () => {
+  test("a box scrolled to the top is at the top only", () => {
+    expect(scrollEnds(0, 1000, 400)).toEqual({ atTop: true, atBottom: false });
+  });
+  test("a box in the middle is at neither end", () => {
+    expect(scrollEnds(300, 1000, 400)).toEqual({ atTop: false, atBottom: false });
+  });
+  test("close to an end counts as at it, so a small drift does not show the button", () => {
+    expect(scrollEnds(47, 1000, 400).atTop).toBe(true);
+    expect(scrollEnds(48, 1000, 400).atTop).toBe(false);
+    expect(scrollEnds(553, 1000, 400).atBottom).toBe(true);
+    expect(scrollEnds(551, 1000, 400).atBottom).toBe(false);
+  });
+  test("text that fits without scrolling is at both ends", () => {
+    expect(scrollEnds(0, 300, 400)).toEqual({ atTop: true, atBottom: true });
   });
 });

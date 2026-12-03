@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseAnsi, type Span } from "../ansi.ts";
 import { highlight } from "../find.ts";
-import { fitFont, screenCols } from "../logic.ts";
+import { fitFont, screenCols, scrollEnds } from "../logic.ts";
 
 const styleOf = (s: Span["style"]): React.CSSProperties => {
   const fg = s.reverse ? (s.bg ?? "var(--screen-bg)") : s.fg;
@@ -33,6 +33,7 @@ export function Screen({ text, wrap = false, find }: { text: string; wrap?: bool
   const box = useRef<HTMLPreElement>(null);
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
+  const [down, setDown] = useState(false); // scrolled away from the top
   const [width, setWidth] = useState(0);
 
   useEffect(() => {
@@ -57,8 +58,13 @@ export function Screen({ text, wrap = false, find }: { text: string; wrap?: bool
 
   const onScroll = () => {
     const el = box.current!;
-    pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-    setAway(!pinned.current);
+    const ends = scrollEnds(el.scrollTop, el.scrollHeight, el.clientHeight);
+    pinned.current = ends.atBottom;
+    setAway(!ends.atBottom);
+    setDown(!ends.atTop);
+  };
+  const top = () => {
+    box.current!.scrollTop = 0;
   };
   const jump = () => {
     const el = box.current!;
@@ -76,6 +82,7 @@ export function Screen({ text, wrap = false, find }: { text: string; wrap?: bool
           ),
         )}
       </pre>
+      {down && <button className="latest top primary" onClick={top}>Top</button>}
       {away && <button className="latest primary" onClick={jump}>Latest</button>}
     </div>
   );

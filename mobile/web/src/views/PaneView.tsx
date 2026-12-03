@@ -44,6 +44,8 @@ export function PaneView({ id }: { id: string }) {
   const step = (by: 1 | -1) => setAt((a) => ({ index: (current + by + starts.length) % starts.length, focus: a.focus + 1 }));
   const find = finding && query ? { starts, length: query.length, current, focus: at.focus } : undefined;
   const [wrap, setWrap] = useStoredFlag("screen-wrap", false);
+  const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
+  const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
   // The pane's current session, followed while the transcript is open so a new session replaces the old one.
   const session = usePoll<{ id: string }>(reading ? `${base}/session` : null, 5000);
 
@@ -58,14 +60,20 @@ export function PaneView({ id }: { id: string }) {
       <div className="pane-tools">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
-        {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
-        {!reading && <ShareButton text={() => plainScreen(data?.lines ?? "")} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
-        {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
-        {!reading && (data?.agent || data?.launch === "shell") && (
-          <button onClick={() => window.confirm("Clear the screen? This also erases this pane's scrollback.") && void act(() => post(`${base}/clear`, {}))}>Clear</button>
+        {data?.interactive && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
+        <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
+        {more && (
+          <div className="pane-more">
+            {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
+            {!reading && <ShareButton text={() => plainScreen(data?.lines ?? "")} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
+            {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
+            {!reading && (data?.agent || data?.launch === "shell") && (
+              <button onClick={() => window.confirm("Clear the screen? This also erases this pane's scrollback.") && void act(() => post(`${base}/clear`, {}))}>Clear</button>
+            )}
+            {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
+            <SshPanel paneId={id} />
+          </div>
         )}
-        {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
-        <SshPanel paneId={id} />
       </div>
       {reading ? (
         session.data ? <TranscriptBody key={session.data.id} id={session.data.id} live /> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
@@ -78,7 +86,7 @@ export function PaneView({ id }: { id: string }) {
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
-          <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />
+          {keys && <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />}
           <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} />
         </>
       ) : (

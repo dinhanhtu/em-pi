@@ -178,3 +178,8 @@ export function fitFont(width: number, cols: number, min = 8, max = 12): number 
 export function plainScreen(text: string): string {
   return text.replace(ANSI, "").split("\n").map((l) => l.trimEnd()).join("\n").replace(/\n+$/, "");
 }
+
+/** Where a scrolled box sits: within `edge` px of its top, or of its bottom (a box that does not overflow is both). */
+export function scrollEnds(scrollTop: number, scrollHeight: number, clientHeight: number, edge = 48): { atTop: boolean; atBottom: boolean } {
+  return { atTop: scrollTop < edge, atBottom: scrollHeight - scrollTop - clientHeight < edge };
+}
