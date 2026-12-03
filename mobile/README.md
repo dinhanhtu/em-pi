@@ -163,7 +163,7 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   `em`) override where and what it runs.
 - **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
   sends one literal line, or one of these keys: Enter, Escape, C-c, Tab, Up,
-  Down, y, n. Input is accepted only for panes running `omp` (directly or in an
+  Down, Left, Right, y, n. Input is accepted only for panes running `omp` (directly or in an
   nvim `:terminal`), `agy`, `claude`, `opencode`, `gemini` or `codex`; add more
   with `MOBILE_AGENT_COMMANDS=name1,name2`. A plain shell pane is read-only.
 - **Notifications** use Web Push from the installed PWA.
@@ -218,6 +218,12 @@ Spec: `specs/002-session-transcripts/`.
   size. Tap one to read it: the last 40 messages load first and *Load earlier*
   pages back. Files reach 150 MB, so a page reads backward from a byte cursor
   in 1 MB chunks and never loads the whole file.
+  - *Sub-agents*: a session's delegated work sits in a sibling directory `<session>/<name>.jsonl`
+    (and `<session>/<name>/` for a sub-agent's own). They fold under the session's card as "N
+    sub-agents", flat, each titled by its file name and opening at `#/session/<uuid>--<name>`
+    (`~` joins the names of a nested one). A sub-agent's page names its parent; a session's
+    totals split "own X + sub-agents Y". An older session that has sub-agents stays in the list
+    past the 60-newest cut.
 - **Transcript button** in an omp pane's view opens that pane's own session:
   exact when the omp process holds its session file open, otherwise the newest
   session with the same working directory (so two omp panes in one project can
@@ -315,7 +321,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   button; tap one to open it full size. Only images already sent show: an unsent draft does not.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick
-  keys (Esc, Tab, arrows, ^C, y, n, Enter) and the composer are pinned above the
+  keys (two rows: Esc, Tab, left, right, Enter / up, down, ^C, y, n) and the composer are pinned above the
   home indicator.
 - **Images**: screenshots pasted into omp (and images omp's tools return, such as a `read` of a
   PNG) show as previews in the transcript; tap one to open it full size. They are served from

@@ -3,12 +3,14 @@ import { useRef, useState } from "react";
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
   ["Tab", "Tab", "Tab"],
+  ["\u2190", "Left", "Left"],
+  ["\u2192", "Right", "Right"],
+  ["\u23ce", "Enter", "Enter"],
   ["\u2191", "Up", "Up"],
   ["\u2193", "Down", "Down"],
   ["^C", "C-c", "Control C"],
   ["y", "y", "y"],
   ["n", "n", "n"],
-  ["\u23ce", "Enter", "Enter"],
 ];
 
 interface Props {

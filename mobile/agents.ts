@@ -21,6 +21,8 @@ export const KEY_BYTES: Record<string, string> = {
   Tab: "\t",
   Up: "\x1b[A",
   Down: "\x1b[B",
+  Left: "\x1b[D",
+  Right: "\x1b[C",
   y: "y",
   n: "n",
 };

@@ -16,6 +16,8 @@ export interface SessionInfo {
   updated: number;
   size: number;
   file: string;
+  parent?: string; // sub-agents only: the session or sub-agent that delegated to it
+  children?: SessionInfo[]; // the sub-agents below it, flat
 }
 
 export const sessionsDir = (env: Record<string, string | undefined> = process.env): string =>
@@ -27,7 +29,7 @@ interface FileStat {
   size: number;
 }
 
-function allFiles(dir: string): FileStat[] {
+export function allFiles(dir: string): FileStat[] {
   if (!existsSync(dir)) return [];
   const out: FileStat[] = [];
   for (const d of readdirSync(dir, { withFileTypes: true })) {

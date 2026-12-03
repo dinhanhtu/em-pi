@@ -15,7 +15,8 @@ import { sessionForPane } from "./pane-session.ts";
 import { sessionTotals, totalsOfSession } from "./session-totals.ts";
 import { refreshStats } from "./stats.ts";
 import { agentCwdForPane } from "./proctree.ts";
-import { findSessionFile, listSessions, readHeader } from "./sessions.ts";
+import { findSessionFile, readHeader, type SessionInfo } from "./sessions.ts";
+import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
 import { listPanes } from "./tmux.ts";
 import { readPage } from "./transcript.ts";
 
@@ -28,6 +29,13 @@ const withTokens = <T extends { id: string; children?: T[] }>(s: T, tokens: Map<
   tokens: tokens.get(s.id) ?? 0,
   ...(s.children ? { children: s.children.map((c) => withTokens(c, tokens)) } : {}),
 });
+
+/** An omp session as the list shows it: its totals (sub-agents included) and its sub-agents, without file paths. */
+const ompRow = ({ file, children, ...s }: SessionInfo, totals: ReturnType<typeof sessionTotals>, nested = false): Record<string, unknown> & { updated: number } => {
+  // A session can have hundreds of sub-agents, so theirs carry only what the list shows.
+  const row = nested ? { id: s.id, title: s.title, updated: s.updated, parent: s.parent } : s;
+  return { ...row, ...totalsOfSession(totals, file), agent: "omp" as const, ...(children ? { children: children.map((c) => ompRow(c, totals, true)) } : {}) };
+};
 
 export async function handleSessions(req: Request, url: URL, token: string | null): Promise<Response | null> {
   const path = url.pathname;
@@ -44,14 +52,14 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const only = url.searchParams.get("agent");
     const want = (a: string) => only === null || only === a;
     const [omp, agy, claude] = await Promise.all([
-      want("omp") ? listSessions(limit) : [],
+      want("omp") ? listOmpSessions(limit) : [],
       want("agy") ? listAgySessions(limit) : [],
       want("claude") ? listClaudeSessions(limit) : [],
     ]);
     // Costs come from omp's stats database: top it up in the background (throttled) for the next poll.
     if (omp.length) void refreshStats(0);
     const totals = omp.length ? sessionTotals() : new Map();
-    const ompMapped = omp.map(({ file, ...s }) => ({ ...s, ...totalsOfSession(totals, file), agent: "omp" as const }));
+    const ompMapped = omp.map((s) => ompRow(s, totals));
     const tokens = agy.length ? agyTokenTotals() : new Map<string, number>();
     const agyMapped = agy.map((s) => withTokens(s, tokens));
     const claudeTokens = claude.length ? await claudeTokenTotals() : new Map<string, number>();
@@ -87,13 +95,28 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   // /api/sessions/:id — omp, then Claude Code, then agy.
   const rawId = decodeURIComponent(idMatch![1]!);
-  const ompFile = findSessionFile(rawId);
+  const ompChild = resolveOmpChild(rawId);
+  const ompFile = ompChild?.file ?? findSessionFile(rawId);
   if (ompFile) {
     const head = await readHeader({ file: ompFile, mtime: 0, size: 0 });
     const page = await readPage(ompFile, num(url.searchParams.get("before")), num(url.searchParams.get("limit")));
     void refreshStats(0);
-    const totals = totalsOfSession(sessionTotals(), ompFile);
-    return Response.json({ ok: true, agent: "omp", project: head?.project ?? "", title: head?.title ?? "", totals, ...page });
+    const all = sessionTotals();
+    const totals: Record<string, number> = { ...totalsOfSession(all, ompFile) };
+    const info = { project: head?.project ?? "", cwd: head?.cwd ?? "" };
+    const subs = ompSubagents(ompFile, ompChild?.uuid ?? rawId, ompChild?.segs);
+    const children = subs.map((s) => ompRow(subInfo(s, info), all, true));
+    if (children.length) {
+      // Cost and tokens are cumulative down the tree, so what the sub-agents it spawned itself used comes off the total.
+      const direct = subs.flatMap((s, i) => (s.parent === rawId ? [children[i] as unknown as { tokens: number }] : []));
+      const spent = direct.reduce((n, c) => n + c.tokens, 0);
+      Object.assign(totals, { own: totals.tokens! - spent, subagents: spent });
+    }
+    // A sub-agent is named by its file; its parent is the top-level session (titled by its header) or another sub-agent.
+    const top = ompChild && ompChild.parent === ompChild.uuid ? findSessionFile(ompChild.uuid) : null;
+    const parentTitle = top ? (await readHeader({ file: top, mtime: 0, size: 0 }))?.title ?? "" : (parseOmpChildId(ompChild?.parent ?? "")?.segs.pop() ?? "");
+    const parent = ompChild ? { id: ompChild.parent, title: parentTitle } : undefined;
+    return Response.json({ ok: true, agent: "omp", project: head?.project ?? "", title: ompChild?.name ?? head?.title ?? "", parent, children, totals, ...page });
   }
 
   const claude = findClaudeSession(rawId);

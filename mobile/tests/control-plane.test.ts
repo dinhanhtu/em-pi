@@ -47,7 +47,7 @@ describe("agent panes and keys", () => {
     expect(agentOf("nvim")).toBeNull();
   });
   test("only the allowlisted keys pass", () => {
-    for (const k of ["Enter", "Escape", "C-c", "Tab", "Up", "Down", "y", "n"]) expect(isAllowedKey(k)).toBe(true);
+    for (const k of ["Enter", "Escape", "C-c", "Tab", "Up", "Down", "Left", "Right", "y", "n"]) expect(isAllowedKey(k)).toBe(true);
     for (const k of ["C-d", "q", "toString", "", 3, null]) expect(isAllowedKey(k)).toBe(false);
   });
 });
