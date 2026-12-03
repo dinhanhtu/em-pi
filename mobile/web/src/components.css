@@ -122,7 +122,8 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .totals-bar .subagents { margin: 0; border: 0; }
 .pane-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
 .pane-tools > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
-.ssh-panel { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.ssh-panel { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.ssh-panel[open] { flex: 1 1 100%; }
 .ssh-panel .sub { white-space: normal; }
 .ssh-panel summary { cursor: pointer; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); width: fit-content; }
 .ssh-panel pre { white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; max-width: 100%; margin: 6px 0; font-size: 12px; background: var(--surface-2); padding: 8px; border-radius: 8px; user-select: all; }
@@ -150,3 +151,9 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .attachment-note.error { color: var(--bad); }
 .composer .stop { min-width: 64px; min-height: 44px; background: var(--bad); border-color: var(--bad); color: var(--bg); font-weight: 600; }
 .screen.nowrap { white-space: pre; word-break: normal; }
+.find-bar { display: flex; align-items: center; gap: 6px; padding: 6px calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--border); }
+.find-bar input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+.find-bar button { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.find-count { flex: none; min-width: 44px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.screen mark { background: #f5a52466; color: inherit; border-radius: 2px; }
+.screen mark.current { background: var(--accent); color: var(--accent-fg); }

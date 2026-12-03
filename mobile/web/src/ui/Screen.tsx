@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { parseAnsi, type Span } from "../ansi.ts";
+import { highlight } from "../find.ts";
 import { fitFont, screenCols } from "../logic.ts";
 
 const styleOf = (s: Span["style"]): React.CSSProperties => {
@@ -18,8 +19,17 @@ const styleOf = (s: Span["style"]): React.CSSProperties => {
  * Terminal text with ANSI colours; follows new output only while the reader is at the bottom.
  * A terminal is wider than a phone, and wrapping its lines tears boxes and rules apart, so by default lines stay whole
  * and the text is shrunk (down to 8 px) until the widest fits; anything wider scrolls sideways. `wrap` wraps them instead.
+ * With `find`, the matches are marked and the screen stops following new output; `find.focus` changes each time the
+ * current match should be scrolled into view (a step or a new query), not on every refresh.
  */
-export function Screen({ text, wrap = false }: { text: string; wrap?: boolean }) {
+export interface Find {
+  starts: number[];
+  length: number;
+  current: number;
+  focus: number;
+}
+
+export function Screen({ text, wrap = false, find }: { text: string; wrap?: boolean; find?: Find }) {
   const box = useRef<HTMLPreElement>(null);
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
@@ -38,8 +48,12 @@ export function Screen({ text, wrap = false }: { text: string; wrap?: boolean })
 
   useEffect(() => {
     const el = box.current;
-    if (el && pinned.current) el.scrollTop = el.scrollHeight;
-  }, [text]);
+    if (el && pinned.current && !find) el.scrollTop = el.scrollHeight;
+  }, [text, find]);
+
+  useEffect(() => {
+    if (find) box.current?.querySelector("mark.current")?.scrollIntoView({ block: "center", inline: "center" });
+  }, [find?.focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onScroll = () => {
     const el = box.current!;
@@ -54,9 +68,13 @@ export function Screen({ text, wrap = false }: { text: string; wrap?: boolean })
   return (
     <div className="screen-wrap">
       <pre ref={box} className={wrap ? "screen" : "screen nowrap"} style={size ? { fontSize: size } : undefined} onScroll={onScroll} tabIndex={0} aria-label="Terminal output" aria-live="off">
-        {parseAnsi(text).map((s, i) => (
-          <span key={i} style={styleOf(s.style)}>{s.text}</span>
-        ))}
+        {highlight(parseAnsi(text), find?.starts ?? [], find?.length ?? 0, find?.current ?? -1).map((p, i) =>
+          p.hit ? (
+            <mark key={i} className={p.hit === "current" ? "current" : undefined} style={{ ...styleOf(p.style), backgroundColor: undefined, ...(p.hit === "current" ? { color: undefined } : {}) }}>{p.text}</mark>
+          ) : (
+            <span key={i} style={styleOf(p.style)}>{p.text}</span>
+          ),
+        )}
       </pre>
       {away && <button className="latest primary" onClick={jump}>Latest</button>}
     </div>

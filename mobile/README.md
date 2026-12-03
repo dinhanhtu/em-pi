@@ -282,7 +282,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   server restart. A turn that prints nothing for 4 s shows Send; use the Esc key then.
 - **Screen layout and colour.** A terminal is wider than a phone, and wrapping its lines tore boxes and
   rules apart. The pane screen now keeps lines whole and shrinks the text (12 px down to 8 px) until
-  the widest line fits; anything wider scrolls sideways. *Wrap lines* in the toolbar switches back to
+  the widest line fits; anything wider scrolls sideways. *Wrap* in the toolbar (then *Fit*) switches back to
   wrapping (remembered per browser). Colour: omp straight in a pane now keeps its colours (they were
   being dropped). omp in an nvim `:terminal` has none in nvim's buffer, so the rows its window shows
   come from tmux's capture of the pane, cropped to the window (full width, a split, or a float, border
@@ -290,6 +290,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   dashboard's theme applies. That only works while the window follows the output (terminal mode or at
   the last line): a window left scrolled up in normal mode shows other lines than the latest, so the
   plain text is used and has no colour. Scrollback of the terminal buffer is always plain.
+- **Search** (pane toolbar): opens a find bar over the screen. Typing marks every match (ignoring case,
+  matching plain text, not a pattern; a match can cross a colour change), the count shows `n/total`, and
+  the arrows or Enter / Shift+Enter step through them, scrolling the current one into view. It starts at
+  the last match, where the latest output is. While searching the screen stops following new output
+  (matches are re-found on every refresh, so the count can change). It searches the lines the screen
+  shows (the last 120); for older text use the Transcript.
 - **Copy** (pane toolbar): puts the screen text on the clipboard as plain text (colour codes removed,
   trailing spaces and blank lines at the end cut). It uses the browser's clipboard API, which needs the
   page to be secure (the tunnel is; `localhost` counts), and falls back to the older copy command

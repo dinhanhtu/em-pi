@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { parseAnsi } from "../ansi.ts";
+import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { plainScreen } from "../logic.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
+import { FindBar } from "../ui/FindBar.tsx";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
@@ -31,6 +34,14 @@ export function PaneView({ id }: { id: string }) {
     }
   };
   const [reading, setReading] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [at, setAt] = useState({ index: -1, focus: 0 }); // -1: the last match, which is where the latest output is
+  const visible = useMemo(() => parseAnsi(data?.lines ?? "").map((s) => s.text).join(""), [data?.lines]);
+  const starts = useMemo(() => (finding ? findStarts(visible, query) : []), [finding, visible, query]);
+  const current = starts.length === 0 ? 0 : at.index < 0 ? starts.length - 1 : Math.min(at.index, starts.length - 1);
+  const step = (by: 1 | -1) => setAt((a) => ({ index: (current + by + starts.length) % starts.length, focus: a.focus + 1 }));
+  const find = finding && query ? { starts, length: query.length, current, focus: at.focus } : undefined;
   const [wrap, setWrap] = useStoredFlag("screen-wrap", false);
   // The pane's current session, followed while the transcript is open so a new session replaces the old one.
   const session = usePoll<{ id: string }>(reading ? `${base}/session` : null, 5000);
@@ -45,15 +56,19 @@ export function PaneView({ id }: { id: string }) {
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
-        {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit width" : "Wrap lines"}</button>}
+        {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
         {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
         <SshPanel paneId={id} />
       </div>
       {reading ? (
         session.data ? <TranscriptBody key={session.data.id} id={session.data.id} live /> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
-        <Screen text={data?.lines ?? ""} wrap={wrap} />
+        <>
+          {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}
+          <Screen text={data?.lines ?? ""} wrap={wrap} find={find} />
+        </>
       )}
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
