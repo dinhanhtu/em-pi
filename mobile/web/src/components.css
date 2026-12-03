@@ -159,3 +159,6 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .find-count { flex: none; min-width: 44px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .screen mark { background: #f5a52466; color: inherit; border-radius: 2px; }
 .screen mark.current { background: var(--accent); color: var(--accent-fg); }
+.select-bar { display: flex; align-items: center; gap: 6px; padding: 6px calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--border); }
+.select-bar button { min-height: 44px; }
+.select-hint { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }

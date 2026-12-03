@@ -297,6 +297,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Pane toolbar layout**: one row: **Terminal**, **Search**, **Keys** and **More**. *Keys* shows or hides the
   quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
   Clear, Session and SSH. Both choices are remembered on the phone; the keys start shown and More starts closed.
+- **Select** (pane toolbar, under *More*): pauses the screen (a refresh would replace the text and drop your
+  selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
+  whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
+  updates. Search, Copy and Share work on the paused text meanwhile.
 - **Top** / **Latest** (floating on the screen): once you scroll down from the first line, **Top** appears at the
   top right and jumps back to it; once you scroll up from the newest output, **Latest** appears at the bottom right
   and jumps there (and follows new output again). The screen shows the last 120 lines; older ones are in the Transcript.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
@@ -8,6 +8,7 @@ import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { ShareButton } from "../ui/ShareButton.tsx";
+import { SelectBar } from "../ui/SelectBar.tsx";
 import { FindBar } from "../ui/FindBar.tsx";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
@@ -23,6 +24,10 @@ export function PaneView({ id }: { id: string }) {
   const screen = usePoll<ScreenData>(`${base}/screen?lines=120&color=1`, 1500);
   const [message, setMessage] = useState<string | null>(null);
   const data = screen.data;
+  // While selecting, the screen is a snapshot: a refresh would replace the text and drop the selection.
+  const [frozen, setFrozen] = useState<string | null>(null);
+  const text = frozen ?? data?.lines ?? "";
+  const box = useRef<HTMLPreElement>(null);
 
   const act = async <T,>(run: () => Promise<T>): Promise<T | undefined> => {
     setMessage(null);
@@ -38,7 +43,7 @@ export function PaneView({ id }: { id: string }) {
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState({ index: -1, focus: 0 }); // -1: the last match, which is where the latest output is
-  const visible = useMemo(() => parseAnsi(data?.lines ?? "").map((s) => s.text).join(""), [data?.lines]);
+  const visible = useMemo(() => parseAnsi(text).map((s) => s.text).join(""), [text]);
   const starts = useMemo(() => (finding ? findStarts(visible, query) : []), [finding, visible, query]);
   const current = starts.length === 0 ? 0 : at.index < 0 ? starts.length - 1 : Math.min(at.index, starts.length - 1);
   const step = (by: 1 | -1) => setAt((a) => ({ index: (current + by + starts.length) % starts.length, focus: a.focus + 1 }));
@@ -64,8 +69,9 @@ export function PaneView({ id }: { id: string }) {
         <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
         {more && (
           <div className="pane-more">
-            {!reading && <CopyButton text={() => plainScreen(data?.lines ?? "")} onError={setMessage} />}
-            {!reading && <ShareButton text={() => plainScreen(data?.lines ?? "")} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
+            {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}
+            {!reading && <ShareButton text={() => plainScreen(text)} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
+            {!reading && <button aria-pressed={frozen !== null} onClick={() => setFrozen(frozen === null ? (data?.lines ?? "") : null)}>Select</button>}
             {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
             {!reading && (data?.agent || data?.launch === "shell") && (
               <button onClick={() => window.confirm("Clear the screen? This also erases this pane's scrollback.") && void act(() => post(`${base}/clear`, {}))}>Clear</button>
@@ -79,8 +85,9 @@ export function PaneView({ id }: { id: string }) {
         session.data ? <TranscriptBody key={session.data.id} id={session.data.id} live /> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
+          {frozen !== null && <SelectBar onAll={() => { setMessage(null); const el = box.current; if (el) window.getSelection()?.selectAllChildren(el); }} onDone={() => { window.getSelection()?.removeAllRanges(); setMessage(null); setFrozen(null); }} onError={setMessage} />}
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}
-          <Screen text={data?.lines ?? ""} wrap={wrap} find={find} />
+          <Screen text={text} wrap={wrap} find={find} boxRef={box} />
         </>
       )}
       {data?.agent && !reading && <PaneImages paneId={id} />}

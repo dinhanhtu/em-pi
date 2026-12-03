@@ -29,8 +29,9 @@ export interface Find {
   focus: number;
 }
 
-export function Screen({ text, wrap = false, find }: { text: string; wrap?: boolean; find?: Find }) {
-  const box = useRef<HTMLPreElement>(null);
+export function Screen({ text, wrap = false, find, boxRef }: { text: string; wrap?: boolean; find?: Find; boxRef?: React.RefObject<HTMLPreElement | null> }) {
+  const own = useRef<HTMLPreElement>(null);
+  const box = boxRef ?? own;
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
   const [down, setDown] = useState(false); // scrolled away from the top
