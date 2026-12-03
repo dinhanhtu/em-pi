@@ -301,6 +301,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
   whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
   updates. Search, Copy and Share work on the paused text meanwhile.
+- **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
+  are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
+  touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.
 - **Top** / **Latest** (floating on the screen): once you scroll down from the first line, **Top** appears at the
   top right and jumps back to it; once you scroll up from the newest output, **Latest** appears at the bottom right
   and jumps there (and follows new output again). The screen shows the last 120 lines; older ones are in the Transcript.

@@ -3,6 +3,7 @@ import { get } from "../api.ts";
 import { groupEntries, mergeLatest, splitLabel, totalsLabel } from "../logic.ts";
 import type { Entry, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
+import { SelectBar } from "./SelectBar.tsx";
 import { SubAgents } from "./SubAgents.tsx";
 
 export interface Page {
@@ -26,6 +27,9 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [away, setAway] = useState(false);
+  // While selecting, new messages are not added and the view does not follow the end: either would move or drop the selection.
+  const [selecting, setSelecting] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const restore = useRef<number | null>(null); // scrollHeight before older messages were added
@@ -74,10 +78,10 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   }, [load, id]);
 
   useEffect(() => {
-    if (!live) return;
+    if (!live || selecting) return;
     const t = setInterval(() => document.visibilityState === "visible" && void load(null, "merge"), 4000);
     return () => clearInterval(t);
-  }, [live, load]);
+  }, [live, selecting, load]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -104,7 +108,18 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   // Images load after the text and push the end away: stay at the end if the reader was there.
   const keepPinned = () => {
     const el = box.current;
-    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+    if (el && pinned.current && !selecting) el.scrollTop = el.scrollHeight;
+  };
+  const startSelecting = () => {
+    pinned.current = false;
+    setPickError(null);
+    setSelecting(true);
+  };
+  const stopSelecting = () => {
+    window.getSelection()?.removeAllRanges();
+    setPickError(null);
+    setSelecting(false);
+    if (live) void load(null, "merge"); // catch up on what came meanwhile
   };
   const latest = () => {
     pinned.current = true;
@@ -114,6 +129,12 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
 
   return (
     <div className="transcript">
+      {selecting && (
+        <>
+          {pickError && <div className="error" role="alert">{pickError}</div>}
+          <SelectBar onAll={() => { setPickError(null); if (box.current) window.getSelection()?.selectAllChildren(box.current); }} onDone={stopSelecting} onError={setPickError} />
+        </>
+      )}
       {page?.parent && (
         <a className="totals-bar parent-link" href={`#/session/${page.parent.id}`}>
           {page.agentName ? `${page.agentName} sub-agent` : "Sub-agent"} of · {page.parent.title}
@@ -133,7 +154,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}
       </div>
-      {away && <button className="latest primary" onClick={latest}>Latest</button>}
+      {!selecting && entries.length > 0 && <button className="latest top" onClick={startSelecting}>Select</button>}
+      {away && !selecting && <button className="latest primary" onClick={latest}>Latest</button>}
     </div>
   );
 }
