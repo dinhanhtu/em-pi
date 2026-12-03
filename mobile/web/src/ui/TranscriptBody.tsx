@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
-import { groupEntries, mergeLatest, splitLabel, totalsLabel } from "../logic.ts";
+import { groupEntries, mergeLatest, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
 import type { Entry, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { SelectBar } from "./SelectBar.tsx";
@@ -27,6 +27,7 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [away, setAway] = useState(false);
+  const [down, setDown] = useState(false); // scrolled away from the oldest message shown
   // While selecting, new messages are not added and the view does not follow the end: either would move or drop the selection.
   const [selecting, setSelecting] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -102,8 +103,13 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
 
   const onScroll = () => {
     const el = box.current!;
-    pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-    setAway(!pinned.current);
+    const ends = scrollEnds(el.scrollTop, el.scrollHeight, el.clientHeight);
+    pinned.current = ends.atBottom;
+    setAway(!ends.atBottom);
+    setDown(!ends.atTop);
+  };
+  const top = () => {
+    box.current!.scrollTop = 0; // the oldest message loaded, where "Load earlier" is when there are older ones
   };
   // Images load after the text and push the end away: stay at the end if the reader was there.
   const keepPinned = () => {
@@ -154,7 +160,12 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}
       </div>
-      {!selecting && entries.length > 0 && <button className="latest top" onClick={startSelecting}>Select</button>}
+      {!selecting && entries.length > 0 && (
+        <div className="float-row">
+          {down && <button className="latest" onClick={top}>Top</button>}
+          <button className="latest" onClick={startSelecting}>Select</button>
+        </div>
+      )}
       {away && !selecting && <button className="latest primary" onClick={latest}>Latest</button>}
     </div>
   );
