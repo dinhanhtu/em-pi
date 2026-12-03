@@ -356,8 +356,16 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   The "N sub-agents" fold under a session (every agent) lists the last 3 days, newest first at every
   level; a *Show N older* button reveals the rest. An older sub-agent stays when one below it is recent.
   Under each sub-agent's title: the model it ran on, its input and output tokens (counting what it
-  spawned) and its cost where the agent records one (omp; Claude Code and agy show none per sub-agent).
-  `GET /api/sessions` rows carry `input`, `output` and `model` for this; omp's come from `stats.db`.
+  spawned) and its cost. omp's is exact (`stats.db`). The others are estimates, shown with a `~`:
+  - *Claude Code* records a cost only for the session, so each sub-agent gets its share by token weight
+    (output ×5, cache reads ×0.1, cache writes ×1.25, as in Stats), counting what it spawned. This assumes
+    the session's `cost-state` covers its sub-agents ([INFERENCE]); shares never add up to more than it.
+  - *agy* records no price, so its tokens are priced at the rate omp paid for the same model
+    (`stats.db`; "Gemini 3.1 Pro (High)" matches omp's `gemini-3.1-pro`). A request with no recorded model is
+    priced as its conversation's usual one. A model omp never ran, or ran free, has no rate; a cost that left
+    such requests out shows a trailing `+`, and one with none priced shows no cost.
+  Sessions themselves keep the cost they recorded. `GET /api/sessions` rows carry `input`, `output`,
+  `model`, and for sub-agents `costEst` / `costPartial`.
 - **Quota, battery, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
   5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and

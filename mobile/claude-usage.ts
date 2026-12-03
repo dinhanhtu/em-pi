@@ -107,9 +107,15 @@ const sum = (rows: UsageRow[]): { input: number; output: number; tokens: number 
 /** Usage of each session file, keyed by session id; a sub-agent's counts what it spawned too. */
 export async function claudeUsage(root = claudeDir()): Promise<Map<string, SessionUsage>> {
   const totals = new Map<string, SessionUsage>();
-  const add = (id: string, u: { input: number; output: number; tokens: number }, model?: string): void => {
+  const add = (id: string, u: { input: number; output: number; tokens: number }, model?: string, cost?: number): void => {
     const t = totals.get(id) ?? { tokens: 0, input: 0, output: 0 };
-    totals.set(id, { tokens: t.tokens + u.tokens, input: t.input + u.input, output: t.output + u.output, ...(t.model ?? model ? { model: t.model ?? model } : {}) });
+    totals.set(id, {
+      tokens: t.tokens + u.tokens,
+      input: t.input + u.input,
+      output: t.output + u.output,
+      ...(t.model ?? model ? { model: t.model ?? model } : {}),
+      ...(cost !== undefined || t.cost !== undefined ? { cost: (t.cost ?? 0) + (cost ?? 0), costEst: true } : {}),
+    });
   };
   const projects = join(root, "projects");
   let dirs: string[] = [];
@@ -129,14 +135,18 @@ export async function claudeUsage(root = claudeDir()): Promise<Map<string, Sessi
       // A session's total includes its sub-agents, each of which is also listed with what it and its own sub-agents used.
       const agents = subagentFiles(join(projects, dir, name), id);
       const by = spawners(agents);
-      for (const a of agents) {
-        const sub = await readFile(a.file);
-        const own = sum(sub);
+      const subs = await Promise.all(agents.map(async (a) => ({ a, rows: await readFile(a.file) })));
+      // Only the session records a cost, and it covers its sub-agents too, so each sub-agent gets its share by weight.
+      const recorded = rows.reduce((n, r) => n + (r.cost ?? 0), 0);
+      const everything = rows.reduce((n, r) => n + weight(r), 0) + subs.reduce((n, s) => n + s.rows.reduce((m, r) => m + weight(r), 0), 0);
+      for (const { a, rows: subRows } of subs) {
+        const own = sum(subRows);
         add(id, own);
+        const share = recorded > 0 && everything > 0 ? (recorded * subRows.reduce((n, r) => n + weight(r), 0)) / everything : undefined;
         const seen = new Set<string>();
         for (let at: string | undefined = a.agentId; at && !seen.has(at); at = by.get(at)) {
           seen.add(at);
-          add(childId(id, at), own, at === a.agentId ? topModel(sub.map((r) => r.model)) : undefined);
+          add(childId(id, at), own, at === a.agentId ? topModel(subRows.map((r) => r.model)) : undefined, share);
         }
       }
     }

@@ -25,7 +25,7 @@ const agent = (id: string, task: string, output: number, meta: object, calls: st
 beforeAll(() => {
   process.env.CLAUDE_DIR = root;
   mkdirSync(sub, { recursive: true });
-  writeFileSync(join(proj, `${SESSION}.jsonl`), line("assistant", "main", 100, [toolCall("toolu_lead"), toolCall("toolu_solo")]).replace('"isSidechain":true', '"isSidechain":false') + "\n");
+  writeFileSync(join(proj, `${SESSION}.jsonl`), line("assistant", "main", 100, [toolCall("toolu_lead"), toolCall("toolu_solo")]).replace('"isSidechain":true', '"isSidechain":false') + "\n" + JSON.stringify({ type: "cost-state", totalCostUSD: 8 }) + "\n");
   // LEAD is spawned by the session and spawns WORKER, which spawns DEEP; SOLO is spawned by the session.
   agent(LEAD, "Lead", 10, { toolUseId: "toolu_lead" }, ["toolu_worker"]);
   agent(WORKER, "Worker", 20, { toolUseId: "toolu_worker" }, ["toolu_deep"]);
@@ -69,6 +69,22 @@ describe("nested claude sub-agents", () => {
     const u = await claudeUsage(root);
     expect(u.get(childId(SESSION, LEAD))).toMatchObject({ model: "claude-sonnet", tokens: 70, output: 70 });
     expect(u.get(childId(SESSION, DEEP))).toMatchObject({ model: "claude-haiku", tokens: 40, output: 40 });
+  });
+
+  test("the session's recorded cost is shared out by weight, each sub-agent counting what it spawned", async () => {
+    const u = await claudeUsage(root);
+    // weights: session 500, Lead 50, Worker 100, Deep 200, Solo 25 (output x5); 875 in all
+    expect(u.get(childId(SESSION, DEEP))).toMatchObject({ cost: (8 * 200) / 875, costEst: true });
+    expect(u.get(childId(SESSION, LEAD))!.cost).toBeCloseTo((8 * 350) / 875);
+    expect(u.get(childId(SESSION, SOLO))!.cost).toBeCloseTo((8 * 25) / 875);
+    expect(u.get(SESSION)!.cost).toBeUndefined(); // the session keeps the cost it recorded
+    const page = await get(`/api/sessions/${SESSION}?limit=5`);
+    expect(page.totals.cost).toBe(8);
+    const lead = page.children.find((c: any) => c.title === "Lead");
+    expect(lead).toMatchObject({ costEst: true });
+    expect(lead.cost).toBeCloseTo(3.2);
+    const total = page.children.reduce((n: number, c: any) => n + c.cost, 0);
+    expect(total).toBeLessThan(8); // never more than the session paid
   });
 
   test("tokens add up the tree: a sub-agent counts what it spawned, the session everything", async () => {

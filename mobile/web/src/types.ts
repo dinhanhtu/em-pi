@@ -28,7 +28,9 @@ export interface SessionRow {
   title: string;
   updated: number;
   size: number;
-  cost?: number; // USD, omp and Claude Code sessions
+  cost?: number; // USD, omp and Claude Code sessions; sub-agents of Claude Code and agy have an estimate
+  costEst?: boolean; // that cost is allocated or priced from rates, not recorded
+  costPartial?: boolean; // and some requests had no rate, so it is a floor
   tokens?: number; // input, output and cached; agy has no price, so this is its only total
   input?: number; // uncached prompt tokens, counting what it spawned
   output?: number;

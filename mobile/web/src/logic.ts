@@ -19,8 +19,9 @@ const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) =
 export const shortModel = (m: string): string => m.replace(/^.*\//, "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
 
 /** The small print under a sub-agent: model, input and output tokens, cost; whatever is known. */
-export function usageLine(r: Pick<SessionRow, "model" | "input" | "output" | "cost">): string {
-  const parts = [r.model && shortModel(r.model), r.input || r.output ? `in ${compact(r.input ?? 0)} · out ${compact(r.output ?? 0)}` : "", r.cost ? money(r.cost) : ""];
+export function usageLine(r: Pick<SessionRow, "model" | "input" | "output" | "cost" | "costEst" | "costPartial">): string {
+  const cost = r.cost ? `${r.costEst ? "~" : ""}${money(r.cost)}${r.costPartial ? "+" : ""}` : "";
+  const parts = [r.model && shortModel(r.model), r.input || r.output ? `in ${compact(r.input ?? 0)} · out ${compact(r.output ?? 0)}` : "", cost];
   return parts.filter(Boolean).join(" · ");
 }
 

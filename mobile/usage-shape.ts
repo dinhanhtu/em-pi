@@ -6,6 +6,9 @@ export interface SessionUsage {
   input: number; // uncached prompt tokens
   output: number;
   model?: string;
+  cost?: number; // USD; only where the agent records none for this session itself (see costEst)
+  costEst?: boolean; // allocated or priced from rates rather than recorded
+  costPartial?: boolean; // some requests had no rate, so the true figure is higher
 }
 
 /** The model most requests ran on; undefined when there were none. */

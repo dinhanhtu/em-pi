@@ -25,10 +25,14 @@ import { readPage } from "./transcript.ts";
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const num = (v: string | null): number | undefined => (v !== null && /^\d+$/.test(v) ? Number(v) : undefined);
 
-/** A session and its sub-agents, each with the tokens it and everything below it used, and the model it ran on. */
-const withUsage = <T extends { id: string; children?: T[] }>(s: T, usage: Map<string, SessionUsage>): T & { tokens: number; input: number; output: number; model?: string } => {
+/**
+ * A session and its sub-agents, each with the tokens it and everything below it used, and the model it ran on.
+ * A sub-agent also gets a cost where one is known: allocated or priced, so flagged `costEst`. A session's own cost is left as recorded.
+ */
+const withUsage = <T extends { id: string; parent?: string; children?: T[] }>(s: T, usage: Map<string, SessionUsage>): T & { tokens: number; input: number; output: number; model?: string } => {
   const u = usage.get(s.id);
-  return { ...s, tokens: u?.tokens ?? 0, input: u?.input ?? 0, output: u?.output ?? 0, ...(u?.model ? { model: u.model } : {}), ...(s.children ? { children: s.children.map((c) => withUsage(c, usage)) } : {}) };
+  const cost = s.parent && u?.cost ? { cost: u.cost, costEst: true, ...(u.costPartial ? { costPartial: true } : {}) } : {};
+  return { ...s, tokens: u?.tokens ?? 0, input: u?.input ?? 0, output: u?.output ?? 0, ...(u?.model ? { model: u.model } : {}), ...cost, ...(s.children ? { children: s.children.map((c) => withUsage(c, usage)) } : {}) };
 };
 
 /** An omp session as the list shows it: its totals (sub-agents included) and its sub-agents, without file paths. */

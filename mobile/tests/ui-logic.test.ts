@@ -78,6 +78,8 @@ describe("usageLine", () => {
     expect(usageLine({ model: "anthropic/claude-sonnet-4-6", input: 12_300, output: 450, cost: 0.3012 })).toBe("sonnet-4-6 · in 12.3K · out 450 · $0.301");
     expect(usageLine({ model: "claude-haiku-4-5-20251001", input: 0, output: 900 })).toBe("haiku-4-5 · in 0 · out 900");
     expect(usageLine({ input: 5, output: 1 })).toBe("in 5 · out 1"); // agy and Claude Code rows have no price
+    expect(usageLine({ input: 5, output: 1, cost: 1.5, costEst: true })).toBe("in 5 · out 1 · ~$1.50"); // allocated or priced, not recorded
+    expect(usageLine({ input: 5, output: 1, cost: 0.2, costEst: true, costPartial: true })).toBe("in 5 · out 1 · ~$0.200+"); // some requests had no rate
     expect(usageLine({})).toBe("");
     expect(shortModel("gemini-3-pro")).toBe("gemini-3-pro");
   });

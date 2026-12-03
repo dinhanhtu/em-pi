@@ -105,6 +105,21 @@ describe("totalTokens", () => {
     expect(usageTotals([r("x", "unknown", 1, 1)], new Map()).get("x")!.model).toBeUndefined();
   });
 
+  test("an estimate prices each request at its model's rate, rolls up the tree, and flags unpriced requests", () => {
+    const r = (conversation: string, model: string, input: number, output: number, cacheRead = 0) => ({ ts: 1, model, project: "p", conversation, input, output, cacheRead });
+    const rates = new Map([["gemini-3-1-pro", { input: 2e-6, output: 12e-6, cacheRead: 0.2e-6 }]]);
+    const u = usageTotals([r("main", "Gemini 3.1 Pro (High)", 1_000_000, 100_000, 5_000_000), r("sub", "Gemini 3.1 Pro (Low)", 500_000, 0), r("sub", "Mystery 9", 10, 10), r("lone", "Mystery 9", 10, 10)], new Map([["sub", "main"]]), rates);
+    expect(u.get("sub")).toMatchObject({ cost: 1, costEst: true, costPartial: true });
+    expect(u.get("main")!.cost).toBeCloseTo(2 + 1.2 + 1 + 1); // its own 4.2 plus the sub-agent's 1
+    expect(u.get("main")!.costPartial).toBe(true); // a sub-agent request had no rate
+    expect(u.get("lone")!.cost).toBeUndefined();
+    // A request with no recorded model is priced as its conversation's usual one, so it is not flagged.
+    const u2 = usageTotals([r("c", "Gemini 3.1 Pro (High)", 1_000_000, 0), r("c", "unknown", 1_000_000, 0)], new Map(), rates);
+    expect(u2.get("c")!.cost).toBe(4);
+    expect("costPartial" in u2.get("c")!).toBe(false);
+    expect(usageTotals([r("x", "Gemini 3.1 Pro", 1, 1)], new Map()).get("x")!.cost).toBeUndefined(); // no rates given: no estimate
+  });
+
   test("a parent cycle in corrupt data cannot loop", () => {
     const t = totalTokens([row("a", 3)], new Map([["a", "b"], ["b", "a"]]));
     expect([t.get("a"), t.get("b")]).toEqual([3, 3]);

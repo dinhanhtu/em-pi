@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { agyDir } from "./agy-sessions.ts";
 import { readAgyUsage, type AgyUsageRow } from "./agy-usage.ts";
+import { modelRates, type Rates, requestCost } from "./model-rates.ts";
 import { type SessionUsage, topModel } from "./usage-shape.ts";
 
 /** Pure: each conversation's tokens plus those of every conversation below it. */
@@ -30,23 +31,32 @@ export function ownTokens(rows: AgyUsageRow[]): Map<string, number> {
   return own;
 }
 
-/** Pure: tokens (input and output split out) of each conversation and everything below it, with the model each ran on itself. */
-export function usageTotals(rows: AgyUsageRow[], parentOf: Map<string, string>): Map<string, SessionUsage> {
-  const totals = new Map<string, SessionUsage>();
+/**
+ * Pure: tokens (input and output split out) of each conversation and everything below it, with the model each ran on itself.
+ * A request whose model was not recorded is priced as its conversation's usual model.
+ */
+export function usageTotals(rows: AgyUsageRow[], parentOf: Map<string, string>, rates?: Map<string, Rates>): Map<string, SessionUsage> {
   const own = new Map<string, string[]>();
+  for (const r of rows) own.set(r.conversation, [...(own.get(r.conversation) ?? []), r.model]);
+  const usual = new Map([...own].map(([id, models]) => [id, topModel(models)]));
+  const totals = new Map<string, SessionUsage>();
   for (const r of rows) {
-    own.set(r.conversation, [...(own.get(r.conversation) ?? []), r.model]);
+    const model = r.model === "unknown" ? usual.get(r.conversation) ?? r.model : r.model;
+    const price = rates && requestCost(rates, model, r);
     const seen = new Set<string>();
     for (let id: string | undefined = r.conversation; id && !seen.has(id); id = parentOf.get(id)) {
       seen.add(id);
       const t = totals.get(id) ?? { tokens: 0, input: 0, output: 0 };
-      totals.set(id, { tokens: t.tokens + r.input + r.output + r.cacheRead, input: t.input + r.input, output: t.output + r.output });
+      totals.set(id, {
+        tokens: t.tokens + r.input + r.output + r.cacheRead,
+        input: t.input + r.input,
+        output: t.output + r.output,
+        ...(t.cost !== undefined || price !== undefined ? { cost: (t.cost ?? 0) + (price ?? 0), costEst: true } : {}),
+        ...(rates && (price === undefined || t.costPartial) ? { costPartial: true } : {}),
+      });
     }
   }
-  for (const [id, models] of own) {
-    const model = topModel(models);
-    if (model) totals.set(id, { ...totals.get(id)!, model });
-  }
+  for (const [id, model] of usual) if (model) totals.set(id, { ...totals.get(id)!, model });
   return totals;
 }
 
@@ -70,4 +80,5 @@ function parentLinks(root: string): Map<string, string> {
 }
 
 export const agyTokenTotals = (root = agyDir()): Map<string, number> => totalTokens(readAgyUsage(root), parentLinks(root));
-export const agyUsage = (root = agyDir()): Map<string, SessionUsage> => usageTotals(readAgyUsage(root), parentLinks(root));
+/** Cost is an estimate at the rates omp paid for the same model; a conversation with no priced request has none. */
+export const agyUsage = (root = agyDir()): Map<string, SessionUsage> => usageTotals(readAgyUsage(root), parentLinks(root), modelRates());
