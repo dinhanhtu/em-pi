@@ -12,6 +12,7 @@ const KEYS: [label: string, key: string, name: string][] = [
   ["[", "[", "Left bracket"],
   ["]", "]", "Right bracket"],
   ["\u23ce", "Enter", "Enter"],
+  ["\u232b", "BSpace", "Backspace"],
   ["\u2190", "Left", "Left"],
   ["\u2191", "Up", "Up"],
   ["\u2193", "Down", "Down"],

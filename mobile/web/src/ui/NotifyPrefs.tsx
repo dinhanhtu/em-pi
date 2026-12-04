@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { NotifyPrefs as Prefs } from "../types.ts";
 
-const KINDS: [key: "finish" | "needs" | "idle" | "digest", label: string, hint: string][] = [
+const KINDS: [key: "finish" | "needs" | "idle" | "digest" | "budget", label: string, hint: string][] = [
   ["needs", "Needs you", "an agent is waiting on a question"],
   ["finish", "Finished", "an omp run ended"],
   ["idle", "Looks idle", "an agent went quiet (a guess, can be wrong)"],
   ["digest", "Daily summary", "the day's cost and tokens, once a day (set the time below)"],
+  ["budget", "Daily budget", "the day's cost passed the limit you set"],
 ];
 
 type State = { kind: "loading" } | { kind: "off"; why: string } | { kind: "ready"; endpoint: string; prefs: Prefs };

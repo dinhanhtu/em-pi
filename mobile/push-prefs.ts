@@ -1,7 +1,7 @@
 // What one device wants to be pushed: which kinds of notification, and quiet hours. Kept with the device's push
 // subscription, so each phone chooses for itself.
 
-export type PushKind = "finish" | "needs" | "idle" | "digest";
+export type PushKind = "finish" | "needs" | "idle" | "digest" | "budget";
 
 export interface Prefs {
   finish: boolean;
@@ -9,6 +9,8 @@ export interface Prefs {
   idle: boolean;
   /** The daily summary; absent (a device that never chose) means on. */
   digest?: boolean;
+  /** The daily budget warning; absent means on. */
+  budget?: boolean;
   /** Pushes are held back between `from` and `to` (HH:MM, may cross midnight) in the device's own time zone. */
   quiet: { from: string; to: string; tz: string } | null;
 }
@@ -31,8 +33,8 @@ export const validZone = (tz: string): boolean => {
 export function parsePrefs(body: unknown): Prefs | null {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.finish !== "boolean" || typeof b.needs !== "boolean" || typeof b.idle !== "boolean") return null;
-  if (b.digest !== undefined && typeof b.digest !== "boolean") return null;
-  const digest = b.digest === undefined ? {} : { digest: b.digest };
+  if ((b.digest !== undefined && typeof b.digest !== "boolean") || (b.budget !== undefined && typeof b.budget !== "boolean")) return null;
+  const digest = { ...(b.digest !== undefined && { digest: b.digest }), ...(b.budget !== undefined && { budget: b.budget }) };
   if (b.quiet === null || b.quiet === undefined) return { finish: b.finish, needs: b.needs, idle: b.idle, ...digest, quiet: null };
   const q = b.quiet as Record<string, unknown>;
   if (typeof q.from !== "string" || typeof q.to !== "string" || typeof q.tz !== "string") return null;

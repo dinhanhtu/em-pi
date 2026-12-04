@@ -35,7 +35,7 @@ composer opens the phone's file picker.
   relay, so the app keeps its own connection instead. After pairing it starts a foreground service (a quiet "em-pi is
   watching your agents" notification) that holds `GET /api/events`, a Server-Sent Events stream of the same events the
   server web-pushes: needs you, finished, looks idle. Each becomes a native notification on its own channel (*Needs you*
-  high, *Finished* default, *Looks idle* and *Daily summary* low), so Android's notification settings give per-kind control and Do Not
+  high, *Finished* default, *Looks idle* and *Daily summary* low, *Daily budget* default), so Android's notification settings give per-kind control and Do Not
   Disturb stands in for quiet hours. A notification's tag is the pane, so a question replaces that pane's "finished".
   Tapping one opens that pane (`MainActivity` is `singleTop`, the pane id is checked, `PaneIds`); Yes / No buttons on a
   `y/n` question post `/api/panes/<id>/answer`, and Approve / Deny buttons on an omp or Claude Code permission prompt post

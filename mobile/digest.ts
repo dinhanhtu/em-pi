@@ -11,18 +11,24 @@ export interface DigestSettings {
   tz: string;
   /** The local day (YYYY-MM-DD in `tz`) the last summary went out, so a day gets one. */
   lastSent: string | null;
+  /** Warn once a day when the day's cost passes this many dollars; null: no warning. */
+  budget: number | null;
+  /** The local day the warning last went out. */
+  budgetDay: string | null;
 }
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export const defaultDigest = (): DigestSettings => ({ enabled: false, time: "18:00", tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lastSent: null });
+export const defaultDigest = (): DigestSettings => ({ enabled: false, time: "18:00", tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lastSent: null, budget: null, budgetDay: null });
 
 /** The part of the settings a request may set, or null when it is not valid. */
-export function parseDigestInput(body: unknown): Pick<DigestSettings, "enabled" | "time" | "tz"> | null {
+export function parseDigestInput(body: unknown): Pick<DigestSettings, "enabled" | "time" | "tz" | "budget"> | null {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.enabled !== "boolean" || typeof b.time !== "string" || typeof b.tz !== "string") return null;
   if (!HHMM.test(b.time) || b.tz.length > 64 || !validZone(b.tz)) return null;
-  return { enabled: b.enabled, time: b.time, tz: b.tz };
+  const budget = b.budget ?? null;
+  if (budget !== null && (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0 || budget > 100_000)) return null;
+  return { enabled: b.enabled, time: b.time, tz: b.tz, budget: budget === null ? null : Math.round(budget * 100) / 100 };
 }
 
 /** The calendar day at `now` in `tz`, as YYYY-MM-DD. */
@@ -33,12 +39,14 @@ export function digestDue(s: DigestSettings, now: number): boolean {
   return s.enabled && s.lastSent !== localDay(s.tz, now) && localMinutes(s.tz, now) >= minutes(s.time);
 }
 
+const money = (n: number): string => `$${n.toFixed(2)}`;
+
 const tokens = (n: number): string => {
   for (const [size, unit] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) if (n >= size) return `${(n / size).toFixed(n / size >= 100 ? 0 : 1).replace(/\.0$/, "")}${unit}`;
   return String(n);
 };
 
-const line = (t: AgentTotal): string => [t.source, t.cost === null ? null : `$${t.cost.toFixed(2)}`, `${tokens(t.tokens)} tokens`, `${t.requests} request${t.requests === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+const line = (t: AgentTotal): string => [t.source, t.cost === null ? null : money(t.cost), `${tokens(t.tokens)} tokens`, `${t.requests} request${t.requests === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 
 /** Whether any agent did anything today. */
 export const hasActivity = (totals: AgentTotal[]): boolean => totals.some((t) => t.available && t.requests > 0);
@@ -49,10 +57,20 @@ export function digestPayload(totals: AgentTotal[]): PushPayload {
   const cost = active.reduce((n, t) => n + (t.cost ?? 0), 0);
   const all = active.reduce((n, t) => n + t.tokens, 0);
   return {
-    title: active.length ? `Today: $${cost.toFixed(2)} · ${tokens(all)} tokens` : "Today: no agent activity",
+    title: active.length ? `Today: ${money(cost)} · ${tokens(all)} tokens` : "Today: no agent activity",
     body: active.map(line).join("\n"),
     paneId: null,
     tag: "digest",
     kind: "digest",
   };
+}
+
+/** What today's agents have cost so far; an agent that records no price adds nothing. */
+export const costToday = (totals: AgentTotal[]): number => totals.filter((t) => t.available).reduce((n, t) => n + (t.cost ?? 0), 0);
+
+/** Whether the day's cost has passed the budget and the warning has not gone out today. */
+export const overBudget = (s: DigestSettings, totals: AgentTotal[], now: number): boolean => s.budget !== null && s.budgetDay !== localDay(s.tz, now) && costToday(totals) >= s.budget;
+
+export function budgetPayload(totals: AgentTotal[], budget: number): PushPayload {
+  return { title: `Over today's budget: ${money(costToday(totals))} of ${money(budget)}`, body: totals.filter((t) => t.available && t.requests > 0).map(line).join("\n"), paneId: null, tag: "budget", kind: "budget" };
 }

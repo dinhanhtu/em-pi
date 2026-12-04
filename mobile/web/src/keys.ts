@@ -10,6 +10,6 @@ export const NO_MODS: Mods = { ctrl: false, alt: false };
 export function withMods(key: string, mods: Mods): string {
   const letter = /^[a-zA-Z]$/.test(key);
   if (mods.ctrl && letter) return `C-${key.toLowerCase()}`;
-  if (mods.alt && (letter || /^[0-9[\]]$/.test(key) || /^(Enter|Escape|Tab|Up|Down|Left|Right)$/.test(key))) return `M-${key}`;
+  if (mods.alt && (letter || /^[0-9[\]]$/.test(key) || /^(Enter|Escape|Tab|BSpace|Up|Down|Left|Right)$/.test(key))) return `M-${key}`;
   return key;
 }

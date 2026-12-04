@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { digestDue, digestPayload, parseDigestInput, type DigestSettings } from "../digest.ts";
+import { budgetPayload, digestDue, digestPayload, parseDigestInput, type DigestSettings } from "../digest.ts";
 import { Digest } from "../digest-service.ts";
 import { handleDigest } from "../digest-routes.ts";
 import { parsePrefs, wants } from "../push-prefs.ts";
@@ -12,7 +12,7 @@ import type { AgentTotal } from "../stats-summary.ts";
 const total = (over: Partial<AgentTotal>): AgentTotal => ({ source: "omp", available: true, requests: 3, cost: 1.5, tokens: 2_500_000, asOf: 1, ...over });
 // 2026-12-04 10:00 UTC is 18:00 in Singapore and still the 4th; 17:59 there is one minute earlier.
 const AT_18 = Date.parse("2026-12-04T10:00:00Z");
-const settings = (over: Partial<DigestSettings> = {}): DigestSettings => ({ enabled: true, time: "18:00", tz: "Asia/Singapore", lastSent: null, ...over });
+const settings = (over: Partial<DigestSettings> = {}): DigestSettings => ({ enabled: true, time: "18:00", tz: "Asia/Singapore", lastSent: null, budget: null, budgetDay: null, ...over });
 
 describe("digestDue", () => {
   test("goes out at the time in the chosen zone, once a day", () => {
@@ -31,7 +31,9 @@ describe("digestDue", () => {
 
 describe("parseDigestInput", () => {
   test("takes a time and a real zone, nothing else", () => {
-    expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC" })).toEqual({ enabled: true, time: "07:05", tz: "UTC" });
+    expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC" })).toEqual({ enabled: true, time: "07:05", tz: "UTC", budget: null });
+    expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC", budget: 49.999 })!.budget).toBe(50);
+    for (const budget of [0, -5, "50", NaN, 1e9]) expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC", budget })).toBeNull();
     for (const bad of [null, {}, { enabled: "yes", time: "07:05", tz: "UTC" }, { enabled: true, time: "7:05", tz: "UTC" }, { enabled: true, time: "24:00", tz: "UTC" }, { enabled: true, time: "07:05", tz: "Mars/Base" }]) expect(parseDigestInput(bad)).toBeNull();
   });
 });
@@ -55,7 +57,7 @@ describe("Digest", () => {
     const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now);
     return { d, sent, at: (t: number) => (now = t) };
   };
-  const on = { enabled: true, time: "18:00", tz: "Asia/Singapore" };
+  const on = { enabled: true, time: "18:00", tz: "Asia/Singapore", budget: null };
 
   test("sends once when its time comes, then not again that day", async () => {
     const { d, sent, at } = make([total({})]);
@@ -85,6 +87,34 @@ describe("Digest", () => {
     expect(d.get().lastSent).toBe("2026-12-04");
     expect(sent.length).toBe(0);
   });
+  test("the budget warning goes out once a day, when the day's cost first passes it, and is checked afresh when the limit changes", async () => {
+    let totals = [total({ cost: 4 })];
+    const sent: PushPayload[] = [];
+    let now = AT_18 - 3_600_000;
+    const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now);
+    d.save({ ...on, enabled: false, budget: 5 });
+    await d.tick();
+    expect(sent.length).toBe(0);
+    totals = [total({ cost: 6 })];
+    now += 5 * 60_000; // too soon after the last look: stats are not refreshed every minute
+    await d.tick();
+    expect(sent.length).toBe(0);
+    now += 6 * 60_000;
+    await d.tick();
+    expect(sent.map((p) => [p.kind, p.title])).toEqual([["budget", "Over today's budget: $6.00 of $5.00"]]);
+    now += 11 * 60_000;
+    await d.tick();
+    expect(sent.length).toBe(1);
+    d.save({ ...on, enabled: false, budget: 5.5 });
+    await d.tick();
+    expect(sent.length).toBe(2);
+    now += 86_400_000;
+    await d.tick();
+    expect(sent.length).toBe(3);
+  });
+  test("an agent with no price does not count toward the budget", () => {
+    expect(budgetPayload([total({ cost: 2 }), total({ source: "agy", cost: null, tokens: 9e9 })], 1).title).toBe("Over today's budget: $2.00 of $1.00");
+  });
   test("sendNow always sends, and the settings file is private", async () => {
     const { d, sent } = make([total({ requests: 0 })]);
     expect(await d.sendNow()).toBe(1);
@@ -110,9 +140,11 @@ describe("routes and device preferences", () => {
     const base = { finish: true, needs: true, idle: true, quiet: null };
     expect(wants(base, "digest", AT_18)).toBe(true);
     expect(wants({ ...base, digest: false }, "digest", AT_18)).toBe(false);
+    expect(wants({ ...base, digest: false }, "budget", AT_18)).toBe(true);
+    expect(wants({ ...base, budget: false }, "budget", AT_18)).toBe(false);
     expect(wants({ ...base, quiet: { from: "17:00", to: "19:00", tz: "Asia/Singapore" } }, "digest", AT_18)).toBe(false);
     expect(parsePrefs({ ...base, digest: false })).toEqual({ ...base, digest: false });
     expect(parsePrefs({ ...base, digest: "no" })).toBeNull();
   });
 });
-const on0 = { enabled: true, time: "18:00", tz: "UTC" };
+const on0 = { enabled: true, time: "18:00", tz: "UTC", budget: null };

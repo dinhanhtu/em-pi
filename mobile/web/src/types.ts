@@ -47,6 +47,7 @@ export interface NotifyPrefs {
   needs: boolean;
   idle: boolean;
   digest?: boolean; // absent: on
+  budget?: boolean; // absent: on
   quiet: { from: string; to: string; tz: string } | null;
 }
 

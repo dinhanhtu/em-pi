@@ -3,12 +3,16 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CONFIG_DIR } from "./auth.ts";
-import { defaultDigest, digestDue, digestPayload, hasActivity, localDay, parseDigestInput, type DigestSettings } from "./digest.ts";
+import { budgetPayload, defaultDigest, digestDue, digestPayload, hasActivity, localDay, overBudget, parseDigestInput, type DigestSettings } from "./digest.ts";
 import { localMinutes, minutes } from "./push-prefs.ts";
 import type { PushPayload } from "./push.ts";
 import { buildSummary, type AgentTotal } from "./stats-summary.ts";
 
+const BUDGET_CHECK_MS = 10 * 60_000; // each check refreshes omp's stats, so it is not done every minute
+
 export class Digest {
+  private budgetCheckedAt = 0;
+
   constructor(
     private readonly deliver: (p: PushPayload) => Promise<number>,
     private readonly summary: () => Promise<AgentTotal[]> = () => buildSummary("today"),
@@ -28,11 +32,17 @@ export class Digest {
   save(input: NonNullable<ReturnType<typeof parseDigestInput>>): DigestSettings {
     const at = this.now();
     const passed = localMinutes(input.tz, at) >= minutes(input.time);
-    const next: DigestSettings = { ...input, lastSent: input.enabled && passed ? localDay(input.tz, at) : null };
-    mkdirSync(dirname(this.file), { recursive: true });
-    writeFileSync(this.file, JSON.stringify(next, null, 2), { mode: 0o600 });
-    chmodSync(this.file, 0o600);
+    const next: DigestSettings = { ...input, lastSent: input.enabled && passed ? localDay(input.tz, at) : null, budgetDay: this.get().budgetDay };
+    if (input.budget !== this.get().budget) next.budgetDay = null; // a new limit is checked afresh, even if the old one was passed today
+    this.budgetCheckedAt = 0;
+    this.write(next);
     return next;
+  }
+
+  private write(s: DigestSettings): void {
+    mkdirSync(dirname(this.file), { recursive: true });
+    writeFileSync(this.file, JSON.stringify(s, null, 2), { mode: 0o600 });
+    chmodSync(this.file, 0o600);
   }
 
   /** Sends today's summary now, whatever the settings say; how many devices and app streams it reached. */
@@ -43,12 +53,24 @@ export class Digest {
   /** Called every minute: sends the summary once its time has come. A day with no agent activity sends nothing. */
   async tick(): Promise<boolean> {
     const s = this.get();
+    await this.checkBudget(s);
     if (!digestDue(s, this.now())) return false;
-    this.save({ enabled: s.enabled, time: s.time, tz: s.tz }); // marks today as done before the slow part
+    this.save({ enabled: s.enabled, time: s.time, tz: s.tz, budget: s.budget }); // marks today as done before the slow part
     const totals = await this.summary().catch(() => null);
     if (!totals || !hasActivity(totals)) return false;
     await this.deliver(digestPayload(totals));
     return true;
+  }
+
+  /** Warns once a day, the first time the day's cost passes the budget. */
+  private async checkBudget(s: DigestSettings): Promise<void> {
+    const at = this.now();
+    if (s.budget === null || s.budgetDay === localDay(s.tz, at) || at - this.budgetCheckedAt < BUDGET_CHECK_MS) return;
+    this.budgetCheckedAt = at;
+    const totals = await this.summary().catch(() => null);
+    if (!totals || !overBudget(s, totals, at)) return;
+    this.write({ ...s, budgetDay: localDay(s.tz, at) });
+    await this.deliver(budgetPayload(totals, s.budget));
   }
 
   start(everyMs = 60_000): void {
