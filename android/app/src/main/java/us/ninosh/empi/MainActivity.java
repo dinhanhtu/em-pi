@@ -2,27 +2,32 @@ package us.ninosh.empi;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.text.Html;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.URLUtil;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
@@ -137,6 +142,8 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chooser());
+        web.setDownloadListener((url, agent, disposition, mime, length) -> download(url, agent, disposition, mime));
+        web.addJavascriptInterface(new Bridge(), "EmPiAndroid");
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return web;
     }
@@ -184,6 +191,45 @@ public final class MainActivity extends Activity {
                 CookieManager.getInstance().removeAllCookies(null);
                 showPairScreen(getString(R.string.signed_out));
             }
+        }
+    }
+
+    /**
+     * Saves a file the dashboard offers (a session exported as Markdown) to the Downloads folder. The WebView cannot
+     * save by itself, so the system's download manager fetches it with the device's cookie: only from the paired server.
+     */
+    private void download(String url, String agent, String disposition, String mime) {
+        String origin = Origins.of(url);
+        if (origin == null || !origin.equals(server())) {
+            Toast.makeText(this, R.string.download_refused, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String name = URLUtil.guessFileName(url, disposition, mime);
+        try {
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
+                    .addRequestHeader("Cookie", String.valueOf(CookieManager.getInstance().getCookie(url)))
+                    .addRequestHeader("User-Agent", agent)
+                    .setTitle(name)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            if (mime != null && !mime.isEmpty()) request.setMimeType(mime);
+            ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(request);
+            Toast.makeText(this, getString(R.string.download_started, name), Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException e) {
+            Toast.makeText(this, getString(R.string.download_failed, String.valueOf(e.getMessage())), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** What the page can ask of the app: the share sheet, which a WebView does not offer through the web. */
+    private final class Bridge {
+        @JavascriptInterface
+        public void share(String title, String text) {
+            String body = ShareText.clip(text);
+            if (body == null) return;
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, body);
+                startActivity(Intent.createChooser(send, null));
+            });
         }
     }
 

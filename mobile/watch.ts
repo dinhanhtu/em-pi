@@ -4,9 +4,9 @@ import { basename } from "node:path";
 import { agentOf } from "./agents.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import type { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
-import { hasPendingAsk } from "./pending-ask.ts";
+import { openAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
-import { inferStatus } from "./status.ts";
+import { inferStatus, wantsYesNo } from "./status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
 
 const hash = (s: string): string => String(Bun.hash(s));
@@ -25,9 +25,11 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
     if (target) lastPromptCached(pane, target, now); // finds the session file the ask check reads
     const file = target ? sessionFileCached(pane.paneId) : null;
-    const asking = inferStatus(text, false, file !== null && hasPendingAsk(file)) === "attention";
+    const ask = file !== null ? openAsk(file) : null;
+    const asking = inferStatus(text, false, ask !== null) === "attention";
     if (waits.observe(pane.paneId, h, asking, now)) {
-      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question: last });
+      const question = ask?.question ? [ask.question, ...ask.options.map((o, i) => `${i + 1}. ${o}`)].join(" ") : last;
+      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && wantsYesNo(text) });
     }
     if (!tracker.observe(pane.paneId, h, now)) continue;
     await notifier.finish({ paneId: pane.paneId, agent, project: basename(pane.cwd), summary: last, source: "idle" });

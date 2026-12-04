@@ -35,4 +35,18 @@ describe("sharing text with another app", () => {
     };
     await expect(shareText("x", "t")).rejects.toThrow("not allowed");
   });
+
+  test("in the Android app the page's own bridge opens the sheet, and a browser share wins when both exist", async () => {
+    const shared: unknown[] = [];
+    const env = { EmPiAndroid: { share: (title: string, text: string) => void shared.push([title, text]) } };
+    nav.share = undefined;
+    expect(canShare(env)).toBe(true);
+    expect(await shareText("body", "title", env)).toBe(true);
+    expect(shared).toEqual([["title", "body"]]);
+    const web: unknown[] = [];
+    await shareText("b", "t", { ...env, navigator: { share: async (d) => void web.push(d) } });
+    expect(web).toEqual([{ title: "t", text: "b" }]);
+    expect(shared).toHaveLength(1);
+    expect(canShare({})).toBe(false);
+  });
 });

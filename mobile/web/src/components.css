@@ -210,3 +210,6 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .snip-row .snip-text { flex: 1; min-width: 0; word-break: break-word; font-size: 14px; }
 .snip-row button { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 13px; }
 .search-hit .sub { white-space: normal; }
+.quiet-times { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 12px 32px; }
+.quiet-times label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.quiet-times input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }

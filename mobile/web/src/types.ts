@@ -39,6 +39,14 @@ export interface SessionRow {
   children?: SessionRow[]; // sub-agents under this one, each with its own nested
 }
 
+/** What one device wants pushed (see `mobile/push-prefs.ts`). */
+export interface NotifyPrefs {
+  finish: boolean;
+  needs: boolean;
+  idle: boolean;
+  quiet: { from: string; to: string; tz: string } | null;
+}
+
 /** A saved message to send to an agent with a tap. */
 export interface Snippet {
   id: string;

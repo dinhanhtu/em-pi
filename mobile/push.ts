@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { CONFIG_DIR } from "./auth.ts";
+import { DEFAULT_PREFS, wants, type Prefs, type PushKind } from "./push-prefs.ts";
 
 export interface Vapid {
   publicKey: string;
@@ -12,12 +13,15 @@ export interface Vapid {
 export interface Subscription {
   endpoint: string;
   keys: { p256dh: string; auth: string };
+  prefs?: Prefs; // what this device wants pushed; absent means everything
 }
 export interface PushPayload {
   title: string;
   body: string;
   paneId: string | null;
   tag: string;
+  kind?: PushKind; // which of a device's settings applies; none means always
+  actions?: { action: string; title: string }[]; // buttons on the notification
 }
 export type Sender = (sub: Subscription, payload: string) => Promise<unknown>;
 
@@ -57,8 +61,22 @@ export class SubscriptionStore {
       return [];
     }
   }
+  /** A device that subscribes again keeps the choices it made. */
   add(sub: Subscription): void {
-    writePrivate(this.file, [...this.list().filter((s) => s.endpoint !== sub.endpoint), sub]);
+    const prefs = this.list().find((s) => s.endpoint === sub.endpoint)?.prefs;
+    writePrivate(this.file, [...this.list().filter((s) => s.endpoint !== sub.endpoint), { ...sub, ...(prefs && !sub.prefs && { prefs }) }]);
+  }
+  prefs(endpoint: string): Prefs | null {
+    const sub = this.list().find((s) => s.endpoint === endpoint);
+    return sub ? (sub.prefs ?? DEFAULT_PREFS) : null;
+  }
+  setPrefs(endpoint: string, prefs: Prefs): boolean {
+    const all = this.list();
+    const sub = all.find((s) => s.endpoint === endpoint);
+    if (!sub) return false;
+    sub.prefs = prefs;
+    writePrivate(this.file, all);
+    return true;
   }
   remove(endpoint: string): void {
     writePrivate(this.file, this.list().filter((s) => s.endpoint !== endpoint));
@@ -79,8 +97,10 @@ export async function sendToAll(
   let sent = 0;
   let pruned = 0;
   const body = JSON.stringify(payload);
+  const now = Date.now();
   await Promise.all(
     store.list().map(async (sub) => {
+      if (!wants(sub.prefs, payload.kind, now)) return;
       try {
         await send(sub, body);
         sent++;

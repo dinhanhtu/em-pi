@@ -15,9 +15,17 @@ needs no camera permission and has no camera code. Needs Google Play services.
    pairing screen again.
 
 The WebView may only show the paired server; links to other sites open in the browser. The picture button in the
-composer opens the phone's file picker. Not in a WebView: push notifications and the Share button (no share sheet), and clipboard
-copy needs https (the dashboard falls back to the old copy command otherwise). Plain `http://` servers are blocked by
-default (`usesCleartextTraffic="false"`); use the https tunnel, or change that for a Tailscale address.
+composer opens the phone's file picker.
+
+- **Downloads** (*Download .md* on a session): the system download manager fetches the file with the device's cookie
+  and saves it to the Downloads folder, with its usual notification. Only URLs on the paired server are fetched
+  (`Origins`); anything else gets a toast.
+- **Share**: the page calls `EmPiAndroid.share(title, text)`, which opens Android's share sheet (text is cut to its last
+  100 000 characters, `ShareText`). The *Share* button in a pane's view uses it; in a browser it uses the Web Share API.
+- Not in a WebView: **push notifications** (the finish, needs-you and idle pushes reach a browser or an installed web
+  app, not this app), and clipboard copy needs https (the dashboard falls back to the old copy command otherwise).
+  Plain `http://` servers are blocked by default (`usesCleartextTraffic="false"`); use the https tunnel, or change that
+  for a Tailscale address.
 
 ## Build (NixOS, no SDK installed)
 

@@ -15,7 +15,8 @@ export interface WaitEvent {
   paneId: string;
   agent: string;
   project: string;
-  question: string;
+  question: string; // what the agent is asking, with its choices when it has them
+  yesNo?: boolean; // a bare y or n answers it: the notification then carries Yes and No buttons
 }
 
 export const DEDUPE_MS = 30_000;
@@ -27,6 +28,7 @@ export function buildPayload(ev: FinishEvent): PushPayload {
     body: ev.summary.slice(0, 140) || "(no output)",
     paneId: ev.paneId,
     tag: `finish-${ev.paneId ?? "none"}`,
+    kind: ev.source === "hook" ? "finish" : "idle",
   };
 }
 
@@ -37,6 +39,8 @@ export function buildWaitPayload(ev: WaitEvent): PushPayload {
     body: ev.question.slice(0, 140) || "(waiting for input)",
     paneId: ev.paneId,
     tag: `finish-${ev.paneId}`,
+    kind: "needs",
+    ...(ev.yesNo && { actions: [{ action: "yes", title: "Yes" }, { action: "no", title: "No" }] }),
   };
 }
 

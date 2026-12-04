@@ -9,4 +9,7 @@
     <string name="pair_failed">The code expired or was already used. Make a new QR code.</string>
     <string name="scan_failed">Could not scan: %1$s</string>
     <string name="signed_out">This device was revoked. Pair it again.</string>
+    <string name="download_started">Saving %1$s to Downloads</string>
+    <string name="download_refused">Downloads are only allowed from the paired server.</string>
+    <string name="download_failed">Could not save the file: %1$s</string>
 </resources>

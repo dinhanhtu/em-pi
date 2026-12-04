@@ -49,3 +49,22 @@ Status: `todo` unless marked.
 | 12 | Offline cache of recently viewed sessions (service worker) | M |
 
 Before 6 and 7: run the Android app on a real device once; it has never been run on one.
+
+## Round 2 (suggested after 1-3 shipped; none built yet)
+
+| # | Feature | Why | Size |
+|---|---|---|---|
+| A | Answer from the notification (Yes / No action buttons on the needs-you push) | The push says an agent is waiting but you still have to open the app; the service worker can send `y` / `n` to the pane. | S, built |
+| B | Show the real question in the needs-you push | For an omp `ask` form the body is the last screen line; the question and options are in the session log (`pending-ask.ts` already reads it). | S, built |
+| C | Per-device notification settings: finish, needs-you, idle on or off, plus quiet hours | Three notification kinds now exist behind one "Notify" switch. | S, built |
+| D | Reorder saved messages, and per-project saved messages | `logwork` and daily-report messages only fit some projects. | S |
+| E | Jump to a time or message number (was #4) | Pins and search cover most of it. | S |
+| F | Fix the Terminal view's clipped first row (was #5) | Open bug. | S |
+| G | Stop or interrupt a run from the transcript (was #8) | | S |
+| H | Per-match highlight in transcript search (was #11) | | S |
+| I | Readable diffs for `edit` / `write` tool calls (was #9) | Reviewing changes from a phone. | M |
+| J | Cost and token dashboard (was #10) | | M |
+| K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |
+| L | Voice input in the composer (was #6) | Depends on K. | M |
+
+Suggested order: A, B, C together, then K.

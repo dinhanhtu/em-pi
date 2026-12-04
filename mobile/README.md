@@ -208,8 +208,20 @@ chmod 600 ~/.config/em-pi/mobile-token
      not count. One push per waiting stretch; answering ends it. A question already on screen when watching starts
      (server restart, first device subscribing) is not announced. It uses the finish notification's tag, so on the phone
      it replaces an older one for the same pane instead of stacking, and it stops the same quiet period from also being
-     reported as "looks idle". Tapping it opens the pane. This is a screen heuristic like the idle watcher; the body is
-     the last line on screen, which for an `ask` form is not the question.
+     reported as "looks idle". Tapping it opens the pane. This is a screen heuristic like the idle watcher.
+     For an omp `ask` form the push carries the question and its numbered choices, read from the session log
+     (`pending-ask.ts`); otherwise it is the last line on screen.
+   - **Yes / No buttons**: when the screen ends in a `(y/n)`, `[y/n]` or `y/n` prompt, the notification has Yes and No
+     buttons. A button posts to `POST /api/panes/<id>/answer {answer: "yes"|"no"}` (the service worker uses the
+     device's cookie), which looks at the pane first and only then sends `y` or `n`: a tap on an old notification gets
+     "That question is no longer on screen." instead of a stray key. Numbered menus and `ask` forms get no buttons,
+     since a bare `y` does nothing there: open the pane. The notification is replaced by "Answered yes." or the reason.
+
+**Settings per device.** *Devices* has a *Notifications on this device* section (shown once the bell is on): switch
+*Needs you*, *Finished* and *Looks idle* on or off, and set *Quiet hours* (from and to, may cross midnight, in the
+phone's own time zone) to hold every notification back. They are saved at once with that device's subscription in
+`push-subs.json` (`POST /api/push/prefs {endpoint[, prefs]}`); a device that never chose gets everything, and the bell's
+test notification always goes through. The Android app has no push (WebView): use the web app in Chrome for these.
 
 Tests: `bun test mobile/tests`.
 
@@ -333,7 +345,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   thinking. It is read from the newest message back and stops at 2 MB for copying (64 MB for the file), saying
   that older messages are left out; `&max=<bytes>` sets the limit. For agy, steps from its older database history
   are still cut at 4000 characters. A phone browser may refuse the clipboard after the wait for a long export; the
-  message then says so and Download still works. The Android app's WebView does not save downloads.
+  message then says so and Download still works. In the Android app the file goes to the Downloads folder through the system download manager.
 - **Pin a message** (*Pin* next to *Copy* on each of your messages and the agent's): keeps it so you can jump back
   to it later. Pins are stored on the server, in `~/.config/em-pi/pins.json` (mode 600, at most 500), so every
   device sees them: `GET /api/pins?session=<id>`, `POST /api/pins {session, id, at, ts, kind, snippet}` and
