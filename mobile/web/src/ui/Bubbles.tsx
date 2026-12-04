@@ -16,6 +16,10 @@ function Images({ urls }: { urls: string[] }) {
   );
 }
 
+const DiffLines = ({ diff }: { diff: string }) => (
+  <pre className="diff-lines">{diff.split("\n").map((l, i) => <span key={i} className={`dl-${l[0] === "+" ? "add" : l[0] === "-" ? "del" : "note"}`}>{l + "\n"}</span>)}</pre>
+);
+
 export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?: { on: boolean; toggle: () => void } }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
@@ -24,7 +28,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
     return (
       <details className={`msg tool diff${mark}`} open={hit}>
         <summary>{text}</summary>
-        <pre className="diff-lines">{e.diff.split("\n").map((l, i) => <span key={i} className={`dl-${l[0] === "+" ? "add" : l[0] === "-" ? "del" : "note"}`}>{l + "\n"}</span>)}</pre>
+        <DiffLines diff={e.diff} />
       </details>
     );
   }
@@ -34,6 +38,14 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
         {text}
         {e.images && <Images urls={e.images} />}
       </div>
+    );
+  }
+  if (e.kind === "result" && e.diff) {
+    return (
+      <details className={`msg tool diff${mark}`} open={hit}>
+        <summary>{text}</summary>
+        <DiffLines diff={e.diff} />
+      </details>
     );
   }
   if (e.kind === "result") {

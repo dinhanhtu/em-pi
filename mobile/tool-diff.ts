@@ -1,6 +1,7 @@
 // What a file-changing tool call did, as diff lines for the transcript. A line starting "+" was added,
 // "-" removed, "@" names a file or an edit operation. omp's edit sends hashline operations (it never
 // carries the removed text), its write the whole file; Claude Code's Edit sends old and new strings.
+// omp's edit *result* does carry the real change, with context and line numbers (`editResultDiff`).
 
 export const MAX_DIFF_CHARS = 6000;
 const MAX_LINES = 200;
@@ -39,6 +40,37 @@ function cap(out: string[]): string {
   if (text.length > MAX_DIFF_CHARS) text = text.slice(0, MAX_DIFF_CHARS).replace(/\n[^\n]*$/, "");
   const rest = out.length - text.split("\n").length;
   return rest > 0 ? `${text}\n@ … ${rest} more line${rest === 1 ? "" : "s"}` : text;
+}
+
+/** One row of omp's numbered diff: ` 12|context`, `-12|removed`, `+13|added`. */
+const NUMBERED = /^([ +-])\s*(\d+)\|(.*)$/;
+
+function numbered(path: string, diff: string): string[] {
+  const out = [`@ ${path}`];
+  let inChange = false;
+  for (const row of diff.split("\n")) {
+    const m = NUMBERED.exec(row);
+    const sign = m?.[1];
+    if (sign !== "+" && sign !== "-") {
+      inChange = false; // context, a gap or a blank row ends the run of changes
+      continue;
+    }
+    if (!inChange) out.push(`@@ line ${m![2]}`);
+    inChange = true;
+    out.push(`${sign}${m![3]}`);
+  }
+  return out.length > 1 ? out : [];
+}
+
+/** What an omp edit changed, from the tool result's `details` (`perFileResults` when it touched several files): removed and added lines, grouped by where they sit. */
+export function editResultDiff(details: unknown): { summary: string; diff: string } | null {
+  const d = (details ?? {}) as Args;
+  const per = Array.isArray(d.perFileResults) ? (d.perFileResults as Args[]) : [{ path: d.path, diff: d.diff }];
+  const files = per.flatMap((f) => (str(f.path) && str(f.diff) ? numbered(str(f.path)!, str(f.diff)!) : []));
+  if (!files.length) return null;
+  const count = (sign: string) => files.filter((l) => l[0] === sign).length;
+  const paths = per.map((f) => str(f.path)).filter((x): x is string => !!x);
+  return { summary: `edit applied: ${paths.join(", ")} (+${count("+")} −${count("-")})`, diff: cap(files) };
 }
 
 /** A one-line summary and the diff of a file-changing tool call; null for any other tool or arguments it cannot read. */

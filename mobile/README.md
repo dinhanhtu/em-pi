@@ -438,8 +438,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   without an agent, or an HTTPS remote without a credential helper, fails with git's message rather than hanging.
 - **Readable edits in the transcript**: omp `edit` and `write` calls (and Claude Code's `Edit`, `MultiEdit`, `Write`) show
   as a collapsed `edit: <file>` line that opens to the change: green `+` lines are added, red `-` lines removed (Claude's
-  `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit only carries the new text, never the old,
-  so a replace shows the range and the new lines. A diff is cut at 200 lines or 6 000 characters, saying how many lines
+  `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit *call* only carries the new text, so it shows the
+  range and the new lines; its *result* carries the real change, shown as a second collapsed `edit applied: <file> (+N −M)`
+  line with the removed and added lines under `@@ line N` headers (context rows dropped; one block per file for a
+  multi-file edit; `editResultDiff`). Sessions written before omp recorded that keep the plain result text. A diff is cut at 200 lines or 6 000 characters, saying how many lines
   are left (`tool-diff.ts`, `Entry.diff`). Search, pins and exports still use the one-line text.
 - **Saved messages** (chips above the message box in a pane's view): `continue`, `yes`, `run the tests`,
   `commit and push`, `logwork 8h for this project`, `check the new srs on sharepoint` and

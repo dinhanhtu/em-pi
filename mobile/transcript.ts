@@ -6,7 +6,7 @@
 
 import { open } from "node:fs/promises";
 import { clip } from "./clip.ts";
-import { toolDiff } from "./tool-diff.ts";
+import { editResultDiff, toolDiff } from "./tool-diff.ts";
 
 export interface Entry {
   id: string;
@@ -58,7 +58,7 @@ export function renderEntry(obj: Record<string, unknown>): Entry[] {
   const ts = String(obj.timestamp ?? "");
   if (obj.type === "compaction") return [{ id, ts, kind: "marker", text: "context compacted" }];
   if (obj.type !== "message") return [];
-  const m = (obj.message ?? {}) as { role?: string; content?: unknown; toolName?: string; isError?: boolean };
+  const m = (obj.message ?? {}) as { role?: string; content?: unknown; toolName?: string; isError?: boolean; details?: unknown };
   const make = (n: number, kind: Entry["kind"], text: string, tool?: string): Entry => ({
     id: `${id}:${n}`, ts, kind, ...(tool ? { tool } : {}), ...clip(kind, text),
   });
@@ -68,6 +68,8 @@ export function renderEntry(obj: Record<string, unknown>): Entry[] {
     return text || images.length ? [{ ...make(0, "user", text), ...(images.length ? { images } : {}) }] : [];
   }
   if (m.role === "toolResult") {
+    const changed = m.toolName === "edit" && !m.isError ? editResultDiff(m.details) : null;
+    if (changed) return [{ ...make(0, "result", changed.summary, "edit"), diff: changed.diff }];
     const text = blocksText(m.content);
     const images = blobImages(m.content);
     return [{ ...make(0, "result", m.isError ? `error: ${text}` : text, m.toolName), ...(images.length ? { images } : {}) }];

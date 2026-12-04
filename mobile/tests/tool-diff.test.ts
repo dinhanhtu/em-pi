@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderClaudeEntry } from "../claude-transcript.ts";
-import { MAX_DIFF_CHARS, toolDiff } from "../tool-diff.ts";
+import { MAX_DIFF_CHARS, editResultDiff, toolDiff } from "../tool-diff.ts";
 import { renderEntry } from "../transcript.ts";
 
 describe("toolDiff", () => {
@@ -38,7 +38,41 @@ describe("toolDiff", () => {
   });
 });
 
+describe("editResultDiff", () => {
+  const diff = " 16|\n 17|#[pymodule]\n-18|fn old() {\n+18|fn new() {\n+19|    more();\n 20|    Ok(())\n\n 40|x\n-41|gone\n 42|y";
+
+  test("keeps only the changed rows, one header per run, the signs and text exact", () => {
+    const r = editResultDiff({ path: "/p/lib.rs", diff })!;
+    expect(r.diff.split("\n")).toEqual(["@ /p/lib.rs", "@@ line 18", "-fn old() {", "+fn new() {", "+    more();", "@@ line 41", "-gone"]);
+    expect(r.summary).toBe("edit applied: /p/lib.rs (+2 −2)");
+  });
+
+  test("a row whose text starts with | or a sign is kept whole; unnumbered rows are ignored", () => {
+    const r = editResultDiff({ path: "a", diff: "-1|- item\n+1||x|\n…\nnot a row" })!;
+    expect(r.diff.split("\n")).toEqual(["@ a", "@@ line 1", "-- item", "+|x|"]);
+  });
+
+  test("several files come from perFileResults, each under its own path", () => {
+    const r = editResultDiff({ diff: "ignored", perFileResults: [{ path: "a", diff: "+1|x" }, { path: "b", diff: " 1|ctx" }, { path: "c", diff: "-2|y" }] })!;
+    expect(r.diff.split("\n")).toEqual(["@ a", "@@ line 1", "+x", "@ c", "@@ line 2", "-y"]);
+    expect(r.summary).toBe("edit applied: a, b, c (+1 −1)");
+  });
+
+  test("a result with nothing changed or no details gives nothing", () => {
+    expect(editResultDiff({ path: "a", diff: " 1|ctx" })).toBeNull();
+    expect(editResultDiff(undefined)).toBeNull();
+    expect(editResultDiff({ errorKind: "x" })).toBeNull();
+  });
+});
+
 describe("in the transcripts", () => {
+  test("omp: an edit result shows what really changed, not the dump of the file region; an error keeps its text", () => {
+    const res = (extra: object) => ({ type: "message", id: "r1", timestamp: "t", message: { role: "toolResult", toolName: "edit", content: [{ type: "text", text: "[a.ts#1]\n1:x" }], ...extra } });
+    expect(renderEntry(res({ details: { path: "a.ts", diff: "-1|x\n+1|y" } }))[0]).toMatchObject({ kind: "result", tool: "edit", text: "edit applied: a.ts (+1 −1)", diff: "@ a.ts\n@@ line 1\n-x\n+y" });
+    expect(renderEntry(res({ isError: true, details: { path: "a.ts", diff: "-1|x" } }))[0]).toMatchObject({ text: "error: [a.ts#1]\n1:x" });
+    expect(renderEntry(res({ details: { errorKind: "stale" } }))[0]?.diff).toBeUndefined();
+  });
+
   test("omp: an edit call becomes a short tool line carrying its diff", () => {
     const line = { type: "message", id: "m1", timestamp: "t", message: { role: "assistant", content: [{ type: "toolCall", id: "c", name: "edit", arguments: { input: "[a.ts#0000]\nPUT 1:\n+x\n" } }] } };
     const [e] = renderEntry(line);

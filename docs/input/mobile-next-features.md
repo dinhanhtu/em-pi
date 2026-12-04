@@ -62,7 +62,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | F | Fix the Terminal view's clipped first row (was #5) | Open bug. | S, built (the floating *Top* button covered the status line; moved to the header) |
 | G | Stop or interrupt a run from the transcript (was #8) | | S, already there: a pane's transcript keeps Esc / ^C and *Stop* (the standalone session view is read-only history) |
 | H | Per-match highlight in transcript search (was #11) | | S |
-| I | Readable diffs for `edit` / `write` tool calls (was #9) | Reviewing changes from a phone. | M, built |
+| I | Readable diffs for `edit` / `write` tool calls (was #9) | Reviewing changes from a phone. | M, built (omp edit results show the real `-` / `+` lines) |
 | M | Native Android notifications | The APK is a WebView and has no push. | M, built (SSE stream + foreground service); not yet run on a device |
 | Q | Reply from the notification (text box) | Buttons only cover yes/no and approve/deny. | M, built (web push `reply` action, Android RemoteInput; Android not run on a device) |
 | R | Git status, branches, stage / unstage files, commit, fetch / pull / push | Reviewing what an agent changed without a terminal. | S, built |

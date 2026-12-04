@@ -88,7 +88,7 @@ export interface Entry {
   truncated?: boolean;
   images?: string[];
   at?: number; // where its line starts in the session file
-  diff?: string; // a file-changing tool call: "+" lines added, "-" removed, "@" the file or operation
+  diff?: string; // a file-changing tool call, or an omp edit result: "+" lines added, "-" removed, "@" the file or operation
 }
 
 export interface Task {
