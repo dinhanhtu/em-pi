@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
         String server = prefs.getString(KEY_SERVER, null);
         if (server != null) {
             if (Shared.isShare(getIntent())) receiveShare(server, getIntent());
-            else showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE));
+            else showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE), getIntent().getStringExtra(DashboardLink.EXTRA_VIEW));
             startNotifications();
         } else showPairScreen(null);
     }
@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (taken.isEmpty()) {
                     Toast.makeText(this, R.string.share_nothing, Toast.LENGTH_LONG).show();
-                    showDashboard(server, null);
+                    showDashboard(server, null, null);
                     return;
                 }
                 if (taken.skipped() > 0) Toast.makeText(this, getString(R.string.share_skipped, taken.skipped()), Toast.LENGTH_LONG).show();
@@ -117,7 +117,7 @@ public final class MainActivity extends Activity {
         String server = prefs.getString(KEY_SERVER, null);
         if (server == null) return;
         if (Shared.isShare(intent)) receiveShare(server, intent);
-        else showDashboard(server, intent.getStringExtra(Notices.EXTRA_PANE));
+        else showDashboard(server, intent.getStringExtra(Notices.EXTRA_PANE), intent.getStringExtra(DashboardLink.EXTRA_VIEW));
     }
 
     /** Starts the background connection that shows notifications (asking for the permission first on Android 13+). */
@@ -173,9 +173,9 @@ public final class MainActivity extends Activity {
 
     // ---- dashboard ------------------------------------------------------------------------------------------
 
-    private void showDashboard(String server, String pane) {
+    private void showDashboard(String server, String pane, String view) {
         webView().setVisibility(View.VISIBLE);
-        web.loadUrl(PaneIds.valid(pane) ? server + "/#/pane/" + Uri.encode(pane) : server + "/");
+        web.loadUrl(DashboardLink.of(server, pane, view));
     }
 
     @SuppressLint("SetJavaScriptEnabled") // the app is only a shell for the paired server: navigation is host-checked below

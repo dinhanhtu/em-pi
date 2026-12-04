@@ -60,6 +60,7 @@ export function digestPayload(totals: AgentTotal[]): PushPayload {
     title: active.length ? `Today: ${money(cost)} · ${tokens(all)} tokens` : "Today: no agent activity",
     body: active.map(line).join("\n"),
     paneId: null,
+    view: "stats",
     tag: "digest",
     kind: "digest",
   };
@@ -72,5 +73,5 @@ export const costToday = (totals: AgentTotal[]): number => totals.filter((t) => 
 export const overBudget = (s: DigestSettings, totals: AgentTotal[], now: number): boolean => s.budget !== null && s.budgetDay !== localDay(s.tz, now) && costToday(totals) >= s.budget;
 
 export function budgetPayload(totals: AgentTotal[], budget: number): PushPayload {
-  return { title: `Over today's budget: ${money(costToday(totals))} of ${money(budget)}`, body: totals.filter((t) => t.available && t.requests > 0).map(line).join("\n"), paneId: null, tag: "budget", kind: "budget" };
+  return { title: `Over today's budget: ${money(costToday(totals))} of ${money(budget)}`, body: totals.filter((t) => t.available && t.requests > 0).map(line).join("\n"), paneId: null, view: "stats", tag: "budget", kind: "budget" };
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { parseAnsi, type Span } from "../ansi.ts";
 import { highlight } from "../find.ts";
 import { fitFont, screenCols, scrollEnds } from "../logic.ts";
+import { useLoupe } from "../useLoupe.ts";
+import { Loupe } from "./Loupe.tsx";
 
 const styleOf = (s: Span["style"]): React.CSSProperties => {
   const fg = s.reverse ? (s.bg ?? "var(--screen-bg)") : s.fg;
@@ -19,6 +21,7 @@ const styleOf = (s: Span["style"]): React.CSSProperties => {
  * Terminal text with ANSI colours; follows new output only while the reader is at the bottom.
  * A terminal is wider than a phone, and wrapping its lines tears boxes and rules apart, so by default lines stay whole
  * and the text is shrunk (down to 8 px) until the widest fits; anything wider scrolls sideways. `wrap` wraps them instead.
+ * Holding a finger on the text magnifies the lines around it (`useLoupe`).
  * With `find`, the matches are marked and the screen stops following new output; `find.focus` changes each time the
  * current match should be scrolled into view (a step or a new query), not on every refresh.
  */
@@ -36,6 +39,7 @@ export function Screen({ text, wrap = false, find, boxRef }: { text: string; wra
   const [away, setAway] = useState(false);
   const [down, setDown] = useState(false); // scrolled away from the top
   const [width, setWidth] = useState(0);
+  const loupe = useLoupe(box, text);
 
   useEffect(() => {
     const el = box.current;
@@ -83,6 +87,7 @@ export function Screen({ text, wrap = false, find, boxRef }: { text: string; wra
           ),
         )}
       </pre>
+      {loupe && <Loupe view={loupe} />}
       {down && <button className="latest top primary" onClick={top}>Top</button>}
       {away && <button className="latest primary" onClick={jump}>Latest</button>}
     </div>

@@ -4,7 +4,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : { title: "em-pi", body: "" };
   event.waitUntil(
-    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, approvalId: data.approvalId } }),
+    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, view: data.view, approvalId: data.approvalId } }),
   );
 });
 
@@ -52,6 +52,7 @@ async function reply(paneId, text, id, tag) {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const paneId = event.notification.data?.paneId;
+  const view = event.notification.data?.view;
   // A browser that does not support reply boxes sends the click without text: that falls through and opens the pane.
   if (paneId && event.action === "reply" && typeof event.reply === "string" && event.reply.trim()) {
     event.waitUntil(reply(paneId, event.reply.trim(), event.notification.data?.approvalId, event.notification.tag));
@@ -72,9 +73,10 @@ self.addEventListener("notificationclick", (event) => {
         const client = open[0];
         await client.focus();
         if (paneId) client.postMessage({ type: "open-pane", paneId });
+        else if (view === "stats") client.postMessage({ type: "open-view", view });
         return;
       }
-      await self.clients.openWindow(paneId ? `/?pane=${encodeURIComponent(paneId)}` : "/");
+      await self.clients.openWindow(paneId ? `/?pane=${encodeURIComponent(paneId)}` : view === "stats" ? "/?view=stats" : "/");
     })(),
   );
 });

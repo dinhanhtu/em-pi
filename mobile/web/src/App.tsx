@@ -30,6 +30,7 @@ export function App() {
     // A notification tap focuses an already-open window instead of loading a new one.
     const on = (e: MessageEvent) => {
       if (e.data?.type === "open-pane" && e.data.paneId) go(paneHash(e.data.paneId));
+      else if (e.data?.type === "open-view" && e.data.view === "stats") go("#/stats");
     };
     navigator.serviceWorker?.addEventListener("message", on);
     return () => navigator.serviceWorker?.removeEventListener("message", on);

@@ -12,12 +12,13 @@ export const terminalHash = (id: string): string => `#/terminal/${encodeURICompo
 export const gitHash = (id: string): string => `#/git/${encodeURIComponent(id)}`;
 export const paneHash = (id: string): string => `#/pane/${encodeURIComponent(id)}`;
 
-/** Notification links arrive as /?pane=%12 and the Android app opens /?share=1 after another app shared something: turn that into a hash route once. */
+/** Notification links arrive as /?pane=%12 the daily summary opens /?view=stats, and the Android app opens /?share=1 after another app shared something: turn that into a hash route once. */
 export function adoptDeepLink(): void {
   const params = new URLSearchParams(location.search);
   const pane = params.get("pane");
   if (pane) history.replaceState(null, "", `/${paneHash(pane)}`);
   else if (params.get("share")) history.replaceState(null, "", "/#/share");
+  else if (params.get("view") === "stats") history.replaceState(null, "", "/#/stats");
 }
 
 export function useRoute(): Route {

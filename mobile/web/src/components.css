@@ -288,3 +288,9 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .match-bar svg { width: 20px; height: 20px; }
 .share-preview { display: flex; flex-direction: column; gap: 8px; }
 .share-thumb { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+.screen { -webkit-touch-callout: none; }
+.loupe { position: fixed; left: 8px; right: 8px; z-index: 60; height: calc(4.5em + 12px); padding: 6px 0; overflow: hidden; pointer-events: none; background: var(--screen-bg); color: var(--screen-fg); border: 2px solid var(--accent); border-radius: 14px; box-shadow: 0 8px 28px #0008; font: 22px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.loupe-row { height: 1.5em; white-space: pre; overflow: hidden; }
+.loupe-line { display: inline-block; }
+.loupe-band { position: absolute; left: 0; right: 0; height: 1.5em; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.loupe-caret { box-sizing: border-box; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1ch; transform: translateX(-50%); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); border-radius: 3px; opacity: .8; }

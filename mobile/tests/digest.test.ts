@@ -43,7 +43,7 @@ describe("digestPayload", () => {
     const p = digestPayload([total({}), total({ source: "claude", cost: 0.25, tokens: 900_000, requests: 1 }), total({ source: "agy", cost: null, tokens: 40_000 }), total({ source: "omp", available: false })]);
     expect(p.title).toBe("Today: $1.75 · 3.4M tokens");
     expect(p.body.split("\n")).toEqual(["omp · $1.50 · 2.5M tokens · 3 requests", "claude · $0.25 · 900K tokens · 1 request", "agy · 40K tokens · 3 requests"]);
-    expect([p.kind, p.paneId, p.tag]).toEqual(["digest", null, "digest"]);
+    expect([p.kind, p.paneId, p.tag, p.view]).toEqual(["digest", null, "digest", "stats"]);
   });
   test("says so when nothing ran", () => {
     expect(digestPayload([total({ requests: 0 })]).title).toBe("Today: no agent activity");
@@ -113,7 +113,9 @@ describe("Digest", () => {
     expect(sent.length).toBe(3);
   });
   test("an agent with no price does not count toward the budget", () => {
-    expect(budgetPayload([total({ cost: 2 }), total({ source: "agy", cost: null, tokens: 9e9 })], 1).title).toBe("Over today's budget: $2.00 of $1.00");
+    const p = budgetPayload([total({ cost: 2 }), total({ source: "agy", cost: null, tokens: 9e9 })], 1);
+    expect(p.title).toBe("Over today's budget: $2.00 of $1.00");
+    expect(p.view).toBe("stats");
   });
   test("sendNow always sends, and the settings file is private", async () => {
     const { d, sent } = make([total({ requests: 0 })]);

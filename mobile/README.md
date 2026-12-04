@@ -238,7 +238,7 @@ no agent activity sends nothing. Turning it on after that day's time has passed 
 today's summary at once (`POST /api/digest/test`); `GET` / `POST /api/digest {enabled, time, tz}` read and save the
 setting (saving needs the write token). It reaches the web-push devices and the app's event stream like any other
 notification: a device can untick *Daily summary* in its own settings, quiet hours hold it back, and in the app it has
-its own channel, *Daily summary* (low importance). Tapping it opens the dashboard.
+its own channel, *Daily summary* (low importance). Tapping it opens the Stats page (web push and the app both; the notification names the page with `view: "stats"`).
 
 **Daily budget.** The same section has *Warn when a day's cost passes $*: set an amount and the first time today's
 cost reaches it you get one "Over today's budget: $6.00 of $5.00" notification (with the per-agent lines), once a day.
@@ -246,7 +246,7 @@ The cost is the sum of omp's and Claude Code's estimates; agy records no price a
 every 10 minutes (each look refreshes omp's stats), so a warning can be up to that late; "today" is the server's
 calendar day. Changing the amount checks afresh, so lowering it below what you have already spent warns at once.
 Clearing the box turns it off. Per device it is the *Daily budget* checkbox (web) or the *Daily budget* channel
-(app, default importance).
+(app, default importance). Tapping the warning opens Stats too.
 
 Tests: `bun test mobile/tests`.
 
@@ -336,6 +336,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   dashboard's theme applies. That only works while the window follows the output (terminal mode or at
   the last line): a window left scrolled up in normal mode shows other lines than the latest, so the
   plain text is used and has no colour. Scrollback of the terminal buffer is always plain.
+- **Magnifier**: hold a finger on the screen text (about a third of a second) and a strip of the lines around it appears
+  above the finger at about 2.7 times the size, with the character under the finger in the middle; drag to move along
+  and between lines, lift to dismiss. The same column is shown on the lines above and below, so a column of numbers or
+  a path reads straight down. The text is shrunk to fit the pane's width, often to 8 px, which is why a loupe helps. A
+  move before the hold is up is an ordinary scroll, and while the loupe shows the screen does not scroll and the system's
+  text selection does not start (*Copy* and *Select* still copy). It is on the pane's screen only, not in transcripts.
 - **Share** (pane toolbar): hands the same plain screen text as Copy to another app through the phone's
   share sheet (Web Share API, titled with the project and pane). The button only exists where the
   browser has a share sheet (Chrome and Safari on a phone, over HTTPS); on a desktop browser without

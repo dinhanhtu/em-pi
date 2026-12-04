@@ -58,10 +58,11 @@ final class Notices {
         String channel = kind.equals("needs") || kind.equals("idle") || kind.equals("digest") || kind.equals("budget") ? kind : "finish";
         String pane = ev.isNull("paneId") ? null : ev.optString("paneId", null);
         if (!PaneIds.valid(pane)) pane = null;
+        String view = ev.optString("view");
         String tag = ev.optString("tag", "event");
         String body = ev.optString("body");
 
-        Intent open = new Intent(ctx, MainActivity.class).putExtra(EXTRA_PANE, pane).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent open = new Intent(ctx, MainActivity.class).putExtra(EXTRA_PANE, pane).putExtra(DashboardLink.EXTRA_VIEW, DashboardLink.validView(view) ? view : null).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         Notification.Builder b = new Notification.Builder(ctx, channel)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(ev.optString("title", "em-pi"))
