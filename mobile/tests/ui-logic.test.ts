@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -346,4 +346,12 @@ test("a ranked row shows the token total beside the output tokens, and only the 
   const r = { requests: 1200, input: 1_000_000, output: 250_000, cacheRead: 8_000_000, cacheWrite: 500_000 };
   expect(rankSub(r, true)).toBe("1.2K requests · 9.8M tokens · 250K output");
   expect(rankSub(r, false)).toBe("1.2K requests · 250K output");
+});
+
+test("the reader's text size moves the font by whole px and stays between readable limits", () => {
+  expect(bumpFont(8, 0)).toBe(8);
+  expect(bumpFont(8.5, 4)).toBe(12.5);
+  expect(bumpFont(12, -1)).toBe(11);
+  expect(bumpFont(8, -50)).toBe(6); // below -2 is ignored, and 6 px is the floor
+  expect(bumpFont(12, 50)).toBe(24); // above +12 is ignored, and 24 px is the ceiling
 });

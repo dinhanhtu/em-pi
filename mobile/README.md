@@ -336,6 +336,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   dashboard's theme applies. That only works while the window follows the output (terminal mode or at
   the last line): a window left scrolled up in normal mode shows other lines than the latest, so the
   plain text is used and has no colour. Scrollback of the terminal buffer is always plain.
+- **Text size** (*More*, **A−** / **A+**): the pane screen's text is fitted to the width, often 8 px. A+ makes it 1 px
+  bigger each tap (up to 12 px more), A− smaller (2 px less); a bigger size than fits scrolls sideways, and *Wrap*
+  keeps it in view instead. *Reset* appears once changed. The choice is kept on the phone.
 - **Magnifier**: hold a finger on the screen text (about a third of a second) and a strip of the lines around it appears
   above the finger at about 2.7 times the size, with the character under the finger in the middle; drag to move along
   and between lines, lift to dismiss. The same column is shown on the lines above and below, so a column of numbers or

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseAnsi, type Span } from "../ansi.ts";
 import { highlight } from "../find.ts";
-import { fitFont, screenCols, scrollEnds } from "../logic.ts";
+import { bumpFont, fitFont, screenCols, scrollEnds } from "../logic.ts";
 import { useLoupe } from "../useLoupe.ts";
 import { Loupe } from "./Loupe.tsx";
 
@@ -21,6 +21,7 @@ const styleOf = (s: Span["style"]): React.CSSProperties => {
  * Terminal text with ANSI colours; follows new output only while the reader is at the bottom.
  * A terminal is wider than a phone, and wrapping its lines tears boxes and rules apart, so by default lines stay whole
  * and the text is shrunk (down to 8 px) until the widest fits; anything wider scrolls sideways. `wrap` wraps them instead.
+ * `bump` makes the text bigger or smaller than that, so a larger size scrolls sideways.
  * Holding a finger on the text magnifies the lines around it (`useLoupe`).
  * With `find`, the matches are marked and the screen stops following new output; `find.focus` changes each time the
  * current match should be scrolled into view (a step or a new query), not on every refresh.
@@ -32,7 +33,7 @@ export interface Find {
   focus: number;
 }
 
-export function Screen({ text, wrap = false, find, boxRef }: { text: string; wrap?: boolean; find?: Find; boxRef?: React.RefObject<HTMLPreElement | null> }) {
+export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: string; wrap?: boolean; bump?: number; find?: Find; boxRef?: React.RefObject<HTMLPreElement | null> }) {
   const own = useRef<HTMLPreElement>(null);
   const box = boxRef ?? own;
   const pinned = useRef(true);
@@ -50,7 +51,8 @@ export function Screen({ text, wrap = false, find, boxRef }: { text: string; wra
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const size = wrap ? undefined : fitFont(width, screenCols(text));
+  // `bump` is the reader's own text size, in px more or less than the default (the fitted size, or 12 px when wrapping).
+  const size = bump === 0 && wrap ? undefined : bumpFont(wrap ? 12 : fitFont(width, screenCols(text)), bump);
 
   useEffect(() => {
     const el = box.current;

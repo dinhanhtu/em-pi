@@ -177,6 +177,12 @@ export function fitFont(width: number, cols: number, min = 8, max = 12): number 
   return Math.min(max, Math.max(min, Math.floor((width / (cols * CHAR_EM)) * 2) / 2));
 }
 
+export const MIN_BUMP = -2;
+export const MAX_BUMP = 12;
+
+/** The screen's font size once the reader has asked for `bump` px more or less than the default; kept readable and at most 24 px. */
+export const bumpFont = (base: number, bump: number): number => Math.min(24, Math.max(6, base + Math.max(MIN_BUMP, Math.min(MAX_BUMP, bump))));
+
 /** A screen as plain text to paste: colour codes gone, trailing spaces and blank lines at the end cut. */
 export function plainScreen(text: string): string {
   return text.replace(ANSI, "").split("\n").map((l) => l.trimEnd()).join("\n").replace(/\n+$/, "");

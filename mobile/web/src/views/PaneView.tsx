@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
-import { usePoll, useStoredFlag } from "../hooks.ts";
-import { plainScreen } from "../logic.ts";
+import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
+import { MAX_BUMP, MIN_BUMP, plainScreen } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
@@ -52,6 +52,7 @@ export function PaneView({ id }: { id: string }) {
   const step = (by: 1 | -1) => setAt((a) => ({ index: (current + by + starts.length) % starts.length, focus: a.focus + 1 }));
   const find = finding && query ? { starts, length: query.length, current, focus: at.focus } : undefined;
   const [wrap, setWrap] = useStoredFlag("screen-wrap", false);
+  const [bump, setBump] = useStoredInt("screen-bump", 0); // the reader's text size, px more or less than the default
   const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
@@ -81,6 +82,13 @@ export function PaneView({ id }: { id: string }) {
             {!reading && <ShareButton text={() => plainScreen(text)} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
             {!reading && <button aria-pressed={frozen !== null} onClick={() => setFrozen(frozen === null ? (data?.lines ?? "") : null)}>Select</button>}
             {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
+            {!reading && (
+              <span className="text-size" role="group" aria-label="Text size">
+                <button aria-label="Smaller text" disabled={bump <= MIN_BUMP} onClick={() => setBump(bump - 1)}>A{"\u2212"}</button>
+                <button aria-label="Larger text" disabled={bump >= MAX_BUMP} onClick={() => setBump(bump + 1)}>A+</button>
+                {bump !== 0 && <button aria-label="Default text size" onClick={() => setBump(0)}>Reset</button>}
+              </span>
+            )}
             {!reading && (data?.agent || data?.launch === "shell") && (
               <button onClick={() => window.confirm("Clear the screen? This also erases this pane's scrollback.") && void act(() => post(`${base}/clear`, {}))}>Clear</button>
             )}
@@ -95,7 +103,7 @@ export function PaneView({ id }: { id: string }) {
         <>
           {frozen !== null && <SelectBar onAll={() => { setMessage(null); const el = box.current; if (el) window.getSelection()?.selectAllChildren(el); }} onDone={() => { window.getSelection()?.removeAllRanges(); setMessage(null); setFrozen(null); }} onError={setMessage} />}
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}
-          <Screen text={text} wrap={wrap} find={find} boxRef={box} />
+          <Screen text={text} wrap={wrap} bump={bump} find={find} boxRef={box} />
         </>
       )}
       {data?.agent && !reading && <PaneImages paneId={id} />}

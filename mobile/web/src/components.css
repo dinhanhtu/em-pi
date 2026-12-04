@@ -294,3 +294,4 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .loupe-line { display: inline-block; }
 .loupe-band { position: absolute; left: 0; right: 0; height: 1.5em; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .loupe-caret { box-sizing: border-box; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1ch; transform: translateX(-50%); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); border-radius: 3px; opacity: .8; }
+.text-size { display: inline-flex; gap: 8px; }

@@ -65,3 +65,22 @@ export function useStoredFlag(key: string, initial: boolean): [boolean, (v: bool
   }, [key]);
   return [value, set];
 }
+
+/** A whole-number setting kept in this browser. */
+export function useStoredInt(key: string, initial: number): [number, (v: number) => void] {
+  const [value, setValue] = useState(() => {
+    try {
+      const n = Number(localStorage.getItem(key));
+      return localStorage.getItem(key) !== null && Number.isInteger(n) ? n : initial;
+    } catch {
+      return initial;
+    }
+  });
+  const set = useCallback((v: number) => {
+    setValue(v);
+    try {
+      localStorage.setItem(key, String(v));
+    } catch {}
+  }, [key]);
+  return [value, set];
+}
