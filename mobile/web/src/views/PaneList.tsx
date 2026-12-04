@@ -4,6 +4,7 @@ import { filterPanes, projectOf, sortPanes, timeAgo, totalsLabel } from "../logi
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
+import { PinIcon } from "../ui/icons.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 
@@ -44,8 +45,19 @@ function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
 
 function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
+  const [error, setError] = useState<string | null>(null);
+  const pinned = pane.pinnedAt !== null;
+  const togglePin = async () => {
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/pin`, { pinned: !pinned });
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   return (
-    <article className={`card ${pane.status === "attention" ? "attention" : ""}`}>
+    <article className={`card ${pane.status === "attention" ? "attention" : ""} ${pinned ? "pinned" : ""}`}>
       <a className="card-link" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
         <div className="row">
           <div className="grow">
@@ -58,6 +70,10 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
         </div>
         {pane.lastPrompt ? <div className="prompt">{pane.lastPrompt}</div> : <div className="prompt dim">{last || "(no output)"}</div>}
       </a>
+      <div className="actions">
+        <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
+      </div>
+      {error && <div className="error" role="alert">{error}</div>}
       {pane.isOmp && <Collab pane={pane} onDone={onChange} />}
     </article>
   );

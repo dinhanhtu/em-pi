@@ -10,7 +10,7 @@ const hasTmux = Bun.which("tmux") !== null;
 const root = mkdtempSync(join(tmpdir(), "projects-"));
 const SESSION = `emtest-proj-${process.pid}`;
 const sh = (cmd: string[]) => Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" }).stdout.toString().trim();
-const pane = (cwd: string): PaneInfo => ({ paneId: "%1", pid: 1, session: "0", window: 0, windowName: "", index: 0, target: "0:0.0", command: "bash", cwd, focused: false, isOmp: false });
+const pane = (cwd: string): PaneInfo => ({ paneId: "%1", pid: 1, session: "0", window: 0, windowName: "", index: 0, target: "0:0.0", command: "bash", cwd, focused: false, isOmp: false, server: "1" });
 
 beforeAll(() => {
   for (const d of ["zeta", "Alpha", "beta/.git", ".hidden", "node_modules"]) mkdirSync(join(root, d), { recursive: true });

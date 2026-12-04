@@ -6,9 +6,12 @@ const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
 
 export const projectOf = (cwd: string): string => cwd.split("/").filter(Boolean).pop() || cwd;
 
-/** Needs-you first, then working, then idle; most recent change first within a group. */
+/** Pinned panes first, in the order they were pinned; then needs-you, working, idle, most recent change first within a group. */
 export function sortPanes(panes: Pane[]): Pane[] {
-  return [...panes].sort((a, b) => RANK[a.status] - RANK[b.status] || b.lastChange - a.lastChange);
+  return [...panes].sort((a, b) => {
+    if (a.pinnedAt !== null || b.pinnedAt !== null) return a.pinnedAt === null ? 1 : b.pinnedAt === null ? -1 : a.pinnedAt - b.pinnedAt;
+    return RANK[a.status] - RANK[b.status] || b.lastChange - a.lastChange;
+  });
 }
 
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));

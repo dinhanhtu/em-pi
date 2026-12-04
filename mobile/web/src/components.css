@@ -264,3 +264,6 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-note { padding: 6px; color: var(--ok); }
 .git-sync { display: flex; gap: 8px; }
 .git-sync button { flex: 1; min-height: 44px; }
+.card.pinned { border-left: 4px solid var(--accent); }
+.actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.actions button svg { width: 18px; height: 18px; margin-right: 6px; }

@@ -18,6 +18,8 @@ export interface Pane {
   totals?: { cost: number | null; tokens: number } | null; // session total for the agent in this pane
   preview: string;
   collabLink: string | null;
+  /** When the pane was pinned to the top of the list, or null. */
+  pinnedAt: number | null;
 }
 
 export interface SessionRow {

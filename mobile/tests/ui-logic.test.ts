@@ -6,7 +6,7 @@ import { inferStatus } from "../status.ts";
 
 const pane = (over: Partial<Pane>): Pane => ({
   paneId: "%1", target: "0:1.1", session: "s", windowName: "w", command: "omp", cwd: "/home/u/Develop/em", focused: false,
-  isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: 0, preview: "", collabLink: null, ...over,
+  isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: 0, preview: "", collabLink: null, pinnedAt: null, ...over,
 });
 
 describe("inferStatus", () => {
@@ -33,6 +33,15 @@ describe("pane list logic", () => {
       pane({ paneId: "%ask", status: "attention", lastChange: 1 }),
     ]);
     expect(sorted.map((p) => p.paneId)).toEqual(["%ask", "%work", "%idle-new", "%idle-old"]);
+  });
+  test("pinned panes lead in the order they were pinned, whatever their status; the rest keep their order", () => {
+    const sorted = sortPanes([
+      pane({ paneId: "%ask", status: "attention", lastChange: 9 }),
+      pane({ paneId: "%pin-late", status: "idle", pinnedAt: 300 }),
+      pane({ paneId: "%idle", status: "idle", lastChange: 5 }),
+      pane({ paneId: "%pin-early", status: "working", pinnedAt: 100 }),
+    ]);
+    expect(sorted.map((p) => p.paneId)).toEqual(["%pin-early", "%pin-late", "%ask", "%idle"]);
   });
   test("sorting does not mutate its input; agents-only hides plain panes", () => {
     const input = [pane({ paneId: "%b", agent: null }), pane({ paneId: "%a" })];

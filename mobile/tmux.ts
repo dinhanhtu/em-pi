@@ -17,6 +17,8 @@ export interface PaneInfo {
   cwd: string;
   focused: boolean;
   isOmp: boolean;
+  /** The tmux server's pid: pane ids start again from %0 when tmux does, so a pane is only the same one under the same server. */
+  server: string;
 }
 
 const FIELDS = [
@@ -29,6 +31,7 @@ const FIELDS = [
   "#{pane_current_command}",
   "#{pane_current_path}",
   "#{pane_active}",
+  "#{pid}",
 ];
 
 export async function listPanes(): Promise<PaneInfo[]> {
@@ -46,6 +49,7 @@ export async function listPanes(): Promise<PaneInfo[]> {
     const command = parts[6] ?? "";
     const cwd = parts[7] ?? "";
     const active = parts[8] ?? "0";
+    const server = parts[9] ?? "";
     return {
       paneId,
       pid: Number(pid),
@@ -58,6 +62,7 @@ export async function listPanes(): Promise<PaneInfo[]> {
       cwd,
       focused: active === "1",
       isOmp: command === "omp",
+      server,
     };
   });
 }

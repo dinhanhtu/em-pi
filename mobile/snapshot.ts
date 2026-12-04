@@ -7,6 +7,7 @@ import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
+import { panePins, paneKey } from "./pane-pins.ts";
 import { hasPendingAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus } from "./status.ts";
@@ -36,6 +37,7 @@ export async function paneSnapshot() {
       command: p.command,
       cwd: p.cwd,
       focused: p.focused,
+      pinnedAt: panePins().pinnedAt(paneKey(p)),
       isOmp: target !== undefined,
       agent,
       nested: target?.kind === "nested",

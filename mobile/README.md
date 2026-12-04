@@ -405,6 +405,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
+- **Pinned panes**: *Pin to top* on a pane's card keeps it above the rest of the list, in the order you pinned them (so
+  the list does not jump around as agents change status); *Unpin* lets it go. Pins are kept on the server
+  (`pane-pins.json`, so every device sees them) and name a pane by its tmux server and pane id: restarting tmux
+  renumbers the panes, so pins are dropped rather than landing on whatever takes the number. Panes that closed are
+  forgotten at the next pin change; at most 50. `POST /api/panes/<id>/pin {pinned}`; the list carries `pinnedAt`.
 - **Git** (the *Git* button on a pane): the repository the pane's project is in, for any pane, agent or not. It shows the
   branch (ahead / behind its upstream), and the files as Conflicts, Staged, Changes and Untracked; a file edited after
   staging is on both sides. Tap a path for its diff (staged against HEAD, unstaged against the index, an untracked file as
