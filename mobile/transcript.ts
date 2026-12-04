@@ -6,6 +6,7 @@
 
 import { open } from "node:fs/promises";
 import { clip } from "./clip.ts";
+import { toolDiff } from "./tool-diff.ts";
 
 export interface Entry {
   id: string;
@@ -16,6 +17,7 @@ export interface Entry {
   truncated?: boolean;
   images?: string[]; // URLs of images attached to the entry
   at?: number; // where its line starts in the session file: open the session there to see it first
+  diff?: string; // a file-changing tool call: what it changed (see tool-diff.ts)
 }
 
 const CHUNK = 1024 * 1024;
@@ -75,7 +77,10 @@ export function renderEntry(obj: Record<string, unknown>): Entry[] {
   const out: Entry[] = [];
   (Array.isArray(m.content) ? (m.content as Block[]) : []).forEach((b, i) => {
     if (b.type === "text" && String(b.text ?? "").trim()) out.push(make(i, "assistant", String(b.text)));
-    else if (b.type === "toolCall") out.push(make(i, "tool", toolSummary(b), String(b.name ?? "")));
+    else if (b.type === "toolCall") {
+      const changed = toolDiff(String(b.name ?? ""), (b.arguments ?? {}) as Record<string, unknown>);
+      out.push(changed ? { ...make(i, "tool", changed.summary, String(b.name)), diff: changed.diff } : make(i, "tool", toolSummary(b), String(b.name ?? "")));
+    }
   });
   return out;
 }

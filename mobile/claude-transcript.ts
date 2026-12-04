@@ -2,6 +2,7 @@
 // text becomes a message, tool_use a tool line, thinking is left out.
 
 import { clip } from "./clip.ts";
+import { toolDiff } from "./tool-diff.ts";
 import { parseChildId } from "./claude-subagents.ts";
 import type { Entry, LineParser } from "./transcript.ts";
 
@@ -66,7 +67,11 @@ export function renderClaudeEntry(obj: Line, sessionId = "", ownSidechain = fals
   } else if (obj.type === "assistant" && Array.isArray(content)) {
     for (const b of content as Block[]) {
       if (b.type === "text") push("assistant", b.text ?? "");
-      else if (b.type === "tool_use" && b.name) push("tool", toolSummary(b.name, b.input), b.name);
+      else if (b.type === "tool_use" && b.name) {
+        const changed = toolDiff(b.name, b.input ?? {});
+        push("tool", changed?.summary ?? toolSummary(b.name, b.input), b.name);
+        if (changed) out[out.length - 1]!.diff = changed.diff;
+      }
     }
   } else if (obj.type === "system" && (obj as { subtype?: string }).subtype === "compact_boundary") {
     push("marker", "context compacted");

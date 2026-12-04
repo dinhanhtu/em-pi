@@ -1,7 +1,7 @@
 // Read and drive one agent pane. Direct panes go through tmux; an omp nested
 // in an nvim :terminal goes through nvim's RPC socket (see detect.ts).
 
-import { KEY_BYTES, agentOf, isAllowedKey, launchHost } from "./agents.ts";
+import { agentOf, isAllowedKey, keyBytes, launchHost } from "./agents.ts";
 import { outputWatch } from "./busy.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets, type OmpTarget } from "./detect.ts";
@@ -59,7 +59,7 @@ export async function sendNamedKey(paneId: string, key: string): Promise<{ ok: t
   if (isFailure(r)) return r;
   if (!r.agent) return notAgent;
   if (r.target?.kind === "nested") {
-    const ok = await sendToChannel(r.target.socket, r.target.channel, KEY_BYTES[key]!);
+    const ok = await sendToChannel(r.target.socket, r.target.channel, keyBytes(key)!);
     return ok ? { ok: true } : { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };
   }
   await sendKey(paneId, key);

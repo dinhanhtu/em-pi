@@ -28,7 +28,8 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const ask = file !== null ? openAsk(file) : null;
     const asking = inferStatus(text, false, ask !== null) === "attention";
     if (waits.observe(pane.paneId, h, asking, now)) {
-      const question = ask?.question ? [ask.question, ...ask.options.map((o, i) => `${i + 1}. ${o}`)].join(" ") : last;
+      const first = ask?.form.fields[0];
+      const question = first?.question ? [first.question, ...first.options.map((o, i) => `${i + 1}. ${o.label}`)].join(" ") : last;
       await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && wantsYesNo(text) });
     }
     if (!tracker.observe(pane.paneId, h, now)) continue;

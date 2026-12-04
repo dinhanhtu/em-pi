@@ -162,8 +162,8 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   running. `EM_PROJECT_ROOT` (default `~/Develop/em`) and `EM_BIN` (default
   `em`) override where and what it runs.
 - **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
-  sends one literal line, or one of these keys: Enter, Escape, C-c, Tab, Up,
-  Down, Left, Right, y, n. Input is accepted only for panes running `omp` (directly or in an
+  sends one literal line, or one of these keys: Enter, Escape, Tab, Up, Down, Left, Right,
+  y, n, `[`, `]`, `C-<letter>` (Ctrl) or `M-<letter, digit, [, ] or a named key>` (Alt). Input is accepted only for panes running `omp` (directly or in an
   nvim `:terminal`), `agy`, `claude`, `opencode`, `gemini` or `codex`; add more
   with `MOBILE_AGENT_COMMANDS=name1,name2`. A plain shell pane is read-only.
 - **Notifications** use Web Push from the installed PWA.
@@ -210,12 +210,13 @@ chmod 600 ~/.config/em-pi/mobile-token
      it replaces an older one for the same pane instead of stacking, and it stops the same quiet period from also being
      reported as "looks idle". Tapping it opens the pane. This is a screen heuristic like the idle watcher.
      For an omp `ask` form the push carries the question and its numbered choices, read from the session log
-     (`pending-ask.ts`); otherwise it is the last line on screen.
+     (`pending-ask.ts` reads the form's HTML, `ask-form.ts` parses it); otherwise it is the last line on screen.
    - **Yes / No buttons**: when the screen ends in a `(y/n)`, `[y/n]` or `y/n` prompt, the notification has Yes and No
      buttons. A button posts to `POST /api/panes/<id>/answer {answer: "yes"|"no"}` (the service worker uses the
      device's cookie), which looks at the pane first and only then sends `y` or `n`: a tap on an old notification gets
      "That question is no longer on screen." instead of a stray key. Numbered menus and `ask` forms get no buttons,
-     since a bare `y` does nothing there: open the pane. The notification is replaced by "Answered yes." or the reason.
+     since a bare `y` does nothing there: open the pane (an `ask` form can be answered in the pane, below). The
+     notification is replaced by "Answered yes." or the reason.
 
 **Settings per device.** *Devices* has a *Notifications on this device* section (shown once the bell is on): switch
 *Needs you*, *Finished* and *Looks idle* on or off, and set *Quiet hours* (from and to, may cross midnight, in the
@@ -295,7 +296,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Stop** (the Send button, while the agent works): when the pane's output has changed in the last 4 s
   and the message box is empty, Send turns into a red Stop that sends Esc, which interrupts the current
   turn and leaves the agent running (verified with omp: the running command showed `[aborted]` and omp
-  stayed up). Typing a message or attaching a picture brings Send back, and the Esc quick key stays.
+  stayed up). Typing a message or attaching a picture brings Send back, and the Esc quick key stays. The same Stop and
+  the Esc / ^C keys are on screen while a pane's *Transcript* is open, so a run can be interrupted while reading it.
   "Working" is the same output-change check the pane list uses (`busy.ts`, shared; the composer box is
   left out so typing does not count), `GET /api/panes/:id/screen` returns it as `busy`. A first look at a
   pane is not busy until its output changes, so the list may call an agent idle for one poll after a
@@ -357,6 +359,23 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Pinned list** (the pin button at the top right of Panes, Sessions, Tasks and Stats): every pin across sessions,
   most recently pinned first, each with its project and session title. `GET /api/pins?all=1`. Tapping one opens that
   session at the message (`#/session/<id>/<position>/<message>`, back returns to the list); *Unpin* removes it.
+- **Answer an omp `ask` form** (a card above the keys, in an omp pane that has one open): omp's `ask` is an HTML form.
+  When it is made of radio-button and checkbox groups, the pane shows each question with its options as tappable
+  rows (what the form already ticks starts ticked) and **Send answer**. `GET /api/panes/<id>/ask` gives
+  `{ask: {id, fields, supported} | null}`; `POST /api/panes/<id>/ask {id, answers: number[][]}` takes one list of option
+  numbers per question. The server types the keys for you: omp has one cursor that walks the rows of all questions and
+  stops at both ends, so it sends Up past the top, then Down to each row that must change and Space on it (Enter for a
+  single question), one key every 100 ms because omp treats a key at a question boundary as a scroll when the screen has
+  not caught up. Keys are sent blind, so it first checks that the session log still shows the same `ask` open and that
+  the dialog (and its first question) is on the pane's screen; with several questions it checks again, before the final
+  Enter, that every question counts as answered and the cursor rests on *Submit*, and otherwise leaves the form for you
+  to finish in the terminal. A form with a text box, dropdown or swipe cards, and the *Other* row and per-option notes, are
+  left to the terminal (the card says so). Verified against omp 19.4.3's dialog; a different omp release may move keys.
+- **Readable edits in the transcript**: omp `edit` and `write` calls (and Claude Code's `Edit`, `MultiEdit`, `Write`) show
+  as a collapsed `edit: <file>` line that opens to the change: green `+` lines are added, red `-` lines removed (Claude's
+  `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit only carries the new text, never the old,
+  so a replace shows the range and the new lines. A diff is cut at 200 lines or 6 000 characters, saying how many lines
+  are left (`tool-diff.ts`, `Entry.diff`). Search, pins and exports still use the one-line text.
 - **Saved messages** (chips above the message box in a pane's view): `continue`, `yes`, `run the tests`,
   `commit and push`, `logwork 8h for this project`, `check the new srs on sharepoint` and
   `update daily report for today, create new file if needed` to begin with. A tap puts the text in the message box
@@ -364,9 +383,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   opens the editor: add a message, change one, remove one (each saved at once), and *Send on tap* (this device only)
   sends a tapped message straight away instead. They are kept on the server in `~/.config/em-pi/snippets.json`
   (mode 600, at most 50 of up to 2 000 characters), so every device has the same ones; the starter list is written only
-  the first time, and removing them all leaves it empty. `GET /api/snippets`, `POST /api/snippets {text}`,
-  `PUT /api/snippets/<id> {text}`, `DELETE /api/snippets/<id>` (the last three need the write token). The text goes to
-  whichever agent the pane runs, so "this project" means that pane's project.
+  the first time, and removing them all leaves it empty. `GET /api/snippets`, `POST /api/snippets {text, project?}`,
+  `PUT /api/snippets/<id> {text, project?}`, `DELETE /api/snippets/<id>` and `POST /api/snippets/move {id, by: -1|1}` (all
+  but the first need the write token). The text goes to whichever agent the pane runs, so "this project" means that
+  pane's project. In the editor, **↑ / ↓** move a message up or down the list (the chips follow that order), and
+  *Only in <project>* keeps a message for the pane's project (the folder name of the agent's working directory): its chip
+  then shows only in that project's panes, and the editor lists it as "only in <project>". Without the box it shows
+  everywhere; `project: null` on a `PUT` makes it global again.
 - **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
   are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
   touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.
@@ -391,9 +414,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   Transcript.
 - **Jump to the top or bottom of the Terminal view** (`GET /api/panes/:id/scroll` answers `{scrolled, canTop}`,
   `POST /api/panes/:id/top` and `/bottom`): swiping up in the ttyd terminal puts tmux in its scrollback
-  (copy mode). While the pane is scrolled a *Bottom* button appears at the bottom right of the terminal and
+  (copy mode). While the pane is scrolled a *Bottom* button appears in the header and
   leaves copy mode, back at the live end; while there is history above what is shown a *Top* button appears
-  at the top right and scrolls to the first line of it. The pane screen has *Top* and *Latest* for the same.
+  and scrolls to the first line of it. Both buttons sit in the header: floated over the terminal, *Top* covered the
+  right end of the first row (the tmux status line). The pane screen has *Top* and *Latest* for the same.
   An agent running inside an nvim `:terminal` has no tmux history (nvim is on the alternate screen), so the same
   two buttons drive nvim's own terminal window instead: *Top* leaves terminal mode and puts the window on the first
   line of the buffer (its scrollback, `scrollback` lines), *Bottom* returns to the last line and terminal mode, so
@@ -512,8 +536,10 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   button; tap one to open it full size. Only images already sent show: an unsent draft does not.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick
-  keys (two rows: Esc, Tab, left, right, Enter / up, down, ^C, y, n) and the composer are pinned above the
-  home indicator.
+  keys (two rows: Esc, Tab, Ctrl, Alt, [, ], Enter / left, up, down, right, ^C, y, n) and the composer are pinned above the
+  home indicator. **Ctrl** and **Alt** light up when tapped and apply to the next key, then clear: tap Ctrl then `y`
+  for Ctrl-Y, Alt then an arrow for Alt-arrow, or arm one and type a single letter in the message box (Ctrl then `r` sends
+  Ctrl-R and leaves the box alone). Keys they do not fit (Ctrl on Tab) go as they are.
 - **Images**: screenshots pasted into omp (and images omp's tools return, such as a `read` of a
   PNG) show as previews in the transcript; tap one to open it full size. They are served from
   omp's blob store (`OMP_BLOBS_DIR`, default `~/.omp/agent/blobs`) by `GET /api/blobs/<sha256>`,

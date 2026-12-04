@@ -3,30 +3,33 @@ import type { Snippet } from "../types.ts";
 
 interface Props {
   list: Snippet[];
+  project?: string; // the pane's project: a message can be kept for it alone
   direct: boolean;
   error: string | null;
   onDirect: (on: boolean) => void;
-  onAdd: (text: string) => Promise<void>;
-  onEdit: (id: string, text: string) => Promise<void>;
+  onAdd: (text: string, scoped: boolean) => Promise<void>;
+  onEdit: (id: string, text: string, scoped: boolean | undefined) => Promise<void>;
+  onMove: (id: string, by: -1 | 1) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onClose: () => void;
 }
 
-/** Add, change and remove the saved messages. Each change is saved on the server at once, so every device has the same ones. */
-export function SnippetsPanel({ list, direct, error, onDirect, onAdd, onEdit, onRemove, onClose }: Props) {
+/** Add, change, reorder and remove the saved messages. Each change is saved on the server at once, so every device has the same ones. */
+export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, onEdit, onMove, onRemove, onClose }: Props) {
   const [adding, setAdding] = useState("");
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [addScoped, setAddScoped] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; text: string; scoped: boolean | undefined } | null>(null);
 
   const add = async () => {
     try {
-      await onAdd(adding);
+      await onAdd(adding, addScoped);
       setAdding("");
     } catch {}
   };
   const save = async () => {
     if (!editing) return;
     try {
-      await onEdit(editing.id, editing.text);
+      await onEdit(editing.id, editing.text, editing.scoped);
       setEditing(null);
     } catch {}
   };
@@ -48,13 +51,25 @@ export function SnippetsPanel({ list, direct, error, onDirect, onAdd, onEdit, on
         </label>
         <form className="snip-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
           <textarea rows={2} value={adding} placeholder="New saved message" aria-label="New saved message" onChange={(e) => setAdding(e.target.value)} />
+          {project && (
+            <label className="snip-opt">
+              <input type="checkbox" checked={addScoped} onChange={(e) => setAddScoped(e.target.checked)} />
+              Only in {project}
+            </label>
+          )}
           <button type="submit" className="primary" disabled={!adding.trim()}>Add</button>
         </form>
         {list.length === 0 && <div className="notice">No saved messages.</div>}
-        {list.map((s) =>
+        {list.map((s, i) =>
           editing?.id === s.id ? (
             <form className="card snip-edit" key={s.id} onSubmit={(e) => { e.preventDefault(); void save(); }}>
-              <textarea rows={3} autoFocus value={editing.text} aria-label="Edit saved message" onChange={(e) => setEditing({ id: s.id, text: e.target.value })} />
+              <textarea rows={3} autoFocus value={editing.text} aria-label="Edit saved message" onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+              {project && (s.project === undefined || s.project === project) && (
+                <label className="snip-opt">
+                  <input type="checkbox" checked={editing.scoped} onChange={(e) => setEditing({ ...editing, scoped: e.target.checked })} />
+                  Only in {project}
+                </label>
+              )}
               <div className="snip-actions">
                 <button type="button" onClick={() => setEditing(null)}>Cancel</button>
                 <button type="submit" className="primary" disabled={!editing.text.trim()}>Save</button>
@@ -62,8 +77,10 @@ export function SnippetsPanel({ list, direct, error, onDirect, onAdd, onEdit, on
             </form>
           ) : (
             <div className="card snip-row" key={s.id}>
-              <span className="snip-text">{s.text}</span>
-              <button aria-label={`Edit "${s.text.slice(0, 40)}"`} onClick={() => setEditing({ id: s.id, text: s.text })}>Edit</button>
+              <span className="snip-text">{s.text}{s.project && <small className="snip-scope">only in {s.project}</small>}</span>
+              <button aria-label={`Move "${s.text.slice(0, 40)}" up`} disabled={i === 0} onClick={() => void onMove(s.id, -1).catch(() => {})}>↑</button>
+              <button aria-label={`Move "${s.text.slice(0, 40)}" down`} disabled={i === list.length - 1} onClick={() => void onMove(s.id, 1).catch(() => {})}>↓</button>
+              <button aria-label={`Edit "${s.text.slice(0, 40)}"`} onClick={() => setEditing({ id: s.id, text: s.text, scoped: s.project === undefined ? (project ? false : undefined) : s.project === project ? true : undefined })}>Edit</button>
               <button className="danger" aria-label={`Remove "${s.text.slice(0, 40)}"`} onClick={() => void remove(s)}>Remove</button>
             </div>
           ),

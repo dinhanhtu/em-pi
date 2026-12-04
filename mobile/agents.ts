@@ -23,23 +23,33 @@ export function launchHost(command: string): "shell" | "nvim" | null {
 
 // Keys are mapped to the bytes a terminal sends, used where tmux cannot be
 // addressed (an omp nested in an nvim :terminal buffer).
-export const KEY_BYTES: Record<string, string> = {
+const NAMED_BYTES: Record<string, string> = {
   Enter: "\r",
   Escape: "\x1b",
-  "C-c": "\x03",
-  "C-l": "\x0c",
   Tab: "\t",
   Up: "\x1b[A",
   Down: "\x1b[B",
   Left: "\x1b[D",
   Right: "\x1b[C",
-  y: "y",
-  n: "n",
 };
+// The typed keys a phone can send alone or with Ctrl / Alt. "-" is left out: tmux would read it as an option.
+const PLAIN = /^[A-Za-z0-9[\]]$/;
 
-export function isAllowedKey(key: unknown): key is keyof typeof KEY_BYTES {
-  return typeof key === "string" && Object.hasOwn(KEY_BYTES, key);
+/** The bytes for a key name: Enter, Escape, Tab, Up, Down, Left, Right, one of y n [ ], C-<letter>, or M-<a letter, digit, [ ], or a named key>. */
+export function keyBytes(key: unknown): string | null {
+  if (typeof key !== "string") return null;
+  if (Object.hasOwn(NAMED_BYTES, key)) return NAMED_BYTES[key]!;
+  if (key === "y" || key === "n" || key === "[" || key === "]") return key;
+  if (/^C-[a-z]$/.test(key)) return String.fromCharCode(key.charCodeAt(2) - 96);
+  if (key.startsWith("M-")) {
+    const rest = key.slice(2);
+    if (PLAIN.test(rest)) return `\x1b${rest}`;
+    if (Object.hasOwn(NAMED_BYTES, rest)) return `\x1b${NAMED_BYTES[rest]}`;
+  }
+  return null;
 }
+
+export const isAllowedKey = (key: unknown): key is string => keyBytes(key) !== null;
 
 export const MAX_LINE_CHARS = 4000;
 export const PANE_ID_RE = /^%\d+$/;

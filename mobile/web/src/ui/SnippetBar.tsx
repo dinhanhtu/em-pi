@@ -15,8 +15,9 @@ const sendOnTap = (): boolean => {
 /**
  * Saved messages as chips above the composer. A tap puts the text in the message box (so a stray tap sends nothing),
  * or sends it at once when "Send on tap" is on for this device. The last chip opens the editor.
+ * A message kept for one project shows only in that project's panes.
  */
-export function SnippetBar({ onUse, onSend }: { onUse: (text: string) => void; onSend: (text: string) => Promise<void> }) {
+export function SnippetBar({ onUse, onSend, project }: { onUse: (text: string) => void; onSend: (text: string) => Promise<void>; project?: string }) {
   const [list, setList] = useState<Snippet[] | null>(null);
   const [managing, setManaging] = useState(false);
   const [direct, setDirect] = useState(sendOnTap);
@@ -60,7 +61,7 @@ export function SnippetBar({ onUse, onSend }: { onUse: (text: string) => void; o
   return (
     <>
       <div className="snippets" role="toolbar" aria-label="Saved messages">
-        {list?.map((s) => (
+        {list?.filter((s) => !s.project || s.project === project).map((s) => (
           <button key={s.id} className="chip-btn" title={s.text} onClick={() => void use(s)}>{s.text}</button>
         ))}
         <button className="chip-btn snippet-edit" aria-label="Add or edit saved messages" onClick={() => setManaging(true)}>{list?.length ? "Edit" : "+ Add"}</button>
@@ -69,11 +70,13 @@ export function SnippetBar({ onUse, onSend }: { onUse: (text: string) => void; o
       {managing && (
         <SnippetsPanel
           list={list ?? []}
+          project={project}
           direct={direct}
           error={error}
           onDirect={toggleDirect}
-          onAdd={(text) => change(() => post("/api/snippets", { text }))}
-          onEdit={(id, text) => change(() => put(`/api/snippets/${id}`, { text }))}
+          onAdd={(text, scoped) => change(() => post("/api/snippets", { text, project: scoped ? project : null }))}
+          onEdit={(id, text, scoped) => change(() => put(`/api/snippets/${id}`, scoped === undefined ? { text } : { text, project: scoped ? project : null }))}
+          onMove={(id, by) => change(() => post("/api/snippets/move", { id, by }))}
           onRemove={(id) => change(() => del(`/api/snippets/${id}`))}
           onClose={() => setManaging(false)}
         />

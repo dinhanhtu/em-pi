@@ -1,7 +1,8 @@
-// GET /api/snippets lists them; POST adds {text}; PUT /api/snippets/<id> changes {text}; DELETE /api/snippets/<id> removes one.
+// GET /api/snippets lists them; POST adds {text, project?}; PUT /api/snippets/<id> changes {text, project?} (project null: all
+// projects); DELETE /api/snippets/<id> removes one; POST /api/snippets/move {id, by: -1 | 1} moves one place.
 
 import { isAuthed, requireWrite } from "./auth.ts";
-import { MAX_SNIPPETS, MAX_TEXT, parseText, snippets } from "./snippets.ts";
+import { MAX_SNIPPETS, MAX_TEXT, parseProject, parseText, snippets } from "./snippets.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 
@@ -13,17 +14,25 @@ export async function handleSnippets(req: Request, url: URL, token: string | nul
     if (!isAuthed(req, token)) return fail(401, "unauthorized");
     return Response.json({ ok: true, snippets: snippets().list() });
   }
+  if (id === "move" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const { id: target, by } = ((await req.json().catch(() => null)) ?? {}) as { id?: unknown; by?: unknown };
+    if (typeof target !== "string" || (by !== -1 && by !== 1)) return fail(400, "Give an id and by: -1 or 1.");
+    return snippets().move(target, by) ? Response.json({ ok: true, snippets: snippets().list() }) : fail(409, "It cannot move that way.");
+  }
   const ok = id ? req.method === "PUT" || req.method === "DELETE" : req.method === "POST";
   if (!ok) return null;
   const denied = requireWrite(req, token);
   if (denied) return denied;
   if (req.method === "DELETE") return snippets().remove(id!) ? Response.json({ ok: true }) : fail(404, "No such snippet.");
-  const text = parseText(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const text = parseText(body);
   if (text === null) return fail(400, `A snippet is 1 to ${MAX_TEXT} characters.`);
   if (!id) {
-    const added = snippets().add(text);
+    const added = snippets().add(text, parseProject(body));
     return added ? Response.json({ ok: true, snippet: added }) : fail(409, `At most ${MAX_SNIPPETS} snippets: remove some first.`);
   }
-  const edited = snippets().edit(id, text);
+  const edited = snippets().edit(id, text, parseProject(body));
   return edited ? Response.json({ ok: true, snippet: edited }) : fail(404, "No such snippet.");
 }

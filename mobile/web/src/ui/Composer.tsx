@@ -1,16 +1,19 @@
 import { useRef, useState } from "react";
 import { prepareImage } from "../image.ts";
+import { NO_MODS, withMods, type Mods } from "../keys.ts";
 import { PaperclipIcon } from "./icons.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
   ["Tab", "Tab", "Tab"],
-  ["\u2190", "Left", "Left"],
-  ["\u2192", "Right", "Right"],
+  ["[", "[", "Left bracket"],
+  ["]", "]", "Right bracket"],
   ["\u23ce", "Enter", "Enter"],
+  ["\u2190", "Left", "Left"],
   ["\u2191", "Up", "Up"],
   ["\u2193", "Down", "Down"],
+  ["\u2192", "Right", "Right"],
   ["^C", "C-c", "Control C"],
   ["y", "y", "y"],
   ["n", "n", "n"],
@@ -21,12 +24,17 @@ interface Props {
   onSend: (text: string) => Promise<void>;
 }
 
-export function QuickKeys({ onKey }: Pick<Props, "onKey">) {
+/** Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
+export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void }) {
+  const arm = (name: keyof Mods, label: string) => (
+    <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
+  );
   return (
     <div className="keys" role="toolbar" aria-label="Quick keys">
-      {KEYS.map(([label, key, name]) => (
-        <button key={key} aria-label={name} onClick={() => onKey(key)}>{label}</button>
-      ))}
+      {KEYS.slice(0, 2).map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
+      {arm("ctrl", "Ctrl")}
+      {arm("alt", "Alt")}
+      {KEYS.slice(2).map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
     </div>
   );
 }
@@ -40,7 +48,7 @@ interface Attached {
  * A message box. `onAttach` uploads one picture and returns the path the agent can read it at.
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  */
-export function Composer({ onSend, onAttach, working, onStop }: Pick<Props, "onSend"> & { onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void }) {
+export function Composer({ onSend, onAttach, working, onStop, project, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<Attached[]>([]);
@@ -109,7 +117,7 @@ export function Composer({ onSend, onAttach, working, onStop }: Pick<Props, "onS
           {error && <span className="attachment-note error" role="alert">{error}</span>}
         </div>
       )}
-      <SnippetBar onUse={useSnippet} onSend={onSend} />
+      <SnippetBar onUse={useSnippet} onSend={onSend} project={project} />
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
         <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>
@@ -121,7 +129,14 @@ export function Composer({ onSend, onAttach, working, onStop }: Pick<Props, "onS
           aria-label="Message to the agent"
           enterKeyHint="send"
           autoCapitalize="off"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            // With Ctrl or Alt armed, the one character just typed is sent as that combination instead of landing in the box.
+            const typed = value.length === text.length + 1 && value.startsWith(text) ? value.slice(-1) : "";
+            const combo = typed && (mods.ctrl || mods.alt) ? withMods(typed, mods) : typed;
+            if (onModKey && combo !== typed) onModKey(combo);
+            else setText(value);
+          }}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
         />
         {stop ? (

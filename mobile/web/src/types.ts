@@ -51,6 +51,7 @@ export interface NotifyPrefs {
 export interface Snippet {
   id: string;
   text: string;
+  project?: string; // kept for one project; absent: shown in every pane
 }
 
 /** A message pinned in a session, to come back to. */
@@ -85,6 +86,7 @@ export interface Entry {
   truncated?: boolean;
   images?: string[];
   at?: number; // where its line starts in the session file
+  diff?: string; // a file-changing tool call: "+" lines added, "-" removed, "@" the file or operation
 }
 
 export interface Task {
@@ -181,4 +183,15 @@ export interface Project {
   name: string;
   git: boolean;
   open: number; // panes already working in it
+}
+
+export interface AskField {
+  question: string;
+  multi: boolean;
+  options: { label: string; checked: boolean; disabled: boolean }[];
+}
+export interface AskInfo {
+  id: string;
+  fields: AskField[];
+  supported: boolean;
 }

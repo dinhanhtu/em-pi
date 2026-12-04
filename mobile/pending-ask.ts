@@ -2,6 +2,7 @@
 // text, so the screen heuristic cannot see it. The session log can: omp writes a
 // tool_execution_start for the ask and a toolResult only after you answer.
 
+import { parseAskForm, type AskForm } from "./ask-form.ts";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 
 const TAIL_BYTES = 512 * 1024;
@@ -9,22 +10,21 @@ const MAX_AGE_MS = 24 * 3_600_000;
 const cache = new Map<string, { size: number; mtime: number; info: AskInfo | null }>();
 
 export interface AskInfo {
-  question: string;
-  options: string[];
+  id: string;
+  form: AskForm;
 }
 
-/** The question and choices of the ask call with this id, from the assistant message that made it. */
+/** The form of the ask call with this id, from the assistant message that made it (empty when that line is cut off). */
 function askCall(tail: string, id: string): AskInfo {
   for (const line of tail.split("\n")) {
     if (!line.includes(id) || !line.includes('"toolCall"')) continue;
     try {
-      const blocks = (JSON.parse(line).message?.content ?? []) as { type?: string; id?: string; arguments?: { questions?: { question?: string; options?: { label?: string }[] }[] } }[];
-      const call = blocks.find((b) => b.type === "toolCall" && b.id === id);
-      const first = call?.arguments?.questions?.[0];
-      if (first) return { question: String(first.question ?? ""), options: (first.options ?? []).map((o) => String(o.label ?? "")).filter(Boolean) };
+      const blocks = (JSON.parse(line).message?.content ?? []) as { type?: string; id?: string; arguments?: { html?: unknown } }[];
+      const html = blocks.find((b) => b.type === "toolCall" && b.id === id)?.arguments?.html;
+      if (typeof html === "string") return { id, form: parseAskForm(html) };
     } catch {}
   }
-  return { question: "", options: [] };
+  return { id, form: { fields: [], supported: false } };
 }
 
 /** Pure: the newest ask in this tail of a session log that has no result yet, with what it asks; null when none is open. */

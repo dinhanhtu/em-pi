@@ -3,12 +3,23 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleSnippets } from "../snippet-routes.ts";
-import { MAX_SNIPPETS, MAX_TEXT, STARTERS, SnippetStore, parseText, useSnippets } from "../snippets.ts";
+import { MAX_SNIPPETS, MAX_TEXT, STARTERS, SnippetStore, parseProject, parseText, useSnippets } from "../snippets.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "em-pi-snippets-"));
 afterAll(() => {
   useSnippets(null);
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe("parseProject", () => {
+  test("a name is trimmed; empty or not text clears; absent says nothing", () => {
+    expect(parseProject({ project: "  koufu-v1 " })).toBe("koufu-v1");
+    expect(parseProject({ project: "" })).toBeNull();
+    expect(parseProject({ project: 5 })).toBeNull();
+    expect(parseProject({ project: null })).toBeNull();
+    expect(parseProject({ text: "x" })).toBeUndefined();
+    expect(parseProject(null)).toBeUndefined();
+  });
 });
 
 describe("parseText", () => {
@@ -52,6 +63,26 @@ describe("SnippetStore", () => {
     expect(new SnippetStore(file).list()).toEqual([]);
   });
 
+  test("move swaps with the neighbour, refuses the ends, and the order survives a restart", () => {
+    const store = new SnippetStore(file);
+    const [a, b, c] = store.list().map((s) => s.id);
+    expect(store.move(b!, -1)).toBe(true);
+    expect(store.move(b!, -1)).toBe(false);
+    expect(store.move(store.list().at(-1)!.id, 1)).toBe(false);
+    expect(store.move("nope", 1)).toBe(false);
+    expect(new SnippetStore(file).list().slice(0, 3).map((s) => s.id)).toEqual([b!, a!, c!]);
+  });
+
+  test("a snippet can be kept for one project: set, kept on a text-only edit, cleared with null", () => {
+    const store = new SnippetStore(file);
+    const mine = store.add("run koufu tests", "koufu-v1")!;
+    expect(new SnippetStore(file).list().at(-1)).toEqual({ id: mine.id, text: "run koufu tests", project: "koufu-v1" });
+    expect(store.edit(mine.id, "run the koufu tests")!.project).toBe("koufu-v1");
+    expect(store.edit(mine.id, "run the koufu tests", null)!.project).toBeUndefined();
+    expect("project" in new SnippetStore(file).list().at(-1)!).toBe(false);
+    expect("project" in store.add("plain")!).toBe(false);
+  });
+
   test("unknown ids change nothing, and a full list refuses another", () => {
     const store = new SnippetStore(file);
     expect(store.edit("nope", "x")).toBeNull();
@@ -78,6 +109,19 @@ describe("the snippet routes", () => {
     expect((await list()).at(-1)!.text).toBe("ship it now");
     expect((await call("DELETE", `/api/snippets/${added.snippet.id}`)).status).toBe(200);
     expect((await list()).map((s) => s.text)).toEqual(STARTERS);
+  });
+
+  test("move reorders through the route, and a project scope is set and cleared", async () => {
+    const [first, second] = await list();
+    expect((await call("POST", "/api/snippets/move", { id: second!.id, by: -1 })).status).toBe(200);
+    expect((await list()).slice(0, 2).map((s) => s.id)).toEqual([second!.id, first!.id]);
+    expect((await call("POST", "/api/snippets/move", { id: second!.id, by: -1 })).status).toBe(409);
+    expect((await call("POST", "/api/snippets/move", { id: second!.id, by: 2 })).status).toBe(400);
+    expect((await call("POST", "/api/snippets/move", { id: second!.id, by: 1 }, "t", false)).status).toBe(401);
+    const added = (await (await call("POST", "/api/snippets", { text: "only here", project: "em-pi" })).json()) as { snippet: { id: string; project?: string } };
+    expect(added.snippet.project).toBe("em-pi");
+    await call("PUT", `/api/snippets/${added.snippet.id}`, { text: "everywhere", project: null });
+    expect((await list()).at(-1)).toEqual({ id: added.snippet.id, text: "everywhere" });
   });
 
   test("bad text is 400, an unknown id 404, and every call needs a sign-in", async () => {

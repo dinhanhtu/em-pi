@@ -9,6 +9,7 @@ import { CONFIG_DIR } from "./auth.ts";
 export interface Snippet {
   id: string;
   text: string;
+  project?: string; // kept for one project (a pane's folder name); absent: shown everywhere
 }
 
 export const MAX_SNIPPETS = 50;
@@ -30,6 +31,15 @@ export function parseText(body: unknown): string | null {
   if (typeof text !== "string") return null;
   const t = text.replace(/\r\n?/g, "\n").trim();
   return t && t.length <= MAX_TEXT ? t : null;
+}
+
+/** A request body's project: a name to scope to, null to clear the scope, undefined when the body says nothing about it. */
+export function parseProject(body: unknown): string | null | undefined {
+  const p = (body as { project?: unknown } | null)?.project;
+  if (p === undefined) return undefined;
+  if (typeof p !== "string") return null;
+  const t = p.trim();
+  return t ? t.slice(0, 100) : null;
 }
 
 export class SnippetStore {
@@ -61,21 +71,35 @@ export class SnippetStore {
   }
 
   /** The new snippet goes last; null when the list is full. */
-  add(text: string): Snippet | null {
+  add(text: string, project?: string | null): Snippet | null {
     const rows = this.load();
     if (rows.length >= MAX_SNIPPETS) return null;
-    const s = { id: randomUUID().slice(0, 8), text };
+    const s: Snippet = { id: randomUUID().slice(0, 8), text, ...(project ? { project } : {}) };
     rows.push(s);
     this.save();
     return s;
   }
 
-  edit(id: string, text: string): Snippet | null {
+  /** `project`: undefined keeps the scope, null makes the snippet global. */
+  edit(id: string, text: string, project?: string | null): Snippet | null {
     const s = this.load().find((r) => r.id === id);
     if (!s) return null;
     s.text = text;
+    if (project === null) delete s.project;
+    else if (project !== undefined) s.project = project;
     this.save();
     return s;
+  }
+
+  /** Moves one place up (-1) or down (1); false when there is no such snippet or it is already at that end. */
+  move(id: string, by: -1 | 1): boolean {
+    const rows = this.load();
+    const i = rows.findIndex((r) => r.id === id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= rows.length) return false;
+    [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+    this.save();
+    return true;
   }
 
   remove(id: string): boolean {

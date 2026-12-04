@@ -34,22 +34,23 @@ test("an open ask beats both a busy screen and a quiet one", () => {
 });
 
 describe("pendingAskInfo", () => {
-  const call = (id: string, questions: unknown) =>
-    JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "hm" }, { type: "toolCall", id, name: "ask", arguments: { questions } }] } });
-  const q = [{ id: "scope", question: "Which stages does it deliver?", options: [{ label: "P1 only" }, { label: "P1+P2", description: "more" }] }];
+  const html = '<form><fieldset><legend>Which stages?</legend><label><input type="radio" name="s" value="a"> P1 only</label><label><input type="radio" name="s" value="b"> P1+P2</label></fieldset></form>';
+  const call = (id: string, h: string) =>
+    JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "hm" }, { type: "toolCall", id, name: "ask", arguments: { i: "x", html: h } }] } });
 
-  test("names the open ask's question and choices", () => {
-    const tail = [call("a", q), start("a", "ask")].join("\n");
-    expect(pendingAskInfo(tail, NOW)).toEqual({ question: "Which stages does it deliver?", options: ["P1 only", "P1+P2"] });
+  test("reads the open ask's form", () => {
+    const info = pendingAskInfo([call("a", html), start("a", "ask")].join("\n"), NOW);
+    expect(info?.id).toBe("a");
+    expect(info?.form.fields.map((f) => [f.question, f.options.map((o) => o.label)])).toEqual([["Which stages?", ["P1 only", "P1+P2"]]]);
   });
 
   test("with several open asks it is the newest one", () => {
-    const tail = [call("a", [{ question: "old?" }]), start("a", "ask"), call("b", [{ question: "new?" }]), start("b", "ask")].join("\n");
-    expect(pendingAskInfo(tail, NOW)?.question).toBe("new?");
+    const tail = [call("a", html.replace("Which stages?", "old?")), start("a", "ask"), call("b", html.replace("Which stages?", "new?")), start("b", "ask")].join("\n");
+    expect(pendingAskInfo(tail, NOW)?.form.fields[0]?.question).toBe("new?");
   });
 
-  test("an ask whose call is cut off is still open, just without its words", () => {
-    expect(pendingAskInfo(start("a", "ask"), NOW)).toEqual({ question: "", options: [] });
-    expect(pendingAskInfo([call("a", q), start("a", "ask"), result("a")].join("\n"), NOW)).toBeNull();
+  test("an ask whose call is cut off is still open, just without its form", () => {
+    expect(pendingAskInfo(start("a", "ask"), NOW)).toEqual({ id: "a", form: { fields: [], supported: false } });
+    expect(pendingAskInfo([call("a", html), start("a", "ask"), result("a")].join("\n"), NOW)).toBeNull();
   });
 });

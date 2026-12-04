@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { post } from "../api.ts";
+import { usePoll } from "../hooks.ts";
+import type { AskInfo } from "../types.ts";
+
+/** What the form already has ticked: the last radio, every checkbox. */
+function initial(ask: AskInfo): number[][] {
+  return ask.fields.map((f) => {
+    const on = f.options.flatMap((o, i) => (o.checked && !o.disabled ? [i] : []));
+    return f.multi ? on : on.slice(-1);
+  });
+}
+
+function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone: () => void }) {
+  const [picks, setPicks] = useState(() => initial(ask));
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = picks.every((p) => p.length > 0);
+
+  const choose = (qi: number, oi: number) =>
+    setPicks((all) => all.map((p, i) => (i !== qi ? p : !ask.fields[qi]!.multi ? [oi] : p.includes(oi) ? p.filter((n) => n !== oi) : [...p, oi])));
+  const send = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(paneId)}/ask`, { id: ask.id, answers: picks });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="ask-panel" aria-label="The agent is asking">
+      {ask.fields.map((q, qi) => (
+        <fieldset key={qi}>
+          <legend>{q.question}</legend>
+          {q.options.map((o, oi) => (
+            <label key={oi} className="ask-opt">
+              <input type={q.multi ? "checkbox" : "radio"} name={`ask-${qi}`} disabled={o.disabled} checked={picks[qi]!.includes(oi)} onChange={() => choose(qi, oi)} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {error && <div className="error" role="alert">{error}</div>}
+      <button className="primary" disabled={!ready || sending} onClick={() => void send()}>{sending ? "Sending…" : "Send answer"}</button>
+      <p className="ask-note">For a typed answer ("Other") or a note, use the terminal.</p>
+    </section>
+  );
+}
+
+/** The open ask form of an omp pane, when there is one. Forms that need typing are left to the terminal. */
+export function AskPanel({ paneId }: { paneId: string }) {
+  const open = usePoll<{ ask: AskInfo | null }>(`/api/panes/${encodeURIComponent(paneId)}/ask`, 3000);
+  const ask = open.data?.ask;
+  if (!ask) return null;
+  return ask.supported ? <AskForm key={ask.id} paneId={paneId} ask={ask} onDone={open.reload} /> : <section className="ask-panel"><p className="ask-note">The agent is asking something that needs typing: answer it in the terminal.</p></section>;
+}

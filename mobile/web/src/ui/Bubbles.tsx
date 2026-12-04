@@ -20,6 +20,14 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
   if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
+  if (e.kind === "tool" && e.diff) {
+    return (
+      <details className={`msg tool diff${mark}`} open={hit}>
+        <summary>{text}</summary>
+        <pre className="diff-lines">{e.diff.split("\n").map((l, i) => <span key={i} className={`dl-${l[0] === "+" ? "add" : l[0] === "-" ? "del" : "note"}`}>{l + "\n"}</span>)}</pre>
+      </details>
+    );
+  }
   if (e.kind === "tool") {
     return (
       <div className={`msg tool${mark}`}>

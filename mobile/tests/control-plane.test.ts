@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentOf, isAllowedKey } from "../agents.ts";
+import { agentOf, isAllowedKey, keyBytes } from "../agents.ts";
 import { isAuthed, isDirect, loadToken, requireWrite } from "../auth.ts";
 import { parseTasks } from "../emtasks.ts";
 import { DEDUPE_MS, IdleTracker, Notifier, buildPayload, type FinishEvent } from "../notify.ts";
@@ -47,8 +47,10 @@ describe("agent panes and keys", () => {
     expect(agentOf("nvim")).toBeNull();
   });
   test("only the allowlisted keys pass", () => {
+    expect([keyBytes("C-c"), keyBytes("C-d"), keyBytes("C-l"), keyBytes("M-x"), keyBytes("M-Up"), keyBytes("M-Enter"), keyBytes("["), keyBytes("Escape")]).toEqual(["\x03", "\x04", "\x0c", "\x1bx", "\x1b\x1b[A", "\x1b\r", "[", "\x1b"]);
     for (const k of ["Enter", "Escape", "C-c", "Tab", "Up", "Down", "Left", "Right", "y", "n"]) expect(isAllowedKey(k)).toBe(true);
-    for (const k of ["C-d", "q", "toString", "", 3, null]) expect(isAllowedKey(k)).toBe(false);
+    for (const k of ["[", "]", "C-d", "C-r", "M-x", "M-Up", "M-[", "M-Escape"]) expect(isAllowedKey(k)).toBe(true);
+    for (const k of ["q", "toString", "", 3, null, "C-C", "C-1", "C--", "M--", "-", "M-", "M-qq", "C-M-x", "M-toString", "C-"]) expect(isAllowedKey(k)).toBe(false);
   });
 });
 
@@ -194,7 +196,7 @@ describe("routes", () => {
     expect((await call(post("/api/panes/abc/send", { text: "hi" }, auth), c))?.status).toBe(400);
     expect((await call(post("/api/panes/%251/send", { text: "" }, auth), c))?.status).toBe(400);
     expect((await call(post("/api/panes/%251/send", { text: "x".repeat(4001) }, auth), c))?.status).toBe(400);
-    expect((await call(post("/api/panes/%251/key", { key: "C-d" }, auth), c))?.status).toBe(400);
+    expect((await call(post("/api/panes/%251/key", { key: "q" }, auth), c))?.status).toBe(400);
   });
 
   test("finish events through a proxy are refused, direct ones are accepted", async () => {

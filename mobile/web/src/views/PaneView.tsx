@@ -4,6 +4,7 @@ import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { plainScreen } from "../logic.ts";
+import { NO_MODS, type Mods } from "../keys.ts";
 import { go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
@@ -14,6 +15,7 @@ import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
+import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { Screen } from "../ui/Screen.tsx";
@@ -50,6 +52,7 @@ export function PaneView({ id }: { id: string }) {
   const find = finding && query ? { starts, length: query.length, current, focus: at.focus } : undefined;
   const [wrap, setWrap] = useStoredFlag("screen-wrap", false);
   const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
+  const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
   // The pane's current session, followed while the transcript is open so a new session replaces the old one.
   const session = usePoll<{ id: string }>(reading ? `${base}/session` : null, 5000);
@@ -93,8 +96,9 @@ export function PaneView({ id }: { id: string }) {
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
-          {keys && <QuickKeys onKey={(key) => act(() => post(`${base}/key`, { key }))} />}
-          <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} />
+          {data.agent === "omp" && <AskPanel paneId={id} />}
+          {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
+          <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
         data && (data.launch ? <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} /> : <div className="readonly">This pane is not running an agent: view only.</div>)
