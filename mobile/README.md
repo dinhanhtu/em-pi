@@ -277,6 +277,11 @@ Spec: `specs/002-session-transcripts/`.
   returns to the same list. The line under the box says how many sessions were
   covered, and when time ran out, that the list is not complete; pick one agent
   to go further.
+- **Quick keys** are one scrolling row (Esc, Enter, arrows, Tab, ^C, y, n,
+  Ctrl, Alt, brackets, backspace, then the extra keys behind the dots button).
+- **Recent.** The first chip above the message box lists the last messages sent
+  from this phone (20 kept, 8 shown, any pane). A tap puts one in the box; it is
+  not sent until you press Send.
 - **Drafts.** What is typed in a pane's message box is kept on the phone and put
   back when the pane is opened again; sending or emptying the box clears it, and
   a draft older than a week is dropped.

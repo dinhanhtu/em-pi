@@ -333,3 +333,21 @@ export function unpackDraft(raw: string | null, now: number): string {
     return "";
   }
 }
+
+const RECENT_MAX = 20;
+
+/** The messages sent lately, newest first, with `text` put first and an earlier copy of it dropped. */
+export function pushRecent(list: string[], text: string): string[] {
+  const t = text.trim();
+  return t ? [t, ...list.filter((x) => x !== t)].slice(0, RECENT_MAX) : list;
+}
+
+/** A stored list of recent messages, or [] when it is missing or damaged. */
+export function unpackRecent(raw: string | null): string[] {
+  try {
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}

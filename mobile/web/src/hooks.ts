@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get } from "./api.ts";
-import { packDraft, unpackDraft } from "./logic.ts";
+import { packDraft, pushRecent, unpackDraft, unpackRecent } from "./logic.ts";
 
 export interface Polled<T> {
   data: T | null;
@@ -126,4 +126,27 @@ export function useDraft(key: string | undefined): [string, (v: string | ((old: 
     } catch {}
   }, [key]);
   return [text, set];
+}
+
+const RECENT_KEY = "sent-recent";
+
+/** The messages sent from this phone lately (any pane), newest first, and a way to add one. */
+export function useRecent(): [string[], (text: string) => void] {
+  const [list, setList] = useState(() => {
+    try {
+      return unpackRecent(localStorage.getItem(RECENT_KEY));
+    } catch {
+      return [];
+    }
+  });
+  const add = useCallback((text: string) => {
+    setList((old) => {
+      const next = pushRecent(old, text);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+  return [list, add];
 }

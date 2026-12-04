@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useDraft, useStoredFlag } from "../hooks.ts";
+import { useDraft, useRecent, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
 import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
@@ -8,20 +8,23 @@ import { takeShare } from "../shareStash.ts";
 import { PaperclipIcon } from "./icons.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
+// One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, ^C, y, n) comes first, so it is in view without scrolling.
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
-  ["Tab", "Tab", "Tab"],
-  ["[", "[", "Left bracket"],
-  ["]", "]", "Right bracket"],
   ["\u23ce", "Enter", "Enter"],
-  ["\u232b", "BSpace", "Backspace"],
   ["\u2190", "Left", "Left"],
   ["\u2191", "Up", "Up"],
   ["\u2193", "Down", "Down"],
   ["\u2192", "Right", "Right"],
+  ["Tab", "Tab", "Tab"],
   ["^C", "C-c", "Control C"],
   ["y", "y", "y"],
   ["n", "n", "n"],
+];
+const AFTER_MODS: [label: string, key: string, name: string][] = [
+  ["[", "[", "Left bracket"],
+  ["]", "]", "Right bracket"],
+  ["\u232b", "BSpace", "Backspace"],
 ];
 
 // Behind the \u22ef key. Names are tmux's, which the server passes straight to `tmux send-keys`.
@@ -45,13 +48,18 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
   const [more, setMore] = useStoredFlag("pane-more-keys", false);
+  const row = useRef<HTMLDivElement>(null);
+  const open = (on: boolean) => {
+    setMore(on);
+    if (on) requestAnimationFrame(() => row.current?.scrollTo({ left: row.current.scrollWidth, behavior: "smooth" }));
+  };
   return (
-    <div className="keys" role="toolbar" aria-label="Quick keys">
-      {KEYS.slice(0, 2).map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
+    <div ref={row} className="keys" role="toolbar" aria-label="Quick keys">
+      {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
-      {KEYS.slice(2).map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
-      <button aria-pressed={more} aria-label="More keys" onClick={() => setMore(!more)}>{"\u22ef"}</button>
+      {AFTER_MODS.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
+      <button aria-pressed={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
       {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(key)}>{label}</button>)}
     </div>
   );
@@ -68,6 +76,7 @@ interface Attached {
  */
 export function Composer({ onSend, onAttach, working, onStop, project, draftKey, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useDraft(draftKey);
+  const [recent, remember] = useRecent();
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<Attached[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -130,6 +139,7 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
     setBusy(true);
     try {
       await onSend(files.length ? `${refs} ${value}` : value);
+      remember(value);
       files.forEach((f) => URL.revokeObjectURL(f.preview));
       setFiles([]);
       setText("");
@@ -160,7 +170,7 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
           {error && <span className="attachment-note error" role="alert">{error}</span>}
         </div>
       )}
-      <SnippetBar onUse={useSnippet} onSend={onSend} project={project} />
+      <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
         <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>

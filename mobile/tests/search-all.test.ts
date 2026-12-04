@@ -55,3 +55,21 @@ describe("message drafts", () => {
     for (const bad of [null, "", "{", "[]", '{"t":1,"at":2}', '{"t":"x"}']) expect(unpackDraft(bad, 5)).toBe("");
   });
 });
+
+import { pushRecent, unpackRecent } from "../web/src/logic.ts";
+describe("recent messages", () => {
+  test("newest first, no repeats, capped, blank ignored", () => {
+    expect(pushRecent(["b", "a"], " a ")).toEqual(["a", "b"]);
+    expect(pushRecent(["a"], "  ")).toEqual(["a"]);
+    let l: string[] = [];
+    for (let i = 0; i < 30; i++) l = pushRecent(l, `m${i}`);
+    expect(l.length).toBe(20);
+    expect(l[0]).toBe("m29");
+  });
+  test("damaged storage reads as empty", () => {
+    expect(unpackRecent("{")).toEqual([]);
+    expect(unpackRecent('{"a":1}')).toEqual([]);
+    expect(unpackRecent('["x",3,"y"]')).toEqual(["x", "y"]);
+    expect(unpackRecent(null)).toEqual([]);
+  });
+});
