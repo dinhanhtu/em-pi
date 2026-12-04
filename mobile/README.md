@@ -279,6 +279,10 @@ Spec: `specs/002-session-transcripts/`.
   panes, searches, exports, images, tasks, Git, Stats and every write. At most 120 saved responses, none older than
   14 days, and a 401 (revoked or expired device) wipes them. They live in this browser's Cache Storage, so anyone who
   can unlock the phone can read them. Every browser registers the worker now, push or not.
+- **Readable errors.** When the server answers with a page instead of JSON (a tunnel or proxy error page, or an open app
+  that is older than the server and asks for a route it does not have, which the server answers with the app's own
+  page), the screen says so ("The dashboard can't be reached (502)", "The server sent a page instead of data. Reload the
+  app to update it.", "Signed out. Reload the page to sign in again.") instead of a JSON parse error.
   - *Sub-agents*: a session's delegated work sits in a sibling directory `<session>/<name>.jsonl`
     (and `<session>/<name>/` for a sub-agent's own). They fold under the session's card as "N
     sub-agents" (all levels counted), each sub-agent's own indented below it and titled by its file name and opening at `#/session/<uuid>--<name>`

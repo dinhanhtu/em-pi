@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -392,5 +392,15 @@ describe("sending a task to an agent", () => {
     ];
     expect(agentTargets(panes, "em").map((p) => p.paneId)).toEqual(["%3", "%2", "%1", "%5"]);
     expect(panes.map((p) => p.paneId)).toEqual(["%1", "%2", "%3", "%4", "%5"]); // the caller's list is not reordered
+  });
+});
+
+describe("badReply", () => {
+  test("names the cause instead of a JSON parse error", () => {
+    expect(badReply(502)).toContain("can't be reached (502)");
+    expect(badReply(504)).toContain("(504)");
+    expect(badReply(401)).toContain("Signed out");
+    expect(badReply(200)).toContain("Reload the app");
+    expect(badReply(500)).toBe("The server sent an unexpected reply (500).");
   });
 });

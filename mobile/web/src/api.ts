@@ -1,4 +1,11 @@
+import { badReply } from "./logic.ts";
 import { savedTime, setOffline } from "./offline.ts";
+
+/** The JSON body of an answer; a page or an empty reply (a proxy error, an app older than the server) becomes a readable error. */
+async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: string }> {
+  if (!(res.headers.get("content-type") ?? "").includes("json")) throw new Error(badReply(res.status));
+  return (await res.json()) as T & { ok?: boolean; error?: string };
+}
 
 export async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -7,7 +14,7 @@ export async function get<T>(url: string): Promise<T> {
     location.reload(); // token cookie expired: the server answers with the sign-in page
     throw new Error("unauthorized");
   }
-  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
@@ -18,7 +25,7 @@ export async function post<T = { ok: boolean }>(url: string, data?: unknown): Pr
     headers: { "content-type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
-  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
@@ -30,21 +37,21 @@ export async function upload<T>(url: string, file: Blob): Promise<T> {
     location.reload();
     throw new Error("unauthorized");
   }
-  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Upload failed");
   return body;
 }
 
 export async function del<T = { ok: boolean }>(url: string): Promise<T> {
   const res = await fetch(url, { method: "DELETE" });
-  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
 
 export async function put<T = { ok: boolean }>(url: string, data: unknown): Promise<T> {
   const res = await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
-  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
