@@ -694,6 +694,6 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
     total spread over its requests by weight (output 5x, cache read 0.1x, cache write 1.25x),
     so ranges and charts can split it by time; it sums to within 1% of what Claude Code
     recorded (a session with only synthetic error messages keeps its cost unattributed).
-- **Theme** follows the phone; the sun button cycles auto, light, dark. The look is the Mesbah Lab "Ada" style: a deep plum background with a magenta glow (soft lilac in light mode), pill buttons, translucent rounded cards, Geist for text and Instrument Serif for titles. Both fonts are served from `web/public/fonts`, so nothing loads from a third party. The Android shell's launch colour (`android/.../colors.xml`) is still the old dark grey.
+- **Theme** follows the phone; the sun button cycles auto, light, dark. The look follows the Mesbah Lab "Geneva" template, tuned for night: near-black (`#111`) with slightly softer than white text, charcoal cards, pill buttons, a single soft green accent (`#99ff82`, dark text on it) and Mona Sans throughout. The font is served from `web/public/fonts`, so nothing loads from a third party. Light mode is a neutral warm grey with the same green. The Android shell's launch colour (`android/.../colors.xml`, `#111418`) is close enough to the new background not to flash.
 - Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
   transcript grouping). The bundle is about 75 KB gzipped.

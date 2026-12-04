@@ -72,6 +72,6 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | J | Cost and token dashboard (was #10) | | M |
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |
 | L | Voice input in the composer (was #6) | The phone keyboard's own mic already types into the message box; a server-side whisper costs about 5 cores and 500 MB per clip. | Dropped (tried and removed) |
-| R | Restyle like the Ada template (plum/magenta, pill buttons, Geist + Instrument Serif) | The old blue-grey look was plain. | S, built |
+| R | Restyle: Ada (plum) first, then Geneva (near-black, green, Mona Sans) for easy night reading | The old blue-grey look was plain, and the plum was too busy at night. | S, built (Geneva) |
 
 Suggested order: A, B, C together, then K.

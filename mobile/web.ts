@@ -8,11 +8,11 @@ const PUBLIC_DIR = join(import.meta.dir, "web", "dist");
 export function loginPage(error?: string, status = 401): Response {
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>em-pi dashboard — sign in</title>
-<style>body{font:16px system-ui,sans-serif;background:#0b050e radial-gradient(90% 70% at 90% 105%,#ee28f238,transparent 65%),radial-gradient(60% 50% at 0 0,#9a29e024,transparent 70%);color:#f6eff7;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
-form{background:#1e0f24d9;border:1px solid #ffffff1f;padding:24px;border-radius:20px;width:min(320px,90vw)}
-h2{font:400 30px Georgia,serif;margin:0 0 12px}
-input{width:100%;padding:12px 16px;margin:8px 0 16px;border-radius:999px;border:1px solid #ffffff1f;background:#ffffff0f;color:#f6eff7;font-size:16px;box-sizing:border-box}
-button{width:100%;min-height:44px;padding:12px;border-radius:999px;border:0;background:#ca23eb;color:#fdfbfe;font-size:16px;box-shadow:0 0 18px #ca23eb66}
+<style>@font-face{font-family:"Mona Sans";src:url(/fonts/mona-sans-latin.woff2) format("woff2");font-weight:200 900}body{font:16px "Mona Sans",system-ui,sans-serif;background:#111;color:#e9e9e9;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
+form{background:#181818;border:1px solid #ffffff1f;padding:24px;border-radius:20px;width:min(320px,90vw)}
+h2{font:600 24px "Mona Sans",system-ui,sans-serif;margin:0 0 12px}
+input{font-family:inherit;width:100%;padding:12px 16px;margin:8px 0 16px;border-radius:999px;border:1px solid #ffffff1f;background:#ffffff0f;color:#e9e9e9;font-size:16px;box-sizing:border-box}
+button{font-family:inherit;width:100%;min-height:44px;padding:12px;border-radius:999px;border:0;background:#99ff82;color:#0d1a0a;font-weight:600;font-size:16px}
 p.err{color:#ff6568}</style></head><body>
 <form method="GET" action="/login">
 <h2>em-pi dashboard</h2>
