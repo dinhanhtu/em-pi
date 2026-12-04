@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
+import { androidNotify } from "../android.ts";
 import { BellIcon } from "./icons.tsx";
 
 const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -16,11 +17,22 @@ async function current() {
 
 export function PushButton({ onMessage }: { onMessage: (m: string | null) => void }) {
   const [on, setOn] = useState(false);
+  // The app's WebView cannot receive web push: its bell flips the app's own notification connection instead.
+  const app = androidNotify();
+  const [appOn, setAppOn] = useState(app?.on ?? false);
 
   useEffect(() => {
-    if (!supported) return;
+    if (!supported || app) return;
     navigator.serviceWorker.register("/sw.js").then(current).then((s) => setOn(!!s)).catch(() => {});
   }, []);
+
+  if (app) {
+    return (
+      <button className="icon-btn" aria-label={appOn ? "Turn notifications off" : "Turn notifications on"} aria-pressed={appOn} onClick={() => { app.set(!appOn); setAppOn(!appOn); }}>
+        <BellIcon on={appOn} />
+      </button>
+    );
+  }
 
   if (!supported) {
     return (
