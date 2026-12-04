@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { get } from "../api.ts";
 import { copyText } from "../clipboard.ts";
 
@@ -9,7 +9,7 @@ interface Exported {
 }
 
 /** The conversation of a session, in full, as Markdown: copy it, or save it as a file. */
-export function CopyAll({ id }: { id: string }) {
+export function CopyAll({ id, children }: { id: string; children?: ReactNode }) {
   const [state, setState] = useState<{ busy: boolean; note: string | null; error: boolean }>({ busy: false, note: null, error: false });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -32,6 +32,7 @@ export function CopyAll({ id }: { id: string }) {
     <div className="copy-all">
       <button className="chip-btn" disabled={state.busy} onClick={() => void copy()}>{state.busy ? "Copying…" : "Copy all"}</button>
       <a className="chip-btn" href={`/api/sessions/${id}?export=md&download=1&max=64000000`} download>Download .md</a>
+      {children}
       <span className={state.error ? "copy-note error-text" : "copy-note"} role="status" aria-live="polite">{state.note}</span>
     </div>
   );

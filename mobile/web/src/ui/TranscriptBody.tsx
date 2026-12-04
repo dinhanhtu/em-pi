@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { get } from "../api.ts";
+import { del, get, post } from "../api.ts";
 import { groupEntries, mergeLatest, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
-import type { Entry, Hit, SessionRow } from "../types.ts";
+import type { Entry, Hit, Pin, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
+import { PinsPanel } from "./PinsPanel.tsx";
 import { SelectBar } from "./SelectBar.tsx";
 import { TranscriptSearch } from "./TranscriptSearch.tsx";
 import { SubAgents } from "./SubAgents.tsx";
@@ -34,6 +35,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   const [later, setLater] = useState<number | null>(null); // the view starts at the session's first message and the rest is not loaded yet
   // While selecting, new messages are not added and the view does not follow the end: either would move or drop the selection.
   const [searching, setSearching] = useState(false);
+  const [pins, setPins] = useState<Pin[]>([]);
+  const [showPins, setShowPins] = useState(false);
   const [hitId, setHitId] = useState<string | null>(null); // the message a search result opened, marked
   const [selecting, setSelecting] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -96,6 +99,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     setLater(null);
     setHitId(null);
     setSearching(false);
+    setShowPins(false);
+    setPins([]);
     autoLoads.current = 0;
     void load(null, "replace");
   }, [load, id]);
@@ -151,8 +156,34 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     setSelecting(false);
     if (live && later === null) void load(null, "merge"); // catch up on what came meanwhile
   };
-  const pick = (hit: Hit) => {
+  useEffect(() => {
+    let live = true;
+    get<{ pins: Pin[] }>(`/api/pins?session=${encodeURIComponent(id)}`).then((r) => live && setPins(r.pins), () => {});
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  const togglePin = async (e: Entry) => {
+    const was = pins.find((p) => p.id === e.id);
+    try {
+      if (was) {
+        await del(`/api/pins?session=${encodeURIComponent(id)}&id=${encodeURIComponent(e.id)}`);
+        setPins((old) => old.filter((p) => p.id !== e.id));
+      } else if (e.at !== undefined && (e.kind === "user" || e.kind === "assistant")) {
+        await post("/api/pins", { session: id, id: e.id, at: e.at, ts: e.ts, kind: e.kind, snippet: e.text });
+        const r = await get<{ pins: Pin[] }>(`/api/pins?session=${encodeURIComponent(id)}`);
+        setPins(r.pins);
+      }
+    } catch (err) {
+      window.alert((err as Error).message);
+    }
+  };
+  const unpin = (p: Pin) => void togglePin({ id: p.id } as Entry);
+
+  const pick = (hit: Pick<Hit, "id" | "at">) => {
     setSearching(false);
+    setShowPins(false);
     setHitId(hit.id);
     void load(hit.at, "start"); // the session read from that message, with what is older behind Load earlier
   };
@@ -185,9 +216,9 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
       {!!page?.children?.length && <div className="totals-bar"><SubAgents rows={page.children} /></div>}
       <div className="content" ref={box} onScroll={onScroll} onLoadCapture={keepPinned}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
-        {entries.length > 0 && !selecting && <CopyAll key={id} id={id} />}
+        {entries.length > 0 && !selecting && <CopyAll key={id} id={id}>{pins.length > 0 && <button className="chip-btn" onClick={() => setShowPins(true)}>Pinned {pins.length}</button>}</CopyAll>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
-        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} />))}
+        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} pin={{ on: pins.some((p) => p.id === b.entry.id), toggle: () => void togglePin(b.entry) }} />))}
         {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}
@@ -199,6 +230,7 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
           <button className="latest" onClick={startSelecting}>Select</button>
         </div>
       )}
+      <PinsPanel pins={pins} open={showPins} onClose={() => setShowPins(false)} onPick={pick} onUnpin={unpin} />
       <TranscriptSearch key={id} id={id} open={searching} onClose={() => setSearching(false)} onPick={pick} />
       {(away || later !== null) && !selecting && <button className="latest primary" onClick={latest}>Latest</button>}
     </div>

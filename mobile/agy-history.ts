@@ -120,6 +120,7 @@ export function agyHistory(id: string, root = agyDir()): Entry[] {
   } finally {
     db?.close();
   }
+  entries.forEach((e, i) => (e.at = HIST_BASE + i)); // opens at its place in the history
   cache.set(file, { sig, entries });
   return entries;
 }

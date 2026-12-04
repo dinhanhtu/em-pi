@@ -15,6 +15,7 @@ export interface Entry {
   tool?: string;
   truncated?: boolean;
   images?: string[]; // URLs of images attached to the entry
+  at?: number; // where its line starts in the session file: open the session there to see it first
 }
 
 const CHUNK = 1024 * 1024;
@@ -126,6 +127,7 @@ export async function readPage(file: string, before?: number, limit = 40, linePa
       }
       for (let i = lines.length - 1; i >= 0; i--) {
         const got = lineParser(lines[i]!.text);
+        for (const e of got) e.at = lines[i]!.at;
         if (got.length) {
           pages.push(got);
           count += got.length;

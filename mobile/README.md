@@ -326,6 +326,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   that older messages are left out; `&max=<bytes>` sets the limit. For agy, steps from its older database history
   are still cut at 4000 characters. A phone browser may refuse the clipboard after the wait for a long export; the
   message then says so and Download still works. The Android app's WebView does not save downloads.
+- **Pin a message** (*Pin* next to *Copy* on each of your messages and the agent's): keeps it so you can jump back
+  to it later. Pins are stored on the server, in `~/.config/em-pi/pins.json` (mode 600, at most 500), so every
+  device sees them: `GET /api/pins?session=<id>`, `POST /api/pins {session, id, at, ts, kind, snippet}` and
+  `DELETE /api/pins?session=&id=` (the last two need the write token). Once a session has pins, **Pinned n**
+  appears beside *Copy all*: it lists them in conversation order, tapping one opens the session at that message
+  (the same forward read as *Top* and search, from the message's position in the session file, which every
+  transcript entry now carries as `at`) and outlines it; *Unpin* removes it. A pin is a position in the file, so it
+  stays valid while the file only grows.
 - **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
   are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
   touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.

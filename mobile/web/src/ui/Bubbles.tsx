@@ -16,7 +16,7 @@ function Images({ urls }: { urls: string[] }) {
   );
 }
 
-export function Bubble({ e, hit = false }: { e: Entry; hit?: boolean }) {
+export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?: { on: boolean; toggle: () => void } }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
   if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
@@ -43,6 +43,7 @@ export function Bubble({ e, hit = false }: { e: Entry; hit?: boolean }) {
       {e.images && <Images urls={e.images} />}
       <div className="msg-foot">
         <time>{stamp(e.ts)}</time>
+        {pin && e.at !== undefined && <button aria-pressed={pin.on} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>}
         <CopyButton text={() => (e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text)} onError={(m) => window.alert(m)} />
       </div>
     </div>

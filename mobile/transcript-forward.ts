@@ -32,7 +32,9 @@ export async function readForward(file: string, after = 0, limit = 40, lineParse
       for (let from = 0; from < whole; ) {
         const nl = buf.indexOf(10, from);
         const to = nl < 0 || nl >= whole ? whole : nl;
-        if (to > from) entries.push(...lineParser(buf.toString("utf8", from, to)));
+        if (to > from) {
+          for (const e of lineParser(buf.toString("utf8", from, to))) entries.push(Object.assign(e, { at: pos + from }));
+        }
         from = to + 1;
         if (entries.length >= want) return { entries, next: pos + from < size ? pos + from : null };
       }

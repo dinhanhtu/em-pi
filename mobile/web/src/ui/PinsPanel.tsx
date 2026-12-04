@@ -1,0 +1,27 @@
+import type { Pin } from "../types.ts";
+
+const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+
+/** The messages pinned in this session, in conversation order: tap one to open the session at it. */
+export function PinsPanel({ pins, open, onClose, onPick, onUnpin }: { pins: Pin[]; open: boolean; onClose: () => void; onPick: (pin: Pin) => void; onUnpin: (pin: Pin) => void }) {
+  return (
+    <div className="search-panel" hidden={!open} role="dialog" aria-label="Pinned messages">
+      <div className="find-bar">
+        <h2 className="pins-title">Pinned messages</h2>
+        <button aria-label="Close pinned messages" onClick={onClose}>✕</button>
+      </div>
+      <div className="search-results">
+        {pins.length === 0 && <div className="notice">Nothing pinned in this session.</div>}
+        {pins.map((p) => (
+          <div className="pin-row" key={p.id}>
+            <button className="card search-hit" onClick={() => onPick(p)}>
+              <span className="sub">{[p.kind === "user" ? "You" : "Agent", stamp(p.ts)].filter(Boolean).join(" · ")}</span>
+              <span className="snippet">{p.snippet || "(no text)"}</span>
+            </button>
+            <button className="pin-remove" aria-label="Unpin this message" onClick={() => onUnpin(p)}>Unpin</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

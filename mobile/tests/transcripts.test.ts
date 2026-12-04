@@ -99,6 +99,17 @@ describe("readForward", () => {
   });
 });
 
+describe("entry positions", () => {
+  test("an entry's `at`, from a backward or a forward page, opens the session at that entry", async () => {
+    const back = (await readPage(fileA, undefined, 6)).entries;
+    const fwd = (await readForward(fileA, 0, 6)).entries;
+    for (const e of [...back, ...fwd]) {
+      expect(e.at).toBeGreaterThan(0);
+      expect((await readForward(fileA, e.at, 1)).entries[0]!.id.split(":")[0]).toBe(e.id.split(":")[0]!);
+    }
+  });
+});
+
 describe("readPage", () => {
   test("pages back through a multi-MB file with no gaps or duplicates", async () => {
     const seen: string[] = [];

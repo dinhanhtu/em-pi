@@ -39,6 +39,17 @@ export interface SessionRow {
   children?: SessionRow[]; // sub-agents under this one, each with its own nested
 }
 
+/** A message pinned in a session, to come back to. */
+export interface Pin {
+  session: string;
+  id: string;
+  at: number;
+  ts: string;
+  kind: "user" | "assistant";
+  snippet: string;
+  pinnedAt: number;
+}
+
 /** A message that matches a transcript search; `at` is where to open the session so that it comes first. */
 export interface Hit {
   id: string;
@@ -57,6 +68,7 @@ export interface Entry {
   tool?: string;
   truncated?: boolean;
   images?: string[];
+  at?: number; // where its line starts in the session file
 }
 
 export interface Task {
