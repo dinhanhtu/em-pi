@@ -190,6 +190,28 @@ export function countdownLabel(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** `text` cut into the parts that are `query` (any case) and the parts between, for showing a match. */
+export function highlightParts(text: string, query: string): { text: string; hit: boolean }[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [{ text, hit: false }];
+  const lower = text.toLowerCase();
+  const out: { text: string; hit: boolean }[] = [];
+  let at = 0;
+  for (let i = lower.indexOf(q); i >= 0; i = lower.indexOf(q, at)) {
+    if (i > at) out.push({ text: text.slice(at, i), hit: false });
+    out.push({ text: text.slice(i, i + q.length), hit: true });
+    at = i + q.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), hit: false });
+  return out;
+}
+
+/** How far back a search has read, as a percentage of the file; null when the cursor is not a position in it (agy's history). */
+export function searchedPercent(cursor: number | null, size: number): number | null {
+  if (cursor === null) return 100;
+  return size > 0 && cursor <= size ? Math.floor((1 - cursor / size) * 100) : null;
+}
+
 /** Projects whose name contains every word of the query (any case); with no query, all of them. */
 export function filterProjects(projects: Project[], query: string): Project[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

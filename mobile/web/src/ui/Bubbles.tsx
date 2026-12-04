@@ -15,12 +15,13 @@ function Images({ urls }: { urls: string[] }) {
   );
 }
 
-export function Bubble({ e }: { e: Entry }) {
+export function Bubble({ e, hit = false }: { e: Entry; hit?: boolean }) {
+  const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
   if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
   if (e.kind === "tool") {
     return (
-      <div className="msg tool">
+      <div className={`msg tool${mark}`}>
         {text}
         {e.images && <Images urls={e.images} />}
       </div>
@@ -28,7 +29,7 @@ export function Bubble({ e }: { e: Entry }) {
   }
   if (e.kind === "result") {
     return (
-      <details className="result" open={!!e.images}>
+      <details className={`result${mark}`} open={!!e.images || hit}>
         <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
         {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>
@@ -36,7 +37,7 @@ export function Bubble({ e }: { e: Entry }) {
     );
   }
   return (
-    <div className={`msg ${e.kind}`}>
+    <div className={`msg ${e.kind}${mark}`}>
       {e.kind === "assistant" ? <Markdown text={text} /> : text}
       {e.images && <Images urls={e.images} />}
       <time>{stamp(e.ts)}</time>
@@ -44,13 +45,13 @@ export function Bubble({ e }: { e: Entry }) {
   );
 }
 
-export function ToolGroup({ entries }: { entries: Entry[] }) {
+export function ToolGroup({ entries, hitId }: { entries: Entry[]; hitId?: string | null }) {
   const calls = entries.filter((e) => e.kind === "tool");
   const names = [...new Set(calls.map((e) => e.tool ?? e.text.split(":")[0]))].slice(0, 4).join(", ");
   return (
-    <details className="tools">
+    <details className="tools" open={entries.some((e) => e.id === hitId)}>
       <summary>{calls.length || entries.length} tool call{(calls.length || entries.length) === 1 ? "" : "s"}{names && ` · ${names}`}</summary>
-      {entries.map((e) => <Bubble key={e.id} e={e} />)}
+      {entries.map((e) => <Bubble key={e.id} e={e} hit={e.id === hitId} />)}
     </details>
   );
 }

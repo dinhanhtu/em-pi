@@ -308,6 +308,15 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   shows it from its first line. A *Load later* button then reads on towards the present (`after=<next>`), and
   *Latest* jumps back to the newest messages; the view does not follow new messages while the end is not
   loaded. Once everything is loaded, or when nothing older exists, *Top* just scrolls to the first message.
+- **Search** in the transcript (a button at the top right, next to *Top* and *Select*): finds a word anywhere in
+  the session, not just in the part loaded. `GET /api/sessions/:id?q=word` (2 to 200 characters, any case) reads
+  the whole file from its end, newest match first, at most 64 MB and 20 matches per call, and answers
+  `{hits, cursor, size}`; `&before=<cursor>` carries on. The panel lists each match with who said it, when, and the
+  words around it; with no match in a stretch it keeps reading by itself, and **Search older (n% searched)**
+  reads further back. Only what the transcript shows matches (thinking blocks are not in it). Tapping a result
+  opens the session at that message (`after=<hit.at>`, the same forward read as *Top*), outlines it, and leaves
+  what is older behind *Load earlier*. The results stay in the panel until you switch session. A 667 MB session
+  is searched end to end in about 5 seconds. For agy the log is searched first, then the database's older steps.
 - **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
   are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
   touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.

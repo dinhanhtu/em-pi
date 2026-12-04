@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -290,5 +290,32 @@ describe("filterProjects", () => {
   test("every word must match", () => {
     expect(filterProjects(projects, "koufu cms").map((p) => p.name)).toEqual(["Koufu-CMS"]);
     expect(filterProjects(projects, "koufu pi")).toEqual([]);
+  });
+});
+
+describe("highlightParts", () => {
+  test("marks every occurrence in any case and keeps the text between", () => {
+    expect(highlightParts("Needle in a needle stack", "NEEDLE")).toEqual([
+      { text: "Needle", hit: true },
+      { text: " in a ", hit: false },
+      { text: "needle", hit: true },
+      { text: " stack", hit: false },
+    ]);
+  });
+  test("no occurrence, or no query, leaves the text whole; a regex character is just text", () => {
+    expect(highlightParts("plain", "zzz")).toEqual([{ text: "plain", hit: false }]);
+    expect(highlightParts("plain", " ")).toEqual([{ text: "plain", hit: false }]);
+    expect(highlightParts("a.b (c)", "(c)")).toEqual([{ text: "a.b ", hit: false }, { text: "(c)", hit: true }]);
+  });
+});
+
+describe("searchedPercent", () => {
+  test("how far back from the end of the file the search has got", () => {
+    expect(searchedPercent(250, 1000)).toBe(75);
+    expect(searchedPercent(null, 1000)).toBe(100);
+  });
+  test("a cursor that is not a position in the file (agy's history) has no percentage", () => {
+    expect(searchedPercent(2 ** 40 + 3, 1000)).toBeNull();
+    expect(searchedPercent(5, 0)).toBeNull();
   });
 });

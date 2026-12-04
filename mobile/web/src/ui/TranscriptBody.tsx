@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { groupEntries, mergeLatest, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
-import type { Entry, SessionRow } from "../types.ts";
+import type { Entry, Hit, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { SelectBar } from "./SelectBar.tsx";
+import { TranscriptSearch } from "./TranscriptSearch.tsx";
 import { SubAgents } from "./SubAgents.tsx";
 
 export interface Page {
@@ -31,6 +32,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   const [down, setDown] = useState(false); // scrolled away from the oldest message shown
   const [later, setLater] = useState<number | null>(null); // the view starts at the session's first message and the rest is not loaded yet
   // While selecting, new messages are not added and the view does not follow the end: either would move or drop the selection.
+  const [searching, setSearching] = useState(false);
+  const [hitId, setHitId] = useState<string | null>(null); // the message a search result opened, marked
   const [selecting, setSelecting] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -90,6 +93,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     inflight.current = false;
     setEntries([]);
     setLater(null);
+    setHitId(null);
+    setSearching(false);
     autoLoads.current = 0;
     void load(null, "replace");
   }, [load, id]);
@@ -145,7 +150,13 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     setSelecting(false);
     if (live && later === null) void load(null, "merge"); // catch up on what came meanwhile
   };
+  const pick = (hit: Hit) => {
+    setSearching(false);
+    setHitId(hit.id);
+    void load(hit.at, "start"); // the session read from that message, with what is older behind Load earlier
+  };
   const latest = () => {
+    setHitId(null);
     pinned.current = true;
     autoLoads.current = 0;
     void load(null, "replace");
@@ -174,7 +185,7 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
       <div className="content" ref={box} onScroll={onScroll} onLoadCapture={keepPinned}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
-        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} /> : <Bubble key={b.entry.id} e={b.entry} />))}
+        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} />))}
         {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}
@@ -182,9 +193,11 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
       {!selecting && entries.length > 0 && (
         <div className="float-row">
           {(down || page?.cursor != null) && <button className="latest" disabled={busy} onClick={top}>Top</button>}
+          <button className="latest" onClick={() => setSearching(true)}>Search</button>
           <button className="latest" onClick={startSelecting}>Select</button>
         </div>
       )}
+      <TranscriptSearch key={id} id={id} open={searching} onClose={() => setSearching(false)} onPick={pick} />
       {(away || later !== null) && !selecting && <button className="latest primary" onClick={latest}>Latest</button>}
     </div>
   );

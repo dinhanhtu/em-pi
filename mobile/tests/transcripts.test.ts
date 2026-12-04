@@ -163,6 +163,15 @@ describe("session list and routes", () => {
     expect(body.next).not.toBeNull();
   });
 
+  test("?q= searches the whole session; a query that is too short or too long is refused", async () => {
+    const body = (await (await get(`/api/sessions/${ID_A}?q=question%20150`, "t"))!.json()) as { hits: { id: string }[]; cursor: number | null; size: number };
+    expect(body.hits.map((h) => h.id)).toEqual(["q150:0"]);
+    expect(body.size).toBeGreaterThan(0);
+    expect((await get(`/api/sessions/${ID_A}?q=x`, "t"))?.status).toBe(400);
+    expect((await get(`/api/sessions/${ID_A}?q=${"x".repeat(201)}`, "t"))?.status).toBe(400);
+    expect((await get(`/api/sessions/${ID_A}?q=question`, null))?.status).toBe(403);
+  });
+
   test("only real UUIDs resolve to a file", () => {
     expect(findSessionFile(ID_A)).toBe(fileA);
     expect(findSessionFile("../../etc/passwd")).toBeNull();

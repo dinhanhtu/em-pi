@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mediaUrl } from "../agy-media.ts";
-import { agyForward, agyPage, firstTranscriptStep, HIST_BASE } from "../agy-history.ts";
+import { agyForward, agyPage, agySearch, firstTranscriptStep, HIST_BASE } from "../agy-history.ts";
 import { agyLineParser } from "../agy-transcript.ts";
 
 const ID = "bb00000b-0000-4000-8000-00000000000b";
@@ -115,6 +115,16 @@ describe("agy history", () => {
     const third = await agyPage(ID, second.cursor!, 4, parse(), root);
     expect(third.entries.map((e) => e.id)).toEqual(["0:0", "2:0"]);
     expect(third.cursor).toBeNull();
+  });
+
+  test("search covers the log and then the database history, newest first, and each hit opens where it is", async () => {
+    const hit = async (q: string) => (await agySearch(ID, q, undefined, parse(), root)).hits.map((h) => [h.id, h.at >= HIST_BASE ? "hist" : "log"]);
+    expect(await hit("still here")).toEqual([["51:0", "log"]]);
+    expect(await hit("login")).toEqual([["0:0", "hist"]]);
+    expect(await hit("Looking")).toEqual([["2:0", "hist"]]);
+    const [h] = (await agySearch(ID, "login", undefined, parse(), root)).hits;
+    expect((await agyForward(ID, h!.at, 2, parse(), root)).entries[0]!.id).toBe("0:0");
+    expect((await agySearch(ID, "injected context", undefined, parse(), root)).hits).toEqual([]); // hidden steps stay hidden
   });
 
   test("reading forward from the start gives the same messages as paging back, history first", async () => {

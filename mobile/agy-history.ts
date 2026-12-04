@@ -14,6 +14,7 @@ import { agySummary, clip } from "./agy-transcript.ts";
 import { stepSeconds } from "./agy-usage.ts";
 import { pageSize, readPage, type Entry, type LineParser } from "./transcript.ts";
 import { readForward } from "./transcript-forward.ts";
+import { matches, searchFile, type Hits } from "./transcript-search.ts";
 
 export const HIST_BASE = 2 ** 40;
 const COPY = /\/[^\x00-\x1f"]*?\.tempmediaStorage\/media_[^\x00-\x1f"\s/]*?\.(?:png|jpe?g|webp|gif)/gi;
@@ -155,4 +156,23 @@ export async function agyForward(id: string, after: number, limit: number, parse
   if (own.length >= want) return { entries: own, next: HIST_BASE + hist.length };
   const log = await readForward(transcriptPath(root, id), after >= HIST_BASE || after === 0 ? 0 : after, want - own.length, parser);
   return { entries: [...own, ...log.entries], next: log.next };
+}
+
+/** Search an agy conversation: the log from its end, then the database's older steps (cursors at or above HIST_BASE). */
+export async function agySearch(id: string, query: string, before: number | undefined, parser: LineParser, root = agyDir(), max = 20): Promise<Hits> {
+  const lower = query.toLowerCase();
+  const hist = agyHistory(id, root);
+  let hits: Hits["hits"] = [];
+  let size = 0;
+  let end = hist.length;
+  if (before === undefined || before < HIST_BASE) {
+    const log = await searchFile(transcriptPath(root, id), query, before, max, parser);
+    if (log.cursor !== null) return log;
+    ({ hits, size } = log);
+  } else end = before - HIST_BASE;
+  for (let i = Math.min(end, hist.length) - 1; i >= 0; i--) {
+    hits.push(...matches([hist[i]!], HIST_BASE + i, lower));
+    if (hits.length >= max) return { hits, cursor: i > 0 ? HIST_BASE + i : null, size };
+  }
+  return { hits, cursor: null, size };
 }

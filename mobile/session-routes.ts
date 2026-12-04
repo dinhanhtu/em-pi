@@ -4,7 +4,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { agyChildren, agyDir, agySessForCwd, type AgySession, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
 import { agyOwnTokens, agyUsage } from "./agy-totals.ts";
-import { agyForward, agyPage } from "./agy-history.ts";
+import { agyForward, agyPage, agySearch } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
 import { claudeChildren, claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
@@ -22,12 +22,13 @@ import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInf
 import { listPanes } from "./tmux.ts";
 import { readPage, type LineParser } from "./transcript.ts";
 import { readForward } from "./transcript-forward.ts";
+import { MAX_QUERY, MIN_QUERY, searchFile } from "./transcript-search.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 /** One page of a log file: older than `before` (the newest when absent), or with `after` the oldest messages first and the cursor to the ones after them. */
 const pageOf = (file: string, q: URLSearchParams, parser?: LineParser): Promise<{ entries: unknown[]; cursor?: number | null; next?: number | null }> => {
   const after = num(q.get("after"));
-  return after !== undefined ? readForward(file, after, num(q.get("limit")), parser).then((p) => ({ ...p, cursor: null })) : readPage(file, num(q.get("before")), num(q.get("limit")), parser);
+  return after !== undefined ? readForward(file, after, num(q.get("limit")), parser).then((p) => ({ ...p, cursor: after > 0 ? after : null })) : readPage(file, num(q.get("before")), num(q.get("limit")), parser);
 };
 
 const num = (v: string | null): number | undefined => (v !== null && /^\d+$/.test(v) ? Number(v) : undefined);
@@ -107,8 +108,12 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   // /api/sessions/:id — omp, then Claude Code, then agy.
   const rawId = decodeURIComponent(idMatch![1]!);
+  const query = url.searchParams.get("q")?.trim();
+  if (query !== undefined && (query.length < MIN_QUERY || query.length > MAX_QUERY)) return fail(400, `Search for ${MIN_QUERY} to ${MAX_QUERY} characters.`);
+  const before = num(url.searchParams.get("before"));
   const ompChild = resolveOmpChild(rawId);
   const ompFile = ompChild?.file ?? findSessionFile(rawId);
+  if (ompFile && query) return Response.json({ ok: true, ...(await searchFile(ompFile, query, before)) });
   if (ompFile) {
     const head = await readHeader({ file: ompFile, mtime: 0, size: 0 });
     const page = await pageOf(ompFile, url.searchParams);
@@ -134,6 +139,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   }
 
   const claude = findClaudeSession(rawId);
+  if (claude && query) return Response.json({ ok: true, ...(await searchFile(claude.file, query, before, undefined, claudeLineParser(rawId))) });
   if (claude) {
     const page = await pageOf(claude.file, url.searchParams, claudeLineParser(rawId));
     const usage = await claudeUsage();
@@ -149,9 +155,10 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   const agySession = findAgyConversation(rawId);
   if (!agySession) return fail(404, "Session not found.");
+  if (query) return Response.json({ ok: true, ...(await agySearch(rawId, query, before, agyLineParser(rawId))) });
   const after = num(url.searchParams.get("after"));
   const page = after !== undefined
-    ? { ...(await agyForward(rawId, after, num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId))), cursor: null }
+    ? { ...(await agyForward(rawId, after, num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId))), cursor: after > 0 ? after : null }
     : await agyPage(rawId, num(url.searchParams.get("before")), num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId));
   const usage = agyUsage();
   const children = agyChildren(rawId).map((c) => withUsage(c, usage));
