@@ -6,7 +6,7 @@
 import { $ } from "bun";
 import { QUOTA_CACHE, readQuota, type QuotaSnapshot } from "./quota.ts";
 
-const MAX_AGE_S = 90;
+const DEFAULT_MAX_AGE_S = 90;
 const RETRY_MS = 60_000;
 const WAIT_MS = 10_000;
 const RUN_MS = 20_000;
@@ -31,16 +31,17 @@ export interface Deps {
   now?: () => number;
   run?: () => Promise<void>;
   waitMs?: number;
+  maxAgeS?: number; // a cache older than this is refreshed first
 }
 
 /** A reader of the quota that refreshes a cache older than 90 s first, waiting up to 10 s for it. */
 export function quotaReader(deps: Deps = {}): (file?: string) => Promise<QuotaSnapshot> {
-  const { now = Date.now, run = runScript, waitMs = WAIT_MS } = deps;
+  const { now = Date.now, run = runScript, waitMs = WAIT_MS, maxAgeS = DEFAULT_MAX_AGE_S } = deps;
   let inflight: Promise<void> | null = null;
   let lastTry = -Infinity;
   return async (file = QUOTA_CACHE) => {
     const snap = readQuota(file);
-    if (snap.fetchedAt !== null && now() / 1000 - snap.fetchedAt <= MAX_AGE_S) return snap;
+    if (snap.fetchedAt !== null && now() / 1000 - snap.fetchedAt <= maxAgeS) return snap;
     if (!inflight && now() - lastTry >= RETRY_MS) {
       lastTry = now();
       inflight = run().catch(() => {}).finally(() => { inflight = null; });

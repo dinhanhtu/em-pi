@@ -32,6 +32,7 @@ final class Notices {
         nm.createNotificationChannel(new NotificationChannel("finish", ctx.getString(R.string.ch_finish), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("idle", ctx.getString(R.string.ch_idle), NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel("budget", ctx.getString(R.string.ch_budget), NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel("quota", ctx.getString(R.string.ch_quota), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("digest", ctx.getString(R.string.ch_digest), NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(CH_SERVICE, ctx.getString(R.string.ch_service), NotificationManager.IMPORTANCE_MIN));
     }
@@ -55,7 +56,7 @@ final class Notices {
             return;
         }
         String kind = ev.optString("kind");
-        String channel = kind.equals("needs") || kind.equals("idle") || kind.equals("digest") || kind.equals("budget") ? kind : "finish";
+        String channel = kind.equals("needs") || kind.equals("idle") || kind.equals("digest") || kind.equals("budget") || kind.equals("quota") ? kind : "finish";
         String pane = ev.isNull("paneId") ? null : ev.optString("paneId", null);
         if (!PaneIds.valid(pane)) pane = null;
         String view = ev.optString("view");

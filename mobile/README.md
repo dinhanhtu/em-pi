@@ -260,6 +260,13 @@ calendar day. Changing the amount checks afresh, so lowering it below what you h
 Clearing the box turns it off. Per device it is the *Daily budget* checkbox (web) or the *Daily budget* channel
 (app, default importance). Tapping the warning opens Stats too.
 
+**Quota running low.** When any 5h or 7d quota in the cache falls to 10% or less you get one "Claude 5h quota low: 8%
+left" notification with when it resets. Each window warns once: it is remembered by its reset time in
+`~/.config/em-pi/quota-alerts.json` (so a restart does not repeat it) and warns again only once the window has rolled
+over. The server refreshes the cache itself at most every 15 minutes (one run of the status-bar script), so a warning
+can be that late. Per device it is the *Quota running low* checkbox (web) or channel (app, default importance); tapping
+it opens Stats.
+
 Tests: `bun test mobile/tests`.
 
 ## Session transcripts and project labels

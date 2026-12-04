@@ -11,6 +11,7 @@
 
 import { isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
+import { QuotaWatch } from "./quota-watch.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
@@ -54,6 +55,7 @@ const deliver = async (payload: PushPayload): Promise<number> => {
 const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId));
 const digest = new Digest(deliver);
 digest.start();
+new QuotaWatch(deliver).start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 
