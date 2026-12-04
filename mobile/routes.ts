@@ -12,7 +12,7 @@ import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { clearScreen } from "./clear.ts";
-import { leaveScrollback, scrollState, scrollToTop } from "./tmux.ts";
+import { viewJump, viewScroll } from "./viewscroll.ts";
 import { MAX_IMAGE_BYTES, attachImage } from "./uploads.ts";
 import { closeAgent, restartAgent } from "./lifecycle.ts";
 import { isLaunchAgent, openAgent } from "./launch.ts";
@@ -72,7 +72,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     }
     if (action === "scroll" && req.method === "GET") {
       if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-      const state = await scrollState(paneId);
+      const state = await viewScroll(paneId);
       return state === null ? fail(404, "Pane no longer exists.") : Response.json({ ok: true, ...state });
     }
     if (post && action === "clear") {
@@ -83,12 +83,12 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     if (post && action === "bottom") {
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
-      return (await leaveScrollback(paneId)) ? Response.json({ ok: true }) : fail(404, "Pane no longer exists.");
+      return (await viewJump(paneId, "bottom")) ? Response.json({ ok: true }) : fail(404, "Pane no longer exists.");
     }
     if (post && action === "top") {
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
-      return (await scrollToTop(paneId)) ? Response.json({ ok: true }) : fail(404, "Pane no longer exists.");
+      return (await viewJump(paneId, "top")) ? Response.json({ ok: true }) : fail(404, "Pane no longer exists.");
     }
     if (post && action === "image") {
       const denied = requireWrite(req, ctx.token);

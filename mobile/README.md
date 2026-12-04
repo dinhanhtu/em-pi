@@ -331,8 +331,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   (copy mode). While the pane is scrolled a *Bottom* button appears at the bottom right of the terminal and
   leaves copy mode, back at the live end; while there is history above what is shown a *Top* button appears
   at the top right and scrolls to the first line of it. The pane screen has *Top* and *Latest* for the same.
-  A program on the alternate screen (such as nvim itself) has no tmux history, so there is no Top there;
-  scroll inside the program instead.
+  An agent running inside an nvim `:terminal` has no tmux history (nvim is on the alternate screen), so the same
+  two buttons drive nvim's own terminal window instead: *Top* leaves terminal mode and puts the window on the first
+  line of the buffer (its scrollback, `scrollback` lines), *Bottom* returns to the last line and terminal mode, so
+  keys typed in the Terminal view reach the agent again. Another program on the alternate screen (a plain nvim
+  buffer, less) has no Top; scroll inside the program.
 - **Attach a picture** (`POST /api/panes/:id/image`, raw body, write token): the composer has a paperclip
   that picks pictures from the phone's library or camera. Each is scaled to at most 2048 px on its long
   side (JPEG; HEIC from an iPhone is converted), uploaded, and shown as a thumbnail you can tap to

@@ -163,3 +163,32 @@ export async function clearTerminalScrollback(socket: string, buf: number): Prom
   const lua = 'local o=vim.bo[_A].scrollback vim.bo[_A].scrollback=1 vim.bo[_A].scrollback=o return "ok"';
   return (await remoteExpr(socket, `luaeval('(function() ${lua} end)()', ${Math.trunc(buf)})`)) === "ok";
 }
+
+/** How a terminal buffer's window is scrolled: `atTop` shows the first line, `atEnd` the last (follows the output); null when it is hidden. */
+export async function terminalScroll(socket: string, buf: number): Promise<{ atTop: boolean; atEnd: boolean } | null> {
+  const lua =
+    'local w=vim.fn.bufwinid(_A) if w==-1 then return "" end local i=vim.fn.getwininfo(w)[1] ' +
+    'return vim.json.encode({atTop=i.topline<=1,atEnd=i.botline>=vim.api.nvim_buf_line_count(_A)})';
+  const raw = await remoteExpr(socket, `luaeval('(function() ${lua} end)()', ${Math.trunc(buf)})`);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as { atTop: boolean; atEnd: boolean };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Puts a terminal buffer's window on its first or last line. In terminal mode nvim keeps the cursor on the
+ * output, so the mode is left first (on the next tick: nvim refuses to change mode while it evaluates a remote
+ * expression) and the cursor moved after the mode change has settled: leaving terminal mode puts it back on the output.
+ * False when the buffer is not shown.
+ */
+export async function terminalJump(socket: string, buf: number, where: "top" | "bottom"): Promise<boolean> {
+  const lua =
+    'local w=vim.fn.bufwinid(_A[1]) if w==-1 then return "none" end ' +
+    'vim.schedule(function() if vim.api.nvim_get_current_win()==w and vim.fn.mode()=="t" then vim.cmd("stopinsert") end ' +
+    `vim.defer_fn(function() pcall(vim.api.nvim_win_set_cursor,w,{_A[2]=="top" and 1 or vim.api.nvim_buf_line_count(_A[1]),0}) ` +
+    'if _A[2]=="bottom" and vim.api.nvim_get_current_win()==w then vim.cmd("startinsert") end end,30) end) return "ok"';
+  return (await remoteExpr(socket, `luaeval('(function() ${lua} end)()', [${Math.trunc(buf)}, '${where}'])`)) === "ok";
+}
