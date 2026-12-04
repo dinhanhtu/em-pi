@@ -71,6 +71,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | V | Daily summary notification | Cost and tokens for the day without opening Stats. | S, built (server schedule, web push and the app's own channel) |
 | W | Daily budget warning | Agents run unattended and a day can reach hundreds of dollars; the summary only tells you afterwards. | S, built (one warning a day when the day's cost passes an amount; omp and Claude Code estimates) |
 | X | Backspace quick key | Fixing a typo in an agent's prompt box meant opening the terminal. | S, built (also Alt+Backspace, which deletes a word) |
+| Y | More keys: Shift+Tab, Home, End, Delete, Page up / down | Claude Code cycles its modes with Shift+Tab, and long prompts need Home / End. | S, built (behind a ⋯ key) |
 | T | Pin panes to the top of the list | The pane you care about is buried when ten agents run. | S, built |
 | P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |

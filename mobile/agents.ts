@@ -28,6 +28,12 @@ const NAMED_BYTES: Record<string, string> = {
   Escape: "\x1b",
   Tab: "\t",
   BSpace: "\x7f",
+  BTab: "\x1b[Z", // Shift+Tab
+  Home: "\x1b[H",
+  End: "\x1b[F",
+  DC: "\x1b[3~", // Delete
+  PageUp: "\x1b[5~",
+  PageDown: "\x1b[6~",
   Up: "\x1b[A",
   Down: "\x1b[B",
   Left: "\x1b[D",
@@ -36,7 +42,7 @@ const NAMED_BYTES: Record<string, string> = {
 // The typed keys a phone can send alone or with Ctrl / Alt. "-" is left out: tmux would read it as an option.
 const PLAIN = /^[A-Za-z0-9[\]]$/;
 
-/** The bytes for a key name: Enter, Escape, Tab, BSpace (Backspace), Up, Down, Left, Right, one of y n [ ], C-<letter>, or M-<a letter, digit, [ ], or a named key>. */
+/** The bytes for a key name: Enter, Escape, Tab, BSpace (Backspace), BTab (Shift+Tab), DC (Delete), Home, End, PageUp, PageDown, Up, Down, Left, Right, one of y n [ ], C-<letter>, or M-<a letter, digit, [ ], or a named key>. */
 export function keyBytes(key: unknown): string | null {
   if (typeof key !== "string") return null;
   if (Object.hasOwn(NAMED_BYTES, key)) return NAMED_BYTES[key]!;

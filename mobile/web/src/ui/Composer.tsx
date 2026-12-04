@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
 import { prepareImage } from "../image.ts";
 import { NO_MODS, withMods, type Mods } from "../keys.ts";
@@ -22,6 +23,16 @@ const KEYS: [label: string, key: string, name: string][] = [
   ["n", "n", "n"],
 ];
 
+// Behind the \u22ef key. Names are tmux's, which the server passes straight to `tmux send-keys`.
+const MORE: [label: string, key: string, name: string][] = [
+  ["\u21e7Tab", "BTab", "Shift Tab"],
+  ["Home", "Home", "Home"],
+  ["End", "End", "End"],
+  ["Del", "DC", "Delete"],
+  ["PgUp", "PageUp", "Page up"],
+  ["PgDn", "PageDown", "Page down"],
+];
+
 interface Props {
   onKey: (key: string) => void;
   onSend: (text: string) => Promise<void>;
@@ -32,12 +43,15 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
   const arm = (name: keyof Mods, label: string) => (
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
+  const [more, setMore] = useStoredFlag("pane-more-keys", false);
   return (
     <div className="keys" role="toolbar" aria-label="Quick keys">
       {KEYS.slice(0, 2).map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
       {KEYS.slice(2).map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
+      <button aria-pressed={more} aria-label="More keys" onClick={() => setMore(!more)}>{"\u22ef"}</button>
+      {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(key)}>{label}</button>)}
     </div>
   );
 }

@@ -162,7 +162,7 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   running. `EM_PROJECT_ROOT` (default `~/Develop/em`) and `EM_BIN` (default
   `em`) override where and what it runs.
 - **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
-  sends one literal line, or one of these keys: Enter, Escape, Tab, BSpace (Backspace), Up, Down, Left, Right,
+  sends one literal line, or one of these keys: Enter, Escape, Tab, BSpace (Backspace), BTab (Shift+Tab), DC (Delete), Home, End, PageUp, PageDown, Up, Down, Left, Right,
   y, n, `[`, `]`, `C-<letter>` (Ctrl) or `M-<letter, digit, [, ] or a named key>` (Alt). Input is accepted only for panes running `omp` (directly or in an
   nvim `:terminal`), `agy`, `claude`, `opencode`, `gemini` or `codex`; add more
   with `MOBILE_AGENT_COMMANDS=name1,name2`. A plain shell pane is read-only.
@@ -638,7 +638,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   button; tap one to open it full size. Only images already sent show: an unsent draft does not.
 - **Pane view**: ANSI-coloured screen (nested nvim omp panes are plain text) that
   does not jump while you read; a **Latest** button returns to the bottom. Quick
-  keys (two rows: Esc, Tab, Ctrl, Alt, [, ], Enter, Backspace ⌫ / left, up, down, right, ^C, y, n) and the composer are pinned above the
+  keys (two rows: Esc, Tab, Ctrl, Alt, [, ], Enter, Backspace ⌫ / left, up, down, right, ^C, y, n, ⋯), where ⋯ shows a third row: Shift+Tab, Home, End, Del, PgUp, PgDn (the choice is remembered) and the composer are pinned above the
   home indicator. **Ctrl** and **Alt** light up when tapped and apply to the next key, then clear: tap Ctrl then `y`
   for Ctrl-Y, Alt then an arrow for Alt-arrow, or arm one and type a single letter in the message box (Ctrl then `r` sends
   Ctrl-R and leaves the box alone). Keys they do not fit (Ctrl on Tab) go as they are.

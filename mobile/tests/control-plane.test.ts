@@ -48,8 +48,8 @@ describe("agent panes and keys", () => {
     expect(agentOf("nvim")).toBeNull();
   });
   test("only the allowlisted keys pass", () => {
-    expect([keyBytes("C-c"), keyBytes("C-d"), keyBytes("C-l"), keyBytes("M-x"), keyBytes("M-Up"), keyBytes("M-Enter"), keyBytes("["), keyBytes("Escape"), keyBytes("BSpace")]).toEqual(["\x03", "\x04", "\x0c", "\x1bx", "\x1b\x1b[A", "\x1b\r", "[", "\x1b", "\x7f"]);
-    for (const k of ["Enter", "Escape", "C-c", "Tab", "BSpace", "Up", "Down", "Left", "Right", "y", "n"]) expect(isAllowedKey(k)).toBe(true);
+    expect([keyBytes("C-c"), keyBytes("C-d"), keyBytes("C-l"), keyBytes("M-x"), keyBytes("M-Up"), keyBytes("M-Enter"), keyBytes("["), keyBytes("Escape"), keyBytes("BSpace"), keyBytes("BTab"), keyBytes("DC"), keyBytes("PageDown")]).toEqual(["\x03", "\x04", "\x0c", "\x1bx", "\x1b\x1b[A", "\x1b\r", "[", "\x1b", "\x7f", "\x1b[Z", "\x1b[3~", "\x1b[6~"]);
+    for (const k of ["Enter", "Escape", "C-c", "Tab", "BSpace", "BTab", "Home", "End", "DC", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "y", "n"]) expect(isAllowedKey(k)).toBe(true);
     for (const k of ["[", "]", "C-d", "C-r", "M-x", "M-Up", "M-[", "M-Escape"]) expect(isAllowedKey(k)).toBe(true);
     for (const k of ["q", "toString", "", 3, null, "C-C", "C-1", "C--", "M--", "-", "M-", "M-qq", "C-M-x", "M-toString", "C-"]) expect(isAllowedKey(k)).toBe(false);
   });

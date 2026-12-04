@@ -18,7 +18,7 @@ test("Ctrl turns a letter into C-letter and Alt into M-key; keys they do not fit
 
 test("every key the buttons can build is one the server accepts", () => {
   const mods = [{ ctrl: true, alt: false }, { ctrl: false, alt: true }, { ctrl: true, alt: true }];
-  for (const k of ["Escape", "Tab", "BSpace", "Left", "Right", "Up", "Down", "Enter", "y", "n", "[", "]"]) for (const m of [none, ...mods]) expect(isAllowedKey(withMods(k, m))).toBe(true);
+  for (const k of ["Escape", "Tab", "BSpace", "BTab", "Home", "End", "DC", "PageUp", "PageDown", "Left", "Right", "Up", "Down", "Enter", "y", "n", "[", "]"]) for (const m of [none, ...mods]) expect(isAllowedKey(withMods(k, m))).toBe(true);
   // A typed letter or digit is only sent with a modifier on it.
   for (const k of ["r", "Z"]) for (const m of mods.slice(0, 2)) expect(isAllowedKey(withMods(k, m))).toBe(true);
   expect(isAllowedKey(withMods("7", mods[1]!))).toBe(true);
