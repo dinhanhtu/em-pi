@@ -17,7 +17,6 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -48,7 +47,6 @@ public final class MainActivity extends Activity {
     private static final String KEY_SERVER = Session.KEY_SERVER;
     private static final int REQ_NOTIFY = 2;
     private static final int REQ_FILE = 1;
-    private static final int REQ_MIC = 3;
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -56,7 +54,6 @@ public final class MainActivity extends Activity {
     private View pairScreen;
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
-    private PermissionRequest micRequest; // the dashboard's request for the microphone, until the user answers the system prompt
 
     @Override
     protected void onCreate(Bundle state) {
@@ -273,28 +270,8 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Lets the dashboard's picture button open the phone's file picker, and its microphone button record. */
+    /** Lets the dashboard's picture button open the phone's file picker. */
     private final class Chooser extends WebChromeClient {
-        @Override
-        public void onPermissionRequest(PermissionRequest request) {
-            if (!MicGrant.allowed(request.getResources(), request.getOrigin().toString(), server())) {
-                request.deny();
-                return;
-            }
-            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                request.grant(request.getResources());
-                return;
-            }
-            if (micRequest != null) micRequest.deny();
-            micRequest = request;
-            requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
-        }
-
-        @Override
-        public void onPermissionRequestCanceled(PermissionRequest request) {
-            if (micRequest == request) micRequest = null;
-        }
-
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -316,16 +293,6 @@ public final class MainActivity extends Activity {
         if (requestCode != REQ_FILE || fileCallback == null) return;
         fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
         fileCallback = null;
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode != REQ_MIC || micRequest == null) return;
-        PermissionRequest request = micRequest;
-        micRequest = null;
-        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) request.grant(request.getResources());
-        else request.deny();
     }
 
     // ---- lifecycle ------------------------------------------------------------------------------------------

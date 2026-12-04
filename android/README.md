@@ -20,9 +20,6 @@ composer opens the phone's file picker.
 - **Downloads** (*Download .md* on a session): the system download manager fetches the file with the device's cookie
   and saves it to the Downloads folder, with its usual notification. Only URLs on the paired server are fetched
   (`Origins`); anything else gets a toast.
-- **Microphone** (voice input in the composer): the WebView's permission request is granted only for audio capture on
-  the paired server (`MicGrant`), after Android's own `RECORD_AUDIO` prompt; anything else is denied. Needs an APK
-  rebuild and reinstall to take effect.
 - **Share**: the page calls `EmPiAndroid.share(title, text)`, which opens Android's share sheet (text is cut to its last
   100 000 characters, `ShareText`). The *Share* button in a pane's view uses it; in a browser it uses the Web Share API.
 - **Notifications** (`EventService`): a WebView cannot receive web push and Firebase would need a Google account and a
