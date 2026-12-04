@@ -282,6 +282,12 @@ Spec: `specs/002-session-transcripts/`.
 - **Recent.** The first chip above the message box lists the last messages sent
   from this phone (20 kept, 8 shown, any pane). A tap puts one in the box; it is
   not sent until you press Send.
+- **Resume.** The Resume button on a session page (tap, then tap again) opens a
+  new tmux window in the session's folder and starts the agent on that session
+  (`omp --resume <file>`, `claude --resume <id>`, `agy --conversation <id>`),
+  with full permissions like Open agent, then opens that pane. The window is not
+  selected on the computer. It does not check whether the session is already
+  open in another pane. `POST /api/sessions/:id/resume`, write token.
 - **Drafts.** What is typed in a pane's message box is kept on the phone and put
   back when the pane is opened again; sending or emptying the box clears it, and
   a draft older than a week is dropped.
@@ -746,9 +752,12 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   `model`, and for sub-agents `costEst` / `costPartial`.
 - **Quota, battery, CPU, RAM, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
-  5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and
-  shows a stale note when the cache is over 5 minutes old (the bar only refreshes it
-  while a tmux client is attached). `GET /api/system` reports battery (sysfs, override
+  5h and 7d remaining for Claude, agy, agy 3p and omp. The bar's script refreshes
+  that cache only while a tmux client is attached, so when a request finds it over 90 s old
+  the server runs the same script itself (the `ai-quota-status.py` call found in tmux's
+  options, or the command in `MOBILE_QUOTA_REFRESH`), waits up to 10 s, and reads the cache
+  again; one run at a time, one try a minute. The script keeps the provider credentials;
+  the server calls no provider API. A stale note shows when the cache is over 5 minutes old. `GET /api/system` reports battery (sysfs, override
   `MOBILE_POWER_DIR`; minutes left only while discharging), CPU use (two `/proc/stat` reads 250 ms apart, so a reading is about a quarter second
   of load, plus the 1-minute load average), RAM in use (`/proc/meminfo`, override
   `MOBILE_MEMINFO`; total minus `MemAvailable`, so droppable cache is not counted; swap shown once

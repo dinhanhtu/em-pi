@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { parseQuota, readQuota } from "../quota.ts";
 import { quotaTone, resetLabel } from "../web/src/logic.ts";
 
@@ -37,5 +37,46 @@ describe("quota display helpers", () => {
     expect(resetLabel(now / 1000 + 5 * 60, now)).toBe("5m");
     expect(resetLabel(now / 1000 + 3 * 86400 + 4 * 3600, now)).toBe("3d 4h");
     expect(resetLabel(now / 1000 - 10, now)).toBe("now");
+  });
+});
+
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { quotaReader, refreshCommand } from "../quota-refresh.ts";
+
+describe("refreshing a stale quota cache", () => {
+  const dir = mkdtempSync(join(tmpdir(), "quota-"));
+  const file = join(dir, "q.json");
+  const write = (at: number) => writeFileSync(file, JSON.stringify({ fetched_at: at, claude: { five_hour: { remaining: 50 } } }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("finds the status-bar script in tmux's options, or takes the override", () => {
+    const opts = 'status-format[1] "#[x] #(/nix/store/a-python3/bin/python3 /nix/store/b-ai-quota-status.py --theme dark-red --pane #{pane_id})"';
+    expect(refreshCommand(opts, {})).toEqual(["/nix/store/a-python3/bin/python3", "/nix/store/b-ai-quota-status.py"]);
+    expect(refreshCommand("status-right #(/bin/other)", {})).toBeNull();
+    expect(refreshCommand(opts, { MOBILE_QUOTA_REFRESH: "/bin/q --x" })).toEqual(["/bin/q", "--x"]);
+  });
+
+  test("a fresh cache is not refreshed; a stale one is, once, and read again", async () => {
+    let t = 1_000_000_000_000;
+    let runs = 0;
+    const read = quotaReader({ now: () => t, run: async () => { runs++; write(t / 1000); } });
+    write(t / 1000 - 10);
+    expect((await read(file)).fetchedAt).toBe(t / 1000 - 10);
+    expect(runs).toBe(0);
+    write(t / 1000 - 4000);
+    expect((await read(file)).fetchedAt).toBe(t / 1000);
+    expect(runs).toBe(1);
+  });
+
+  test("a refresh that fails or is slow still answers with the old cache, and is not retried for a minute", async () => {
+    let t = 1_000_000_000_000;
+    let runs = 0;
+    const read = quotaReader({ now: () => t, run: () => { runs++; return new Promise<void>(() => {}); }, waitMs: 20 });
+    write(t / 1000 - 4000);
+    expect((await read(file)).fetchedAt).toBe(t / 1000 - 4000);
+    expect((await read(file)).fetchedAt).toBe(t / 1000 - 4000);
+    expect(runs).toBe(1);
   });
 });

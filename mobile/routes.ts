@@ -4,7 +4,7 @@ import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
 import { readBattery, readCpu, readDisk, readMemory } from "./system.ts";
-import { readQuota } from "./quota.ts";
+import { freshQuota } from "./quota-refresh.ts";
 import { isRange } from "./stats.ts";
 import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
@@ -116,7 +116,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   if (path === "/api/quota" && req.method === "GET") {
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-    return Response.json({ ok: true, ...readQuota() });
+    return Response.json({ ok: true, ...(await freshQuota()) });
   }
 
   if ((path === "/api/stats" || path === "/api/stats/summary") && req.method === "GET") {

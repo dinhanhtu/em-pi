@@ -65,7 +65,7 @@ async function stop(p: AgentProc): Promise<boolean> {
   return waitFor(() => !alive(p.pid), 1000);
 }
 
-const quote = (s: string): string => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
+export const quote = (s: string): string => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
 const plain = (s: string): boolean => !/[\x00-\x1f\x7f]/.test(s);
 
 /** The command line to start in place of the agent, run from the directory it is in. */

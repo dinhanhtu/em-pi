@@ -61,6 +61,11 @@ export async function openProject(root: string, name: unknown, session: string |
   if (!isProjectName(name)) return { ok: false, error: "Not a project name.", status: 400 };
   const dir = join(root, name);
   if (!isDir(dir)) return { ok: false, error: "No such project folder.", status: 404 };
+  return openWindow(dir, name, session);
+}
+
+/** A new tmux window in `session` (none: a new session) named `name`, started in the existing folder `dir`, left unselected. */
+export async function openWindow(dir: string, name: string, session: string | null): Promise<Opened> {
   const fmt = "#{pane_id}";
   const res = session
     ? await $`tmux new-window -d -P -F ${fmt} -t ${`${session}:`} -c ${dir} -n ${name}`.nothrow().quiet()

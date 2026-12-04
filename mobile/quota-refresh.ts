@@ -1,0 +1,57 @@
+// The quota cache is refreshed by the status-bar script, which tmux runs only while a client is attached, so with
+// nobody at the computer it goes stale. When a request finds it old, run that same script (found in tmux's own
+// options, or MOBILE_QUOTA_REFRESH) and read the cache again. The script keeps the provider credentials; this
+// server only starts it. Never more than one run at a time, and one try a minute.
+
+import { $ } from "bun";
+import { QUOTA_CACHE, readQuota, type QuotaSnapshot } from "./quota.ts";
+
+const MAX_AGE_S = 90;
+const RETRY_MS = 60_000;
+const WAIT_MS = 10_000;
+const RUN_MS = 20_000;
+
+/** The command that refreshes the cache: MOBILE_QUOTA_REFRESH (split on spaces), else the status-bar call in tmux's options. */
+export function refreshCommand(tmuxOptions: string, env: Record<string, string | undefined> = process.env): string[] | null {
+  const set = env.MOBILE_QUOTA_REFRESH?.trim();
+  if (set) return set.split(/\s+/);
+  const m = tmuxOptions.match(/#\((\S+)\s+(\S*ai-quota-status\.py)\b/);
+  return m ? [m[1]!, m[2]!] : null;
+}
+
+async function runScript(): Promise<void> {
+  const opts = await $`tmux show-options -g`.nothrow().quiet();
+  const cmd = refreshCommand(opts.stdout.toString("utf8"));
+  if (!cmd) return;
+  const proc = Bun.spawn(cmd, { stdout: "ignore", stderr: "ignore", stdin: "ignore", timeout: RUN_MS });
+  await proc.exited;
+}
+
+export interface Deps {
+  now?: () => number;
+  run?: () => Promise<void>;
+  waitMs?: number;
+}
+
+/** A reader of the quota that refreshes a cache older than 90 s first, waiting up to 10 s for it. */
+export function quotaReader(deps: Deps = {}): (file?: string) => Promise<QuotaSnapshot> {
+  const { now = Date.now, run = runScript, waitMs = WAIT_MS } = deps;
+  let inflight: Promise<void> | null = null;
+  let lastTry = -Infinity;
+  return async (file = QUOTA_CACHE) => {
+    const snap = readQuota(file);
+    if (snap.fetchedAt !== null && now() / 1000 - snap.fetchedAt <= MAX_AGE_S) return snap;
+    if (!inflight && now() - lastTry >= RETRY_MS) {
+      lastTry = now();
+      inflight = run().catch(() => {}).finally(() => { inflight = null; });
+    }
+    if (inflight) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([inflight, new Promise<void>((r) => { timer = setTimeout(r, waitMs); })]);
+      clearTimeout(timer);
+    }
+    return readQuota(file);
+  };
+}
+
+export const freshQuota = quotaReader();
