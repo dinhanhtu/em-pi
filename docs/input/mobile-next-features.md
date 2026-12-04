@@ -58,7 +58,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | B | Show the real question in the needs-you push | For an omp `ask` form the body is the last screen line; the question and options are in the session log (`pending-ask.ts` already reads it). | S, built |
 | C | Per-device notification settings: finish, needs-you, idle on or off, plus quiet hours | Three notification kinds now exist behind one "Notify" switch. | S, built |
 | D | Reorder saved messages, and per-project saved messages | `logwork` and daily-report messages only fit some projects. | S, built |
-| E | Jump to a time or message number (was #4) | Pins and search cover most of it. | S |
+| E | Jump to a time or message number (was #4) | Pins and search cover most of it. | S, built (time only; no message numbers are shown, and counting them reads the whole file) |
 | F | Fix the Terminal view's clipped first row (was #5) | Open bug. | S, built (the floating *Top* button covered the status line; moved to the header) |
 | G | Stop or interrupt a run from the transcript (was #8) | | S, already there: a pane's transcript keeps Esc / ^C and *Stop* (the standalone session view is read-only history) |
 | H | Per-match highlight in transcript search (was #11) | | S |

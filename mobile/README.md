@@ -345,6 +345,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   opens the session at that message (`after=<hit.at>`, the same forward read as *Top*), outlines it, and leaves
   what is older behind *Load earlier*. The results stay in the panel until you switch session. A 667 MB session
   is searched end to end in about 5 seconds. For agy the log is searched first, then the database's older steps.
+- **Jump to a time** (the same panel as Search, above the results): a date-and-time field and three shortcuts
+  (*Start*, *1 hour ago*, *1 day ago*, the last two counted from the session's last message). The panel shows the
+  span the session covers. `GET /api/sessions/:id?time=<epoch ms>` answers `{id, at, ts}`: the first message at or
+  after that time, found by halving the file's bytes (about a dozen small reads, 80 ms on a 685 MB session); a time
+  before the start gives the first message and one past the end the last. `?span=1` answers `{first, last}`. The
+  session then opens there like a search result: `after=<at>`, the message outlined, earlier ones behind *Load
+  earlier*. agy checks the database's older steps first, then the log. There is no jump by message number: nothing
+  in the transcript shows one, and counting messages means reading the whole file.
 - **Copy a message, or the whole transcript.** Each of your messages and the agent's has a *Copy* at its bottom right,
   which copies that message as the transcript shows it (a message cut at 4000 characters says so in what it copies).
   At the top of the messages, **Copy all** copies the conversation as Markdown and **Download .md** saves it as a

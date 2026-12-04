@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { highlightParts, searchedPercent } from "../logic.ts";
 import type { Hit } from "../types.ts";
+import { JumpTime } from "./JumpTime.tsx";
 
 interface Answer {
   hits: Hit[];
@@ -16,7 +17,7 @@ const KIND: Record<Hit["kind"], string> = { user: "You", assistant: "Agent", too
  * Search for a word anywhere in the session, not just in what is loaded: the server reads the whole file from its end,
  * newest match first, in steps. Stays mounted while closed so the results are still there when it is opened again.
  */
-export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; open: boolean; onClose: () => void; onPick: (hit: Hit) => void }) {
+export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; open: boolean; onClose: () => void; onPick: (hit: Pick<Hit, "id" | "at">) => void }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState(""); // what the results are for
   const [hits, setHits] = useState<Hit[]>([]);
@@ -69,7 +70,7 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
 
   const pct = searchedPercent(cursor, size);
   return (
-    <div className="search-panel" hidden={!open} role="dialog" aria-label="Search this session">
+    <div className="search-panel" hidden={!open} role="dialog" aria-label="Search this session or jump to a time">
       <div className="find-bar">
         <input
           ref={input}
@@ -87,6 +88,7 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
         <button aria-label="Search" onClick={submit} disabled={busy}>Go</button>
         <button aria-label="Close search" onClick={onClose}>✕</button>
       </div>
+      <JumpTime id={id} open={open} onPick={onPick} />
       <div className="search-results">
         {error && <div className="error" role="alert">{error}</div>}
         {hits.map((h) => (

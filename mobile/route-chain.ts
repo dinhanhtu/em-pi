@@ -12,9 +12,11 @@ import { handlePrefs } from "./push-routes.ts";
 import { handleReply } from "./reply-routes.ts";
 import { handleSessions } from "./session-routes.ts";
 import { handleSnippets } from "./snippet-routes.ts";
+import { handleTime } from "./time-routes.ts";
 
 export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore): Promise<Response | null> {
   return (
+    (await handleTime(req, url, token)) ??
     (await handleSessions(req, url, token)) ??
     (await handleProjects(req, url, token)) ??
     (await handlePanePin(req, url, token)) ??
