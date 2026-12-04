@@ -18,7 +18,7 @@ import { OpenAgent } from "../ui/OpenAgent.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
-import { BackIcon } from "../ui/icons.tsx";
+import { BackIcon, PinIcon } from "../ui/icons.tsx";
 import { Screen } from "../ui/Screen.tsx";
 import { SshPanel } from "../ui/SshPanel.tsx";
 
@@ -63,6 +63,9 @@ export function PaneView({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
+        {data && (
+          <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
+        )}
         {data?.agent && <button onClick={() => setReading((r) => !r)}>{reading ? "Screen" : "Transcript"}</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}

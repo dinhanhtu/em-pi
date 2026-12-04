@@ -5,6 +5,7 @@ import { agentOf, isAllowedKey, keyBytes, launchHost } from "./agents.ts";
 import { outputWatch } from "./busy.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets, type OmpTarget } from "./detect.ts";
+import { paneKey, panePins } from "./pane-pins.ts";
 import { projectCwd, projectName } from "./pane-session.ts";
 import { sendToChannel } from "./nvim.ts";
 import { capturePane, listPanes, sendKey, sendLiteralLine, type PaneInfo } from "./tmux.ts";
@@ -37,7 +38,7 @@ export async function getScreen(paneId: string, lines: number, color = false) {
   // The same look at the pane as the list takes (plain, last 20 lines, no input box), so both call it busy alike.
   const watched = stripComposer(r.target ? await captureTarget(r.target, 20) : await capturePane(paneId, 20));
   const { busy } = outputWatch.note(paneId, watched, Date.now());
-  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: r.agent !== null && busy, launch: r.agent ? null : launchHost(r.pane.command), project, label: r.pane.target };
+  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: r.agent !== null && busy, launch: r.agent ? null : launchHost(r.pane.command), project, label: r.pane.target, pinnedAt: panePins().pinnedAt(paneKey(r.pane)) };
 }
 
 export async function sendText(paneId: string, text: string): Promise<{ ok: true } | Failure> {

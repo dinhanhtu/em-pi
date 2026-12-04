@@ -267,3 +267,4 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .card.pinned { border-left: 4px solid var(--accent); }
 .actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .actions button svg { width: 18px; height: 18px; margin-right: 6px; }
+.topbar .icon-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }

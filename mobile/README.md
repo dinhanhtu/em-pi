@@ -405,7 +405,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
-- **Pinned panes**: *Pin to top* on a pane's card keeps it above the rest of the list, in the order you pinned them (so
+- **Pinned panes**: *Pin to top* on a pane's card (or the pin button in its own header) keeps it above the rest of the list, in the order you pinned them (so
   the list does not jump around as agents change status); *Unpin* lets it go. Pins are kept on the server
   (`pane-pins.json`, so every device sees them) and name a pane by its tmux server and pane id: restarting tmux
   renumbers the panes, so pins are dropped rather than landing on whatever takes the number. Panes that closed are

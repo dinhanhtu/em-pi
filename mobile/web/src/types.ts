@@ -108,6 +108,8 @@ export interface Screen {
   launch: "shell" | "nvim" | null; // where an agent could be started when none runs here
   project: string;
   label: string;
+  /** When the pane was pinned to the top of the pane list, or null. */
+  pinnedAt: number | null;
 }
 
 export type Route =
