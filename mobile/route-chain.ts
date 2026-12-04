@@ -12,6 +12,7 @@ import { handlePanePin } from "./pane-pin-routes.ts";
 import { handleProjects } from "./project-routes.ts";
 import { handlePrefs } from "./push-routes.ts";
 import { handleReply } from "./reply-routes.ts";
+import { handleSearch } from "./search-routes.ts";
 import { handleSessions } from "./session-routes.ts";
 import { handleSnippets } from "./snippet-routes.ts";
 import { handleTasks } from "./task-routes.ts";
@@ -20,6 +21,7 @@ import { handleTime } from "./time-routes.ts";
 export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore, digest: Digest): Promise<Response | null> {
   return (
     (await handleTime(req, url, token)) ??
+    (await handleSearch(req, url, token)) ??
     (await handleSessions(req, url, token)) ??
     (await handleProjects(req, url, token)) ??
     (await handleTasks(req, url, token)) ??

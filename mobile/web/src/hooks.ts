@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get } from "./api.ts";
+import { packDraft, unpackDraft } from "./logic.ts";
 
 export interface Polled<T> {
   data: T | null;
@@ -101,4 +102,28 @@ export function useStoredText(key: string, initial: string): [string, (v: string
     } catch {}
   }, [key]);
   return [value, set];
+}
+
+/** A message being written, kept on this phone under `key` so leaving the pane or closing the app does not lose it. */
+export function useDraft(key: string | undefined): [string, (v: string | ((old: string) => string)) => void] {
+  const [text, setText] = useState(() => {
+    try {
+      return key ? unpackDraft(localStorage.getItem(key), Date.now()) : "";
+    } catch {
+      return "";
+    }
+  });
+  const latest = useRef(text);
+  const set = useCallback((v: string | ((old: string) => string)) => {
+    const next = typeof v === "function" ? v(latest.current) : v;
+    latest.current = next;
+    setText(next);
+    if (!key) return;
+    try {
+      const raw = packDraft(next, Date.now());
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    } catch {}
+  }, [key]);
+  return [text, set];
 }

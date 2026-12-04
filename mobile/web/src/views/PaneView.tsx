@@ -115,7 +115,7 @@ export function PaneView({ id }: { id: string }) {
           {(data.agent === "omp" || data.agent === "claude") && <ApprovalPanel paneId={id} />}
           {data.agent === "omp" && <AskPanel paneId={id} />}
           {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
-          <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
+          <Composer draftKey={`draft:${id}:${data.project}`} onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
         data && (data.launch ? <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} /> : <div className="readonly">This pane is not running an agent: view only.</div>)

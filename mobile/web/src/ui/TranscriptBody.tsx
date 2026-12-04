@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { get } from "../api.ts";
 import { canHighlight } from "../highlight.ts";
 import { groupEntries, mergeLatest, scrollEnds } from "../logic.ts";
-import type { Entry, Hit, SessionRow } from "../types.ts";
+import type { Entry, Hit, Jump, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
 import { PinsPanel } from "./PinsPanel.tsx";
@@ -29,7 +29,7 @@ export interface Page {
 type Mode = "replace" | "older" | "merge" | "start" | "later";
 
 /** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open. */
-export function TranscriptBody({ id, live = false, jump, onPage }: { id: string; live?: boolean; jump?: { at: number; hit: string }; onPage?: (p: Page) => void }) {
+export function TranscriptBody({ id, live = false, jump, onPage }: { id: string; live?: boolean; jump?: Jump; onPage?: (p: Page) => void }) {
   const [page, setPage] = useState<Page | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +111,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
     const to = jumpRef.current;
     if (to) {
       setHitId(to.hit);
+      if (to.q && canHighlight()) setMatchQuery(to.q);
       void load(to.at, "start");
     } else void load(null, "replace");
   }, [load, id]);

@@ -81,6 +81,22 @@ export interface Hit {
   snippet: string;
 }
 
+export interface SessionHits {
+  id: string;
+  agent: SessionAgent;
+  project: string;
+  title: string;
+  updated: number;
+  hits: Hit[];
+}
+
+export interface Found {
+  results: SessionHits[];
+  searched: number;
+  total: number;
+  partial: boolean;
+}
+
 export interface Entry {
   id: string;
   ts: string;
@@ -131,13 +147,19 @@ export interface Screen {
   pinnedAt: number | null;
 }
 
+export interface Jump {
+  at: number;
+  hit: string;
+  q?: string; // the words the message was found for, marked once it is open
+}
+
 export type Route =
   | { name: "panes" }
   | { name: "pane"; id: string }
   | { name: "terminal"; id: string }
   | { name: "git"; id: string }
   | { name: "sessions" }
-  | { name: "session"; id: string; jump?: { at: number; hit: string } }
+  | { name: "session"; id: string; jump?: Jump }
   | { name: "tasks" }
   | { name: "stats" }
   | { name: "devices" }

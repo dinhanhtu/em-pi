@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { agoLabel, compact, filterSessions, money, sizeLabel, summarizeSessions } from "../logic.ts";
+import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
 import type { SessionAgent, SessionRow } from "../types.ts";
 
@@ -20,6 +21,7 @@ export function Sessions() {
 
   return (
     <>
+      <ContentSearch />
       <div className="toolbar">
         <input type="search" value={query} placeholder="Search title, project, path" aria-label="Search sessions" onChange={(e) => setQuery(e.target.value)} />
       </div>

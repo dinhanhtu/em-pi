@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useStoredFlag } from "../hooks.ts";
+import { useDraft, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
 import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
@@ -66,8 +66,8 @@ interface Attached {
  * A message box. `onAttach` uploads one picture and returns the path the agent can read it at.
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  */
-export function Composer({ onSend, onAttach, working, onStop, project, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
-  const [text, setText] = useState("");
+export function Composer({ onSend, onAttach, working, onStop, project, draftKey, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+  const [text, setText] = useDraft(draftKey);
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<Attached[]>([]);
   const [uploading, setUploading] = useState(0);

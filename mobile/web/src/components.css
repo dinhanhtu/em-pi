@@ -316,3 +316,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .bar-subs { font-size: 12px; }
 .bar-row .icon-btn { flex: none; border-color: transparent; background: none; }
 .bar-detail { padding: 0 14px 6px; }
+.content-search { border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.content-search .search-hit { text-decoration: none; color: inherit; }

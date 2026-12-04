@@ -3,14 +3,14 @@
 import type { Route } from "./types.ts";
 
 export function parseHash(hash: string): Route {
-  const [, name, id, at, hit] = hash.replace(/^#/, "").split("/");
+  const [, name, id, at, hit, q] = hash.replace(/^#/, "").split("/");
   const arg = id ? decodeURIComponent(id) : "";
   if (name === "pane" && arg) return { name: "pane", id: arg };
   if (name === "terminal" && arg) return { name: "terminal", id: arg };
   if (name === "git" && arg) return { name: "git", id: arg };
   if (name === "session" && arg) {
     const pos = Number(at);
-    return at && hit && Number.isSafeInteger(pos) && pos >= 0 ? { name: "session", id: arg, jump: { at: pos, hit: decodeURIComponent(hit) } } : { name: "session", id: arg };
+    return at && hit && Number.isSafeInteger(pos) && pos >= 0 ? { name: "session", id: arg, jump: { at: pos, hit: decodeURIComponent(hit), ...(q ? { q: decodeURIComponent(q) } : {}) } } : { name: "session", id: arg };
   }
   if (name === "sessions") return { name: "sessions" };
   if (name === "tasks") return { name: "tasks" };
@@ -23,4 +23,5 @@ export function parseHash(hash: string): Route {
 }
 
 /** A session opened at one message (a pin or a search hit): its position in the file, and the message to outline. */
-export const sessionHash = (id: string, at: number, hit: string): string => `#/session/${encodeURIComponent(id)}/${at}/${encodeURIComponent(hit)}`;
+export const sessionHash = (id: string, at: number, hit: string, q?: string): string =>
+  `#/session/${encodeURIComponent(id)}/${at}/${encodeURIComponent(hit)}${q ? `/${encodeURIComponent(q)}` : ""}`;

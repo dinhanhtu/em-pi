@@ -305,3 +305,31 @@ export function attachFailure(err: unknown, file: { name?: string; type?: string
   const what = `${file.name || "picture"} (${file.type || "unknown type"}, ${file.size ?? 0} bytes)`;
   return `Could not attach ${what}: ${why}`;
 }
+
+/** What a search through many sessions covered, so a short list is not mistaken for a complete one. */
+export function searchedNote(found: { results: unknown[]; searched: number; total: number; partial: boolean }): string {
+  const n = found.results.length;
+  const hits = n === 0 ? "No session has those words" : `${n} session${n === 1 ? "" : "s"} with those words`;
+  const covered = found.partial ? `looked through ${found.searched} of the latest ${found.total}; pick one agent to go further` : `looked through the latest ${found.total}`;
+  return `${hits} · ${covered}`;
+}
+
+const DRAFT_DAYS = 7;
+const DRAFT_MAX = 20000;
+
+/** A saved half-written message for storing: empty text saves nothing. */
+export function packDraft(text: string, now: number): string | null {
+  return text.trim() ? JSON.stringify({ t: text.slice(0, DRAFT_MAX), at: now }) : null;
+}
+
+/** The text of a saved draft, or "" when there is none, it is damaged, or it is older than a week (pane ids are reused). */
+export function unpackDraft(raw: string | null, now: number): string {
+  if (!raw) return "";
+  try {
+    const d: unknown = JSON.parse(raw);
+    if (typeof d !== "object" || d === null || !("t" in d) || !("at" in d) || typeof d.t !== "string" || typeof d.at !== "number") return "";
+    return now - d.at > DRAFT_DAYS * 86_400_000 ? "" : d.t;
+  } catch {
+    return "";
+  }
+}

@@ -270,6 +270,16 @@ Spec: `specs/002-session-transcripts/`.
   folder first (`em`, `koufu-v1`) and the tmux label (`0:5.1`) second. For omp
   the folder is the omp process's own working directory (`/proc/<pid>/cwd`),
   which can differ from the nvim pane that hosts it.
+- **Search every session.** The box at the top of the Sessions tab searches the
+  words of the newest 40 sessions of each agent (`GET /api/search?q=&agent=`,
+  four sessions at a time, 8 s at most, two hits each, needs the write token).
+  A result opens the session at that message with the words marked; Back
+  returns to the same list. The line under the box says how many sessions were
+  covered, and when time ran out, that the list is not complete; pick one agent
+  to go further.
+- **Drafts.** What is typed in a pane's message box is kept on the phone and put
+  back when the pane is opened again; sending or emptying the box clears it, and
+  a draft older than a week is dropped.
 - **Sessions tab.** The 60 newest files in `~/.omp/agent/sessions`
   (`OMP_SESSIONS_DIR` overrides), newest first, with project, title, time and
   size. Tap one to read it: the last 40 messages load first and *Load earlier*
