@@ -1,12 +1,14 @@
 // What one device wants to be pushed: which kinds of notification, and quiet hours. Kept with the device's push
 // subscription, so each phone chooses for itself.
 
-export type PushKind = "finish" | "needs" | "idle";
+export type PushKind = "finish" | "needs" | "idle" | "digest";
 
 export interface Prefs {
   finish: boolean;
   needs: boolean;
   idle: boolean;
+  /** The daily summary; absent (a device that never chose) means on. */
+  digest?: boolean;
   /** Pushes are held back between `from` and `to` (HH:MM, may cross midnight) in the device's own time zone. */
   quiet: { from: string; to: string; tz: string } | null;
 }
@@ -14,9 +16,9 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = { finish: true, needs: true, idle: true, quiet: null };
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const minutes = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+export const minutes = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
-const validZone = (tz: string): boolean => {
+export const validZone = (tz: string): boolean => {
   try {
     new Intl.DateTimeFormat("en-GB", { timeZone: tz });
     return true;
@@ -29,15 +31,17 @@ const validZone = (tz: string): boolean => {
 export function parsePrefs(body: unknown): Prefs | null {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.finish !== "boolean" || typeof b.needs !== "boolean" || typeof b.idle !== "boolean") return null;
-  if (b.quiet === null || b.quiet === undefined) return { finish: b.finish, needs: b.needs, idle: b.idle, quiet: null };
+  if (b.digest !== undefined && typeof b.digest !== "boolean") return null;
+  const digest = b.digest === undefined ? {} : { digest: b.digest };
+  if (b.quiet === null || b.quiet === undefined) return { finish: b.finish, needs: b.needs, idle: b.idle, ...digest, quiet: null };
   const q = b.quiet as Record<string, unknown>;
   if (typeof q.from !== "string" || typeof q.to !== "string" || typeof q.tz !== "string") return null;
   if (!HHMM.test(q.from) || !HHMM.test(q.to) || q.tz.length > 64 || !validZone(q.tz)) return null;
-  return { finish: b.finish, needs: b.needs, idle: b.idle, quiet: { from: q.from, to: q.to, tz: q.tz } };
+  return { finish: b.finish, needs: b.needs, idle: b.idle, ...digest, quiet: { from: q.from, to: q.to, tz: q.tz } };
 }
 
 /** Minutes past midnight in `tz` at `now`. */
-function localMinutes(tz: string, now: number): number {
+export function localMinutes(tz: string, now: number): number {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
   return get("hour") * 60 + get("minute");
@@ -54,5 +58,5 @@ export function inQuietHours(quiet: Prefs["quiet"], now: number): boolean {
 export function wants(prefs: Prefs | undefined, kind: PushKind | undefined, now: number): boolean {
   if (!kind) return true;
   const p = prefs ?? DEFAULT_PREFS;
-  return p[kind] && !inQuietHours(p.quiet, now);
+  return p[kind] !== false && !inQuietHours(p.quiet, now);
 }

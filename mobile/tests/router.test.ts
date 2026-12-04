@@ -14,6 +14,7 @@ describe("session links", () => {
 
   test("the pinned list has its own route", () => {
     expect(parseHash("#/pins")).toEqual({ name: "pins" });
+    expect(parseHash("#/share")).toEqual({ name: "share" });
   });
 });
 

@@ -1,0 +1,118 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { digestDue, digestPayload, parseDigestInput, type DigestSettings } from "../digest.ts";
+import { Digest } from "../digest-service.ts";
+import { handleDigest } from "../digest-routes.ts";
+import { parsePrefs, wants } from "../push-prefs.ts";
+import type { PushPayload } from "../push.ts";
+import type { AgentTotal } from "../stats-summary.ts";
+
+const total = (over: Partial<AgentTotal>): AgentTotal => ({ source: "omp", available: true, requests: 3, cost: 1.5, tokens: 2_500_000, asOf: 1, ...over });
+// 2026-12-04 10:00 UTC is 18:00 in Singapore and still the 4th; 17:59 there is one minute earlier.
+const AT_18 = Date.parse("2026-12-04T10:00:00Z");
+const settings = (over: Partial<DigestSettings> = {}): DigestSettings => ({ enabled: true, time: "18:00", tz: "Asia/Singapore", lastSent: null, ...over });
+
+describe("digestDue", () => {
+  test("goes out at the time in the chosen zone, once a day", () => {
+    expect(digestDue(settings(), AT_18 - 60_000)).toBe(false);
+    expect(digestDue(settings(), AT_18)).toBe(true);
+    expect(digestDue(settings({ lastSent: "2026-12-04" }), AT_18 + 3_600_000)).toBe(false);
+    expect(digestDue(settings({ lastSent: "2026-12-03" }), AT_18)).toBe(true);
+    expect(digestDue(settings({ enabled: false }), AT_18)).toBe(false);
+  });
+  test("the day is the day in the chosen zone, not the server's", () => {
+    // 20:30 UTC on the 4th is already 04:30 on the 5th in Singapore: before 18:00, and a new day
+    expect(digestDue(settings({ lastSent: "2026-12-04" }), Date.parse("2026-12-04T20:30:00Z"))).toBe(false);
+    expect(digestDue(settings({ lastSent: "2026-12-04" }), Date.parse("2026-12-05T10:00:00Z"))).toBe(true);
+  });
+});
+
+describe("parseDigestInput", () => {
+  test("takes a time and a real zone, nothing else", () => {
+    expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC" })).toEqual({ enabled: true, time: "07:05", tz: "UTC" });
+    for (const bad of [null, {}, { enabled: "yes", time: "07:05", tz: "UTC" }, { enabled: true, time: "7:05", tz: "UTC" }, { enabled: true, time: "24:00", tz: "UTC" }, { enabled: true, time: "07:05", tz: "Mars/Base" }]) expect(parseDigestInput(bad)).toBeNull();
+  });
+});
+
+describe("digestPayload", () => {
+  test("headline sums cost and tokens; an agent with no price shows tokens only", () => {
+    const p = digestPayload([total({}), total({ source: "claude", cost: 0.25, tokens: 900_000, requests: 1 }), total({ source: "agy", cost: null, tokens: 40_000 }), total({ source: "omp", available: false })]);
+    expect(p.title).toBe("Today: $1.75 · 3.4M tokens");
+    expect(p.body.split("\n")).toEqual(["omp · $1.50 · 2.5M tokens · 3 requests", "claude · $0.25 · 900K tokens · 1 request", "agy · 40K tokens · 3 requests"]);
+    expect([p.kind, p.paneId, p.tag]).toEqual(["digest", null, "digest"]);
+  });
+  test("says so when nothing ran", () => {
+    expect(digestPayload([total({ requests: 0 })]).title).toBe("Today: no agent activity");
+  });
+});
+
+describe("Digest", () => {
+  const make = (totals: AgentTotal[], start = AT_18 - 3_600_000) => {
+    const sent: PushPayload[] = [];
+    let now = start;
+    const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now);
+    return { d, sent, at: (t: number) => (now = t) };
+  };
+  const on = { enabled: true, time: "18:00", tz: "Asia/Singapore" };
+
+  test("sends once when its time comes, then not again that day", async () => {
+    const { d, sent, at } = make([total({})]);
+    d.save(on);
+    expect(await d.tick()).toBe(false);
+    at(AT_18);
+    expect(await d.tick()).toBe(true);
+    at(AT_18 + 600_000);
+    expect(await d.tick()).toBe(false);
+    at(AT_18 + 86_400_000);
+    expect(await d.tick()).toBe(true);
+    expect(sent.length).toBe(2);
+  });
+  test("turning it on after the time has passed starts tomorrow, not at once", async () => {
+    const { d, sent, at } = make([total({})], AT_18 + 3_600_000);
+    d.save(on);
+    expect(await d.tick()).toBe(false);
+    at(AT_18 + 86_400_000);
+    expect(await d.tick()).toBe(true);
+    expect(sent.length).toBe(1);
+  });
+  test("a day with no activity sends nothing but is still marked done", async () => {
+    const { d, sent, at } = make([total({ requests: 0 })]);
+    d.save(on);
+    at(AT_18);
+    expect(await d.tick()).toBe(false);
+    expect(d.get().lastSent).toBe("2026-12-04");
+    expect(sent.length).toBe(0);
+  });
+  test("sendNow always sends, and the settings file is private", async () => {
+    const { d, sent } = make([total({ requests: 0 })]);
+    expect(await d.sendNow()).toBe(1);
+    expect(sent[0]!.title).toBe("Today: no agent activity");
+    d.save(on);
+    expect((statSync((d as unknown as { file: string }).file).mode & 0o777).toString(8)).toBe("600");
+  });
+});
+
+describe("routes and device preferences", () => {
+  test("saving and the test send need the write token; reading needs sign-in", async () => {
+    const sent: PushPayload[] = [];
+    const d = new Digest(async (p) => (sent.push(p), 2), async () => [total({})], join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"));
+    const call = (method: string, path: string, body?: unknown, auth = true) => handleDigest(new Request(`http://x${path}`, { method, headers: { ...(auth && { authorization: "Bearer t" }), "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }), new URL(`http://x${path}`), "t", d);
+    expect((await call("POST", "/api/digest", on0, false))!.status).toBe(401);
+    expect((await call("POST", "/api/digest", { enabled: true, time: "99:00", tz: "UTC" }))!.status).toBe(400);
+    expect(await (await call("POST", "/api/digest", on0))!.json()).toEqual({ ok: true, ...on0 });
+    expect(await (await call("GET", "/api/digest"))!.json()).toEqual({ ok: true, ...on0 });
+    expect(await (await call("POST", "/api/digest/test"))!.json()).toEqual({ ok: true, sent: 2 });
+    expect(sent.length).toBe(1);
+  });
+  test("a device that never chose gets the summary; one that turned it off does not; quiet hours hold it back", () => {
+    const base = { finish: true, needs: true, idle: true, quiet: null };
+    expect(wants(base, "digest", AT_18)).toBe(true);
+    expect(wants({ ...base, digest: false }, "digest", AT_18)).toBe(false);
+    expect(wants({ ...base, quiet: { from: "17:00", to: "19:00", tz: "Asia/Singapore" } }, "digest", AT_18)).toBe(false);
+    expect(parsePrefs({ ...base, digest: false })).toEqual({ ...base, digest: false });
+    expect(parsePrefs({ ...base, digest: "no" })).toBeNull();
+  });
+});
+const on0 = { enabled: true, time: "18:00", tz: "UTC" };

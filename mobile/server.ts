@@ -10,10 +10,11 @@
 // before exposing this beyond localhost. See mobile/README.md.
 
 import { isAuthed, loadToken } from "./auth.ts";
+import { Digest } from "./digest-service.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
-import { loadVapid, makeSender, sendToAll, SubscriptionStore } from "./push.ts";
+import { loadVapid, makeSender, sendToAll, SubscriptionStore, type PushPayload } from "./push.ts";
 import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
@@ -44,16 +45,16 @@ const tracker = new IdleTracker(
 );
 const waits = new WaitTracker(Number(process.env.MOBILE_WAIT_MS ?? 6_000));
 const hub = new EventHub();
-const notifier = new Notifier(
-  async (payload) => {
-    const { sent } = await sendToAll(store, send, payload);
-    const apps = hub.publish(payload);
-    console.log(`push ${payload.tag} "${payload.title}" -> ${sent} device(s), ${apps} app stream(s)`);
-    return sent + apps;
-  },
-  (paneId) => tracker.cover(paneId),
-);
-const api: ApiContext = { token: TOKEN, store, vapid, send, notifier };
+const deliver = async (payload: PushPayload): Promise<number> => {
+  const { sent } = await sendToAll(store, send, payload);
+  const apps = hub.publish(payload);
+  console.log(`push ${payload.tag} "${payload.title}" -> ${sent} device(s), ${apps} app stream(s)`);
+  return sent + apps;
+};
+const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId));
+const digest = new Digest(deliver);
+digest.start();
+const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 
 Bun.serve<WsData>({

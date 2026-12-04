@@ -31,6 +31,9 @@ import android.widget.Toast;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.util.Collections;
 import java.util.Locale;
 
 import com.google.mlkit.vision.barcode.common.Barcode;
@@ -54,6 +57,7 @@ public final class MainActivity extends Activity {
     private View pairScreen;
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
+    private volatile Shared shared; // what another app last shared to us, until the dashboard has taken it
 
     @Override
     protected void onCreate(Bundle state) {
@@ -80,9 +84,29 @@ public final class MainActivity extends Activity {
 
         String server = prefs.getString(KEY_SERVER, null);
         if (server != null) {
-            showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE));
+            if (Shared.isShare(getIntent())) receiveShare(server, getIntent());
+            else showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE));
             startNotifications();
         } else showPairScreen(null);
+    }
+
+    /** Another app shared pictures or text: copy them off the main thread, then open the dashboard's "send to which pane" page. */
+    private void receiveShare(String server, Intent intent) {
+        webView().setVisibility(View.VISIBLE);
+        Shared old = shared;
+        new Thread(() -> {
+            Shared taken = Shared.take(this, intent, old);
+            runOnUiThread(() -> {
+                if (taken.isEmpty()) {
+                    Toast.makeText(this, R.string.share_nothing, Toast.LENGTH_LONG).show();
+                    showDashboard(server, null);
+                    return;
+                }
+                if (taken.skipped() > 0) Toast.makeText(this, getString(R.string.share_skipped, taken.skipped()), Toast.LENGTH_LONG).show();
+                shared = taken;
+                web.loadUrl(server + "/?share=1");
+            });
+        }).start();
     }
 
     /** A tap on a notification brings the app to the front: show that pane. */
@@ -91,7 +115,9 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         String server = prefs.getString(KEY_SERVER, null);
-        if (server != null) showDashboard(server, intent.getStringExtra(Notices.EXTRA_PANE));
+        if (server == null) return;
+        if (Shared.isShare(intent)) receiveShare(server, intent);
+        else showDashboard(server, intent.getStringExtra(Notices.EXTRA_PANE));
     }
 
     /** Starts the background connection that shows notifications (asking for the permission first on Android 13+). */
@@ -187,6 +213,22 @@ public final class MainActivity extends Activity {
             return true;
         }
 
+        /** The pictures another app shared, served to the dashboard from the app's cache (only to a page on the paired server). */
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            Shared now = shared;
+            int n = SharedJson.index(uri.getPath());
+            if (n < 0 || now == null || !originOf(uri).equals(server())) return null;
+            java.io.File file = now.file(n);
+            try {
+                if (file == null) throw new IOException("gone");
+                return new WebResourceResponse(now.type(n), null, 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), new FileInputStream(file));
+            } catch (IOException e) {
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+            }
+        }
+
         @Override
         public void onPageFinished(WebView view, String url) {
             Uri uri = Uri.parse(url);
@@ -257,6 +299,20 @@ public final class MainActivity extends Activity {
                 if (on) startNotifications();
                 else EventService.stop(MainActivity.this);
             });
+        }
+
+        /** The pictures and text another app shared, as JSON, or "" when there are none (see SharedJson). */
+        @JavascriptInterface
+        public String sharedPending() {
+            Shared now = shared;
+            return now == null || now.isEmpty() ? "" : now.json();
+        }
+
+        @JavascriptInterface
+        public void clearShared() {
+            Shared now = shared;
+            shared = null;
+            if (now != null) now.clear();
         }
 
         @JavascriptInterface

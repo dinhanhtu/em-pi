@@ -1,6 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { clearShared } from "../android.ts";
 import { prepareImage } from "../image.ts";
 import { NO_MODS, withMods, type Mods } from "../keys.ts";
+import { takeShare } from "../shareStash.ts";
 import { PaperclipIcon } from "./icons.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
@@ -57,7 +59,7 @@ export function Composer({ onSend, onAttach, working, onStop, project, mods = NO
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
-  const attach = async (picked: FileList | null) => {
+  const attach = async (picked: ArrayLike<File> | null) => {
     if (!picked) return;
     setError(null);
     for (const file of Array.from(picked)) {
@@ -74,6 +76,25 @@ export function Composer({ onSend, onAttach, working, onStop, project, mods = NO
     }
     if (picker.current) picker.current.value = "";
   };
+  // A picture or text shared from another app (Android) arrives here once the user has picked this pane: it is only
+  // put in the box, so the user can add words or remove it before pressing Send.
+  useEffect(() => {
+    const shared = takeShare();
+    if (!shared) return;
+    if (shared.text) setText(shared.text);
+    void (async () => {
+      const got: File[] = [];
+      for (const f of shared.files) {
+        try {
+          got.push(new File([await (await fetch(f.url)).blob()], "shared", { type: f.type }));
+        } catch {
+          setError("Could not read a shared picture.");
+        }
+      }
+      await attach(got);
+      clearShared();
+    })();
+  }, []);
   const drop = (f: Attached) => {
     URL.revokeObjectURL(f.preview);
     setFiles((old) => old.filter((x) => x !== f));

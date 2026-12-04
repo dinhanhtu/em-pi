@@ -10,11 +10,14 @@
     <string name="scan_failed">Could not scan: %1$s</string>
     <string name="signed_out">This device was revoked. Pair it again.</string>
     <string name="download_started">Saving %1$s to Downloads</string>
+    <string name="share_nothing">Nothing to send: only pictures and text can be shared to em-pi.</string>
+    <string name="share_skipped">%1$d shared file(s) were left out (not a picture, too large, or more than 6).</string>
     <string name="download_refused">Downloads are only allowed from the paired server.</string>
     <string name="download_failed">Could not save the file: %1$s</string>
     <string name="ch_needs">Needs you</string>
     <string name="ch_finish">Finished</string>
     <string name="ch_idle">Looks idle</string>
+    <string name="ch_digest">Daily summary</string>
     <string name="ch_service">Connection to the dashboard</string>
     <string name="service_title">em-pi is watching your agents</string>
     <string name="reply_hint">Message the agent</string>

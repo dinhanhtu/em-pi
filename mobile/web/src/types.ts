@@ -46,6 +46,7 @@ export interface NotifyPrefs {
   finish: boolean;
   needs: boolean;
   idle: boolean;
+  digest?: boolean; // absent: on
   quiet: { from: string; to: string; tz: string } | null;
 }
 
@@ -123,7 +124,8 @@ export type Route =
   | { name: "stats" }
   | { name: "devices" }
   | { name: "projects" }
-  | { name: "pins" };
+  | { name: "pins" }
+  | { name: "share" };
 
 export interface QuotaWindow {
   key: "5h" | "7d";

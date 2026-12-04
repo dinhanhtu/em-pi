@@ -22,11 +22,20 @@ composer opens the phone's file picker.
   (`Origins`); anything else gets a toast.
 - **Share**: the page calls `EmPiAndroid.share(title, text)`, which opens Android's share sheet (text is cut to its last
   100 000 characters, `ShareText`). The *Share* button in a pane's view uses it; in a browser it uses the Web Share API.
+- **Share to em-pi** (`Shared`, `SharedJson`): the app is offered in other apps' share sheets for pictures (one or
+  several) and plain text. The pictures are copied into the app's cache (at most 6, 20 MB each; the permission to read
+  them ends with the activity) and the dashboard opens its *Send to…* page, which lists the agent panes. Picking one
+  opens that pane with the text in the message box and the pictures attached (the same upload as the paperclip, so
+  large photos are scaled down); nothing is sent until you press Send. *Discard* throws the share away. The page reads
+  it through `EmPiAndroid.sharedPending()` and fetches each picture from `/__shared/<n>`, which the app answers itself
+  (`shouldInterceptRequest`, only for a page on the paired server) and deletes after use (`clearShared()`). Other
+  file types are not accepted. **Not yet run on a device**: the JSON and URL parsing have unit tests, the intent
+  handling is compiled and linted only; the web side was checked in a browser against a mocked bridge.
 - **Notifications** (`EventService`): a WebView cannot receive web push and Firebase would need a Google account and a
   relay, so the app keeps its own connection instead. After pairing it starts a foreground service (a quiet "em-pi is
   watching your agents" notification) that holds `GET /api/events`, a Server-Sent Events stream of the same events the
   server web-pushes: needs you, finished, looks idle. Each becomes a native notification on its own channel (*Needs you*
-  high, *Finished* default, *Looks idle* low), so Android's notification settings give per-kind control and Do Not
+  high, *Finished* default, *Looks idle* and *Daily summary* low), so Android's notification settings give per-kind control and Do Not
   Disturb stands in for quiet hours. A notification's tag is the pane, so a question replaces that pane's "finished".
   Tapping one opens that pane (`MainActivity` is `singleTop`, the pane id is checked, `PaneIds`); Yes / No buttons on a
   `y/n` question post `/api/panes/<id>/answer`, and Approve / Deny buttons on an omp or Claude Code permission prompt post

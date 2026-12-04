@@ -1,6 +1,8 @@
 // The route families that each own a file, tried in order; the first that recognises the path answers.
 
 import type { SubscriptionStore } from "./push.ts";
+import type { Digest } from "./digest-service.ts";
+import { handleDigest } from "./digest-routes.ts";
 import { handleAnswer } from "./answer-routes.ts";
 import { handleApproval } from "./approval-routes.ts";
 import { handleAsk } from "./ask-routes.ts";
@@ -14,7 +16,7 @@ import { handleSessions } from "./session-routes.ts";
 import { handleSnippets } from "./snippet-routes.ts";
 import { handleTime } from "./time-routes.ts";
 
-export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore): Promise<Response | null> {
+export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore, digest: Digest): Promise<Response | null> {
   return (
     (await handleTime(req, url, token)) ??
     (await handleSessions(req, url, token)) ??
@@ -27,6 +29,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleApproval(req, url, token)) ??
     (await handleReply(req, url, token)) ??
     (await handleGit(req, url, token)) ??
+    (await handleDigest(req, url, token, digest)) ??
     (await handlePrefs(req, url, token, store))
   );
 }

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { agentOf, isAllowedKey, keyBytes } from "../agents.ts";
 import { isAuthed, isDirect, loadToken, requireWrite } from "../auth.ts";
 import { parseTasks } from "../emtasks.ts";
+import { Digest } from "../digest-service.ts";
 import { DEDUPE_MS, IdleTracker, Notifier, buildPayload, type FinishEvent } from "../notify.ts";
 import { SubscriptionStore, loadVapid, sendToAll, type Subscription } from "../push.ts";
 import { handleApi, type ApiContext } from "../routes.ts";
@@ -177,6 +178,7 @@ describe("routes", () => {
       vapid: loadVapid(dir),
       send: async () => {},
       notifier: new Notifier(async () => 1),
+      digest: new Digest(async () => 1, async () => [], join(dir, "digest.json")),
     };
   };
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>

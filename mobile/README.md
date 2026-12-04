@@ -230,6 +230,16 @@ phone's own time zone) to hold every notification back. They are saved at once w
 `push-subs.json` (`POST /api/push/prefs {endpoint[, prefs]}`); a device that never chose gets everything, and the bell's
 test notification always goes through. The Android app has no push (WebView): use the web app in Chrome for these.
 
+**Daily summary.** *Devices* has a *Daily summary* section: switch it on, choose a time, and once a day the server sends
+one notification, "Today: $196.77 · 800M tokens", with a line per agent (cost, tokens, requests; agy has no price, so
+its cost is left out of the headline). The day and time are in the time zone of the browser that saved the setting; the
+settings are server-wide, in `~/.config/em-pi/digest.json` (mode 600, `digest.ts`, `digest-service.ts`), and a day with
+no agent activity sends nothing. Turning it on after that day's time has passed starts tomorrow. *Send now* sends
+today's summary at once (`POST /api/digest/test`); `GET` / `POST /api/digest {enabled, time, tz}` read and save the
+setting (saving needs the write token). It reaches the web-push devices and the app's event stream like any other
+notification: a device can untick *Daily summary* in its own settings, quiet hours hold it back, and in the app it has
+its own channel, *Daily summary* (low importance). Tapping it opens the dashboard.
+
 Tests: `bun test mobile/tests`.
 
 ## Session transcripts and project labels
@@ -322,6 +332,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   share sheet (Web Share API, titled with the project and pane). The button only exists where the
   browser has a share sheet (Chrome and Safari on a phone, over HTTPS); on a desktop browser without
   one it is not shown. Closing the sheet without choosing an app is not an error.
+- **Share to em-pi** (Android app only): pictures or text shared from another app open *Send to…* (`#/share`): pick an
+  agent pane and the text lands in its message box with the pictures attached, ready for you to add words and press
+  Send. See `android/README.md`.
 - **Pane toolbar layout**: one row: **Terminal**, **Search**, **Keys** and **More**. *Keys* shows or hides the
   quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
   Clear, Session and SSH. Both choices are remembered on the phone; the keys start shown and More starts closed.

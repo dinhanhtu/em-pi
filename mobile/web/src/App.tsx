@@ -10,6 +10,7 @@ import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
 import { AllPins } from "./views/AllPins.tsx";
 import { Devices } from "./views/Devices.tsx";
+import { ShareTarget } from "./views/ShareTarget.tsx";
 import { Projects } from "./views/Projects.tsx";
 import { Sessions } from "./views/Sessions.tsx";
 import { Stats } from "./views/Stats.tsx";
@@ -41,6 +42,7 @@ export function App() {
   if (route.name === "devices") return <Devices />;
   if (route.name === "projects") return <Projects />;
   if (route.name === "pins") return <AllPins />;
+  if (route.name === "share") return <ShareTarget panes={panes.data} error={panes.error} />;
 
   const attention = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
   return (

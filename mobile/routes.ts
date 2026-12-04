@@ -18,6 +18,7 @@ import { isLaunchAgent, openAgent } from "./launch.ts";
 import { handleAgyMedia } from "./agy-media.ts";
 import { handleRoutes } from "./route-chain.ts";
 import { handleBlob } from "./blobs.ts";
+import type { Digest } from "./digest-service.ts";
 import { handleClaudeImage } from "./claude-images.ts";
 
 export interface ApiContext {
@@ -26,6 +27,7 @@ export interface ApiContext {
   vapid: Vapid;
   send: Sender;
   notifier: Notifier;
+  digest: Digest;
 }
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
@@ -52,7 +54,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   const blob = (await handleBlob(req, url, ctx.token)) ?? (await handleClaudeImage(req, url, ctx.token)) ?? (await handleAgyMedia(req, url, ctx.token));
   if (blob) return blob;
-  const routed = await handleRoutes(req, url, ctx.token, ctx.store);
+  const routed = await handleRoutes(req, url, ctx.token, ctx.store, ctx.digest);
   if (routed) return routed;
 
   const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|bottom|top|scroll|clear)$/);
