@@ -11,6 +11,7 @@ function Meter({ w }: { w: QuotaWindow }) {
       <span className="meter-key">{w.key}</span>
       <span className="meter-track"><span className={`meter-fill ${quotaTone(w.remaining)}`} style={{ width: `${Math.max(2, pct)}%` }} /></span>
       <span className="meter-pct">{shown}%</span>
+      {w.resetsAt && <span className="meter-reset">resets in {resetLabel(w.resetsAt)}</span>}
     </div>
   );
 }

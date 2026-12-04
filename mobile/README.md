@@ -752,7 +752,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   `model`, and for sub-agents `costEst` / `costPartial`.
 - **Quota, battery, CPU, RAM, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
-  5h and 7d remaining for Claude, agy, agy 3p and omp. The bar's script refreshes
+  5h and 7d remaining for Claude, agy, agy 3p and omp. Each meter shows when it resets ("resets in 2d 17h"). The bar's script refreshes
   that cache only while a tmux client is attached, so when a request finds it over 90 s old
   the server runs the same script itself (the `ai-quota-status.py` call found in tmux's
   options, or the command in `MOBILE_QUOTA_REFRESH`), waits up to 10 s, and reads the cache
