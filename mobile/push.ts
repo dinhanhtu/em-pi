@@ -22,6 +22,7 @@ export interface PushPayload {
   tag: string;
   kind?: PushKind; // which of a device's settings applies; none means always
   actions?: { action: string; title: string }[]; // buttons on the notification
+  approvalId?: string; // for approve / deny buttons: the dialog they answer (see approval.ts)
 }
 export type Sender = (sub: Subscription, payload: string) => Promise<unknown>;
 

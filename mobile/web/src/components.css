@@ -228,3 +228,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .diff-lines .dl-del { background: color-mix(in srgb, var(--bad) 22%, transparent); }
 .diff-lines .dl-note { color: var(--muted); }
 .snip-scope { display: block; color: var(--muted); font-size: 12px; }
+.approval-panel { border-top-color: var(--bad); }
+.approval-detail { margin: 0; max-height: 20vh; overflow: auto; padding: 8px 10px; border-radius: 8px; background: var(--bg); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; }
+.approval-buttons { display: flex; flex-direction: column; gap: 6px; }
+.approval-buttons button { min-height: 44px; text-align: left; }

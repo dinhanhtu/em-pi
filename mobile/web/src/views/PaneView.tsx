@@ -15,6 +15,7 @@ import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
+import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -96,6 +97,7 @@ export function PaneView({ id }: { id: string }) {
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
+          {data.agent === "omp" && <ApprovalPanel paneId={id} />}
           {data.agent === "omp" && <AskPanel paneId={id} />}
           {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
           <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />

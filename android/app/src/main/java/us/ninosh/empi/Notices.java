@@ -69,10 +69,11 @@ final class Notices {
         if (pane != null && actions != null) {
             for (int i = 0; i < actions.length(); i++) {
                 String answer = actions.optJSONObject(i) == null ? "" : actions.optJSONObject(i).optString("action");
-                if (!answer.equals("yes") && !answer.equals("no")) continue;
-                Intent send = new Intent(ctx, AnswerReceiver.class).putExtra(EXTRA_PANE, pane).putExtra("answer", answer).putExtra("tag", tag);
+                if (!Answers.known(answer)) continue;
+                Intent send = new Intent(ctx, AnswerReceiver.class).putExtra(EXTRA_PANE, pane).putExtra("answer", answer).putExtra("tag", tag)
+                        .putExtra("approvalId", ev.optString("approvalId"));
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, (tag + answer).hashCode(), send, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-                b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_notify), answer.equals("yes") ? "Yes" : "No", pi).build());
+                b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_notify), Answers.label(answer), pi).build());
             }
         }
         ctx.getSystemService(NotificationManager.class).notify(tag, ID, b.build());

@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { agentOf } from "./agents.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import type { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
+import { parseApproval } from "./approval.ts";
 import { openAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus, wantsYesNo } from "./status.ts";
@@ -26,11 +27,13 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     if (target) lastPromptCached(pane, target, now); // finds the session file the ask check reads
     const file = target ? sessionFileCached(pane.paneId) : null;
     const ask = file !== null ? openAsk(file) : null;
-    const asking = inferStatus(text, false, ask !== null) === "attention";
-    if (waits.observe(pane.paneId, h, asking, now)) {
+    const approval = target ? parseApproval(text) : null;
+    const asking = inferStatus(text, false, ask !== null || approval !== null) === "attention";
+    // The tool box above an approval dialog keeps counting elapsed seconds, so the dialog itself says whether the screen has settled.
+    if (waits.observe(pane.paneId, approval ? hash(approval.id) : h, asking, now)) {
       const first = ask?.form.fields[0];
       const question = first?.question ? [first.question, ...first.options.map((o, i) => `${i + 1}. ${o.label}`)].join(" ") : last;
-      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && wantsYesNo(text) });
+      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && approval === null && wantsYesNo(text), ...(approval && { approval }) });
     }
     if (!tracker.observe(pane.paneId, h, now)) continue;
     await notifier.finish({ paneId: pane.paneId, agent, project: basename(pane.cwd), summary: last, source: "idle" });

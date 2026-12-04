@@ -4,7 +4,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : { title: "em-pi", body: "" };
   event.waitUntil(
-    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId } }),
+    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, approvalId: data.approvalId } }),
   );
 });
 
@@ -22,9 +22,26 @@ async function answer(paneId, choice, tag) {
   await self.registration.showNotification(note, { tag, silent: true, data: { paneId } });
 }
 
+// An Approve / Deny button: the server only sends the key while the dialog on screen is the one this notification named.
+async function decide(paneId, choice, id, tag) {
+  let note;
+  try {
+    const res = await fetch(`/api/panes/${encodeURIComponent(paneId)}/approval`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice }) });
+    const body = await res.json().catch(() => ({}));
+    note = res.ok ? (choice === "approve" ? "Approved." : "Denied.") : body.error || `Could not answer (${res.status}).`;
+  } catch {
+    note = "Could not reach the dashboard.";
+  }
+  await self.registration.showNotification(note, { tag, silent: true, data: { paneId } });
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const paneId = event.notification.data?.paneId;
+  if (paneId && (event.action === "approve" || event.action === "deny")) {
+    event.waitUntil(decide(paneId, event.action, event.notification.data?.approvalId, event.notification.tag));
+    return;
+  }
   if (paneId && (event.action === "yes" || event.action === "no")) {
     event.waitUntil(answer(paneId, event.action, event.notification.tag));
     return;

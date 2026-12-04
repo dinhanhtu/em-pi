@@ -195,3 +195,10 @@ export interface AskInfo {
   fields: AskField[];
   supported: boolean;
 }
+
+export interface Approval {
+  id: string;
+  tool: string;
+  detail: string;
+  options: string[];
+}

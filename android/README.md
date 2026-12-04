@@ -29,8 +29,9 @@ composer opens the phone's file picker.
   high, *Finished* default, *Looks idle* low), so Android's notification settings give per-kind control and Do Not
   Disturb stands in for quiet hours. A notification's tag is the pane, so a question replaces that pane's "finished".
   Tapping one opens that pane (`MainActivity` is `singleTop`, the pane id is checked, `PaneIds`); Yes / No buttons on a
-  `y/n` question post `/api/panes/<id>/answer` with the device's cookie (`AnswerReceiver`), and the server still checks
-  the question is on screen first. It reconnects with a 2 s to 60 s back-off (`Backoff`), treats 45 s of silence as a
+  `y/n` question post `/api/panes/<id>/answer`, and Approve / Deny buttons on an omp "Allow tool" prompt post
+  `/api/panes/<id>/approval` with the dialog's id (`Answers`), both with the device's cookie (`AnswerReceiver`); the server
+  still checks the question is on screen (and is that dialog) first. It reconnects with a 2 s to 60 s back-off (`Backoff`), treats 45 s of silence as a
   dead connection (the server pings every 15 s), stops on 401/403 (revoked), and restarts after a reboot or app update
   (`BootReceiver`). Android 13+ asks for the notification permission at first start. The Devices view has a switch for
   it (`EmPiAndroid.setNotifications`). The service type is `specialUse`, which has no time limit (Android 15 cuts

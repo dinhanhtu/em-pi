@@ -6,6 +6,7 @@ import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
+import { parseApproval } from "./approval.ts";
 import { hasPendingAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus } from "./status.ts";
@@ -25,7 +26,7 @@ export async function paneSnapshot() {
     const agent = target ? "omp" : agentOf(p.command);
     const lastPrompt = target ? lastPromptCached(p, target) : null;
     const file = target ? sessionFileCached(p.paneId) : null;
-    const asking = file !== null && hasPendingAsk(file);
+    const asking = (file !== null && hasPendingAsk(file)) || (target !== undefined && parseApproval(captured) !== null);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     out.push({
       paneId: p.paneId,

@@ -377,6 +377,18 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   Enter, that every question counts as answered and the cursor rests on *Submit*, and otherwise leaves the form for you
   to finish in the terminal. A form with a text box, dropdown or swipe cards, and the *Other* row and per-option notes, are
   left to the terminal (the card says so). Verified against omp 19.4.3's dialog; a different omp release may move keys.
+- **Approve or deny an omp tool prompt** (omp asks "Allow tool: bash" before running a tool it was not told to trust; it
+  shows only on screen, so `approval.ts` reads it from the pane). In an omp pane the card above the keys shows the tool,
+  what it would run and one button per choice (*Approve*, *Approve <tool> for this session*, *Deny*). The needs-you push
+  for such a pane reads "omp wants to use bash · project" with the command as its body and **Approve** / **Deny** buttons
+  (web push and the Android app), and the pane's card in the list is *attention*. `GET /api/panes/<id>/approval` gives
+  `{approval: {id, tool, detail, options, cursor} | null}`; `POST` takes `{id, choice: "approve" | "deny" | <row>}`.
+  The `id` hashes the tool and its detail: the server presses a key only while the dialog on screen still has that id,
+  so a tap on an old notification cannot approve a different command. Approve sends omp's Ctrl+Q, Deny sends Esc, another
+  row moves the cursor from where it is (the list wraps, so it cannot be found by pressing Up) and presses Enter. Each
+  new approval is announced even right after another one. Verified against omp 19.4.3 with `--approval-mode always-ask`
+  and `always-ask-cached` (a session approval stops later prompts for that tool). Claude Code, Codex and the others show
+  different dialogs and are not covered: they keep the screen heuristic only (and Yes / No buttons for a `y/n` prompt).
 - **Readable edits in the transcript**: omp `edit` and `write` calls (and Claude Code's `Edit`, `MultiEdit`, `Write`) show
   as a collapsed `edit: <file>` line that opens to the change: green `+` lines are added, red `-` lines removed (Claude's
   `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit only carries the new text, never the old,

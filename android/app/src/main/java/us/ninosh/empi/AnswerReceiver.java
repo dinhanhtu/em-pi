@@ -19,23 +19,25 @@ public final class AnswerReceiver extends BroadcastReceiver {
         String pane = intent.getStringExtra(Notices.EXTRA_PANE);
         String answer = intent.getStringExtra("answer");
         String tag = intent.getStringExtra("tag");
-        if (!PaneIds.valid(pane) || !("yes".equals(answer) || "no".equals(answer)) || tag == null) return;
+        String approvalId = intent.getStringExtra("approvalId");
+        if (!PaneIds.valid(pane) || !Answers.known(answer) || tag == null) return;
+        if (Answers.isApproval(answer) && !Answers.validApprovalId(approvalId)) return;
         PendingResult pending = goAsync();
         new Thread(() -> {
             try {
-                Notices.result(ctx, tag, post(ctx, pane, answer));
+                Notices.result(ctx, tag, post(ctx, pane, answer, approvalId));
             } finally {
                 pending.finish();
             }
         }, "em-pi-answer").start();
     }
 
-    private static String post(Context ctx, String pane, String answer) {
+    private static String post(Context ctx, String pane, String answer, String approvalId) {
         String server = Session.server(ctx);
         String cookie = Session.cookie(ctx);
         if (server == null || cookie == null) return "Not paired.";
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(server + "/api/panes/" + pane.replace("%", "%25") + "/answer").openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(server + "/api/panes/" + pane.replace("%", "%25") + Answers.path(answer)).openConnection();
             try {
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Cookie", cookie);
@@ -44,10 +46,10 @@ public final class AnswerReceiver extends BroadcastReceiver {
                 c.setReadTimeout(15_000);
                 c.setDoOutput(true);
                 try (OutputStream out = c.getOutputStream()) {
-                    out.write(("{\"answer\":\"" + answer + "\"}").getBytes(StandardCharsets.UTF_8));
+                    out.write(Answers.body(answer, approvalId).getBytes(StandardCharsets.UTF_8));
                 }
                 int status = c.getResponseCode();
-                if (status == 200) return "Answered " + answer + ".";
+                if (status == 200) return Answers.done(answer);
                 try (InputStream err = c.getErrorStream()) {
                     java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
                     byte[] chunk = new byte[1024];

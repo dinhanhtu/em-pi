@@ -1,6 +1,7 @@
 // Finish detection and de-duplication. Two sources feed one notifier: omp's
 // own agent_end hook (exact) and an idle watcher for agents with no hook.
 
+import type { Approval } from "./approval.ts";
 import type { PushPayload } from "./push.ts";
 
 export interface FinishEvent {
@@ -17,6 +18,7 @@ export interface WaitEvent {
   project: string;
   question: string; // what the agent is asking, with its choices when it has them
   yesNo?: boolean; // a bare y or n answers it: the notification then carries Yes and No buttons
+  approval?: Approval; // an "Allow tool" dialog: the notification names the tool and carries Approve and Deny buttons
 }
 
 export const DEDUPE_MS = 30_000;
@@ -34,6 +36,17 @@ export function buildPayload(ev: FinishEvent): PushPayload {
 
 /** One notification stands for a pane's finish and its question: the same tag makes the phone replace the older one. */
 export function buildWaitPayload(ev: WaitEvent): PushPayload {
+  if (ev.approval) {
+    return {
+      title: `${ev.agent} wants to use ${ev.approval.tool} · ${ev.project}`,
+      body: ev.approval.detail.replace(/\s*\n\s*/g, " · ").slice(0, 140) || "(approval needed)",
+      paneId: ev.paneId,
+      tag: `finish-${ev.paneId}`,
+      kind: "needs",
+      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }],
+      approvalId: ev.approval.id,
+    };
+  }
   return {
     title: `${ev.agent} needs you · ${ev.project}`,
     body: ev.question.slice(0, 140) || "(waiting for input)",
@@ -65,7 +78,8 @@ export class Notifier {
   /** A pane is waiting on you. Covers the pane so its quiet period is not also announced as "looks idle". */
   async needsYou(ev: WaitEvent): Promise<{ sent: number; deduped: boolean }> {
     this.onHook(ev.paneId);
-    const key = `wait:${ev.paneId}`;
+    // Each approval is its own question: one agent run can need several within the dedupe window.
+    const key = `wait:${ev.paneId}:${ev.approval?.id ?? ""}`;
     const at = this.now();
     const prev = this.last.get(key);
     if (prev !== undefined && at - prev < DEDUPE_MS) return { sent: 0, deduped: true };
