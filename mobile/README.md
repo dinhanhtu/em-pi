@@ -412,10 +412,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   local branches (newest first) to switch to, after a confirm, because the agent in that project will see its files
   change; git itself refuses a switch over conflicting edits and its message is shown. A new branch name creates and
   switches from HEAD. Routes: `GET /api/panes/<id>/git`, `/git/branches`, `/git/diff?path=&staged=`, `POST /api/panes/<id>/git
-  {action: stage | unstage | stage-all | unstage-all | switch | create}`. The browser never names a directory or runs git
+  {action: stage | unstage | stage-all | unstage-all | commit | switch | create}`. The browser never names a directory or runs git
   arguments: paths must be files git lists as changed, branches must exist (or be valid new names), git runs without a
-  shell with `GIT_OPTIONAL_LOCKS=0` so reading never blocks the agent's own git. No commit, push, pull, discard or
+  shell with `GIT_OPTIONAL_LOCKS=0` so reading never blocks the agent's own git. No push, pull, discard or
   checkout of files from the phone.
+  **Commit**: with files staged, a message box and *Commit N files* appear under Staged; it runs `git commit -m` with the
+  repository's own identity and hooks (up to 2 minutes), so a refusing hook or a missing `user.name` shows git's output
+  and the message stays for another try. It commits only what is staged, refuses with nothing staged or while a merge has
+  conflicts, and answers the short hash. No amend, `--no-verify`, push or pull.
 - **Readable edits in the transcript**: omp `edit` and `write` calls (and Claude Code's `Edit`, `MultiEdit`, `Write`) show
   as a collapsed `edit: <file>` line that opens to the change: green `+` lines are added, red `-` lines removed (Claude's
   `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit only carries the new text, never the old,

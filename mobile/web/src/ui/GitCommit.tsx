@@ -1,0 +1,19 @@
+import { useState } from "react";
+
+/** The message for what is staged. The message stays until the commit went through, so a refused one (a hook, no identity) is not retyped. */
+export function GitCommit({ staged, busy, onCommit }: { staged: number; busy: boolean; onCommit: (message: string) => Promise<boolean> }) {
+  const [message, setMessage] = useState("");
+  const ready = staged > 0 && message.trim().length > 0;
+  return (
+    <form
+      className="git-commit"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (ready && (await onCommit(message.trim()))) setMessage("");
+      }}
+    >
+      <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} placeholder="Commit message" aria-label="Commit message" spellCheck />
+      <button type="submit" className="primary" disabled={busy || !ready}>{busy ? "Working…" : `Commit ${staged} ${staged === 1 ? "file" : "files"}`}</button>
+    </form>
+  );
+}

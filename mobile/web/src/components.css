@@ -257,3 +257,8 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-diff .add { color: var(--ok); }
 .git-diff .del { color: var(--bad); }
 .git-diff .hunk { color: var(--accent); }
+.git-commit { display: flex; flex-direction: column; gap: 8px; }
+.git-commit textarea { min-height: 76px; resize: vertical; font: 14px/1.4 inherit; }
+.git-commit button { min-height: 44px; }
+.git-error { white-space: pre-wrap; overflow-wrap: anywhere; }
+.git-note { padding: 6px; color: var(--ok); }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyAction, fileDiff, listBranches, parseAction, readStatus, repoRoot } from "../git-ops.ts";
@@ -103,11 +103,51 @@ describe("git for a pane's project", () => {
     expect(r.ok === false && r.error).toContain("a.txt");
   });
 
+  test("commits what is staged and answers the short hash; unstaged edits stay out", async () => {
+    expect(await applyAction(dir, { action: "commit", message: "nothing yet" })).toMatchObject({ ok: false, status: 409, error: "Nothing is staged." });
+    put("a.txt", "committed from the phone\n");
+    put("b.txt", "left alone\n");
+    await applyAction(dir, { action: "stage", paths: ["a.txt"] });
+    const r = await applyAction(dir, { action: "commit", message: "  phone commit\n\nwith a body  " });
+    expect(r).toMatchObject({ ok: true });
+    expect(r.ok && r.commit).toBe(sh("rev-parse", "--short", "HEAD").trim());
+    expect(sh("log", "-1", "--format=%B").trim()).toBe("phone commit\n\nwith a body");
+    expect(sh("show", "--name-only", "--format=", "HEAD").trim()).toBe("a.txt");
+    expect(await names((f) => f.worktree !== ".")).toEqual(["b.txt"]);
+  });
+
+  test("a failing hook's output is the error, and nothing is committed", async () => {
+    const hook = join(dir, ".git", "hooks", "pre-commit");
+    writeFileSync(hook, "#!/bin/sh\necho 'lint failed: no tabs please' >&2\nexit 1\n");
+    chmodSync(hook, 0o755);
+    const before = sh("rev-parse", "HEAD");
+    await applyAction(dir, { action: "stage", paths: ["b.txt"] });
+    const r = await applyAction(dir, { action: "commit", message: "blocked" });
+    expect(r).toMatchObject({ ok: false, status: 409 });
+    expect(r.ok === false && r.error).toContain("lint failed: no tabs please");
+    expect(sh("rev-parse", "HEAD")).toBe(before);
+    rmSync(hook);
+  });
+
+  test("an unmerged file blocks the commit with a message of its own", async () => {
+    sh("commit", "-q", "-am", "settle b");
+    sh("switch", "-q", "-c", "left");
+    put("a.txt", "left\n");
+    sh("commit", "-q", "-am", "left");
+    sh("switch", "-q", "main");
+    put("a.txt", "right\n");
+    sh("commit", "-q", "-am", "right");
+    Bun.spawnSync(["git", "-C", dir, "merge", "left"]);
+    expect(await applyAction(dir, { action: "commit", message: "merge" })).toMatchObject({ ok: false, status: 409, error: "Resolve the conflicts first." });
+    sh("merge", "--abort");
+  });
+
   test("request bodies: known actions only, and a bounded list of paths", () => {
     expect(parseAction({ action: "stage", paths: ["a"] })).toEqual({ action: "stage", paths: ["a"] });
     expect(parseAction({ action: "stage-all" })).toEqual({ action: "stage-all" });
     expect(parseAction({ action: "switch", branch: "x" })).toEqual({ action: "switch", branch: "x" });
-    for (const bad of [null, {}, { action: "reset" }, { action: "stage" }, { action: "stage", paths: [] }, { action: "stage", paths: [1] }, { action: "switch" }, { action: "stage", paths: Array(201).fill("a") }]) {
+    expect(parseAction({ action: "commit", message: "  hi  " })).toEqual({ action: "commit", message: "hi" });
+    for (const bad of [null, {}, { action: "reset" }, { action: "stage" }, { action: "stage", paths: [] }, { action: "stage", paths: [1] }, { action: "switch" }, { action: "commit" }, { action: "commit", message: "   " }, { action: "commit", message: "x".repeat(4001) }, { action: "stage", paths: Array(201).fill("a") }]) {
       expect(typeof parseAction(bad)).toBe("string");
     }
   });

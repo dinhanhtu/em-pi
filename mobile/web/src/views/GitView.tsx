@@ -4,6 +4,7 @@ import { branchLine, gitSections } from "../git.ts";
 import { usePoll } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
+import { GitCommit } from "../ui/GitCommit.tsx";
 import { GitBranches } from "../ui/GitBranches.tsx";
 import { GitFiles } from "../ui/GitFiles.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -17,14 +18,20 @@ export function GitView({ id }: { id: string }) {
   const [picking, setPicking] = useState(false);
   const r = repo.data?.repo ?? null;
 
-  const run = async (body: object, done?: () => void) => {
+  const [note, setNote] = useState<string | null>(null);
+
+  /** Sends one action; true when git did it. */
+  const run = async (body: object, done?: (r: { commit?: string }) => void): Promise<boolean> => {
     setBusy(true);
     setError(null);
+    setNote(null);
     try {
-      await post(base, body);
-      done?.();
+      const answer = await post<{ ok: boolean; commit?: string }>(base, body);
+      done?.(answer);
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     } finally {
       setBusy(false);
       repo.reload();
@@ -43,7 +50,8 @@ export function GitView({ id }: { id: string }) {
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
         <h1>Git<small>{r?.name ?? id}</small></h1>
       </header>
-      {(error || repo.error) && <div className="error" role="alert">{error ?? repo.error}</div>}
+      {(error || repo.error) && <div className="error git-error" role="alert">{error ?? repo.error}</div>}
+      {note && <div className="notice git-note" role="status">{note}</div>}
       {repo.data && !r && <div className="notice">This pane is not in a git repository.</div>}
       {!repo.data && !repo.error && <div className="notice">Reading the repository…</div>}
       {r && s && (
@@ -56,6 +64,7 @@ export function GitView({ id }: { id: string }) {
           {!r.files.length && <div className="notice">Nothing to commit, working tree clean.</div>}
           <GitFiles title="Conflicts" files={s.conflicts} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} />
           <GitFiles title="Staged" files={s.staged} side="index" base={base} busy={busy} actionLabel="Unstage" onAct={move("unstage")} onAll={() => void run({ action: "unstage-all" })} allLabel="Unstage all" />
+          {s.staged.length > 0 && <GitCommit staged={s.staged.length} busy={busy} onCommit={(message) => run({ action: "commit", message }, (done) => setNote(`Committed ${done.commit ?? ""}`.trim()))} />}
           <GitFiles title="Changes" files={s.changes} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={() => void run({ action: "stage-all" })} allLabel="Stage all" />
           <GitFiles title="Untracked" files={s.untracked} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={s.changes.length ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
         </div>

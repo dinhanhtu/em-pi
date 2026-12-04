@@ -1,7 +1,8 @@
 // GET  /api/panes/<id>/git                       -> {repo: {root, name, branch, head, upstream, ahead, behind, files} | null}
 // GET  /api/panes/<id>/git/branches              -> {branches: [{name, current, upstream}]}
 // GET  /api/panes/<id>/git/diff?path=&staged=1   -> {diff, truncated}
-// POST /api/panes/<id>/git {action, paths? | branch?}: stage, unstage, stage-all, unstage-all, switch, create.
+// POST /api/panes/<id>/git {action, paths? | branch?}: stage, unstage, stage-all, unstage-all, commit {message}, switch, create.
+//   commit answers {ok, commit: "<short hash>"}.
 // The repository is the one the pane's project is in; the browser never names a directory.
 
 import { basename } from "node:path";
@@ -35,7 +36,7 @@ export async function handleGit(req: Request, url: URL, token: string | null): P
     const action = parseAction(await req.json().catch(() => null));
     if (typeof action === "string") return fail(400, action);
     const done = await applyAction(root, action);
-    return done.ok ? Response.json({ ok: true }) : fail(done.status, done.error);
+    return done.ok ? Response.json(done) : fail(done.status, done.error);
   }
   if (sub === "branches") return Response.json({ ok: true, branches: await listBranches(root) });
   const status = await readStatus(root);
