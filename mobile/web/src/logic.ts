@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { AgentTotal, Project, SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
+import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
 
@@ -220,6 +220,12 @@ export function filterProjects(projects: Project[], query: string): Project[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return projects.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
 }
+
+/** Who or what a pinned entry is, for the pin lists. */
+export const pinWho = (kind: Pin["kind"]): string => (kind === "user" ? "You" : kind === "assistant" ? "Agent" : kind === "tool" ? "Tool call" : "Tool result");
+
+/** What a pin lists for an entry: a tool result is led by the tool's name, as its summary line is. */
+export const pinSnippet = (e: Pick<Entry, "kind" | "text" | "tool">): string => (e.kind === "result" ? `${e.tool ?? "result"}: ${e.text}` : e.text);
 
 /** All agents added together. `costMissing` is true when an agent that ran has no cost (agy is quota-based), so the sum leaves it out. */
 export function sumTotals(agents: AgentTotal[]): { requests: number; cost: number; tokens: number; costMissing: boolean } {

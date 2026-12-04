@@ -66,6 +66,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | M | Native Android notifications | The APK is a WebView and has no push. | M, built (SSE stream + foreground service); not yet run on a device |
 | Q | Reply from the notification (text box) | Buttons only cover yes/no and approve/deny. | M, built (web push `reply` action, Android RemoteInput; Android not run on a device) |
 | R | Git status, branches, stage / unstage files, commit, fetch / pull / push | Reviewing what an agent changed without a terminal. | S, built |
+| O | Pin a tool result or code block | A command's output or a diff is worth coming back to, but only chat messages could be pinned. | S, built (tool calls and results; code blocks inside a message are still pinned with the message) |
 | T | Pin panes to the top of the list | The pane you care about is buried when ten agents run. | S, built |
 | P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |

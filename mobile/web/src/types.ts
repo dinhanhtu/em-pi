@@ -62,7 +62,7 @@ export interface Pin {
   id: string;
   at: number;
   ts: string;
-  kind: "user" | "assistant";
+  kind: "user" | "assistant" | "tool" | "result";
   snippet: string;
   project?: string;
   title?: string;

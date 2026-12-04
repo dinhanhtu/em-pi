@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { canHighlight, findRanges, paint, reveal } from "../highlight.ts";
-import { groupEntries, mergeLatest, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
+import { groupEntries, mergeLatest, pinSnippet, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
 import type { Entry, Hit, Pin, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
@@ -183,8 +183,8 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
       if (was) {
         await del(`/api/pins?session=${encodeURIComponent(id)}&id=${encodeURIComponent(e.id)}`);
         setPins((old) => old.filter((p) => p.id !== e.id));
-      } else if (e.at !== undefined && (e.kind === "user" || e.kind === "assistant")) {
-        await post("/api/pins", { session: id, id: e.id, at: e.at, ts: e.ts, kind: e.kind, snippet: e.text, project: page?.project, title: page?.title });
+      } else if (e.at !== undefined && e.kind !== "marker") {
+        await post("/api/pins", { session: id, id: e.id, at: e.at, ts: e.ts, kind: e.kind, snippet: pinSnippet(e), project: page?.project, title: page?.title });
         const r = await get<{ pins: Pin[] }>(`/api/pins?session=${encodeURIComponent(id)}`);
         setPins(r.pins);
       }
@@ -192,6 +192,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
       window.alert((err as Error).message);
     }
   };
+  const pinOf = (e: Entry) => ({ on: pins.some((p) => p.id === e.id), toggle: () => void togglePin(e) });
   const unpin = (p: Pin) => void togglePin({ id: p.id } as Entry);
 
   const pick = (hit: Pick<Hit, "id" | "at">, query?: string) => {
@@ -258,7 +259,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {entries.length > 0 && !selecting && <CopyAll key={id} id={id}>{pins.length > 0 && <button className="chip-btn" onClick={() => setShowPins(true)}>Pinned {pins.length}</button>}</CopyAll>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
-        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} pin={{ on: pins.some((p) => p.id === b.entry.id), toggle: () => void togglePin(b.entry) }} />))}
+        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} pinOf={pinOf} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} pin={pinOf(b.entry)} />))}
         {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}

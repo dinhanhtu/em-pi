@@ -17,7 +17,11 @@ describe("parsePin", () => {
   test("keeps what it needs, tidies the snippet, and refuses anything else", () => {
     expect(parsePin(pin({ snippet: "  a\n\n  b  " }), 7)).toEqual({ session: "s1", id: "m1:0", at: 100, ts: "2026-12-03T10:00:00Z", kind: "user", snippet: "a b", pinnedAt: 7 });
     expect(parsePin(pin({ snippet: "x".repeat(900) }))!.snippet.length).toBe(200);
-    for (const bad of [pin({ session: "../x" }), pin({ id: "" }), pin({ at: -1 }), pin({ at: 1.5 }), pin({ at: "5" }), pin({ kind: "tool" }), null, "text"]) expect(parsePin(bad)).toBeNull();
+    for (const bad of [pin({ session: "../x" }), pin({ id: "" }), pin({ at: -1 }), pin({ at: 1.5 }), pin({ at: "5" }), pin({ kind: "marker" }), pin({ kind: 3 }), null, "text"]) expect(parsePin(bad)).toBeNull();
+  });
+
+  test("tool calls and tool results can be pinned like messages", () => {
+    for (const kind of ["tool", "result"] as const) expect(parsePin(pin({ kind }), 7)!.kind).toBe(kind);
   });
 });
 
@@ -71,7 +75,7 @@ describe("the pin routes", () => {
   });
 
   test("a bad pin is refused, and every call needs a sign-in", async () => {
-    expect((await call("POST", "/api/pins", pin({ kind: "tool" }))).status).toBe(400);
+    expect((await call("POST", "/api/pins", pin({ kind: "marker" }))).status).toBe(400);
     expect((await call("GET", "/api/pins?session=s1", undefined, "t", false)).status).toBe(401);
     expect((await call("POST", "/api/pins", pin(), "t", false)).status).toBe(401);
     expect((await call("DELETE", "/api/pins?session=s1&id=x", undefined, "t", false)).status).toBe(401);

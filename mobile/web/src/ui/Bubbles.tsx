@@ -20,7 +20,18 @@ const DiffLines = ({ diff }: { diff: string }) => (
   <pre className="diff-lines">{diff.split("\n").map((l, i) => <span key={i} className={`dl-${l[0] === "+" ? "add" : l[0] === "-" ? "del" : "note"}`}>{l + "\n"}</span>)}</pre>
 );
 
-export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?: { on: boolean; toggle: () => void } }) {
+type PinState = { on: boolean; toggle: () => void };
+
+/** The Pin button of a tool call or result; it sits under the entry so a message's own foot is not needed. */
+const PinFoot = ({ e, pin }: { e: Entry; pin?: PinState }) =>
+  pin && e.at !== undefined ? (
+    <div className="msg-foot">
+      <span />
+      <button aria-pressed={pin.on} aria-label={pin.on ? "Unpin this entry" : "Pin this entry"} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>
+    </div>
+  ) : null;
+
+export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?: PinState }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
   if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
@@ -29,6 +40,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       <details className={`msg tool diff${mark}`} open={hit}>
         <summary>{text}</summary>
         <DiffLines diff={e.diff} />
+        <PinFoot e={e} pin={pin} />
       </details>
     );
   }
@@ -37,6 +49,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       <div className={`msg tool${mark}`}>
         {text}
         {e.images && <Images urls={e.images} />}
+        <PinFoot e={e} pin={pin} />
       </div>
     );
   }
@@ -45,6 +58,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       <details className={`msg tool diff${mark}`} open={hit}>
         <summary>{text}</summary>
         <DiffLines diff={e.diff} />
+        <PinFoot e={e} pin={pin} />
       </details>
     );
   }
@@ -54,6 +68,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
         <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
         {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>
+        <PinFoot e={e} pin={pin} />
       </details>
     );
   }
@@ -70,13 +85,13 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   );
 }
 
-export function ToolGroup({ entries, hitId }: { entries: Entry[]; hitId?: string | null }) {
+export function ToolGroup({ entries, hitId, pinOf }: { entries: Entry[]; hitId?: string | null; pinOf?: (e: Entry) => PinState }) {
   const calls = entries.filter((e) => e.kind === "tool");
   const names = [...new Set(calls.map((e) => e.tool ?? e.text.split(":")[0]))].slice(0, 4).join(", ");
   return (
     <details className="tools" open={entries.some((e) => e.id === hitId)}>
       <summary>{calls.length || entries.length} tool call{(calls.length || entries.length) === 1 ? "" : "s"}{names && ` · ${names}`}</summary>
-      {entries.map((e) => <Bubble key={e.id} e={e} hit={e.id === hitId} />)}
+      {entries.map((e) => <Bubble key={e.id} e={e} hit={e.id === hitId} pin={pinOf?.(e)} />)}
     </details>
   );
 }

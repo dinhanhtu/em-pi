@@ -1,3 +1,4 @@
+import { pinWho } from "../logic.ts";
 import { useState } from "react";
 import { del } from "../api.ts";
 import { usePoll } from "../hooks.ts";
@@ -33,7 +34,7 @@ export function AllPins() {
         {list.data?.pins.map((p) => (
           <div className="pin-row" key={`${p.session}/${p.id}`}>
             <button className="card search-hit" onClick={() => go(sessionHash(p.session, p.at, p.id))}>
-              <span className="sub">{[p.project ?? p.session.slice(0, 8), p.title, p.kind === "user" ? "You" : "Agent", stamp(p.ts)].filter(Boolean).join(" · ")}</span>
+              <span className="sub">{[p.project ?? p.session.slice(0, 8), p.title, pinWho(p.kind), stamp(p.ts)].filter(Boolean).join(" · ")}</span>
               <span className="snippet">{p.snippet || "(no text)"}</span>
             </button>
             <button className="pin-remove" aria-label="Unpin this message" onClick={() => void unpin(p)}>Unpin</button>

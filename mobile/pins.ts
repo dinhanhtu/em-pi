@@ -5,12 +5,15 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CONFIG_DIR } from "./auth.ts";
 
+export type PinKind = "user" | "assistant" | "tool" | "result";
+const KINDS: readonly unknown[] = ["user", "assistant", "tool", "result"];
+
 export interface Pin {
   session: string;
   id: string; // the message's entry id
   at: number; // where it opens: the byte offset of its line in the session file
   ts: string;
-  kind: "user" | "assistant";
+  kind: PinKind;
   snippet: string;
   project?: string; // the session's project and title, so a list across sessions can name it
   title?: string;
@@ -28,10 +31,11 @@ export function parsePin(body: unknown, now = Date.now()): Pin | null {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.session !== "string" || !KEY.test(b.session) || typeof b.id !== "string" || !KEY.test(b.id)) return null;
   if (typeof b.at !== "number" || !Number.isSafeInteger(b.at) || b.at < 0) return null;
-  if (b.kind !== "user" && b.kind !== "assistant") return null;
+  if (!KINDS.includes(b.kind)) return null;
+  const kind = b.kind as PinKind;
   const text = typeof b.snippet === "string" ? b.snippet.replace(/\s+/g, " ").trim().slice(0, SNIPPET) : "";
   const [project, title] = [label(b.project), label(b.title)];
-  return { session: b.session, id: b.id, at: b.at, ts: typeof b.ts === "string" ? b.ts.slice(0, 40) : "", kind: b.kind, snippet: text, ...(project && { project }), ...(title && { title }), pinnedAt: now };
+  return { session: b.session, id: b.id, at: b.at, ts: typeof b.ts === "string" ? b.ts.slice(0, 40) : "", kind, snippet: text, ...(project && { project }), ...(title && { title }), pinnedAt: now };
 }
 
 export class PinStore {

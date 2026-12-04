@@ -1,3 +1,4 @@
+import { pinWho } from "../logic.ts";
 import type { Pin } from "../types.ts";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -15,7 +16,7 @@ export function PinsPanel({ pins, open, onClose, onPick, onUnpin }: { pins: Pin[
         {pins.map((p) => (
           <div className="pin-row" key={p.id}>
             <button className="card search-hit" onClick={() => onPick(p)}>
-              <span className="sub">{[p.kind === "user" ? "You" : "Agent", stamp(p.ts)].filter(Boolean).join(" · ")}</span>
+              <span className="sub">{[pinWho(p.kind), stamp(p.ts)].filter(Boolean).join(" · ")}</span>
               <span className="snippet">{p.snippet || "(no text)"}</span>
             </button>
             <button className="pin-remove" aria-label="Unpin this message" onClick={() => onUnpin(p)}>Unpin</button>
