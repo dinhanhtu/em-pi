@@ -281,3 +281,13 @@ export interface GitBranch {
   current: boolean;
   upstream: string | null;
 }
+
+/** The agent in a pane, the account it uses, and what is left on that account. */
+export interface PaneAccount {
+  agent: string;
+  provider: string | null;
+  account: string | null;
+  windows: QuotaWindow[];
+  fetchedAt: number | null;
+  note?: string;
+}

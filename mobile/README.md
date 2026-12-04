@@ -282,6 +282,15 @@ Spec: `specs/002-session-transcripts/`.
 - **Recent.** The first chip above the message box lists the last messages sent
   from this phone (20 kept, 8 shown, any pane). A tap puts one in the box; it is
   not sent until you press Send.
+- **Account and quota in the transcript.** A strip above a pane's transcript shows
+  the agent, the account it is signed in with and that account's 5h and 7d
+  remaining with when each resets (`GET /api/panes/:id/account`, the quota
+  cache's numbers). For omp it is the account pinned to the session
+  (`/session pin`), which omp's `tmux-account` extension writes to
+  `~/.cache/omp-active/<pane>.json` (`MOBILE_OMP_ACTIVE_DIR` overrides); an omp
+  started before that extension was installed has no file, so the strip says the
+  account is not published yet. Claude Code and agy have one account each. Other
+  omp providers show the account but no quota.
 - **Rules on the Wrap screen.** With Wrap on, a row made only of box-drawing
   lines (Claude Code's border around its input box is as wide as the terminal) is
   cut to the columns that fit the phone, so it stays one line. Colours are kept;

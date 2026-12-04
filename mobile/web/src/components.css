@@ -76,6 +76,9 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .meter-fill { display: block; height: 100%; border-radius: 3px; }
 .meter-fill.ok { background: var(--ok); } .meter-fill.warn { background: var(--warn); } .meter-fill.bad { background: var(--bad); }
 .meter-pct { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.pane-account { padding: 6px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left)); background: var(--surface); border-bottom: 1px solid var(--border); display: grid; gap: 4px; }
+.pane-account-who { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-account-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .quota-stale { font-size: 12px; color: var(--warn); }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }

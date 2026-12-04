@@ -2,7 +2,7 @@ import { usePoll } from "../hooks.ts";
 import { quotaTone, resetLabel, timeAgo } from "../logic.ts";
 import type { Quota, QuotaWindow } from "../types.ts";
 
-function Meter({ w }: { w: QuotaWindow }) {
+export function Meter({ w }: { w: QuotaWindow }) {
   const pct = Math.round(w.remaining);
   const shown = w.remaining < 10 ? w.remaining.toFixed(1) : String(pct);
   const reset = w.resetsAt ? ` · resets in ${resetLabel(w.resetsAt)}` : "";

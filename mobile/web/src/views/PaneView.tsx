@@ -19,6 +19,7 @@ import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon, PinIcon } from "../ui/icons.tsx";
+import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { Screen } from "../ui/Screen.tsx";
 import { SshPanel } from "../ui/SshPanel.tsx";
 
@@ -101,7 +102,7 @@ export function PaneView({ id }: { id: string }) {
         )}
       </div>
       {reading ? (
-        session.data ? <TranscriptBody key={session.data.id} id={session.data.id} live /> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+        session.data ? <><PaneAccount paneId={id} /><TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
           {frozen !== null && <SelectBar onAll={() => { setMessage(null); const el = box.current; if (el) window.getSelection()?.selectAllChildren(el); }} onDone={() => { window.getSelection()?.removeAllRanges(); setMessage(null); setFrozen(null); }} onError={setMessage} />}
