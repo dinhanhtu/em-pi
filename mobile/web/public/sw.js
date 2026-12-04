@@ -33,7 +33,8 @@ async function refreshShell() {
 
 async function navigate(req) {
   try {
-    const res = await fetch(req);
+    // Revalidated each time: the page names bundles by hash, so a copy the browser kept would hold back an update.
+    const res = await fetch(req.url, { cache: "no-cache" });
     if (!down(res)) return res;
   } catch {}
   return (await caches.match("/index.html")) ?? Response.error();

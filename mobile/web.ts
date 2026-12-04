@@ -47,7 +47,8 @@ export async function serveStatic(pathname: string): Promise<Response> {
   }
   const ext = file.name?.slice(file.name.lastIndexOf(".")) ?? "";
   const headers: Record<string, string> = { "content-type": MIME[ext] ?? "application/octet-stream" };
-  // The service worker must never be served stale, or push handling cannot be updated.
-  if (rel === "/sw.js") headers["cache-control"] = "no-cache";
+  // The service worker must never be served stale, or push handling cannot be updated; the page names its bundles by
+  // hash, so it is revalidated too, or an update stays hidden behind a copy the browser kept.
+  if (rel === "/sw.js" || ext === ".html") headers["cache-control"] = "no-cache";
   return new Response(file, { headers });
 }

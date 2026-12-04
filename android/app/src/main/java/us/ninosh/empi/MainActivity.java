@@ -57,6 +57,8 @@ public final class MainActivity extends Activity {
     private View pairScreen;
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
+    private Intent[] picks; // the pickers to try for the pending file request, in order
+    private int pickAt;
     private volatile Shared shared; // what another app last shared to us, until the dashboard has taken it
 
     @Override
@@ -328,38 +330,70 @@ public final class MainActivity extends Activity {
 
     /**
      * Lets the dashboard's picture button open the phone's file picker. The page's own request is tried first, then the
-     * system document picker, which every phone has; when neither opens, the button says so instead of doing nothing.
+     * system document picker, which every phone has. A picker that closes OK without handing back a file (some phones'
+     * galleries do) moves on to the next one; when none works the button says what came back instead of doing nothing.
      */
     private final class Chooser extends WebChromeClient {
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
-            Intent[] tries = {
+            picks = new Intent[] {
                     params.createIntent(),
                     new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
                             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
             };
-            for (Intent pick : tries) {
-                try {
-                    startActivityForResult(pick, REQ_FILE);
-                    return true;
-                } catch (RuntimeException e) {
-                    // No app handles this request: try the next.
-                }
-            }
+            if (launchPick(0)) return true;
             fileCallback = null;
             Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_LONG).show();
             return false;
         }
     }
 
+    /** Opens the first picker from {@code from} on that this phone can start; false when none can. */
+    private boolean launchPick(int from) {
+        for (int i = from; i < picks.length; i++) {
+            try {
+                startActivityForResult(picks[i], REQ_FILE);
+                pickAt = i;
+                return true;
+            } catch (RuntimeException e) {
+                // No app handles this request: try the next.
+            }
+        }
+        return false;
+    }
+
+    /** The files a picker returned: its clip, its single result, or the stream some pickers answer with. */
+    @SuppressWarnings("deprecation") // the typed getParcelableExtra needs API 33
+    private static Uri[] urisOf(Intent data) {
+        if (data == null) return new Uri[0];
+        java.util.ArrayList<Uri> out = new java.util.ArrayList<>();
+        android.content.ClipData clip = data.getClipData();
+        if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) if (clip.getItemAt(i).getUri() != null) out.add(clip.getItemAt(i).getUri());
+        if (out.isEmpty() && data.getData() != null) out.add(data.getData());
+        if (out.isEmpty() && data.getParcelableExtra(Intent.EXTRA_STREAM) instanceof Uri) out.add((Uri) data.getParcelableExtra(Intent.EXTRA_STREAM));
+        return out.toArray(new Uri[0]);
+    }
+
     @Override
     @SuppressWarnings("deprecation") // the file picker result; the Activity result API needs AppCompat
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_FILE || fileCallback == null) return;
-        fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+        if (requestCode != REQ_FILE) return;
+        if (fileCallback == null) {
+            // The app was restarted while the picker was open (the phone reclaimed it): the page that asked is gone.
+            Toast.makeText(this, R.string.picker_lost, Toast.LENGTH_LONG).show();
+            return;
+        }
+        Uri[] picked = resultCode == RESULT_OK ? urisOf(data) : null;
+        if (resultCode == RESULT_OK && picked.length == 0) {
+            // OK but nothing in it: try the next picker; after the last, say what came back so a report can name it.
+            if (picks != null && launchPick(pickAt + 1)) return;
+            String what = String.valueOf(data);
+            Toast.makeText(this, getString(R.string.picker_empty, what.length() > 160 ? what.substring(0, 160) : what), Toast.LENGTH_LONG).show();
+        }
+        fileCallback.onReceiveValue(picked);
         fileCallback = null;
     }
 

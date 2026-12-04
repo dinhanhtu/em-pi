@@ -298,3 +298,10 @@ export function taskFacts(d: TaskDetail): [string, string][] {
   ];
   return rows.filter((r): r is [string, string] => r[1] !== null);
 }
+
+/** Why a picked picture could not be attached, naming what was picked so a report says more than "nothing happened". */
+export function attachFailure(err: unknown, file: { name?: string; type?: string; size?: number }): string {
+  const why = err instanceof Error && err.message ? err.message : typeof err === "string" && err ? err : "unknown error";
+  const what = `${file.name || "picture"} (${file.type || "unknown type"}, ${file.size ?? 0} bytes)`;
+  return `Could not attach ${what}: ${why}`;
+}

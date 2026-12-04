@@ -16,7 +16,10 @@ needs no camera permission and has no camera code. Needs Google Play services.
 
 The WebView may only show the paired server; links to other sites open in the browser. The picture button in the
 composer opens the phone's file picker: the page's own request first, then the system document picker, and a message
-when the phone has no app that can pick a picture.
+when the phone has no app that can pick a picture. A picker that closes OK with no file in it (some phones' galleries
+do) hands over to the next picker by itself; when none returns a file, a toast shows what came back. A pick that
+arrives after the phone restarted the app says so in a toast too. The activity handles every configuration change itself (density, font size,
+locale and the like) so the picker cannot make the phone recreate it, which would drop the pending pick.
 
 - **Downloads** (*Download .md* on a session): the system download manager fetches the file with the device's cookie
   and saves it to the Downloads folder, with its usual notification. Only URLs on the paired server are fetched

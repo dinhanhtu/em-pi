@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -413,5 +413,14 @@ describe("task detail", () => {
       ["Phase", "Setup"], ["File", "src/app.ts"], ["Spent", "8m (1h 0m by hand)"], ["Tokens", "10K (estimate)"], ["Done by", "claude · sonnet"], ["Updated", "2026-10-23 08:18"],
     ]);
     expect(taskFacts({ ...base, human_time_mins: 90 })).toEqual([["Spent", "1h 30m by hand"]]);
+  });
+});
+
+describe("attachFailure", () => {
+  test("names the file and the reason, whatever was thrown", () => {
+    const file = { name: "IMG_1.heic", type: "image/heic", size: 2048 };
+    expect(attachFailure(new Error("Only PNG, JPEG, GIF or WebP images."), file)).toBe("Could not attach IMG_1.heic (image/heic, 2048 bytes): Only PNG, JPEG, GIF or WebP images.");
+    expect(attachFailure(undefined, {})).toBe("Could not attach picture (unknown type, 0 bytes): unknown error");
+    expect(attachFailure("offline", file)).toContain(": offline");
   });
 });

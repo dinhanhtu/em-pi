@@ -1,0 +1,58 @@
+import { useState } from "react";
+import { splitLabel, totalsLabel } from "../logic.ts";
+import type { SessionRow } from "../types.ts";
+import { ChevronIcon, SearchIcon, SelectIcon, TopIcon } from "./icons.tsx";
+import { SubAgents } from "./SubAgents.tsx";
+
+interface Totals {
+  cost: number | null;
+  tokens: number;
+  own?: number;
+  subagents?: number;
+}
+
+/**
+ * One slim row above the messages: what the session cost (tap for the split and its sub-agents) and the three things
+ * you do while reading it. They used to float over the text, and the totals and sub-agents took three rows.
+ */
+export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSelect, onTop }: {
+  totals?: Totals;
+  children?: SessionRow[];
+  canTop: boolean;
+  busy: boolean;
+  onSearch: () => void;
+  onSelect: () => void;
+  onTop: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const split = totals ? splitLabel(totals) : "";
+  const subs = children?.length ?? 0;
+  const label = totals && totals.tokens > 0 ? totalsLabel(totals) : "Session";
+  const more = !!split || subs > 0;
+  return (
+    <div className="transcript-bar">
+      <div className="bar-row">
+        {more ? (
+          <button className="bar-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span className="bar-text">
+              <span className="bar-total">{label}</span>
+              {subs > 0 && <span className="bar-subs">{subs} sub-agent{subs === 1 ? "" : "s"}</span>}
+            </span>
+            <ChevronIcon up={open} />
+          </button>
+        ) : (
+          <span className="bar-summary static"><span className="bar-total">{label}</span></span>
+        )}
+        {canTop && <button className="icon-btn" aria-label="Go to the first message" disabled={busy} onClick={onTop}><TopIcon /></button>}
+        <button className="icon-btn" aria-label="Search this session" onClick={onSearch}><SearchIcon /></button>
+        <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
+      </div>
+      {open && more && (
+        <div className="bar-detail">
+          {split && <div className="sub">{split}</div>}
+          {!!children?.length && <SubAgents rows={children} open />}
+        </div>
+      )}
+    </div>
+  );
+}

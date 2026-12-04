@@ -283,6 +283,9 @@ Spec: `specs/002-session-transcripts/`.
   panes, searches, exports, images, tasks, Git, Stats and every write. At most 120 saved responses, none older than
   14 days, and a 401 (revoked or expired device) wipes them. They live in this browser's Cache Storage, so anyone who
   can unlock the phone can read them. Every browser registers the worker now, push or not.
+- **Attaching a picture.** A picture the browser cannot decode or scale is uploaded as picked (the server checks the
+  format from its bytes and answers "Only PNG, JPEG, GIF or WebP images."). A picker that returns no file, or any
+  failure, shows a line naming the file, its type and size and the reason instead of nothing.
 - **Readable errors.** When the server answers with a page instead of JSON (a tunnel or proxy error page, or an open app
   that is older than the server and asks for a route it does not have, which the server answers with the app's own
   page), the screen says so ("The dashboard can't be reached (502)", "The server sent a page instead of data. Reload the
@@ -297,6 +300,12 @@ Spec: `specs/002-session-transcripts/`.
   view, so the quick keys and the composer stay under it; the same button then reads **Screen**.
   An agent pane opens on its transcript, and the last choice is remembered on that phone; an agent with no session to
   read (Codex, Gemini and others) shows its screen instead.
+  The transcript's chrome is one slim row: the session's cost and tokens (tap it for the own / sub-agents split and the
+  sub-agents) on the left, then *first message*, *search* and *select* buttons. They used to float over the text, and
+  the totals and sub-agents took three rows. In the Android app the page no longer adds the status bar's height a second
+  time on top of the app's own padding (the app sets `html.in-app`, which zeroes the page's `--safe-*` insets). The
+  page itself is now revalidated on every load (`cache-control: no-cache`), so a new build shows on the next open
+  instead of after the browser's copy expires.
   It follows the session: new messages are added every 4 s (the view stays at the end only if you
   were there, otherwise *Latest* appears), and a New session or Resume from the Session menu switches
   to the new session. The session is exact when the omp process holds its session file open,

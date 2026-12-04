@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
+import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
 import { NO_MODS, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
@@ -75,16 +76,22 @@ export function Composer({ onSend, onAttach, working, onStop, project, mods = NO
   const picker = useRef<HTMLInputElement>(null);
 
   const attach = async (picked: ArrayLike<File> | null) => {
-    if (!picked) return;
     setError(null);
+    // A picker that closes without a file sends nothing; say so rather than doing nothing.
+    if (!picked || picked.length === 0) {
+      setError("The picker gave no file. Try again, or pick from Gallery or Files.");
+      return;
+    }
     for (const file of Array.from(picked)) {
       setUploading((n) => n + 1);
       try {
-        const blob = await prepareImage(file);
+        // Scaled down when it can be; a picture the phone's browser cannot decode goes up as picked, and the server
+        // checks the format from its bytes.
+        const blob = await prepareImage(file).catch(() => file);
         const path = await onAttach(blob);
         setFiles((old) => [...old, { path, preview: URL.createObjectURL(blob) }]);
       } catch (err) {
-        setError((err as Error).message);
+        setError(attachFailure(err, file));
       } finally {
         setUploading((n) => n - 1);
       }

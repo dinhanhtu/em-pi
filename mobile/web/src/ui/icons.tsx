@@ -17,3 +17,6 @@ export const ChevronIcon = ({ up = false }: { up?: boolean }) => svg(<path d={up
 export const PinIcon = () => svg(<><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z" /><path d="M12 14v7" /></>);
 export const BackIcon = () => svg(<path d="m15 18-6-6 6-6" />);
 export const PhoneIcon = () => svg(<><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></>);
+export const SearchIcon = () => svg(<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>);
+export const SelectIcon = () => svg(<><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></>);
+export const TopIcon = () => svg(<><path d="M5 4h14" /><path d="m7 14 5-5 5 5M12 9v11" /></>);

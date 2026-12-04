@@ -20,17 +20,24 @@ function Rows({ rows, depth }: { rows: SessionRow[]; depth: number }) {
 }
 
 /** The sub-agents a session spawned, newest first, folded under its card with each one's own below it. Only the last few days show until asked. */
-export function SubAgents({ rows }: { rows: SessionRow[] }) {
+export function SubAgents({ rows, open = false }: { rows: SessionRow[]; open?: boolean }) {
   const [all, setAll] = useState(false);
   if (!rows.length) return null;
   const shown = recentSubAgents(rows, all);
   const hidden = countRows(rows) - countRows(shown);
   const n = countRows(shown);
+  const body = (
+    <>
+      <Rows rows={shown} depth={0} />
+      {hidden > 0 && <button className="chip-btn" style={{ width: "100%", minHeight: 44 }} onClick={() => setAll(true)}>Show {hidden} older</button>}
+    </>
+  );
+  // Already under a heading that counts them (the transcript bar): no second one.
+  if (open) return <div className="subagents">{body}</div>;
   return (
     <details className="subagents">
       <summary>{n ? `${n} sub-agent${n === 1 ? "" : "s"}` : `No sub-agents in ${RECENT_DAYS} days`}</summary>
-      <Rows rows={shown} depth={0} />
-      {hidden > 0 && <button className="chip-btn" style={{ width: "100%", minHeight: 44 }} onClick={() => setAll(true)}>Show {hidden} older</button>}
+      {body}
     </details>
   );
 }
