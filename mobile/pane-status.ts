@@ -1,0 +1,31 @@
+// The status the pane list and the pane view both show: needs you, working or idle.
+
+import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
+import { statSync } from "node:fs";
+import { ompTurn } from "./omp-turn.ts";
+import { hasPendingAsk } from "./pending-ask.ts";
+import { inferStatus, type PaneStatus } from "./status.ts";
+
+/** `file` is the omp session log, when known: an open ask form there needs you whatever the screen shows. */
+export function paneStatus(agent: string | null, captured: string, busy: boolean, file: string | null): PaneStatus {
+  if (!agent) return "idle";
+  const asking = (file !== null && hasPendingAsk(file)) || (APPROVAL_AGENTS.has(agent) && parseApproval(captured) !== null);
+  return inferStatus(captured, busy, asking);
+}
+
+/** Whether the agent is working. An omp's session log knows when its turn has ended; for it the log wins over the screen, which ticks even when idle. Other agents, and an omp whose log cannot be read, use `screenBusy`. */
+export function agentBusy(agent: string | null, screenBusy: boolean, file: string | null): boolean {
+  if (agent !== "omp" || file === null) return screenBusy;
+  const turn = ompTurn(file);
+  return turn === null ? screenBusy : turn === "running";
+}
+
+/** When the agent last did anything: for an omp, the last write to its log (its screen ticks, so it says nothing); otherwise when the output last changed. */
+export function lastActivity(agent: string | null, file: string | null, screenSince: number | null): number | null {
+  if (agent !== "omp" || file === null) return screenSince;
+  try {
+    return Math.round(statSync(file).mtimeMs);
+  } catch {
+    return screenSince;
+  }
+}

@@ -20,6 +20,12 @@ export class OutputWatch {
     else if (e.hash !== hash) Object.assign(e, { hash, changed: now, moved: true });
     return { busy: e.moved && now - e.changed < BUSY_MS, lastChange: e.changed };
   }
+
+  /** When the output was last seen to change; null until it has changed since the first look (that look says nothing). */
+  changedAt(id: string): number | null {
+    const e = this.seen.get(id);
+    return e?.moved ? e.changed : null;
+  }
 }
 
 export const outputWatch = new OutputWatch();

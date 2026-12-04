@@ -289,6 +289,14 @@ Spec: `specs/002-session-transcripts/`.
 - **Recent.** The first chip above the message box lists the last messages sent
   from this phone (20 kept, 8 shown, any pane). A tap puts one in the box; it is
   not sent until you press Send.
+- **Working, needs you or idle, in the transcript.** A bar under the toolbar shows the same word the pane
+  list shows (`GET /api/panes/:id/screen` returns it as `agentStatus`, and `since`, when the output last
+  changed). Working has a pulsing dot; needs you means a question or an approval is open; idle says how long it
+  has been quiet. For other agents it comes from the output changing, so a long command that prints nothing
+  reads as idle. omp's status line ticks (clock, elapsed time), so its screen never stops changing: for an omp
+  the end of its session log decides instead (`omp-turn.ts`: a stopped assistant message is idle; a user message,
+  a tool result or a tool call is working; a log untouched for 30 minutes falls back to the screen), and "quiet
+  for" counts from the last write to that log. This also applies to the pane list and the Stop button.
 - **Account and quota in the transcript.** A strip above a pane's transcript shows
   the agent, the account it is signed in with and that account's 5h and 7d
   remaining with when each resets (`GET /api/panes/:id/account`, the quota

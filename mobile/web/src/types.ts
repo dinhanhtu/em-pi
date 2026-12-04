@@ -141,6 +141,8 @@ export interface Screen {
   interactive: boolean;
   agent: string | null;
   busy: boolean; // the agent is working: its output is still changing
+  agentStatus: Status; // the same as in the pane list: needs you, working or idle
+  since: number | null; // when the output last changed (ms), null until it has been seen to change
   launch: "shell" | "nvim" | null; // where an agent could be started when none runs here
   project: string;
   label: string;

@@ -6,11 +6,9 @@ import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
-import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
-import { hasPendingAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
-import { inferStatus } from "./status.ts";
+import { agentBusy, paneStatus } from "./pane-status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
 
 export async function paneSnapshot() {
@@ -21,13 +19,13 @@ export async function paneSnapshot() {
   for (const p of panes) {
     const target = targets.get(p.paneId);
     const captured = stripComposer(target ? await captureTarget(target, 30) : await capturePane(p.paneId, 30));
-    const { busy, lastChange } = outputWatch.note(p.paneId, captured, now);
+    const { busy: screenBusy, lastChange } = outputWatch.note(p.paneId, captured, now);
     // collabLinks is only written by triggerCollab: scanning scrollback here
     // would resurrect a link that /collab stop already revoked.
     const agent = target ? "omp" : agentOf(p.command);
     const lastPrompt = target ? lastPromptCached(p, target) : null;
     const file = target ? sessionFileCached(p.paneId) : null;
-    const asking = (file !== null && hasPendingAsk(file)) || (agent !== null && APPROVAL_AGENTS.has(agent) && parseApproval(captured) !== null);
+    const busy = agentBusy(agent, screenBusy, file);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     out.push({
       paneId: p.paneId,
@@ -42,7 +40,7 @@ export async function paneSnapshot() {
       agent,
       nested: target?.kind === "nested",
       busy,
-      status: agent ? inferStatus(captured, busy, asking) : "idle",
+      status: paneStatus(agent, captured, busy, file),
       lastChange,
       lastPrompt,
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),

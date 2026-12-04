@@ -19,6 +19,16 @@ describe("is the output still changing", () => {
     expect(w.note("%1", "b", 1000 + BUSY_MS)).toEqual({ busy: false, lastChange: 1000 });
   });
 
+  test("changedAt is null until the output has changed once, then the time of the last change", () => {
+    const w = new OutputWatch();
+    expect(w.changedAt("%1")).toBeNull();
+    w.note("%1", "a", 100);
+    expect(w.changedAt("%1")).toBeNull();
+    w.note("%1", "b", 200);
+    w.note("%1", "b", 9000);
+    expect(w.changedAt("%1")).toBe(200);
+  });
+
   test("panes are tracked apart", () => {
     const w = new OutputWatch();
     w.note("%1", "a", 0);
