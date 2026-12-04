@@ -1,4 +1,5 @@
 import type { Entry } from "../types.ts";
+import { CopyButton } from "./CopyButton.tsx";
 import { Markdown } from "./Markdown.tsx";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -40,7 +41,10 @@ export function Bubble({ e, hit = false }: { e: Entry; hit?: boolean }) {
     <div className={`msg ${e.kind}${mark}`}>
       {e.kind === "assistant" ? <Markdown text={text} /> : text}
       {e.images && <Images urls={e.images} />}
-      <time>{stamp(e.ts)}</time>
+      <div className="msg-foot">
+        <time>{stamp(e.ts)}</time>
+        <CopyButton text={() => (e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text)} onError={(m) => window.alert(m)} />
+      </div>
     </div>
   );
 }

@@ -1,0 +1,38 @@
+import { useEffect, useRef, useState } from "react";
+import { get } from "../api.ts";
+import { copyText } from "../clipboard.ts";
+
+interface Exported {
+  text: string;
+  messages: number;
+  complete: boolean;
+}
+
+/** The conversation of a session, in full, as Markdown: copy it, or save it as a file. */
+export function CopyAll({ id }: { id: string }) {
+  const [state, setState] = useState<{ busy: boolean; note: string | null; error: boolean }>({ busy: false, note: null, error: false });
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const say = (note: string, error = false) => {
+    setState({ busy: false, note, error });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState({ busy: false, note: null, error: false }), error ? 6000 : 3000);
+  };
+  const copy = async () => {
+    setState({ busy: true, note: null, error: false });
+    try {
+      const out = await get<Exported>(`/api/sessions/${id}?export=md`);
+      await copyText(out.text);
+      say(`Copied ${out.messages} message${out.messages === 1 ? "" : "s"}${out.complete ? "" : " (the newest part: Download has more)"}`);
+    } catch (err) {
+      say((err as Error).message, true);
+    }
+  };
+  return (
+    <div className="copy-all">
+      <button className="chip-btn" disabled={state.busy} onClick={() => void copy()}>{state.busy ? "Copying…" : "Copy all"}</button>
+      <a className="chip-btn" href={`/api/sessions/${id}?export=md&download=1&max=64000000`} download>Download .md</a>
+      <span className={state.error ? "copy-note error-text" : "copy-note"} role="status" aria-live="polite">{state.note}</span>
+    </div>
+  );
+}

@@ -317,6 +317,15 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   opens the session at that message (`after=<hit.at>`, the same forward read as *Top*), outlines it, and leaves
   what is older behind *Load earlier*. The results stay in the panel until you switch session. A 667 MB session
   is searched end to end in about 5 seconds. For agy the log is searched first, then the database's older steps.
+- **Copy a message, or the whole transcript.** Each of your messages and the agent's has a *Copy* at its bottom right,
+  which copies that message as the transcript shows it (a message cut at 4000 characters says so in what it copies).
+  At the top of the messages, **Copy all** copies the conversation as Markdown and **Download .md** saves it as a
+  file (`GET /api/sessions/:id?export=md`, JSON with `{text, messages, complete}`, or with `&download=1` the file).
+  The export holds what you and the agent said, with long messages in full, and leaves out tool calls, results and
+  thinking. It is read from the newest message back and stops at 2 MB for copying (64 MB for the file), saying
+  that older messages are left out; `&max=<bytes>` sets the limit. For agy, steps from its older database history
+  are still cut at 4000 characters. A phone browser may refuse the clipboard after the wait for a long export; the
+  message then says so and Download still works. The Android app's WebView does not save downloads.
 - **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
   are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
   touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.

@@ -1,16 +1,10 @@
 // agy transcript JSONL parser for brain/<id>/.system_generated/logs/transcript.jsonl.
 // Produces the same Entry kind set as the omp parser so the same pager + UI handles both.
 
+import { clip } from "./clip.ts";
 import { isMediaPath, mediaUrl } from "./agy-media.ts";
 import { tempMediaIndex } from "./agy-tempmedia.ts";
 import type { Entry, LineParser } from "./transcript.ts";
-
-const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
-
-export function clip(kind: Entry["kind"], text: string): Pick<Entry, "text" | "truncated"> {
-  const max = LIMITS[kind];
-  return text.length > max ? { text: text.slice(0, max), truncated: true } : { text };
-}
 
 // GENERIC content begins with one or two "Created At: ...\nCompleted At: ...\n" pairs; strip them.
 function stripGenericHeader(content: string): string {

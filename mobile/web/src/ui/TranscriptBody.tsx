@@ -3,6 +3,7 @@ import { get } from "../api.ts";
 import { groupEntries, mergeLatest, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
 import type { Entry, Hit, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
+import { CopyAll } from "./CopyAll.tsx";
 import { SelectBar } from "./SelectBar.tsx";
 import { TranscriptSearch } from "./TranscriptSearch.tsx";
 import { SubAgents } from "./SubAgents.tsx";
@@ -184,6 +185,7 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
       {!!page?.children?.length && <div className="totals-bar"><SubAgents rows={page.children} /></div>}
       <div className="content" ref={box} onScroll={onScroll} onLoadCapture={keepPinned}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
+        {entries.length > 0 && !selecting && <CopyAll key={id} id={id} />}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
         {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} />))}
         {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}

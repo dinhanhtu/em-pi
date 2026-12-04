@@ -1,15 +1,9 @@
 // Claude Code transcript lines to the shared Entry kinds. One assistant block per line:
 // text becomes a message, tool_use a tool line, thinking is left out.
 
+import { clip } from "./clip.ts";
 import { parseChildId } from "./claude-subagents.ts";
 import type { Entry, LineParser } from "./transcript.ts";
-
-const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
-
-function clip(kind: Entry["kind"], text: string): Pick<Entry, "text" | "truncated"> {
-  const max = LIMITS[kind];
-  return text.length > max ? { text: text.slice(0, max), truncated: true } : { text };
-}
 
 type Block = { type?: string; text?: string; name?: string; input?: Record<string, unknown>; content?: unknown; source?: { type?: string; data?: unknown } };
 type Line = { type?: string; uuid?: string; timestamp?: string; isMeta?: boolean; isSidechain?: boolean; message?: { content?: unknown } };

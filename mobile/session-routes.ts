@@ -22,6 +22,7 @@ import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInf
 import { listPanes } from "./tmux.ts";
 import { readPage, type LineParser } from "./transcript.ts";
 import { readForward } from "./transcript-forward.ts";
+import { exportSession } from "./session-export.ts";
 import { MAX_QUERY, MIN_QUERY, searchFile } from "./transcript-search.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
@@ -108,6 +109,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   // /api/sessions/:id — omp, then Claude Code, then agy.
   const rawId = decodeURIComponent(idMatch![1]!);
+  if (url.searchParams.get("export") === "md") return (await exportSession(rawId, url)) ?? fail(404, "Session not found.");
   const query = url.searchParams.get("q")?.trim();
   if (query !== undefined && (query.length < MIN_QUERY || query.length > MAX_QUERY)) return fail(400, `Search for ${MIN_QUERY} to ${MAX_QUERY} characters.`);
   const before = num(url.searchParams.get("before"));

@@ -5,6 +5,7 @@
 // line a page consumed; the next older page reads everything before it.
 
 import { open } from "node:fs/promises";
+import { clip } from "./clip.ts";
 
 export interface Entry {
   id: string;
@@ -19,12 +20,6 @@ export interface Entry {
 const CHUNK = 1024 * 1024;
 const MAX_CHUNK = 32 * 1024 * 1024;
 const MAX_SCAN = 64 * 1024 * 1024;
-const LIMITS = { user: 4000, assistant: 4000, tool: 160, result: 600, marker: 80 } as const;
-
-function clip(kind: Entry["kind"], text: string): Pick<Entry, "text" | "truncated"> {
-  const max = LIMITS[kind];
-  return text.length > max ? { text: text.slice(0, max), truncated: true } : { text };
-}
 
 type Block = { type?: string; text?: unknown; name?: unknown; arguments?: unknown; data?: unknown };
 
