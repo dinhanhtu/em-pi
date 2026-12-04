@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, timeAgo } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -327,4 +327,10 @@ describe("searchedPercent", () => {
     expect(searchedPercent(2 ** 40 + 3, 1000)).toBeNull();
     expect(searchedPercent(5, 0)).toBeNull();
   });
+});
+
+test("the all-agents total adds only agents that ran and flags a missing cost", () => {
+  const row = (source: "omp" | "agy" | "claude", available: boolean, requests: number, cost: number | null, tokens: number) => ({ source, available, requests, cost, tokens, asOf: null });
+  expect(sumTotals([row("omp", true, 10, 5.5, 1000), row("claude", true, 4, 2, 500), row("agy", true, 3, null, 200)])).toEqual({ requests: 17, cost: 7.5, tokens: 1700, costMissing: true });
+  expect(sumTotals([row("omp", true, 10, 5, 1000), row("agy", false, 0, null, 0)])).toEqual({ requests: 10, cost: 5, tokens: 1000, costMissing: false });
 });

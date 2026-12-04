@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { Project, SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
+import type { AgentTotal, Project, SessionAgent, Entry, Pane, SessionRow, Status } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
 
@@ -219,4 +219,15 @@ export function searchedPercent(cursor: number | null, size: number): number | n
 export function filterProjects(projects: Project[], query: string): Project[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return projects.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+}
+
+/** All agents added together. `costMissing` is true when an agent that ran has no cost (agy is quota-based), so the sum leaves it out. */
+export function sumTotals(agents: AgentTotal[]): { requests: number; cost: number; tokens: number; costMissing: boolean } {
+  const live = agents.filter((a) => a.available);
+  return {
+    requests: live.reduce((n, a) => n + a.requests, 0),
+    cost: live.reduce((n, a) => n + (a.cost ?? 0), 0),
+    tokens: live.reduce((n, a) => n + a.tokens, 0),
+    costMissing: live.some((a) => a.cost === null && a.requests > 0),
+  };
 }

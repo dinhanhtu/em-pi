@@ -172,6 +172,7 @@ export interface StatsReport {
 
 export interface SystemInfo {
   battery: { percent: number; status: string; minutesLeft: number | null } | null;
+  cpu: { percent: number; cores: number; load1: number | null } | null;
   memory: { totalBytes: number; usedBytes: number; swapUsedBytes: number } | null;
   disk: { path: string; totalBytes: number; freeBytes: number } | null;
 }

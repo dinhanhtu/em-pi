@@ -662,12 +662,13 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
     such requests out shows a trailing `+`, and one with none priced shows no cost.
   Sessions themselves keep the cost they recorded. `GET /api/sessions` rows carry `input`, `output`,
   `model`, and for sub-agents `costEst` / `costPartial`.
-- **Quota, battery, RAM, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
+- **Quota, battery, CPU, RAM, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
   5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and
   shows a stale note when the cache is over 5 minutes old (the bar only refreshes it
   while a tmux client is attached). `GET /api/system` reports battery (sysfs, override
-  `MOBILE_POWER_DIR`; minutes left only while discharging), RAM in use (`/proc/meminfo`, override
+  `MOBILE_POWER_DIR`; minutes left only while discharging), CPU use (two `/proc/stat` reads 250 ms apart, so a reading is about a quarter second
+  of load, plus the 1-minute load average), RAM in use (`/proc/meminfo`, override
   `MOBILE_MEMINFO`; total minus `MemAvailable`, so droppable cache is not counted; swap shown once
   it passes 256 MB) and free space on `/`.
 - **Session cost**: omp and Claude Code rows show what the session cost. omp's figure is the
@@ -690,7 +691,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
     recorded `cost-state` (which already covers its sub-agents; [INFERENCE]), so children show tokens only.
     Built from the documented file layout and fixtures: no local session has sub-agents to check against.
 - **Stats**: the page opens with a per-agent totals table (requests, cost, tokens for the chosen
-  range; `GET /api/stats/summary?range=`). Tap a row to open that agent's details below.
+  range; `GET /api/stats/summary?range=`) with an **All** row adding the agents together (cost marked `*`
+  when an agent, agy, has no cost figure to add). Tap a row to open that agent's details below.
   agy shows `n/a` for cost. `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`
   returns one agent's full report.
   - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`, read on each request) read-only, after a throttled
