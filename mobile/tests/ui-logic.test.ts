@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont } from "../web/src/logic.ts";
-import type { Pane, SessionRow } from "../web/src/types.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks } from "../web/src/logic.ts";
+import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
 const pane = (over: Partial<Pane>): Pane => ({
@@ -354,4 +354,19 @@ test("the reader's text size moves the font by whole px and stays between readab
   expect(bumpFont(12, -1)).toBe(11);
   expect(bumpFont(8, -50)).toBe(6); // below -2 is ignored, and 6 px is the floor
   expect(bumpFont(12, 50)).toBe(24); // above +12 is ignored, and 24 px is the ceiling
+});
+
+describe("filterTasks", () => {
+  const t = (project: string, id: string, description: string, status = "todo"): Task => ({ project, task_id: id, feature_slug: "feat-x", description, status, phase: null });
+  const tasks = [t("em", "EM-1", "Fix the Login page"), t("koufu", "KOU-2", "Add refund report", "done"), t("koufu", "KOU-3", "Login rate limit")];
+  test("every word must match, in any order and case, across project, id, description and status", () => {
+    expect(filterTasks(tasks, "login").map((x) => x.task_id)).toEqual(["EM-1", "KOU-3"]);
+    expect(filterTasks(tasks, "KOUFU login").map((x) => x.task_id)).toEqual(["KOU-3"]);
+    expect(filterTasks(tasks, "refund done").map((x) => x.task_id)).toEqual(["KOU-2"]);
+    expect(filterTasks(tasks, "kou-2").length).toBe(1);
+    expect(filterTasks(tasks, "login refund")).toEqual([]);
+  });
+  test("a blank query keeps everything", () => {
+    expect(filterTasks(tasks, "   ")).toBe(tasks);
+  });
 });

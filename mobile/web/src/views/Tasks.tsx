@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usePoll, useStoredText } from "../hooks.ts";
+import { filterTasks } from "../logic.ts";
 import { go } from "../router.ts";
 import type { Task } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
@@ -15,13 +16,16 @@ interface TaskList {
 
 export function Tasks() {
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("todo");
+  const [query, setQuery] = useState("");
   const [asked, setProject] = useStoredText("tasks-project", "");
   const list = usePoll<TaskList>(`/api/em/tasks?status=${status}&project=${encodeURIComponent(asked)}`);
   const projects = list.data?.projects ?? [];
   const project = list.data?.project ?? asked; // the server's answer: a project that no longer exists falls back to the first
   // project, then feature, so "all projects" reads as one list per project.
   const groups = new Map<string, Map<string, Task[]>>();
-  for (const t of list.data?.tasks ?? []) {
+  const shown = filterTasks(list.data?.tasks ?? [], query);
+  const filtering = query.trim() !== "";
+  for (const t of shown) {
     const features = groups.get(t.project ?? "") ?? new Map<string, Task[]>();
     features.set(t.feature_slug, [...(features.get(t.feature_slug) ?? []), t]);
     groups.set(t.project ?? "", features);
@@ -46,14 +50,27 @@ export function Tasks() {
         ))}
       </div>
       {list.data && list.data.failed.length > 0 && <div className="error">Could not read the tasks of {list.data.failed.join(", ")}.</div>}
+      <div className="find-bar">
+        <input
+          type="search"
+          value={query}
+          placeholder="Search tasks"
+          aria-label="Search tasks"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {filtering && list.data && <span className="select-hint">{shown.length} of {list.data.tasks.length}</span>}
+      </div>
       {list.error && <div className="error">Could not load tasks: {list.error}</div>}
       {list.loading && !list.data && <div className="notice">Loading tasks…</div>}
-      {list.data && groups.size === 0 && <div className="notice">No tasks.</div>}
+      {list.data && groups.size === 0 && <div className="notice">{filtering ? "No task matches." : "No tasks."}</div>}
       {[...groups].map(([name, features]) => (
         <div key={name}>
           {name && <div className="section-label">{name}</div>}
           {[...features].map(([feature, tasks]) => (
-            <details className="feature" key={feature}>
+            <details className="feature" key={`${feature}${filtering}`} open={filtering}>
               <summary>{feature} <span className="chip">{tasks.length}</span></summary>
               {tasks.map((t) => (
                 <div className="task" key={t.task_id}>
