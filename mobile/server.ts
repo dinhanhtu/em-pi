@@ -10,6 +10,7 @@
 // before exposing this beyond localhost. See mobile/README.md.
 
 import { isAuthed, loadToken } from "./auth.ts";
+import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
 import { loadVapid, makeSender, sendToAll, SubscriptionStore } from "./push.ts";
@@ -42,16 +43,18 @@ const tracker = new IdleTracker(
   Number(process.env.MOBILE_IDLE_MS ?? 20_000),
 );
 const waits = new WaitTracker(Number(process.env.MOBILE_WAIT_MS ?? 6_000));
+const hub = new EventHub();
 const notifier = new Notifier(
   async (payload) => {
     const { sent } = await sendToAll(store, send, payload);
-    console.log(`push ${payload.tag} "${payload.title}" -> ${sent} device(s)`);
-    return sent;
+    const apps = hub.publish(payload);
+    console.log(`push ${payload.tag} "${payload.title}" -> ${sent} device(s), ${apps} app stream(s)`);
+    return sent + apps;
   },
   (paneId) => tracker.cover(paneId),
 );
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier };
-startWatcher(tracker, waits, notifier, () => store.list().length > 0);
+startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 
 Bun.serve<WsData>({
   port,
@@ -89,6 +92,9 @@ Bun.serve<WsData>({
       if (!isAuthed(req, TOKEN)) return Response.json({ error: "unauthorized" }, { status: 401 });
       return Response.json(await triggerCollab(decodeURIComponent(collabMatch[1]!), collabMatch[2] as CollabMode));
     }
+
+    const events = handleEvents(req, url, srv, TOKEN, hub);
+    if (events) return events;
 
     const term = await handleTerminal(req, url, srv, TOKEN);
     if (term === "upgraded") return undefined;

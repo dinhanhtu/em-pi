@@ -22,8 +22,22 @@ composer opens the phone's file picker.
   (`Origins`); anything else gets a toast.
 - **Share**: the page calls `EmPiAndroid.share(title, text)`, which opens Android's share sheet (text is cut to its last
   100 000 characters, `ShareText`). The *Share* button in a pane's view uses it; in a browser it uses the Web Share API.
-- Not in a WebView: **push notifications** (the finish, needs-you and idle pushes reach a browser or an installed web
-  app, not this app), and clipboard copy needs https (the dashboard falls back to the old copy command otherwise).
+- **Notifications** (`EventService`): a WebView cannot receive web push and Firebase would need a Google account and a
+  relay, so the app keeps its own connection instead. After pairing it starts a foreground service (a quiet "em-pi is
+  watching your agents" notification) that holds `GET /api/events`, a Server-Sent Events stream of the same events the
+  server web-pushes: needs you, finished, looks idle. Each becomes a native notification on its own channel (*Needs you*
+  high, *Finished* default, *Looks idle* low), so Android's notification settings give per-kind control and Do Not
+  Disturb stands in for quiet hours. A notification's tag is the pane, so a question replaces that pane's "finished".
+  Tapping one opens that pane (`MainActivity` is `singleTop`, the pane id is checked, `PaneIds`); Yes / No buttons on a
+  `y/n` question post `/api/panes/<id>/answer` with the device's cookie (`AnswerReceiver`), and the server still checks
+  the question is on screen first. It reconnects with a 2 s to 60 s back-off (`Backoff`), treats 45 s of silence as a
+  dead connection (the server pings every 15 s), stops on 401/403 (revoked), and restarts after a reboot or app update
+  (`BootReceiver`). Android 13+ asks for the notification permission at first start. The Devices view has a switch for
+  it (`EmPiAndroid.setNotifications`). The service type is `specialUse`, which has no time limit (Android 15 cuts
+  `dataSync` services after 6 hours). Battery: one idle TCP connection; if a phone's battery saver kills it, exempt
+  em-pi from battery optimisation. **Not yet run on a device**; only the line parser, back-off and pane-id check have
+  unit tests, the service and notification code are compiled and linted only.
+- Not in a WebView: clipboard copy needs https (the dashboard falls back to the old copy command otherwise).
   Plain `http://` servers are blocked by default (`usesCleartextTraffic="false"`); use the https tunnel, or change that
   for a Tailscale address.
 

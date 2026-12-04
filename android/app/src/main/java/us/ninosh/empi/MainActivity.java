@@ -43,8 +43,9 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
  * server it came from is remembered. If the device is revoked the dashboard answers 401 and the pairing screen returns.
  */
 public final class MainActivity extends Activity {
-    private static final String PREFS = "empi";
-    private static final String KEY_SERVER = "server";
+    private static final String PREFS = Session.PREFS;
+    private static final String KEY_SERVER = Session.KEY_SERVER;
+    private static final int REQ_NOTIFY = 2;
     private static final int REQ_FILE = 1;
 
     private SharedPreferences prefs;
@@ -78,8 +79,28 @@ public final class MainActivity extends Activity {
         }
 
         String server = prefs.getString(KEY_SERVER, null);
-        if (server != null) showDashboard(server);
-        else showPairScreen(null);
+        if (server != null) {
+            showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE));
+            startNotifications();
+        } else showPairScreen(null);
+    }
+
+    /** A tap on a notification brings the app to the front: show that pane. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String server = prefs.getString(KEY_SERVER, null);
+        if (server != null) showDashboard(server, intent.getStringExtra(Notices.EXTRA_PANE));
+    }
+
+    /** Starts the background connection that shows notifications (asking for the permission first on Android 13+). */
+    private void startNotifications() {
+        if (!Session.wanted(this)) return;
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+        }
+        EventService.start(this);
     }
 
     // ---- pairing screen -------------------------------------------------------------------------------------
@@ -126,9 +147,9 @@ public final class MainActivity extends Activity {
 
     // ---- dashboard ------------------------------------------------------------------------------------------
 
-    private void showDashboard(String server) {
+    private void showDashboard(String server, String pane) {
         webView().setVisibility(View.VISIBLE);
-        web.loadUrl(server + "/");
+        web.loadUrl(PaneIds.valid(pane) ? server + "/#/pane/" + Uri.encode(pane) : server + "/");
     }
 
     @SuppressLint("SetJavaScriptEnabled") // the app is only a shell for the paired server: navigation is host-checked below
@@ -175,6 +196,7 @@ public final class MainActivity extends Activity {
                 prefs.edit().putString(KEY_SERVER, pendingOrigin).apply();
                 pendingOrigin = null;
                 CookieManager.getInstance().flush();
+                startNotifications();
             }
         }
 
@@ -189,6 +211,7 @@ public final class MainActivity extends Activity {
                 // The dashboard no longer knows this device: it was revoked.
                 prefs.edit().remove(KEY_SERVER).apply();
                 CookieManager.getInstance().removeAllCookies(null);
+                EventService.stop(MainActivity.this);
                 showPairScreen(getString(R.string.signed_out));
             }
         }
@@ -220,8 +243,22 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** What the page can ask of the app: the share sheet, which a WebView does not offer through the web. */
+    /** What the page can ask of the app: the share sheet and the notifications switch, which a WebView does not offer through the web. */
     private final class Bridge {
+        @JavascriptInterface
+        public boolean notificationsOn() {
+            return Session.notificationsOn(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setNotifications(boolean on) {
+            prefs.edit().putBoolean(Session.KEY_NOTIFY, on).apply();
+            runOnUiThread(() -> {
+                if (on) startNotifications();
+                else EventService.stop(MainActivity.this);
+            });
+        }
+
         @JavascriptInterface
         public void share(String title, String text) {
             String body = ShareText.clip(text);

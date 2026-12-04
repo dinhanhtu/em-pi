@@ -63,6 +63,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | G | Stop or interrupt a run from the transcript (was #8) | | S, already there: a pane's transcript keeps Esc / ^C and *Stop* (the standalone session view is read-only history) |
 | H | Per-match highlight in transcript search (was #11) | | S |
 | I | Readable diffs for `edit` / `write` tool calls (was #9) | Reviewing changes from a phone. | M, built |
+| M | Native Android notifications | The APK is a WebView and has no push. | M, built (SSE stream + foreground service); not yet run on a device |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms only) |
 | J | Cost and token dashboard (was #10) | | M |
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |

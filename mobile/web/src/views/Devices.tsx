@@ -3,6 +3,7 @@ import { usePoll } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
 import { go } from "../router.ts";
 import { BackIcon } from "../ui/icons.tsx";
+import { AndroidNotify } from "../ui/AndroidNotify.tsx";
 import { NotifyPrefs } from "../ui/NotifyPrefs.tsx";
 import { PairQr } from "../ui/PairQr.tsx";
 import { useState } from "react";
@@ -40,6 +41,7 @@ export function Devices() {
       <main className="content">
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         <PairQr onPaired={list.reload} />
+        <AndroidNotify />
         <NotifyPrefs />
         <h2 className="section">Paired devices</h2>
         {list.data?.devices.length === 0 && <div className="notice">No paired devices yet. This browser signed in with the access token.</div>}
