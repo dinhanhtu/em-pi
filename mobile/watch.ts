@@ -3,12 +3,15 @@
 import { basename } from "node:path";
 import { agentOf } from "./agents.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
-import type { IdleTracker, Notifier } from "./notify.ts";
+import type { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
+import { hasPendingAsk } from "./pending-ask.ts";
+import { lastPromptCached, sessionFileCached } from "./prompts.ts";
+import { inferStatus } from "./status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
 
 const hash = (s: string): string => String(Bun.hash(s));
 
-export async function pollOnce(tracker: IdleTracker, notifier: Notifier, now = Date.now()): Promise<void> {
+export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, now = Date.now()): Promise<void> {
   const panes = await listPanes();
   const targets = await resolveOmpTargets(panes);
   const live = new Set<string>();
@@ -18,20 +21,28 @@ export async function pollOnce(tracker: IdleTracker, notifier: Notifier, now = D
     if (!agent) continue;
     live.add(pane.paneId);
     const text = target ? await captureTarget(target, 20) : await capturePane(pane.paneId, 20);
-    if (!tracker.observe(pane.paneId, hash(text), now)) continue;
+    const h = hash(text);
     const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
+    if (target) lastPromptCached(pane, target, now); // finds the session file the ask check reads
+    const file = target ? sessionFileCached(pane.paneId) : null;
+    const asking = inferStatus(text, false, file !== null && hasPendingAsk(file)) === "attention";
+    if (waits.observe(pane.paneId, h, asking, now)) {
+      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question: last });
+    }
+    if (!tracker.observe(pane.paneId, h, now)) continue;
     await notifier.finish({ paneId: pane.paneId, agent, project: basename(pane.cwd), summary: last, source: "idle" });
   }
   tracker.forgetExcept(live);
+  waits.forgetExcept(live);
 }
 
-export function startWatcher(tracker: IdleTracker, notifier: Notifier, hasSubscribers: () => boolean, everyMs = 3000): void {
+export function startWatcher(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, hasSubscribers: () => boolean, everyMs = 3000): void {
   let running = false;
   setInterval(async () => {
     if (running || !hasSubscribers()) return;
     running = true;
     try {
-      await pollOnce(tracker, notifier);
+      await pollOnce(tracker, waits, notifier);
     } catch (err) {
       console.warn(`idle watcher: ${(err as Error).message}`);
     } finally {

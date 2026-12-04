@@ -25,7 +25,7 @@ export interface Page {
 type Mode = "replace" | "older" | "merge" | "start" | "later";
 
 /** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open. */
-export function TranscriptBody({ id, live = false, onPage }: { id: string; live?: boolean; onPage?: (p: Page) => void }) {
+export function TranscriptBody({ id, live = false, jump, onPage }: { id: string; live?: boolean; jump?: { at: number; hit: string }; onPage?: (p: Page) => void }) {
   const [page, setPage] = useState<Page | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +47,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   const inflight = useRef(false);
   const autoLoads = useRef(0);
   const current = useRef(id); // the session shown now: a slow reply for the previous one is dropped
+  const jumpRef = useRef(jump); // opened at a message: the first load starts there
+  jumpRef.current = jump;
   const onPageRef = useRef(onPage);
   onPageRef.current = onPage;
 
@@ -102,7 +104,11 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     setShowPins(false);
     setPins([]);
     autoLoads.current = 0;
-    void load(null, "replace");
+    const to = jumpRef.current;
+    if (to) {
+      setHitId(to.hit);
+      void load(to.at, "start");
+    } else void load(null, "replace");
   }, [load, id]);
 
   useEffect(() => {
@@ -171,7 +177,7 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
         await del(`/api/pins?session=${encodeURIComponent(id)}&id=${encodeURIComponent(e.id)}`);
         setPins((old) => old.filter((p) => p.id !== e.id));
       } else if (e.at !== undefined && (e.kind === "user" || e.kind === "assistant")) {
-        await post("/api/pins", { session: id, id: e.id, at: e.at, ts: e.ts, kind: e.kind, snippet: e.text });
+        await post("/api/pins", { session: id, id: e.id, at: e.at, ts: e.ts, kind: e.kind, snippet: e.text, project: page?.project, title: page?.title });
         const r = await get<{ pins: Pin[] }>(`/api/pins?session=${encodeURIComponent(id)}`);
         setPins(r.pins);
       }

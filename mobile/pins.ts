@@ -12,12 +12,16 @@ export interface Pin {
   ts: string;
   kind: "user" | "assistant";
   snippet: string;
+  project?: string; // the session's project and title, so a list across sessions can name it
+  title?: string;
   pinnedAt: number;
 }
 
 export const MAX_PINS = 500;
 const SNIPPET = 200;
-const KEY = /^[A-Za-z0-9_.:-]{1,200}$/;
+const LABEL = 120;
+const KEY = /^[A-Za-z0-9_.:~-]{1,200}$/;
+const label = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, LABEL) : undefined);
 
 /** A pin from a request body, or null when it is not one. */
 export function parsePin(body: unknown, now = Date.now()): Pin | null {
@@ -26,7 +30,8 @@ export function parsePin(body: unknown, now = Date.now()): Pin | null {
   if (typeof b.at !== "number" || !Number.isSafeInteger(b.at) || b.at < 0) return null;
   if (b.kind !== "user" && b.kind !== "assistant") return null;
   const text = typeof b.snippet === "string" ? b.snippet.replace(/\s+/g, " ").trim().slice(0, SNIPPET) : "";
-  return { session: b.session, id: b.id, at: b.at, ts: typeof b.ts === "string" ? b.ts.slice(0, 40) : "", kind: b.kind, snippet: text, pinnedAt: now };
+  const [project, title] = [label(b.project), label(b.title)];
+  return { session: b.session, id: b.id, at: b.at, ts: typeof b.ts === "string" ? b.ts.slice(0, 40) : "", kind: b.kind, snippet: text, ...(project && { project }), ...(title && { title }), pinnedAt: now };
 }
 
 export class PinStore {
@@ -58,6 +63,11 @@ export class PinStore {
   /** The pins of one session, in the order they sit in its file (and so in the conversation). */
   list(session: string): Pin[] {
     return this.load().filter((p) => p.session === session).sort((a, b) => a.at - b.at);
+  }
+
+  /** Every pin, most recently pinned first. */
+  listAll(): Pin[] {
+    return [...this.load()].sort((a, b) => b.pinnedAt - a.pinnedAt);
   }
 
   /** Pinning a message again keeps the first pin. False when the store is full. */

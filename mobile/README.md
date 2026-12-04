@@ -190,7 +190,7 @@ chmod 600 ~/.config/em-pi/mobile-token
    first start in `~/.config/em-pi/vapid.json` (both mode 0600).
    `EM_PI_VAPID_SUBJECT` sets the contact URL sent to push services
    (default `https://em-pi.ninosh.us`).
-3. Two sources trigger a push, at most one per pane per 30 s:
+3. Three sources trigger a push, at most one per pane per 30 s for each kind:
    - **omp hook** (`extensions/em-mobile-notify.ts`, loaded from this package;
      restart omp to pick it up): posts to `/api/notify` when the main agent's
      run ends. It reads `MOBILE_DASHBOARD_URL` (default `http://127.0.0.1:4790`).
@@ -202,6 +202,14 @@ chmod 600 ~/.config/em-pi/mobile-token
      `MOBILE_IDLE_MS` (20 000) is reported as "looks idle". This is a heuristic:
      a long silent tool call can trigger it. The watcher polls only while at
      least one device is subscribed.
+   - **Needs you** ("omp needs you · project"): a pane whose screen ends in a question (the same check that marks a card
+     *attention*: `(y/n)`, "do you want to proceed", "waiting for your input", ...) or that has an open omp `ask` form,
+     and the screen has stayed unchanged for `MOBILE_WAIT_MS` (6 000), so a question scrolling past in busy output does
+     not count. One push per waiting stretch; answering ends it. A question already on screen when watching starts
+     (server restart, first device subscribing) is not announced. It uses the finish notification's tag, so on the phone
+     it replaces an older one for the same pane instead of stacking, and it stops the same quiet period from also being
+     reported as "looks idle". Tapping it opens the pane. This is a screen heuristic like the idle watcher; the body is
+     the last line on screen, which for an `ask` form is not the question.
 
 Tests: `bun test mobile/tests`.
 
@@ -334,6 +342,19 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   (the same forward read as *Top* and search, from the message's position in the session file, which every
   transcript entry now carries as `at`) and outlines it; *Unpin* removes it. A pin is a position in the file, so it
   stays valid while the file only grows.
+- **Pinned list** (the pin button at the top right of Panes, Sessions, Tasks and Stats): every pin across sessions,
+  most recently pinned first, each with its project and session title. `GET /api/pins?all=1`. Tapping one opens that
+  session at the message (`#/session/<id>/<position>/<message>`, back returns to the list); *Unpin* removes it.
+- **Saved messages** (chips above the message box in a pane's view): `continue`, `yes`, `run the tests`,
+  `commit and push`, `logwork 8h for this project`, `check the new srs on sharepoint` and
+  `update daily report for today, create new file if needed` to begin with. A tap puts the text in the message box
+  (added after what is already typed), so you can change it and a stray tap sends nothing. *Edit* at the end of the row
+  opens the editor: add a message, change one, remove one (each saved at once), and *Send on tap* (this device only)
+  sends a tapped message straight away instead. They are kept on the server in `~/.config/em-pi/snippets.json`
+  (mode 600, at most 50 of up to 2 000 characters), so every device has the same ones; the starter list is written only
+  the first time, and removing them all leaves it empty. `GET /api/snippets`, `POST /api/snippets {text}`,
+  `PUT /api/snippets/<id> {text}`, `DELETE /api/snippets/<id>` (the last three need the write token). The text goes to
+  whichever agent the pane runs, so "this project" means that pane's project.
 - **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
   are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
   touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.

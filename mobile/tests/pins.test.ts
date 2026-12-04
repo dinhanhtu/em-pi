@@ -78,3 +78,32 @@ describe("the pin routes", () => {
     expect((await call("POST", "/api/pins", pin(), null)).status).toBe(403);
   });
 });
+
+describe("pins across sessions", () => {
+  test("every pin is listed, most recently pinned first, with the session's project and title", () => {
+    const store = new PinStore(join(dir, `all-${Math.random()}.json`));
+    store.add(parsePin(pin({ session: "s1", id: "a:0", project: "em", title: "  Fix\nthe   build " }), 10)!);
+    store.add(parsePin(pin({ session: "s2", id: "b:0" }), 30)!);
+    store.add(parsePin(pin({ session: "s1", id: "c:0", at: 5, project: "x".repeat(500) }), 20)!);
+    const all = store.listAll();
+    expect(all.map((p) => p.id)).toEqual(["b:0", "c:0", "a:0"]);
+    expect(all[2]).toMatchObject({ project: "em", title: "Fix the build" });
+    expect(all[1]!.project!.length).toBe(120);
+    expect("project" in all[0]!).toBe(false);
+  });
+
+  test("a sub-agent's session id (which contains ~) can be pinned", () => {
+    expect(parsePin(pin({ session: "abc--worker~sub" }))).not.toBeNull();
+  });
+
+  test("GET ?all=1 needs a sign-in and lists every session", async () => {
+    usePins(new PinStore(join(dir, `allroute-${Math.random()}.json`)));
+    const get = (auth: boolean) => {
+      const u = new URL("http://x/api/pins?all=1");
+      return handlePins(new Request(u.href, { headers: auth ? { authorization: "Bearer t" } : {} }), u, "t").then((r) => r!);
+    };
+    for (const s of ["s1", "s2"]) await handlePins(new Request("http://x/api/pins", { method: "POST", headers: { authorization: "Bearer t" }, body: JSON.stringify(pin({ session: s })) }), new URL("http://x/api/pins"), "t");
+    expect((await get(false)).status).toBe(401);
+    expect(((await (await get(true)).json()) as { pins: unknown[] }).pins).toHaveLength(2);
+  });
+});

@@ -39,6 +39,12 @@ export interface SessionRow {
   children?: SessionRow[]; // sub-agents under this one, each with its own nested
 }
 
+/** A saved message to send to an agent with a tap. */
+export interface Snippet {
+  id: string;
+  text: string;
+}
+
 /** A message pinned in a session, to come back to. */
 export interface Pin {
   session: string;
@@ -47,6 +53,8 @@ export interface Pin {
   ts: string;
   kind: "user" | "assistant";
   snippet: string;
+  project?: string;
+  title?: string;
   pinnedAt: number;
 }
 
@@ -95,11 +103,12 @@ export type Route =
   | { name: "pane"; id: string }
   | { name: "terminal"; id: string }
   | { name: "sessions" }
-  | { name: "session"; id: string }
+  | { name: "session"; id: string; jump?: { at: number; hit: string } }
   | { name: "tasks" }
   | { name: "stats" }
   | { name: "devices" }
-  | { name: "projects" };
+  | { name: "projects" }
+  | { name: "pins" };
 
 export interface QuotaWindow {
   key: "5h" | "7d";

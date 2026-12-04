@@ -13,5 +13,6 @@ export const StatsIcon = () => svg(<><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"
 export const BellIcon = ({ on }: { on: boolean }) => svg(<><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />{!on && <path d="m4 4 16 16" />}</>);
 export const ThemeIcon = () => svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>);
 export const PaperclipIcon = () => svg(<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7" />);
+export const PinIcon = () => svg(<><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z" /><path d="M12 14v7" /></>);
 export const BackIcon = () => svg(<path d="m15 18-6-6 6-6" />);
 export const PhoneIcon = () => svg(<><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></>);

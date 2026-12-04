@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { prepareImage } from "../image.ts";
 import { PaperclipIcon } from "./icons.tsx";
+import { SnippetBar } from "./SnippetBar.tsx";
 
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
@@ -87,6 +88,11 @@ export function Composer({ onSend, onAttach, working, onStop }: Pick<Props, "onS
     }
   };
 
+  const useSnippet = (s: string) => {
+    setText((old) => (old.trim() ? `${old.trimEnd()} ${s}` : s));
+    box.current?.focus();
+  };
+
   const stop = working && !text.trim() && files.length === 0 && uploading === 0;
 
   return (
@@ -103,6 +109,7 @@ export function Composer({ onSend, onAttach, working, onStop }: Pick<Props, "onS
           {error && <span className="attachment-note error" role="alert">{error}</span>}
         </div>
       )}
+      <SnippetBar onUse={useSnippet} onSend={onSend} />
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
         <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>

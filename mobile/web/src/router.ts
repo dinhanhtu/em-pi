@@ -1,19 +1,8 @@
 import { useEffect, useState } from "react";
+import { parseHash } from "./hash.ts";
 import type { Route } from "./types.ts";
 
-export function parseHash(hash: string): Route {
-  const [, name, id] = hash.replace(/^#/, "").split("/");
-  const arg = id ? decodeURIComponent(id) : "";
-  if (name === "pane" && arg) return { name: "pane", id: arg };
-  if (name === "terminal" && arg) return { name: "terminal", id: arg };
-  if (name === "session" && arg) return { name: "session", id: arg };
-  if (name === "sessions") return { name: "sessions" };
-  if (name === "tasks") return { name: "tasks" };
-  if (name === "stats") return { name: "stats" };
-  if (name === "devices") return { name: "devices" };
-  if (name === "projects") return { name: "projects" };
-  return { name: "panes" };
-}
+export { sessionHash } from "./hash.ts";
 
 export const go = (path: string): void => {
   location.hash = path;

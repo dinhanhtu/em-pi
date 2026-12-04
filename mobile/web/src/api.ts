@@ -38,3 +38,10 @@ export async function del<T = { ok: boolean }>(url: string): Promise<T> {
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
+
+export async function put<T = { ok: boolean }>(url: string, data: unknown): Promise<T> {
+  const res = await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  const body = (await res.json()) as T & { ok?: boolean; error?: string };
+  if (body.ok === false) throw new Error(body.error ?? "Request failed");
+  return body;
+}

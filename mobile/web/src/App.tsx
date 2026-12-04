@@ -4,10 +4,11 @@ import { useRoute, go, paneHash } from "./router.ts";
 import type { Pane } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
-import { PhoneIcon } from "./ui/icons.tsx";
+import { PhoneIcon, PinIcon } from "./ui/icons.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
 import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
+import { AllPins } from "./views/AllPins.tsx";
 import { Devices } from "./views/Devices.tsx";
 import { Projects } from "./views/Projects.tsx";
 import { Sessions } from "./views/Sessions.tsx";
@@ -34,15 +35,17 @@ export function App() {
 
   if (route.name === "pane") return <PaneView id={route.id} />;
   if (route.name === "terminal") return <TerminalView id={route.id} />;
-  if (route.name === "session") return <Transcript id={route.id} />;
+  if (route.name === "session") return <Transcript id={route.id} jump={route.jump} />;
   if (route.name === "devices") return <Devices />;
   if (route.name === "projects") return <Projects />;
+  if (route.name === "pins") return <AllPins />;
 
   const attention = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
   return (
     <div className="app">
       <header className="topbar">
         <h1>{TITLES[route.name]}</h1>
+        <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <PushButton onMessage={setNote} />
         <ThemeButton />

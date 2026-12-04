@@ -11,7 +11,7 @@
 
 import { isAuthed, loadToken } from "./auth.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
-import { IdleTracker, Notifier } from "./notify.ts";
+import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
 import { loadVapid, makeSender, sendToAll, SubscriptionStore } from "./push.ts";
 import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
@@ -41,6 +41,7 @@ const tracker = new IdleTracker(
   Number(process.env.MOBILE_ACTIVE_MS ?? 10_000),
   Number(process.env.MOBILE_IDLE_MS ?? 20_000),
 );
+const waits = new WaitTracker(Number(process.env.MOBILE_WAIT_MS ?? 6_000));
 const notifier = new Notifier(
   async (payload) => {
     const { sent } = await sendToAll(store, send, payload);
@@ -50,7 +51,7 @@ const notifier = new Notifier(
   (paneId) => tracker.cover(paneId),
 );
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier };
-startWatcher(tracker, notifier, () => store.list().length > 0);
+startWatcher(tracker, waits, notifier, () => store.list().length > 0);
 
 Bun.serve<WsData>({
   port,

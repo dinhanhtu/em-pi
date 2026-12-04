@@ -11,6 +11,13 @@ export interface FinishEvent {
   source: "hook" | "idle";
 }
 
+export interface WaitEvent {
+  paneId: string;
+  agent: string;
+  project: string;
+  question: string;
+}
+
 export const DEDUPE_MS = 30_000;
 
 export function buildPayload(ev: FinishEvent): PushPayload {
@@ -20,6 +27,16 @@ export function buildPayload(ev: FinishEvent): PushPayload {
     body: ev.summary.slice(0, 140) || "(no output)",
     paneId: ev.paneId,
     tag: `finish-${ev.paneId ?? "none"}`,
+  };
+}
+
+/** One notification stands for a pane's finish and its question: the same tag makes the phone replace the older one. */
+export function buildWaitPayload(ev: WaitEvent): PushPayload {
+  return {
+    title: `${ev.agent} needs you · ${ev.project}`,
+    body: ev.question.slice(0, 140) || "(waiting for input)",
+    paneId: ev.paneId,
+    tag: `finish-${ev.paneId}`,
   };
 }
 
@@ -39,6 +56,17 @@ export class Notifier {
     if (prev !== undefined && at - prev < DEDUPE_MS) return { sent: 0, deduped: true };
     this.last.set(key, at);
     return { sent: await this.deliver(buildPayload(ev)), deduped: false };
+  }
+
+  /** A pane is waiting on you. Covers the pane so its quiet period is not also announced as "looks idle". */
+  async needsYou(ev: WaitEvent): Promise<{ sent: number; deduped: boolean }> {
+    this.onHook(ev.paneId);
+    const key = `wait:${ev.paneId}`;
+    const at = this.now();
+    const prev = this.last.get(key);
+    if (prev !== undefined && at - prev < DEDUPE_MS) return { sent: 0, deduped: true };
+    this.last.set(key, at);
+    return { sent: await this.deliver(buildWaitPayload(ev)), deduped: false };
   }
 }
 
@@ -85,6 +113,42 @@ export class IdleTracker {
     s.activeSince = null;
     s.covered = false;
     return announce;
+  }
+
+  forgetExcept(live: Set<string>): void {
+    for (const id of this.panes.keys()) if (!live.has(id)) this.panes.delete(id);
+  }
+}
+
+interface WaitState {
+  hash: string;
+  since: number;
+  fired: boolean;
+}
+
+/**
+ * Reports a pane once per stretch of waiting on you: the screen shows a question (or an ask form is open) and has stayed
+ * unchanged for `settleMs`, so a question scrolling past in busy output does not count. The stretch ends when the question goes.
+ */
+export class WaitTracker {
+  private readonly panes = new Map<string, WaitState>();
+  constructor(private readonly settleMs = 6_000) {}
+
+  observe(paneId: string, hash: string, asking: boolean, now: number): boolean {
+    let s = this.panes.get(paneId);
+    // A question already on screen when watching starts is not news: only ones that appear afterwards are announced.
+    if (!s) this.panes.set(paneId, (s = { hash, since: now, fired: asking }));
+    if (!asking) {
+      Object.assign(s, { hash, since: now, fired: false });
+      return false;
+    }
+    if (s.hash !== hash) {
+      Object.assign(s, { hash, since: now });
+      return false;
+    }
+    if (s.fired || now - s.since < this.settleMs) return false;
+    s.fired = true;
+    return true;
   }
 
   forgetExcept(live: Set<string>): void {
