@@ -20,6 +20,8 @@ export interface PaneAccount {
   windows: QuotaWindow[];
   fetchedAt: number | null;
   note?: string;
+  /** omp that has not published its account: the accounts it may be using, each with what is left. */
+  candidates?: { label: string; windows: QuotaWindow[] }[];
 }
 
 export const activeDir = (env: Record<string, string | undefined> = process.env): string =>
@@ -48,7 +50,12 @@ export function readActive(paneId: string, dir = activeDir()): Active | null {
   }
 }
 
-export function accountFor(agent: string, active: Active | null, snap: QuotaSnapshot): PaneAccount {
+/**
+ * `modelProvider` is the provider of the model the omp session last switched to, read from its log: omp started before
+ * the account extension was installed publishes nothing, but its provider is known, and the Anthropic accounts it may
+ * be using are the ones in the quota cache.
+ */
+export function accountFor(agent: string, active: Active | null, snap: QuotaSnapshot, modelProvider: string | null = null): PaneAccount {
   const base = { agent, fetchedAt: snap.fetchedAt };
   const byId = (id: string) => snap.providers.find((p) => p.id === id);
   if (agent === "claude") {
@@ -59,9 +66,20 @@ export function accountFor(agent: string, active: Active | null, snap: QuotaSnap
     const p = byId("agy");
     return { ...base, provider: null, account: p ? p.label : null, windows: p?.windows ?? [] };
   }
-  if (!active) return { ...base, provider: null, account: null, windows: [], note: "Account not published yet: it shows for an omp started after the account extension was installed." };
+  if (!active) return unpublished(base, modelProvider, snap);
   const own = { ...base, provider: active.provider || null };
   if (active.provider !== "anthropic") return { ...own, account: active.email || null, windows: [], note: `No quota is tracked for ${active.provider || "this provider"}.` };
   const match = active.accountId ? snap.providers.find((p) => p.accountId === active.accountId) : undefined;
   return { ...own, account: active.email || match?.label || null, windows: match?.windows ?? [], ...(match ? {} : { note: "This account is not in the quota cache." }) };
+}
+
+const RESTART = "Restart omp in this pane to show the exact account.";
+
+function unpublished(base: { agent: string; fetchedAt: number | null }, modelProvider: string | null, snap: QuotaSnapshot): PaneAccount {
+  const own = { ...base, provider: modelProvider };
+  if (modelProvider && modelProvider !== "anthropic") return { ...own, account: null, windows: [], note: `No quota is tracked for ${modelProvider}.` };
+  const pool = snap.providers.filter((p) => p.id === "claude" || p.id.startsWith("omp-"));
+  if (pool.length === 1) return { ...own, account: pool[0]!.label, windows: pool[0]!.windows, note: `The only Anthropic account in the quota cache. ${RESTART}` };
+  if (pool.length === 0) return { ...own, account: null, windows: [], note: RESTART };
+  return { ...own, account: null, windows: [], note: `This omp does not say which account it uses. ${RESTART}`, candidates: pool.map((p) => ({ label: p.label, windows: p.windows })) };
 }

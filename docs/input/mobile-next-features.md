@@ -34,23 +34,21 @@ Status: `todo` unless marked.
 - Notes: snippets are sent verbatim to the agent in the open session, so "this project" resolves to that session's
   project. Sending is a write action (existing write token).
 
-## Later (not chosen yet)
+## Later (all built or dropped)
 
-| # | Feature | Size |
-|---|---|---|
-| 4 | Jump to a time or message number in the transcript | S |
-| 5 | Fix the Terminal view's clipped first row | S |
-| 6 | Voice input in the composer (needs WebView permission and an intent on Android) | M |
-| 7 | Android: save downloads and share sheet (`DownloadListener` plus a JS bridge) | M |
-| 8 | Stop or interrupt a run from the transcript (Esc / Ctrl-C button) | S |
-| 9 | Readable diffs for `edit` / `write` tool calls | M |
-| 10 | Cost and token dashboard per day and project | M |
-| 11 | Per-match highlight in transcript search | S |
-| 12 | Offline cache of recently viewed sessions (service worker) | M |
+| # | Feature | Size | Now |
+|---|---|---|---|
+| 4 | Jump to a time or message number in the transcript | S | built as E (time only) |
+| 5 | Fix the Terminal view's clipped first row | S | built as F |
+| 6 | Voice input in the composer | M | dropped as L |
+| 7 | Android: save downloads and share sheet | M | built as K; not run on a device |
+| 8 | Stop or interrupt a run from the transcript | S | already there (G) |
+| 9 | Readable diffs for `edit` / `write` tool calls | M | built as I |
+| 10 | Cost and token dashboard per day and project | M | built as J |
+| 11 | Per-match highlight in transcript search | S | built as H |
+| 12 | Offline cache of recently viewed sessions | M | built as AH |
 
-Before 6 and 7: run the Android app on a real device once; it has never been run on one.
-
-## Round 2 (suggested after 1-3 shipped; none built yet)
+## Round 2 (every row built or dropped)
 
 | # | Feature | Why | Size |
 |---|---|---|---|
@@ -107,5 +105,3 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |
 | L | Voice input in the composer (was #6) | The phone keyboard's own mic already types into the message box; a server-side whisper costs about 5 cores and 500 MB per clip. | Dropped (tried and removed) |
 | R | Restyle: Ada (plum) first, then Geneva (near-black, green, Mona Sans) for easy night reading | The old blue-grey look was plain, and the plum was too busy at night. | S, built (Geneva) |
-
-Suggested order: A, B, C together, then K.

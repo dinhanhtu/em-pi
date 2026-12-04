@@ -291,4 +291,5 @@ export interface PaneAccount {
   windows: QuotaWindow[];
   fetchedAt: number | null;
   note?: string;
+  candidates?: { label: string; windows: QuotaWindow[] }[];
 }

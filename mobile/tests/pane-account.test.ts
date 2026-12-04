@@ -49,3 +49,60 @@ describe("readActive", () => {
     expect(readActive("%26", dir)).toBeNull();
   });
 });
+
+import { lastModelProvider } from "../omp-model.ts";
+describe("an omp that has not published its account", () => {
+  const two = snap;
+  test("several Anthropic accounts: lists each with its numbers and says to restart", () => {
+    const a = accountFor("omp", null, two, "anthropic");
+    expect(a.account).toBeNull();
+    expect(a.candidates?.map((c) => c.label)).toEqual(["Claude", "omp team"]);
+    expect(a.candidates?.[1]?.windows.map((w) => w.remaining)).toEqual([73, 48]);
+    expect(a.note).toContain("Restart omp");
+  });
+  test("a single account is shown as the account, with the reason", () => {
+    const one = parseQuota({ fetched_at: 5, omp_extra: [{ account_id: "o-1", email: "me+team@x.io", five_hour: win(73), seven_day: win(48) }] });
+    const a = accountFor("omp", null, one, "anthropic");
+    expect(a).toMatchObject({ account: "omp team", provider: "anthropic" });
+    expect(a.windows).toHaveLength(2);
+    expect(a.note).toContain("only Anthropic account");
+  });
+  test("another provider gets no quota and no guess", () => {
+    expect(accountFor("omp", null, two, "amazon-bedrock")).toMatchObject({ provider: "amazon-bedrock", windows: [], account: null });
+    expect(accountFor("omp", null, two, "amazon-bedrock").candidates).toBeUndefined();
+  });
+});
+
+describe("lastModelProvider", () => {
+  const dir = mkdtempSync(join(tmpdir(), "model-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  test("the provider of the last model change, skipping damaged lines; null when there is none", () => {
+    const f = join(dir, "s.jsonl");
+    writeFileSync(f, ['{"type":"model_change","model":"amazon-bedrock/x"}', '{"type":"message"}', '{"type":"model_change","model":"anthropic/claude-sonnet-5-5"}', '{"type":"model_change","model":'].join("\n"));
+    expect(lastModelProvider(f)).toBe("anthropic");
+    writeFileSync(f, '{"type":"message"}\n');
+    expect(lastModelProvider(f)).toBeNull();
+    expect(lastModelProvider(join(dir, "missing.jsonl"))).toBeNull();
+  });
+});
+
+describe("lastModelProvider on a long log", () => {
+  const dir = mkdtempSync(join(tmpdir(), "model-big-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  test("the provider that answered last wins over an older model change, and a quoted pattern is not an answer", () => {
+    const f = join(dir, "answered.jsonl");
+    writeFileSync(f, ['{"type":"model_change","model":"amazon-bedrock/x"}', '{"type":"message","message":{"role":"assistant","api":"anthropic-messages","provider":"anthropic","model":"claude"}}', '{"type":"message","message":{"role":"tool","content":"\\"provider\\":\\"openai\\",\\"model\\":\\"y"}}'].join("\n"));
+    expect(lastModelProvider(f)).toBe("anthropic");
+  });
+  test("finds a model change further back than one chunk, and sees a newer one appended later", async () => {
+    const f = join(dir, "big.jsonl");
+    const filler = (`{"type":"message","text":"${"x".repeat(900)}"}\n`).repeat(6000); // about 5.4 MB
+    writeFileSync(f, `{"type":"model_change","model":"anthropic/a"}\n${filler}`);
+    expect(lastModelProvider(f)).toBe("anthropic");
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(f, '{"type":"model_change","model":"amazon-bedrock/b"}\n');
+    expect(lastModelProvider(f)).toBe("amazon-bedrock");
+    appendFileSync(f, '{"type":"message"}\n');
+    expect(lastModelProvider(f)).toBe("amazon-bedrock");
+  });
+});

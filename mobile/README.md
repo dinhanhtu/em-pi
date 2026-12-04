@@ -295,8 +295,10 @@ Spec: `specs/002-session-transcripts/`.
   cache's numbers). For omp it is the account pinned to the session
   (`/session pin`), which omp's `tmux-account` extension writes to
   `~/.cache/omp-active/<pane>.json` (`MOBILE_OMP_ACTIVE_DIR` overrides); an omp
-  started before that extension was installed has no file, so the strip says the
-  account is not published yet. Claude Code and agy have one account each. Other
+  started before that extension was installed has no file: the strip then lists the
+  Anthropic accounts in the quota cache with their numbers (or the one account, when
+  there is only one) and says to restart omp for the exact one. The omp session's last
+  model change gives the provider; a non-Anthropic one shows no quota. Claude Code and agy have one account each. Other
   omp providers show the account but no quota.
 - **Rules on the Wrap screen.** With Wrap on, a row made only of box-drawing
   lines (Claude Code's border around its input box is as wide as the terminal) is
