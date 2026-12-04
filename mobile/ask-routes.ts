@@ -1,10 +1,11 @@
 // GET  /api/panes/<id>/ask  -> {ask: {id, fields, supported} | null}: the open omp ask form, for answering by tapping.
-// POST /api/panes/<id>/ask  {id, answers: number[][]}: one list of option numbers per question. Keys are sent
+// POST /api/panes/<id>/ask  {id, answers: number[][], others?: (string | null)[]}: one list of option numbers per question, and
+// a typed "Other" answer for the questions that have one. Keys are sent
 // blind, so first the log must still show that same ask open and its dialog must be on screen; with several
 // questions the screen is checked again before the final Enter.
 
 import { PANE_ID_RE } from "./agents.ts";
-import { askPlan } from "./ask-form.ts";
+import { askPlan, otherRow } from "./ask-form.ts";
 import { requireWrite } from "./auth.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { openAsk, type AskInfo } from "./pending-ask.ts";
@@ -47,11 +48,11 @@ export async function handleAsk(req: Request, url: URL, token: string | null): P
   if ("ok" in r) return fail(r.status, r.error);
   if (!r.agent) return fail(403, "This pane is not running an agent.");
   const ask = await currentAsk(r);
-  if (!write) return Response.json({ ok: true, ask: ask && ask.form.fields.length ? { id: ask.id, ...ask.form } : null });
+  if (!write) return Response.json({ ok: true, ask: ask && ask.form.fields.length ? { id: ask.id, supported: ask.form.supported, fields: ask.form.fields.map((f) => ({ ...f, other: otherRow(f) })) } : null });
 
-  const body = (await req.json().catch(() => null)) as { id?: unknown; answers?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { id?: unknown; answers?: unknown; others?: unknown } | null;
   if (!ask || ask.id !== body?.id) return fail(409, "That question is no longer open.");
-  const plan = askPlan(ask.form, body?.answers);
+  const plan = askPlan(ask.form, body?.answers, body?.others);
   if (!plan) return fail(400, "Answers do not match the question.");
   if (!dialogShowsForm(await look(r, 80), ask)) return fail(409, "The question is not showing in the terminal; answer it there.");
   if (!(await press(r, plan.keys))) return fail(502, "Delivery to nvim terminal failed.");

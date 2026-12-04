@@ -368,14 +368,18 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Answer an omp `ask` form** (a card above the keys, in an omp pane that has one open): omp's `ask` is an HTML form.
   When it is made of radio-button and checkbox groups, the pane shows each question with its options as tappable
   rows (what the form already ticks starts ticked) and **Send answer**. `GET /api/panes/<id>/ask` gives
-  `{ask: {id, fields, supported} | null}`; `POST /api/panes/<id>/ask {id, answers: number[][]}` takes one list of option
-  numbers per question. The server types the keys for you: omp has one cursor that walks the rows of all questions and
+  `{ask: {id, fields, supported} | null}` (a field has `other: true` when omp gives it an *Other* row);
+  `POST /api/panes/<id>/ask {id, answers: number[][], others?: (string|null)[]}` takes one list of option
+  numbers per question and, for a question with an *Other* row, a typed answer (collapsed whitespace, at most 300 characters;
+  a single-choice question answered that way has no option picked, a multi-choice one takes it on top of its ticks). A typed
+  answer is sent as: cursor to the *Other* row, Space (opens its box), the text, Enter (keeps it and moves the cursor on to
+  the next question or *Submit*). The card shows an *Other* text box under each such question. The server types the keys for you: omp has one cursor that walks the rows of all questions and
   stops at both ends, so it sends Up past the top, then Down to each row that must change and Space on it (Enter for a
   single question), one key every 100 ms because omp treats a key at a question boundary as a scroll when the screen has
   not caught up. Keys are sent blind, so it first checks that the session log still shows the same `ask` open and that
   the dialog (and its first question) is on the pane's screen; with several questions it checks again, before the final
   Enter, that every question counts as answered and the cursor rests on *Submit*, and otherwise leaves the form for you
-  to finish in the terminal. A form with a text box, dropdown or swipe cards, and the *Other* row and per-option notes, are
+  to finish in the terminal. A form with a text box, dropdown or swipe cards, and per-option notes, are
   left to the terminal (the card says so). Verified against omp 19.4.3's dialog; a different omp release may move keys.
 - **Approve or deny an omp tool prompt** (omp asks "Allow tool: bash" before running a tool it was not told to trust; it
   shows only on screen, so `approval.ts` reads it from the pane). In an omp pane the card above the keys shows the tool,

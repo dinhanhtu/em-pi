@@ -6,7 +6,7 @@ const radio = (name: string, labels: string[], attr = (_: number) => "") => `<fi
 const boxes = (name: string, labels: string[], attr = (_: number) => "") => `<fieldset><legend>${name}?</legend>${labels.map((l, i) => `<label><input type="checkbox" name="${name}" value="${l}"${attr(i)}> ${l}</label>`).join("\n")}</fieldset>`;
 const form = (...parts: string[]) => parseAskForm(`<form>${parts.join("\n")}</form>`);
 /** Collapses runs so a plan reads like the keys a person would press. */
-const run = (keys: string[]) => keys.join(" ").replace(/(\w+)( \1)+/g, (m, k) => `${k}x${m.split(" ").length}`);
+const run = (keys: (string | { text: string })[]) => keys.map((k) => (typeof k === "string" ? k : `"${k.text}"`)).join(" ").replace(/(\w+)( \1)+/g, (m, k) => `${k}x${m.split(" ").length}`);
 
 describe("parseAskForm", () => {
   test("groups radios and checkboxes by name, with the legend as the question and entities decoded", () => {
@@ -62,6 +62,37 @@ describe("askPlan", () => {
     const f = form(radio("c", ["Red", "Green", "Blue"], (i) => (i === 1 ? " disabled" : "")), radio("d", ["x", "y"]));
     expect(askPlan(f, [[1], [0]])).toBeNull();
     expect(run(askPlan(f, [[2], [0]])!.keys)).toBe("Upx7 Down Space Downx2 Space Downx3");
+  });
+
+  test("a typed answer: cursor to the Other row, Space opens the box, the text, Enter keeps it", () => {
+    const one = form(radio("c", ["Red", "Green"]));
+    // a lone question: that Enter also submits, so none follows
+    expect(run(askPlan(one, [[]], ["Medium"])!.keys)).toBe("Upx4 Downx2 Space \"Medium\" Enter");
+    const f = form(radio("c", ["Red", "Green"]), boxes("t", ["A", "B"]));
+    // rows: Red Green Other | A B Other; Enter on the typed answer moves the cursor to the next question (row 3), Submit is 6
+    const plan = askPlan(f, [[], [0]], ["purple", null])!;
+    expect(run(plan.keys)).toBe("Upx7 Downx2 Space \"purple\" Enter Space Downx3");
+    expect(plan.submit).toEqual(["Enter"]);
+    expect(plan.answered).toBe(2);
+    // a multi-choice question takes the typed answer on top of its ticks, and it is last, then rests on Submit
+    expect(run(askPlan(f, [[1], [0]], [null, "olives"])!.keys)).toBe("Upx7 Down Space Downx2 Space Downx2 Space \"olives\" Enter");
+  });
+
+  test("a lone multi-choice question still needs Enter on Submit after its typed answer", () => {
+    const f = form(boxes("t", ["A", "B"]));
+    expect(run(askPlan(f, [[]], ["olives"])!.keys)).toBe("Upx4 Downx2 Space \"olives\" Enterx2");
+  });
+
+  test("typed text is tidied, and refused where there is no Other row or it is ambiguous", () => {
+    const f = form(radio("c", ["Red", "Green"]), radio("d", ["x", "y"]));
+    expect(run(askPlan(f, [[0], []], [null, "  a\n b  "])!.keys)).toContain('"a b"');
+    expect(run(askPlan(f, [[0], [1]], [null, "   "])!.keys)).not.toContain('"');
+    expect(askPlan(f, [[0], [1]], [null, "text"])).toBeNull(); // a radio answered both ways
+    expect(askPlan(f, [[0], []], [null, "x".repeat(301)])).toBeNull();
+    expect(askPlan(f, [[0], []], [null, 5])).toBeNull();
+    expect(askPlan(f, [[0], []], ["only one"])).toBeNull();
+    const own = form(radio("c", ["Red", "Other"]));
+    expect(askPlan(own, [[]], ["typed"])).toBeNull(); // an option already says Other: no extra row
   });
 
   test("answers that do not fit the form are refused", () => {

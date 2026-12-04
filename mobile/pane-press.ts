@@ -11,14 +11,17 @@ import { capturePane } from "./tmux.ts";
 // has not caught up, so keys go one at a time with a frame between them.
 const KEY_GAP_MS = 100;
 
-/** Key names as tmux spells them (plus Space); false when delivery to an nvim terminal failed. */
-export async function press(r: Resolved, keys: string[]): Promise<boolean> {
+/** Key names as tmux spells them (plus Space), or `{text}` typed as it is; false when delivery to an nvim terminal failed. */
+export async function press(r: Resolved, keys: (string | { text: string })[]): Promise<boolean> {
   for (const [i, key] of keys.entries()) {
     if (i > 0) await Bun.sleep(KEY_GAP_MS);
     if (r.target?.kind === "nested") {
-      if (!(await sendToChannel(r.target.socket, r.target.channel, key === "Space" ? " " : keyBytes(key)!))) return false;
-    } else {
+      const bytes = typeof key === "string" ? (key === "Space" ? " " : keyBytes(key)!) : key.text;
+      if (!(await sendToChannel(r.target.socket, r.target.channel, bytes))) return false;
+    } else if (typeof key === "string") {
       await $`tmux send-keys -t ${r.paneId} ${key}`.nothrow().quiet();
+    } else {
+      await $`tmux send-keys -t ${r.paneId} -l -- ${key.text}`.nothrow().quiet();
     }
   }
   return true;

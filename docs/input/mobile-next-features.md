@@ -68,7 +68,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | R | Git status, branches, stage / unstage files, commit, fetch / pull / push | Reviewing what an agent changed without a terminal. | S, built |
 | T | Pin panes to the top of the list | The pane you care about is buried when ten agents run. | S, built |
 | P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
-| N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms only) |
+| N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |
 | J | Cost and token dashboard (was #10) | | M |
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |
 | L | Voice input in the composer (was #6) | Depends on K. | M |

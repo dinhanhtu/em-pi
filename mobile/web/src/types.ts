@@ -194,6 +194,8 @@ export interface AskField {
   question: string;
   multi: boolean;
   options: { label: string; checked: boolean; disabled: boolean }[];
+  /** The question takes a typed answer (omp's "Other" row). */
+  other?: boolean;
 }
 export interface AskInfo {
   id: string;
@@ -202,7 +204,7 @@ export interface AskInfo {
 }
 
 export interface Approval {
-  kind: "tool" | "confirm";
+  kind: "tool" | "confirm" | "numbered";
   question: string;
   id: string;
   tool: string;
