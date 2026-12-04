@@ -6,8 +6,11 @@
 import { createHash } from "node:crypto";
 
 export interface Approval {
-  /** "tool": the Allow tool dialog (Approve / session / Deny); "confirm": a yes-or-no question such as a recursive remove. */
-  kind: "tool" | "confirm";
+  /**
+   * "tool": omp's Allow tool dialog (Approve / session / Deny); "confirm": omp's yes-or-no question such as a recursive
+   * remove; "numbered": Claude Code's "Do you want to proceed?" menu, whose rows are chosen by their number.
+   */
+  kind: "tool" | "confirm" | "numbered";
   /** What is being asked, as a question ("Allow bash?"). */
   question: string;
   /** Changes when the dialog's tool or what it would do changes, so a tap on an old notification cannot answer a newer one. */
@@ -24,6 +27,9 @@ const HEADER = /Allow tool:\s*(\S+)/;
 const DENY = /^(deny|no)\b/i;
 const OPTION = /^(approve|deny|allow|always|reject)\b/i;
 const MAX_DETAIL = 600;
+/** The agents whose dialogs are read here. */
+export const APPROVAL_AGENTS: ReadonlySet<string> = new Set(["omp", "claude"]);
+const RULE = /^\s*[─╌━┄-]{8,}\s*$/;
 const MAX_BELOW = 8; // non-empty lines allowed under a dialog: omp's separators and status lines
 
 const cell = (line: string) => line.replace(/^\s*[│┃|]/, "").replace(/[│┃|]\s*$/, "").trim();
@@ -33,15 +39,54 @@ export function parseApproval(screen: string): Approval | null {
   const lines = screen.split("\n");
   // A live dialog is drawn at the bottom, above the status lines only. The same words higher up are output scrolling by
   // (a command's result, a file being shown), and acting on that would press keys into nothing.
-  const live = <T extends { at: number }>(found: T | null): T | null => {
+  const live = <T extends { at: number; end?: number }>(found: T | null): T | null => {
     if (!found) return null;
-    const end = lines.findIndex((l, i) => i > found.at && /^\s*[╰└]/.test(l));
+    const end = found.end ?? lines.findIndex((l, i) => i > found.at && /^\s*[╰└]/.test(l));
     return end >= 0 && lines.slice(end + 1).filter((l) => l.trim()).length <= MAX_BELOW ? found : null;
   };
-  const tool = live(parseTool(lines));
-  // Whichever box is lower on the screen is the live one.
-  const confirm = live(parseConfirm(lines));
-  return tool && confirm ? (confirm.at > tool.at ? confirm.approval : tool.approval) : (tool?.approval ?? confirm?.approval ?? null);
+  const found = [live(parseTool(lines)), live(parseConfirm(lines)), live(parseNumbered(lines))].filter((f) => f !== null);
+  // Whichever dialog is lower on the screen is the live one.
+  return found.reduce<(typeof found)[number] | null>((low, f) => (!low || f.at > low.at ? f : low), null)?.approval ?? null;
+}
+
+/**
+ * Claude Code's permission menu: rule-separated sections (what is asked, the command or diff), a question, numbered rows
+ * and an "Esc to cancel" footer. Only Yes ... No menus count; other numbered menus (a question with its own answers) are
+ * not approvals.
+ */
+function parseNumbered(lines: string[]): { at: number; end: number; approval: Approval } | null {
+  const end = lines.findLastIndex((l) => /^\s*Esc to cancel\b/.test(l));
+  if (end < 0) return null;
+  const NUM = /^\s*([❯›>]?)\s*(\d+)\.\s+(\S.*)$/;
+  let first = end - 1;
+  while (first >= 0 && !lines[first]!.trim()) first--; // a blank line sits above the footer
+  while (first >= 0 && lines[first]!.trim() && !(NUM.test(lines[first]!) && NUM.exec(lines[first]!)![2] === "1")) first--;
+  if (first < 1) return null;
+  const options: string[] = [];
+  let cursor = 0;
+  for (const l of lines.slice(first, end)) {
+    const m = NUM.exec(l);
+    if (m && Number(m[2]) === options.length + 1) {
+      if (m[1]) cursor = options.length;
+      options.push(m[3]!.trim());
+    } else if (l.trim() && options.length) options[options.length - 1] += ` ${l.trim()}`; // a row that wrapped
+  }
+  if (options.length < 2 || !/^yes\b/i.test(options[0]!) || !DENY.test(options.at(-1)!)) return null;
+  let q = first - 1;
+  while (q >= 0 && !lines[q]!.trim()) q--;
+  if (q < 0 || !lines[q]!.trim().endsWith("?")) return null;
+  const question = lines[q]!.trim();
+  // The sections above: up to three rules back is the title ("Bash command"), then the command or the diff.
+  let rules = 0;
+  let top = q;
+  while (top > 0 && rules < 3) {
+    top--;
+    if (RULE.test(lines[top]!)) rules++;
+  }
+  const body = lines.slice(top, q).filter((l) => l.trim() && !RULE.test(l) && !/^\s*Tip:/.test(l)).map((l) => l.trim());
+  const detail = body.join("\n").slice(0, MAX_DETAIL);
+  const id = createHash("sha1").update(`${question}\n${detail}`).digest("hex").slice(0, 12);
+  return { at: q, end, approval: { kind: "numbered", question, id, tool: body[0] ?? "", detail, options, cursor } };
 }
 
 /** omp's yes-or-no confirmation box: a titled box, a message, Yes and No rows, and a "navigate / select / cancel" footer. */
@@ -112,6 +157,7 @@ export function choiceIndex(a: Approval, choice: unknown): number | null {
 export function approvalKeys(a: Approval, choice: unknown): string[] | null {
   const i = choiceIndex(a, choice);
   if (i === null) return null;
+  if (a.kind === "numbered") return [String(i + 1)]; // the digit picks the row and answers at once
   if (i === 0 && a.kind === "tool") return ["C-q"];
   if (DENY.test(a.options[i]!)) return ["Escape"]; // Deny, or No: Esc cancels either dialog
   return [...Array(Math.abs(i - a.cursor)).fill(i > a.cursor ? "Down" : "Up"), "Enter"];

@@ -97,7 +97,7 @@ export function PaneView({ id }: { id: string }) {
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
-          {data.agent === "omp" && <ApprovalPanel paneId={id} />}
+          {(data.agent === "omp" || data.agent === "claude") && <ApprovalPanel paneId={id} />}
           {data.agent === "omp" && <AskPanel paneId={id} />}
           {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
           <Composer onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />

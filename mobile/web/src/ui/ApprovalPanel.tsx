@@ -6,7 +6,7 @@ import type { Approval } from "../types.ts";
 const isDeny = (label: string) => /^(deny|no)\b/i.test(label);
 const choiceOf = (a: Approval, i: number): "approve" | "deny" | number => (i === 0 ? "approve" : isDeny(a.options[i]!) ? "deny" : i);
 
-/** The "Allow tool" dialog of an omp pane: what it would run, and a button per choice. The server checks the dialog is still this one. */
+/** The permission dialog of an omp or Claude Code pane: what it would run, and a button per choice. The server checks the dialog is still this one. */
 export function ApprovalPanel({ paneId }: { paneId: string }) {
   const base = `/api/panes/${encodeURIComponent(paneId)}/approval`;
   const open = usePoll<{ approval: Approval | null }>(base, 2000);

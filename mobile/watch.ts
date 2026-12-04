@@ -4,7 +4,7 @@ import { basename } from "node:path";
 import { agentOf } from "./agents.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import type { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
-import { parseApproval } from "./approval.ts";
+import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
 import { openAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus, wantsYesNo } from "./status.ts";
@@ -21,13 +21,13 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const agent = target ? "omp" : agentOf(pane.command);
     if (!agent) continue;
     live.add(pane.paneId);
-    const text = target ? await captureTarget(target, 20) : await capturePane(pane.paneId, 20);
+    const text = target ? await captureTarget(target, 30) : await capturePane(pane.paneId, 30);
     const h = hash(text);
     const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
     if (target) lastPromptCached(pane, target, now); // finds the session file the ask check reads
     const file = target ? sessionFileCached(pane.paneId) : null;
     const ask = file !== null ? openAsk(file) : null;
-    const approval = target ? parseApproval(text) : null;
+    const approval = APPROVAL_AGENTS.has(agent) ? parseApproval(text) : null;
     const asking = inferStatus(text, false, ask !== null || approval !== null) === "attention";
     // The tool box above an approval dialog keeps counting elapsed seconds, so the dialog itself says whether the screen has settled.
     if (waits.observe(pane.paneId, approval ? hash(approval.id) : h, asking, now)) {

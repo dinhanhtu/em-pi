@@ -4,7 +4,7 @@
 // form's own card. Otherwise it is sent as the next message, like the message box.
 
 import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
-import { parseApproval } from "./approval.ts";
+import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
 import { currentAsk } from "./ask-routes.ts";
 import { requireWrite } from "./auth.ts";
 import { look } from "./pane-press.ts";
@@ -26,7 +26,8 @@ export async function handleReply(req: Request, url: URL, token: string | null):
   if ("ok" in r) return fail(r.status, r.error);
   if (!r.agent) return fail(403, "This pane is not running an agent.");
 
-  const approval = r.agent === "omp" ? parseApproval(await look(r, 60)) : null;
+  const approval = APPROVAL_AGENTS.has(r.agent) ? parseApproval(await look(r, 60)) : null;
+  if (approval?.kind === "numbered") return fail(409, "Claude Code is asking: answer it in the pane; typing there would not reach the agent.");
   if (approval && approval.id !== body?.id) return fail(409, "An approval is waiting that this reply was not written for; open the pane.");
   if (!approval && body?.id !== undefined) return fail(409, "That approval has already been answered.");
   const ask = approval || r.agent !== "omp" ? null : await currentAsk(r);

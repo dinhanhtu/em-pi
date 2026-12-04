@@ -43,12 +43,12 @@ export function buildPayload(ev: FinishEvent): PushPayload {
 export function buildWaitPayload(ev: WaitEvent): PushPayload {
   if (ev.approval) {
     return {
-      title: ev.approval.kind === "confirm" ? `${ev.agent} asks: ${ev.approval.question} · ${ev.project}` : `${ev.agent} wants to use ${ev.approval.tool} · ${ev.project}`,
+      title: ev.approval.kind !== "tool" ? `${ev.agent} asks: ${ev.approval.question} · ${ev.project}` : `${ev.agent} wants to use ${ev.approval.tool} · ${ev.project}`,
       body: ev.approval.detail.replace(/\s*\n\s*/g, " · ").slice(0, 140) || "(approval needed)",
       paneId: ev.paneId,
       tag: `finish-${ev.paneId}`,
       kind: "needs",
-      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }, REPLY],
+      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }, ...(ev.approval.kind === "numbered" ? [] : [REPLY])], // Claude Code has no steer-while-denying box
       approvalId: ev.approval.id,
     };
   }

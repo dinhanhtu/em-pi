@@ -65,7 +65,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | I | Readable diffs for `edit` / `write` tool calls (was #9) | Reviewing changes from a phone. | M, built |
 | M | Native Android notifications | The APK is a WebView and has no push. | M, built (SSE stream + foreground service); not yet run on a device |
 | Q | Reply from the notification (text box) | Buttons only cover yes/no and approve/deny. | M, built (web push `reply` action, Android RemoteInput; Android not run on a device) |
-| P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp only; also its yes/no confirmations such as `rm -rf`) |
+| P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms only) |
 | J | Cost and token dashboard (was #10) | | M |
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |

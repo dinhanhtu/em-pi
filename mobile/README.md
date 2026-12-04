@@ -389,7 +389,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   new approval is announced even right after another one. The same card, push and buttons cover omp's yes-or-no
   confirmations such as "Recursive force-remove?" for `rm -rf` (a box with a message, *Yes* / *No* and a "navigate / select
   / cancel" footer): Yes moves the cursor to its row and presses Enter, No sends Esc. Only a dialog at the bottom of the
-  screen counts, so the same words in scrolled-up output never raise a question. Verified against omp 19.4.3 with `--approval-mode always-ask`
+  screen counts, so the same words in scrolled-up output never raise a question.
+  **Claude Code** (v2.1.336) is covered too: its "Do you want to proceed / create X / make this edit?" menu (rule-separated
+  sections with the command or diff, numbered rows, an "Esc to cancel" footer) becomes the same card and push. A row is
+  answered by its number, which Claude Code takes at once; the Yes / ... / No shape is required, so a menu of the agent's
+  own answers is not mistaken for an approval. Claude Code cannot steer while denying, so these notifications have no Reply
+  box and `/reply` refuses while one is open. Not covered: other Claude Code menus (plan approval, trust prompt, MCP
+  servers) and the other agents. Verified against omp 19.4.3 with `--approval-mode always-ask`
   and `always-ask-cached` (a session approval stops later prompts for that tool). Claude Code, Codex and the others show
   different dialogs and are not covered: they keep the screen heuristic only (and Yes / No buttons for a `y/n` prompt).
 - **Reply from a notification**: finished, idle and needs-you notifications carry a *Reply* box (a web-push `type: "text"`

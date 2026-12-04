@@ -4,7 +4,7 @@
 // before a key is sent; otherwise a stray approve could land on a different command.
 
 import { PANE_ID_RE } from "./agents.ts";
-import { approvalKeys, parseApproval } from "./approval.ts";
+import { APPROVAL_AGENTS, approvalKeys, parseApproval } from "./approval.ts";
 import { requireWrite } from "./auth.ts";
 import { look, press } from "./pane-press.ts";
 import { resolve } from "./screen.ts";
@@ -24,7 +24,7 @@ export async function handleApproval(req: Request, url: URL, token: string | nul
   if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
   const r = await resolve(paneId);
   if ("ok" in r) return fail(r.status, r.error);
-  if (r.agent !== "omp") return write ? fail(403, "Only omp panes have approval dialogs here.") : Response.json({ ok: true, approval: null });
+  if (!APPROVAL_AGENTS.has(r.agent ?? "")) return write ? fail(403, "Only omp and Claude Code panes have approval dialogs here.") : Response.json({ ok: true, approval: null });
   const approval = parseApproval(await look(r, LINES));
   if (!write) return Response.json({ ok: true, approval });
 

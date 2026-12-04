@@ -155,3 +155,48 @@ describe("only a dialog at the bottom of the screen counts", () => {
     expect(parseApproval(`${box}\n`)?.tool).toBe("bash");
   });
 });
+
+describe("Claude Code's numbered permission menu", () => {
+  const R = "─".repeat(100);
+  const menu = (title: string, body: string[], question: string, rows: string[], below: string[] = ["", "  ⏸ manual mode on"]) =>
+    ["● Update(a.txt)", "", R, ` ${title}`, R, ...body, R, ` ${question}`, ...rows, "", " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt", ...below].join("\n");
+  const edit = menu("Edit file\n a.txt", [" 1  hi", " 2 -there", " 2 +world"], "Do you want to make this edit to a.txt?", [
+    " ❯ 1. Yes",
+    "   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session",
+    "      (shift+tab)",
+    "   3. No",
+  ]);
+
+  test("reads the question, the diff, and joins a row that wrapped", () => {
+    const a = parseApproval(edit)!;
+    expect(a).toMatchObject({ kind: "numbered", question: "Do you want to make this edit to a.txt?", tool: "Edit file", cursor: 0 });
+    expect(a.detail).toBe("Edit file\na.txt\n1  hi\n2 -there\n2 +world");
+    expect(a.options).toEqual(["Yes", "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)", "No"]);
+  });
+
+  test("a row is chosen by its number, and Deny is the row that says No", () => {
+    const a = parseApproval(edit)!;
+    expect(approvalKeys(a, "approve")).toEqual(["1"]);
+    expect(approvalKeys(a, "deny")).toEqual(["3"]);
+    expect(approvalKeys(a, 1)).toEqual(["2"]);
+    expect(approvalKeys(a, 3)).toBeNull();
+  });
+
+  test("the id follows what is asked, so an old notification cannot answer a newer command", () => {
+    const bash = (cmd: string) => menu("Bash command", [` ${cmd}`], "Do you want to proceed?", [" ❯ 1. Yes", "   2. No"]);
+    expect(parseApproval(bash("rm a"))!.id).not.toBe(parseApproval(bash("rm b"))!.id);
+    expect(parseApproval(bash("rm a"))!.id).toBe(parseApproval(bash("rm a"))!.id);
+  });
+
+  test("a menu of the agent's own answers, or one with output under it, is not an approval", () => {
+    expect(parseApproval(menu("Question", [], "Which database?", [" ❯ 1. Postgres", "   2. SQLite"]))).toBeNull();
+    const output = Array.from({ length: 20 }, (_, i) => `output ${i}`);
+    expect(parseApproval(menu("Bash command", [" ls"], "Do you want to proceed?", [" ❯ 1. Yes", "   2. No"], output))).toBeNull();
+  });
+
+  test("the notification names the question, offers no reply box (Claude Code cannot steer while denying)", () => {
+    const p = buildWaitPayload({ paneId: "%4", agent: "claude", project: "em-pi", question: "", approval: parseApproval(edit)! });
+    expect(p.title).toBe("claude asks: Do you want to make this edit to a.txt? · em-pi");
+    expect(p.actions?.map((x) => x.action)).toEqual(["approve", "deny"]);
+  });
+});
