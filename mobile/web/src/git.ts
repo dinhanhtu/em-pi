@@ -1,0 +1,37 @@
+// How the git view groups and names a status. Kept out of the components so it is unit-tested with bun.
+
+import type { GitFile } from "./types.ts";
+
+export interface GitSections {
+  conflicts: GitFile[];
+  staged: GitFile[];
+  changes: GitFile[];
+  untracked: GitFile[];
+}
+
+/** A file with both staged and unstaged edits is in both lists: each side is its own row, with its own button. */
+export function gitSections(files: GitFile[]): GitSections {
+  const out: GitSections = { conflicts: [], staged: [], changes: [], untracked: [] };
+  for (const f of files) {
+    if (f.conflict) out.conflicts.push(f);
+    else if (f.untracked) out.untracked.push(f);
+    else {
+      if (f.index !== ".") out.staged.push(f);
+      if (f.worktree !== ".") out.changes.push(f);
+    }
+  }
+  return out;
+}
+
+const WORDS: Record<string, string> = { M: "modified", A: "added", D: "deleted", R: "renamed", C: "copied", T: "type changed", U: "conflict", "?": "untracked" };
+
+/** The letter shown for a file on one side, and its name for a screen reader. */
+export const statusWord = (letter: string): string => WORDS[letter] ?? letter;
+
+/** "main · 2 ahead, 1 behind of origin/main"; "feat · up to date" with an upstream; just the name without one. */
+export function branchLine(r: { branch: string | null; head: string | null; ahead: number; behind: number; upstream: string | null }): string {
+  const name = r.branch ?? (r.head ? `detached at ${r.head}` : "no commits yet");
+  if (!r.upstream) return name;
+  const sync = [r.ahead ? `${r.ahead} ahead` : "", r.behind ? `${r.behind} behind` : ""].filter(Boolean).join(", ");
+  return `${name} · ${sync ? `${sync} of ${r.upstream}` : "up to date"}`;
+}

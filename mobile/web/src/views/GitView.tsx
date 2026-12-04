@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { post } from "../api.ts";
+import { branchLine, gitSections } from "../git.ts";
+import { usePoll } from "../hooks.ts";
+import { go, paneHash } from "../router.ts";
+import type { GitRepo } from "../types.ts";
+import { GitBranches } from "../ui/GitBranches.tsx";
+import { GitFiles } from "../ui/GitFiles.tsx";
+import { BackIcon } from "../ui/icons.tsx";
+
+/** The pane's project as git sees it: branch, what is staged, what is not, and the buttons to move files between. */
+export function GitView({ id }: { id: string }) {
+  const base = `/api/panes/${encodeURIComponent(id)}/git`;
+  const repo = usePoll<{ repo: GitRepo | null }>(base, 4000);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const r = repo.data?.repo ?? null;
+
+  const run = async (body: object, done?: () => void) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(base, body);
+      done?.();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+      repo.reload();
+    }
+  };
+  const move = (action: "stage" | "unstage") => (path: string) => void run({ action, paths: [path] });
+  // A switch rewrites the files an agent in this project is reading and editing.
+  const switchTo = (branch: string) => {
+    if (window.confirm(`Switch to ${branch}? An agent working in this project will see its files change.`)) void run({ action: "switch", branch }, () => setPicking(false));
+  };
+
+  const s = r ? gitSections(r.files) : null;
+  return (
+    <div className="pane">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
+        <h1>Git<small>{r?.name ?? id}</small></h1>
+      </header>
+      {(error || repo.error) && <div className="error" role="alert">{error ?? repo.error}</div>}
+      {repo.data && !r && <div className="notice">This pane is not in a git repository.</div>}
+      {!repo.data && !repo.error && <div className="notice">Reading the repository…</div>}
+      {r && s && (
+        <div className="git-body">
+          <div className="git-branch-bar">
+            <strong>{branchLine(r)}</strong>
+            <button aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Branches"}</button>
+          </div>
+          {picking && <GitBranches base={base} busy={busy} onSwitch={switchTo} onCreate={(branch) => void run({ action: "create", branch }, () => setPicking(false))} />}
+          {!r.files.length && <div className="notice">Nothing to commit, working tree clean.</div>}
+          <GitFiles title="Conflicts" files={s.conflicts} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} />
+          <GitFiles title="Staged" files={s.staged} side="index" base={base} busy={busy} actionLabel="Unstage" onAct={move("unstage")} onAll={() => void run({ action: "unstage-all" })} allLabel="Unstage all" />
+          <GitFiles title="Changes" files={s.changes} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={() => void run({ action: "stage-all" })} allLabel="Stage all" />
+          <GitFiles title="Untracked" files={s.untracked} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={s.changes.length ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
+        </div>
+      )}
+    </div>
+  );
+}

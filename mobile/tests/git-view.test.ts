@@ -1,0 +1,24 @@
+import { describe, expect, test } from "bun:test";
+import { branchLine, gitSections } from "../web/src/git.ts";
+
+const f = (path: string, index: string, worktree: string, extra = {}) => ({ path, index, worktree, ...extra });
+
+describe("git view", () => {
+  test("a file edited after staging is listed on both sides; untracked and conflicts stand alone", () => {
+    const s = gitSections([f("both", "M", "M"), f("staged", "A", "."), f("loose", ".", "M"), f("new", ".", "?", { untracked: true }), f("clash", "U", "U", { conflict: true })]);
+    expect(s.staged.map((x) => x.path)).toEqual(["both", "staged"]);
+    expect(s.changes.map((x) => x.path)).toEqual(["both", "loose"]);
+    expect(s.untracked.map((x) => x.path)).toEqual(["new"]);
+    expect(s.conflicts.map((x) => x.path)).toEqual(["clash"]);
+  });
+
+  test("the branch line says where HEAD is and how far from its upstream", () => {
+    const r = { branch: "main", head: "abc", ahead: 0, behind: 0, upstream: null };
+    expect(branchLine(r)).toBe("main");
+    expect(branchLine({ ...r, upstream: "origin/main" })).toBe("main · up to date");
+    expect(branchLine({ ...r, upstream: "origin/main", ahead: 2, behind: 1 })).toBe("main · 2 ahead, 1 behind of origin/main");
+    expect(branchLine({ ...r, branch: null })).toBe("detached at abc");
+    expect(branchLine({ ...r, branch: "main", head: null })).toBe("main");
+    expect(branchLine({ ...r, branch: null, head: null })).toBe("no commits yet");
+  });
+});

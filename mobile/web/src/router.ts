@@ -9,6 +9,7 @@ export const go = (path: string): void => {
 };
 
 export const terminalHash = (id: string): string => `#/terminal/${encodeURIComponent(id)}`;
+export const gitHash = (id: string): string => `#/git/${encodeURIComponent(id)}`;
 export const paneHash = (id: string): string => `#/pane/${encodeURIComponent(id)}`;
 
 /** Notification links arrive as /?pane=%12: turn that into a hash route once. */

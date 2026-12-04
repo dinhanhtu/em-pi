@@ -405,6 +405,17 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
+- **Git** (the *Git* button on a pane): the repository the pane's project is in, for any pane, agent or not. It shows the
+  branch (ahead / behind its upstream), and the files as Conflicts, Staged, Changes and Untracked; a file edited after
+  staging is on both sides. Tap a path for its diff (staged against HEAD, unstaged against the index, an untracked file as
+  all added; cut at 60 KB); *Stage* / *Unstage* moves one file, *Stage all* / *Unstage all* the lot. *Branches* lists
+  local branches (newest first) to switch to, after a confirm, because the agent in that project will see its files
+  change; git itself refuses a switch over conflicting edits and its message is shown. A new branch name creates and
+  switches from HEAD. Routes: `GET /api/panes/<id>/git`, `/git/branches`, `/git/diff?path=&staged=`, `POST /api/panes/<id>/git
+  {action: stage | unstage | stage-all | unstage-all | switch | create}`. The browser never names a directory or runs git
+  arguments: paths must be files git lists as changed, branches must exist (or be valid new names), git runs without a
+  shell with `GIT_OPTIONAL_LOCKS=0` so reading never blocks the agent's own git. No commit, push, pull, discard or
+  checkout of files from the phone.
 - **Readable edits in the transcript**: omp `edit` and `write` calls (and Claude Code's `Edit`, `MultiEdit`, `Write`) show
   as a collapsed `edit: <file>` line that opens to the change: green `+` lines are added, red `-` lines removed (Claude's
   `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit only carries the new text, never the old,

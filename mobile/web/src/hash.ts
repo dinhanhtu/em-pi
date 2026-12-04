@@ -7,6 +7,7 @@ export function parseHash(hash: string): Route {
   const arg = id ? decodeURIComponent(id) : "";
   if (name === "pane" && arg) return { name: "pane", id: arg };
   if (name === "terminal" && arg) return { name: "terminal", id: arg };
+  if (name === "git" && arg) return { name: "git", id: arg };
   if (name === "session" && arg) {
     const pos = Number(at);
     return at && hit && Number.isSafeInteger(pos) && pos >= 0 ? { name: "session", id: arg, jump: { at: pos, hit: decodeURIComponent(hit) } } : { name: "session", id: arg };

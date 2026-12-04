@@ -16,3 +16,10 @@ describe("session links", () => {
     expect(parseHash("#/pins")).toEqual({ name: "pins" });
   });
 });
+
+describe("git view", () => {
+  test("has a route per pane", () => {
+    expect(parseHash("#/git/%251")).toEqual({ name: "git", id: "%1" });
+    expect(parseHash("#/git")).toEqual({ name: "panes" });
+  });
+});

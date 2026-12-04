@@ -5,7 +5,7 @@ import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { plainScreen } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
-import { go, terminalHash } from "../router.ts";
+import { gitHash, go, terminalHash } from "../router.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { ShareButton } from "../ui/ShareButton.tsx";
@@ -68,6 +68,7 @@ export function PaneView({ id }: { id: string }) {
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data?.interactive && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
         <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>

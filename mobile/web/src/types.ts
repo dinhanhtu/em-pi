@@ -112,6 +112,7 @@ export type Route =
   | { name: "panes" }
   | { name: "pane"; id: string }
   | { name: "terminal"; id: string }
+  | { name: "git"; id: string }
   | { name: "sessions" }
   | { name: "session"; id: string; jump?: { at: number; hit: string } }
   | { name: "tasks" }
@@ -203,4 +204,30 @@ export interface Approval {
   tool: string;
   detail: string;
   options: string[];
+}
+
+export interface GitFile {
+  path: string;
+  from?: string;
+  index: string;
+  worktree: string;
+  untracked?: boolean;
+  conflict?: boolean;
+}
+
+export interface GitRepo {
+  root: string;
+  name: string;
+  branch: string | null;
+  head: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  files: GitFile[];
+}
+
+export interface GitBranch {
+  name: string;
+  current: boolean;
+  upstream: string | null;
 }
