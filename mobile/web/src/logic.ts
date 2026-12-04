@@ -57,6 +57,17 @@ export function filterTasks(tasks: Task[], query: string): Task[] {
   });
 }
 
+/** What to type into an agent to start on a task. */
+export const taskPrompt = (t: Task, project: string): string => `Work on the ${project} task ${t.task_id}: ${t.description.replace(/\s+/g, " ").trim()}`;
+
+/** The panes a task can be sent to: agents that take input, the task's own project first, then idle before working before needs-you. */
+export function agentTargets(panes: Pane[], project: string): Pane[] {
+  const rank: Record<Status, number> = { idle: 0, working: 1, attention: 2 };
+  return panes
+    .filter((p) => p.agent)
+    .sort((a, b) => Number(projectOf(b.cwd) === project) - Number(projectOf(a.cwd) === project) || rank[a.status] - rank[b.status]);
+}
+
 export function filterSessions(rows: SessionRow[], agent: "all" | SessionAgent, query: string): SessionRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(

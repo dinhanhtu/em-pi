@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -368,5 +368,22 @@ describe("filterTasks", () => {
   });
   test("a blank query keeps everything", () => {
     expect(filterTasks(tasks, "   ")).toBe(tasks);
+  });
+});
+
+describe("sending a task to an agent", () => {
+  test("the prompt names the project and id and flattens the description to one line", () => {
+    expect(taskPrompt({ project: "em", task_id: "EM-1", feature_slug: "f", description: "Fix  the\n login\tpage ", status: "todo", phase: null }, "em")).toBe("Work on the em task EM-1: Fix the login page");
+  });
+  test("targets are agent panes only, the task's project first, then idle before working before needs-you", () => {
+    const panes = [
+      pane({ paneId: "%1", cwd: "/h/other", status: "idle" }),
+      pane({ paneId: "%2", cwd: "/h/em", status: "attention" }),
+      pane({ paneId: "%3", cwd: "/h/em", status: "idle" }),
+      pane({ paneId: "%4", cwd: "/h/em", agent: null, command: "zsh" }),
+      pane({ paneId: "%5", cwd: "/h/other", status: "working" }),
+    ];
+    expect(agentTargets(panes, "em").map((p) => p.paneId)).toEqual(["%3", "%2", "%1", "%5"]);
+    expect(panes.map((p) => p.paneId)).toEqual(["%1", "%2", "%3", "%4", "%5"]); // the caller's list is not reordered
   });
 });

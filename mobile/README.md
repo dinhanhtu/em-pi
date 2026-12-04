@@ -164,6 +164,11 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   **All projects**, which lists each project's tasks under its name. A project whose tasks cannot be read is named
   above the list and the rest still show. The choice is kept on the phone. **Search tasks** filters the loaded list by project, feature, id, description and status (every word must match) and opens the features that match. `GET /api/em/tasks?status=&project=<folder>|all`
   accepts only a listed folder; anything else falls back to the first. (`EM_PROJECT_ROOT` is no longer read.)
+  Tap a task for two actions. The status chips set it to `todo`, `in-progress`, `done`, `blocked` or `failed`
+  (`POST /api/em/tasks/status {project, id, status}`, which runs `em update-task`; the project must be a listed one
+  and the id plain letters, digits, `.`, `_` and `-`, so it cannot pass as an option). **Send to agent** types
+  "Work on the <project> task <id>: <description>" into the chosen pane, listing agents in that task's project first,
+  then idle before working before needs-you.
 - **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
   sends one literal line, or one of these keys: Enter, Escape, Tab, BSpace (Backspace), BTab (Shift+Tab), DC (Delete), Home, End, PageUp, PageDown, Up, Down, Left, Right,
   y, n, `[`, `]`, `C-<letter>` (Ctrl) or `M-<letter, digit, [, ] or a named key>` (Alt). Input is accepted only for panes running `omp` (directly or in an

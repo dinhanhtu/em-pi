@@ -4,6 +4,7 @@ import { filterTasks } from "../logic.ts";
 import { go } from "../router.ts";
 import type { Task } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
+import { TaskRow } from "../ui/TaskRow.tsx";
 
 const STATUSES = ["todo", "in-progress", "blocked", "failed", "done", "all"] as const;
 
@@ -72,13 +73,7 @@ export function Tasks() {
           {[...features].map(([feature, tasks]) => (
             <details className="feature" key={`${feature}${filtering}`} open={filtering}>
               <summary>{feature} <span className="chip">{tasks.length}</span></summary>
-              {tasks.map((t) => (
-                <div className="task" key={t.task_id}>
-                  <span className="id">{t.task_id}</span>
-                  <span className="desc">{t.description}</span>
-                  <span className="chip">{t.status}</span>
-                </div>
-              ))}
+              {tasks.map((t) => <TaskRow key={t.task_id} task={t} project={t.project ?? list.data?.project ?? ""} onChanged={list.reload} />)}
             </details>
           ))}
         </div>

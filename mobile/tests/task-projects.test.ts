@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { taskProjects } from "../emtasks.ts";
+import { isTaskId, taskProjects } from "../emtasks.ts";
 import { handleTasks } from "../task-routes.ts";
 
 let dir = "";
@@ -24,7 +24,7 @@ beforeAll(() => {
   mkdirSync(join(dir, "plain")); // no board at all
   // A stand-in for `em`: prints one task named after the folder it was pointed at; the "broken" project fails.
   const bin = join(dir, "fake-em");
-  writeFileSync(bin, `#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = "--root" ] && root="$2"; shift; done\nname=\${root##*/}\n[ "$name" = broken ] && { echo "boom" >&2; exit 1; }\necho 'INFO log line'\necho "[{\\"task_id\\":\\"$name-1\\",\\"feature_slug\\":\\"f\\",\\"description\\":\\"d\\",\\"status\\":\\"todo\\",\\"phase\\":null}]"\n`);
+  writeFileSync(bin, `#!/bin/sh\n[ "$1" = update-task ] && { echo "$@" >> ${dir}/calls; exit 0; }\nwhile [ $# -gt 0 ]; do [ "$1" = "--root" ] && root="$2"; shift; done\nname=\${root##*/}\n[ "$name" = broken ] && { echo "boom" >&2; exit 1; }\necho 'INFO log line'\necho "[{\\"task_id\\":\\"$name-1\\",\\"feature_slug\\":\\"f\\",\\"description\\":\\"d\\",\\"status\\":\\"todo\\",\\"phase\\":null}]"\n`);
   chmodSync(bin, 0o755);
   process.env.EM_PI_PROJECTS_DIR = dir;
   process.env.EM_BIN = bin;
@@ -66,5 +66,23 @@ describe("task projects", () => {
     expect((await get("?project=em&status=bogus"))?.status).toBe(502);
     expect((await get("", false))?.status).toBe(401);
     expect(await handleTasks(new Request("http://x/api/other"), new URL("http://x/api/other"), "t")).toBeNull();
+  });
+});
+
+const post = async (body: unknown, token = "t") => {
+  const res = await handleTasks(new Request("http://x/api/em/tasks/status", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), new URL("http://x/api/em/tasks/status"), "t");
+  return res!.status;
+};
+
+describe("setting a task's status", () => {
+  test("only a listed project, a task id and a known status reach em, with the id never read as an option", async () => {
+    expect(await post({ project: "zeta", id: "ZET-1", status: "done" })).toBe(200);
+    expect(readFileSync(join(dir, "calls"), "utf8").trim()).toBe(`update-task ZET-1 --status done --root ${join(dir, "zeta")}`);
+    for (const bad of [{ project: "plain", id: "A-1", status: "done" }, { project: "../x", id: "A-1", status: "done" }, { project: "zeta", id: "--root", status: "done" }, { project: "zeta", id: "A 1", status: "done" }, { project: "zeta", id: "A-1", status: "all" }, { project: "zeta", id: "A-1" }]) expect(await post(bad)).toBe(400);
+    expect(readFileSync(join(dir, "calls"), "utf8").trim().split("\n").length).toBe(1);
+  });
+  test("a wrong token is refused and ids are checked", async () => {
+    expect(await post({ project: "zeta", id: "A-1", status: "done" }, "wrong")).toBe(401);
+    expect([isTaskId("045-my-feature-TASK001"), isTaskId("A.b_c-1"), isTaskId("-x"), isTaskId(""), isTaskId("a/b"), isTaskId(5)]).toEqual([true, true, false, false, false, false]);
   });
 });

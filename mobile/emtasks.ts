@@ -72,3 +72,20 @@ export async function listAllTasks(status: string, projects: string[]): Promise<
   const failed = projects.filter((_, i) => results[i]!.status === "rejected");
   return { tasks: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])), failed };
 }
+
+export const SETTABLE = ["todo", "in-progress", "done", "blocked", "failed"] as const;
+
+/** A task id as `em` prints them: letters, digits, `.`, `_`, `-`; never starting with `-`, so it cannot pass as an option. */
+export const isTaskId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(id);
+
+/** Set one task's status on a project's board (`em update-task`). */
+export async function setTaskStatus(project: string, id: string, status: string, env: Record<string, string | undefined> = process.env): Promise<void> {
+  if (!(SETTABLE as readonly string[]).includes(status)) throw new Error(`Unknown status: ${status}`);
+  const proc = Bun.spawn([env.EM_BIN ?? "em", "update-task", id, "--status", status, "--root", join(projectsRoot(), project)], {
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 15_000,
+  });
+  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  if (code !== 0) throw new Error(`em update-task exited ${code}: ${(err || out).trim().split("\n").pop()}`);
+}
