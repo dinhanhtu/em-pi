@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
-import { agoLabel, compact, folderLabel, money } from "../logic.ts";
+import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
@@ -72,7 +72,7 @@ function Ranking({ title, rows, label, m }: { title: string; rows: StatsGroup[];
             <span className="rank-cost">{m.show(m.value(r))}</span>
           </div>
           <span className="meter-track"><span className="meter-fill ok" style={{ width: `${Math.max(2, (m.value(r) / max) * 100)}%` }} /></span>
-          <div className="rank-sub">{compact(r.requests)} requests{m === COST ? ` · ${compact(tokensOf(r))} tokens` : ` · ${compact(r.output)} output`}</div>
+          <div className="rank-sub">{rankSub(r, m === COST)}</div>
         </div>
       ))}
     </section>

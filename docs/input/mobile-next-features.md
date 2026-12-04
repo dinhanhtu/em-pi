@@ -74,6 +74,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | Y | More keys: Shift+Tab, Home, End, Delete, Page up / down | Claude Code cycles its modes with Shift+Tab, and long prompts need Home / End. | S, built (behind a ⋯ key) |
 | Z | Magnifier: hold on the screen text to zoom the lines around the finger | The pane text is shrunk to fit, often 8 px, and is hard to read on a phone. | S, built (pane screen only; not run on a phone) |
 | AA | Tapping the daily summary or budget notification opens Stats | It opened the pane list, which has nothing to do with it. | S, built (web push and the app) |
+| AB | Output tokens beside the token total in Stats rankings | By model and By project showed total tokens only; most of that is cache reads. | S, built |
 | T | Pin panes to the top of the list | The pane you care about is buried when ten agents run. | S, built |
 | P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |

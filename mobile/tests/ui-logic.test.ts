@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub } from "../web/src/logic.ts";
 import type { Pane, SessionRow } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -340,4 +340,10 @@ test("a pinned tool result is listed under its tool's name", () => {
   expect(pinSnippet({ kind: "tool", text: "bash: ls" })).toBe("bash: ls");
   expect(pinWho("result")).toBe("Tool result");
   expect(pinWho("user")).toBe("You");
+});
+
+test("a ranked row shows the token total beside the output tokens, and only the output when tokens are the headline", () => {
+  const r = { requests: 1200, input: 1_000_000, output: 250_000, cacheRead: 8_000_000, cacheWrite: 500_000 };
+  expect(rankSub(r, true)).toBe("1.2K requests · 9.8M tokens · 250K output");
+  expect(rankSub(r, false)).toBe("1.2K requests · 250K output");
 });

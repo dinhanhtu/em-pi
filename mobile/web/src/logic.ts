@@ -227,6 +227,14 @@ export const pinWho = (kind: Pin["kind"]): string => (kind === "user" ? "You" : 
 /** What a pin lists for an entry: a tool result is led by the tool's name, as its summary line is. */
 export const pinSnippet = (e: Pick<Entry, "kind" | "text" | "tool">): string => (e.kind === "result" ? `${e.tool ?? "result"}: ${e.text}` : e.text);
 
+/** The line under a ranked model or project: requests, the token total (when the headline is cost), and the output tokens. */
+export function rankSub(r: { requests: number; input: number; output: number; cacheRead: number; cacheWrite: number }, showTotal: boolean): string {
+  const parts = [`${compact(r.requests)} requests`];
+  if (showTotal) parts.push(`${compact(r.input + r.output + r.cacheRead + r.cacheWrite)} tokens`);
+  parts.push(`${compact(r.output)} output`);
+  return parts.join(" · ");
+}
+
 /** All agents added together. `costMissing` is true when an agent that ran has no cost (agy is quota-based), so the sum leaves it out. */
 export function sumTotals(agents: AgentTotal[]): { requests: number; cost: number; tokens: number; costMissing: boolean } {
   const live = agents.filter((a) => a.available);
