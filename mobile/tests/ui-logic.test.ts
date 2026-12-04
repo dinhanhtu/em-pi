@@ -424,3 +424,25 @@ describe("attachFailure", () => {
     expect(attachFailure("offline", file)).toContain(": offline");
   });
 });
+
+import { clipRules, colsFor } from "../web/src/logic.ts";
+describe("rules on a narrow screen", () => {
+  const rule = "\u2500".repeat(100);
+  test("a rule wider than the screen is cut to it, colour codes kept, other rows untouched", () => {
+    const out = clipRules(`hello ${rule}\n\x1b[33m${rule}\x1b[0m\n  ${rule}\nok`, 40).split("\n");
+    expect(out[0]).toBe(`hello ${rule}`);
+    expect(out[1]).toBe(`\x1b[33m${"\u2500".repeat(40)}\x1b[0m`);
+    expect(out[2]).toBe(`  ${"\u2500".repeat(38)}`);
+    expect(out[3]).toBe("ok");
+  });
+  test("a rule that fits, a dashed line of text and a tiny screen are left alone", () => {
+    const fits = "\u2500".repeat(30);
+    expect(clipRules(fits, 40)).toBe(fits);
+    expect(clipRules("-".repeat(100), 40)).toBe("-".repeat(100));
+    expect(clipRules(rule, 5)).toBe(rule);
+  });
+  test("columns that fit a width", () => {
+    expect(colsFor(360, 12)).toBe(50);
+    expect(colsFor(0, 12)).toBe(0);
+  });
+});

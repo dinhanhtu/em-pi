@@ -202,6 +202,37 @@ export function fitFont(width: number, cols: number, min = 8, max = 16): number 
   return Math.min(max, Math.max(min, Math.floor((width / (cols * CHAR_EM)) * 2) / 2));
 }
 
+const RULE = /^[\s\u2500\u2501\u2550\u254c\u254d\u2504\u2505\u2508\u2509_-]*[\u2500\u2501\u2550\u254c\u254d\u2504\u2505\u2508\u2509][\s\u2500\u2501\u2550\u254c\u254d\u2504\u2505\u2508\u2509_-]*$/;
+const ANSI_SPLIT = /(\x1b\[[0-9;:?]*[A-Za-z])/;
+
+/** Characters of `size` px text that fit `width` px. */
+export const colsFor = (width: number, size: number): number => (width > 0 && size > 0 ? Math.floor(width / (size * CHAR_EM)) : 0);
+
+/**
+ * A horizontal rule (a row of box-drawing lines) is as wide as the terminal, which wraps into several rows on a phone
+ * and no longer looks like one line. Those rows are cut to `cols` characters; colour codes are kept, other rows are untouched.
+ */
+export function clipRules(text: string, cols: number): string {
+  if (cols < 8) return text;
+  return text
+    .split("\n")
+    .map((line) => {
+      const plain = line.replace(ANSI, "");
+      if ([...plain].length <= cols || !RULE.test(plain)) return line;
+      let left = cols;
+      return line
+        .split(ANSI_SPLIT)
+        .map((part) => {
+          if (part.startsWith("\x1b")) return part;
+          const chars = [...part].slice(0, left);
+          left -= chars.length;
+          return chars.join("");
+        })
+        .join("");
+    })
+    .join("\n");
+}
+
 export const MIN_BUMP = -2;
 export const MAX_BUMP = 12;
 

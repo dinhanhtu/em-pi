@@ -6,10 +6,11 @@ import { go, paneHash } from "../router.ts";
  * Continues this session in a new tmux window on the computer, started with full permissions like Open agent,
  * and opens that pane here. A first tap only asks; a second tap within a few seconds does it.
  */
-export function ResumeButton({ id, onError }: { id: string; onError: (message: string | null) => void }) {
+export function ResumeButton({ id, onError, onAsk }: { id: string; onError: (message: string | null) => void; onAsk: (asking: boolean) => void }) {
   const [state, setState] = useState<"idle" | "ask" | "busy">("idle");
 
   useEffect(() => {
+    onAsk(state === "ask");
     if (state !== "ask") return;
     const t = setTimeout(() => setState("idle"), 4000);
     return () => clearTimeout(t);

@@ -1,24 +1,33 @@
 import { useState } from "react";
-import { go } from "../router.ts";
+import { usePoll } from "../hooks.ts";
+import { projectOf } from "../logic.ts";
+import { go, paneHash } from "../router.ts";
 import { ResumeButton } from "../ui/ResumeButton.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { TranscriptBody, type Page } from "../ui/TranscriptBody.tsx";
-import type { Jump } from "../types.ts";
+import type { Jump, Pane } from "../types.ts";
+
+type Shown = Pick<Page, "project" | "title" | "agent" | "parent">;
 
 export function Transcript({ id, jump }: { id: string; jump?: Jump }) {
   const [resumeError, setResumeError] = useState<string | null>(null);
-  const [page, setPage] = useState<Pick<Page, "project" | "title"> | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [page, setPage] = useState<Shown | null>(null);
+  const panes = usePoll<Pane[]>(asking ? "/api/panes" : null);
+  // The same agent already running in this folder: resuming would start a second one beside it.
+  const running = page && asking ? panes.data?.find((p) => p.agent === (page.agent ?? "omp") && projectOf(p.cwd) === page.project) : undefined;
   return (
     <div className="app">
       <header className="topbar">
         <button className="icon-btn" aria-label={jump && !jump.q ? "Back to pinned messages" : "Back to sessions"} onClick={() => go(jump && !jump.q ? "#/pins" : "#/sessions")}><BackIcon /></button>
         <h1>{page?.project ?? "Session"}<small>{page?.title}</small></h1>
-        <ResumeButton id={id} onError={setResumeError} />
+        {page && !page.parent && <ResumeButton id={id} onError={setResumeError} onAsk={setAsking} />}
       </header>
+      {running && <div className="notice">{running.agent} is already running in this folder. <a href={paneHash(running.paneId)}>Open it</a>, or tap again to start another.</div>}
       {resumeError && <div className="error" role="alert">Could not resume: {resumeError}</div>}
       <OfflineNote />
-      <TranscriptBody id={id} jump={jump} onPage={(p) => setPage((old) => (old?.title === p.title && old.project === p.project ? old : { project: p.project, title: p.title }))} />
+      <TranscriptBody id={id} jump={jump} onPage={(p) => setPage((old) => (old?.title === p.title && old.project === p.project && old.agent === p.agent && old.parent?.id === p.parent?.id ? old : { project: p.project, title: p.title, agent: p.agent, parent: p.parent }))} />
     </div>
   );
 }

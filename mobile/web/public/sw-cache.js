@@ -4,11 +4,11 @@
   const MAX_AGE_MS = 14 * 24 * 3600 * 1000;
   const SKIP_PARAMS = ["q", "export", "time", "span"];
 
-  /** "static": the app files; "data": history a phone should still show offline; null: live or sensitive, never kept. */
+  /** "static": the app files; "data": history and task lists a phone should still show offline; null: live or sensitive, never kept. */
   function classify(pathname, search) {
     if (pathname.startsWith("/assets/") || pathname.startsWith("/fonts/") || pathname === "/icon.svg" || pathname === "/manifest.json") return "static";
     const params = new URLSearchParams(search);
-    if (pathname === "/api/pins" || pathname === "/api/sessions") return "data";
+    if (pathname === "/api/pins" || pathname === "/api/sessions" || pathname === "/api/em/tasks" || pathname === "/api/em/tasks/detail") return "data";
     if (/^\/api\/sessions\/[^/]+$/.test(pathname) && !SKIP_PARAMS.some((p) => params.has(p))) return "data";
     return null;
   }

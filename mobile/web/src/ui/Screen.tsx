@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseAnsi, type Span } from "../ansi.ts";
 import { highlight } from "../find.ts";
-import { bumpFont, fitFont, screenCols, scrollEnds } from "../logic.ts";
+import { bumpFont, clipRules, colsFor, fitFont, screenCols, scrollEnds } from "../logic.ts";
 import { useLoupe } from "../useLoupe.ts";
 import { Loupe } from "./Loupe.tsx";
 
@@ -56,6 +56,10 @@ export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: s
   // never goes under 12 px and wraps what does not fit. `bump` is the reader's own text size on top of that.
   const size = bumpFont(fitFont(width, screenCols(text), wrap ? 12 : 8), bump);
 
+  // Wrapped, a rule as wide as the terminal would fill several rows: cut it to one. Not while searching, whose match
+  // positions are counted in the whole text.
+  const shown = wrap && !find ? clipRules(text, colsFor(width, size)) : text;
+
   useEffect(() => {
     const el = box.current;
     if (el && pinned.current && !find) el.scrollTop = el.scrollHeight;
@@ -83,7 +87,7 @@ export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: s
   return (
     <div className="screen-wrap">
       <pre ref={box} className={wrap ? "screen" : "screen nowrap"} style={size ? { fontSize: size } : undefined} onScroll={onScroll} tabIndex={0} aria-label="Terminal output" aria-live="off">
-        {highlight(parseAnsi(text), find?.starts ?? [], find?.length ?? 0, find?.current ?? -1).map((p, i) =>
+        {highlight(parseAnsi(shown), find?.starts ?? [], find?.length ?? 0, find?.current ?? -1).map((p, i) =>
           p.hit ? (
             <mark key={i} className={p.hit === "current" ? "current" : undefined} style={{ ...styleOf(p.style), backgroundColor: undefined, ...(p.hit === "current" ? { color: undefined } : {}) }}>{p.text}</mark>
           ) : (

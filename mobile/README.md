@@ -282,12 +282,19 @@ Spec: `specs/002-session-transcripts/`.
 - **Recent.** The first chip above the message box lists the last messages sent
   from this phone (20 kept, 8 shown, any pane). A tap puts one in the box; it is
   not sent until you press Send.
+- **Rules on the Wrap screen.** With Wrap on, a row made only of box-drawing
+  lines (Claude Code's border around its input box is as wide as the terminal) is
+  cut to the columns that fit the phone, so it stays one line. Colours are kept;
+  Fit mode and searching show the text as it is.
+- **Tasks offline.** The task list and a task's detail are saved by the service
+  worker like sessions and pins, and shown with the "copy saved" note when the
+  server cannot be reached. Changing a status or adding a note needs the server.
 - **Resume.** The Resume button on a session page (tap, then tap again) opens a
   new tmux window in the session's folder and starts the agent on that session
   (`omp --resume <file>`, `claude --resume <id>`, `agy --conversation <id>`),
   with full permissions like Open agent, then opens that pane. The window is not
-  selected on the computer. It does not check whether the session is already
-  open in another pane. `POST /api/sessions/:id/resume`, write token.
+  selected on the computer. When the same agent is already running in that folder, the
+  first tap says so and links to that pane; it cannot tell whether that pane holds this very session. `POST /api/sessions/:id/resume`, write token.
 - **Drafts.** What is typed in a pane's message box is kept on the phone and put
   back when the pane is opened again; sending or emptying the box clears it, and
   a draft older than a week is dropped.

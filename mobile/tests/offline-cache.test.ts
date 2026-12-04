@@ -13,6 +13,8 @@ describe("what the service worker keeps", () => {
     expect(sw.classify("/api/sessions", "?limit=60")).toBe("data");
     expect(sw.classify("/api/sessions/abc-123", "?limit=40&after=0")).toBe("data");
     expect(sw.classify("/api/pins", "?all=1")).toBe("data");
+    expect(sw.classify("/api/em/tasks", "?status=todo&project=em")).toBe("data");
+    expect(sw.classify("/api/em/tasks/detail", "?project=em&id=T1")).toBe("data");
     expect(sw.classify("/api/sessions/abc", "?q=password")).toBeNull();
     expect(sw.classify("/api/sessions/abc", "?export=md")).toBeNull();
     expect(sw.classify("/api/sessions/abc", "?time=1700000000000")).toBeNull();
@@ -21,7 +23,8 @@ describe("what the service worker keeps", () => {
     expect(sw.classify("/api/panes", "")).toBeNull();
     expect(sw.classify("/api/panes/%251/session", "")).toBeNull();
     expect(sw.classify("/api/devices", "")).toBeNull();
-    expect(sw.classify("/api/em/tasks", "?status=todo")).toBeNull();
+    expect(sw.classify("/api/em/tasks/status", "")).toBeNull();
+    expect(sw.classify("/api/em/tasks/note", "")).toBeNull();
   });
   test("the app's own files are kept", () => {
     expect(sw.classify("/assets/index-BYDSfWYm.js", "")).toBe("static");
