@@ -490,6 +490,17 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   line of the buffer (its scrollback, `scrollback` lines), *Bottom* returns to the last line and terminal mode, so
   keys typed in the Terminal view reach the agent again. Another program on the alternate screen (a plain nvim
   buffer, less) has no Top; scroll inside the program.
+- **Voice input** (`GET`/`POST /api/transcribe`, raw WAV body, write token): a microphone button in the
+  composer records, and a second tap (or 110 s) stops it; the words are added to the message box, never sent
+  on their own, so you can fix them first. The phone records in whatever format its browser likes, turns it into
+  a 16 kHz mono 16-bit WAV (`web/src/voice.ts`, `wav.ts`) and posts it; the server runs `whisper-cli`
+  (whisper.cpp) on this machine, so the audio goes nowhere else, and deletes the clip afterwards. Setup:
+  `whisper-cli` on `PATH` (or `EM_PI_WHISPER_BIN`) and a model at `~/.cache/em-pi/whisper/ggml-small.en-q5_1.bin`
+  (or `EM_PI_WHISPER_MODEL`; `EM_PI_WHISPER_LANG` for another language, with a multilingual model). Without
+  them the button is hidden and `GET /api/transcribe` says why. One clip at a time (a second gets 429), at
+  most 120 s. Verified with a spoken clip through the real recorder (stubbed microphone) and with `espeak-ng`
+  speech through the API (about 2 s for 6 s of speech on this machine). A real microphone is [INFERENCE] until
+  tried on the phone: the app asks for the microphone at first use, and only for the paired server.
 - **Attach a picture** (`POST /api/panes/:id/image`, raw body, write token): the composer has a paperclip
   that picks pictures from the phone's library or camera. Each is scaled to at most 2048 px on its long
   side (JPEG; HEIC from an iPhone is converted), uploaded, and shown as a thumbnail you can tap to

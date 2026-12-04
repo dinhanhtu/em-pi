@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useDictation } from "../dictation.ts";
 import { prepareImage } from "../image.ts";
 import { NO_MODS, withMods, type Mods } from "../keys.ts";
-import { PaperclipIcon } from "./icons.tsx";
+import { MicIcon, PaperclipIcon } from "./icons.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 const KEYS: [label: string, key: string, name: string][] = [
@@ -101,6 +102,13 @@ export function Composer({ onSend, onAttach, working, onStop, project, mods = NO
     box.current?.focus();
   };
 
+  const addText = useCallback((spoken: string) => {
+    setText((old) => (old.trim() ? `${old.trimEnd()} ${spoken}` : spoken));
+    box.current?.focus();
+  }, []);
+  const voice = useDictation(addText);
+  const clock = `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`;
+
   const stop = working && !text.trim() && files.length === 0 && uploading === 0;
 
   return (
@@ -117,10 +125,20 @@ export function Composer({ onSend, onAttach, working, onStop, project, mods = NO
           {error && <span className="attachment-note error" role="alert">{error}</span>}
         </div>
       )}
+      {(voice.phase !== "idle" || voice.error) && (
+        <div className="attachments voice-strip" role="status">
+          {voice.phase === "recording" && <><span className="rec-dot" aria-hidden="true" /><span className="attachment-note">Recording {clock}. Tap the microphone to finish.</span><button type="button" onClick={voice.cancel}>Cancel</button></>}
+          {voice.phase === "transcribing" && <span className="attachment-note">Transcribing…</span>}
+          {voice.error && <span className="attachment-note error" role="alert">{voice.error}</span>}
+        </div>
+      )}
       <SnippetBar onUse={useSnippet} onSend={onSend} project={project} />
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
         <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>
+        {voice.ready && (
+          <button type="button" className={`attach-btn mic-btn${voice.phase === "recording" ? " recording" : ""}`} aria-label={voice.phase === "recording" ? "Finish dictating" : "Dictate a message"} aria-pressed={voice.phase === "recording"} disabled={voice.phase === "transcribing"} onClick={() => void voice.toggle()}><MicIcon /></button>
+        )}
         <textarea
           ref={box}
           rows={1}

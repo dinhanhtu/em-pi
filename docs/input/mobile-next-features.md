@@ -71,7 +71,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |
 | J | Cost and token dashboard (was #10) | | M |
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |
-| L | Voice input in the composer (was #6) | Depends on K. | M |
+| L | Voice input in the composer (was #6) | Typing long instructions on a phone is slow. | M, built (whisper.cpp on the server; microphone not yet tried on a phone) |
 | R | Restyle like the Ada template (plum/magenta, pill buttons, Geist + Instrument Serif) | The old blue-grey look was plain. | S, built |
 
 Suggested order: A, B, C together, then K.
