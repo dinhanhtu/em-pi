@@ -6,6 +6,7 @@ import { handlePins } from "./pin-routes.ts";
 import { handleAnswer } from "./answer-routes.ts";
 import { handleAsk } from "./ask-routes.ts";
 import { handleApproval } from "./approval-routes.ts";
+import { handleReply } from "./reply-routes.ts";
 import { handlePrefs } from "./push-routes.ts";
 import { handleSnippets } from "./snippet-routes.ts";
 import { handleProjects } from "./project-routes.ts";
@@ -59,7 +60,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   const blob = (await handleBlob(req, url, ctx.token)) ?? (await handleClaudeImage(req, url, ctx.token)) ?? (await handleAgyMedia(req, url, ctx.token));
   if (blob) return blob;
-  const sessions = (await handleSessions(req, url, ctx.token)) ?? (await handleProjects(req, url, ctx.token)) ?? (await handlePins(req, url, ctx.token)) ?? (await handleSnippets(req, url, ctx.token)) ?? (await handleAnswer(req, url, ctx.token)) ?? (await handleAsk(req, url, ctx.token)) ?? (await handleApproval(req, url, ctx.token)) ?? (await handlePrefs(req, url, ctx.token, ctx.store));
+  const sessions = (await handleSessions(req, url, ctx.token)) ?? (await handleProjects(req, url, ctx.token)) ?? (await handlePins(req, url, ctx.token)) ?? (await handleSnippets(req, url, ctx.token)) ?? (await handleAnswer(req, url, ctx.token)) ?? (await handleAsk(req, url, ctx.token)) ?? (await handleApproval(req, url, ctx.token)) ?? (await handleReply(req, url, ctx.token)) ?? (await handlePrefs(req, url, ctx.token, ctx.store));
   if (sessions) return sessions;
 
   const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|bottom|top|scroll|clear)$/);

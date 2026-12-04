@@ -26,7 +26,7 @@ export function restsOnSubmit(screen: string, answered: number, of: number): boo
   return screen.includes(`${answered} of ${of} answered`) && /❯\s+Submit/.test(screen);
 }
 
-async function currentAsk(r: Resolved): Promise<AskInfo | null> {
+export async function currentAsk(r: Resolved): Promise<AskInfo | null> {
   if (!r.target) return null;
   lastPromptCached(r.pane, r.target); // keeps the cache fresh for the pane list
   const file = sessionFileCached(r.paneId) ?? (await sessionForPane(r.pane, r.target))?.file;

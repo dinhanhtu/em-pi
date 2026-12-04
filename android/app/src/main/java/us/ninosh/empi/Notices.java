@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
@@ -20,6 +21,7 @@ import org.json.JSONObject;
 final class Notices {
     static final String CH_SERVICE = "service";
     static final String EXTRA_PANE = "pane";
+    static final String KEY_REPLY = "reply";
     private static final int ID = 1;
 
     private Notices() {}
@@ -72,8 +74,13 @@ final class Notices {
                 if (!Answers.known(answer)) continue;
                 Intent send = new Intent(ctx, AnswerReceiver.class).putExtra(EXTRA_PANE, pane).putExtra("answer", answer).putExtra("tag", tag)
                         .putExtra("approvalId", ev.optString("approvalId"));
-                PendingIntent pi = PendingIntent.getBroadcast(ctx, (tag + answer).hashCode(), send, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-                b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_notify), Answers.label(answer), pi).build());
+                boolean reply = Answers.isReply(answer);
+                // A reply box needs a PendingIntent the system can fill in with the typed text.
+                int mutability = reply ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE;
+                PendingIntent pi = PendingIntent.getBroadcast(ctx, (tag + answer).hashCode(), send, mutability | PendingIntent.FLAG_UPDATE_CURRENT);
+                Notification.Action.Builder action = new Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_notify), Answers.label(answer), pi);
+                if (reply) action.addRemoteInput(new RemoteInput.Builder(KEY_REPLY).setLabel(ctx.getString(R.string.reply_hint)).build());
+                b.addAction(action.build());
             }
         }
         ctx.getSystemService(NotificationManager.class).notify(tag, ID, b.build());

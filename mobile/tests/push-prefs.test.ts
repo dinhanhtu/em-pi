@@ -63,8 +63,9 @@ describe("which pushes a device gets", () => {
 
   test("Yes and No buttons only on a question a bare key answers", () => {
     const base = { paneId: "%1", agent: "omp", project: "em", question: "Continue? (y/n)" };
-    expect(buildWaitPayload({ ...base, yesNo: true }).actions).toEqual([{ action: "yes", title: "Yes" }, { action: "no", title: "No" }]);
-    expect(buildWaitPayload(base).actions).toBeUndefined();
+    expect(buildWaitPayload({ ...base, yesNo: true }).actions!.map((a) => a.action)).toEqual(["yes", "no", "reply"]);
+    expect(buildWaitPayload(base).actions!.map((a) => a.action)).toEqual(["reply"]);
+    expect(buildWaitPayload({ ...base, form: true }).actions).toBeUndefined(); // an ask form is answered with its card
   });
 
   test("a device only gets the kinds it asked for", async () => {

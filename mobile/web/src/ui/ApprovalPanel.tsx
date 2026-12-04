@@ -3,7 +3,8 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import type { Approval } from "../types.ts";
 
-const choiceOf = (a: Approval, i: number): "approve" | "deny" | number => (i === 0 ? "approve" : /^deny\b/i.test(a.options[i]!) ? "deny" : i);
+const isDeny = (label: string) => /^(deny|no)\b/i.test(label);
+const choiceOf = (a: Approval, i: number): "approve" | "deny" | number => (i === 0 ? "approve" : isDeny(a.options[i]!) ? "deny" : i);
 
 /** The "Allow tool" dialog of an omp pane: what it would run, and a button per choice. The server checks the dialog is still this one. */
 export function ApprovalPanel({ paneId }: { paneId: string }) {
@@ -28,13 +29,13 @@ export function ApprovalPanel({ paneId }: { paneId: string }) {
   };
 
   return (
-    <section className="ask-panel approval-panel" aria-label={`Allow ${a.tool}?`}>
-      <strong>Allow {a.tool}?</strong>
+    <section className="ask-panel approval-panel" aria-label={a.question}>
+      <strong>{a.question}</strong>
       {a.detail && <pre className="approval-detail">{a.detail}</pre>}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="approval-buttons">
         {a.options.map((label, i) => (
-          <button key={label} className={i === 0 ? "primary" : /^deny\b/i.test(label) ? "danger" : ""} disabled={sending !== null} onClick={() => void answer(i)}>{sending === i ? "Sending…" : label}</button>
+          <button key={label} className={i === 0 ? "primary" : isDeny(label) ? "danger" : ""} disabled={sending !== null} onClick={() => void answer(i)}>{sending === i ? "Sending…" : label}</button>
         ))}
       </div>
     </section>

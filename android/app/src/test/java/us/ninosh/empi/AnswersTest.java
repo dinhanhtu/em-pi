@@ -17,8 +17,8 @@ public class AnswersTest {
     public void approvalsGoToTheApprovalRouteWithTheirDialogId() {
         assertEquals("/approval", Answers.path("approve"));
         assertEquals("/answer", Answers.path("yes"));
-        assertEquals("{\"id\":\"3fa91c0d2e77\",\"choice\":\"deny\"}", Answers.body("deny", "3fa91c0d2e77"));
-        assertEquals("{\"answer\":\"no\"}", Answers.body("no", null));
+        assertEquals("{\"id\":\"3fa91c0d2e77\",\"choice\":\"deny\"}", Answers.body("deny", "3fa91c0d2e77", null));
+        assertEquals("{\"answer\":\"no\"}", Answers.body("no", null, null));
     }
 
     @Test
@@ -28,5 +28,22 @@ public class AnswersTest {
         assertFalse(Answers.validApprovalId(""));
         assertFalse(Answers.validApprovalId("3fa91\",\"x\":\""));
         assertFalse(Answers.validApprovalId("ABCDEF123456"));
+    }
+
+    @Test
+    public void aReplyIsQuotedAndKeepsItsDialogIdOnlyWhenValid() {
+        assertEquals("{\"text\":\"use \\\"ls\\\" instead\"}", Answers.body("reply", null, "use \"ls\" instead"));
+        assertEquals("{\"text\":\"ok\",\"id\":\"3fa91c0d2e77\"}", Answers.body("reply", "3fa91c0d2e77", "ok"));
+        assertEquals("{\"text\":\"ok\"}", Answers.body("reply", "x\",\"y", "ok"));
+        assertEquals("/reply", Answers.path("reply"));
+        assertTrue(Answers.known("reply"));
+    }
+
+    @Test
+    public void quoteEscapesWhatBreaksJson() {
+        assertEquals("\"a\\\\b\"", Answers.quote("a\\b"));
+        assertEquals("\"line1\\nline2\\t\\r\"", Answers.quote("line1\nline2\t\r"));
+        assertEquals("\"\\u0001\"", Answers.quote("\u0001"));
+        assertEquals("\"caf\u00e9 \u2713\"", Answers.quote("caf\u00e9 \u2713"));
     }
 }

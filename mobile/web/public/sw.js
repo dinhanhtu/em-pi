@@ -35,9 +35,28 @@ async function decide(paneId, choice, id, tag) {
   await self.registration.showNotification(note, { tag, silent: true, data: { paneId } });
 }
 
+// The Reply box: the text goes to the agent as a message. On an approval the server turns it into "deny and steer", and
+// refuses when the dialog it was written for is gone.
+async function reply(paneId, text, id, tag) {
+  let note;
+  try {
+    const res = await fetch(`/api/panes/${encodeURIComponent(paneId)}/reply`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(id ? { text, id } : { text }) });
+    const body = await res.json().catch(() => ({}));
+    note = res.ok ? "Sent." : body.error || `Could not send (${res.status}).`;
+  } catch {
+    note = "Could not reach the dashboard.";
+  }
+  await self.registration.showNotification(note, { tag, silent: true, data: { paneId } });
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const paneId = event.notification.data?.paneId;
+  // A browser that does not support reply boxes sends the click without text: that falls through and opens the pane.
+  if (paneId && event.action === "reply" && typeof event.reply === "string" && event.reply.trim()) {
+    event.waitUntil(reply(paneId, event.reply.trim(), event.notification.data?.approvalId, event.notification.tag));
+    return;
+  }
   if (paneId && (event.action === "approve" || event.action === "deny")) {
     event.waitUntil(decide(paneId, event.action, event.notification.data?.approvalId, event.notification.tag));
     return;

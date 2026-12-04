@@ -2,7 +2,7 @@
 // own agent_end hook (exact) and an idle watcher for agents with no hook.
 
 import type { Approval } from "./approval.ts";
-import type { PushPayload } from "./push.ts";
+import type { PushAction, PushPayload } from "./push.ts";
 
 export interface FinishEvent {
   paneId: string | null;
@@ -19,9 +19,13 @@ export interface WaitEvent {
   question: string; // what the agent is asking, with its choices when it has them
   yesNo?: boolean; // a bare y or n answers it: the notification then carries Yes and No buttons
   approval?: Approval; // an "Allow tool" dialog: the notification names the tool and carries Approve and Deny buttons
+  form?: boolean; // an ask form is open: it is answered with its own card, so no reply box
 }
 
 export const DEDUPE_MS = 30_000;
+
+/** A box to type a reply into (on an approval, the reply denies the call and steers the agent). */
+const REPLY: PushAction = { action: "reply", title: "Reply", type: "text", placeholder: "Message the agent" };
 
 export function buildPayload(ev: FinishEvent): PushPayload {
   const verb = ev.source === "hook" ? "finished" : "looks idle";
@@ -31,6 +35,7 @@ export function buildPayload(ev: FinishEvent): PushPayload {
     paneId: ev.paneId,
     tag: `finish-${ev.paneId ?? "none"}`,
     kind: ev.source === "hook" ? "finish" : "idle",
+    ...(ev.paneId && { actions: [REPLY] }),
   };
 }
 
@@ -38,12 +43,12 @@ export function buildPayload(ev: FinishEvent): PushPayload {
 export function buildWaitPayload(ev: WaitEvent): PushPayload {
   if (ev.approval) {
     return {
-      title: `${ev.agent} wants to use ${ev.approval.tool} · ${ev.project}`,
+      title: ev.approval.kind === "confirm" ? `${ev.agent} asks: ${ev.approval.question} · ${ev.project}` : `${ev.agent} wants to use ${ev.approval.tool} · ${ev.project}`,
       body: ev.approval.detail.replace(/\s*\n\s*/g, " · ").slice(0, 140) || "(approval needed)",
       paneId: ev.paneId,
       tag: `finish-${ev.paneId}`,
       kind: "needs",
-      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }],
+      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }, REPLY],
       approvalId: ev.approval.id,
     };
   }
@@ -53,7 +58,7 @@ export function buildWaitPayload(ev: WaitEvent): PushPayload {
     paneId: ev.paneId,
     tag: `finish-${ev.paneId}`,
     kind: "needs",
-    ...(ev.yesNo && { actions: [{ action: "yes", title: "Yes" }, { action: "no", title: "No" }] }),
+    ...(!ev.form && { actions: [...(ev.yesNo ? [{ action: "yes", title: "Yes" }, { action: "no", title: "No" }] : []), REPLY] }),
   };
 }
 

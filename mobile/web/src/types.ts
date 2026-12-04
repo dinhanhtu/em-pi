@@ -197,6 +197,8 @@ export interface AskInfo {
 }
 
 export interface Approval {
+  kind: "tool" | "confirm";
+  question: string;
   id: string;
   tool: string;
   detail: string;

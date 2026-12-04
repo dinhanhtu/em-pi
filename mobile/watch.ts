@@ -33,7 +33,7 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     if (waits.observe(pane.paneId, approval ? hash(approval.id) : h, asking, now)) {
       const first = ask?.form.fields[0];
       const question = first?.question ? [first.question, ...first.options.map((o, i) => `${i + 1}. ${o.label}`)].join(" ") : last;
-      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && approval === null && wantsYesNo(text), ...(approval && { approval }) });
+      await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && approval === null && wantsYesNo(text), ...(approval && { approval }), ...(ask && { form: true }) });
     }
     if (!tracker.observe(pane.paneId, h, now)) continue;
     await notifier.finish({ paneId: pane.paneId, agent, project: basename(pane.cwd), summary: last, source: "idle" });

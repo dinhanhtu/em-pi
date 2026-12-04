@@ -76,8 +76,8 @@ describe("the notification", () => {
   test("names the tool and what it would do, with Approve and Deny buttons tied to that dialog", () => {
     const p = buildWaitPayload(ev);
     expect(p).toMatchObject({ title: "omp wants to use bash · em-pi", body: "Command: git push", kind: "needs", approvalId: a.id, tag: "finish-%4" });
-    expect(p.actions).toEqual([{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }]);
-    expect(buildWaitPayload({ ...ev, approval: undefined, question: "ok?" }).actions).toBeUndefined();
+    expect(p.actions!.map((x) => x.action)).toEqual(["approve", "deny", "reply"]);
+    expect(p.actions![2]).toMatchObject({ type: "text", placeholder: expect.any(String) });
   });
 
   test("a second approval right after the first is still announced, the same one twice is not", async () => {
@@ -88,5 +88,70 @@ describe("the notification", () => {
     await n.needsYou({ ...ev, approval: b });
     expect((await n.needsYou(ev)).deduped).toBe(true);
     expect(sent).toEqual([a.id, b.id]);
+  });
+});
+
+describe("a yes-or-no confirmation (rm -rf and the like)", () => {
+  const confirm = (cmd: string, cursor = 0) =>
+    [
+      "╭─── Removing victim directory ────────────────╮",
+      `│   × ${cmd}                                    │`,
+      "╰──────────────────────────────────────────────╯",
+      "",
+      "╭─ Recursive force-remove? ────────────────────╮",
+      "│                                              │",
+      "│ This command will recursively and permanently delete files: │",
+      "│                                              │",
+      `│ ${cmd}                                       │`,
+      "│                                              │",
+      "│ Proceed?                                     │",
+      "│                                              │",
+      `│ ${cursor === 0 ? "\u{f054}" : " "} Yes                                          │`,
+      `│ ${cursor === 1 ? "\u{f054}" : " "}   No                                           │`,
+      "│                                              │",
+      "│ ↑/↓ navigate  Enter select  Esc cancel       │",
+      "│                                              │",
+      "╰──────────────────────────────────────────────╯",
+      "  high Sonnet 5.5  rmtest",
+    ].join("\n");
+
+  test("reads the question, the command and Yes / No", () => {
+    const a = parseApproval(confirm("rm -rf /tmp/rmtest/victim"))!;
+    expect(a).toMatchObject({ kind: "confirm", question: "Recursive force-remove?", options: ["Yes", "No"], cursor: 0 });
+    expect(a.detail).toBe("This command will recursively and permanently delete files:\nrm -rf /tmp/rmtest/victim");
+  });
+
+  test("the id follows the command, so approving the old one cannot approve another", () => {
+    expect(parseApproval(confirm("rm -rf /a"))!.id).not.toBe(parseApproval(confirm("rm -rf /b"))!.id);
+    expect(parseApproval(confirm("rm -rf /a", 1))!.id).toBe(parseApproval(confirm("rm -rf /a"))!.id);
+  });
+
+  test("Yes walks to its row and presses Enter (there is no Ctrl+Q here); No is Esc", () => {
+    const a = parseApproval(confirm("rm -rf /a"))!;
+    expect(approvalKeys(a, "approve")).toEqual(["Enter"]);
+    expect(approvalKeys(a, "deny")).toEqual(["Escape"]);
+    const onNo = parseApproval(confirm("rm -rf /a", 1))!;
+    expect(onNo.cursor).toBe(1);
+    expect(approvalKeys(onNo, "approve")).toEqual(["Up", "Enter"]);
+  });
+
+  test("a box that merely has a question title, or lacks the footer, is not a confirmation", () => {
+    expect(parseApproval("╭─ Anything here? ─╮\n│ Yes │\n│ No │\n╰──╯")).toBeNull();
+    expect(parseApproval(confirm("rm -rf /a").replace("navigate  Enter select  Esc cancel", "choose"))).toBeNull();
+  });
+
+  test("the notification names the question and carries the command", () => {
+    const p = buildWaitPayload({ paneId: "%4", agent: "omp", project: "em-pi", question: "", approval: parseApproval(confirm("rm -rf /a"))! });
+    expect(p.title).toBe("omp asks: Recursive force-remove? · em-pi");
+    expect(p.body).toContain("rm -rf /a");
+  });
+});
+
+describe("only a dialog at the bottom of the screen counts", () => {
+  test("the same box with a page of output under it is scrollback, not a question", () => {
+    const box = dialog("bash", ["Command: ls"]);
+    const output = Array.from({ length: 30 }, (_, i) => `output line ${i}`).join("\n");
+    expect(parseApproval(`${box}\n${output}`)).toBeNull();
+    expect(parseApproval(`${box}\n`)?.tool).toBe("bash");
   });
 });

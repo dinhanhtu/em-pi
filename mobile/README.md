@@ -386,9 +386,19 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   The `id` hashes the tool and its detail: the server presses a key only while the dialog on screen still has that id,
   so a tap on an old notification cannot approve a different command. Approve sends omp's Ctrl+Q, Deny sends Esc, another
   row moves the cursor from where it is (the list wraps, so it cannot be found by pressing Up) and presses Enter. Each
-  new approval is announced even right after another one. Verified against omp 19.4.3 with `--approval-mode always-ask`
+  new approval is announced even right after another one. The same card, push and buttons cover omp's yes-or-no
+  confirmations such as "Recursive force-remove?" for `rm -rf` (a box with a message, *Yes* / *No* and a "navigate / select
+  / cancel" footer): Yes moves the cursor to its row and presses Enter, No sends Esc. Only a dialog at the bottom of the
+  screen counts, so the same words in scrolled-up output never raise a question. Verified against omp 19.4.3 with `--approval-mode always-ask`
   and `always-ask-cached` (a session approval stops later prompts for that tool). Claude Code, Codex and the others show
   different dialogs and are not covered: they keep the screen heuristic only (and Yes / No buttons for a `y/n` prompt).
+- **Reply from a notification**: finished, idle and needs-you notifications carry a *Reply* box (a web-push `type: "text"`
+  action, an Android `RemoteInput`); what you type goes to `POST /api/panes/<id>/reply {text, id?}` and reaches the agent
+  as its next message. On an approval notification the reply is typed into omp's dialog, which denies the call and sends the
+  text as steering ("Deny and send message"): the notification's dialog id must still match, otherwise it is refused with
+  "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
+  with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
+  opens the pane.
 - **Readable edits in the transcript**: omp `edit` and `write` calls (and Claude Code's `Edit`, `MultiEdit`, `Write`) show
   as a collapsed `edit: <file>` line that opens to the change: green `+` lines are added, red `-` lines removed (Claude's
   `Edit`), `@` lines name the file or the operation (`PUT 13.=19`). omp's edit only carries the new text, never the old,

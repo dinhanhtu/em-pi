@@ -15,14 +15,21 @@ export interface Subscription {
   keys: { p256dh: string; auth: string };
   prefs?: Prefs; // what this device wants pushed; absent means everything
 }
+/** `type: "text"` makes the button a reply box: the typed text comes back with the click. */
+export interface PushAction {
+  action: string;
+  title: string;
+  type?: "text";
+  placeholder?: string;
+}
 export interface PushPayload {
   title: string;
   body: string;
   paneId: string | null;
   tag: string;
   kind?: PushKind; // which of a device's settings applies; none means always
-  actions?: { action: string; title: string }[]; // buttons on the notification
-  approvalId?: string; // for approve / deny buttons: the dialog they answer (see approval.ts)
+  actions?: PushAction[]; // buttons on the notification
+  approvalId?: string; // for approve / deny / reply buttons: the dialog they answer (see approval.ts)
 }
 export type Sender = (sub: Subscription, payload: string) => Promise<unknown>;
 
