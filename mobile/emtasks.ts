@@ -1,8 +1,9 @@
-// em task list via the CLI: the em HTTP server is not always running, the
-// CLI always reads the same lifecycle.db.
+// em task lists via the CLI: the em HTTP server is not always running, the CLI always reads the same lifecycle.db.
+// Every project folder under ~/Develop (or EM_PI_PROJECTS_DIR) that has a task board can be listed, or all at once.
 
-import { homedir } from "node:os";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isProjectName, projectsRoot } from "./projects.ts";
 
 export interface EmTask {
   task_id: string;
@@ -10,6 +11,7 @@ export interface EmTask {
   description: string;
   status: string;
   phase: string | null;
+  project?: string; // set when several projects are listed together
 }
 
 export const STATUSES = ["todo", "in-progress", "done", "blocked", "failed", "all"] as const;
@@ -30,9 +32,30 @@ export function parseTasks(stdout: string): EmTask[] {
   }));
 }
 
-export async function listEmTasks(status: string, env: Record<string, string | undefined> = process.env): Promise<EmTask[]> {
+/** The task board `em tasks` reads; `em tasks` also creates one when missing, so only folders that already have one are offered. */
+const BOARD = join(".em-sdd", "data", "lifecycle.db");
+
+/** The project folders that have a task board, em first. */
+export function taskProjects(root: string = projectsRoot()): string[] {
+  const has = (name: string): boolean => {
+    try {
+      return statSync(join(root, name, BOARD)).size > 0;
+    } catch {
+      return false;
+    }
+  };
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch {
+    return [];
+  }
+  return names.filter((n) => isProjectName(n) && has(n)).sort((a, b) => (a === "em" ? -1 : b === "em" ? 1 : a.localeCompare(b)));
+}
+
+export async function listEmTasks(status: string, project: string, env: Record<string, string | undefined> = process.env): Promise<EmTask[]> {
   if (!(STATUSES as readonly string[]).includes(status)) throw new Error(`Unknown status: ${status}`);
-  const root = env.EM_PROJECT_ROOT ?? join(homedir(), "Develop", "em");
+  const root = join(projectsRoot(), project);
   const proc = Bun.spawn([env.EM_BIN ?? "em", "tasks", "--json", "--status", status, "--root", root], {
     stdout: "pipe",
     stderr: "pipe",
@@ -41,4 +64,11 @@ export async function listEmTasks(status: string, env: Record<string, string | u
   const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (code !== 0) throw new Error(`em tasks exited ${code}: ${(err || out).trim().split("\n").pop()}`);
   return parseTasks(out);
+}
+
+/** Every listed project's tasks, each tagged with its project; a project whose board cannot be read is named in `failed`. */
+export async function listAllTasks(status: string, projects: string[]): Promise<{ tasks: EmTask[]; failed: string[] }> {
+  const results = await Promise.allSettled(projects.map(async (project) => (await listEmTasks(status, project)).map((t) => ({ ...t, project }))));
+  const failed = projects.filter((_, i) => results[i]!.status === "rejected");
+  return { tasks: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])), failed };
 }

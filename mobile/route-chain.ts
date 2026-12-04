@@ -14,6 +14,7 @@ import { handlePrefs } from "./push-routes.ts";
 import { handleReply } from "./reply-routes.ts";
 import { handleSessions } from "./session-routes.ts";
 import { handleSnippets } from "./snippet-routes.ts";
+import { handleTasks } from "./task-routes.ts";
 import { handleTime } from "./time-routes.ts";
 
 export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore, digest: Digest): Promise<Response | null> {
@@ -21,6 +22,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleTime(req, url, token)) ??
     (await handleSessions(req, url, token)) ??
     (await handleProjects(req, url, token)) ??
+    (await handleTasks(req, url, token)) ??
     (await handlePanePin(req, url, token)) ??
     (await handlePins(req, url, token)) ??
     (await handleSnippets(req, url, token)) ??

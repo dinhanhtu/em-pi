@@ -84,3 +84,21 @@ export function useStoredInt(key: string, initial: number): [number, (v: number)
   }, [key]);
   return [value, set];
 }
+
+/** A short text setting kept in this browser. */
+export function useStoredText(key: string, initial: string): [string, (v: string) => void] {
+  const [value, setValue] = useState(() => {
+    try {
+      return localStorage.getItem(key) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  const set = useCallback((v: string) => {
+    setValue(v);
+    try {
+      localStorage.setItem(key, v);
+    } catch {}
+  }, [key]);
+  return [value, set];
+}

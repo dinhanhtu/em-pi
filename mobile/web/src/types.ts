@@ -99,6 +99,7 @@ export interface Task {
   description: string;
   status: string;
   phase: string | null;
+  project?: string; // set when every project is listed together
 }
 
 export interface Screen {

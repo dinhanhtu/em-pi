@@ -211,7 +211,7 @@ describe("session list and routes", () => {
   });
 
   test("non-session paths fall through", async () => {
-    expect(await get("/api/em/tasks", "t")).toBeNull();
+    expect(await get("/api/nothing-here", "t")).toBeNull();
   });
 });
 

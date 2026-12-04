@@ -159,8 +159,11 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
 
 - **Tasks** lists `em tasks --json --status <s>` (default `todo`), grouped by
   feature. It shells out to the CLI because the em HTTP server is not always
-  running. `EM_PROJECT_ROOT` (default `~/Develop/em`) and `EM_BIN` (default
-  `em`) override where and what it runs.
+  running. `EM_BIN` (default `em`) overrides what it runs. A **Project** picker chooses the project: every folder under
+  `~/Develop` (`EM_PI_PROJECTS_DIR`) that already has a task board (`.em-sdd/data/lifecycle.db`), em first, and
+  **All projects**, which lists each project's tasks under its name. A project whose tasks cannot be read is named
+  above the list and the rest still show. The choice is kept on the phone. `GET /api/em/tasks?status=&project=<folder>|all`
+  accepts only a listed folder; anything else falls back to the first. (`EM_PROJECT_ROOT` is no longer read.)
 - **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
   sends one literal line, or one of these keys: Enter, Escape, Tab, BSpace (Backspace), BTab (Shift+Tab), DC (Delete), Home, End, PageUp, PageDown, Up, Down, Left, Right,
   y, n, `[`, `]`, `C-<letter>` (Ctrl) or `M-<letter, digit, [, ] or a named key>` (Alt). Input is accepted only for panes running `omp` (directly or in an

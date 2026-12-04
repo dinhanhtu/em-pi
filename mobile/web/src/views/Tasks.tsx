@@ -1,40 +1,70 @@
 import { useState } from "react";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { Task } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 
 const STATUSES = ["todo", "in-progress", "blocked", "failed", "done", "all"] as const;
 
+interface TaskList {
+  project: string;
+  projects: string[];
+  tasks: Task[];
+  failed: string[];
+}
+
 export function Tasks() {
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("todo");
-  const list = usePoll<{ tasks: Task[] }>(`/api/em/tasks?status=${status}`);
-  const groups = new Map<string, Task[]>();
-  for (const t of list.data?.tasks ?? []) groups.set(t.feature_slug, [...(groups.get(t.feature_slug) ?? []), t]);
+  const [asked, setProject] = useStoredText("tasks-project", "");
+  const list = usePoll<TaskList>(`/api/em/tasks?status=${status}&project=${encodeURIComponent(asked)}`);
+  const projects = list.data?.projects ?? [];
+  const project = list.data?.project ?? asked; // the server's answer: a project that no longer exists falls back to the first
+  // project, then feature, so "all projects" reads as one list per project.
+  const groups = new Map<string, Map<string, Task[]>>();
+  for (const t of list.data?.tasks ?? []) {
+    const features = groups.get(t.project ?? "") ?? new Map<string, Task[]>();
+    features.set(t.feature_slug, [...(features.get(t.feature_slug) ?? []), t]);
+    groups.set(t.project ?? "", features);
+  }
 
   return (
     <>
       <div className="section-label">Agent usage today</div>
       <AgentTotals range="today" onSelect={() => go("#/stats")} />
+      {projects.length > 1 && (
+        <label className="project-pick">
+          <span>Project</span>
+          <select value={project} onChange={(e) => setProject(e.target.value)}>
+            <option value="all">All projects</option>
+            {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+      )}
       <div className="toolbar chips" role="group" aria-label="Task status">
         {STATUSES.map((s) => (
           <button key={s} className="chip-btn" aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</button>
         ))}
       </div>
+      {list.data && list.data.failed.length > 0 && <div className="error">Could not read the tasks of {list.data.failed.join(", ")}.</div>}
       {list.error && <div className="error">Could not load tasks: {list.error}</div>}
       {list.loading && !list.data && <div className="notice">Loading tasks…</div>}
       {list.data && groups.size === 0 && <div className="notice">No tasks.</div>}
-      {[...groups].map(([feature, tasks]) => (
-        <details className="feature" key={feature}>
-          <summary>{feature} <span className="chip">{tasks.length}</span></summary>
-          {tasks.map((t) => (
-            <div className="task" key={t.task_id}>
-              <span className="id">{t.task_id}</span>
-              <span className="desc">{t.description}</span>
-              <span className="chip">{t.status}</span>
-            </div>
+      {[...groups].map(([name, features]) => (
+        <div key={name}>
+          {name && <div className="section-label">{name}</div>}
+          {[...features].map(([feature, tasks]) => (
+            <details className="feature" key={feature}>
+              <summary>{feature} <span className="chip">{tasks.length}</span></summary>
+              {tasks.map((t) => (
+                <div className="task" key={t.task_id}>
+                  <span className="id">{t.task_id}</span>
+                  <span className="desc">{t.description}</span>
+                  <span className="chip">{t.status}</span>
+                </div>
+              ))}
+            </details>
           ))}
-        </details>
+        </div>
       ))}
     </>
   );

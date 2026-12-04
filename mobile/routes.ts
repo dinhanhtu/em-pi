@@ -2,7 +2,6 @@
 
 import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
-import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
 import { readBattery, readCpu, readDisk, readMemory } from "./system.ts";
 import { readQuota } from "./quota.ts";
@@ -138,15 +137,6 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   if (path === "/api/system" && req.method === "GET") {
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
     return Response.json({ ok: true, battery: readBattery(), cpu: await readCpu(), memory: readMemory(), disk: readDisk() });
-  }
-
-  if (path === "/api/em/tasks" && req.method === "GET") {
-    if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-    try {
-      return Response.json({ ok: true, tasks: await listEmTasks(url.searchParams.get("status") ?? "todo") });
-    } catch (err) {
-      return fail(502, (err as Error).message);
-    }
   }
 
   if (path === "/api/push/key" && req.method === "GET") {

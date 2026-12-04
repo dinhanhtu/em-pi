@@ -295,3 +295,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .loupe-band { position: absolute; left: 0; right: 0; height: 1.5em; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .loupe-caret { box-sizing: border-box; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1ch; transform: translateX(-50%); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); border-radius: 3px; opacity: .8; }
 .text-size { display: inline-flex; gap: 8px; }
+.project-pick { display: flex; align-items: center; gap: 10px; padding: 6px 14px; }
+.project-pick select { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }

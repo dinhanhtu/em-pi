@@ -76,6 +76,7 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | AA | Tapping the daily summary or budget notification opens Stats | It opened the pane list, which has nothing to do with it. | S, built (web push and the app) |
 | AB | Output tokens beside the token total in Stats rankings | By model and By project showed total tokens only; most of that is cache reads. | S, built |
 | AC | Text size buttons for the pane screen | The text is shrunk to fit, often 8 px; the magnifier helps for a word but not for reading a screen. | S, built (A− / A+ under More, remembered) |
+| AD | Pick the project on the Tasks tab | Tasks showed only the em project; the others have task boards too. | S, built (project picker, All projects, remembered) |
 | T | Pin panes to the top of the list | The pane you care about is buried when ten agents run. | S, built |
 | P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |
