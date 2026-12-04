@@ -345,6 +345,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   opens the session at that message (`after=<hit.at>`, the same forward read as *Top*), outlines it, and leaves
   what is older behind *Load earlier*. The results stay in the panel until you switch session. A 667 MB session
   is searched end to end in about 5 seconds. For agy the log is searched first, then the database's older steps.
+  Every occurrence of the word in the loaded messages is highlighted (CSS Custom Highlight API, no change to the
+  page's markup), the current one in orange and underlined. A bar above the transcript shows `“word” · 2 of 6`
+  with previous, next and clear; stepping scrolls to the match and opens a collapsed tool group around it. Pins
+  open a message with no highlight. Browsers without `CSS.highlights` keep the outline only.
 - **Jump to a time** (the same panel as Search, above the results): a date-and-time field and three shortcuts
   (*Start*, *1 hour ago*, *1 day ago*, the last two counted from the session's last message). The panel shows the
   span the session covers. `GET /api/sessions/:id?time=<epoch ms>` answers `{id, at, ts}`: the first message at or
@@ -658,12 +662,14 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
     such requests out shows a trailing `+`, and one with none priced shows no cost.
   Sessions themselves keep the cost they recorded. `GET /api/sessions` rows carry `input`, `output`,
   `model`, and for sub-agents `costEst` / `costPartial`.
-- **Quota, battery, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
+- **Quota, battery, RAM, disk** (top of Panes and Stats). `GET /api/quota` reads the tmux
   status bar's cache (`~/.cache/tmux-ai-quota.json`, override `MOBILE_QUOTA_CACHE`):
   5h and 7d remaining for Claude, agy, agy 3p and omp. It calls no provider API and
   shows a stale note when the cache is over 5 minutes old (the bar only refreshes it
   while a tmux client is attached). `GET /api/system` reports battery (sysfs, override
-  `MOBILE_POWER_DIR`; minutes left only while discharging) and free space on `/`.
+  `MOBILE_POWER_DIR`; minutes left only while discharging), RAM in use (`/proc/meminfo`, override
+  `MOBILE_MEMINFO`; total minus `MemAvailable`, so droppable cache is not counted; swap shown once
+  it passes 256 MB) and free space on `/`.
 - **Session cost**: omp and Claude Code rows show what the session cost. omp's figure is the
   sum of its messages in `stats.db`, sub-agents included (an estimate, like the Stats tab);
   Claude Code's is the session's last recorded `cost-state`. Sessions with none show nothing.

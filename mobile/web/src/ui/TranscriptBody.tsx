@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
+import { canHighlight, findRanges, paint, reveal } from "../highlight.ts";
 import { groupEntries, mergeLatest, scrollEnds, splitLabel, totalsLabel } from "../logic.ts";
 import type { Entry, Hit, Pin, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
 import { PinsPanel } from "./PinsPanel.tsx";
+import { MatchBar } from "./MatchBar.tsx";
 import { SelectBar } from "./SelectBar.tsx";
 import { TranscriptSearch } from "./TranscriptSearch.tsx";
 import { SubAgents } from "./SubAgents.tsx";
@@ -38,6 +40,9 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   const [pins, setPins] = useState<Pin[]>([]);
   const [showPins, setShowPins] = useState(false);
   const [hitId, setHitId] = useState<string | null>(null); // the message a search result opened, marked
+  const [matchQuery, setMatchQuery] = useState<string | null>(null); // the word a search result was opened for: marked in every loaded message
+  const [matches, setMatches] = useState<Range[]>([]);
+  const [matchAt, setMatchAt] = useState(0);
   const [selecting, setSelecting] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -45,6 +50,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   const restore = useRef<number | null>(null); // scrollHeight before older messages were added
   const toTop = useRef(false); // the first messages were just loaded: show them from their first line
   const inflight = useRef(false);
+  const stepped = useRef(false); // the reader moved to another match, so a reload keeps their place
   const autoLoads = useRef(0);
   const current = useRef(id); // the session shown now: a slow reply for the previous one is dropped
   const jumpRef = useRef(jump); // opened at a message: the first load starts there
@@ -100,6 +106,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
     setEntries([]);
     setLater(null);
     setHitId(null);
+    setMatchQuery(null);
     setSearching(false);
     setShowPins(false);
     setPins([]);
@@ -187,14 +194,40 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   };
   const unpin = (p: Pin) => void togglePin({ id: p.id } as Entry);
 
-  const pick = (hit: Pick<Hit, "id" | "at">) => {
+  const pick = (hit: Pick<Hit, "id" | "at">, query?: string) => {
     setSearching(false);
     setShowPins(false);
     setHitId(hit.id);
+    setMatchQuery(query && canHighlight() ? query : null);
+    stepped.current = false;
     void load(hit.at, "start"); // the session read from that message, with what is older behind Load earlier
   };
+  // Every loaded message is searched again whenever more are loaded. Until the reader steps, the current match is the first one in the opened message.
+  useLayoutEffect(() => {
+    const root = box.current;
+    const found = root && matchQuery ? findRanges(root, matchQuery) : [];
+    setMatches(found);
+    setMatchAt((i) => {
+      if (stepped.current) return Math.min(Math.max(i, 0), Math.max(found.length - 1, 0));
+      const opened = root?.querySelector(".hit");
+      const first = opened ? found.findIndex((r) => opened.contains(r.startContainer)) : -1;
+      return Math.max(first, 0);
+    });
+  }, [entries, matchQuery]);
+  useEffect(() => {
+    paint(matches, matchAt);
+    return () => paint([], 0);
+  }, [matches, matchAt]);
+  const step = (by: -1 | 1) => {
+    stepped.current = true;
+    const next = (matchAt + by + matches.length) % matches.length;
+    setMatchAt(next);
+    if (matches[next]) reveal(matches[next]!);
+  };
+
   const latest = () => {
     setHitId(null);
+    setMatchQuery(null);
     pinned.current = true;
     autoLoads.current = 0;
     void load(null, "replace");
@@ -220,6 +253,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
         </div>
       )}
       {!!page?.children?.length && <div className="totals-bar"><SubAgents rows={page.children} /></div>}
+      {matchQuery && <MatchBar query={matchQuery} index={Math.max(matchAt, 0)} count={matches.length} onStep={step} onClear={() => setMatchQuery(null)} />}
       <div className="content" ref={box} onScroll={onScroll} onLoadCapture={keepPinned}>
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {entries.length > 0 && !selecting && <CopyAll key={id} id={id}>{pins.length > 0 && <button className="chip-btn" onClick={() => setShowPins(true)}>Pinned {pins.length}</button>}</CopyAll>}

@@ -4,7 +4,7 @@ import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import { listEmTasks } from "./emtasks.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
-import { readBattery, readDisk } from "./system.ts";
+import { readBattery, readDisk, readMemory } from "./system.ts";
 import { readQuota } from "./quota.ts";
 import { isRange } from "./stats.ts";
 import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
@@ -135,7 +135,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   if (path === "/api/system" && req.method === "GET") {
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-    return Response.json({ ok: true, battery: readBattery(), disk: readDisk() });
+    return Response.json({ ok: true, battery: readBattery(), memory: readMemory(), disk: readDisk() });
   }
 
   if (path === "/api/em/tasks" && req.method === "GET") {

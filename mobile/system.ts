@@ -1,4 +1,4 @@
-// Host battery and disk, read straight from sysfs and statfs. A desktop with no battery reports null.
+// Host battery, memory and disk, read straight from sysfs, /proc and statfs. A desktop with no battery reports null.
 
 import { readdirSync, readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
@@ -7,6 +7,11 @@ export interface Battery {
   percent: number;
   status: string; // Charging, Discharging, Full, Not charging
   minutesLeft: number | null; // only while discharging
+}
+export interface Memory {
+  totalBytes: number;
+  usedBytes: number; // total minus what is available without swapping (free plus reclaimable cache), as `free` and htop count it
+  swapUsedBytes: number;
 }
 export interface Disk {
   path: string;
@@ -55,4 +60,24 @@ export function readDisk(path = "/"): Disk | null {
   } catch {
     return null;
   }
+}
+
+/** RAM from /proc/meminfo (values are kB). Null where the file or its fields are missing. */
+export function readMemory(file = process.env.MOBILE_MEMINFO ?? "/proc/meminfo"): Memory | null {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+  const kb = (key: string): number | null => {
+    const m = text.match(new RegExp(`^${key}:\\s+(\\d+) kB`, "m"));
+    return m ? Number(m[1]) * 1024 : null;
+  };
+  const total = kb("MemTotal");
+  const available = kb("MemAvailable");
+  if (total === null || available === null || total <= 0) return null;
+  const swapTotal = kb("SwapTotal") ?? 0;
+  const swapFree = kb("SwapFree") ?? 0;
+  return { totalBytes: total, usedBytes: Math.max(total - available, 0), swapUsedBytes: Math.max(swapTotal - swapFree, 0) };
 }

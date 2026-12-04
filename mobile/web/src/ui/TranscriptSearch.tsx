@@ -17,7 +17,7 @@ const KIND: Record<Hit["kind"], string> = { user: "You", assistant: "Agent", too
  * Search for a word anywhere in the session, not just in what is loaded: the server reads the whole file from its end,
  * newest match first, in steps. Stays mounted while closed so the results are still there when it is opened again.
  */
-export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; open: boolean; onClose: () => void; onPick: (hit: Pick<Hit, "id" | "at">) => void }) {
+export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; open: boolean; onClose: () => void; onPick: (hit: Pick<Hit, "id" | "at">, query?: string) => void }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState(""); // what the results are for
   const [hits, setHits] = useState<Hit[]>([]);
@@ -92,7 +92,7 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
       <div className="search-results">
         {error && <div className="error" role="alert">{error}</div>}
         {hits.map((h) => (
-          <button className="card search-hit" key={`${h.id}@${h.at}`} onClick={() => onPick(h)}>
+          <button className="card search-hit" key={`${h.id}@${h.at}`} onClick={() => onPick(h, query)}>
             <span className="sub">{[KIND[h.kind], h.tool, stamp(h.ts)].filter(Boolean).join(" · ")}</span>
             <span className="snippet">{highlightParts(h.snippet, query).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</span>
           </button>
