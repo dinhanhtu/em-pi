@@ -80,6 +80,8 @@ Before 6 and 7: run the Android app on a real device once; it has never been run
 | AE | Search the Tasks list | With every project listed there are hundreds of todo tasks; finding one means opening features one by one. | S, built (Search tasks box, matching features open) |
 | AF | Set a task's status from the Tasks tab | Tasks could be read on the phone but not moved on. | S, built (tap a task, status chips, `em update-task`) |
 | AG | Send a task to a running agent | Starting on a task meant copying its text into a pane by hand. | S, built (tap a task, pick an agent, Send to agent) |
+| AH | Offline copies of recent history (was #12) | A dropped tunnel or a lift ride left the app blank even for sessions you had just read. | M, built (service worker; sessions list, opened sessions and pins; not run on a phone) |
+| AI | Pane screen fills the phone's width | A narrow pane left a blank strip on the right at 12 px; Wrap was fixed at 12 px whatever the pane's width. | S, built (text 8-16 px in Fit, 12-16 px in Wrap, sized to the widest line; not run on a phone) |
 | T | Pin panes to the top of the list | The pane you care about is buried when ten agents run. | S, built |
 | P | Approve or deny omp tool prompts from the notification or the pane | A stuck "Allow tool" prompt is the most common reason an agent waits. | M, built (omp: Allow tool and yes/no confirmations such as `rm -rf`; Claude Code: its numbered permission menu) |
 | N | Answer an omp `ask` form by tapping its options | Answering meant opening the pane and driving arrow keys. | M, built (radio and checkbox forms, including typed *Other* answers) |

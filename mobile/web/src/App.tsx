@@ -3,6 +3,7 @@ import { usePoll } from "./hooks.ts";
 import { useRoute, go, paneHash } from "./router.ts";
 import type { Pane } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
+import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
 import { PhoneIcon, PinIcon } from "./ui/icons.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
@@ -56,6 +57,7 @@ export function App() {
         <ThemeButton />
       </header>
       <main className="content">
+        <OfflineNote />
         {note && <div className="error" role="alert">{note}</div>}
         {route.name === "panes" && <PaneList panes={panes.data} error={panes.error} reload={panes.reload} />}
         {route.name === "sessions" && <Sessions />}

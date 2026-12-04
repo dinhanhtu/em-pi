@@ -192,9 +192,13 @@ export function screenCols(text: string): number {
   return cols;
 }
 
-/** Font size (px, in half steps) at which `cols` characters fill `width` px, kept between `min` and `max`; at `min` the screen scrolls sideways. */
-export function fitFont(width: number, cols: number, min = 8, max = 12): number {
-  if (cols <= 0 || width <= 0) return max;
+/**
+ * Font size (px, in half steps) at which `cols` characters fill `width` px, kept between `min` and `max`: a narrow screen
+ * grows to fill the phone's width, a wide one shrinks, and at `min` the screen scrolls sideways (or wraps). Until the
+ * width is measured it is the usual 12 px.
+ */
+export function fitFont(width: number, cols: number, min = 8, max = 16): number {
+  if (cols <= 0 || width <= 0) return Math.min(max, Math.max(min, 12));
   return Math.min(max, Math.max(min, Math.floor((width / (cols * CHAR_EM)) * 2) / 2));
 }
 

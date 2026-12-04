@@ -7,6 +7,8 @@ import "./base.css";
 import "./components.css";
 
 initTheme();
+// The worker also keeps the app and recent history for offline use, so every browser registers it, push or not.
+navigator.serviceWorker?.register("/sw.js").catch(() => {});
 adoptDeepLink();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

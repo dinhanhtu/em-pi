@@ -20,7 +20,8 @@ const styleOf = (s: Span["style"]): React.CSSProperties => {
 /**
  * Terminal text with ANSI colours; follows new output only while the reader is at the bottom.
  * A terminal is wider than a phone, and wrapping its lines tears boxes and rules apart, so by default lines stay whole
- * and the text is shrunk (down to 8 px) until the widest fits; anything wider scrolls sideways. `wrap` wraps them instead.
+ * and the text is sized (8 to 16 px) so the widest fits the phone's width; anything wider scrolls sideways. `wrap` wraps
+ * them instead, at 12 to 16 px: a narrow screen still grows to fill the width.
  * `bump` makes the text bigger or smaller than that, so a larger size scrolls sideways.
  * Holding a finger on the text magnifies the lines around it (`useLoupe`).
  * With `find`, the matches are marked and the screen stops following new output; `find.focus` changes each time the
@@ -51,8 +52,9 @@ export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: s
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // `bump` is the reader's own text size, in px more or less than the default (the fitted size, or 12 px when wrapping).
-  const size = bump === 0 && wrap ? undefined : bumpFont(wrap ? 12 : fitFont(width, screenCols(text)), bump);
+  // The text is sized so the widest line fills the phone's width. Fit shrinks down to 8 px and scrolls past that; Wrap
+  // never goes under 12 px and wraps what does not fit. `bump` is the reader's own text size on top of that.
+  const size = bumpFont(fitFont(width, screenCols(text), wrap ? 12 : 8), bump);
 
   useEffect(() => {
     const el = box.current;

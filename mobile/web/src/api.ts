@@ -1,5 +1,8 @@
+import { savedTime, setOffline } from "./offline.ts";
+
 export async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
+  setOffline(savedTime(res.headers));
   if (res.status === 401) {
     location.reload(); // token cookie expired: the server answers with the sign-in page
     throw new Error("unauthorized");

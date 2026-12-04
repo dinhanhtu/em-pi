@@ -4,6 +4,7 @@ import { del } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go, sessionHash } from "../router.ts";
 import type { Pin } from "../types.ts";
+import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -29,6 +30,7 @@ export function AllPins() {
         <h1>Pinned</h1>
       </header>
       <main className="content">
+        <OfflineNote />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {list.data?.pins.length === 0 && <div className="notice">Nothing pinned yet. Tap Pin under a message in a transcript.</div>}
         {list.data?.pins.map((p) => (

@@ -1,5 +1,109 @@
-self.addEventListener("install", () => self.skipWaiting());
+importScripts("/sw-cache.js");
+const { classify, refs, toDrop, stale } = self.emPiCache;
+const SHELL = "em-pi-shell";
+const DATA = "em-pi-data";
+const WAIT_MS = 10000; // a saved copy beats a connection that hangs
+const CACHED_AT = "x-em-pi-cached-at"; // the page reads this to say a screen is a saved copy
+
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  e.waitUntil(refreshShell().catch(() => {}));
+});
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+// The dashboard answers 5xx for a plain failure, but 502-504 come from the tunnel or proxy when it cannot reach the server.
+const down = (res) => res.status >= 502 && res.status <= 504;
+
+// Keeps the app shell and the bundles it names, so the app opens with no connection. Public files, no sign-in needed.
+async function refreshShell() {
+  const res = await fetch("/index.html", { cache: "no-cache" });
+  if (!res.ok) return;
+  const html = await res.clone().text();
+  const cache = await caches.open(SHELL);
+  await cache.put("/index.html", res);
+  const wanted = new Set(refs(html));
+  for (const path of [...wanted]) {
+    if (!path.endsWith(".css")) continue;
+    const css = await fetch(path).then((r) => (r.ok ? r.text() : ""), () => "");
+    for (const p of refs(css)) wanted.add(p);
+  }
+  for (const path of wanted) if (!(await cache.match(path))) await cache.add(path).catch(() => {});
+  for (const req of await cache.keys()) if (stale([new URL(req.url).pathname], [...wanted]).length) await cache.delete(req);
+}
+
+async function navigate(req) {
+  try {
+    const res = await fetch(req);
+    if (!down(res)) return res;
+  } catch {}
+  return (await caches.match("/index.html")) ?? Response.error();
+}
+
+async function staticFirst(req) {
+  const hit = await caches.match(req, { cacheName: SHELL });
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) (await caches.open(SHELL)).put(req, res.clone());
+  return res;
+}
+
+async function savedAt(res) {
+  const body = await res.blob();
+  const headers = new Headers(res.headers);
+  headers.set(CACHED_AT, String(Date.now()));
+  return new Response(body, { status: res.status, headers });
+}
+
+async function trim(cache) {
+  const entries = [];
+  for (const req of await cache.keys()) {
+    const res = await cache.match(req);
+    entries.push({ key: req.url, at: Number(res?.headers.get(CACHED_AT)) || 0 });
+  }
+  for (const key of toDrop(entries, Date.now())) await cache.delete(key);
+}
+
+// History: the network first, so a screen is current whenever the server answers. A saved copy fills in when it does not.
+async function dataFirst(req) {
+  const cache = await caches.open(DATA);
+  const saved = await cache.match(req);
+  const fetched = fetch(req).then(async (res) => {
+    if (res.status === 401) {
+      await caches.delete(DATA); // a revoked or expired device keeps no history
+      return res;
+    }
+    if (down(res)) throw new Error("down");
+    if (res.ok) {
+      await cache.put(req, await savedAt(res.clone()));
+      await trim(cache);
+    }
+    return res;
+  });
+  if (!saved) return fetched;
+  const timer = new Promise((resolve) => setTimeout(() => resolve(saved), WAIT_MS));
+  try {
+    return await Promise.race([fetched, timer]);
+  } catch {
+    return saved;
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === "navigate") {
+    if (url.pathname === "/") {
+      event.respondWith(navigate(req));
+      event.waitUntil(refreshShell().catch(() => {}));
+    }
+    return;
+  }
+  const kind = classify(url.pathname, url.search);
+  if (kind === "static") event.respondWith(staticFirst(req));
+  else if (kind === "data") event.respondWith(dataFirst(req));
+});
 
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : { title: "em-pi", body: "" };

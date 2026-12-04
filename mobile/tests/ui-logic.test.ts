@@ -239,12 +239,19 @@ describe("fitting a terminal screen on a phone", () => {
     expect(screenCols("")).toBe(0);
   });
 
-  test("a narrow screen keeps the normal size, a wide one shrinks to fit, a very wide one stops at the smallest size", () => {
-    expect(fitFont(366, 40)).toBe(12);
+  test("a narrow screen grows to fill the width, a wide one shrinks to fit, a very wide one stops at the smallest size", () => {
+    expect(fitFont(366, 40)).toBe(15); // 366 / (40 * 0.6) = 15.25
+    expect(fitFont(366, 20)).toBe(16); // never past 16
     expect(fitFont(366, 60)).toBe(10); // 366 / (60 * 0.6) = 10.1
     expect(fitFont(366, 100)).toBe(8); // would be 6.1: stops at 8 and scrolls sideways
+  });
+
+  test("wrapping never goes under 12 px, and an unmeasured screen is 12 px", () => {
+    expect(fitFont(366, 100, 12)).toBe(12);
+    expect(fitFont(366, 40, 12)).toBe(15);
     expect(fitFont(366, 0)).toBe(12);
     expect(fitFont(0, 80)).toBe(12);
+    expect(fitFont(0, 80, 8, 10)).toBe(10);
   });
 });
 

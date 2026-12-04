@@ -271,6 +271,14 @@ Spec: `specs/002-session-transcripts/`.
   size. Tap one to read it: the last 40 messages load first and *Load earlier*
   pages back. Files reach 150 MB, so a page reads backward from a byte cursor
   in 1 MB chunks and never loads the whole file.
+- **Offline copies.** The service worker (`mobile/web/public/sw.js`, helpers in `sw-cache.js`) keeps the app files
+  and the history you have opened (the sessions list, a session's pages, pins) so the app opens and those screens
+  still show when the server cannot be reached. The network is tried first, so a screen is current whenever the server
+  answers; a saved copy is used when the connection fails, the tunnel answers 502-504, or nothing comes back in 10 s.
+  A screen served from a copy says so ("Showing a copy saved 5m ago") until the next live answer. Never kept: live
+  panes, searches, exports, images, tasks, Git, Stats and every write. At most 120 saved responses, none older than
+  14 days, and a 401 (revoked or expired device) wipes them. They live in this browser's Cache Storage, so anyone who
+  can unlock the phone can read them. Every browser registers the worker now, push or not.
   - *Sub-agents*: a session's delegated work sits in a sibling directory `<session>/<name>.jsonl`
     (and `<session>/<name>/` for a sub-agent's own). They fold under the session's card as "N
     sub-agents" (all levels counted), each sub-agent's own indented below it and titled by its file name and opening at `#/session/<uuid>--<name>`
@@ -335,7 +343,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   pane is not busy until its output changes, so the list may call an agent idle for one poll after a
   server restart. A turn that prints nothing for 4 s shows Send; use the Esc key then.
 - **Screen layout and colour.** A terminal is wider than a phone, and wrapping its lines tore boxes and
-  rules apart. The pane screen now keeps lines whole and shrinks the text (12 px down to 8 px) until
+  rules apart. The pane screen now keeps lines whole and sizes the text (8 to 16 px, so a narrow pane grows to fill the phone's width and a wide one shrinks) until
   the widest line fits; anything wider scrolls sideways. *Wrap* in the toolbar (then *Fit*) switches back to
   wrapping (remembered per browser). Colour: omp straight in a pane now keeps its colours (they were
   being dropped). omp in an nvim `:terminal` has none in nvim's buffer, so the rows its window shows

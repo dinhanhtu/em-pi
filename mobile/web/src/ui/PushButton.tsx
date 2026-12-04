@@ -23,7 +23,7 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
 
   useEffect(() => {
     if (!supported || app) return;
-    navigator.serviceWorker.register("/sw.js").then(current).then((s) => setOn(!!s)).catch(() => {});
+    current().then((s) => setOn(!!s)).catch(() => {});
   }, []);
 
   if (app) {
