@@ -46,7 +46,7 @@ describe("QuotaWatch", () => {
   test("sends each low window once, across a restart, and remembers it in a private file", async () => {
     const file = join(dir, "alerts.json");
     const sent: string[] = [];
-    const make = () => new QuotaWatch(async (p) => (sent.push(p.title), 1), async () => snap(4, 1000), file, () => 0);
+    const make = () => new QuotaWatch(async (p) => (sent.push(p.title), 1), async () => snap(4, 1000), file, () => 0, () => 10);
     expect(await make().check()).toBe(1);
     expect(await make().check()).toBe(0);
     expect(sent).toEqual(["Claude 5h quota low: 4% left"]);
@@ -54,7 +54,25 @@ describe("QuotaWatch", () => {
   });
   test("nothing low writes nothing", async () => {
     const file = join(dir, "none.json");
-    expect(await new QuotaWatch(async () => 1, async () => snap(50, 1000), file).check()).toBe(0);
+    expect(await new QuotaWatch(async () => 1, async () => snap(50, 1000), file, () => 0, () => 10).check()).toBe(0);
     expect(existsSync(file)).toBe(false);
+  });
+});
+
+describe("the warning level", () => {
+  const dir = mkdtempSync(join(tmpdir(), "qlevel-watch-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  test("a higher level warns on a window that 10% would not", () => {
+    expect(lowWindows(snap(25, 1000), {}, 10).due).toEqual([]);
+    expect(lowWindows(snap(25, 1000), {}, 30).due).toHaveLength(1);
+  });
+  test("the level is read at each check, so a change applies to the next one", async () => {
+    let level = 10;
+    const sent: string[] = [];
+    const file = join(dir, "level-seen.json");
+    const watch = new QuotaWatch(async (p) => (sent.push(p.title), 1), async () => snap(25, 1000), file, () => 0, () => level);
+    expect(await watch.check()).toBe(0);
+    level = 30;
+    expect(await watch.check()).toBe(1);
   });
 });

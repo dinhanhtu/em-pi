@@ -22,6 +22,8 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .chip.attention .dot { animation: pulse 1.2s ease-in-out infinite; }
 .chip.working { color: var(--accent-text); }
 .chip.idle { color: var(--ok); }
+.chip.open { color: var(--ok); }
+.open-pane { margin-top: 8px; min-height: 44px; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 
 .pane { display: flex; flex-direction: column; height: 100dvh; }

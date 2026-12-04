@@ -22,6 +22,14 @@ export interface Pane {
   pinnedAt: number | null;
 }
 
+/** A session that is open in a pane now. */
+export interface OpenSession {
+  id: string;
+  paneId: string;
+  agent: SessionAgent;
+  label: string;
+}
+
 export interface SessionRow {
   id: string;
   agent: SessionAgent;

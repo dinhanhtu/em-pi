@@ -260,7 +260,8 @@ calendar day. Changing the amount checks afresh, so lowering it below what you h
 Clearing the box turns it off. Per device it is the *Daily budget* checkbox (web) or the *Daily budget* channel
 (app, default importance). Tapping the warning opens Stats too.
 
-**Quota running low.** When any 5h or 7d quota in the cache falls to 10% or less you get one "Claude 5h quota low: 8%
+**Quota running low.** When any 5h or 7d quota in the cache falls to the warning level or less (10% by default; 5, 10, 20 or 30% in Notifications, one setting for
+every device, `GET`/`POST /api/quota/level`, kept in `~/.config/em-pi/quota-level.json`) you get one "Claude 5h quota low: 8%
 left" notification with when it resets. Each window warns once: it is remembered by its reset time in
 `~/.config/em-pi/quota-alerts.json` (so a restart does not repeat it) and warns again only once the window has rolled
 over. The server refreshes the cache itself at most every 15 minutes (one run of the status-bar script), so a warning
@@ -315,6 +316,10 @@ Spec: `specs/002-session-transcripts/`.
 - **Tasks offline.** The task list and a task's detail are saved by the service
   worker like sessions and pins, and shown with the "copy saved" note when the
   server cannot be reached. Changing a status or adding a note needs the server.
+- **Open now.** A session that is open in a pane right now is marked *open now* on the Sessions list, with a button
+  to that pane and an *Open now* filter (`GET /api/sessions/open`, polled every 10 s, cached 10 s on the server).
+  omp is exact (the session its process holds open); Claude Code and agy are the newest session in the folder the agent
+  runs in, so two panes in one folder may point at the same one.
 - **Resume.** The Resume button on a session page (tap, then tap again) opens a
   new tmux window in the session's folder and starts the agent on that session
   (`omp --resume <file>`, `claude --resume <id>`, `agy --conversation <id>`),

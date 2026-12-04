@@ -8,10 +8,12 @@ import { handleAnswer } from "./answer-routes.ts";
 import { handleApproval } from "./approval-routes.ts";
 import { handleAsk } from "./ask-routes.ts";
 import { handleGit } from "./git-routes.ts";
+import { handleOpen } from "./open-routes.ts";
 import { handlePins } from "./pin-routes.ts";
 import { handlePanePin } from "./pane-pin-routes.ts";
 import { handleProjects } from "./project-routes.ts";
 import { handlePrefs } from "./push-routes.ts";
+import { handleQuotaLevel } from "./quota-level-routes.ts";
 import { handleReply } from "./reply-routes.ts";
 import { handleResume } from "./resume-routes.ts";
 import { handleSearch } from "./search-routes.ts";
@@ -26,6 +28,8 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleSearch(req, url, token)) ??
     (await handleAccount(req, url, token)) ??
     (await handleResume(req, url, token)) ??
+    (await handleQuotaLevel(req, url, token)) ??
+    (await handleOpen(req, url, token)) ??
     (await handleSessions(req, url, token)) ??
     (await handleProjects(req, url, token)) ??
     (await handleTasks(req, url, token)) ??
