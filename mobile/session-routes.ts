@@ -4,7 +4,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { agyChildren, agyDir, agySessForCwd, type AgySession, findAgyConversation, listAgySessions, transcriptPath } from "./agy-sessions.ts";
 import { agyOwnTokens, agyUsage } from "./agy-totals.ts";
-import { agyPage } from "./agy-history.ts";
+import { agyForward, agyPage } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
 import { claudeChildren, claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
@@ -20,9 +20,16 @@ import { findSessionFile, readHeader, type SessionInfo } from "./sessions.ts";
 import { nestSubs } from "./nest.ts";
 import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
 import { listPanes } from "./tmux.ts";
-import { readPage } from "./transcript.ts";
+import { readPage, type LineParser } from "./transcript.ts";
+import { readForward } from "./transcript-forward.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
+/** One page of a log file: older than `before` (the newest when absent), or with `after` the oldest messages first and the cursor to the ones after them. */
+const pageOf = (file: string, q: URLSearchParams, parser?: LineParser): Promise<{ entries: unknown[]; cursor?: number | null; next?: number | null }> => {
+  const after = num(q.get("after"));
+  return after !== undefined ? readForward(file, after, num(q.get("limit")), parser).then((p) => ({ ...p, cursor: null })) : readPage(file, num(q.get("before")), num(q.get("limit")), parser);
+};
+
 const num = (v: string | null): number | undefined => (v !== null && /^\d+$/.test(v) ? Number(v) : undefined);
 
 /**
@@ -104,7 +111,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
   const ompFile = ompChild?.file ?? findSessionFile(rawId);
   if (ompFile) {
     const head = await readHeader({ file: ompFile, mtime: 0, size: 0 });
-    const page = await readPage(ompFile, num(url.searchParams.get("before")), num(url.searchParams.get("limit")));
+    const page = await pageOf(ompFile, url.searchParams);
     void refreshStats(0);
     const all = sessionTotals();
     const own = totalsOfSession(all, ompFile);
@@ -128,7 +135,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   const claude = findClaudeSession(rawId);
   if (claude) {
-    const page = await readPage(claude.file, num(url.searchParams.get("before")), num(url.searchParams.get("limit")), claudeLineParser(rawId));
+    const page = await pageOf(claude.file, url.searchParams, claudeLineParser(rawId));
     const usage = await claudeUsage();
     const flat = claudeChildren(rawId);
     const children = nestSubs(flat, rawId).map((c) => withUsage(c, usage));
@@ -142,7 +149,10 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
 
   const agySession = findAgyConversation(rawId);
   if (!agySession) return fail(404, "Session not found.");
-  const page = await agyPage(rawId, num(url.searchParams.get("before")), num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId));
+  const after = num(url.searchParams.get("after"));
+  const page = after !== undefined
+    ? { ...(await agyForward(rawId, after, num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId))), cursor: null }
+    : await agyPage(rawId, num(url.searchParams.get("before")), num(url.searchParams.get("limit")) ?? 40, agyLineParser(rawId));
   const usage = agyUsage();
   const children = agyChildren(rawId).map((c) => withUsage(c, usage));
   const total = usage.get(rawId)?.tokens ?? 0;

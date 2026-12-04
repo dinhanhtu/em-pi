@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mediaUrl } from "../agy-media.ts";
-import { agyPage, firstTranscriptStep, HIST_BASE } from "../agy-history.ts";
+import { agyForward, agyPage, firstTranscriptStep, HIST_BASE } from "../agy-history.ts";
 import { agyLineParser } from "../agy-transcript.ts";
 
 const ID = "bb00000b-0000-4000-8000-00000000000b";
@@ -115,5 +115,21 @@ describe("agy history", () => {
     const third = await agyPage(ID, second.cursor!, 4, parse(), root);
     expect(third.entries.map((e) => e.id)).toEqual(["0:0", "2:0"]);
     expect(third.cursor).toBeNull();
+  });
+
+  test("reading forward from the start gives the same messages as paging back, history first", async () => {
+    const back: string[] = [];
+    for (let page = await agyPage(ID, undefined, 4, parse(), root); ; page = await agyPage(ID, page.cursor!, 4, parse(), root)) {
+      back.unshift(...page.entries.map((e) => e.id));
+      if (page.cursor === null) break;
+    }
+    const fwd: string[] = [];
+    let next: number | null = 0;
+    while (next !== null) {
+      const page: Awaited<ReturnType<typeof agyForward>> = await agyForward(ID, next, 3, parse(), root);
+      fwd.push(...page.entries.map((e) => e.id));
+      next = page.next;
+    }
+    expect(fwd).toEqual(back);
   });
 });

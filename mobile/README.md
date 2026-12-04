@@ -301,9 +301,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
   whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
   updates. Search, Copy and Share work on the paused text meanwhile.
-- **Top** in the transcript (next to *Select*, once you scroll down from the first message shown): jumps to the
-  oldest message loaded. A long session is read from its end in pages, so older messages sit behind the *Load
-  earlier* button at the top; the very start is not fetched in one go.
+- **Top** in the transcript (next to *Select*): goes to the true first message of the session. A long session
+  is read from its end in pages, so older messages sit behind *Load earlier*; when there are some, *Top* is
+  there even before you scroll, and it fetches the oldest page directly (`GET /api/sessions/:id?after=0`, the
+  oldest messages first, read from the start of the file, so a session of hundreds of MB opens at once) and
+  shows it from its first line. A *Load later* button then reads on towards the present (`after=<next>`), and
+  *Latest* jumps back to the newest messages; the view does not follow new messages while the end is not
+  loaded. Once everything is loaded, or when nothing older exists, *Top* just scrolls to the first message.
 - **Select** in the transcript (a button at the top right of the messages): pauses the transcript (new messages
   are not added and it stops following the end, which would move or drop your selection) and shows the same bar:
   touch and hold to select, **All**, **Copy**, **Done**. Done resumes and catches up on what came meanwhile.

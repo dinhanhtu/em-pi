@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { handleSessions } from "../session-routes.ts";
 import { findSessionFile, listSessions } from "../sessions.ts";
 import { readPage, renderEntry } from "../transcript.ts";
+import { readForward } from "../transcript-forward.ts";
 
 const ID_A = "01a142d2-b309-7547-9f21-2257ddb40fae";
 const ID_B = "01a22fa7-9602-73c0-b6f1-6758187ccef6";
@@ -74,6 +75,30 @@ describe("renderEntry", () => {
   });
 });
 
+describe("readForward", () => {
+  test("pages from the first message to the end of a multi-MB file with no gaps or duplicates", async () => {
+    const seen: string[] = [];
+    let next: number | null = 0;
+    let pages = 0;
+    while (next !== null) {
+      const page: Awaited<ReturnType<typeof readForward>> = await readForward(fileA, next, 25);
+      seen.push(...page.entries.map((e) => e.id));
+      next = page.next;
+      pages++;
+    }
+    expect(seen).toEqual(expected);
+    expect(pages).toBeGreaterThan(10);
+  });
+
+  test("the first page is the oldest entries, in chronological order", async () => {
+    const page = await readForward(fileA, 0, 5);
+    // A page ends on a whole line, and one assistant line is two entries.
+    expect(page.entries.map((e) => e.id)).toEqual(expected.slice(0, page.entries.length));
+    expect(page.entries.length).toBeGreaterThanOrEqual(5);
+    expect(page.next).not.toBeNull();
+  });
+});
+
 describe("readPage", () => {
   test("pages back through a multi-MB file with no gaps or duplicates", async () => {
     const seen: string[] = [];
@@ -129,6 +154,13 @@ describe("session list and routes", () => {
       [ID_B, "koufu-v1", "Newer"],
       [ID_A, "em", "Big one"],
     ]);
+  });
+
+  test("after=0 answers the start of a session, with the cursor to the rest and nothing older", async () => {
+    const body = (await (await get(`/api/sessions/${ID_A}?after=0&limit=5`, "t"))!.json()) as { entries: { id: string }[]; cursor: number | null; next: number | null };
+    expect(body.entries.map((e) => e.id)).toEqual(expected.slice(0, body.entries.length));
+    expect(body.cursor).toBeNull();
+    expect(body.next).not.toBeNull();
   });
 
   test("only real UUIDs resolve to a file", () => {

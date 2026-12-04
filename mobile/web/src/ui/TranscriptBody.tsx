@@ -16,9 +16,10 @@ export interface Page {
   children?: SessionRow[];
   entries: Entry[];
   cursor: number | null;
+  next?: number | null; // reading forward from the start: where the messages after these begin
 }
 
-type Mode = "replace" | "older" | "merge";
+type Mode = "replace" | "older" | "merge" | "start" | "later";
 
 /** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open. */
 export function TranscriptBody({ id, live = false, onPage }: { id: string; live?: boolean; onPage?: (p: Page) => void }) {
@@ -28,19 +29,22 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
   const [busy, setBusy] = useState(false);
   const [away, setAway] = useState(false);
   const [down, setDown] = useState(false); // scrolled away from the oldest message shown
+  const [later, setLater] = useState<number | null>(null); // the view starts at the session's first message and the rest is not loaded yet
   // While selecting, new messages are not added and the view does not follow the end: either would move or drop the selection.
   const [selecting, setSelecting] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const restore = useRef<number | null>(null); // scrollHeight before older messages were added
+  const toTop = useRef(false); // the first messages were just loaded: show them from their first line
   const inflight = useRef(false);
   const autoLoads = useRef(0);
   const current = useRef(id); // the session shown now: a slow reply for the previous one is dropped
   const onPageRef = useRef(onPage);
   onPageRef.current = onPage;
 
-  const load = useCallback(async (before: number | null, mode: Mode) => {
+  /** `at` is the cursor: the byte before which older messages are read, or (start, later) after which the next ones are. */
+  const load = useCallback(async (at: number | null, mode: Mode) => {
     if (inflight.current) return;
     inflight.current = true;
     if (mode !== "merge") {
@@ -49,14 +53,25 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     }
     try {
       const q = new URLSearchParams({ limit: "40" });
-      if (before !== null) q.set("before", String(before));
+      if (mode === "start" || mode === "later") q.set("after", String(at ?? 0));
+      else if (at !== null) q.set("before", String(at));
       const next = await get<Page>(`/api/sessions/${id}?${q}`);
       if (current.current !== id) return;
       if (mode === "merge") {
         setPage((old) => (old ? { ...next, cursor: old.cursor } : next)); // keep how far back the reader has paged
         setEntries((old) => mergeLatest(old, next.entries));
+      } else if (mode === "later") {
+        setEntries((old) => [...old, ...next.entries.filter((e) => !old.some((o) => o.id === e.id))]);
+        setLater(next.next ?? null);
+      } else if (mode === "start") {
+        setPage(next);
+        setLater(next.next ?? null);
+        setEntries(next.entries);
+        pinned.current = false;
+        toTop.current = true;
       } else {
         setPage(next);
+        if (mode === "replace") setLater(null);
         if (mode === "replace") pinned.current = true;
         else if (!pinned.current) restore.current = box.current?.scrollHeight ?? 0; // a reader at the end stays there
         setEntries((old) => (mode === "replace" ? next.entries : [...next.entries, ...old]));
@@ -74,20 +89,24 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     current.current = id;
     inflight.current = false;
     setEntries([]);
+    setLater(null);
     autoLoads.current = 0;
     void load(null, "replace");
   }, [load, id]);
 
   useEffect(() => {
-    if (!live || selecting) return;
+    if (!live || selecting || later !== null) return; // the newest messages would replace the first ones
     const t = setInterval(() => document.visibilityState === "visible" && void load(null, "merge"), 4000);
     return () => clearInterval(t);
-  }, [live, selecting, load]);
+  }, [live, selecting, later, load]);
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    if (restore.current !== null) {
+    if (toTop.current) {
+      el.scrollTop = 0;
+      toTop.current = false;
+    } else if (restore.current !== null) {
       el.scrollTop = el.scrollHeight - restore.current;
       restore.current = null;
     } else if (pinned.current) el.scrollTop = el.scrollHeight;
@@ -108,9 +127,8 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     setAway(!ends.atBottom);
     setDown(!ends.atTop);
   };
-  const top = () => {
-    box.current!.scrollTop = 0; // the oldest message loaded, where "Load earlier" is when there are older ones
-  };
+  // Older messages not loaded: go to the session's real first message, not just the oldest one loaded.
+  const top = () => (page?.cursor != null ? void load(0, "start") : void (box.current!.scrollTop = 0));
   // Images load after the text and push the end away: stay at the end if the reader was there.
   const keepPinned = () => {
     const el = box.current;
@@ -125,7 +143,7 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
     window.getSelection()?.removeAllRanges();
     setPickError(null);
     setSelecting(false);
-    if (live) void load(null, "merge"); // catch up on what came meanwhile
+    if (live && later === null) void load(null, "merge"); // catch up on what came meanwhile
   };
   const latest = () => {
     pinned.current = true;
@@ -157,16 +175,17 @@ export function TranscriptBody({ id, live = false, onPage }: { id: string; live?
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
         {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} /> : <Bubble key={b.entry.id} e={b.entry} />))}
+        {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}
       </div>
       {!selecting && entries.length > 0 && (
         <div className="float-row">
-          {down && <button className="latest" onClick={top}>Top</button>}
+          {(down || page?.cursor != null) && <button className="latest" disabled={busy} onClick={top}>Top</button>}
           <button className="latest" onClick={startSelecting}>Select</button>
         </div>
       )}
-      {away && !selecting && <button className="latest primary" onClick={latest}>Latest</button>}
+      {(away || later !== null) && !selecting && <button className="latest primary" onClick={latest}>Latest</button>}
     </div>
   );
 }

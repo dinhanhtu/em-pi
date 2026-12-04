@@ -13,6 +13,7 @@ import { agyDir, transcriptPath } from "./agy-sessions.ts";
 import { agySummary, clip } from "./agy-transcript.ts";
 import { stepSeconds } from "./agy-usage.ts";
 import { pageSize, readPage, type Entry, type LineParser } from "./transcript.ts";
+import { readForward } from "./transcript-forward.ts";
 
 export const HIST_BASE = 2 ** 40;
 const COPY = /\/[^\x00-\x1f"]*?\.tempmediaStorage\/media_[^\x00-\x1f"\s/]*?\.(?:png|jpe?g|webp|gif)/gi;
@@ -137,4 +138,21 @@ export async function agyPage(id: string, before: number | undefined, limit: num
   const hist = agyHistory(id, root);
   const fill = olderThan(hist, hist.length, Math.max(want - page.entries.length, 0));
   return { entries: [...fill.entries, ...page.entries], cursor: fill.cursor };
+}
+
+/**
+ * The oldest messages of an agy conversation first, `after` being the `next` of the page before (0 for the start):
+ * the database's older steps come before the log, so a cursor at or above HIST_BASE is a position in them and one
+ * below it a byte offset in the log.
+ */
+export async function agyForward(id: string, after: number, limit: number, parser: LineParser, root = agyDir()): Promise<{ entries: Entry[]; next: number | null }> {
+  const want = pageSize(limit);
+  const hist = agyHistory(id, root);
+  const at = after >= HIST_BASE ? after - HIST_BASE : after === 0 ? 0 : hist.length;
+  const own = hist.slice(at, at + want);
+  const reached = at + own.length;
+  if (reached < hist.length) return { entries: own, next: HIST_BASE + reached };
+  if (own.length >= want) return { entries: own, next: HIST_BASE + hist.length };
+  const log = await readForward(transcriptPath(root, id), after >= HIST_BASE || after === 0 ? 0 : after, want - own.length, parser);
+  return { entries: [...own, ...log.entries], next: log.next };
 }

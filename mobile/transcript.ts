@@ -86,7 +86,7 @@ export function renderEntry(obj: Record<string, unknown>): Entry[] {
 
 export type LineParser = (line: string) => Entry[];
 
-function parseLine(line: string): Entry[] {
+export function parseLine(line: string): Entry[] {
   // Skip usage/custom lines without parsing them: they dominate the file.
   if (!line.startsWith('{"type":"message"') && !line.startsWith('{"type":"compaction"')) return [];
   try {
