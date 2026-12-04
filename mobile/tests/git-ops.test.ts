@@ -146,6 +146,7 @@ describe("git for a pane's project", () => {
     expect(parseAction({ action: "stage", paths: ["a"] })).toEqual({ action: "stage", paths: ["a"] });
     expect(parseAction({ action: "stage-all" })).toEqual({ action: "stage-all" });
     expect(parseAction({ action: "switch", branch: "x" })).toEqual({ action: "switch", branch: "x" });
+    for (const action of ["push", "pull", "fetch"] as const) expect(parseAction({ action, force: true })).toEqual({ action });
     expect(parseAction({ action: "commit", message: "  hi  " })).toEqual({ action: "commit", message: "hi" });
     for (const bad of [null, {}, { action: "reset" }, { action: "stage" }, { action: "stage", paths: [] }, { action: "stage", paths: [1] }, { action: "switch" }, { action: "commit" }, { action: "commit", message: "   " }, { action: "commit", message: "x".repeat(4001) }, { action: "stage", paths: Array(201).fill("a") }]) {
       expect(typeof parseAction(bad)).toBe("string");

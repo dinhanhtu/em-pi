@@ -26,7 +26,8 @@ export function GitView({ id }: { id: string }) {
     setError(null);
     setNote(null);
     try {
-      const answer = await post<{ ok: boolean; commit?: string }>(base, body);
+      const answer = await post<{ ok: boolean; commit?: string; message?: string }>(base, body);
+      if (answer.message) setNote(answer.message);
       done?.(answer);
       return true;
     } catch (err) {
@@ -41,6 +42,13 @@ export function GitView({ id }: { id: string }) {
   // A switch rewrites the files an agent in this project is reading and editing.
   const switchTo = (branch: string) => {
     if (window.confirm(`Switch to ${branch}? An agent working in this project will see its files change.`)) void run({ action: "switch", branch }, () => setPicking(false));
+  };
+
+  const sync = (action: "push" | "pull") => {
+    if (!r) return;
+    // Both change something outside this phone: a pull rewrites files an agent may be reading, a push publishes commits.
+    const question = action === "pull" ? `Pull ${r.upstream ?? "the upstream"} into ${r.branch}? An agent working in this project will see its files change.` : `Push ${r.branch} to ${r.upstream ?? "origin"}?`;
+    if (window.confirm(question)) void run({ action });
   };
 
   const s = r ? gitSections(r.files) : null;
@@ -59,6 +67,11 @@ export function GitView({ id }: { id: string }) {
           <div className="git-branch-bar">
             <strong>{branchLine(r)}</strong>
             <button aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Branches"}</button>
+          </div>
+          <div className="git-sync">
+            <button disabled={busy} onClick={() => void run({ action: "fetch" })}>Fetch</button>
+            <button disabled={busy || !r.branch} onClick={() => sync("pull")}>Pull{r.behind ? ` ↓${r.behind}` : ""}</button>
+            <button disabled={busy || !r.branch} onClick={() => sync("push")}>Push{r.ahead ? ` ↑${r.ahead}` : ""}</button>
           </div>
           {picking && <GitBranches base={base} busy={busy} onSwitch={switchTo} onCreate={(branch) => void run({ action: "create", branch }, () => setPicking(false))} />}
           {!r.files.length && <div className="notice">Nothing to commit, working tree clean.</div>}

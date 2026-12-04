@@ -262,3 +262,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-commit button { min-height: 44px; }
 .git-error { white-space: pre-wrap; overflow-wrap: anywhere; }
 .git-note { padding: 6px; color: var(--ok); }
+.git-sync { display: flex; gap: 8px; }
+.git-sync button { flex: 1; min-height: 44px; }
