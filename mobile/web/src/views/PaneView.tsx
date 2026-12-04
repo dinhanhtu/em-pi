@@ -42,7 +42,6 @@ export function PaneView({ id }: { id: string }) {
       setMessage((err as Error).message);
     }
   };
-  const [reading, setReading] = useState(false);
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState({ index: -1, focus: 0 }); // -1: the last match, which is where the latest output is
@@ -56,8 +55,12 @@ export function PaneView({ id }: { id: string }) {
   const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
-  // The pane's current session, followed while the transcript is open so a new session replaces the old one.
-  const session = usePoll<{ id: string }>(reading ? `${base}/session` : null, 5000);
+  // An agent pane opens on its transcript (the reader's last choice is remembered). The pane's current session is followed
+  // so a new session replaces the old one; an agent with no session to read (Codex, Gemini...) shows its screen instead.
+  const [transcript, setTranscript] = useStoredFlag("pane-transcript", true);
+  const wantsReading = !!data?.agent && transcript;
+  const session = usePoll<{ id: string }>(wantsReading ? `${base}/session` : null, 5000);
+  const reading = wantsReading && !(session.error && !session.data);
 
   return (
     <div className="pane">
@@ -67,7 +70,7 @@ export function PaneView({ id }: { id: string }) {
         {data && (
           <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
         )}
-        {data?.agent && <button onClick={() => setReading((r) => !r)}>{reading ? "Screen" : "Transcript"}</button>}
+        {data?.agent && <button onClick={() => setTranscript(!reading)}>{reading ? "Screen" : "Transcript"}</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">

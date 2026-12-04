@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status, Task } from "./types.ts";
+import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status, Task, TaskDetail } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
 
@@ -283,4 +283,18 @@ export function badReply(status: number): string {
   if (status >= 502 && status <= 504) return `The dashboard can't be reached (${status}). Try again in a moment.`;
   if (status >= 200 && status < 300) return "The server sent a page instead of data. Reload the app to update it.";
   return `The server sent an unexpected reply (${status}).`;
+}
+
+/** The label and value rows a task's detail shows; what the board has no value for is left out. */
+export function taskFacts(d: TaskDetail): [string, string][] {
+  const rows: [string, string | null][] = [
+    ["Phase", d.phase],
+    ["File", d.file_path?.replace(/`/g, "") ?? null],
+    ["Spent", d.time_spent_mins ? `${minutesLabel(Math.round(d.time_spent_mins))}${d.human_time_mins ? ` (${minutesLabel(Math.round(d.human_time_mins))} by hand)` : ""}` : d.human_time_mins ? `${minutesLabel(Math.round(d.human_time_mins))} by hand` : null],
+    ["Tokens", d.total_tokens ? `${compact(d.total_tokens)}${d.tokens_estimated ? " (estimate)" : ""}` : null],
+    ["Done by", d.implementer],
+    ["Lane", d.lane],
+    ["Updated", d.updated_at ? d.updated_at.slice(0, 16).replace("T", " ") : null],
+  ];
+  return rows.filter((r): r is [string, string] => r[1] !== null);
 }

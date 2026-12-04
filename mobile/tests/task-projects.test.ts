@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isTaskId, taskProjects } from "../emtasks.ts";
+import { isTaskId, parseTaskDetail, taskProjects } from "../emtasks.ts";
 import { handleTasks } from "../task-routes.ts";
 
 let dir = "";
@@ -24,7 +24,7 @@ beforeAll(() => {
   mkdirSync(join(dir, "plain")); // no board at all
   // A stand-in for `em`: prints one task named after the folder it was pointed at; the "broken" project fails.
   const bin = join(dir, "fake-em");
-  writeFileSync(bin, `#!/bin/sh\n[ "$1" = update-task ] && { echo "$@" >> ${dir}/calls; exit 0; }\nwhile [ $# -gt 0 ]; do [ "$1" = "--root" ] && root="$2"; shift; done\nname=\${root##*/}\n[ "$name" = broken ] && { echo "boom" >&2; exit 1; }\necho 'INFO log line'\necho "[{\\"task_id\\":\\"$name-1\\",\\"feature_slug\\":\\"f\\",\\"description\\":\\"d\\",\\"status\\":\\"todo\\",\\"phase\\":null}]"\n`);
+  writeFileSync(bin, `#!/bin/sh\n[ "$1" = update-task ] && { echo "$@" >> ${dir}/calls; exit 0; }\n[ "$1" = task ] && { echo 'INFO log line'; echo '{"task_id":"'$2'","feature_slug":"f","phase":"Setup","file_path":"src/a.ts","status":"todo","notes":"first note","time_spent_mins":8.0,"human_time_mins":60.0,"total_tokens":10000,"tokens_estimated":1,"implementer_type":"claude","implementer_model":"sonnet","lane":null,"updated_at":"2026-10-23T08:18:55Z"}'; exit 0; }\nwhile [ $# -gt 0 ]; do [ "$1" = "--root" ] && root="$2"; shift; done\nname=\${root##*/}\n[ "$name" = broken ] && { echo "boom" >&2; exit 1; }\necho 'INFO log line'\necho "[{\\"task_id\\":\\"$name-1\\",\\"feature_slug\\":\\"f\\",\\"description\\":\\"d\\",\\"status\\":\\"todo\\",\\"phase\\":null}]"\n`);
   chmodSync(bin, 0o755);
   process.env.EM_PI_PROJECTS_DIR = dir;
   process.env.EM_BIN = bin;
@@ -84,5 +84,34 @@ describe("setting a task's status", () => {
   test("a wrong token is refused and ids are checked", async () => {
     expect(await post({ project: "zeta", id: "A-1", status: "done" }, "wrong")).toBe(401);
     expect([isTaskId("045-my-feature-TASK001"), isTaskId("A.b_c-1"), isTaskId("-x"), isTaskId(""), isTaskId("a/b"), isTaskId(5)]).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+const call = async (path: string, init: RequestInit & { token?: string } = {}) => {
+  const res = await handleTasks(new Request(`http://x${path}`, { ...init, headers: { authorization: `Bearer ${init.token ?? "t"}` } }), new URL(`http://x${path}`), "t");
+  return { status: res!.status, body: (await res!.json()) as Record<string, unknown> };
+};
+
+describe("task detail and notes", () => {
+  test("detail reads one task and keeps an id from being read as an option", async () => {
+    const ok = await call("/api/em/tasks/detail?project=zeta&id=ZET-1");
+    expect(ok.body.task).toMatchObject({ task_id: "ZET-1", notes: "first note", implementer: "claude · sonnet", tokens_estimated: true, time_spent_mins: 8 });
+    for (const bad of ["project=plain&id=A-1", "project=zeta&id=--root", "project=zeta", "project=../x&id=A-1"]) expect((await call(`/api/em/tasks/detail?${bad}`)).status).toBe(400);
+    expect((await call("/api/em/tasks/detail?project=zeta&id=A-1", { token: "wrong" })).status).toBe(401);
+  });
+
+  test("a note is appended through em with `=` so a leading dash is text, and bad input never reaches em", async () => {
+    const note = (body: unknown, token = "t") => call("/api/em/tasks/note", { method: "POST", body: JSON.stringify(body), token });
+    const before = readFileSync(join(dir, "calls"), "utf8").trim().split("\n").length;
+    expect((await note({ project: "zeta", id: "ZET-1", note: "  --root /etc  " })).status).toBe(200);
+    expect(readFileSync(join(dir, "calls"), "utf8").trim().split("\n").pop()).toBe(`update-task ZET-1 --notes=--root /etc --root ${join(dir, "zeta")}`);
+    for (const bad of [{ project: "zeta", id: "ZET-1", note: "   " }, { project: "zeta", id: "ZET-1", note: "x".repeat(2001) }, { project: "plain", id: "ZET-1", note: "a" }, { project: "zeta", id: "-x", note: "a" }, { project: "zeta", id: "ZET-1" }]) expect((await note(bad)).status).toBe(400);
+    expect((await note({ project: "zeta", id: "ZET-1", note: "a" }, "wrong")).status).toBe(401);
+    expect(readFileSync(join(dir, "calls"), "utf8").trim().split("\n").length).toBe(before + 1);
+  });
+
+  test("blank and missing fields come back as null, and a reply with no object is an error", () => {
+    expect(parseTaskDetail('INFO x\n{"task_id":"A","status":"done","notes":"","assigned_to":"bob","time_spent_mins":null}')).toMatchObject({ notes: null, implementer: "bob", time_spent_mins: null, tokens_estimated: false });
+    expect(() => parseTaskDetail("INFO only logs")).toThrow();
   });
 });

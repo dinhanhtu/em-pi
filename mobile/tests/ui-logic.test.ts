@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply } from "../web/src/logic.ts";
+import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 
@@ -402,5 +402,16 @@ describe("badReply", () => {
     expect(badReply(401)).toContain("Signed out");
     expect(badReply(200)).toContain("Reload the app");
     expect(badReply(500)).toBe("The server sent an unexpected reply (500).");
+  });
+});
+
+describe("task detail", () => {
+  const base = { task_id: "A-1", feature_slug: "f", phase: null, file_path: null, status: "todo", notes: null, time_spent_mins: null, human_time_mins: null, total_tokens: null, tokens_estimated: false, implementer: null, lane: null, updated_at: null };
+  test("only what the board has is shown, with estimates marked and the file's backticks dropped", () => {
+    expect(taskFacts(base)).toEqual([]);
+    expect(taskFacts({ ...base, phase: "Setup", file_path: "`src/app.ts`", time_spent_mins: 8, human_time_mins: 60, total_tokens: 10000, tokens_estimated: true, implementer: "claude · sonnet", updated_at: "2026-10-23T08:18:55Z" })).toEqual([
+      ["Phase", "Setup"], ["File", "src/app.ts"], ["Spent", "8m (1h 0m by hand)"], ["Tokens", "10K (estimate)"], ["Done by", "claude · sonnet"], ["Updated", "2026-10-23 08:18"],
+    ]);
+    expect(taskFacts({ ...base, human_time_mins: 90 })).toEqual([["Spent", "1h 30m by hand"]]);
   });
 });

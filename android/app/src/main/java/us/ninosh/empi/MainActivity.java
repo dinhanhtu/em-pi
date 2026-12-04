@@ -27,8 +27,8 @@ import android.webkit.URLUtil;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.FileInputStream;
@@ -326,19 +326,31 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Lets the dashboard's picture button open the phone's file picker. */
+    /**
+     * Lets the dashboard's picture button open the phone's file picker. The page's own request is tried first, then the
+     * system document picker, which every phone has; when neither opens, the button says so instead of doing nothing.
+     */
     private final class Chooser extends WebChromeClient {
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
-            try {
-                startActivityForResult(params.createIntent(), REQ_FILE);
-            } catch (RuntimeException e) {
-                fileCallback = null;
-                return false;
+            Intent[] tries = {
+                    params.createIntent(),
+                    new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+            };
+            for (Intent pick : tries) {
+                try {
+                    startActivityForResult(pick, REQ_FILE);
+                    return true;
+                } catch (RuntimeException e) {
+                    // No app handles this request: try the next.
+                }
             }
-            return true;
+            fileCallback = null;
+            Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 

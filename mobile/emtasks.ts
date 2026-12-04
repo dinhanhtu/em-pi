@@ -78,14 +78,68 @@ export const SETTABLE = ["todo", "in-progress", "done", "blocked", "failed"] as 
 /** A task id as `em` prints them: letters, digits, `.`, `_`, `-`; never starting with `-`, so it cannot pass as an option. */
 export const isTaskId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(id);
 
+async function runEm(args: string[], project: string, env: Record<string, string | undefined>): Promise<string> {
+  const proc = Bun.spawn([env.EM_BIN ?? "em", ...args, "--root", join(projectsRoot(), project)], { stdout: "pipe", stderr: "pipe", timeout: 15_000 });
+  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  if (code !== 0) throw new Error(`em ${args[0]} exited ${code}: ${(err || out).trim().split("\n").pop()}`);
+  return out;
+}
+
 /** Set one task's status on a project's board (`em update-task`). */
 export async function setTaskStatus(project: string, id: string, status: string, env: Record<string, string | undefined> = process.env): Promise<void> {
   if (!(SETTABLE as readonly string[]).includes(status)) throw new Error(`Unknown status: ${status}`);
-  const proc = Bun.spawn([env.EM_BIN ?? "em", "update-task", id, "--status", status, "--root", join(projectsRoot(), project)], {
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: 15_000,
-  });
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
-  if (code !== 0) throw new Error(`em update-task exited ${code}: ${(err || out).trim().split("\n").pop()}`);
+  await runEm(["update-task", id, "--status", status], project, env);
+}
+
+export const MAX_NOTE = 2000;
+
+/** Adds a note to a task (`em update-task --notes`, which appends); `=` keeps a note that starts with `-` from being read as an option. */
+export async function addTaskNote(project: string, id: string, note: string, env: Record<string, string | undefined> = process.env): Promise<void> {
+  await runEm(["update-task", id, `--notes=${note}`], project, env);
+}
+
+export interface TaskDetail {
+  task_id: string;
+  feature_slug: string;
+  phase: string | null;
+  file_path: string | null;
+  status: string;
+  notes: string | null;
+  time_spent_mins: number | null;
+  human_time_mins: number | null;
+  total_tokens: number | null;
+  tokens_estimated: boolean;
+  implementer: string | null;
+  lane: string | null;
+  updated_at: string | null;
+}
+
+const text = (v: unknown): string | null => (v == null || v === "" ? null : String(v));
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** The fields of `em task <id> --json` the phone shows; the CLI prints tracing lines before the object. */
+export function parseTaskDetail(stdout: string): TaskDetail {
+  const at = stdout.search(/^\{/m);
+  if (at < 0) throw new Error("em printed no task");
+  const r = JSON.parse(stdout.slice(at)) as Record<string, unknown>;
+  const who = [text(r.implementer_type), text(r.implementer_model)].filter(Boolean).join(" · ");
+  return {
+    task_id: String(r.task_id ?? ""),
+    feature_slug: String(r.feature_slug ?? ""),
+    phase: text(r.phase),
+    file_path: text(r.file_path),
+    status: String(r.status ?? ""),
+    notes: text(r.notes),
+    time_spent_mins: num(r.time_spent_mins),
+    human_time_mins: num(r.human_time_mins),
+    total_tokens: num(r.total_tokens),
+    tokens_estimated: Boolean(r.tokens_estimated),
+    implementer: who || text(r.assigned_to),
+    lane: text(r.lane),
+    updated_at: text(r.updated_at),
+  };
+}
+
+export async function getTaskDetail(project: string, id: string, env: Record<string, string | undefined> = process.env): Promise<TaskDetail> {
+  return parseTaskDetail(await runEm(["task", id, "--json"], project, env));
 }

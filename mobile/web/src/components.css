@@ -302,3 +302,10 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .send-to select { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .send-to button { min-height: 44px; flex: none; }
 .offline-note { margin: 8px 14px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; text-align: center; }
+.task-detail { padding: 8px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.facts { margin: 0; display: grid; gap: 4px; font-size: 13px; }
+.facts div { display: flex; gap: 10px; }
+.facts dt { flex: none; width: 64px; color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.task-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; }
+.task-detail textarea { flex: 1; min-width: 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; resize: vertical; }

@@ -15,7 +15,8 @@ needs no camera permission and has no camera code. Needs Google Play services.
    pairing screen again.
 
 The WebView may only show the paired server; links to other sites open in the browser. The picture button in the
-composer opens the phone's file picker.
+composer opens the phone's file picker: the page's own request first, then the system document picker, and a message
+when the phone has no app that can pick a picture.
 
 - **Downloads** (*Download .md* on a session): the system download manager fetches the file with the device's cookie
   and saves it to the Downloads folder, with its usual notification. Only URLs on the paired server are fetched

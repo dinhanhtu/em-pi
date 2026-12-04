@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { agentTargets, projectOf, taskPrompt } from "../logic.ts";
 import type { Pane, Task } from "../types.ts";
+import { TaskDetailView } from "./TaskDetailView.tsx";
 
 const SETTABLE = ["todo", "in-progress", "done", "blocked", "failed"] as const;
 
@@ -65,6 +66,7 @@ export function TaskRow({ task, project, onChanged }: { task: Task; project: str
         <span className="chip">{task.status}</span>
       </button>
       {open && <TaskActions task={task} project={project} onChanged={onChanged} />}
+      {open && <TaskDetailView project={project} id={task.task_id} />}
     </div>
   );
 }

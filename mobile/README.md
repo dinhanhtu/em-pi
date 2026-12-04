@@ -169,6 +169,10 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   and the id plain letters, digits, `.`, `_` and `-`, so it cannot pass as an option). **Send to agent** types
   "Work on the <project> task <id>: <description>" into the chosen pane, listing agents in that task's project first,
   then idle before working before needs-you.
+  A tapped task also shows what the board has on it (phase, file, time spent against the by-hand estimate, tokens with
+  "(estimate)" when they are one, who did it, last update) and its notes, with a box to **add a note**
+  (`GET /api/em/tasks/detail?project=&id=`, `POST /api/em/tasks/note {project, id, note}`; up to 2000 characters, passed
+  to `em update-task --notes=<text>`, which appends, so a note starting with `-` stays text).
 - **Agent view** shows the last 80 lines of a pane (refreshed every 1.5 s) and
   sends one literal line, or one of these keys: Enter, Escape, Tab, BSpace (Backspace), BTab (Shift+Tab), DC (Delete), Home, End, PageUp, PageDown, Up, Down, Left, Right,
   y, n, `[`, `]`, `C-<letter>` (Ctrl) or `M-<letter, digit, [, ] or a named key>` (Alt). Input is accepted only for panes running `omp` (directly or in an
@@ -291,6 +295,8 @@ Spec: `specs/002-session-transcripts/`.
     past the 60-newest cut.
 - **Transcript button** in a pane's view swaps the terminal for that pane's own session, in the same
   view, so the quick keys and the composer stay under it; the same button then reads **Screen**.
+  An agent pane opens on its transcript, and the last choice is remembered on that phone; an agent with no session to
+  read (Codex, Gemini and others) shows its screen instead.
   It follows the session: new messages are added every 4 s (the view stays at the end only if you
   were there, otherwise *Latest* appears), and a New session or Resume from the Session menu switches
   to the new session. The session is exact when the omp process holds its session file open,
