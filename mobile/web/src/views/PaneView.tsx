@@ -72,7 +72,7 @@ export function PaneView({ id }: { id: string }) {
         {data && (
           <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
         )}
-        {data?.agent && <button onClick={() => setTranscript(!reading)}>{reading ? "Screen" : "Transcript"}</button>}
+        {data?.agent && <button onClick={() => setTranscript(!transcript)}>{transcript ? "Screen" : "Transcript"}</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
