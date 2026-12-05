@@ -599,7 +599,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "Pinned <account> to this session for <provider>", and the strip then shows that account with its quota, matched to the quota
   cache by email or account id. The cache has no email for the Claude account, so an account matching no omp entry is taken to be
   it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
-  session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise); the answer is kept
+  session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel; the answer is kept
   10 minutes, since the account can be re-pinned from the pane.
 - **Context on the pane cards.** An omp pane's card ends its totals line with how full the context is ("context 25%", amber from
   70%, red from 90%), so the one about to run out shows in the list. It is the same figure as the pane's account strip, read from

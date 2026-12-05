@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
+import { whenIdle } from "../idleRetry.ts";
 import { contextLabel, contextPercent, contextTone, timeAgo } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
 import { Meter } from "./QuotaStrip.tsx";
@@ -16,6 +17,9 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [compacting, setCompacting] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const stop = useRef(false);
+  useEffect(() => () => void (stop.current = true), []);
   if (!data) return null;
   const compact = async () => {
     if (!window.confirm("Compact this agent's context? It summarises the conversation to free space, and is busy while it does.")) return;
@@ -31,15 +35,22 @@ export function PaneAccount({ paneId }: { paneId: string }) {
     }
   };
   const ask = async () => {
+    if (waiting) {
+      stop.current = true; // a second tap cancels the wait
+      return;
+    }
+    stop.current = false;
     setAsking(true);
     setAskError(null);
     try {
-      await post(`/api/panes/${encodeURIComponent(paneId)}/detect-account`);
-      reload();
+      const end = await whenIdle(() => post(`/api/panes/${encodeURIComponent(paneId)}/detect-account`), { stopped: () => stop.current, onWaiting: () => setWaiting(true) });
+      if (end === "done") reload();
+      else if (end === "gave up") setAskError("omp stayed busy for 10 minutes: tap again when it is idle.");
     } catch (err) {
       setAskError((err as Error).message);
     } finally {
       setAsking(false);
+      setWaiting(false);
     }
   };
   const who = [data.agent, data.provider && data.provider !== data.agent ? data.provider : null, data.account].filter(Boolean).join(" \u00b7 ");
@@ -77,8 +88,8 @@ export function PaneAccount({ paneId }: { paneId: string }) {
       )}
       {data.note && <div className="pane-account-note">{data.note}</div>}
       {data.canDetect && (
-        <button className="pane-account-ask" disabled={asking} onClick={() => void ask()} title="Types /session pin active in this pane: omp pins the account it is already using to this session and says which. Only when it is idle.">
-          {asking ? "Asking omp…" : "Ask omp which account"}
+        <button className="pane-account-ask" disabled={asking && !waiting} onClick={() => void ask()} title="Types /session pin active in this pane: omp pins the account it is already using to this session and says which. It waits for the agent to be idle.">
+          {waiting ? "Waiting for omp to finish… tap to cancel" : asking ? "Asking omp…" : "Ask omp which account"}
         </button>
       )}
       {askError && <div className="pane-account-note pane-account-error" role="alert">{askError}</div>}
