@@ -15,6 +15,8 @@ export interface Pane {
   status: Status;
   lastChange: number;
   lastPrompt?: string | null;
+  /** The first words of what an omp agent last said. */
+  lastReply?: string | null;
   totals?: { cost: number | null; tokens: number } | null; // session total for the agent in this pane
   /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
   context?: { tokens: number; window: number | null; model: string | null } | null;

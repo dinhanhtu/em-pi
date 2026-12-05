@@ -10,6 +10,7 @@ import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { paneMutes } from "./pane-mutes.ts";
 import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
+import { lastReply } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { agentBusy, paneStatus } from "./pane-status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
@@ -48,6 +49,7 @@ export async function paneSnapshot() {
       status: paneStatus(agent, captured, busy, file),
       lastChange,
       lastPrompt,
+      lastReply: file ? lastReply(file) : null,
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
       context: file ? contextOfFile(file, "omp", now) : null,
       preview,

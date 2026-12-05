@@ -87,6 +87,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
           {pane.agent && <StatusChip status={pane.status} />}
         </div>
         {pane.lastPrompt ? <div className="prompt">{pane.lastPrompt}</div> : <div className="prompt dim">{last || "(no output)"}</div>}
+        {pane.lastReply && <div className="reply">{pane.lastReply}</div>}
       </a>
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
