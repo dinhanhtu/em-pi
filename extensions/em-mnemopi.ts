@@ -29,13 +29,47 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "fs";
 import { homedir } from "os";
 import { basename, join } from "path";
+import { isOmpHost } from "./em-designer.ts";
 
 const DISABLED = process.env.EM_MNEMOPI === "0";
+/** Roughly 500 tokens: the block is paid for on every turn it stays in the transcript. */
+export const MEMORY_BUDGET_CHARS = 2000;
+
+/**
+ * The session-start block: newest first, repeated facts once, and as many as fit the budget. A fact that changed leaves its
+ * old wording in the bank, so putting the newest first is what lets the model read the current one.
+ */
+export function memoryBlock(results: { content: string; timestamp?: string | null }[], budget = MEMORY_BUDGET_CHARS): string | null {
+  const newestFirst = [...results].sort((a, b) => (b.timestamp ?? "").localeCompare(a.timestamp ?? ""));
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  let used = 0;
+  for (const r of newestFirst) {
+    const text = r.content.trim().replace(/\s+/g, " ");
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    const line = `• ${r.timestamp ? `(${r.timestamp.slice(0, 10)}) ` : ""}${text}`;
+    if (used + line.length > budget) break;
+    seen.add(key);
+    lines.push(line);
+    used += line.length;
+  }
+  if (lines.length === 0) return null;
+  return [
+    "[project memory — from prior sessions, newest first; where two entries disagree the newer one is current]",
+    "",
+    ...lines,
+    "",
+    "(Use /memory recall <query> for targeted recall. Treat as heuristic context, not authoritative source.)",
+  ].join("\n");
+}
 
 type MnemopiModule = typeof import("@oh-my-pi/pi-mnemopi");
 
 export default function (pi: ExtensionAPI) {
-  if (DISABLED) return;
+  // omp ships its own mnemopi backend (banks under ~/.omp/agent/memories) and its own /memory command; this extension's
+  // separate banks under ~/.pi/mnemopi are never written there, so it would only shadow the built-in command.
+  if (DISABLED || isOmpHost(pi)) return;
 
   let mnemopiMod: MnemopiModule | null = null;
   let memoryInstance: InstanceType<MnemopiModule["Mnemopi"]> | null = null;
@@ -83,26 +117,19 @@ export default function (pi: ExtensionAPI) {
     return memoryInstance;
   }
 
-  // On session start: inject compact project memory into context
+  // On session start: inject compact project memory into context, once per session (session_start also fires on resume and
+  // /reload, and each injection would stay in the transcript), without starting a turn.
   pi.on("session_start", async (_event, ctx) => {
     const cwd = process.cwd();
     const mod = await loadMnemopi();
     if (!mod) return;
 
     try {
+      if (ctx.sessionManager.getBranch().some((e) => e.type === "custom_message" && e.customType === "em_memory")) return;
       const mem = await getMemory(mod, cwd);
-      const results = await mem.recall("project summary decisions constraints", 10);
-      if (results.length === 0) return;
-
-      const lines = [
-        "[project memory — from prior sessions]",
-        "",
-        ...results.map((r) => `• ${r.content.trim()}`),
-        "",
-        "(Use /memory recall <query> for targeted recall. Treat as heuristic context, not authoritative source.)",
-      ];
-
-      await pi.sendUserMessage(lines.join("\n"));
+      const block = memoryBlock(await mem.recall("project summary decisions constraints", 10));
+      if (!block) return;
+      pi.sendMessage({ customType: "em_memory", content: block, display: true }, { deliverAs: "nextTurn" });
     } catch (err) {
       console.error(`em-mnemopi: recall on session_start failed — ${String(err)}`);
     }

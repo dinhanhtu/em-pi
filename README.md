@@ -43,7 +43,8 @@ Extensions shipping with the package:
 | `em-workspace` | Detects `.em-sdd/` (or legacy `.ai-workspace/`), injects constitution + code-quality rules, `/em` tools status command |
 | `em-designer` | UI/UX workflow via `omp-designer` v5 — anti-slop direction, conditional design skills, layout & screenshot QA (`/designer`) |
 | `em-snapcompact` | Replaces LLM summarisation with local bitmap-frame context compression (zero API cost) |
-| `em-mnemopi` | Persistent SQLite project memory — recall prior decisions across sessions (`/memory`) |
+| `em-autocompact` | Compacts a bloated session at open and mid-session, and logs what each compaction bought (`~/.local/state/em-pi/compaction.jsonl`) |
+| `em-mnemopi` | Persistent SQLite project memory for upstream pi — recall prior decisions across sessions (`/memory`); omp has its own, so it stays out of omp |
 | `em-ttsr` | Generates Pi TTSR stream rules from `behaviors.json` at implement-session start (`/ttsr-status`) |
 | `em-bedrock` | Auto-registers AWS Bedrock as a Pi provider when credentials are detected (`/bedrock`) |
 
@@ -64,7 +65,7 @@ EM_SNAPCOMPACT=0 pi ...
 
 #### em-mnemopi
 
-Gives Pi agents SQLite memory that persists between sessions, scoped per project. Automatically injects a compact recall summary at session start. The `sdd-implement` skill calls `retain()` after each task to build up a project knowledge base.
+Gives upstream Pi agents SQLite memory that persists between sessions, scoped per project. Injects a compact recall summary at session start: once per session, newest facts first, capped at about 500 tokens. On omp the extension does nothing: omp's own mnemopi backend and `/memory` command do this job. The `sdd-implement` skill calls `retain()` after each task to build up a project knowledge base.
 
 ```bash
 # Install

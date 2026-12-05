@@ -73,6 +73,9 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 const DISABLED = process.env.EM_AUTOCOMPACT === "0";
 const START_THRESHOLD_PERCENT = 10;
@@ -80,6 +83,32 @@ const MID_SESSION_THRESHOLD_PERCENT = 40;
 export const MIN_USER_TURNS = 2;
 /** Delay before re-checking idle state after turn_end (see header). */
 const MID_SESSION_CHECK_DELAY_MS = 500;
+
+export interface CompactionRecord {
+  at: string;
+  label: string;
+  tokensBefore: number;
+  tokensAfter: number | null;
+  contextWindow: number;
+}
+
+/** One line for the notification and the log: what a compaction bought, so thresholds can be tuned from data. */
+export function describeCompaction(r: CompactionRecord): string {
+  const pct = (tokens: number) => `${((tokens / r.contextWindow) * 100).toFixed(0)}%`;
+  const after = r.tokensAfter === null ? "?" : pct(r.tokensAfter);
+  return `${r.label} compacted ${pct(r.tokensBefore)} → ${after} of context (${r.tokensBefore} → ${r.tokensAfter ?? "?"} tokens)`;
+}
+
+const LOG_PATH = join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"), "em-pi", "compaction.jsonl");
+
+function logCompaction(record: CompactionRecord): void {
+  try {
+    mkdirSync(dirname(LOG_PATH), { recursive: true });
+    appendFileSync(LOG_PATH, `${JSON.stringify(record)}\n`);
+  } catch {
+    // Telemetry only: a read-only state dir must not break compaction.
+  }
+}
 
 export function resolveThreshold(envVar: string, defaultPercent: number): number {
   const raw = process.env[envVar];
@@ -114,9 +143,20 @@ export default function (pi: ExtensionAPI) {
   function forceCompact(ctx: ExtensionContext, usagePercent: number, label: string) {
     compacting = true;
     ctx.ui.notify(`${label} at ${usagePercent.toFixed(0)}% context — auto-compacting`, "info");
+    const before = ctx.getContextUsage();
     ctx.compact({
-      onComplete: () => {
+      onComplete: (result) => {
         compacting = false;
+        const after = ctx.getContextUsage();
+        const record: CompactionRecord = {
+          at: new Date().toISOString(),
+          label,
+          tokensBefore: result?.tokensBefore ?? before?.tokens ?? 0,
+          tokensAfter: after?.tokens ?? null,
+          contextWindow: after?.contextWindow ?? before?.contextWindow ?? 1,
+        };
+        logCompaction(record);
+        ctx.ui.notify(describeCompaction(record), "info");
       },
       onError: (error) => {
         compacting = false;

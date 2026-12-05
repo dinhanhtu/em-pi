@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { hasCutPoint, MIN_USER_TURNS, resolveThreshold } from "../extensions/em-autocompact.ts";
+import { describeCompaction, hasCutPoint, MIN_USER_TURNS, resolveThreshold } from "../extensions/em-autocompact.ts";
 
 const ENV_VAR = "EM_AUTOCOMPACT_TEST_THRESHOLD";
 
@@ -74,5 +74,17 @@ describe("hasCutPoint", () => {
       { type: "message", message: { role: "user" } },
     ];
     expect(hasCutPoint(fakeCtx(entries))).toBe(false);
+  });
+});
+
+describe("describeCompaction", () => {
+  const base = { at: "2026-12-05T00:00:00Z", label: "Session", contextWindow: 200_000 };
+  test("reports before and after as a share of the window", () => {
+    expect(describeCompaction({ ...base, tokensBefore: 90_000, tokensAfter: 8_000 })).toBe(
+      "Session compacted 45% → 4% of context (90000 → 8000 tokens)",
+    );
+  });
+  test("an unknown after-size is shown as unknown, not as zero", () => {
+    expect(describeCompaction({ ...base, tokensBefore: 90_000, tokensAfter: null })).toContain("→ ? of context");
   });
 });

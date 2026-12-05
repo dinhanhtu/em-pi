@@ -26,6 +26,12 @@ function getGitContext(cwd: string): string | null {
   }
 }
 
+/** The snapshot is dated because it stays in the transcript while the tree keeps changing; the date is what tells the model it may be stale. */
+export function formatGitContext(context: string, now: Date): string {
+  const at = now.toTimeString().slice(0, 5);
+  return `gitStatus (snapshot at ${at}; run git status for the current state): ${context}`;
+}
+
 export default function gitContext(pi: ExtensionAPI): void {
   let injected = false;
 
@@ -37,17 +43,21 @@ export default function gitContext(pi: ExtensionAPI): void {
     return {
       message: {
         customType: "git-context",
-        content: `gitStatus: ${context}`,
+        content: formatGitContext(context, new Date()),
         display: true,
         details: context,
       },
     };
   });
 
-  // Re-inject git context after compaction so it survives in the new context window.
-  pi.on("session_compact", async (_event, ctx) => {
+  // Re-inject git context after compaction so it survives in the new context window. Compaction usually ends while the agent
+  // is idle, and a user message would start a model turn nobody asked for; a next-turn message rides along with the next prompt.
+  pi.on("session_compact", async () => {
     const context = getGitContext(process.cwd());
     if (!context) return;
-    await pi.sendUserMessage(`gitStatus: ${context}`, { deliverAs: "steer" });
+    pi.sendMessage(
+      { customType: "git-context", content: formatGitContext(context, new Date()), display: false, details: context },
+      { deliverAs: "nextTurn" },
+    );
   });
 }
