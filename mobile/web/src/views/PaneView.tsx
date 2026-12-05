@@ -80,13 +80,17 @@ export function PaneView({ id }: { id: string }) {
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
+        <div className="pane-tools-row">
+        <div className="pane-tools-scroll">
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
         <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data?.agent && <button aria-pressed={data.watching} title="One notification when its current run ends" onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
         {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
         {data?.interactive && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
+        </div>
         <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
+        </div>
         {more && (
           <div className="pane-more">
             {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}

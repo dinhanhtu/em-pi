@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
 import { whenIdle } from "../idleRetry.ts";
-import { contextLabel, contextPercent, contextTone, timeAgo } from "../logic.ts";
+import { accountSummary, contextLabel, contextPercent, contextTone, timeAgo } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
+import { ChevronIcon } from "./icons.tsx";
 import { Meter } from "./QuotaStrip.tsx";
 
 /**
@@ -18,6 +19,7 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const [askError, setAskError] = useState<string | null>(null);
   const [compacting, setCompacting] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  const [open, setOpen] = useStoredFlag("pane-account-open", false); // closed: two lines, so the transcript gets the screen
   const stop = useRef(false);
   useEffect(() => () => void (stop.current = true), []);
   if (!data) return null;
@@ -53,7 +55,7 @@ export function PaneAccount({ paneId }: { paneId: string }) {
       setWaiting(false);
     }
   };
-  const who = [data.agent, data.provider && data.provider !== data.agent ? data.provider : null, data.account].filter(Boolean).join(" \u00b7 ");
+  const sum = accountSummary(data);
   const shown = data.windows.length > 0 || !!data.candidates?.length;
   const ctx = data.context;
   const ctxPct = ctx ? contextPercent(ctx) : null;
@@ -62,7 +64,16 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   return (
     <section className="pane-account" aria-label="Agent account and remaining quota">
-      <div className="pane-account-who">{who}</div>
+      <button className="pane-account-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the account details" : "Show quota, context and account details"}>
+        <span className="pane-account-text">
+          <span className="pane-account-who">{sum.who}</span>
+          <span className="pane-account-line">
+            {sum.parts.map((p, i) => <span key={p.text}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>)}
+          </span>
+        </span>
+        <ChevronIcon up={open} />
+      </button>
+      {open && <div className="pane-account-body">
       {data.windows.length > 0 && <div className="pane-account-meters">{data.windows.map((w) => <Meter key={w.key} w={w} />)}</div>}
       {data.candidates?.map((c) => (
         <div className="quota-row" key={c.label}>
@@ -95,6 +106,7 @@ export function PaneAccount({ paneId }: { paneId: string }) {
       {askError && <div className="pane-account-note pane-account-error" role="alert">{askError}</div>}
       {data.detectedAt && <div className="pane-account-note">Asked omp {timeAgo(data.detectedAt)}: it pinned this account to the session.</div>}
       {age !== null && age > 300000 && shown && <div className="quota-stale">Quota numbers are {timeAgo(data.fetchedAt! * 1000)} old</div>}
+      </div>}
     </section>
   );
 }

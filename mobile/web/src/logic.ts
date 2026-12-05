@@ -138,6 +138,18 @@ export const contextPercent = (c: { tokens: number; window: number | null }): nu
 /** Green until a context is 70% full, amber to 90%, then red: when an agent will compact or slow down. */
 export const contextTone = (percent: number): QuotaTone => (percent < 70 ? "ok" : percent < 90 ? "warn" : "bad");
 
+/** The collapsed account strip: who, and the few numbers worth seeing without opening it. */
+export function accountSummary(a: { agent: string; provider: string | null; account: string | null; windows: { key: string; remaining: number }[]; candidates?: unknown[]; canDetect?: boolean; context?: { tokens: number; window: number | null } }): { who: string; parts: { text: string; tone: QuotaTone }[] } {
+  const who = [a.agent, a.provider && a.provider !== a.agent ? a.provider : null, a.account].filter(Boolean).join(" \u00b7 ");
+  const parts: { text: string; tone: QuotaTone }[] = a.windows.map((w) => ({ text: `${w.key} ${w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining)}%`, tone: quotaTone(w.remaining) }));
+  if (parts.length === 0 && a.candidates?.length) parts.push({ text: "account not known", tone: "warn" });
+  else if (parts.length === 0 && a.canDetect) parts.push({ text: "account not known", tone: "warn" });
+  const c = a.context ? cardContext(a.context) : null;
+  if (c) parts.push(c);
+  else if (a.context) parts.push({ text: `context ${compact(a.context.tokens)}`, tone: "ok" });
+  return { who, parts };
+}
+
 /** What a pane card says about the context: "context 25%" and its tone, or null when there is no window to measure against. */
 export function cardContext(c: { tokens: number; window: number | null } | null | undefined): { text: string; tone: QuotaTone } | null {
   const pct = c ? contextPercent(c) : null;

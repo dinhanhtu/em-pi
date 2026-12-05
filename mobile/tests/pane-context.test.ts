@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextOfFile, contextWindows, contextIn, readTail } from "../pane-context.ts";
-import { cardContext, contextLabel, contextPercent, contextTone } from "../web/src/logic.ts";
+import { accountSummary, cardContext, contextLabel, contextPercent, contextTone } from "../web/src/logic.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "empi-ctx-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -127,5 +127,28 @@ describe("what the phone shows", () => {
     expect(contextLabel({ tokens: 5000, window: 1000000 })).toBe("5K of 1M \u00b7 0.5%");
     expect(contextLabel({ tokens: 46927, window: null })).toBe("46.9K"); // no window: tokens only
     expect([69.9, 70, 89.9, 90].map(contextTone)).toEqual(["ok", "warn", "warn", "bad"]);
+  });
+});
+
+describe("the collapsed account strip", () => {
+  const win = (key: string, remaining: number) => ({ key, remaining });
+  const base = { agent: "omp", provider: "anthropic", account: "me@x.io", windows: [win("5h", 97), win("7d", 64)] };
+
+  test("who, the quota windows and the context, each with its own tone", () => {
+    expect(accountSummary({ ...base, context: { tokens: 226000, window: 1000000 } })).toEqual({
+      who: "omp \u00b7 anthropic \u00b7 me@x.io",
+      parts: [{ text: "5h 97%", tone: "ok" }, { text: "7d 64%", tone: "ok" }, { text: "context 23%", tone: "ok" }],
+    });
+    const low = accountSummary({ ...base, windows: [win("5h", 12), win("7d", 3.2)], context: { tokens: 800000, window: 1000000 } });
+    expect(low.parts.map((p) => p.tone)).toEqual(["bad", "bad", "warn"]);
+    expect(low.parts[1]!.text).toBe("7d 3.2%");
+  });
+  test("an account that is not known says so, in a warning tone, instead of showing nothing", () => {
+    expect(accountSummary({ agent: "omp", provider: null, account: null, windows: [], candidates: [{}, {}] }).parts).toEqual([{ text: "account not known", tone: "warn" }]);
+    expect(accountSummary({ agent: "omp", provider: null, account: null, windows: [], canDetect: true }).parts[0]!.text).toBe("account not known");
+  });
+  test("an agent whose context window is unknown shows its size alone; one without a context shows none", () => {
+    expect(accountSummary({ agent: "claude", provider: null, account: "Claude", windows: [], context: { tokens: 150000, window: null } }).parts).toEqual([{ text: "context 150K", tone: "ok" }]);
+    expect(accountSummary({ agent: "agy", provider: null, account: "agy", windows: [win("5h", 80)] }).parts).toEqual([{ text: "5h 80%", tone: "ok" }]);
   });
 });

@@ -140,9 +140,14 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .subagents a .sub { margin: 0; flex: none; }
 .parent-link { display: block; padding: 6px 14px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 13px; line-height: 32px; color: var(--accent-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .transcript-bar .subagents { margin: 0; border: 0; }
-.pane-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
-.pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; flex: 1 1 100%; }
-.pane-tools > button, .pane-more > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
+.pane-tools { padding: 4px 12px; border-bottom: 1px solid var(--border); }
+/* One row: the buttons scroll sideways, More stays in reach at the right. */
+.pane-tools-row { display: flex; align-items: center; gap: 8px; }
+.pane-tools-scroll { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pane-tools-scroll::-webkit-scrollbar { display: none; }
+.pane-tools-scroll > button, .pane-tools-row > button { flex: none; }
+.pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
+.pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .ssh-panel { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .ssh-panel[open] { flex: 1 1 100%; }
 .ssh-panel .sub { white-space: normal; }
@@ -374,3 +379,11 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .ctx.bad { color: var(--bad); font-weight: 700; }
 .pane-account-ask { min-height: 44px; margin-top: 6px; padding: 0 14px; }
 .pane-account-error { color: var(--bad); }
+.pane-account { gap: 0; padding-top: 0; padding-bottom: 0; }
+.pane-account-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.pane-account-text { display: grid; gap: 1px; min-width: 0; }
+.pane-account-line { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pane-account-line .warn { color: var(--warn); font-weight: 600; }
+.pane-account-line .bad { color: var(--bad); font-weight: 700; }
+.pane-account-body { display: grid; gap: 4px; padding-bottom: 8px; }
+.pane-account-sum svg { width: 18px; height: 18px; flex: none; color: var(--muted); }

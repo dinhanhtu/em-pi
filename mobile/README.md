@@ -601,6 +601,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
   session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel; the answer is kept
   10 minutes, since the account can be re-pinned from the pane.
+- **A calmer pane header.** The pane view's controls used to take half of a phone screen before the transcript began. The tool
+  buttons are now one row that scrolls sideways (*More* stays at the right), and the account strip is two lines: who, then the
+  5h and 7d quota and the context, amber and red as they run low ("account not known" when omp has not said). Tap it for the
+  meters, notes and the Ask omp and Compact buttons; it stays open or closed as you last left it, per device. On a 392 x 870
+  screen the transcript went from 303 px to 504 px tall.
 - **Context on the pane cards.** An omp pane's card ends its totals line with how full the context is ("context 25%", amber from
   70%, red from 90%), so the one about to run out shows in the list. It is the same figure as the pane's account strip, read from
   the session log at most every 10 s per pane, on its own line under the totals. Claude Code and agy cards show none: the list has no window to measure Claude
