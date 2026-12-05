@@ -12,6 +12,7 @@
 import { isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
 import { QuotaWatch } from "./quota-watch.ts";
+import { StallWatch } from "./stall-watch.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
@@ -63,6 +64,7 @@ const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.n
 const digest = new Digest(deliver);
 digest.start();
 new QuotaWatch(deliver).start();
+new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true)).start();
 startQueueRunner(queue(), deliver);
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);

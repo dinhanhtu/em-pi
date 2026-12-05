@@ -134,3 +134,23 @@ describe("answering a y/n question", () => {
     expect((await call({ answer: "yes" })).status).toBe(404);
   });
 });
+
+describe("the stalled alert is the one that is off until a device asks", () => {
+  const base = { finish: true, needs: true, idle: true, quiet: null };
+  test("a device that never chose gets everything else but not this", () => {
+    expect(wants(undefined, "stalled", 0)).toBe(false);
+    expect(wants(DEFAULT_PREFS, "stalled", 0)).toBe(false);
+    expect(wants(undefined, "quota", 0)).toBe(true);
+    expect(wants({ ...base, stalled: false }, "stalled", 0)).toBe(false);
+  });
+  test("a device that turned it on gets it, except in its quiet hours", () => {
+    expect(wants({ ...base, stalled: true }, "stalled", 0)).toBe(true);
+    const night = { from: "00:00", to: "23:59", tz: "UTC" };
+    expect(wants({ ...base, stalled: true, quiet: night }, "stalled", Date.UTC(2026, 11, 5, 12, 0))).toBe(false);
+  });
+  test("the setting is saved with the other prefs, and only a boolean is accepted", () => {
+    expect(parsePrefs({ ...base, stalled: true })).toEqual({ ...base, stalled: true });
+    expect(parsePrefs({ ...base })).toEqual(base);
+    expect(parsePrefs({ ...base, stalled: "yes" })).toBeNull();
+  });
+});

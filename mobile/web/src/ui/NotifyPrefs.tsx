@@ -59,6 +59,10 @@ export function NotifyPrefs() {
           <span><strong>{label}</strong> · {hint}</span>
         </label>
       ))}
+      <label className="snip-opt">
+        <input type="checkbox" checked={prefs.stalled === true} onChange={(e) => void save({ ...prefs, stalled: e.target.checked })} />
+        <span><strong>Quiet mid-run</strong> · an omp run wrote nothing for 15 minutes (off unless you turn it on; a slow command looks the same)</span>
+      </label>
       <QuotaLevel onError={setError} />
       <label className="snip-opt">
         <input

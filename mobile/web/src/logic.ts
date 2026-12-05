@@ -420,7 +420,7 @@ export function unpackRecent(raw: string | null): string[] {
   }
 }
 
-const ALERT_KINDS: Record<string, string> = { needs: "needs you", finish: "finished", idle: "looks idle", digest: "daily summary", budget: "budget", quota: "quota" };
+const ALERT_KINDS: Record<string, string> = { needs: "needs you", finish: "finished", idle: "looks idle", digest: "daily summary", budget: "budget", quota: "quota", stalled: "quiet mid-run" };
 
 /** "needs you · 12m ago", plus "held by snooze" for an alert that was never sent. */
 export function alertSub(a: { kind: string | null; at: number; held: boolean }, now = Date.now()): string {
