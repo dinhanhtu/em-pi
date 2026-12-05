@@ -87,7 +87,7 @@ Report: `recall = caught / planted`, `kept = caught+kept / planted`, `false-posi
 ## Step 5 — Close the loop
 
 For every `missed` or `caught+dropped`:
-1. `record_learning` — what looked right, what was wrong, which fundamental exposes it.
+1. `record_learning` — what looked right, what was wrong, which fundamental exposes it. If an existing learning already covers it, pass `supersedes: <id>` (ids are in `query_learnings`) so only the current wording is recalled.
 2. If the defect is expressible as a regex/structure on added lines: draft the `mechanical_checks.line_rules` entry
    and a test in `rust-core/src/design/tests/`; present it, do not apply it unasked.
 3. If it recurs across drills: propose an `implementation_patterns` entry (`IP-00N`) with `what_breaks`,
