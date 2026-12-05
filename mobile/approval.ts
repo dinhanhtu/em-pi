@@ -4,13 +4,15 @@
 // call, Esc denies or cancels) and otherwise moves the cursor to the row and presses Enter.
 
 import { createHash } from "node:crypto";
+import { parseGemini, parseOpencode } from "./approval-other.ts";
 
 export interface Approval {
   /**
    * "tool": omp's Allow tool dialog (Approve / session / Deny); "confirm": omp's yes-or-no question such as a recursive
-   * remove; "numbered": Claude Code's "Do you want to proceed?" menu, whose rows are chosen by their number.
+   * remove; "numbered": the menu of Claude Code ("Do you want to proceed?") or Gemini CLI, whose rows are chosen by their
+   * number; "buttons": opencode's row of buttons, answered with Enter or Esc.
    */
-  kind: "tool" | "confirm" | "numbered";
+  kind: "tool" | "confirm" | "numbered" | "buttons";
   /** What is being asked, as a question ("Allow bash?"). */
   question: string;
   /** Changes when the dialog's tool or what it would do changes, so a tap on an old notification cannot answer a newer one. */
@@ -24,11 +26,11 @@ export interface Approval {
 export type ApprovalChoice = "approve" | "deny" | number;
 
 const HEADER = /Allow tool:\s*(\S+)/;
-const DENY = /^(deny|no)\b/i;
+const DENY = /^(deny|no|reject)\b/i;
 const OPTION = /^(approve|deny|allow|always|reject)\b/i;
 const MAX_DETAIL = 600;
 /** The agents whose dialogs are read here. */
-export const APPROVAL_AGENTS: ReadonlySet<string> = new Set(["omp", "claude"]);
+export const APPROVAL_AGENTS: ReadonlySet<string> = new Set(["omp", "claude", "gemini", "opencode"]);
 const RULE = /^\s*[─╌━┄-]{8,}\s*$/;
 const MAX_BELOW = 8; // non-empty lines allowed under a dialog: omp's separators and status lines
 
@@ -44,7 +46,7 @@ export function parseApproval(screen: string): Approval | null {
     const end = found.end ?? lines.findIndex((l, i) => i > found.at && /^\s*[╰└]/.test(l));
     return end >= 0 && lines.slice(end + 1).filter((l) => l.trim()).length <= MAX_BELOW ? found : null;
   };
-  const found = [live(parseTool(lines)), live(parseConfirm(lines)), live(parseNumbered(lines))].filter((f) => f !== null);
+  const found = [live(parseTool(lines)), live(parseConfirm(lines)), live(parseNumbered(lines)), live(parseGemini(lines)), live(parseOpencode(lines))].filter((f) => f !== null);
   // Whichever dialog is lower on the screen is the live one.
   return found.reduce<(typeof found)[number] | null>((low, f) => (!low || f.at > low.at ? f : low), null)?.approval ?? null;
 }
@@ -158,6 +160,7 @@ export function approvalKeys(a: Approval, choice: unknown): string[] | null {
   const i = choiceIndex(a, choice);
   if (i === null) return null;
   if (a.kind === "numbered") return [String(i + 1)]; // the digit picks the row and answers at once
+  if (a.kind === "buttons") return DENY.test(a.options[i]!) ? ["Escape"] : ["Enter"];
   if (i === 0 && a.kind === "tool") return ["C-q"];
   if (DENY.test(a.options[i]!)) return ["Escape"]; // Deny, or No: Esc cancels either dialog
   return [...Array(Math.abs(i - a.cursor)).fill(i > a.cursor ? "Down" : "Up"), "Enter"];

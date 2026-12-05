@@ -536,10 +536,15 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   sections with the command or diff, numbered rows, an "Esc to cancel" footer) becomes the same card and push. A row is
   answered by its number, which Claude Code takes at once; the Yes / ... / No shape is required, so a menu of the agent's
   own answers is not mistaken for an approval. Claude Code cannot steer while denying, so these notifications have no Reply
-  box and `/reply` refuses while one is open. Not covered: other Claude Code menus (plan approval, trust prompt, MCP
-  servers) and the other agents. Verified against omp 19.4.3 with `--approval-mode always-ask`
-  and `always-ask-cached` (a session approval stops later prompts for that tool). Claude Code, Codex and the others show
-  different dialogs and are not covered: they keep the screen heuristic only (and Yes / No buttons for a `y/n` prompt).
+  box and `/reply` refuses while one is open. **Gemini CLI** ("Allow execution of: 'ls'?", "Apply this change?" with
+  Allow once / Allow for this session / No, suggest changes) is answered by digit like Claude Code's. **opencode**
+  ("Permission required" with Allow once / Allow always / Reject) shows Allow once and Reject only (Allow always opens a
+  second confirmation): Enter allows, which assumes the highlight is still on Allow once, and Esc rejects. Both layouts
+  were written from the programs' own source and driven here with fake panes, not seen on a real session. Not covered:
+  other Claude Code menus (plan approval, trust prompt, MCP servers), Gemini's ask-user and plan-mode dialogs, and Codex.
+  Verified against omp 19.4.3 with `--approval-mode always-ask`
+  and `always-ask-cached` (a session approval stops later prompts for that tool). Codex and agy show different dialogs and
+  are not covered: they keep the screen heuristic only (and Yes / No buttons for a `y/n` prompt).
 - **Reply from a notification**: finished, idle and needs-you notifications carry a *Reply* box (a web-push `type: "text"`
   action, an Android `RemoteInput`); what you type goes to `POST /api/panes/<id>/reply {text, id?}` and reaches the agent
   as its next message. On an approval notification the reply is typed into omp's dialog, which denies the call and sends the

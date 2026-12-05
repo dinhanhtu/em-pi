@@ -48,7 +48,7 @@ export function buildWaitPayload(ev: WaitEvent): PushPayload {
       paneId: ev.paneId,
       tag: `finish-${ev.paneId}`,
       kind: "needs",
-      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }, ...(ev.approval.kind === "numbered" ? [] : [REPLY])], // Claude Code has no steer-while-denying box
+      actions: [{ action: "approve", title: "Approve" }, { action: "deny", title: "Deny" }, ...(ev.approval.kind === "numbered" || ev.approval.kind === "buttons" ? [] : [REPLY])], // only omp can steer while denying
       approvalId: ev.approval.id,
     };
   }

@@ -200,3 +200,55 @@ describe("Claude Code's numbered permission menu", () => {
     expect(p.actions?.map((x) => x.action)).toEqual(["approve", "deny"]);
   });
 });
+
+// These screens are written from the Gemini CLI and opencode sources, not captured from a running agent.
+describe("Gemini CLI's permission menu", () => {
+  const box = (rows: string[], below: string[] = ["", "  ~/proj (main)   no sandbox   gemini-3-pro"]) =>
+    ["╭────────────────────────────────────────────╮", ...rows.map((r) => `│ ${r.padEnd(42)} │`), "╰────────────────────────────────────────────╯", ...below].join("\n");
+  const shell = box(["?  Shell  rm -rf build", "", "Allow execution of: 'rm'?", "● 1. Allow once", "  2. Allow for this session", "  3. No, suggest changes (esc)"]);
+
+  test("reads the question, the command and the rows; a digit answers", () => {
+    const a = parseApproval(shell)!;
+    expect(a).toMatchObject({ kind: "numbered", question: "Allow execution of: 'rm'?", cursor: 0 });
+    expect(a.detail).toBe("?  Shell  rm -rf build");
+    expect(a.options).toEqual(["Allow once", "Allow for this session", "No, suggest changes (esc)"]);
+    expect(approvalKeys(a, "approve")).toEqual(["1"]);
+    expect(approvalKeys(a, "deny")).toEqual(["3"]);
+    expect(approvalKeys(a, 1)).toEqual(["2"]);
+  });
+  test("a different command is a different dialog", () => {
+    expect(parseApproval(shell.replace("rm -rf build", "rm -rf dist"))!.id).not.toBe(parseApproval(shell)!.id);
+  });
+  test("the same words in scrollback are not a dialog", () => {
+    expect(parseApproval(shell + "\n" + Array(12).fill("more output").join("\n"))).toBeNull();
+  });
+  test("a list that is not an approval (no No row) is ignored", () => {
+    expect(parseApproval(box(["Pick a theme?", "● 1. Allow once", "  2. Allow twice"]))).toBeNull();
+  });
+});
+
+describe("opencode's permission prompt", () => {
+  const prompt = (title: string, body: string[], buttons = " Allow once   Allow always   Reject ") =>
+    ["", "┃  △ Permission required", `┃    ← ${title}`, ...body.map((b) => `┃      ${b}`), "┃", `┃ ${buttons}   ⇆ select  enter confirm`, "", "  build  claude-sonnet"].join("\n");
+  const edit = prompt("Edit src/a.ts", ["- old line", "+ new line"]);
+
+  test("reads what it would do and offers Allow once and Reject only; Enter allows, Esc rejects", () => {
+    const a = parseApproval(edit)!;
+    expect(a).toMatchObject({ kind: "buttons", question: "Allow Edit src/a.ts?", tool: "Edit src/a.ts" });
+    expect(a.detail).toBe("- old line\n+ new line");
+    expect(a.options).toEqual(["Allow once", "Reject"]);
+    expect(approvalKeys(a, "approve")).toEqual(["Enter"]);
+    expect(approvalKeys(a, "deny")).toEqual(["Escape"]);
+    expect(approvalKeys(a, 5)).toBeNull();
+  });
+  test("the notification has Approve and Deny but no reply box, since typing would not reach opencode", () => {
+    const wait = buildWaitPayload({ paneId: "%1", agent: "opencode", project: "p", question: "q", yesNo: false, approval: parseApproval(edit)! });
+    expect(wait.actions?.map((x) => x.action)).toEqual(["approve", "deny"]);
+  });
+  test("a stage that has no buttons row (the reject reason box) is not a prompt", () => {
+    expect(parseApproval("┃  △ Reject permission\n┃  Tell OpenCode what to do differently\n┃ enter confirm  esc cancel")).toBeNull();
+  });
+  test("what is asked sets the id", () => {
+    expect(parseApproval(prompt("Edit src/b.ts", ["- old line", "+ new line"]))!.id).not.toBe(parseApproval(edit)!.id);
+  });
+});

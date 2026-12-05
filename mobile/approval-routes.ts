@@ -24,7 +24,7 @@ export async function handleApproval(req: Request, url: URL, token: string | nul
   if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
   const r = await resolve(paneId);
   if ("ok" in r) return fail(r.status, r.error);
-  if (!APPROVAL_AGENTS.has(r.agent ?? "")) return write ? fail(403, "Only omp and Claude Code panes have approval dialogs here.") : Response.json({ ok: true, approval: null });
+  if (!APPROVAL_AGENTS.has(r.agent ?? "")) return write ? fail(403, "Only omp, Claude Code, Gemini and opencode panes have approval dialogs here.") : Response.json({ ok: true, approval: null });
   const approval = parseApproval(await look(r, LINES));
   if (!write) return Response.json({ ok: true, approval });
 

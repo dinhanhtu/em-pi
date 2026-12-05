@@ -259,7 +259,7 @@ export interface AskInfo {
 }
 
 export interface Approval {
-  kind: "tool" | "confirm" | "numbered";
+  kind: "tool" | "confirm" | "numbered" | "buttons";
   question: string;
   id: string;
   tool: string;

@@ -27,7 +27,7 @@ export async function handleReply(req: Request, url: URL, token: string | null):
   if (!r.agent) return fail(403, "This pane is not running an agent.");
 
   const approval = APPROVAL_AGENTS.has(r.agent) ? parseApproval(await look(r, 60)) : null;
-  if (approval?.kind === "numbered") return fail(409, "Claude Code is asking: answer it in the pane; typing there would not reach the agent.");
+  if (approval?.kind === "numbered" || approval?.kind === "buttons") return fail(409, "The agent is asking: answer it in the pane; typing there would not reach it.");
   if (approval && approval.id !== body?.id) return fail(409, "An approval is waiting that this reply was not written for; open the pane.");
   if (!approval && body?.id !== undefined) return fail(409, "That approval has already been answered.");
   const ask = approval || r.agent !== "omp" ? null : await currentAsk(r);
