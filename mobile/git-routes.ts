@@ -1,6 +1,9 @@
 // GET  /api/panes/<id>/git                       -> {repo: {root, name, branch, head, upstream, ahead, behind, files} | null}
 // GET  /api/panes/<id>/git/branches              -> {branches: [{name, current, upstream}]}
 // GET  /api/panes/<id>/git/diff?path=&staged=1   -> {diff, truncated}
+// GET  /api/panes/<id>/git/log?skip=&limit=      -> {commits: [{hash, short, author, date, refs, subject}], more}   (current branch, newest first)
+// GET  /api/panes/<id>/git/commit?hash=          -> {commit: {..., body, files: [{path, from?, status}]}}
+// GET  /api/panes/<id>/git/commit?hash=&path=    -> {diff, truncated}   (that file's change in the commit)
 // POST /api/panes/<id>/git {action, paths? | branch?}: stage, unstage, stage-all, unstage-all, commit {message}, switch, create.
 //   commit answers {ok, commit: "<short hash>"}.
 // The repository is the one the pane's project is in; the browser never names a directory.
@@ -8,6 +11,7 @@
 import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
+import { commitDetail, commitFileDiff, listLog } from "./git-log.ts";
 import { applyAction, fileDiff, listBranches, parseAction, readStatus, repoRoot } from "./git-ops.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
@@ -15,7 +19,7 @@ import { resolve } from "./screen.ts";
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 
 export async function handleGit(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/git(?:\/(branches|diff))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/git(?:\/(branches|diff|log|commit))?$/);
   if (!m) return null;
   const sub = m[2];
   const write = req.method === "POST";
@@ -39,6 +43,20 @@ export async function handleGit(req: Request, url: URL, token: string | null): P
     return done.ok ? Response.json(done) : fail(done.status, done.error);
   }
   if (sub === "branches") return Response.json({ ok: true, branches: await listBranches(root) });
+  if (sub === "log") {
+    const num = (k: string, fallback: number) => (/^\d{1,6}$/.test(url.searchParams.get(k) ?? "") ? Number(url.searchParams.get(k)) : fallback);
+    return Response.json({ ok: true, ...(await listLog(root, num("skip", 0), num("limit", 30))) });
+  }
+  if (sub === "commit") {
+    const hash = url.searchParams.get("hash") ?? "";
+    const path = url.searchParams.get("path");
+    if (path !== null) {
+      const d = await commitFileDiff(root, hash, path);
+      return d.ok ? Response.json(d) : fail(404, d.error);
+    }
+    const commit = await commitDetail(root, hash);
+    return commit ? Response.json({ ok: true, commit }) : fail(404, "No such commit.");
+  }
   const status = await readStatus(root);
   if (!status) return fail(502, "Could not read the repository.");
   if (sub === "diff") {

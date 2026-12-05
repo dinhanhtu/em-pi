@@ -293,6 +293,26 @@ export interface GitRepo {
   files: GitFile[];
 }
 
+export interface GitCommit {
+  hash: string;
+  short: string;
+  author: string;
+  date: string;
+  refs: string[];
+  subject: string;
+}
+
+export interface GitCommitFile {
+  path: string;
+  from?: string;
+  status: string;
+}
+
+export interface GitCommitDetail extends GitCommit {
+  body: string;
+  files: GitCommitFile[];
+}
+
 export interface GitBranch {
   name: string;
   current: boolean;

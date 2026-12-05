@@ -1,8 +1,8 @@
 import { usePoll } from "../hooks.ts";
 
-/** One file's diff, coloured by line. */
-export function GitDiff({ base, path, staged }: { base: string; path: string; staged: boolean }) {
-  const d = usePoll<{ diff: string; truncated: boolean }>(`${base}/diff?path=${encodeURIComponent(path)}&staged=${staged ? 1 : 0}`);
+/** One file's diff, coloured by line, from any route answering {diff, truncated}. */
+export function GitDiff({ url, path }: { url: string; path: string }) {
+  const d = usePoll<{ diff: string; truncated: boolean }>(url);
   if (d.error) return <div className="error" role="alert">{d.error}</div>;
   if (!d.data) return <div className="notice">Loading…</div>;
   if (!d.data.diff) return <div className="notice">No textual changes.</div>;

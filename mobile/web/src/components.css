@@ -252,6 +252,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-body { display: flex; flex-direction: column; gap: 12px; padding: 10px calc(12px + var(--safe-right)) 24px calc(12px + var(--safe-left)); overflow-y: auto; }
 .git-branch-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .git-branch-bar strong { min-width: 0; overflow-wrap: anywhere; }
+.git-branch-bar { flex-wrap: wrap; }
 .git-branch-bar button, .git-section-head button, .git-file-row button, .git-branches button { min-height: 44px; }
 .git-branches { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); max-height: 50vh; overflow-y: auto; }
 .git-branches form { display: flex; gap: 6px; }
@@ -340,3 +341,13 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .queue-list li { display: flex; align-items: center; gap: 8px; }
 .queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-list small, .queue-note { color: var(--muted); font-size: 12px; }
+.git-log { display: flex; flex-direction: column; }
+.git-commit-row { border-bottom: 1px solid var(--border); }
+.git-commit-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 8px 0; text-align: left; border: 0; background: none; }
+.git-commit-subject { overflow-wrap: anywhere; }
+.git-commit-head small { color: var(--muted); }
+.git-refs { display: flex; flex-wrap: wrap; gap: 4px; }
+.git-refs em { font: 11px ui-monospace, monospace; font-style: normal; padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--accent-text); }
+.git-commit-body { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
+.git-commit-open { padding-bottom: 8px; }
+.git-more { min-height: 44px; margin-top: 8px; }

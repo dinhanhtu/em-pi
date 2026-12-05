@@ -34,7 +34,7 @@ export function GitFiles({ title, files, side, base, busy, actionLabel, onAct, o
               </button>
               <button disabled={busy} onClick={() => onAct(f.path)}>{actionLabel}</button>
             </div>
-            {open === f.path && <GitDiff base={base} path={f.path} staged={side === "index"} />}
+            {open === f.path && <GitDiff url={`${base}/diff?path=${encodeURIComponent(f.path)}&staged=${side === "index" ? 1 : 0}`} path={f.path} />}
           </div>
         );
       })}

@@ -1,5 +1,6 @@
 // How the git view groups and names a status. Kept out of the components so it is unit-tested with bun.
 
+import { agoLabel } from "./logic.ts";
 import type { GitFile } from "./types.ts";
 
 export interface GitSections {
@@ -34,4 +35,13 @@ export function branchLine(r: { branch: string | null; head: string | null; ahea
   if (!r.upstream) return name;
   const sync = [r.ahead ? `${r.ahead} ahead` : "", r.behind ? `${r.behind} behind` : ""].filter(Boolean).join(", ");
   return `${name} · ${sync ? `${sync} of ${r.upstream}` : "up to date"}`;
+}
+
+const DAY = 86_400_000;
+
+/** "3h ago" for a recent commit, the date for an older one: a history reads in dates, not in "212d". */
+export function commitAge(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  return now - t < 30 * DAY ? agoLabel(t, now) : iso.slice(0, 10);
 }

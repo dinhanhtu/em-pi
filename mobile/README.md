@@ -590,6 +590,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   arguments: paths must be files git lists as changed, branches must exist (or be valid new names), git runs without a
   shell with `GIT_OPTIONAL_LOCKS=0` so reading never blocks the agent's own git. No discard or
   checkout of files from the phone.
+  **History** (a button in the branch row, next to *Branches*; *Changes* goes back): the current branch's commits, newest
+  first, 30 a page (*Older commits* loads the next). Each row has the subject, short hash, author, age (a date once past 30
+  days) and the branches and tags on it. Tap one for its full message and the files it changed (A/M/D/R/C/T); tap a file for
+  its change in that commit, cut at 60 KB. A merge shows what it brought in, against its first parent. Read-only. Routes:
+  `GET /api/panes/<id>/git/log?skip=&limit=` (limit at most 100), `/git/commit?hash=` and `/git/commit?hash=&path=`. A commit
+  is named only by hex hash and must resolve to a commit in the repository (so no ref or option reaches git), a file only if the
+  commit lists it, and git reads it as a literal path, not a glob.
   **Commit**: with files staged, a message box and *Commit N files* appear under Staged; it runs `git commit -m` with the
   repository's own identity and hooks (up to 2 minutes), so a refusing hook or a missing `user.name` shows git's output
   and the message stays for another try. It commits only what is staged, refuses with nothing staged or while a merge has
