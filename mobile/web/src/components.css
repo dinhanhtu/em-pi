@@ -361,3 +361,6 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-log-dates input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
 .meter-text { grid-column: 2 / -1; text-align: left; }
 .meter-wide { min-width: 0; white-space: nowrap; }
+.alert-row { width: 100%; text-align: left; }
+.alert-row.held { border-style: dashed; }
+.alert-row:disabled { opacity: 1; }

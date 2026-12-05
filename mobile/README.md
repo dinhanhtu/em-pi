@@ -343,6 +343,12 @@ Spec: `specs/002-session-transcripts/`.
   no notification at all meanwhile (questions and approvals included, unlike a pane mute), and what was held back is
   not replayed afterwards. *End snooze* lifts it early; it always ends on its own. `GET /api/snooze` and
   `POST /api/snooze {minutes: 0|60|240}`, kept in `~/.config/em-pi/snooze.json`.
+- **Recent alerts.** *Recent alerts* in the moon panel (the snooze button) opens the last 100 notifications of the past week,
+  newest first: what each said, its kind, how long ago, and *held by snooze* (dashed) for one a snooze kept from being sent.
+  Tap one to open its pane (or Stats). Every notification that reaches the delivery step is recorded first, so this covers
+  web push and the Android app alike, but not those a pane's mute or a device's own settings and quiet hours stop (the
+  server cannot know those). *Clear* empties it. Kept in `~/.config/em-pi/alerts.json` (mode 600, since the texts quote agent
+  output). `GET /api/alerts`, `POST /api/alerts/clear` (write token).
 - **Open now.** A session that is open in a pane right now is marked *open now* on the Sessions list, with a button
   to that pane and an *Open now* filter (`GET /api/sessions/open`, polled every 10 s, cached 10 s on the server).
   omp is exact (the session its process holds open); Claude Code and agy are the newest session in the folder the agent

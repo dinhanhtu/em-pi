@@ -182,7 +182,20 @@ export type Route =
   | { name: "devices" }
   | { name: "projects" }
   | { name: "pins" }
+  | { name: "alerts" }
   | { name: "share" };
+
+/** A notification the server raised: sent, or held back by a snooze. */
+export interface AlertItem {
+  id: string;
+  at: number;
+  title: string;
+  body: string;
+  kind: string | null;
+  paneId: string | null;
+  view: "stats" | null;
+  held: boolean;
+}
 
 export interface QuotaWindow {
   key: "5h" | "7d";

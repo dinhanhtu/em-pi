@@ -394,3 +394,10 @@ export function unpackRecent(raw: string | null): string[] {
     return [];
   }
 }
+
+const ALERT_KINDS: Record<string, string> = { needs: "needs you", finish: "finished", idle: "looks idle", digest: "daily summary", budget: "budget", quota: "quota" };
+
+/** "needs you · 12m ago", plus "held by snooze" for an alert that was never sent. */
+export function alertSub(a: { kind: string | null; at: number; held: boolean }, now = Date.now()): string {
+  return [a.kind ? (ALERT_KINDS[a.kind] ?? a.kind) : "alert", agoLabel(a.at, now), a.held ? "held by snooze" : ""].filter(Boolean).join(" · ");
+}

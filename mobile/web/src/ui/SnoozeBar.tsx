@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
+import { go } from "../router.ts";
 
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -22,7 +23,8 @@ export function SnoozeBar({ until, open, reload }: { until: number | null; open:
       {active ? (
         <>
           <strong>Alerts snoozed until {clock(until)}</strong> · nothing is sent meanwhile, questions and approvals included, and it is not replayed afterwards.
-          <div className="actions"><button onClick={() => void set(0)}>End snooze</button></div>
+          <div className="actions"><button onClick={() => void set(0)}>End snooze</button>
+            <button onClick={() => go("#/alerts")}>Recent alerts</button></div>
         </>
       ) : (
         <>
@@ -30,6 +32,7 @@ export function SnoozeBar({ until, open, reload }: { until: number | null; open:
           <div className="actions">
             <button onClick={() => void set(60)}>1 hour</button>
             <button onClick={() => void set(240)}>4 hours</button>
+            <button onClick={() => go("#/alerts")}>Recent alerts</button>
           </div>
         </>
       )}
