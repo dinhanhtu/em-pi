@@ -316,6 +316,10 @@ Spec: `specs/002-session-transcripts/`.
 - **Tasks offline.** The task list and a task's detail are saved by the service
   worker like sessions and pins, and shown with the "copy saved" note when the
   server cannot be reached. Changing a status or adding a note needs the server.
+- **Snooze all alerts.** The moon button in the header offers *1 hour* or *4 hours*: for every device, the server sends
+  no notification at all meanwhile (questions and approvals included, unlike a pane mute), and what was held back is
+  not replayed afterwards. *End snooze* lifts it early; it always ends on its own. `GET /api/snooze` and
+  `POST /api/snooze {minutes: 0|60|240}`, kept in `~/.config/em-pi/snooze.json`.
 - **Open now.** A session that is open in a pane right now is marked *open now* on the Sessions list, with a button
   to that pane and an *Open now* filter (`GET /api/sessions/open`, polled every 10 s, cached 10 s on the server).
   omp is exact (the session its process holds open); Claude Code and agy are the newest session in the folder the agent

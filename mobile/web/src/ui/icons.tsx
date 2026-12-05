@@ -20,3 +20,4 @@ export const PhoneIcon = () => svg(<><rect x="7" y="2.5" width="10" height="19" 
 export const SearchIcon = () => svg(<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>);
 export const SelectIcon = () => svg(<><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></>);
 export const TopIcon = () => svg(<><path d="M5 4h14" /><path d="m7 14 5-5 5 5M12 9v11" /></>);
+export const MoonIcon = () => svg(<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />);

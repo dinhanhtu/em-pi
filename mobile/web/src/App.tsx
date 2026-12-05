@@ -5,7 +5,8 @@ import type { Pane } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
-import { PhoneIcon, PinIcon } from "./ui/icons.tsx";
+import { MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
+import { SnoozeBar } from "./ui/SnoozeBar.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
 import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
@@ -26,6 +27,9 @@ export function App() {
   const route = useRoute();
   const panes = usePoll<Pane[]>("/api/panes", 3000);
   const [note, setNote] = useState<string | null>(null);
+  const snooze = usePoll<{ until: number | null }>("/api/snooze", 30_000);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const snoozed = (snooze.data?.until ?? 0) > Date.now();
 
   useEffect(() => {
     // A notification tap focuses an already-open window instead of loading a new one.
@@ -53,11 +57,13 @@ export function App() {
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
+        <button className="icon-btn" aria-label="Snooze all alerts" title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}><MoonIcon /></button>
         <PushButton onMessage={setNote} />
         <ThemeButton />
       </header>
       <main className="content">
         <OfflineNote />
+        <SnoozeBar until={snooze.data?.until ?? null} open={snoozeOpen} reload={snooze.reload} />
         {note && <div className="error" role="alert">{note}</div>}
         {route.name === "panes" && <PaneList panes={panes.data} error={panes.error} reload={panes.reload} />}
         {route.name === "sessions" && <Sessions />}

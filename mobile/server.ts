@@ -19,6 +19,7 @@ import { loadVapid, makeSender, sendToAll, SubscriptionStore, type PushPayload }
 import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
+import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
@@ -46,12 +47,13 @@ const tracker = new IdleTracker(
 );
 const waits = new WaitTracker(Number(process.env.MOBILE_WAIT_MS ?? 6_000));
 const hub = new EventHub();
-const deliver = async (payload: PushPayload): Promise<number> => {
+const sendAll = async (payload: PushPayload): Promise<number> => {
   const { sent } = await sendToAll(store, send, payload);
   const apps = hub.publish(payload);
   console.log(`push ${payload.tag} "${payload.title}" -> ${sent} device(s), ${apps} app stream(s)`);
   return sent + apps;
 };
+const deliver = snoozable(sendAll, snooze());
 const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId));
 const digest = new Digest(deliver);
 digest.start();
