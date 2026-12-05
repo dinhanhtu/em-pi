@@ -68,10 +68,12 @@ export class Notifier {
     private readonly deliver: (p: PushPayload) => Promise<number>,
     private readonly onHook: (paneId: string) => void = () => {},
     private readonly now: () => number = Date.now,
+    private readonly muted: (paneId: string) => boolean = () => false,
   ) {}
 
   async finish(ev: FinishEvent): Promise<{ sent: number; deduped: boolean }> {
     if (ev.paneId && ev.source === "hook") this.onHook(ev.paneId);
+    if (ev.paneId && this.muted(ev.paneId)) return { sent: 0, deduped: false };
     const key = ev.paneId ?? "none";
     const at = this.now();
     const prev = this.last.get(key);

@@ -20,6 +20,8 @@ export interface Pane {
   collabLink: string | null;
   /** When the pane was pinned to the top of the list, or null. */
   pinnedAt: number | null;
+  /** When the mute on its finished and idle notifications ends, or null. */
+  mutedUntil: number | null;
 }
 
 /** A session that is open in a pane now. */

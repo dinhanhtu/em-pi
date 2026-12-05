@@ -30,6 +30,14 @@ export function App() {
   const snooze = usePoll<{ until: number | null }>("/api/snooze", 30_000);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const snoozed = (snooze.data?.until ?? 0) > Date.now();
+  const waiting = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
+
+  useEffect(() => {
+    // The tab title and, where the browser has one, the app icon badge say how many agents need you.
+    document.title = waiting > 0 ? `(${waiting}) em-pi` : "em-pi";
+    if (waiting > 0) void navigator.setAppBadge?.(waiting).catch(() => {});
+    else void navigator.clearAppBadge?.().catch(() => {});
+  }, [waiting]);
 
   useEffect(() => {
     // A notification tap focuses an already-open window instead of loading a new one.
@@ -50,7 +58,6 @@ export function App() {
   if (route.name === "pins") return <AllPins />;
   if (route.name === "share") return <ShareTarget panes={panes.data} error={panes.error} />;
 
-  const attention = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
   return (
     <div className="app">
       <header className="topbar">
@@ -70,7 +77,7 @@ export function App() {
         {route.name === "tasks" && <Tasks />}
         {route.name === "stats" && <Stats />}
       </main>
-      <BottomNav route={route} attention={attention} />
+      <BottomNav route={route} attention={waiting} />
     </div>
   );
 }

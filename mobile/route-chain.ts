@@ -10,6 +10,7 @@ import { handleAsk } from "./ask-routes.ts";
 import { handleGit } from "./git-routes.ts";
 import { handleOpen } from "./open-routes.ts";
 import { handlePins } from "./pin-routes.ts";
+import { handlePaneMute } from "./pane-mute-routes.ts";
 import { handlePanePin } from "./pane-pin-routes.ts";
 import { handleProjects } from "./project-routes.ts";
 import { handlePrefs } from "./push-routes.ts";
@@ -35,6 +36,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleProjects(req, url, token)) ??
     (await handleTasks(req, url, token)) ??
     (await handleSnooze(req, url, token)) ??
+    (await handlePaneMute(req, url, token)) ??
     (await handlePanePin(req, url, token)) ??
     (await handlePins(req, url, token)) ??
     (await handleSnippets(req, url, token)) ??

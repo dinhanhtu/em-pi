@@ -47,6 +47,16 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
   const [error, setError] = useState<string | null>(null);
   const pinned = pane.pinnedAt !== null;
+  const mutedUntil = pane.mutedUntil !== null && pane.mutedUntil > Date.now() ? pane.mutedUntil : null;
+  const mute = async (minutes: number) => {
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/mute`, { minutes });
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const togglePin = async () => {
     setError(null);
     try {
@@ -72,6 +82,14 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       </a>
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
+        {pane.agent && (mutedUntil !== null ? (
+          <button aria-pressed onClick={() => void mute(0)}>Unmute · until {new Date(mutedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</button>
+        ) : (
+          <>
+            <button onClick={() => void mute(60)} title="Hold back its finished and idle notifications">Mute 1h</button>
+            <button onClick={() => void mute(480)} title="Hold back its finished and idle notifications">Mute 8h</button>
+          </>
+        ))}
       </div>
       {error && <div className="error" role="alert">{error}</div>}
       {pane.isOmp && <Collab pane={pane} onDone={onChange} />}
