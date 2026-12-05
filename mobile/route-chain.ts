@@ -15,6 +15,7 @@ import { handlePanePin } from "./pane-pin-routes.ts";
 import { handlePaneWatch } from "./pane-watch-routes.ts";
 import { handleProjects } from "./project-routes.ts";
 import { handlePrefs } from "./push-routes.ts";
+import { handleQueued } from "./queued-routes.ts";
 import { handleSnooze } from "./snooze-routes.ts";
 import { handleQuotaLevel } from "./quota-level-routes.ts";
 import { handleReply } from "./reply-routes.ts";
@@ -36,6 +37,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleSessions(req, url, token)) ??
     (await handleProjects(req, url, token)) ??
     (await handleTasks(req, url, token)) ??
+    (await handleQueued(req, url, token)) ??
     (await handleSnooze(req, url, token)) ??
     (await handlePaneMute(req, url, token)) ??
     (await handlePaneWatch(req, url, token)) ??

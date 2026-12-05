@@ -6,7 +6,7 @@ import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { MAX_BUMP, MIN_BUMP, plainScreen } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
-import type { Screen as ScreenData } from "../types.ts";
+import type { Queued, Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { ShareButton } from "../ui/ShareButton.tsx";
 import { SelectBar } from "../ui/SelectBar.tsx";
@@ -21,6 +21,7 @@ import { PaneImages } from "../ui/PaneImages.tsx";
 import { BackIcon, PinIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
+import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
 import { SshPanel } from "../ui/SshPanel.tsx";
 
@@ -63,6 +64,9 @@ export function PaneView({ id }: { id: string }) {
   const wantsReading = !!data?.agent && transcript;
   const session = usePoll<{ id: string }>(wantsReading ? `${base}/session` : null, 5000);
   const reading = wantsReading && !(session.error && !session.data);
+  const [later, setLater] = useState(false);
+  const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
+  const waiting = queued.data?.items ?? [];
 
   return (
     <div className="pane">
@@ -80,6 +84,7 @@ export function PaneView({ id }: { id: string }) {
         <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data?.agent && <button aria-pressed={data.watching} title="One notification when its current run ends" onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
+        {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
         {data?.interactive && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
         <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
         {more && (
@@ -103,6 +108,7 @@ export function PaneView({ id }: { id: string }) {
           </div>
         )}
       </div>
+      {later && data?.interactive && <QueuePanel paneId={id} items={waiting} reload={queued.reload} />}
       {data?.interactive && <PaneStatusBar status={data.agentStatus} since={data.since} />}
       {reading ? (
         session.data ? <><PaneAccount paneId={id} /><TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>

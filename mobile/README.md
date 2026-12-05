@@ -326,6 +326,14 @@ Spec: `specs/002-session-transcripts/`.
   its current run ends. It goes through a mute, the dedupe window and a device that turned *Finished* off, and is used up
   by that notification; it lapses after 12 hours. Snooze and quiet hours still hold it back.
   `POST /api/panes/<id>/watch {on: boolean}`, kept in `~/.config/em-pi/pane-watches.json`.
+- **Send later.** *Later* in a pane's toolbar queues a message for that agent: *when the agent is idle*, in 30 minutes
+  or an hour, at a clock time, or *when the 5h / 7d quota resets* (a minute after the reset the account strip shows). The
+  server keeps the queue, so messages go out with the phone off, and types one in only once its time has come and the
+  agent has been idle for 8 seconds: never over a question or an approval, never into a run that is still going. Two for
+  one pane go out one at a time. A message names its pane by tmux server, pane id, folder and agent, and is dropped (with
+  a notification) if that pane is gone or runs something else, or if the agent never went idle within a day. A
+  notification says when one was sent. At most 20 wait. `GET /api/queued?pane=`, `POST /api/panes/<id>/queue
+  {text, at?}`, `POST /api/queued/<id>/cancel`; kept in `~/.config/em-pi/queued-messages.json` (mode 600).
 - **Snooze all alerts.** The moon button in the header offers *1 hour* or *4 hours*: for every device, the server sends
   no notification at all meanwhile (questions and approvals included, unlike a pane mute), and what was held back is
   not replayed afterwards. *End snooze* lifts it early; it always ends on its own. `GET /api/snooze` and

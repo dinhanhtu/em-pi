@@ -309,3 +309,13 @@ export interface PaneAccount {
   note?: string;
   candidates?: { label: string; windows: QuotaWindow[] }[];
 }
+
+/** A message waiting to be typed into a pane: when its time has come and the agent is idle. */
+export interface Queued {
+  id: string;
+  paneId: string;
+  text: string;
+  /** Not before this (ms). */
+  notBefore: number;
+  createdAt: number;
+}

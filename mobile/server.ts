@@ -21,6 +21,8 @@ import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
 import { paneMutes } from "./pane-mutes.ts";
 import { takeWatch } from "./pane-watches.ts";
+import { queue } from "./queued.ts";
+import { startQueueRunner } from "./queue-start.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
@@ -60,6 +62,7 @@ const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.n
 const digest = new Digest(deliver);
 digest.start();
 new QuotaWatch(deliver).start();
+startQueueRunner(queue(), deliver);
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 
