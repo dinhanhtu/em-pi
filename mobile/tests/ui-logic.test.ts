@@ -6,7 +6,7 @@ import { inferStatus } from "../status.ts";
 
 const pane = (over: Partial<Pane>): Pane => ({
   paneId: "%1", target: "0:1.1", session: "s", windowName: "w", command: "omp", cwd: "/home/u/Develop/em", focused: false,
-  isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: 0, preview: "", collabLink: null, pinnedAt: null, mutedUntil: null, ...over,
+  isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: 0, preview: "", collabLink: null, pinnedAt: null, mutedUntil: null, watching: false, ...over,
 });
 
 describe("inferStatus", () => {

@@ -27,14 +27,15 @@ export const DEDUPE_MS = 30_000;
 /** A box to type a reply into (on an approval, the reply denies the call and steers the agent). */
 const REPLY: PushAction = { action: "reply", title: "Reply", type: "text", placeholder: "Message the agent" };
 
-export function buildPayload(ev: FinishEvent): PushPayload {
+/** `asked`: the pane was watched on request, so the push carries no kind and no device setting can hold it back. */
+export function buildPayload(ev: FinishEvent, asked = false): PushPayload {
   const verb = ev.source === "hook" ? "finished" : "looks idle";
   return {
     title: `${ev.agent} ${verb} · ${ev.project}`,
     body: ev.summary.slice(0, 140) || "(no output)",
     paneId: ev.paneId,
     tag: `finish-${ev.paneId ?? "none"}`,
-    kind: ev.source === "hook" ? "finish" : "idle",
+    ...(!asked && { kind: ev.source === "hook" ? ("finish" as const) : ("idle" as const) }),
     ...(ev.paneId && { actions: [REPLY] }),
   };
 }
@@ -69,13 +70,19 @@ export class Notifier {
     private readonly onHook: (paneId: string) => void = () => {},
     private readonly now: () => number = Date.now,
     private readonly muted: (paneId: string) => boolean = () => false,
+    private readonly takeWatch: (paneId: string) => boolean = () => false,
   ) {}
 
   async finish(ev: FinishEvent): Promise<{ sent: number; deduped: boolean }> {
     if (ev.paneId && ev.source === "hook") this.onHook(ev.paneId);
-    if (ev.paneId && this.muted(ev.paneId)) return { sent: 0, deduped: false };
     const key = ev.paneId ?? "none";
     const at = this.now();
+    // A watch is an explicit request, so it beats a mute, the dedupe window and the device's "finished" setting.
+    if (ev.paneId && this.takeWatch(ev.paneId)) {
+      this.last.set(key, at);
+      return { sent: await this.deliver(buildPayload(ev, true)), deduped: false };
+    }
+    if (ev.paneId && this.muted(ev.paneId)) return { sent: 0, deduped: false };
     const prev = this.last.get(key);
     if (prev !== undefined && at - prev < DEDUPE_MS) return { sent: 0, deduped: true };
     this.last.set(key, at);

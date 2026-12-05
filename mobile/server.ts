@@ -20,6 +20,7 @@ import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
 import { paneMutes } from "./pane-mutes.ts";
+import { takeWatch } from "./pane-watches.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
@@ -55,7 +56,7 @@ const sendAll = async (payload: PushPayload): Promise<number> => {
   return sent + apps;
 };
 const deliver = snoozable(sendAll, snooze());
-const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null);
+const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null, takeWatch);
 const digest = new Digest(deliver);
 digest.start();
 new QuotaWatch(deliver).start();

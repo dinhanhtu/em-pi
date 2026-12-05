@@ -57,6 +57,15 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       setError((err as Error).message);
     }
   };
+  const watch = async () => {
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/watch`, { on: !pane.watching });
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const togglePin = async () => {
     setError(null);
     try {
@@ -82,6 +91,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       </a>
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
+        {pane.agent && <button aria-pressed={pane.watching} onClick={() => void watch()} title="One notification when its current run ends, even if finished alerts are off or the pane is muted">{pane.watching ? "Watching" : "Notify when done"}</button>}
         {pane.agent && (mutedUntil !== null ? (
           <button aria-pressed onClick={() => void mute(0)}>Unmute · until {new Date(mutedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</button>
         ) : (

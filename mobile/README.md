@@ -322,6 +322,10 @@ Spec: `specs/002-session-transcripts/`.
   shared by every device; it always ends on its own, because pane ids start again from %0 when tmux restarts.
 - **Waiting count in the tab title and app icon.** With agents waiting on you the tab reads "(2) em-pi", and where the
   browser supports it (an installed web app) the icon carries the same number.
+- **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when
+  its current run ends. It goes through a mute, the dedupe window and a device that turned *Finished* off, and is used up
+  by that notification; it lapses after 12 hours. Snooze and quiet hours still hold it back.
+  `POST /api/panes/<id>/watch {on: boolean}`, kept in `~/.config/em-pi/pane-watches.json`.
 - **Snooze all alerts.** The moon button in the header offers *1 hour* or *4 hours*: for every device, the server sends
   no notification at all meanwhile (questions and approvals included, unlike a pane mute), and what was held back is
   not replayed afterwards. *End snooze* lifts it early; it always ends on its own. `GET /api/snooze` and
