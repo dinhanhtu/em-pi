@@ -3,6 +3,7 @@
 import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
 import { statSync } from "node:fs";
 import { ompTurn } from "./omp-turn.ts";
+import { runStart } from "./omp-run-start.ts";
 import { hasPendingAsk } from "./pending-ask.ts";
 import { inferStatus, type PaneStatus } from "./status.ts";
 
@@ -28,4 +29,9 @@ export function lastActivity(agent: string | null, file: string | null, screenSi
   } catch {
     return screenSince;
   }
+}
+
+/** When the run that is going on began (ms), for an omp that is working and whose log reaches back to it; otherwise null. */
+export function runningSince(agent: string | null, file: string | null, working: boolean): number | null {
+  return agent === "omp" && file !== null && working ? runStart(file) : null;
 }

@@ -13,7 +13,7 @@ import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReply } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
-import { agentBusy, paneStatus } from "./pane-status.ts";
+import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
 
 function claudeReply(pane: PaneInfo, agent: string | null, now: number): string | null {
@@ -54,6 +54,7 @@ export async function paneSnapshot() {
       busy,
       status: paneStatus(agent, captured, busy, file),
       lastChange,
+      runStart: runningSince(agent, file, busy),
       lastPrompt,
       lastReply: file ? lastReply(file) : claudeReply(p, agent, now),
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),

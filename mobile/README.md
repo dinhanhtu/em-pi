@@ -601,6 +601,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
   session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel; the answer is kept
   10 minutes, since the account can be re-pinned from the pane.
+- **How long a run has been going.** A working omp's card and its status bar say "running 19 min" instead of "output is changing".
+  The start is the first user message after the agent last ended a turn (stopped, failed or aborted), so a message sent mid-run does
+  not restart the count, and tool calls and results do not count. It is read from the last 4 MB of the log; when a very long run
+  has pushed its start out of that window the old wording stays, since a wrong start is worse than none. Claude Code and agy have
+  no such start in their logs here and show the old wording.
 - **A calmer pane header.** The pane view's controls used to take half of a phone screen before the transcript began. The tool
   buttons are now one row that scrolls sideways (*More* stays at the right), and the account strip is two lines: who, then the
   5h and 7d quota and the context, amber and red as they run low ("account not known" when omp has not said). Tap it for the

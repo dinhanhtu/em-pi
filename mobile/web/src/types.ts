@@ -14,6 +14,8 @@ export interface Pane {
   busy: boolean;
   status: Status;
   lastChange: number;
+  /** When the run that is going on began (ms), for a working omp whose log reaches back to it. */
+  runStart?: number | null;
   lastPrompt?: string | null;
   /** The first words of what an omp agent last said. */
   lastReply?: string | null;
@@ -159,6 +161,7 @@ export interface Screen {
   busy: boolean; // the agent is working: its output is still changing
   agentStatus: Status; // the same as in the pane list: needs you, working or idle
   since: number | null; // when the output last changed (ms), null until it has been seen to change
+  runStart?: number | null; // when the run that is going on began (ms), for a working omp
   launch: "shell" | "nvim" | null; // where an agent could be started when none runs here
   project: string;
   label: string;

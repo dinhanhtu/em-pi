@@ -75,6 +75,13 @@ export function filterSessions(rows: SessionRow[], agent: "all" | SessionAgent, 
   );
 }
 
+/** How long a run has been going: "just started", "12 min", "1h 05m". */
+export function runLength(startMs: number, now = Date.now()): string {
+  const m = Math.floor(Math.max(0, now - startMs) / 60000);
+  if (m < 1) return "just started";
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
 export function timeAgo(ms: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - ms) / 1000));
   if (s < 60) return "now";

@@ -113,7 +113,7 @@ export function PaneView({ id }: { id: string }) {
         )}
       </div>
       {later && data?.interactive && <QueuePanel paneId={id} items={waiting} reload={queued.reload} />}
-      {data?.interactive && <PaneStatusBar status={data.agentStatus} since={data.since} />}
+      {data?.interactive && <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />}
       {reading ? (
         session.data ? <><PaneAccount paneId={id} /><TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
