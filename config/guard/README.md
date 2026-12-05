@@ -56,3 +56,32 @@ config/guard/verify.sh           # feeds commands through the hook protocols; ex
 
 `git -C ~/Develop/guards/<repo> fetch upstream && git merge upstream/main`, rebuild cc-safety-net, and swap the dcg binary
 after checking its checksum. Run `config/guard/verify.sh` afterwards.
+
+## Sandbox (nono, audit stage)
+
+The text guards read commands; [nono](https://github.com/nolabs-ai/nono) (Apache-2.0, Landlock) limits what any process the agent
+starts can touch, whatever the command looks like. This stage is **opt-in and audit-first**: nothing is wrapped automatically.
+
+```sh
+nix build nixpkgs#nono -o ~/.local/share/em-guard/nono-result && ln -sf ~/.local/share/em-guard/nono-result/bin/nono ~/.local/bin/nono
+config/guard/nono/install.sh     # links profile em-agent and the em-sandbox wrapper
+
+em-sandbox --audit omp           # runs in the sandbox, then lists every path it refused
+em-sandbox omp                   # same sandbox, no report; nono execs into omp, so a tmux pane still shows `omp`
+```
+
+Landlock has no log-only mode, so "audit" means the profile is enforced and the refused paths are listed (strace, minus noise)
+for you to widen the profile where a refusal was legitimate. `nono audit list` shows the recorded sessions of `--audit` runs.
+
+`em-agent.json` profile:
+
+- **Writes:** the working directory, `/tmp`, and agent state (`~/.omp`, `~/.pi`, `~/.agents`, `~/.cache`, `~/.bun`, `~/.npm`, `~/.em-sdd`, `~/.cc-safety-net`, em config).
+  Everything else is read-only or unreachable, so `touch ~/Develop/other-repo/x` fails.
+- **Reads:** system paths, the nix store, `~/Develop`, git and gh config.
+- **Credentials:** `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.docker`, `~/.kube`, `~/.config/gcloud`, `.npmrc` and similar are denied.
+- **Network:** open. Landlock cannot filter by host here, so anything the agent can read it could also send out.
+- **Known exposures, granted on purpose:** the GitHub ssh key `id_rsa_travis_vinova_com_sg` (so `git push` works) and `~/.config/gh` (its token). Tightening either needs a brokered git/gh or a network allowlist.
+- **Not supported:** podman. It needs `/proc` and the shared lock files, and a sandboxed podman rewrote `pause.pid` of the real one when tried. Run containers outside the sandbox.
+- **Not yet profiled:** Claude Code and agy (they need `~/.claude`, `~/.claude.json`, `~/.gemini`). `claude -p` hung under `--audit` and was not investigated.
+
+`tests/nono-profile.test.ts` checks the policy with `nono why`; it skips when nono is absent.

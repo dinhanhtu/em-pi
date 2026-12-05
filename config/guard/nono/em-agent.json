@@ -1,0 +1,73 @@
+{
+  "extends": [
+    "default",
+    "linux-host-compat",
+    "node-dev",
+    "rust-dev"
+  ],
+  "meta": {
+    "name": "em-agent",
+    "description": "Coding agent: writes only its working directory, agent state and caches; credentials stay out of reach"
+  },
+  "workdir": {
+    "access": "readwrite"
+  },
+  "filesystem": {
+    "allow": [
+      "$HOME/.omp",
+      "$HOME/.agents",
+      "$HOME/.cache",
+      "$HOME/.local/share/em",
+      "$HOME/.local/share/omp",
+      "$HOME/.config/em",
+      "$HOME/.config/em-pi",
+      "$HOME/.bun",
+      "/tmp",
+      "$HOME/.pi",
+      "$HOME/.em-sdd",
+      "$HOME/.cc-safety-net",
+      "$HOME/.npm"
+    ],
+    "read": [
+      "/etc",
+      "/nix/store",
+      "/run/current-system/sw",
+      "$HOME/.local/bin",
+      "$HOME/node_modules",
+      "$HOME/.nix-profile",
+      "$HOME/Develop",
+      "$HOME/.config/git",
+      "$HOME/.config/dcg",
+      "$HOME/.config/agent-comms",
+      "$HOME/.config/systemd",
+      "$HOME/.config/nix",
+      "$HOME/.local/share/em-guard",
+      "$HOME/.local/share/direnv",
+      "$HOME/.npm-packages",
+      "$HOME/.config/gh"
+    ],
+    "read_file": [
+      "$HOME/.gitconfig",
+      "$HOME/.bashrc",
+      "$HOME/.claude/settings.json",
+      "$HOME/.ssh/config",
+      "$HOME/.ssh/known_hosts",
+      "$HOME/.ssh/id_rsa_travis_vinova_com_sg"
+    ],
+    "unix_socket_dir": [
+      "/tmp/tmux-1000"
+    ],
+    "bypass_protection": [
+      "$HOME/.ssh/config",
+      "$HOME/.ssh/known_hosts",
+      "$HOME/.ssh/id_rsa_travis_vinova_com_sg"
+    ]
+  },
+  "network": {
+    "network_profile": null
+  },
+  "security": {
+    "signal_mode": "allow_same_sandbox",
+    "process_info_mode": "allow_same_sandbox"
+  }
+}
