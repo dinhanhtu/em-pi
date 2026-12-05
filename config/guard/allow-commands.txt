@@ -1,0 +1,10 @@
+rm -rf node_modules
+rm -rf ./node_modules
+rm -rf dist
+rm -rf ./dist
+rm -rf build
+rm -rf ./build
+rm -rf .next
+rm -rf ./.next
+rm -rf target
+rm -rf ./target

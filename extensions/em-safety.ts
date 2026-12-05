@@ -1,13 +1,13 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { execSync } from "child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { decide, isExecTool, runDcg } from "./guard-dcg.ts";
 
+// What dcg and cc-safety-net do not rate: skipping git hooks, and a force-push that dcg lets through because it is --force-with-lease.
 const FORCE_PUSH_RE = /\bgit\s+push\b[^;&|\n]*\s(--force(?:-with-lease|-if-includes)?|-f)\b/;
 const NO_VERIFY_RE = /\bgit\s+(?:commit|push|merge)\b[^;&|\n]*--no-verify\b/;
-const RESET_HARD_RE = /\bgit\s+reset\s+--hard\b/;
-const BRANCH_DELETE_RE = /\bgit\s+branch\s+(-D\b|--delete\s+--force|--force\s+--delete)/;
-const RM_ROOT_RE = /\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*f\s+\/(?:\s|$)/;
-const RM_RF_RE = /\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*f\b/;
-
 const MAIN_BRANCHES = /^(main|master|develop|development|trunk|release([/-].*)?|prod(uction)?([/-].*)?)$/i;
 
 function isForceToMain(cmd: string): boolean {
@@ -21,80 +21,50 @@ function isForceToMain(cmd: string): boolean {
   return !refBranch || MAIN_BRANCHES.test(refBranch.replace(/^refs\/heads\//, ""));
 }
 
-function hasUncommittedChanges(cwd: string): boolean {
+type Handler = (event: unknown, ctx: unknown) => unknown;
+const CCSN_PI = process.env.EM_CCSN_PI ?? join(homedir(), "Develop", "guards", "cc-safety-net", "dist", "pi", "index.js");
+const DCG_BIN = process.env.EM_DCG_BIN ?? "dcg";
+
+// cc-safety-net's own Pi extension, from our fork. It rates every tool (secret reads, interpreters) and is loaded here so one
+// handler decides, with dcg's answer, instead of two extensions each asking the person separately.
+const ccsn: Handler[] = [];
+if (existsSync(CCSN_PI)) {
   try {
-    const out = execSync("git status --porcelain 2>/dev/null", { cwd }).toString().trim();
-    return out.length > 0;
-  } catch {
-    return false;
+    const mod = (await import(pathToFileURL(CCSN_PI).href)) as { default: (pi: unknown) => void };
+    mod.default({ on: (_event: string, h: Handler) => void ccsn.push(h), registerCommand: () => {}, registerTool: () => {} });
+  } catch (err) {
+    console.warn(`em-safety: cc-safety-net not loaded: ${(err as Error).message}`);
   }
 }
 
 export default function emSafety(pi: ExtensionAPI): void {
+  let warnedMissing = false;
   pi.on("tool_call", async (event, ctx) => {
-    if (event.toolName !== "bash") return;
-
-    const cmd = String(event.input?.command ?? "");
-    const cwd = process.cwd();
-
-    // Absolute block: rm -rf /
-    if (RM_ROOT_RE.test(cmd)) {
-      return { block: true, reason: "Blocked: rm -rf / or similar root-filesystem wipe." };
+    for (const h of ccsn) {
+      const out = (await h(event, ctx)) as { block?: boolean; reason?: string } | undefined;
+      if (out?.block) return { block: true, reason: out.reason ?? "Blocked by cc-safety-net." };
     }
+    if (event.toolName !== "bash" && !isExecTool(event.toolName)) return;
+    const cmd = String((event.input as { command?: unknown } | undefined)?.command ?? "");
+    if (!cmd) return;
 
-    // Absolute block: force-push to main/master
     if (isForceToMain(cmd)) {
       return { block: true, reason: "Blocked: force-push to a protected branch (main/master/develop/trunk). Push to a feature branch instead." };
     }
-
-    // Warn + confirm (interactive) or block (headless): --no-verify
     if (NO_VERIFY_RE.test(cmd)) {
-      if (ctx.hasUI) {
-        const ok = await ctx.ui.confirm(
-          "Skip git hooks?",
-          `The command uses --no-verify which bypasses pre-commit/pre-push hooks:\n\n${cmd}\n\nThis may allow broken or insecure code to be committed. Proceed?`
-        );
-        if (!ok) return { block: true, reason: "Blocked by user: --no-verify skipped." };
-      } else {
-        return { block: true, reason: "Blocked: --no-verify is not allowed in headless/auto-approve mode." };
-      }
+      if (!ctx.hasUI) return { block: true, reason: "Blocked: --no-verify is not allowed in headless/auto-approve mode." };
+      const ok = await ctx.ui.confirm("Skip git hooks?", `The command uses --no-verify, which bypasses pre-commit/pre-push hooks:\n\n${cmd}\n\nProceed?`);
+      if (!ok) return { block: true, reason: "Blocked by user: --no-verify skipped." };
     }
 
-    // Warn + confirm: git reset --hard with uncommitted changes
-    if (RESET_HARD_RE.test(cmd) && hasUncommittedChanges(cwd)) {
-      if (ctx.hasUI) {
-        const ok = await ctx.ui.confirm(
-          "Discard uncommitted changes?",
-          `git reset --hard will permanently discard all uncommitted changes in ${cwd}.\n\nProceed?`
-        );
-        if (!ok) return { block: true, reason: "Blocked by user: git reset --hard cancelled." };
-      } else {
-        return { block: true, reason: "Blocked: git reset --hard with uncommitted changes is not allowed in headless mode. Stash first." };
-      }
+    const result = await runDcg(cmd, ctx.cwd ?? process.cwd(), DCG_BIN);
+    if (result === "missing" && !warnedMissing) {
+      warnedMissing = true;
+      ctx.ui?.notify("dcg is not installed: destructive-command checks are off (see config/guard/README.md)", "warning");
     }
-
-    // Warn + confirm: rm -rf (non-root)
-    if (RM_RF_RE.test(cmd) && !RM_ROOT_RE.test(cmd)) {
-      if (ctx.hasUI) {
-        const ok = await ctx.ui.confirm(
-          "Recursive force-remove?",
-          `This command will recursively and permanently delete files:\n\n${cmd}\n\nProceed?`
-        );
-        if (!ok) return { block: true, reason: "Blocked by user: rm -rf cancelled." };
-      }
-      // In headless/yolo mode: allow but notify
-      ctx.ui?.notify(`⚠ rm -rf executing: ${cmd}`, "warning");
-    }
-
-    // Warn + confirm: force-delete branch
-    if (BRANCH_DELETE_RE.test(cmd)) {
-      if (ctx.hasUI) {
-        const ok = await ctx.ui.confirm(
-          "Force-delete branch?",
-          `This command force-deletes a git branch:\n\n${cmd}\n\nProceed?`
-        );
-        if (!ok) return { block: true, reason: "Blocked by user: branch force-delete cancelled." };
-      }
-    }
+    const action = decide(result, cmd, ctx.hasUI);
+    if (action.kind === "block") return { block: true, reason: action.reason };
+    if (action.kind === "notify") ctx.ui?.notify(action.text, "warning");
+    if (action.kind === "confirm" && !(await ctx.ui.confirm(action.title, action.body))) return { block: true, reason: action.declined };
   });
 }

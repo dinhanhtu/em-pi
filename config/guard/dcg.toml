@@ -1,0 +1,29 @@
+# Policy for dcg (Destructive Command Guard), shared by omp, Claude Code and agy. install.sh links it to ~/.config/dcg/config.toml.
+# Why "ask": a hard deny stops an agent in the middle of routine work (podman rm -f on a dev stack, force-pushing a branch it owns).
+# An ask is answered on the phone like any other omp confirmation. A global ask also softens dcg's Critical rules, so the
+# ones with no routine use are pinned to deny below.
+
+[policy]
+default_mode = "ask"
+
+[policy.rules]
+"core.filesystem:rm-rf-root-home" = "deny"
+"core.filesystem:find-delete-root-home" = "deny"
+"system.disk:dd-device" = "deny"
+"system.disk:mkfs" = "deny"
+
+[packs]
+# Added to dcg's defaults. Category IDs enable every pack under them (see `dcg packs`).
+enabled = [
+  "database",
+  "kubernetes",
+  "cloud",
+  "containers",
+  "remote.ssh",
+  "remote.scp",
+  "remote.rsync",
+  "secrets",
+  "platform.github",
+  "package_managers",
+  "system.permissions",
+]

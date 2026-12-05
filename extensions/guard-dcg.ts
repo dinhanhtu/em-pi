@@ -1,0 +1,58 @@
+// Client for dcg (Destructive Command Guard): asks it about one shell command and turns its answer into what the agent host
+// should do. Kept apart from the extension so the mapping can be tested without an agent.
+
+import { spawn } from "node:child_process";
+
+export type DcgDecision = "allow" | "ask" | "deny" | "warn" | "log";
+export interface DcgVerdict {
+  decision: DcgDecision;
+  reason: string;
+  rule: string | null;
+}
+export type DcgResult = DcgVerdict | "missing" | "failed";
+
+const DECISIONS = new Set<string>(["allow", "ask", "deny", "warn", "log"]);
+
+/** dcg's `--robot test --format json` output, or null when it is not a verdict. */
+export function parseDcg(stdout: string): DcgVerdict | null {
+  try {
+    const j = JSON.parse(stdout) as { decision?: unknown; reason?: unknown; rule_id?: unknown };
+    if (typeof j.decision !== "string" || !DECISIONS.has(j.decision)) return null;
+    return { decision: j.decision as DcgDecision, reason: typeof j.reason === "string" ? j.reason : "", rule: typeof j.rule_id === "string" ? j.rule_id : null };
+  } catch {
+    return null;
+  }
+}
+
+/** The command goes in on stdin, so quoting in it can never reach dcg's own argument parsing. */
+export function runDcg(command: string, cwd: string, bin = "dcg", timeoutMs = 5000): Promise<DcgResult> {
+  return new Promise((resolve) => {
+    const child = spawn(bin, ["--robot", "test", "--stdin", "--agent", "omp", "--dialect", "posix", "--format", "json"], { cwd, stdio: ["pipe", "pipe", "ignore"], timeout: timeoutMs, killSignal: "SIGKILL" });
+    let out = "";
+    child.stdout.on("data", (d: Buffer) => (out += d.toString()));
+    child.on("error", (err: NodeJS.ErrnoException) => resolve(err.code === "ENOENT" ? "missing" : "failed"));
+    child.on("close", () => resolve(parseDcg(out) ?? "failed"));
+    child.stdin.on("error", () => {}); // dcg may exit before reading all of a huge command
+    child.stdin.end(command);
+  });
+}
+
+/** MCP tools that run a shell command somewhere else (ai-hub and em, with or without an `mcp__server_` prefix); their `command` is checked like a bash call's. */
+export const isExecTool = (name: string): boolean => /(^|_)(ssh_run|tmux_run|podman_exec|container_exec)$/.test(name);
+
+export type Action = { kind: "allow" } | { kind: "notify"; text: string } | { kind: "block"; reason: string } | { kind: "confirm"; title: string; body: string; declined: string };
+
+/** deny always blocks; ask becomes a confirmation where a person can answer and a block where nobody can; a dcg that could not answer is treated as ask. */
+export function decide(result: DcgResult, command: string, hasUI: boolean): Action {
+  if (result === "missing") return { kind: "allow" };
+  const v: DcgVerdict = result === "failed" ? { decision: "ask", reason: "dcg did not answer in time, so this command was not checked.", rule: null } : result;
+  const why = [v.rule && `[${v.rule}]`, v.reason].filter(Boolean).join(" ");
+  if (v.decision === "deny") return { kind: "block", reason: `Blocked by dcg ${why}` };
+  if (v.decision === "warn") return { kind: "notify", text: `dcg warns: ${why}` };
+  if (v.decision !== "ask") return { kind: "allow" };
+  if (!hasUI) return { kind: "block", reason: `Blocked by dcg (nobody to ask): ${why}` };
+  return { kind: "confirm", title: "Run this command?", body: `${command}\n\n${why}`, declined: `Declined by you: ${why}` };
+}
+
+// omp loads every file in this directory as an extension and refuses one without a factory; this module is only a library for em-safety.ts.
+export default function guardDcg(): void {}
