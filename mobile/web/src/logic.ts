@@ -132,6 +132,18 @@ export function compact(n: number): string {
   return String(Math.round(n));
 }
 
+/** How full a context is, as a percent, or null when the window is unknown. */
+export const contextPercent = (c: { tokens: number; window: number | null }): number | null => (c.window ? Math.min(100, (c.tokens / c.window) * 100) : null);
+
+/** Green until a context is 70% full, amber to 90%, then red: when an agent will compact or slow down. */
+export const contextTone = (percent: number): QuotaTone => (percent < 70 ? "ok" : percent < 90 ? "warn" : "bad");
+
+/** "142K of 1M · 14%" with a window, "142K" without. */
+export function contextLabel(c: { tokens: number; window: number | null }): string {
+  const pct = contextPercent(c);
+  return pct === null ? compact(c.tokens) : `${compact(c.tokens)} of ${compact(c.window!)} \u00b7 ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+}
+
 export const money = (n: number): string => (n >= 100 ? `$${Math.round(n)}` : n >= 1 ? `$${n.toFixed(2)}` : n > 0 ? `$${n.toFixed(3)}` : "$0");
 
 /** omp stores folders as "-Develop-koufu-v1" (path with / replaced by -): show the project part. */

@@ -328,6 +328,8 @@ export interface PaneAccount {
   fetchedAt: number | null;
   note?: string;
   candidates?: { label: string; windows: QuotaWindow[] }[];
+  /** How full the agent's context is; window is null where the model's is unknown. */
+  context?: { tokens: number; window: number | null; model: string | null };
 }
 
 /** A message waiting to be typed into a pane: when its time has come and the agent is idle. */

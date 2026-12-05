@@ -359,3 +359,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-log-dates { display: flex; gap: 8px; }
 .git-log-dates label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 13px; }
 .git-log-dates input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.meter-text { grid-column: 2 / -1; text-align: left; }
+.meter-wide { min-width: 0; white-space: nowrap; }

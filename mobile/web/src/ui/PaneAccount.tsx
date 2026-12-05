@@ -1,5 +1,5 @@
 import { usePoll } from "../hooks.ts";
-import { timeAgo } from "../logic.ts";
+import { contextLabel, contextPercent, contextTone, timeAgo } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
 import { Meter } from "./QuotaStrip.tsx";
 
@@ -13,6 +13,8 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   if (!data) return null;
   const who = [data.agent, data.provider && data.provider !== data.agent ? data.provider : null, data.account].filter(Boolean).join(" \u00b7 ");
   const shown = data.windows.length > 0 || !!data.candidates?.length;
+  const ctx = data.context;
+  const ctxPct = ctx ? contextPercent(ctx) : null;
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   return (
     <section className="pane-account" aria-label="Agent account and remaining quota">
@@ -24,6 +26,17 @@ export function PaneAccount({ paneId }: { paneId: string }) {
           {c.windows.map((w) => <Meter key={w.key} w={w} />)}
         </div>
       ))}
+      {ctx && (
+        <div className="meter" role={ctxPct === null ? undefined : "meter"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={ctxPct === null ? undefined : Math.round(ctxPct)} aria-label={`Context ${contextLabel(ctx)}`}>
+          <span className="meter-key">context</span>
+          {ctxPct === null ? <span className="meter-pct meter-text">{contextLabel(ctx)}</span> : (
+            <>
+              <span className="meter-track"><span className={`meter-fill ${contextTone(ctxPct)}`} style={{ width: `${Math.max(2, Math.round(ctxPct))}%` }} /></span>
+              <span className="meter-pct meter-wide">{contextLabel(ctx)}</span>
+            </>
+          )}
+        </div>
+      )}
       {data.note && <div className="pane-account-note">{data.note}</div>}
       {age !== null && age > 300000 && shown && <div className="quota-stale">Quota numbers are {timeAgo(data.fetchedAt! * 1000)} old</div>}
     </section>

@@ -309,6 +309,11 @@ Spec: `specs/002-session-transcripts/`.
   there is only one) and says to restart omp for the exact one. The omp session's last
   model change gives the provider; a non-Anthropic one shows no quota. Claude Code and agy have one account each. Other
   omp providers show the account but no quota.
+- **Context fill.** The strip also shows a *context* meter: the prompt size of the agent's last reply (uncached + cache read +
+  cache written, read from the end of its session log) against the model's window. omp's window comes from its own model
+  catalogue (`~/.omp/agent/models.db`); Claude Code's depends on the plan and variant and is not in its log, so a Claude pane
+  shows the token count alone. Green below 70%, amber to 90%, red above. Right after a compaction it is hidden until the next
+  reply measures the new size. agy panes have none. `GET /api/panes/:id/account` carries it as `context: {tokens, window, model}`.
 - **Rules on the Wrap screen.** With Wrap on, a row made only of box-drawing
   lines (Claude Code's border around its input box is as wide as the terminal) is
   cut to the columns that fit the phone, so it stays one line. Colours are kept;

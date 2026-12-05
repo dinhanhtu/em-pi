@@ -1,0 +1,96 @@
+import { Database } from "bun:sqlite";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { contextWindows, contextIn, readTail } from "../pane-context.ts";
+import { contextLabel, contextPercent, contextTone } from "../web/src/logic.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "empi-ctx-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const jl = (...o: object[]) => o.map((x) => JSON.stringify(x)).join("\n");
+const ompReply = (input: number, cacheRead: number, cacheWrite: number, model = "claude-sonnet-5") => ({ type: "message", message: { role: "assistant", model, usage: { input, output: 900, cacheRead, cacheWrite } } });
+const user = { type: "message", message: { role: "user", content: "hi" } };
+
+describe("context of the last reply", () => {
+  test("omp: prompt size is uncached + cache read + cache written, output not counted, from the last reply", () => {
+    const tail = jl(ompReply(1, 100, 10), user, ompReply(2, 167119, 893), user);
+    expect(contextIn(tail, "omp")).toEqual({ tokens: 168014, model: "claude-sonnet-5" });
+  });
+
+  test("a reply with no usage (aborted) falls back to the one before it", () => {
+    const tail = jl(ompReply(1, 50, 5), { type: "message", message: { role: "assistant", model: "x", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } });
+    expect(contextIn(tail, "omp")?.tokens).toBe(56);
+  });
+
+  test("a compaction after the last reply means the size is not known yet; one before it does not matter", () => {
+    expect(contextIn(jl(ompReply(1, 9000, 0), { type: "compaction", summary: "s" }, user), "omp")).toBeNull();
+    expect(contextIn(jl({ type: "compaction" }, ompReply(1, 700, 0)), "omp")?.tokens).toBe(701);
+  });
+
+  test("a message that merely mentions compaction is not one", () => {
+    const talk = { type: "message", message: { role: "assistant", model: "m", content: [{ type: "text", text: 'a "compaction" and compact_boundary' }], usage: { input: 5, cacheRead: 5, cacheWrite: 0 } } };
+    expect(contextIn(jl(talk), "omp")?.tokens).toBe(10);
+  });
+
+  test("Claude Code: input + cache read + cache creation, skipping a side chain, and its compact boundary resets", () => {
+    const reply = (i: number, r: number, c: number, side = false) => ({ type: "assistant", isSidechain: side, message: { role: "assistant", model: "claude-opus-5-5", usage: { input_tokens: i, cache_read_input_tokens: r, cache_creation_input_tokens: c, output_tokens: 4 } } });
+    expect(contextIn(jl(reply(2, 11273, 35652), reply(9, 999999, 0, true)), "claude")).toEqual({ tokens: 46927, model: "claude-opus-5-5" });
+    expect(contextIn(jl(reply(1, 1, 1), { type: "system", subtype: "compact_boundary" }), "claude")).toBeNull();
+  });
+
+  test("an empty log, or one with only prompts, has no context", () => {
+    expect(contextIn("", "omp")).toBeNull();
+    expect(contextIn(jl(user, user), "claude")).toBeNull();
+    expect(contextIn("not json \"usage\"\n{broken \"usage\"", "omp")).toBeNull();
+  });
+});
+
+describe("reading the end of a log", () => {
+  test("drops the cut first line of a long file and keeps all of a short one", () => {
+    const f = join(dir, "log.jsonl");
+    writeFileSync(f, "aaaa\nbbbb\ncccc\n");
+    expect(readTail(f, 7)).toBe("cccc\n");
+    expect(readTail(f, 1000)).toBe("aaaa\nbbbb\ncccc\n");
+  });
+});
+
+describe("model windows", () => {
+  const make = (rows: object[][]) => {
+    const file = join(dir, `models-${Math.random()}.db`);
+    const db = new Database(file);
+    db.run("CREATE TABLE model_cache (provider_id TEXT, models TEXT)");
+    for (const r of rows) db.run("INSERT INTO model_cache VALUES ('p', ?)", [JSON.stringify(r)]);
+    db.close();
+    return file;
+  };
+  let now = 1_000_000_000_000;
+  const read = (file: string) => contextWindows(file, (now += 3_600_000));
+
+  test("reads each model's window, matching names however the agent spells them, and keeps the larger of two", () => {
+    const w = read(make([[{ id: "claude-sonnet-4-6", contextWindow: 200000 }, { id: "gpt-x", contextWindow: 128000 }, { id: "no-window" }], [{ id: "claude-sonnet-4-6", contextWindow: 1000000 }]]));
+    expect(w.get("claude-sonnet-4-6")).toBe(1000000);
+    expect(w.get("gpt-x")).toBe(128000);
+    expect(w.has("no-window")).toBe(false);
+  });
+
+  test("a missing or unreadable catalogue gives no windows rather than an error", () => {
+    expect(read(join(dir, "absent.db")).size).toBe(0);
+    const bad = join(dir, "bad.db");
+    writeFileSync(bad, "not a database");
+    expect(read(bad).size).toBe(0);
+  });
+});
+
+describe("what the phone shows", () => {
+  test("percent, label and tone, with and without a window", () => {
+    expect(contextPercent({ tokens: 250000, window: 1000000 })).toBe(25);
+    expect(contextPercent({ tokens: 300000, window: 200000 })).toBe(100);
+    expect(contextPercent({ tokens: 5, window: null })).toBeNull();
+    expect(contextLabel({ tokens: 142000, window: 1000000 })).toBe("142K of 1M \u00b7 14%");
+    expect(contextLabel({ tokens: 5000, window: 1000000 })).toBe("5K of 1M \u00b7 0.5%");
+    expect(contextLabel({ tokens: 46927, window: null })).toBe("46.9K"); // no window: tokens only
+    expect([69.9, 70, 89.9, 90].map(contextTone)).toEqual(["ok", "warn", "warn", "bad"]);
+  });
+});
