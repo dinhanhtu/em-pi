@@ -6,7 +6,9 @@ import { go, paneHash } from "../router.ts";
 import type { Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
-/** Pick a folder under the projects directory (search by name) to open in a new tmux window, then start an agent there. */
+const AGENTS = ["omp", "claude", "agy"] as const;
+
+/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
   const list = usePoll<{ projects: Project[] }>("/api/projects");
   const [query, setQuery] = useState("");
@@ -14,12 +16,12 @@ export function Projects() {
   const [error, setError] = useState<string | null>(null);
   const shown = useMemo(() => filterProjects(list.data?.projects ?? [], query), [list.data, query]);
 
-  const open = async (p: Project) => {
+  const open = async (p: Project, agent?: string) => {
     setOpening(p.name);
     setError(null);
     try {
-      const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name });
-      go(paneHash(r.paneId)); // the new shell pane offers omp, agy and claude
+      const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });
+      go(paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
     } catch (err) {
       setError((err as Error).message);
       setOpening(null);
@@ -51,13 +53,17 @@ export function Projects() {
         {!list.data && !list.error && <div className="notice">Loading projects…</div>}
         {list.data && shown.length === 0 && <div className="notice">{query ? "No project matches." : "No project folders found."}</div>}
         {shown.map((p) => (
-          <button className="card project-row" key={p.name} disabled={opening !== null} onClick={() => void open(p)}>
-            <span className="grow">
+          <div className="card project-row" key={p.name}>
+            <button className="grow project-open" disabled={opening !== null} onClick={() => void open(p)}>
               <span className="project">{p.name}</span>
               <span className="sub">{[p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
-            </span>
-            <span className="open-label">{opening === p.name ? "Opening…" : "Open"}</span>
-          </button>
+            </button>
+            {opening === p.name ? <span className="open-label">Opening…</span> : (
+              <span className="project-agents">
+                {AGENTS.map((a) => <button key={a} disabled={opening !== null} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
+              </span>
+            )}
+          </div>
         ))}
       </main>
     </div>

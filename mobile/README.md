@@ -585,6 +585,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
+- **Open a project with an agent.** Each row of *Open a project* has *omp*, *claude* and *agy* buttons beside its name: one tap
+  opens the project in a new tmux window and starts that agent there, with the same command and full permissions as the pane's own
+  open-an-agent buttons, then shows the pane. Tapping the name still opens a plain shell. `POST /api/projects/open {name, agent?}`
+  (write token): an agent other than `omp`, `claude` or `agy` is refused before anything is opened, so the body can never type
+  anything else into a shell.
 - **Headless tmux.** Opening a project (or resuming a session) while no tmux server is running starts one first: `systemd-run
   --user --unit=em-pi-tmux tmux -D`, a server in a systemd unit of its own with no client attached (`-D` keeps it up with no
   sessions). A server started as a child of the dashboard would stop with it, taking every agent along, each time the

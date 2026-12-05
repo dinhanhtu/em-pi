@@ -109,3 +109,48 @@ describe("the project routes", () => {
     expect(await handleProjects(new Request(u.href), u, "tok")).toBeNull();
   });
 });
+
+describe("opening a project with an agent", () => {
+  const typed: [string, string][] = [];
+  const deps = {
+    open: async (name: unknown) => (name === "ghost" ? ({ ok: false, error: "No such project folder.", status: 404 } as const) : ({ ok: true, paneId: "%77" } as const)),
+    type: async (paneId: string, text: string) => void typed.push([paneId, text]),
+  };
+  const call = async (body: unknown, auth = "Bearer tok") => {
+    const u = new URL("http://dash.test/api/projects/open");
+    const r = await handleProjects(new Request(u.href, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) }), u, "tok", deps);
+    return { status: r!.status, json: (await r!.json()) as Record<string, unknown> };
+  };
+
+  test("each agent is started with the command the pane's own buttons use", async () => {
+    typed.length = 0;
+    expect(await call({ name: "beta", agent: "omp" })).toEqual({ status: 200, json: { ok: true, paneId: "%77", agent: "omp" } });
+    await call({ name: "beta", agent: "claude" });
+    await call({ name: "beta", agent: "agy" });
+    expect(typed).toEqual([["%77", "omp --approval-mode=yolo"], ["%77", "claude --dangerously-skip-permissions"], ["%77", "agy --dangerously-skip-permissions"]]);
+  });
+
+  test("without an agent only the window opens, as before", async () => {
+    typed.length = 0;
+    expect(await call({ name: "beta" })).toEqual({ status: 200, json: { ok: true, paneId: "%77" } });
+    expect(typed).toEqual([]);
+  });
+
+  test("an unknown agent is refused before anything is opened or typed, even a shell command", async () => {
+    typed.length = 0;
+    for (const agent of ["rm -rf /", "OMP", "", null, 5]) expect((await call({ name: "beta", agent })).status).toBe(400);
+    expect(typed).toEqual([]);
+  });
+
+  test("a project that cannot be opened types nothing", async () => {
+    typed.length = 0;
+    expect(await call({ name: "ghost", agent: "omp" })).toEqual({ status: 404, json: { ok: false, error: "No such project folder." } });
+    expect(typed).toEqual([]);
+  });
+
+  test("it is a write: no sign-in, no window", async () => {
+    typed.length = 0;
+    expect((await call({ name: "beta", agent: "omp" }, "Bearer nope")).status).toBe(401);
+    expect(typed).toEqual([]);
+  });
+});
