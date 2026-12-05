@@ -599,8 +599,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "Pinned <account> to this session for <provider>", and the strip then shows that account with its quota, matched to the quota
   cache by email or account id. The cache has no email for the Claude account, so an account matching no omp entry is taken to be
   it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
-  session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel; the answer is kept
-  10 minutes, since the account can be re-pinned from the pane.
+  session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel. The answer is kept for
+  a week per omp session (`~/.config/em-pi/detected-accounts.json`, mode 600), so leaving the pane, switching to Screen and back or
+  restarting the dashboard does not lose it; the button then reads *Ask again*, for when the account was re-pinned from the pane.
 - **Find a pane.** Once the Panes list has four or more panes, a *Find a pane* box appears under the Agents / All panes chips. Every
   word typed has to match somewhere in the pane's name, project folder, path, tmux target, agent, status, your last prompt or the
   agent's last reply (case-insensitive, any order), so "koufu attention" finds the Koufu agent that is waiting for you. While it is

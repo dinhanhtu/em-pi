@@ -1,10 +1,10 @@
 // GET /api/panes/:id/account: the agent in the pane, the account it is using and what is left on it ({agent, provider, account, windows, fetchedAt, note?, context?: {tokens, window, model}, canDetect?, detectedAt?}).
 // `context` is how full the agent's context is (omp and Claude Code panes with a session); `window` is null where the model's is unknown.
-// `canDetect`: an omp that has not published its account, which POST /api/panes/:id/detect-account can ask (it types `/session pin active` into the pane).
+// `canDetect`: an omp that has not published its account, which POST /api/panes/:id/detect-account can ask (it types `/session pin active` into the pane); `detectedAt` when its answer is the account shown (kept per session, so asking again is only to refresh it).
 
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed } from "./auth.ts";
-import { detectAccount, detectedFor } from "./detect-account.ts";
+import { detectAccount, detectKey, detectedFor } from "./detect-account.ts";
 import { accountFor, readActive } from "./pane-account.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import { lastModelProvider } from "./omp-model.ts";
@@ -28,9 +28,9 @@ export async function handleAccount(req: Request, url: URL, token: string | null
   if ("ok" in r) return fail(r.status, r.error);
   if (!r.agent) return fail(403, "This pane is not running an agent.");
   const active = r.agent === "omp" ? readActive(paneId) : null;
-  const detected = r.agent === "omp" && !active ? detectedFor(paneId) : null;
-  const file = r.agent === "omp" && !active && !detected && r.target ? (await sessionForPane(r.pane, r.target))?.file : undefined;
+  const file = r.agent === "omp" && !active && r.target ? (await sessionForPane(r.pane, r.target))?.file : undefined;
+  const detected = r.agent === "omp" && !active ? detectedFor(detectKey(paneId, file)) : null;
   const context = await paneContext(r.pane, r.target, r.agent);
-  const account = accountFor(r.agent, active, await freshQuota(), file ? lastModelProvider(file) : null, detected);
-  return Response.json({ ok: true, ...account, ...(context ? { context } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active && !detected ? { canDetect: true } : {}) });
+  const account = accountFor(r.agent, active, await freshQuota(), file && !detected ? lastModelProvider(file) : null, detected);
+  return Response.json({ ok: true, ...account, ...(context ? { context } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active ? { canDetect: true } : {}) });
 }

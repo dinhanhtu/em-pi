@@ -100,7 +100,7 @@ export function PaneAccount({ paneId }: { paneId: string }) {
       {data.note && <div className="pane-account-note">{data.note}</div>}
       {data.canDetect && (
         <button className="pane-account-ask" disabled={asking && !waiting} onClick={() => void ask()} title="Types /session pin active in this pane: omp pins the account it is already using to this session and says which. It waits for the agent to be idle.">
-          {waiting ? "Waiting for omp to finish… tap to cancel" : asking ? "Asking omp…" : "Ask omp which account"}
+          {waiting ? "Waiting for omp to finish… tap to cancel" : asking ? "Asking omp…" : data.detectedAt ? "Ask again" : "Ask omp which account"}
         </button>
       )}
       {askError && <div className="pane-account-note pane-account-error" role="alert">{askError}</div>}

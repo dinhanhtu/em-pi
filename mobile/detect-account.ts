@@ -4,7 +4,9 @@
 // the person taps the button, because it types into the agent.
 
 import { captureTarget, sendCommand } from "./detect.ts";
+import { detectedAccounts } from "./detected-store.ts";
 import { notIdle } from "./idle-gate.ts";
+import { sessionForPane } from "./pane-session.ts";
 import { resolve, type Failure } from "./screen.ts";
 
 export interface Detected {
@@ -15,13 +17,10 @@ export interface Detected {
 
 type Reply = { provider: string; account: string | null };
 
-const TTL_MS = 10 * 60_000; // a person can re-pin from the pane, so an answer is not kept for long
-const cache = new Map<string, Detected>();
+/** What the answer is kept under: the omp session's log (the account is pinned to the session), else the pane until it has one. */
+export const detectKey = (paneId: string, file?: string | null): string => file ?? `pane:${paneId}`;
 
-export function detectedFor(paneId: string, now = Date.now()): Detected | null {
-  const hit = cache.get(paneId);
-  return hit && now - hit.at < TTL_MS ? hit : null;
-}
+export const detectedFor = (key: string, now = Date.now()): Detected | null => detectedAccounts().get(key, now);
 
 const providerId = (name: string): string => (/anthropic/i.test(name) ? "anthropic" : name.toLowerCase());
 
@@ -77,6 +76,6 @@ export async function detectAccount(paneId: string): Promise<({ ok: true } & Det
   const busy = await notIdle(r);
   if (busy) return busy;
   const done = await askPin({ capture: () => captureTarget(target, 200), send: () => sendCommand(target, "/session pin active"), wait: sleep, now: Date.now });
-  if (done.ok) cache.set(paneId, { provider: done.provider, account: done.account, at: done.at });
+  if (done.ok) detectedAccounts().set(detectKey(paneId, (await sessionForPane(r.pane, target))?.file), { provider: done.provider, account: done.account, at: done.at });
   return done;
 }
