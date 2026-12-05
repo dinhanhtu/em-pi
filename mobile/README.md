@@ -585,6 +585,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
+- **Compact the context.** Under the context meter, an omp pane at 50% or more of its window (a Claude Code pane at 200K tokens,
+  since its window is not known here) offers *Compact context*. It asks first, then types `/compact` into the pane
+  (`POST /api/panes/:id/compact`). A pane that is working or waiting for you is refused (409), as is one that is not omp or
+  Claude Code: the line would otherwise be queued behind the run or answer a question.
 - **Ask omp which account.** An omp that never published its account (started before the `tmux-account` extension was installed)
   shows a *Ask omp which account* button in the pane's account strip. It types `/session pin active` into the pane: omp answers
   "Pinned <account> to this session for <provider>", and the strip then shows that account with its quota, matched to the quota

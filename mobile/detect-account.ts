@@ -3,11 +3,8 @@
 // pins the account it was already using, so the session keeps using it; it is only sent to an idle pane, and only when
 // the person taps the button, because it types into the agent.
 
-import { outputWatch } from "./busy.ts";
-import { stripComposer } from "./composer.ts";
 import { captureTarget, sendCommand } from "./detect.ts";
-import { sessionForPane } from "./pane-session.ts";
-import { agentBusy, paneStatus } from "./pane-status.ts";
+import { notIdle } from "./idle-gate.ts";
 import { resolve, type Failure } from "./screen.ts";
 
 export interface Detected {
@@ -72,11 +69,8 @@ export async function detectAccount(paneId: string): Promise<({ ok: true } & Det
   const target = r.target;
   if (r.agent !== "omp" || !target) return { ok: false, error: "Only an omp pane can say which account it uses.", status: 403 };
   // Awaited, not the list's background lookup: without the log, a working omp whose screen has not changed yet reads as idle.
-  const file = (await sessionForPane(r.pane, target))?.file ?? null;
-  const watched = stripComposer(await captureTarget(target, 20));
-  const working = agentBusy("omp", outputWatch.note(paneId, watched, Date.now()).busy, file);
-  const status = paneStatus("omp", watched, working, file);
-  if (status !== "idle") return { ok: false, error: `omp is ${status === "attention" ? "waiting for you" : "working"}: ask again when it is idle.`, status: 409 };
+  const busy = await notIdle(r);
+  if (busy) return busy;
   const done = await askPin({ capture: () => captureTarget(target, 200), send: () => sendCommand(target, "/session pin active"), wait: sleep, now: Date.now });
   if (done.ok) cache.set(paneId, { provider: done.provider, account: done.account, at: done.at });
   return done;

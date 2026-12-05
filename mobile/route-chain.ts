@@ -4,6 +4,7 @@ import type { SubscriptionStore } from "./push.ts";
 import type { Digest } from "./digest-service.ts";
 import { handleDigest } from "./digest-routes.ts";
 import { handleAccount } from "./account-routes.ts";
+import { handleCompact } from "./compact.ts";
 import { handleAlerts } from "./alert-routes.ts";
 import { handleAnswer } from "./answer-routes.ts";
 import { handleApproval } from "./approval-routes.ts";
@@ -32,6 +33,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleTime(req, url, token)) ??
     (await handleSearch(req, url, token)) ??
     (await handleAccount(req, url, token)) ??
+    (await handleCompact(req, url, token)) ??
     (await handleResume(req, url, token)) ??
     (await handleQuotaLevel(req, url, token)) ??
     (await handleOpen(req, url, token)) ??

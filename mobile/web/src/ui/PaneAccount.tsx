@@ -15,7 +15,21 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const { data, reload } = usePoll<Account>(url, 30000);
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
+  const [compacting, setCompacting] = useState(false);
   if (!data) return null;
+  const compact = async () => {
+    if (!window.confirm("Compact this agent's context? It summarises the conversation to free space, and is busy while it does.")) return;
+    setCompacting(true);
+    setAskError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(paneId)}/compact`);
+      reload();
+    } catch (err) {
+      setAskError((err as Error).message);
+    } finally {
+      setCompacting(false);
+    }
+  };
   const ask = async () => {
     setAsking(true);
     setAskError(null);
@@ -32,6 +46,8 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const shown = data.windows.length > 0 || !!data.candidates?.length;
   const ctx = data.context;
   const ctxPct = ctx ? contextPercent(ctx) : null;
+  // Claude's window is unknown here, so it is offered by size: an agent past 200K tokens is slow and costly.
+  const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= 200000);
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   return (
     <section className="pane-account" aria-label="Agent account and remaining quota">
@@ -53,6 +69,11 @@ export function PaneAccount({ paneId }: { paneId: string }) {
             </>
           )}
         </div>
+      )}
+      {canCompact && (
+        <button className="pane-account-ask" disabled={compacting} onClick={() => void compact()} title="Types /compact in this pane. Only when the agent is idle.">
+          {compacting ? "Compacting…" : "Compact context"}
+        </button>
       )}
       {data.note && <div className="pane-account-note">{data.note}</div>}
       {data.canDetect && (
