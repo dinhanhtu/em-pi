@@ -19,6 +19,16 @@ export const paneTitle = (p: { name?: string | null; cwd: string }): string => p
 
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));
 
+/** Panes whose name, project, path, target, agent, status, last prompt or last reply contain every word of `query`. */
+export function searchPanes(panes: Pane[], query: string): Pane[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return panes;
+  return panes.filter((p) => {
+    const text = `${p.name ?? ""} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
 const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) => `${c.title} ${descendantTitles(c)}`).join(" ");
 
 /** "anthropic/claude-sonnet-4-6" and "claude-sonnet-4-6-20250929" both read "sonnet-4-6". */

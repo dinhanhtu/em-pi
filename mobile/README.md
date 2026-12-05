@@ -601,6 +601,10 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
   session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel; the answer is kept
   10 minutes, since the account can be re-pinned from the pane.
+- **Find a pane.** Once the Panes list has four or more panes, a *Find a pane* box appears under the Agents / All panes chips. Every
+  word typed has to match somewhere in the pane's name, project folder, path, tmux target, agent, status, your last prompt or the
+  agent's last reply (case-insensitive, any order), so "koufu attention" finds the Koufu agent that is waiting for you. While it is
+  used it shows "2 of 9", and a search with no match says so. It filters the list you are looking at (Agents or All panes).
 - **Name a pane.** *Name* (then *Rename*) under *More* in a pane gives it a name of up to 40 characters, so two agents in one
   project can be told apart. The name replaces the project folder as the card's title, the pane header and the choice in the Share
   and task pickers; the folder moves to the card's small print. Empty clears it. Names live on the server

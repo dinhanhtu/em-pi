@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { cardContext, filterPanes, paneTitle, projectOf, runLength, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
+import { cardContext, filterPanes, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -107,6 +107,9 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   );
 }
 
+/** The search box appears once a list is long enough to need it. */
+const SEARCH_FROM = 4;
+
 interface Props {
   panes: Pane[] | null;
   error: string | null;
@@ -115,7 +118,9 @@ interface Props {
 
 export function PaneList({ panes, error, reload }: Props) {
   const [showAll, setShowAll] = useState(false);
-  const visible = panes ? sortPanes(filterPanes(panes, showAll)) : [];
+  const [query, setQuery] = useState("");
+  const listed = panes ? filterPanes(panes, showAll) : [];
+  const visible = sortPanes(searchPanes(listed, query));
   return (
     <>
       <QuotaStrip />
@@ -127,9 +132,15 @@ export function PaneList({ panes, error, reload }: Props) {
         </div>
         <a className="chip-btn open-project" href="#/projects">+ Project</a>
       </div>
+      {(listed.length >= SEARCH_FROM || query !== "") && (
+        <div className="toolbar">
+          <input type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onChange={(e) => setQuery(e.target.value)} />
+          {query.trim() !== "" && <span className="sub" role="status">{visible.length} of {listed.length}</span>}
+        </div>
+      )}
       {error && <div className="error">Could not refresh: {error}</div>}
       {!panes && !error && <div className="notice">Loading panes…</div>}
-      {panes && visible.length === 0 && <div className="notice">{showAll ? "No tmux panes found." : "No agent panes running."}</div>}
+      {panes && visible.length === 0 && <div className="notice">{query.trim() !== "" ? `No pane matches "${query.trim()}".` : showAll ? "No tmux panes found." : "No agent panes running."}</div>}
       {visible.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
     </>
   );
