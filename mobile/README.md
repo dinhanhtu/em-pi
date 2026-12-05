@@ -316,6 +316,12 @@ Spec: `specs/002-session-transcripts/`.
 - **Tasks offline.** The task list and a task's detail are saved by the service
   worker like sessions and pins, and shown with the "copy saved" note when the
   server cannot be reached. Changing a status or adding a note needs the server.
+- **Mute a pane's finished alerts.** *Mute 1h* and *Mute 8h* on a pane's card hold back its "finished" and "looks idle"
+  notifications until the time shown (*Unmute* lifts it). A question or an approval still comes through, since that is an
+  agent waiting on you. `POST /api/panes/<id>/mute {minutes: 0|60|480}`, kept in `~/.config/em-pi/pane-mutes.json` and
+  shared by every device; it always ends on its own, because pane ids start again from %0 when tmux restarts.
+- **Waiting count in the tab title and app icon.** With agents waiting on you the tab reads "(2) em-pi", and where the
+  browser supports it (an installed web app) the icon carries the same number.
 - **Snooze all alerts.** The moon button in the header offers *1 hour* or *4 hours*: for every device, the server sends
   no notification at all meanwhile (questions and approvals included, unlike a pane mute), and what was held back is
   not replayed afterwards. *End snooze* lifts it early; it always ends on its own. `GET /api/snooze` and
