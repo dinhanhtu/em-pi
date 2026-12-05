@@ -585,10 +585,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
-- **What the agent last said.** An omp pane's card shows the first two lines of its newest message that has text, under your last
+- **What the agent last said.** An omp or Claude Code pane's card shows the first two lines of its newest message that has text, under your last
   prompt, so a finished run, a question and an error read apart in the list. Tool calls between messages do not count. It is read
   from the end of the session log (widening to 32 MB when a run of tool calls has buried the last message) and, as the log grows,
-  only the new part is read. Claude Code and agy cards show none.
+  only the new part is read. A Claude Code card shows the same, once its session is found (its lookup runs every 20 s with the totals); agy writes
+  no readable reply and shows none.
 - **Compact the context.** Under the context meter, an omp pane at 50% or more of its window (a Claude Code pane at 200K tokens,
   since its window is not known here) offers *Compact context*. It asks first, then types `/compact` into the pane
   (`POST /api/panes/:id/compact`). A pane that is working or waiting for you is refused (409), as is one that is not omp or

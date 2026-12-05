@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { claudeLineParser } from "../claude-transcript.ts";
 import { lastReply, lastReplyIn } from "../last-reply.ts";
 
 const msg = (role: string, content: unknown) => JSON.stringify({ type: "message", id: Math.random().toString(36).slice(2), timestamp: "t", message: { role, content } });
@@ -52,5 +53,20 @@ describe("lastReply", () => {
     expect(lastReply(f)).toBe("the answer");
     writeFileSync(f, `${say("the answer")}\n${Array(8).fill(bulk).join("\n")}\n${call}\n${result}\n${say("and then this")}\n`);
     expect(lastReply(f)).toBe("and then this");
+  });
+});
+
+describe("a Claude Code log", () => {
+  // Claude Code writes each content block of a reply as its own line.
+  const line = (type: string, content: unknown, extra: object = {}) => JSON.stringify({ type, uuid: Math.random().toString(36).slice(2), timestamp: "t", message: { role: type, content }, ...extra });
+  const parser = claudeLineParser("11111111-2222-3333-4444-555555555555");
+
+  test("the newest text block past tool uses, and not a harness-injected user turn", () => {
+    const log = [line("user", "fix it"), line("assistant", [{ type: "text", text: "Fixed the parser." }]), line("assistant", [{ type: "tool_use", id: "t", name: "Bash", input: { command: "ls" } }]), line("user", [{ type: "tool_result", tool_use_id: "t", content: "ok" }])].join("\n");
+    expect(lastReplyIn(log, parser)).toBe("Fixed the parser.");
+    expect(lastReplyIn(line("user", "<command-name>/clear</command-name>"), parser)).toBeNull();
+  });
+  test("a sub-agent's reply is not the pane's", () => {
+    expect(lastReplyIn(line("assistant", [{ type: "text", text: "from a sub-agent" }], { isSidechain: true }), parser)).toBeNull();
   });
 });

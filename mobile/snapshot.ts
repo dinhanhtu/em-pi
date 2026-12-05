@@ -6,14 +6,20 @@ import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { contextOfFile } from "./pane-context.ts";
-import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
+import { claudeLineParser } from "./claude-transcript.ts";
+import { claudePaneLog, directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { paneMutes } from "./pane-mutes.ts";
 import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReply } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { agentBusy, paneStatus } from "./pane-status.ts";
-import { capturePane, listPanes } from "./tmux.ts";
+import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
+
+function claudeReply(pane: PaneInfo, agent: string | null, now: number): string | null {
+  const log = claudePaneLog(pane, agent, now);
+  return log ? lastReply(log.file, claudeLineParser(log.id)) : null;
+}
 
 export async function paneSnapshot() {
   const panes = await listPanes();
@@ -49,7 +55,7 @@ export async function paneSnapshot() {
       status: paneStatus(agent, captured, busy, file),
       lastChange,
       lastPrompt,
-      lastReply: file ? lastReply(file) : null,
+      lastReply: file ? lastReply(file) : claudeReply(p, agent, now),
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
       context: file ? contextOfFile(file, "omp", now) : null,
       preview,
