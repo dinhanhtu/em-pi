@@ -351,3 +351,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-commit-body { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
 .git-commit-open { padding-bottom: 8px; }
 .git-more { min-height: 44px; margin-top: 8px; }
+.git-log-search { min-height: 44px; margin-bottom: 8px; width: 100%; }
+.git-log-count { color: var(--muted); padding-bottom: 4px; }

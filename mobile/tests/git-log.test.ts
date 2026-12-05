@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commitDetail, commitFileDiff, listLog, parseNameStatus } from "../git-log.ts";
+import { cleanQuery, commitDetail, commitFileDiff, listLog, parseNameStatus } from "../git-log.ts";
 import { commitAge } from "../web/src/git.ts";
 
 let dir = "";
@@ -124,5 +124,65 @@ describe("git history for a pane's project", () => {
     expect(commitAge("2026-12-05T09:00:00Z", now)).toBe("3h ago");
     expect(commitAge("2026-01-02T09:00:00+07:00", now)).toBe("2026-01-02");
     expect(commitAge("garbage", now)).toBe("");
+  });
+
+  describe("searching commits", () => {
+    let sdir = "";
+    beforeAll(() => {
+      sdir = mkdtempSync(join(tmpdir(), "empi-gsearch-"));
+      init(sdir);
+      let tick = Date.parse("2026-01-01T00:00:00Z") / 1000;
+      // One second apart, so the order is the commit time's and not a tie.
+      const add = (file: string, msg: string, author?: string) => {
+        writeFileSync(join(sdir, file), `${msg}\n`);
+        sh(sdir, "add", "-A");
+        const date = `${tick++} +0000`;
+        const p = Bun.spawnSync(["git", "-C", sdir, "commit", "-q", "-m", msg, ...(author ? ["--author", author] : [])], {
+          env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null", GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+        });
+        if (p.exitCode !== 0) throw new Error(String(p.stderr));
+      };
+      add("1", "Fix login redirect");
+      add("2", "Bump deps by bob", "Bob Stone <bob@example.com>");
+      add("3", "add a.b parser");
+      add("4", "add axb parser");
+      add("5", "refactor FIX for Stone's report", "Carol <carol@example.com>");
+      add("6", "docs", "Bob Stone <bob@example.com>");
+    });
+    afterAll(() => rmSync(sdir, { recursive: true, force: true }));
+    const subjects = async (q: string, skip = 0, limit = 30) => (await listLog(sdir, skip, limit, q)).commits.map((c) => c.subject);
+
+    test("finds commits by message, any case, newest first", async () => {
+      expect(await subjects("fix")).toEqual(["refactor FIX for Stone's report", "Fix login redirect"]);
+    });
+
+    test("finds commits by author name or email, and merges them with message hits", async () => {
+      expect(await subjects("bob")).toEqual(["docs", "Bump deps by bob"]);
+      expect(await subjects("carol@example")).toEqual(["refactor FIX for Stone's report"]);
+      // "stone": Bob's two commits by author, Carol's by message; each once, in order.
+      expect(await subjects("stone")).toEqual(["docs", "refactor FIX for Stone's report", "Bump deps by bob"]);
+    });
+
+    test("the text is plain, not a pattern or an option", async () => {
+      expect(await subjects("a.b")).toEqual(["add a.b parser"]);
+      expect(await subjects("--all")).toEqual([]);
+      expect(await subjects("[")).toEqual([]);
+    });
+
+    test("a search pages like the log and reports when nothing matches", async () => {
+      const first = await listLog(sdir, 0, 2, "stone");
+      expect(first.commits.map((c) => c.subject)).toEqual(["docs", "refactor FIX for Stone's report"]);
+      expect(first.more).toBe(true);
+      expect((await listLog(sdir, 2, 2, "stone")).more).toBe(false);
+      expect(await subjects("stone", 2, 2)).toEqual(["Bump deps by bob"]);
+      expect(await listLog(sdir, 0, 30, "no such thing")).toEqual({ commits: [], more: false });
+    });
+
+    test("a query is trimmed to one line, and an empty or oversized one is no search", () => {
+      expect(cleanQuery("  fix \n  login ")).toBe("fix login");
+      expect(cleanQuery("   ")).toBeNull();
+      expect(cleanQuery(null)).toBeNull();
+      expect(cleanQuery("x".repeat(201))).toBeNull();
+    });
   });
 });
