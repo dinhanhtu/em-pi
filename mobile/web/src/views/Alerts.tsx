@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { post } from "../api.ts";
+import { markSeen } from "../alertsSeen.ts";
 import { usePoll } from "../hooks.ts";
 import { alertSub } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
@@ -11,6 +12,11 @@ import { BackIcon } from "../ui/icons.tsx";
 export function Alerts() {
   const list = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 15_000);
   const [error, setError] = useState<string | null>(null);
+
+  // Looking at the list is what clears the badge on the moon button.
+  useEffect(() => {
+    if (list.data) markSeen();
+  }, [list.data]);
 
   const clear = async () => {
     if (!window.confirm("Clear the list of recent alerts?")) return;

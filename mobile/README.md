@@ -347,7 +347,7 @@ Spec: `specs/002-session-transcripts/`.
   newest first: what each said, its kind, how long ago, and *held by snooze* (dashed) for one a snooze kept from being sent.
   Tap one to open its pane (or Stats). Every notification that reaches the delivery step is recorded first, so this covers
   web push and the Android app alike, but not those a pane's mute or a device's own settings and quiet hours stop (the
-  server cannot know those). *Clear* empties it. Kept in `~/.config/em-pi/alerts.json` (mode 600, since the texts quote agent
+  server cannot know those). *Clear* empties it. A number on the moon button (and in *Recent alerts (2 held)*) counts the held alerts you have not looked at since your last visit to the list, per device (kept in this browser): the others reached your phone when they happened. Kept in `~/.config/em-pi/alerts.json` (mode 600, since the texts quote agent
   output). `GET /api/alerts`, `POST /api/alerts/clear` (write token).
 - **Open now.** A session that is open in a pane right now is marked *open now* on the Sessions list, with a button
   to that pane and an *Open now* filter (`GET /api/sessions/open`, polled every 10 s, cached 10 s on the server).
@@ -585,6 +585,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
+- **Headless tmux.** Opening a project (or resuming a session) while no tmux server is running starts one first: `systemd-run
+  --user --unit=em-pi-tmux tmux -D`, a server in a systemd unit of its own with no client attached (`-D` keeps it up with no
+  sessions). A server started as a child of the dashboard would stop with it, taking every agent along, each time the
+  dashboard restarts. A terminal that runs `tmux` afterwards attaches to this server, so agents opened from the phone appear
+  in it and closing the terminal does not end them. A server a terminal started itself is left alone (it is already
+  there). The headless server keeps the environment systemd gives user units, so an agent that needs the desktop (a
+  browser, `SSH_AUTH_SOCK`) gets it from the shell's own startup files. It stops when your user session ends unless
+  `loginctl enable-linger $USER` is on; `systemctl --user stop em-pi-tmux` stops it (and its agents) by hand.
 - **Pinned panes**: *Pin to top* on a pane's card (or the pin button in its own header) keeps it above the rest of the list, in the order you pinned them (so
   the list does not jump around as agents change status); *Unpin* lets it go. Pins are kept on the server
   (`pane-pins.json`, so every device sees them) and name a pane by its tmux server and pane id: restarting tmux

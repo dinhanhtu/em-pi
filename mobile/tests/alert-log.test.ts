@@ -7,6 +7,7 @@ import { AlertLog, KEEP_MS, MAX_ALERTS, recorded } from "../alert-log.ts";
 import type { PushPayload } from "../push.ts";
 import { SnoozeStore, snoozable } from "../snooze.ts";
 import { alertSub } from "../web/src/logic.ts";
+import { heldSince } from "../web/src/alertsSeen.ts";
 import { parseHash } from "../web/src/hash.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "alerts-"));
@@ -134,5 +135,13 @@ describe("what the phone shows", () => {
 
   test("the alerts page has its own route", () => {
     expect(parseHash("#/alerts")).toEqual({ name: "alerts" });
+  });
+
+  test("only held alerts newer than the last visit count as missed", () => {
+    const a = (at: number, held: boolean) => ({ at, held });
+    expect(heldSince([a(5, true), a(3, true), a(4, false), a(1, true)], 2)).toBe(2);
+    expect(heldSince([a(5, true)], 5)).toBe(0); // seen at that very moment
+    expect(heldSince([], 0)).toBe(0);
+    expect(heldSince([a(1, false)], 0)).toBe(0); // sent alerts reached the device already
   });
 });

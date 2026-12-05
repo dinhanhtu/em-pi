@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { listPanes, type PaneInfo } from "./tmux.ts";
+import { ensureServer } from "./tmux-server.ts";
 
 export interface Project {
   name: string;
@@ -67,6 +68,11 @@ export async function openProject(root: string, name: unknown, session: string |
 /** A new tmux window in `session` (none: a new session) named `name`, started in the existing folder `dir`, left unselected. */
 export async function openWindow(dir: string, name: string, session: string | null): Promise<Opened> {
   const fmt = "#{pane_id}";
+  if (!session) {
+    // No server yet: start it headless in its own unit, not as a child of this process, which a restart would take down.
+    const up = await ensureServer();
+    if (!up.ok) return { ok: false, error: up.error, status: 502 };
+  }
   const res = session
     ? await $`tmux new-window -d -P -F ${fmt} -t ${`${session}:`} -c ${dir} -n ${name}`.nothrow().quiet()
     : await $`tmux new-session -d -P -F ${fmt} -c ${dir} -n ${name}`.nothrow().quiet();

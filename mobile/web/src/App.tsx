@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll } from "./hooks.ts";
 import { useRoute, go, paneHash } from "./router.ts";
-import type { Pane } from "./types.ts";
+import type { AlertItem, Pane } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
@@ -31,6 +32,8 @@ export function App() {
   const snooze = usePoll<{ until: number | null }>("/api/snooze", 30_000);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const snoozed = (snooze.data?.until ?? 0) > Date.now();
+  const alerts = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 30_000);
+  const held = heldSince(alerts.data?.alerts ?? [], seenAt());
   const waiting = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
 
   useEffect(() => {
@@ -66,13 +69,16 @@ export function App() {
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
-        <button className="icon-btn" aria-label="Snooze all alerts" title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}><MoonIcon /></button>
+        <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
+          <MoonIcon />
+          {held > 0 && <span className="count" aria-hidden="true">{held}</span>}
+        </button>
         <PushButton onMessage={setNote} />
         <ThemeButton />
       </header>
       <main className="content">
         <OfflineNote />
-        <SnoozeBar until={snooze.data?.until ?? null} open={snoozeOpen} reload={snooze.reload} />
+        <SnoozeBar until={snooze.data?.until ?? null} open={snoozeOpen} reload={snooze.reload} held={held} />
         {note && <div className="error" role="alert">{note}</div>}
         {route.name === "panes" && <PaneList panes={panes.data} error={panes.error} reload={panes.reload} />}
         {route.name === "sessions" && <Sessions />}

@@ -364,3 +364,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .alert-row { width: 100%; text-align: left; }
 .alert-row.held { border-style: dashed; }
 .alert-row:disabled { opacity: 1; }
+.topbar .icon-btn { position: relative; }
+.topbar .icon-btn .count { position: absolute; top: -2px; right: -2px; background: var(--warn); color: #111; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; min-width: 16px; padding: 0 4px; text-align: center; pointer-events: none; }
