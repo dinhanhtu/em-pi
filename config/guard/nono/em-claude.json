@@ -1,0 +1,25 @@
+{
+  "extends": [
+    "em-agent"
+  ],
+  "meta": {
+    "name": "em-claude",
+    "description": "em-agent plus Claude Code state, including its login (~/.claude/.credentials.json)"
+  },
+  "filesystem": {
+    "allow": [
+      "$HOME/.claude",
+      "$HOME/.local/share/ai-hub",
+      "$HOME/.gitnexus"
+    ]
+  },
+  "network": {
+    "allow_domain": [
+      "*.anthropic.com",
+      "claude.ai",
+      "*.claude.ai",
+      "claude.com",
+      "*.claude.com"
+    ]
+  }
+}

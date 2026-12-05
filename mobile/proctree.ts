@@ -72,6 +72,23 @@ export class ProcessTree {
     }
     return null;
   }
+
+  /** Command name of the first child of the first process at or under `rootPid` named `comm`, else null. */
+  childCommOf(rootPid: number, comm: string): string | null {
+    const stack = [rootPid];
+    const seen = new Set<number>();
+    while (stack.length > 0) {
+      const pid = stack.pop()!;
+      if (seen.has(pid)) continue;
+      seen.add(pid);
+      if (this.byPid.get(pid)?.comm === comm) {
+        const child = this.childrenOf.get(pid)?.[0];
+        return child === undefined ? null : (this.byPid.get(child)?.comm ?? null);
+      }
+      for (const child of this.childrenOf.get(pid) ?? []) stack.push(child);
+    }
+    return null;
+  }
 }
 
 /** Working directory of the `comm` process under this pane, else the pane's own cwd. */

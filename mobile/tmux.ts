@@ -4,6 +4,7 @@
 // coordinates, so every write targets the id, never the coordinate.
 
 import { $ } from "bun";
+import { ProcessTree, listProcesses } from "./proctree.ts";
 
 export interface PaneInfo {
   paneId: string;
@@ -38,7 +39,7 @@ export async function listPanes(): Promise<PaneInfo[]> {
   const res = await $`tmux list-panes -a -F ${FIELDS.join("\t")}`.nothrow().quiet();
   if (res.exitCode !== 0) return [];
   const lines = res.stdout.toString("utf8").split("\n").filter(Boolean);
-  return lines.map((line) => {
+  const panes = lines.map((line) => {
     const parts = line.split("\t");
     const session = parts[0] ?? "";
     const windowIdx = parts[1] ?? "0";
@@ -64,6 +65,17 @@ export async function listPanes(): Promise<PaneInfo[]> {
       isOmp: command === "omp",
       server,
     };
+  });
+  return resolveNono(panes);
+}
+
+/** `nono run` keeps an agent on a pty of its own, so tmux reports `nono`; the pane's agent is what nono runs. */
+async function resolveNono(panes: PaneInfo[]): Promise<PaneInfo[]> {
+  if (!panes.some((p) => p.command === "nono")) return panes;
+  const tree = new ProcessTree(await listProcesses());
+  return panes.map((p) => {
+    const command = p.command === "nono" ? (tree.childCommOf(p.pid, "nono") ?? p.command) : p.command;
+    return { ...p, command, isOmp: command === "omp" };
   });
 }
 

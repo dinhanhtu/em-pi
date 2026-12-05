@@ -44,27 +44,38 @@
       "$HOME/.local/share/em-guard",
       "$HOME/.local/share/direnv",
       "$HOME/.npm-packages",
-      "$HOME/.config/gh"
+      "$HOME/.config/gh",
+      "$HOME/.local/share/ai-w/shims",
+      "$HOME/.cargo/bin"
     ],
     "read_file": [
       "$HOME/.gitconfig",
       "$HOME/.bashrc",
-      "$HOME/.claude/settings.json",
-      "$HOME/.ssh/config",
-      "$HOME/.ssh/known_hosts",
-      "$HOME/.ssh/id_rsa_travis_vinova_com_sg"
+      "$HOME/.claude/settings.json"
     ],
     "unix_socket_dir": [
       "/tmp/tmux-1000"
-    ],
-    "bypass_protection": [
-      "$HOME/.ssh/config",
-      "$HOME/.ssh/known_hosts",
-      "$HOME/.ssh/id_rsa_travis_vinova_com_sg"
     ]
   },
   "network": {
-    "network_profile": null
+    "network_profile": "developer",
+    "open_port_range": [
+      [
+        1024,
+        65535
+      ]
+    ],
+    "listen_port": [
+      0
+    ],
+    "allow_domain": [
+      "bedrock-runtime.us-east-1.amazonaws.com",
+      "context7.com",
+      "mcp.context7.com",
+      "*.vinova.sg",
+      "*.figma.com",
+      "*.composio.dev"
+    ]
   },
   "security": {
     "signal_mode": "allow_same_sandbox",

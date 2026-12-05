@@ -57,31 +57,40 @@ config/guard/verify.sh           # feeds commands through the hook protocols; ex
 `git -C ~/Develop/guards/<repo> fetch upstream && git merge upstream/main`, rebuild cc-safety-net, and swap the dcg binary
 after checking its checksum. Run `config/guard/verify.sh` afterwards.
 
-## Sandbox (nono, audit stage)
+## Sandbox (nono)
 
 The text guards read commands; [nono](https://github.com/nolabs-ai/nono) (Apache-2.0, Landlock) limits what any process the agent
-starts can touch, whatever the command looks like. This stage is **opt-in and audit-first**: nothing is wrapped automatically.
+starts can touch, whatever the command looks like. It is **opt-in**: nothing is wrapped unless you start the agent with `em-sandbox`.
 
 ```sh
 nix build nixpkgs#nono -o ~/.local/share/em-guard/nono-result && ln -sf ~/.local/share/em-guard/nono-result/bin/nono ~/.local/bin/nono
-config/guard/nono/install.sh     # links profile em-agent and the em-sandbox wrapper
+config/guard/nono/install.sh     # links the profiles and the em-sandbox wrapper
 
-em-sandbox --audit omp           # runs in the sandbox, then lists every path it refused
-em-sandbox omp                   # same sandbox, no report; nono execs into omp, so a tmux pane still shows `omp`
+em-sandbox omp                   # also: em-sandbox claude, em-sandbox agy; the profile follows the command name
+em-sandbox --audit omp           # same sandbox, then lists every path the sandbox refused
+em-sandbox --denied [N]          # hosts the allowlist refused in the last N audit sessions
 ```
 
-Landlock has no log-only mode, so "audit" means the profile is enforced and the refused paths are listed (strace, minus noise)
-for you to widen the profile where a refusal was legitimate. `nono audit list` shows the recorded sessions of `--audit` runs.
+Landlock has no log-only mode, so "audit" means the profile is enforced and the refusals are listed for you to widen it.
+`nono audit list` shows the recorded sessions.
 
-`em-agent.json` profile:
+| Profile | For | Adds to `em-agent` |
+|---|---|---|
+| `em-agent` | omp, anything else | base policy below |
+| `em-claude` | Claude Code | `~/.claude` (writable, holds its login), Anthropic hosts |
+| `em-agy` | agy | `~/.gemini` (holds its login), `~/.agy-powerline`, `/dev/pts`, `*.googleapis.com` |
+
+`em-agent.json`:
 
 - **Writes:** the working directory, `/tmp`, and agent state (`~/.omp`, `~/.pi`, `~/.agents`, `~/.cache`, `~/.bun`, `~/.npm`, `~/.em-sdd`, `~/.cc-safety-net`, em config).
   Everything else is read-only or unreachable, so `touch ~/Develop/other-repo/x` fails.
 - **Reads:** system paths, the nix store, `~/Develop`, git and gh config.
-- **Credentials:** `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.docker`, `~/.kube`, `~/.config/gcloud`, `.npmrc` and similar are denied.
-- **Network:** open. Landlock cannot filter by host here, so anything the agent can read it could also send out.
-- **Known exposures, granted on purpose:** the GitHub ssh key `id_rsa_travis_vinova_com_sg` (so `git push` works) and `~/.config/gh` (its token). Tightening either needs a brokered git/gh or a network allowlist.
-- **Not supported:** podman. It needs `/proc` and the shared lock files, and a sandboxed podman rewrote `pause.pid` of the real one when tried. Run containers outside the sandbox.
-- **Not yet profiled:** Claude Code and agy (they need `~/.claude`, `~/.claude.json`, `~/.gemini`). `claude -p` hung under `--audit` and was not investigated.
+- **Credentials:** `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.docker`, `~/.kube`, `~/.config/gcloud`, `.npmrc` and similar are denied, and so is `ai-hub`'s `secrets.env`.
+- **Network:** a host allowlist enforced by nono's proxy: nono's `developer` set (LLM APIs, package registries, GitHub, GitLab) plus Bedrock, context7, composio, figma and `*.vinova.sg`. Loopback ports 1024-65535 stay open for local servers. Nothing else connects, including by raw TCP to a high port. Add a host to `network.allow_domain` of the profile when `em-sandbox --denied` shows a legitimate one.
+- **Git:** ssh cannot go through the proxy, so `em-sandbox` rewrites `git@koufu:` to `https://github.com/` and authenticates with `gh auth git-credential`. The ssh key is not readable in the sandbox. The remaining exposure is the gh token in `~/.config/gh`.
+- **Mobile:** `nono run` keeps the agent on its own pty, so tmux reports `nono`; `mobile/tmux.ts` looks through it to the agent.
+- **Claude Code:** it needs `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` (agent view runs sessions in a daemon outside the sandbox) and `CLAUDE_CONFIG_DIR=~/.claude` (it rewrites `~/.claude.json` through temp files in `$HOME`); `em-sandbox` sets both and seeds `~/.claude/.claude.json` from `~/.claude.json` once. Project MCP servers need approving again inside the sandbox.
+- **agy:** its own terminal sandbox cannot start inside nono, so every command first fails with `fork/exec agy: permission denied` and agy retries it unsandboxed (asking you in interactive mode). nono still enforces the profile on the retry.
+- **Not supported:** podman. It needs `/proc` and the shared lock files, and a sandboxed podman rewrote `pause.pid` of the real one when tried. Run containers outside the sandbox. ai-hub's ssh and sql tools lose their credentials file too.
 
 `tests/nono-profile.test.ts` checks the policy with `nono why`; it skips when nono is absent.

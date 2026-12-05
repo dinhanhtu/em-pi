@@ -1,0 +1,25 @@
+{
+  "extends": [
+    "em-agent"
+  ],
+  "meta": {
+    "name": "em-agy",
+    "description": "em-agent plus agy state, including its login (~/.gemini credentials)"
+  },
+  "filesystem": {
+    "allow": [
+      "$HOME/.gemini",
+      "$HOME/.agy-powerline",
+      "$HOME/.config/antigravity",
+      "$HOME/.local/share/ai-hub",
+      "/dev/ptmx",
+      "/dev/pts"
+    ]
+  },
+  "network": {
+    "allow_domain": [
+      "*.googleapis.com",
+      "accounts.google.com"
+    ]
+  }
+}

@@ -1,16 +1,48 @@
 #!/usr/bin/env bash
-# Run a command (an agent, usually) inside the em-agent nono profile.
-#   em-sandbox omp               enforce: wrap execs, so the pane's foreground command stays `omp`
+# Run a command (an agent, usually) inside a nono profile chosen by its name: claude -> em-claude, agy -> em-agy, else em-agent.
+#   em-sandbox omp               enforce; nono run supervises on its own pty (the network allowlist needs its proxy), and the
+#                                mobile server looks through the `nono` pane command to the agent
+#   em-sandbox --denied [N]      hosts the network allowlist refused in the last N audit sessions
 #   em-sandbox --audit omp       observe: nono's audit trail plus a list of the paths the sandbox refused,
 #                                so the profile can be widened before enforcing (Landlock has no log-only mode)
+# EM_SANDBOX_PROFILE overrides the profile.
 set -u
-profile="${EM_SANDBOX_PROFILE:-em-agent}"
+if [ "${1:-}" = "--denied" ]; then
+  # Hosts the proxy refused in the latest audit sessions (default 5), to decide what the allowlist is missing.
+  store="${XDG_STATE_HOME:-$HOME/.local/state}/nono/audit"
+  ls -t "$store"/*/audit-events.ndjson 2>/dev/null | head -n "${2:-5}" | xargs -r cat \
+    | jq -r '.event_json | fromjson | select(.type == "network" and .event.decision == "deny" and .event.target != null) | "\(.event.target):\(.event.port)"' \
+    | sort | uniq -c | sort -rn
+  exit 0
+fi
+audit=0
+if [ "${1:-}" = "--audit" ]; then audit=1; shift; fi
+
+case "$(basename "${1:-}")" in
+  claude) default_profile=em-claude ;;
+  agy) default_profile=em-agy ;;
+  *) default_profile=em-agent ;;
+esac
+profile="${EM_SANDBOX_PROFILE:-$default_profile}"
 common=(-s -p "$profile" --allow-cwd)
 
-if [ "${1:-}" != "--audit" ]; then
-  exec nono wrap "${common[@]}" -- "$@"
+# Claude Code replaces ~/.claude.json through temp and lock files in $HOME, which the sandbox cannot allow without opening all of
+# $HOME; its config dir can hold that file instead (seeded once, so MCP servers and trust settings carry over).
+if [ "$profile" = em-claude ]; then
+  export CLAUDE_CONFIG_DIR="$HOME/.claude"
+  # Agent view runs sessions in a background daemon, outside the sandbox that wraps this terminal client.
+  export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
+  if [ ! -e "$HOME/.claude/.claude.json" ] && [ -e "$HOME/.claude.json" ]; then cp -p "$HOME/.claude.json" "$HOME/.claude/.claude.json"; fi
 fi
-shift
+
+# The network allowlist cannot carry ssh, so GitHub remotes go over https with gh's token; this keeps the ssh key out of the sandbox.
+export GIT_CONFIG_COUNT=2
+export GIT_CONFIG_KEY_0="url.https://github.com/.insteadOf" GIT_CONFIG_VALUE_0="git@koufu:"
+export GIT_CONFIG_KEY_1="credential.https://github.com.helper" GIT_CONFIG_VALUE_1="!gh auth git-credential"
+
+if [ "$audit" = 0 ]; then
+  exec nono run "${common[@]}" --no-rollback -- "$@"
+fi
 log="$(mktemp /tmp/em-sandbox-audit.XXXXXX)"
 nono run "${common[@]}" --no-rollback -- strace -f -qq -Z -e trace=%file,connect -o "$log" "$@"
 code=$?
