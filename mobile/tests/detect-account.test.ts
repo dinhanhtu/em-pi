@@ -10,6 +10,14 @@ describe("pinReplies", () => {
   test("the provider's full name as omp prints it still reads as Anthropic", () => {
     expect(pinReplies("Pinned a@x.io (Org) to this session for Anthropic (Claude Pro/Max).")).toEqual([{ provider: "anthropic", account: "a@x.io (Org)" }]);
   });
+  test("an answer wrapped to a 40-column pane, as omp prints it, reads the same as one line", () => {
+    const wrapped = [" Pinned leon+dept-3@vinova.sg (Vinova)", " to this session for Anthropic (Claude", " Pro/Max).", "                  59.8 tok/s"].join("\n");
+    expect(pinReplies(wrapped)).toEqual([{ provider: "anthropic", account: "leon+dept-3@vinova.sg (Vinova)" }]);
+    expect(pinReplies(" No stored OAuth accounts for\n amazon-bedrock. Current auth comes\n from env.")).toEqual([{ provider: "amazon-bedrock", account: null }]);
+  });
+  test("agent output that starts with the word does not swallow a later real answer", () => {
+    expect(pinReplies(`Pinned versions are listed below.\n${PINNED("a@x.io")}`)).toEqual([{ provider: "anthropic", account: "a@x.io" }]);
+  });
   test("a provider with no signed-in account, and several answers in the order they were given", () => {
     const screen = [PINNED("a@x.io"), "No stored OAuth accounts for OpenAI Codex. Use /login to add one.", 'No Anthropic account matches "active".'].join("\n");
     expect(pinReplies(screen)).toEqual([

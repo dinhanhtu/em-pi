@@ -373,3 +373,4 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .ctx.warn { color: var(--warn); font-weight: 600; }
 .ctx.bad { color: var(--bad); font-weight: 700; }
 .pane-account-ask { min-height: 44px; margin-top: 6px; padding: 0 14px; }
+.pane-account-error { color: var(--bad); }

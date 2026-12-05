@@ -25,15 +25,20 @@ export function detectedFor(paneId: string, now = Date.now()): Detected | null {
 
 const providerId = (name: string): string => (/anthropic/i.test(name) ? "anthropic" : name.toLowerCase());
 
-/** omp's answers to `/session pin active` on the screen, oldest first. */
+/**
+ * omp's answers to `/session pin active` on the screen, oldest first. omp wraps its own text to the pane's width (a phone
+ * pane is often 40 columns), at spaces and with a leading space, so the screen is read as one line of words.
+ */
 export function pinReplies(screen: string): Reply[] {
+  const flat = screen.split("\n").map((l) => l.trim()).join(" ");
   const out: { at: number; reply: Reply }[] = [];
   const add = (re: RegExp, make: (m: RegExpExecArray) => Reply) => {
-    for (const m of screen.matchAll(re)) out.push({ at: m.index, reply: make(m as RegExpExecArray) });
+    for (const m of flat.matchAll(re)) out.push({ at: m.index, reply: make(m as RegExpExecArray) });
   };
-  add(/Pinned (.+?) to this session for (.+?)\.(?=\s|$)/gm, (m) => ({ provider: providerId(m[2]!), account: m[1]! }));
-  add(/No stored OAuth accounts for (.+?)\./g, (m) => ({ provider: providerId(m[1]!), account: null }));
-  add(/No (.+?) account matches "active"/g, (m) => ({ provider: providerId(m[1]!), account: null }));
+  // A label has no "Pinned " in it, so ordinary text that starts with the word cannot swallow a later real answer.
+  add(/Pinned ((?:(?!Pinned ).){1,120}?) to this session for (.{1,60}?)\.(?=\s|$)/g, (m) => ({ provider: providerId(m[2]!), account: m[1]! }));
+  add(/No stored OAuth accounts for (.{1,60}?)\./g, (m) => ({ provider: providerId(m[1]!), account: null }));
+  add(/No (.{1,60}?) account matches "active"/g, (m) => ({ provider: providerId(m[1]!), account: null }));
   return out.sort((a, b) => a.at - b.at).map((o) => o.reply);
 }
 

@@ -81,7 +81,7 @@ export function PaneAccount({ paneId }: { paneId: string }) {
           {asking ? "Asking omp…" : "Ask omp which account"}
         </button>
       )}
-      {askError && <div className="pane-account-note" role="alert">{askError}</div>}
+      {askError && <div className="pane-account-note pane-account-error" role="alert">{askError}</div>}
       {data.detectedAt && <div className="pane-account-note">Asked omp {timeAgo(data.detectedAt)}: it pinned this account to the session.</div>}
       {age !== null && age > 300000 && shown && <div className="quota-stale">Quota numbers are {timeAgo(data.fetchedAt! * 1000)} old</div>}
     </section>
