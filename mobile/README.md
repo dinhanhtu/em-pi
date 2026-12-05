@@ -601,6 +601,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
   session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel; the answer is kept
   10 minutes, since the account can be re-pinned from the pane.
+- **Name a pane.** *Name* (then *Rename*) under *More* in a pane gives it a name of up to 40 characters, so two agents in one
+  project can be told apart. The name replaces the project folder as the card's title, the pane header and the choice in the Share
+  and task pickers; the folder moves to the card's small print. Empty clears it. Names live on the server
+  (`~/.config/em-pi/pane-names.json`, mode 600, `POST /api/panes/:id/name`), so every device shows them, and are keyed like pins
+  (tmux server and pane id): a name never moves to the pane that takes the number after tmux restarts, and the name of a pane that is
+  gone is dropped on the next change. At most 100.
 - **Quiet mid-run alert.** A push when an omp run is in the middle of a turn and its log has not changed for 15 minutes (a
   build or test that never returns, a hung command). The log is the clock because the screen ticks even when nothing happens, and it
   holds for a quiet stretch of any length, not only the first half hour. It is sent once per stretch: speaking again and going

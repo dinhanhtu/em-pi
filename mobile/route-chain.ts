@@ -13,6 +13,7 @@ import { handleGit } from "./git-routes.ts";
 import { handleOpen } from "./open-routes.ts";
 import { handlePins } from "./pin-routes.ts";
 import { handlePaneMute } from "./pane-mute-routes.ts";
+import { handlePaneName } from "./pane-name-routes.ts";
 import { handlePanePin } from "./pane-pin-routes.ts";
 import { handlePaneWatch } from "./pane-watch-routes.ts";
 import { handleProjects } from "./project-routes.ts";
@@ -46,6 +47,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handlePaneMute(req, url, token)) ??
     (await handlePaneWatch(req, url, token)) ??
     (await handlePanePin(req, url, token)) ??
+    (await handlePaneName(req, url, token)) ??
     (await handlePins(req, url, token)) ??
     (await handleSnippets(req, url, token)) ??
     (await handleAnswer(req, url, token)) ??

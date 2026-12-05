@@ -5,6 +5,7 @@ import { agentOf, isAllowedKey, keyBytes, launchHost } from "./agents.ts";
 import { outputWatch } from "./busy.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets, type OmpTarget } from "./detect.ts";
+import { paneNames } from "./pane-names.ts";
 import { paneKey, panePins } from "./pane-pins.ts";
 import { paneWatches } from "./pane-watches.ts";
 import { agentBusy, lastActivity, paneStatus, runningSince } from "./pane-status.ts";
@@ -44,7 +45,7 @@ export async function getScreen(paneId: string, lines: number, color = false) {
   if (r.target) lastPromptCached(r.pane, r.target); // starts the lookup of the session log, which tells whether an ask form is open
   const file = r.target ? sessionFileCached(paneId) : null;
   const working = r.agent !== null && agentBusy(r.agent, busy, file);
-  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: working, agentStatus: paneStatus(r.agent, watched, working, file), since: lastActivity(r.agent, file, outputWatch.changedAt(paneId)), runStart: runningSince(r.agent, file, working), launch: r.agent ? null : launchHost(r.pane.command), project, label: r.pane.target, pinnedAt: panePins().pinnedAt(paneKey(r.pane)), watching: paneWatches().mutedUntil(paneId) !== null };
+  return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: working, agentStatus: paneStatus(r.agent, watched, working, file), since: lastActivity(r.agent, file, outputWatch.changedAt(paneId)), runStart: runningSince(r.agent, file, working), launch: r.agent ? null : launchHost(r.pane.command), project, name: paneNames().nameOf(paneKey(r.pane)), label: r.pane.target, pinnedAt: panePins().pinnedAt(paneKey(r.pane)), watching: paneWatches().mutedUntil(paneId) !== null };
 }
 
 export async function sendText(paneId: string, text: string): Promise<{ ok: true } | Failure> {

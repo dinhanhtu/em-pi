@@ -45,6 +45,10 @@ export function PaneView({ id }: { id: string }) {
       setMessage((err as Error).message);
     }
   };
+  const rename = (current: string) => {
+    const next = window.prompt("Name for this pane (up to 40 characters; empty to clear)", current);
+    if (next !== null && next.trim() !== current) void act(() => post(`${base}/name`, { name: next }));
+  };
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState({ index: -1, focus: 0 }); // -1: the last match, which is where the latest output is
@@ -72,7 +76,7 @@ export function PaneView({ id }: { id: string }) {
     <div className="pane">
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
-        <h1>{data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
+        <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
         {data && (
           <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
         )}
@@ -93,6 +97,7 @@ export function PaneView({ id }: { id: string }) {
         </div>
         {more && (
           <div className="pane-more">
+            {data && <button onClick={() => rename(data.name ?? "")}>{data.name ? "Rename" : "Name"}</button>}
             {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}
             {!reading && <ShareButton text={() => plainScreen(text)} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
             {!reading && <button aria-pressed={frozen !== null} onClick={() => setFrozen(frozen === null ? (data?.lines ?? "") : null)}>Select</button>}

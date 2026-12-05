@@ -9,6 +9,7 @@ import { contextOfFile } from "./pane-context.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { claudePaneLog, directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { paneMutes } from "./pane-mutes.ts";
+import { paneNames } from "./pane-names.ts";
 import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReply } from "./last-reply.ts";
@@ -45,6 +46,7 @@ export async function paneSnapshot() {
       command: p.command,
       cwd: p.cwd,
       focused: p.focused,
+      name: paneNames().nameOf(paneKey(p)),
       pinnedAt: panePins().pinnedAt(paneKey(p)),
       mutedUntil: paneMutes().mutedUntil(p.paneId),
       watching: paneWatches().mutedUntil(p.paneId) !== null,

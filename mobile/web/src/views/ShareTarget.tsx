@@ -1,5 +1,5 @@
 import { androidShared, clearShared } from "../android.ts";
-import { projectOf } from "../logic.ts";
+import { paneTitle } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { stashShare } from "../shareStash.ts";
 import type { Pane } from "../types.ts";
@@ -40,7 +40,7 @@ export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: str
         {shared && panes && agents.length === 0 && <div className="notice">No agent is running in tmux right now.</div>}
         {shared && agents.map((p) => (
           <button className="card search-hit" key={p.paneId} onClick={() => pick(p)}>
-            <span className="sub">{p.agent && <AgentChip agent={p.agent} />} {projectOf(p.cwd)} · {p.status}</span>
+            <span className="sub">{p.agent && <AgentChip agent={p.agent} />} {paneTitle(p)} · {p.status}</span>
             <span className="snippet">{p.lastPrompt || p.preview.split("\n").filter(Boolean).pop() || p.windowName}</span>
           </button>
         ))}

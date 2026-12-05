@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
-import { agentTargets, projectOf, taskPrompt } from "../logic.ts";
+import { agentTargets, paneTitle, taskPrompt } from "../logic.ts";
 import type { Pane, Task } from "../types.ts";
 import { TaskDetailView } from "./TaskDetailView.tsx";
 
@@ -43,11 +43,11 @@ function TaskActions({ task, project, onChanged }: { task: Task; project: string
       ) : (
         <div className="send-to">
           <select aria-label="Agent to send to" value={target?.paneId ?? ""} onChange={(e) => setPick(e.target.value)}>
-            {targets.map((p) => <option key={p.paneId} value={p.paneId}>{projectOf(p.cwd)} · {p.agent} · {p.status}</option>)}
+            {targets.map((p) => <option key={p.paneId} value={p.paneId}>{paneTitle(p)} · {p.agent} · {p.status}</option>)}
           </select>
           <button
             disabled={!target}
-            onClick={() => target && void run(`Sent to ${projectOf(target.cwd)}.`, () => post(`/api/panes/${encodeURIComponent(target.paneId)}/send`, { text: taskPrompt(task, project) }))}
+            onClick={() => target && void run(`Sent to ${paneTitle(target)}.`, () => post(`/api/panes/${encodeURIComponent(target.paneId)}/send`, { text: taskPrompt(task, project) }))}
           >Send to agent</button>
         </div>
       )}

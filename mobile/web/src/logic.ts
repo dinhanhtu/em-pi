@@ -14,6 +14,9 @@ export function sortPanes(panes: Pane[]): Pane[] {
   });
 }
 
+/** What to call a pane: the name it was given, else its project folder. */
+export const paneTitle = (p: { name?: string | null; cwd: string }): string => p.name || projectOf(p.cwd);
+
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));
 
 const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) => `${c.title} ${descendantTitles(c)}`).join(" ");

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { cardContext, filterPanes, projectOf, runLength, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
+import { cardContext, filterPanes, paneTitle, projectOf, runLength, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -78,8 +78,8 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       <a className="card-link" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
         <div className="row">
           <div className="grow">
-            <div className="project">{projectOf(pane.cwd)}</div>
-            <div className="sub">{pane.target} · {pane.runStart ? `running ${runLength(pane.runStart)}` : timeAgo(pane.lastChange)}</div>
+            <div className="project">{paneTitle(pane)}</div>
+            <div className="sub">{pane.name ? `${projectOf(pane.cwd)} · ` : ""}{pane.target} · {pane.runStart ? `running ${runLength(pane.runStart)}` : timeAgo(pane.lastChange)}</div>
             {pane.totals && <div className="sub">{totalsLabel(pane.totals)}</div>}
             {ctx && <div className="sub"><span className={`ctx ${ctx.tone}`}>{ctx.text}</span></div>}
           </div>

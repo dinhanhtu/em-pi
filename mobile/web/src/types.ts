@@ -24,6 +24,8 @@ export interface Pane {
   context?: { tokens: number; window: number | null; model: string | null } | null;
   preview: string;
   collabLink: string | null;
+  /** The name given to this pane, or null. */
+  name?: string | null;
   /** When the pane was pinned to the top of the list, or null. */
   pinnedAt: number | null;
   /** When the mute on its finished and idle notifications ends, or null. */
@@ -165,6 +167,8 @@ export interface Screen {
   runStart?: number | null; // when the run that is going on began (ms), for a working omp
   launch: "shell" | "nvim" | null; // where an agent could be started when none runs here
   project: string;
+  /** The name given to this pane, or null. */
+  name?: string | null;
   label: string;
   /** When the pane was pinned to the top of the pane list, or null. */
   pinnedAt: number | null;
