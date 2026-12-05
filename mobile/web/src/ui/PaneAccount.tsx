@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { contextLabel, contextPercent, contextTone, timeAgo } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
@@ -9,8 +11,23 @@ import { Meter } from "./QuotaStrip.tsx";
  * account it uses shows each account it may be using instead.
  */
 export function PaneAccount({ paneId }: { paneId: string }) {
-  const { data } = usePoll<Account>(`/api/panes/${encodeURIComponent(paneId)}/account`, 30000);
+  const url = `/api/panes/${encodeURIComponent(paneId)}/account`;
+  const { data, reload } = usePoll<Account>(url, 30000);
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
   if (!data) return null;
+  const ask = async () => {
+    setAsking(true);
+    setAskError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(paneId)}/detect-account`);
+      reload();
+    } catch (err) {
+      setAskError((err as Error).message);
+    } finally {
+      setAsking(false);
+    }
+  };
   const who = [data.agent, data.provider && data.provider !== data.agent ? data.provider : null, data.account].filter(Boolean).join(" \u00b7 ");
   const shown = data.windows.length > 0 || !!data.candidates?.length;
   const ctx = data.context;
@@ -38,6 +55,13 @@ export function PaneAccount({ paneId }: { paneId: string }) {
         </div>
       )}
       {data.note && <div className="pane-account-note">{data.note}</div>}
+      {data.canDetect && (
+        <button className="pane-account-ask" disabled={asking} onClick={() => void ask()} title="Types /session pin active in this pane: omp pins the account it is already using to this session and says which. Only when it is idle.">
+          {asking ? "Asking omp…" : "Ask omp which account"}
+        </button>
+      )}
+      {askError && <div className="pane-account-note" role="alert">{askError}</div>}
+      {data.detectedAt && <div className="pane-account-note">Asked omp {timeAgo(data.detectedAt)}: it pinned this account to the session.</div>}
       {age !== null && age > 300000 && shown && <div className="quota-stale">Quota numbers are {timeAgo(data.fetchedAt! * 1000)} old</div>}
     </section>
   );

@@ -1,0 +1,83 @@
+// Which account an omp pane uses, asked of omp itself. An omp started before the tmux-account extension was installed
+// publishes nothing, but `/session pin active` makes it say "Pinned <account> to this session for <provider>." That
+// pins the account it was already using, so the session keeps using it; it is only sent to an idle pane, and only when
+// the person taps the button, because it types into the agent.
+
+import { outputWatch } from "./busy.ts";
+import { stripComposer } from "./composer.ts";
+import { captureTarget, sendCommand } from "./detect.ts";
+import { sessionForPane } from "./pane-session.ts";
+import { agentBusy, paneStatus } from "./pane-status.ts";
+import { resolve, type Failure } from "./screen.ts";
+
+export interface Detected {
+  provider: string; // "anthropic", or the provider's name as omp spells it
+  account: string | null; // omp's label for the account: its email, with the organisation after it; null when it has none signed in
+  at: number;
+}
+
+type Reply = { provider: string; account: string | null };
+
+const TTL_MS = 10 * 60_000; // a person can re-pin from the pane, so an answer is not kept for long
+const cache = new Map<string, Detected>();
+
+export function detectedFor(paneId: string, now = Date.now()): Detected | null {
+  const hit = cache.get(paneId);
+  return hit && now - hit.at < TTL_MS ? hit : null;
+}
+
+const providerId = (name: string): string => (/anthropic/i.test(name) ? "anthropic" : name.toLowerCase());
+
+/** omp's answers to `/session pin active` on the screen, oldest first. */
+export function pinReplies(screen: string): Reply[] {
+  const out: { at: number; reply: Reply }[] = [];
+  const add = (re: RegExp, make: (m: RegExpExecArray) => Reply) => {
+    for (const m of screen.matchAll(re)) out.push({ at: m.index, reply: make(m as RegExpExecArray) });
+  };
+  add(/Pinned (.+?) to this session for (.+?)\.(?=\s|$)/gm, (m) => ({ provider: providerId(m[2]!), account: m[1]! }));
+  add(/No stored OAuth accounts for (.+?)\./g, (m) => ({ provider: providerId(m[1]!), account: null }));
+  add(/No (.+?) account matches "active"/g, (m) => ({ provider: providerId(m[1]!), account: null }));
+  return out.sort((a, b) => a.at - b.at).map((o) => o.reply);
+}
+
+const same = (a: Reply | undefined, b: Reply | undefined) => a?.provider === b?.provider && a?.account === b?.account;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export interface Io {
+  capture: () => Promise<string>;
+  send: () => Promise<boolean>;
+  wait: (ms: number) => Promise<void>;
+  now: () => number;
+}
+
+/** Sends the command and waits (up to ~4 s) for omp's answer to show on the screen. */
+export async function askPin(io: Io): Promise<({ ok: true } & Detected) | Failure> {
+  const before = pinReplies(await io.capture());
+  if (!(await io.send())) return { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };
+  for (let i = 0; i < 14; i++) {
+    await io.wait(300);
+    const after = pinReplies(await io.capture());
+    // A reply is new when there are more of them than before, or the last one is not the one that was last.
+    if (after.length > before.length || (after.length > 0 && !same(after.at(-1), before.at(-1)))) return { ok: true, ...after.at(-1)!, at: io.now() };
+  }
+  // omp replaces its previous status line, so asking twice gives an identical screen: the answer that is there is this one.
+  // The pane was idle when asked, so a stale one cannot be mistaken for a reply to something else.
+  const last = before.at(-1);
+  return last ? { ok: true, ...last, at: io.now() } : { ok: false, error: "omp did not answer. Is it at its prompt?", status: 504 };
+}
+
+export async function detectAccount(paneId: string): Promise<({ ok: true } & Detected) | Failure> {
+  const r = await resolve(paneId);
+  if ("ok" in r) return r;
+  const target = r.target;
+  if (r.agent !== "omp" || !target) return { ok: false, error: "Only an omp pane can say which account it uses.", status: 403 };
+  // Awaited, not the list's background lookup: without the log, a working omp whose screen has not changed yet reads as idle.
+  const file = (await sessionForPane(r.pane, target))?.file ?? null;
+  const watched = stripComposer(await captureTarget(target, 20));
+  const working = agentBusy("omp", outputWatch.note(paneId, watched, Date.now()).busy, file);
+  const status = paneStatus("omp", watched, working, file);
+  if (status !== "idle") return { ok: false, error: `omp is ${status === "attention" ? "waiting for you" : "working"}: ask again when it is idle.`, status: 409 };
+  const done = await askPin({ capture: () => captureTarget(target, 200), send: () => sendCommand(target, "/session pin active"), wait: sleep, now: Date.now });
+  if (done.ok) cache.set(paneId, { provider: done.provider, account: done.account, at: done.at });
+  return done;
+}

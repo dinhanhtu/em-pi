@@ -138,6 +138,12 @@ export const contextPercent = (c: { tokens: number; window: number | null }): nu
 /** Green until a context is 70% full, amber to 90%, then red: when an agent will compact or slow down. */
 export const contextTone = (percent: number): QuotaTone => (percent < 70 ? "ok" : percent < 90 ? "warn" : "bad");
 
+/** What a pane card says about the context: "context 25%" and its tone, or null when there is no window to measure against. */
+export function cardContext(c: { tokens: number; window: number | null } | null | undefined): { text: string; tone: QuotaTone } | null {
+  const pct = c ? contextPercent(c) : null;
+  return pct === null ? null : { text: `context ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, tone: contextTone(pct) };
+}
+
 /** "142K of 1M · 14%" with a window, "142K" without. */
 export function contextLabel(c: { tokens: number; window: number | null }): string {
   const pct = contextPercent(c);

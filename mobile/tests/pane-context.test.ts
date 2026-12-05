@@ -3,8 +3,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contextWindows, contextIn, readTail } from "../pane-context.ts";
-import { contextLabel, contextPercent, contextTone } from "../web/src/logic.ts";
+import { contextOfFile, contextWindows, contextIn, readTail } from "../pane-context.ts";
+import { cardContext, contextLabel, contextPercent, contextTone } from "../web/src/logic.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "empi-ctx-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -80,6 +80,41 @@ describe("model windows", () => {
     const bad = join(dir, "bad.db");
     writeFileSync(bad, "not a database");
     expect(read(bad).size).toBe(0);
+  });
+});
+
+// After the window tests: reading a log fills contextWindows' cache with the real clock, which the tests' earlier fake clock would never expire.
+describe("context from a log file", () => {
+  const log = (name: string, ...o: object[]) => {
+    const f = join(dir, name);
+    writeFileSync(f, jl(...o));
+    return f;
+  };
+
+  test("reads the file's last reply, and re-reads only after ten seconds", () => {
+    const f = log("memo.jsonl", ompReply(1, 100, 0));
+    expect(contextOfFile(f, "omp", 1_000)?.tokens).toBe(101);
+    writeFileSync(f, jl(ompReply(1, 900, 0)));
+    expect(contextOfFile(f, "omp", 5_000)?.tokens).toBe(101); // the pane list polls every few seconds: the log is not re-read each time
+    expect(contextOfFile(f, "omp", 12_000)?.tokens).toBe(901);
+  });
+
+  test("a log that is gone or holds no reply has no context, and says nothing about the window it cannot know", () => {
+    expect(contextOfFile(join(dir, "missing.jsonl"), "omp", 1)).toBeNull();
+    expect(contextOfFile(log("noreply.jsonl", user), "omp", 1)).toBeNull();
+    expect(contextOfFile(log("claude.jsonl", { type: "assistant", message: { role: "assistant", model: "claude-opus-5-5", usage: { input_tokens: 7, cache_read_input_tokens: 3 } } }), "claude", 1)).toEqual({ tokens: 10, window: null, model: "claude-opus-5-5" });
+  });
+});
+
+describe("what a pane card says", () => {
+  test("a percent and a tone when the window is known, nothing when it is not", () => {
+    expect(cardContext({ tokens: 250000, window: 1000000 })).toEqual({ text: "context 25%", tone: "ok" });
+    expect(cardContext({ tokens: 5000, window: 1000000 })).toEqual({ text: "context 0.5%", tone: "ok" });
+    expect(cardContext({ tokens: 750000, window: 1000000 })).toEqual({ text: "context 75%", tone: "warn" });
+    expect(cardContext({ tokens: 950000, window: 1000000 })).toEqual({ text: "context 95%", tone: "bad" });
+    expect(cardContext({ tokens: 5, window: null })).toBeNull();
+    expect(cardContext(null)).toBeNull();
+    expect(cardContext(undefined)).toBeNull();
   });
 });
 

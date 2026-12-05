@@ -16,6 +16,8 @@ export interface Pane {
   lastChange: number;
   lastPrompt?: string | null;
   totals?: { cost: number | null; tokens: number } | null; // session total for the agent in this pane
+  /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
+  context?: { tokens: number; window: number | null; model: string | null } | null;
   preview: string;
   collabLink: string | null;
   /** When the pane was pinned to the top of the list, or null. */
@@ -343,6 +345,10 @@ export interface PaneAccount {
   candidates?: { label: string; windows: QuotaWindow[] }[];
   /** How full the agent's context is; window is null where the model's is unknown. */
   context?: { tokens: number; window: number | null; model: string | null };
+  /** An omp that has not published its account, which can be asked. */
+  canDetect?: boolean;
+  /** When omp was asked (ms): the account above is its answer. */
+  detectedAt?: number;
 }
 
 /** A message waiting to be typed into a pane: when its time has come and the agent is idle. */

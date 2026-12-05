@@ -16,6 +16,7 @@ export interface QuotaProvider {
   id: string;
   label: string;
   accountId?: string; // the provider account these numbers are for, when the cache says
+  email?: string; // who it belongs to, for the omp accounts (the cache has none for Claude)
   windows: QuotaWindow[];
 }
 
@@ -35,9 +36,9 @@ function windowOf(key: QuotaWindow["key"], v: unknown): QuotaWindow | null {
   return { key, remaining: Math.min(100, Math.max(0, o.remaining)), resetsAt: typeof o.resets_at === "number" ? o.resets_at : null };
 }
 
-function provider(id: string, label: string, five: unknown, seven: unknown, accountId?: unknown): QuotaProvider | null {
+function provider(id: string, label: string, five: unknown, seven: unknown, accountId?: unknown, email?: unknown): QuotaProvider | null {
   const windows = [windowOf("5h", five), windowOf("7d", seven)].filter((w): w is QuotaWindow => w !== null);
-  return windows.length ? { id, label, ...(typeof accountId === "string" && accountId ? { accountId } : {}), windows } : null;
+  return windows.length ? { id, label, ...(typeof accountId === "string" && accountId ? { accountId } : {}), ...(typeof email === "string" && email ? { email } : {}), windows } : null;
 }
 
 // "leon+dept-3@vinova.sg" -> "dept-3": the part after "+" tells accounts of one owner apart.
@@ -58,7 +59,7 @@ export function parseQuota(raw: unknown): QuotaSnapshot {
     ...omp.map((entry, i) => {
       const o = obj(entry);
       const who = typeof o?.email === "string" && o.email ? accountTag(o.email) : `#${i + 1}`;
-      return provider(`omp-${i}`, `omp ${who}`, o?.five_hour, o?.seven_day, o?.account_id);
+      return provider(`omp-${i}`, `omp ${who}`, o?.five_hour, o?.seven_day, o?.account_id, o?.email);
     }),
   ].filter((p): p is QuotaProvider => p !== null);
   return { fetchedAt: typeof root.fetched_at === "number" ? root.fetched_at : null, providers };

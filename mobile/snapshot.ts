@@ -5,6 +5,7 @@ import { outputWatch } from "./busy.ts";
 import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
+import { contextOfFile } from "./pane-context.ts";
 import { directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { paneMutes } from "./pane-mutes.ts";
 import { paneWatches } from "./pane-watches.ts";
@@ -48,6 +49,7 @@ export async function paneSnapshot() {
       lastChange,
       lastPrompt,
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
+      context: file ? contextOfFile(file, "omp", now) : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
     });

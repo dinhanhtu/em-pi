@@ -36,6 +36,37 @@ describe("accountFor", () => {
   });
 });
 
+describe("accountFor with what omp said when asked", () => {
+  const ask = (account: string | null, provider = "anthropic") => ({ provider, account, at: 1 });
+  const two = parseQuota({ fetched_at: 5, claude: { account_id: "c-1", five_hour: win(71), seven_day: win(74) }, omp_extra: [{ account_id: "o-1", email: "me+team@x.io", five_hour: win(73), seven_day: win(48) }] });
+
+  test("an omp account is matched by its email, whatever organisation follows it", () => {
+    const a = accountFor("omp", null, two, null, ask("me+team@x.io (Team Org)"));
+    expect(a).toMatchObject({ provider: "anthropic", account: "me+team@x.io (Team Org)" });
+    expect(a.windows.map((w) => w.remaining)).toEqual([73, 48]);
+    expect(a.note).toBeUndefined();
+  });
+  test("an account id as the label matches too", () => {
+    expect(accountFor("omp", null, two, null, ask("o-1")).windows.map((w) => w.remaining)).toEqual([73, 48]);
+  });
+  test("the Claude account is what is left when every omp account was ruled out, and it says so", () => {
+    const a = accountFor("omp", null, two, null, ask("me@x.io"));
+    expect(a.windows.map((w) => w.remaining)).toEqual([71, 74]);
+    expect(a.note).toContain("taken to be the Claude account");
+  });
+  test("an omp account with no email cannot be ruled out, so nothing is guessed", () => {
+    const blind = parseQuota({ fetched_at: 5, claude: { account_id: "c-1", five_hour: win(71), seven_day: win(74) }, omp_extra: [{ account_id: "o-1", five_hour: win(73), seven_day: win(48) }] });
+    const a = accountFor("omp", null, blind, null, ask("me@x.io"));
+    expect(a.windows).toEqual([]);
+    expect(a.note).toContain("not in the quota cache");
+  });
+  test("another provider and no signed-in account carry no numbers; a published account wins over an answer", () => {
+    expect(accountFor("omp", null, two, null, ask("q@x.io", "openai codex"))).toMatchObject({ windows: [], note: "No quota is tracked for openai codex." });
+    expect(accountFor("omp", null, two, null, ask(null)).note).toContain("no signed-in anthropic account");
+    expect(accountFor("omp", { provider: "anthropic", accountId: "o-1", email: "me+team@x.io" }, two, null, ask("other@x.io")).account).toBe("me+team@x.io");
+  });
+});
+
 describe("readActive", () => {
   const dir = mkdtempSync(join(tmpdir(), "active-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));

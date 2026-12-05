@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { filterPanes, projectOf, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
+import { cardContext, filterPanes, projectOf, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -42,6 +42,7 @@ function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
 
 function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
+  const ctx = cardContext(pane.context);
   const [error, setError] = useState<string | null>(null);
   const pinned = pane.pinnedAt !== null;
   const mutedUntil = pane.mutedUntil !== null && pane.mutedUntil > Date.now() ? pane.mutedUntil : null;
@@ -80,6 +81,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
             <div className="project">{projectOf(pane.cwd)}</div>
             <div className="sub">{pane.target} · {timeAgo(pane.lastChange)}</div>
             {pane.totals && <div className="sub">{totalsLabel(pane.totals)}</div>}
+            {ctx && <div className="sub"><span className={`ctx ${ctx.tone}`}>{ctx.text}</span></div>}
           </div>
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
           {pane.agent && <StatusChip status={pane.status} />}

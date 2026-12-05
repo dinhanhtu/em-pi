@@ -585,6 +585,17 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   "open the pane" (so is a reply to an approval that was answered meanwhile). An open `ask` form has no reply box (answer it
   with its card), and the route refuses a reply while one is open. A browser without reply boxes sends a plain tap, which
   opens the pane.
+- **Ask omp which account.** An omp that never published its account (started before the `tmux-account` extension was installed)
+  shows a *Ask omp which account* button in the pane's account strip. It types `/session pin active` into the pane: omp answers
+  "Pinned <account> to this session for <provider>", and the strip then shows that account with its quota, matched to the quota
+  cache by email or account id. The cache has no email for the Claude account, so an account matching no omp entry is taken to be
+  it only when every omp entry has an email to rule out, and the strip says so. This pins the account omp was already using, so the
+  session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise); the answer is kept
+  10 minutes, since the account can be re-pinned from the pane.
+- **Context on the pane cards.** An omp pane's card ends its totals line with how full the context is ("context 25%", amber from
+  70%, red from 90%), so the one about to run out shows in the list. It is the same figure as the pane's account strip, read from
+  the session log at most every 10 s per pane, on its own line under the totals. Claude Code and agy cards show none: the list has no window to measure Claude
+  against, and agy writes no usage.
 - **Open a project with an agent.** Each row of *Open a project* has *omp*, *claude* and *agy* buttons beside its name: one tap
   opens the project in a new tmux window and starts that agent there, with the same command and full permissions as the pane's own
   open-an-agent buttons, then shows the pane. Tapping the name still opens a plain shell. `POST /api/projects/open {name, agent?}`

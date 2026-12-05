@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Detected } from "./detect-account.ts";
 import type { QuotaSnapshot, QuotaWindow } from "./quota.ts";
 
 export interface Active {
@@ -53,9 +54,9 @@ export function readActive(paneId: string, dir = activeDir()): Active | null {
 /**
  * `modelProvider` is the provider of the model the omp session last switched to, read from its log: omp started before
  * the account extension was installed publishes nothing, but its provider is known, and the Anthropic accounts it may
- * be using are the ones in the quota cache.
+ * be using are the ones in the quota cache. `detected` is what that omp said when asked (`/session pin active`).
  */
-export function accountFor(agent: string, active: Active | null, snap: QuotaSnapshot, modelProvider: string | null = null): PaneAccount {
+export function accountFor(agent: string, active: Active | null, snap: QuotaSnapshot, modelProvider: string | null = null, detected: Detected | null = null): PaneAccount {
   const base = { agent, fetchedAt: snap.fetchedAt };
   const byId = (id: string) => snap.providers.find((p) => p.id === id);
   if (agent === "claude") {
@@ -66,7 +67,7 @@ export function accountFor(agent: string, active: Active | null, snap: QuotaSnap
     const p = byId("agy");
     return { ...base, provider: null, account: p ? p.label : null, windows: p?.windows ?? [] };
   }
-  if (!active) return unpublished(base, modelProvider, snap);
+  if (!active) return detected ? fromDetected(base, detected, snap) : unpublished(base, modelProvider, snap);
   const own = { ...base, provider: active.provider || null };
   if (active.provider !== "anthropic") return { ...own, account: active.email || null, windows: [], note: `No quota is tracked for ${active.provider || "this provider"}.` };
   const match = active.accountId ? snap.providers.find((p) => p.accountId === active.accountId) : undefined;
@@ -82,4 +83,20 @@ function unpublished(base: { agent: string; fetchedAt: number | null }, modelPro
   if (pool.length === 1) return { ...own, account: pool[0]!.label, windows: pool[0]!.windows, note: `The only Anthropic account in the quota cache. ${RESTART}` };
   if (pool.length === 0) return { ...own, account: null, windows: [], note: RESTART };
   return { ...own, account: null, windows: [], note: `This omp does not say which account it uses. ${RESTART}`, candidates: pool.map((p) => ({ label: p.label, windows: p.windows })) };
+}
+
+/** What omp answered when asked: its label for the account is an email or account id, which the quota cache's omp accounts carry. */
+function fromDetected(base: { agent: string; fetchedAt: number | null }, d: Detected, snap: QuotaSnapshot): PaneAccount {
+  const own = { ...base, provider: d.provider };
+  if (d.account === null) return { ...own, account: null, windows: [], note: `omp has no signed-in ${d.provider} account to report.` };
+  if (d.provider !== "anthropic") return { ...own, account: d.account, windows: [], note: `No quota is tracked for ${d.provider}.` };
+  const label = d.account.toLowerCase();
+  const pool = snap.providers.filter((p) => p.id === "claude" || p.id.startsWith("omp-"));
+  const hit = pool.find((p) => (p.email && label.startsWith(p.email.toLowerCase())) || (p.accountId && label.includes(p.accountId.toLowerCase())));
+  if (hit) return { ...own, account: d.account, windows: hit.windows };
+  // The cache has no email for the Claude account, so it is the answer only when every omp account was ruled out by its email.
+  const claude = pool.find((p) => p.id === "claude");
+  const others = pool.filter((p) => p.id !== "claude");
+  if (claude && others.every((p) => p.email)) return { ...own, account: d.account, windows: claude.windows, note: "Not one of the omp accounts in the quota cache, so taken to be the Claude account." };
+  return { ...own, account: d.account, windows: [], note: "This account is not in the quota cache." };
 }

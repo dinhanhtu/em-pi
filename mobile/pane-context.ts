@@ -92,8 +92,24 @@ export function contextWindows(db = join(process.env.HOME ?? homedir(), ".omp", 
   return byModel;
 }
 
-const memo = new Map<string, { at: number; value: PaneContext | null }>();
+const fileMemo = new Map<string, { at: number; value: PaneContext | null }>();
 const MEMO_MS = 10_000;
+
+/** Context fill from a session log, read at most every 10 s per file however often the pane list polls. */
+export function contextOfFile(file: string, agent: "omp" | "claude", now = Date.now()): PaneContext | null {
+  const key = `${agent}:${file}`;
+  const hit = fileMemo.get(key);
+  if (hit && now - hit.at < MEMO_MS) return hit.value;
+  let value: PaneContext | null = null;
+  try {
+    const found = contextIn(readTail(file), agent);
+    if (found) value = { tokens: found.tokens, window: agent === "omp" && found.model ? (contextWindows().get(modelKey(found.model)) ?? null) : null, model: found.model };
+  } catch {
+    value = null; // a log that cannot be read (gone, rotated) has no context to show
+  }
+  fileMemo.set(key, { at: now, value });
+  return value;
+}
 
 async function logFor(pane: PaneInfo, target: OmpTarget | undefined, agent: "omp" | "claude"): Promise<string | null> {
   if (agent === "omp") return target ? ((await sessionForPane(pane, target))?.file ?? null) : null;
@@ -104,16 +120,10 @@ async function logFor(pane: PaneInfo, target: OmpTarget | undefined, agent: "omp
 /** The pane's context fill, or null for an agent without one here (agy), no session yet, or a just-compacted context. */
 export async function paneContext(pane: PaneInfo, target: OmpTarget | undefined, agent: string, now = Date.now()): Promise<PaneContext | null> {
   if (agent !== "omp" && agent !== "claude") return null;
-  const hit = memo.get(pane.paneId);
-  if (hit && now - hit.at < MEMO_MS) return hit.value;
-  let value: PaneContext | null = null;
   try {
     const file = await logFor(pane, target, agent);
-    const found = file ? contextIn(readTail(file), agent) : null;
-    if (found) value = { tokens: found.tokens, window: agent === "omp" && found.model ? (contextWindows().get(modelKey(found.model)) ?? null) : null, model: found.model };
+    return file ? contextOfFile(file, agent, now) : null;
   } catch {
-    value = null;
+    return null;
   }
-  memo.set(pane.paneId, { at: now, value });
-  return value;
 }
