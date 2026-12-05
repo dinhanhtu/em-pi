@@ -11,7 +11,7 @@ import { SystemStrip } from "../ui/SystemStrip.tsx";
 function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (mode: "collab" | "collab-view" | "collab-stop") => {
+  const run = async (mode: "collab-view" | "collab-stop") => {
     setBusy(true);
     setError(null);
     try {
@@ -32,10 +32,7 @@ function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
             <button className="danger" disabled={busy} onClick={() => run("collab-stop")}>Stop sharing</button>
           </>
         ) : (
-          <>
-            <button disabled={busy} onClick={() => run("collab")}>Share</button>
-            <button disabled={busy} onClick={() => run("collab-view")}>View only</button>
-          </>
+          <button disabled={busy} onClick={() => run("collab-view")}>View only</button>
         )}
       </div>
       {error && <div className="error">{error}</div>}
