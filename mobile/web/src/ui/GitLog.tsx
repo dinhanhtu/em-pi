@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
-import { commitAge, statusWord } from "../git.ts";
+import { activeFilters, commitAge, logQuery, NO_FILTER, noMatch, statusWord, type LogFilter } from "../git.ts";
 import { usePoll } from "../hooks.ts";
 import type { GitCommit, GitCommitDetail } from "../types.ts";
 import { GitDiff } from "./GitDiff.tsx";
+import { GitLogFilters } from "./GitLogFilters.tsx";
 
 const PAGE = 30;
 
 /** One commit opened: its message, the files it changed, and each file's change on tap. */
-function CommitFiles({ base, hash }: { base: string; hash: string }) {
+function CommitFiles({ base, hash, onPath }: { base: string; hash: string; onPath: (path: string) => void }) {
   const d = usePoll<{ commit: GitCommitDetail }>(`${base}/commit?hash=${hash}`);
   const [open, setOpen] = useState<string | null>(null);
   if (d.error) return <div className="error" role="alert">{d.error}</div>;
@@ -25,6 +26,7 @@ function CommitFiles({ base, hash }: { base: string; hash: string }) {
             <button className="git-path" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}>
               {f.from ? `${f.from} → ${f.path}` : f.path}
             </button>
+            <button onClick={() => onPath(f.path)} aria-label={`Only commits that changed ${f.path}`}>History</button>
           </div>
           {open === f.path && <GitDiff url={`${base}/commit?hash=${hash}&path=${encodeURIComponent(f.path)}`} path={f.path} />}
         </div>
@@ -33,7 +35,7 @@ function CommitFiles({ base, hash }: { base: string; hash: string }) {
   );
 }
 
-/** The current branch's history, newest first, a page at a time; the box narrows it to commits whose message or author has the text. */
+/** The current branch's history, newest first, a page at a time, narrowed by what the filters hold. */
 export function GitLog({ base }: { base: string }) {
   const [commits, setCommits] = useState<GitCommit[]>([]);
   const [more, setMore] = useState(false);
@@ -41,28 +43,33 @@ export function GitLog({ base }: { base: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [draft, setDraft] = useState<LogFilter>(NO_FILTER);
+  const [filter, setFilter] = useState<LogFilter>(NO_FILTER);
   const latest = useRef(0);
 
   // Wait for a pause in typing before asking git.
   useEffect(() => {
-    const t = setTimeout(() => setQuery(text.trim()), 300);
+    const t = setTimeout(() => setFilter(draft), 300);
     return () => clearTimeout(t);
-  }, [text]);
+  }, [draft]);
 
   const load = async (skip: number) => {
     const mine = ++latest.current;
     setLoading(true);
     try {
-      const page = await get<{ commits: GitCommit[]; more: boolean; capped?: boolean }>(`${base}/log?skip=${skip}&limit=${PAGE}${query ? `&q=${encodeURIComponent(query)}` : ""}`);
-      if (mine !== latest.current) return; // a newer search is in flight
+      const page = await get<{ commits: GitCommit[]; more: boolean; capped?: boolean }>(`${base}/log?${logQuery(filter, skip, PAGE)}`);
+      if (mine !== latest.current) return; // a newer filter is in flight
       setCommits((have) => (skip === 0 ? page.commits : [...have, ...page.commits]));
       setMore(page.more);
       setCapped(page.capped === true);
       setError(null);
     } catch (err) {
-      if (mine === latest.current) setError((err as Error).message);
+      if (mine === latest.current) {
+        setCommits([]);
+        setMore(false);
+        setError((err as Error).message);
+      }
     } finally {
       if (mine === latest.current) setLoading(false);
     }
@@ -70,14 +77,25 @@ export function GitLog({ base }: { base: string }) {
   useEffect(() => {
     setOpen(null);
     void load(0);
-  }, [base, query]);
+  }, [base, filter]);
+
+  const n = activeFilters(draft);
+  // "History" on a file of an open commit: the same view, narrowed to that file, with the filters shown.
+  const onlyPath = (path: string) => {
+    setShowFilters(true);
+    setDraft((d) => ({ ...d, path }));
+  };
 
   return (
     <section className="git-log" aria-label="History">
-      <input type="search" className="git-log-search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search message or author" aria-label="Search commits by message or author" maxLength={200} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+      <div className="git-log-bar">
+        <button aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>{showFilters ? "Hide filters" : `Filters${n ? ` (${n})` : ""}`}</button>
+        {n > 0 && !showFilters && <button onClick={() => setDraft(NO_FILTER)}>Clear</button>}
+      </div>
+      {showFilters && <GitLogFilters value={draft} onChange={setDraft} />}
       {error && <div className="error" role="alert">{error}</div>}
-      {!loading && !error && !commits.length && <div className="notice">{query ? `No commits match “${query}”.` : "No commits yet."}</div>}
-      {query && !loading && commits.length > 0 && <small className="git-log-count" role="status">{commits.length}{more ? "+" : ""} matching{capped ? " (the first 1000 of each kind)" : ""}</small>}
+      {!loading && !error && !commits.length && <div className="notice">{noMatch(filter)}</div>}
+      {activeFilters(filter) > 0 && !loading && commits.length > 0 && <small className="git-log-count" role="status">{commits.length}{more ? "+" : ""} matching{capped ? " (the first 1000 of each kind)" : ""}</small>}
       {commits.map((c) => (
         <div key={c.hash} className="git-commit-row">
           <button className="git-commit-head" aria-expanded={open === c.hash} onClick={() => setOpen(open === c.hash ? null : c.hash)}>
@@ -85,7 +103,7 @@ export function GitLog({ base }: { base: string }) {
             <small>{c.short} · {c.author} · {commitAge(c.date)}</small>
             {c.refs.length > 0 && <span className="git-refs">{c.refs.map((r) => <em key={r}>{r}</em>)}</span>}
           </button>
-          {open === c.hash && <CommitFiles base={base} hash={c.hash} />}
+          {open === c.hash && <CommitFiles base={base} hash={c.hash} onPath={onlyPath} />}
         </div>
       ))}
       {loading && <div className="notice">Loading…</div>}

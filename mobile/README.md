@@ -593,10 +593,16 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   **History** (a button in the branch row, next to *Branches*; *Changes* goes back): the current branch's commits, newest
   first, 30 a page (*Older commits* loads the next). Each row has the subject, short hash, author, age (a date once past 30
   days) and the branches and tags on it. Tap one for its full message and the files it changed (A/M/D/R/C/T); tap a file for
-  its change in that commit, cut at 60 KB. A merge shows what it brought in, against its first parent. **Search** box above the list: a commit matches when its message or its author's name or email contains the text, in any case;
-  the text is plain (no patterns, no options), up to 200 characters, and the list narrows after a short pause in typing. Message and
-  author hits are merged newest first by commit time; each kind is read up to 1000 hits and the count says when that cut it. Read-only. Routes:
-  `GET /api/panes/<id>/git/log?skip=&limit=&q=` (limit at most 100), `/git/commit?hash=` and `/git/commit?hash=&path=`. A commit
+  its change in that commit, cut at 60 KB. A merge shows what it brought in, against its first parent. **Filters** (a button above the list, with a count of how many are set; *Clear* resets them): a **search** text, a **file or
+  folder**, and a **From** and **To** day, all applied together after a short pause in typing. A commit matches the text when its
+  message or its author's name or email contains it, in any case; the text is plain (no patterns, no options), up to 200
+  characters. The path (up to 500, from the repository root) keeps the commits that changed that file or anything in that
+  folder; git reads it literally, so `*` is a file name and not a glob, and a path outside the repository finds nothing. It
+  follows the name as it is now, not through renames. The days are inclusive, in the server's time zone, and by commit date;
+  one may be left empty. Each commit's file list has a *History* button that sets the path filter to that file. Message and
+  author hits are merged newest first by commit time; each kind is read up to 1000 hits and the count says when that cut it.
+  A malformed date, or a first day after the last, is refused with a sentence. Read-only. Routes:
+  `GET /api/panes/<id>/git/log?skip=&limit=&q=&path=&since=&until=` (limit at most 100), `/git/commit?hash=` and `/git/commit?hash=&path=`. A commit
   is named only by hex hash and must resolve to a commit in the repository (so no ref or option reaches git), a file only if the
   commit lists it, and git reads it as a literal path, not a glob.
   **Commit**: with files staged, a message box and *Commit N files* appear under Staged; it runs `git commit -m` with the

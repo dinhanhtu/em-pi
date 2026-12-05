@@ -351,5 +351,11 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .git-commit-body { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
 .git-commit-open { padding-bottom: 8px; }
 .git-more { min-height: 44px; margin-top: 8px; }
-.git-log-search { min-height: 44px; margin-bottom: 8px; width: 100%; }
 .git-log-count { color: var(--muted); padding-bottom: 4px; }
+.git-log-bar { display: flex; gap: 8px; margin-bottom: 8px; }
+.git-log-bar button, .git-log-filters button, .git-commit-open .git-file-row button { min-height: 44px; }
+.git-log-filters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.git-log-filters input { min-height: 44px; width: 100%; min-width: 0; }
+.git-log-dates { display: flex; gap: 8px; }
+.git-log-dates label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 13px; }
+.git-log-dates input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }

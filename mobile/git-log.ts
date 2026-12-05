@@ -1,6 +1,7 @@
 // Commit history for the pane's project: a page of the current branch's log, one commit's files, one file's change in it.
 // Read-only. A commit is named by hash and checked against the repository before git is asked about it.
 
+import { filterArgs, type LogFilter } from "./git-log-filter.ts";
 import { git } from "./git-run.ts";
 
 const MAX_PAGE = 100;
@@ -41,23 +42,18 @@ function parseCommit(rec: string): Commit {
   return { hash: hash!, short: short!, author: author!, date: date!, refs: refs ? refs.split(", ") : [], subject: subject ?? "" };
 }
 
-const MAX_QUERY = 200;
 const MAX_HITS = 1000;
 
-/** A search text git can be given safely: trimmed, one line, not empty, not longer than MAX_QUERY; otherwise null. */
-export function cleanQuery(q: string | null): string | null {
-  const t = (q ?? "").replace(/\s+/g, " ").trim();
-  return t && t.length <= MAX_QUERY ? t : null;
-}
-
 /**
- * Hashes of commits whose message or author (name or email) contains `q`, any case, as plain text, newest first. git ANDs
+ * Hashes of commits whose message or author (name or email) contains the text, any case, as plain text, newest first, within the
+ * rest of the filter. git ANDs
  * --grep with --author, so each is its own query and the hits are merged by commit time (a tie keeps each query's own log
  * order, message hits first). At most MAX_HITS per query; `capped` says one was cut.
  */
-async function searchHashes(root: string, q: string): Promise<{ hashes: string[]; capped: boolean }> {
+async function searchHashes(root: string, f: LogFilter & { query: string }): Promise<{ hashes: string[]; capped: boolean }> {
+  const a = filterArgs(f);
   const find = async (flag: string) => {
-    const r = await git(root, ["log", "--no-color", "-i", "-F", `--${flag}=${q}`, "--format=%H %ct", "-n", String(MAX_HITS)]);
+    const r = await git(root, [...a.global, "log", "--no-color", "-i", "-F", `--${flag}=${f.query}`, ...a.options, "--format=%H %ct", "-n", String(MAX_HITS), ...a.pathspec]);
     return r.out.split("\n").filter(Boolean).map((l) => l.split(" ") as [string, string]);
   };
   const [byMessage, byAuthor] = await Promise.all([find("grep"), find("author")]);
@@ -67,14 +63,14 @@ async function searchHashes(root: string, q: string): Promise<{ hashes: string[]
   return { hashes: hits.map(([h]) => h), capped: byMessage.length >= MAX_HITS || byAuthor.length >= MAX_HITS };
 }
 
-/** One page of the log from HEAD, newest first; with `query`, only the commits matching it. `more` says whether older ones remain. */
-export async function listLog(root: string, skip: number, limit: number, query?: string): Promise<{ commits: Commit[]; more: boolean; capped?: boolean }> {
+/** One page of the log from HEAD, newest first, narrowed by the filter. `more` says whether older commits remain. */
+export async function listLog(root: string, skip: number, limit: number, filter: LogFilter = {}): Promise<{ commits: Commit[]; more: boolean; capped?: boolean }> {
   const n = Math.min(Math.max(1, limit), MAX_PAGE);
   const from = Math.max(0, skip);
   const fmt = ["--no-color", "--no-show-signature", "--decorate=short", `--format=${FORMAT}`];
   const parse = (out: string) => out.split(RS).map((s) => s.replace(/^\n/, "")).filter(Boolean).map(parseCommit);
-  if (query) {
-    const found = await searchHashes(root, query);
+  if (filter.query) {
+    const found = await searchHashes(root, { ...filter, query: filter.query });
     if (!found.hashes.length) return { commits: [], more: false };
     const page = found.hashes.slice(from, from + n);
     // --no-walk=unsorted shows exactly these commits in the order given.
@@ -82,7 +78,8 @@ export async function listLog(root: string, skip: number, limit: number, query?:
     return { commits: r?.ok ? parse(r.out) : [], more: found.hashes.length > from + n, ...(found.capped ? { capped: true } : {}) };
   }
   // One extra row tells whether there is another page. A repository with no commits makes git fail: an empty log.
-  const r = await git(root, ["log", ...fmt, `--skip=${from}`, "-n", String(n + 1)]);
+  const a = filterArgs(filter);
+  const r = await git(root, [...a.global, "log", ...fmt, ...a.options, `--skip=${from}`, "-n", String(n + 1), ...a.pathspec]);
   if (!r.ok) return { commits: [], more: false };
   const all = parse(r.out);
   return { commits: all.slice(0, n), more: all.length > n };

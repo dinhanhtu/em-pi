@@ -45,3 +45,32 @@ export function commitAge(iso: string, now = Date.now()): string {
   if (Number.isNaN(t)) return "";
   return now - t < 30 * DAY ? agoLabel(t, now) : iso.slice(0, 10);
 }
+
+export interface LogFilter {
+  query: string;
+  path: string;
+  since: string;
+  until: string;
+}
+
+export const NO_FILTER: LogFilter = { query: "", path: "", since: "", until: "" };
+
+/** How many of the filters are set, for the badge on the Filters button. */
+export const activeFilters = (f: LogFilter): number => [f.query, f.path, f.since, f.until].filter((v) => v.trim()).length;
+
+/** The log route's query string for a page of this filter; an empty field is left out. */
+export function logQuery(f: LogFilter, skip: number, limit: number): string {
+  const p = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+  if (f.query.trim()) p.set("q", f.query.trim());
+  if (f.path.trim()) p.set("path", f.path.trim());
+  if (f.since) p.set("since", f.since);
+  if (f.until) p.set("until", f.until);
+  return p.toString();
+}
+
+/** What an empty result says, naming what was asked for. */
+export function noMatch(f: LogFilter): string {
+  if (!activeFilters(f)) return "No commits yet.";
+  const parts = [f.query.trim() && `“${f.query.trim()}”`, f.path.trim() && `in ${f.path.trim()}`, (f.since || f.until) && `${f.since || "the start"} to ${f.until || "today"}`].filter(Boolean);
+  return `No commits match ${parts.join(", ")}.`;
+}

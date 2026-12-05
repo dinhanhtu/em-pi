@@ -1,8 +1,8 @@
 // GET  /api/panes/<id>/git                       -> {repo: {root, name, branch, head, upstream, ahead, behind, files} | null}
 // GET  /api/panes/<id>/git/branches              -> {branches: [{name, current, upstream}]}
 // GET  /api/panes/<id>/git/diff?path=&staged=1   -> {diff, truncated}
-// GET  /api/panes/<id>/git/log?skip=&limit=&q=   -> {commits: [{hash, short, author, date, refs, subject}], more, capped?}   (current branch, newest first;
-//   q: only commits whose message or author contains it, any case)
+// GET  /api/panes/<id>/git/log?skip=&limit=&q=&path=&since=&until=   -> {commits: [{hash, short, author, date, refs, subject}], more, capped?}   (current branch, newest first;
+//   q: message or author contains it, any case; path: touched that file or folder; since/until: YYYY-MM-DD, inclusive)
 // GET  /api/panes/<id>/git/commit?hash=          -> {commit: {..., body, files: [{path, from?, status}]}}
 // GET  /api/panes/<id>/git/commit?hash=&path=    -> {diff, truncated}   (that file's change in the commit)
 // POST /api/panes/<id>/git {action, paths? | branch?}: stage, unstage, stage-all, unstage-all, commit {message}, switch, create.
@@ -12,7 +12,8 @@
 import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
-import { cleanQuery, commitDetail, commitFileDiff, listLog } from "./git-log.ts";
+import { commitDetail, commitFileDiff, listLog } from "./git-log.ts";
+import { parseLogFilter } from "./git-log-filter.ts";
 import { applyAction, fileDiff, listBranches, parseAction, readStatus, repoRoot } from "./git-ops.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
@@ -46,7 +47,9 @@ export async function handleGit(req: Request, url: URL, token: string | null): P
   if (sub === "branches") return Response.json({ ok: true, branches: await listBranches(root) });
   if (sub === "log") {
     const num = (k: string, fallback: number) => (/^\d{1,6}$/.test(url.searchParams.get(k) ?? "") ? Number(url.searchParams.get(k)) : fallback);
-    return Response.json({ ok: true, ...(await listLog(root, num("skip", 0), num("limit", 30), cleanQuery(url.searchParams.get("q")) ?? undefined)) });
+    const filter = parseLogFilter(url.searchParams);
+    if (typeof filter === "string") return fail(400, filter);
+    return Response.json({ ok: true, ...(await listLog(root, num("skip", 0), num("limit", 30), filter)) });
   }
   if (sub === "commit") {
     const hash = url.searchParams.get("hash") ?? "";
