@@ -20,6 +20,7 @@
     <string name="ch_needs">Needs you</string>
     <string name="ch_finish">Finished</string>
     <string name="ch_idle">Looks idle</string>
+    <string name="ch_stalled">Run gone quiet</string>
     <string name="ch_budget">Daily budget</string>
     <string name="ch_quota">Quota running low</string>
     <string name="ch_gate">Routine questions</string>

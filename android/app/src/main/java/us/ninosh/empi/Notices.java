@@ -31,6 +31,7 @@ final class Notices {
         nm.createNotificationChannel(new NotificationChannel("needs", ctx.getString(R.string.ch_needs), NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(new NotificationChannel("finish", ctx.getString(R.string.ch_finish), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("idle", ctx.getString(R.string.ch_idle), NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("stalled", ctx.getString(R.string.ch_stalled), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("budget", ctx.getString(R.string.ch_budget), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("quota", ctx.getString(R.string.ch_quota), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("gate", ctx.getString(R.string.ch_gate), NotificationManager.IMPORTANCE_HIGH));
@@ -48,6 +49,14 @@ final class Notices {
                 .build();
     }
 
+    /** The channel a push kind lands in; a kind this app does not know yet is a plain "finish". */
+    static String channelFor(String kind) {
+        switch (kind) {
+            case "needs": case "idle": case "stalled": case "digest": case "budget": case "quota": case "gate": return kind;
+            default: return "finish";
+        }
+    }
+
     /** Shows one event: the JSON of a push payload ({@code title, body, paneId, tag, kind, actions}). */
     static void show(Context ctx, String json) {
         JSONObject ev;
@@ -57,7 +66,7 @@ final class Notices {
             return;
         }
         String kind = ev.optString("kind");
-        String channel = kind.equals("needs") || kind.equals("idle") || kind.equals("digest") || kind.equals("budget") || kind.equals("quota") || kind.equals("gate") ? kind : "finish";
+        String channel = channelFor(kind);
         String pane = ev.isNull("paneId") ? null : ev.optString("paneId", null);
         if (!PaneIds.valid(pane)) pane = null;
         String gate = ev.isNull("gateId") ? null : ev.optString("gateId", null);
