@@ -38,6 +38,7 @@ afterAll(() => {
 describe.skipIf(!hasTmux)("POST /api/panes/:id/compact", () => {
   test("an idle agent pane gets /compact typed and submitted", async () => {
     const id = paneOf("agent");
+    outputWatch.forget(id); // other test files share the watch and may have seen another pane under this id
     await settle();
     expect(await post(id)).toEqual({ status: 200, json: { ok: true } });
     await settle();

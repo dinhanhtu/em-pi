@@ -21,6 +21,11 @@ export class OutputWatch {
     return { busy: e.moved && now - e.changed < BUSY_MS, lastChange: e.changed };
   }
 
+  /** Drops what was seen of a pane. tmux reuses pane ids, so an id's old screen must not make a new pane look busy. */
+  forget(id: string): void {
+    this.seen.delete(id);
+  }
+
   /** When the output was last seen to change; null until it has changed since the first look (that look says nothing). */
   changedAt(id: string): number | null {
     const e = this.seen.get(id);
