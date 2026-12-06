@@ -65,6 +65,16 @@ export function nextLine(next: string | null | undefined, now = new Date()): str
   return `next run ${ahead <= 0 ? "today" : ahead === 1 ? "tomorrow" : DAYS[t.getDay()]} ${at}`;
 }
 
+/** "pass 2 of 3 · until 19:00", or "loop over: 3 passes done"; null for a routine without a loop. */
+export function loopLine(l: KnownRoutine["loop"]): string | null {
+  if (!l) return null;
+  if (l.over) return `loop over: ${l.over}`;
+  const t = l.until ? new Date(l.until) : null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const until = !l.until ? "" : t && !Number.isNaN(t.getTime()) ? ` · until ${pad(t.getHours())}:${pad(t.getMinutes())}` : ` · until ${l.until}`;
+  return `pass ${l.pass + 1}${l.max ? ` of ${l.max}` : ""}${until}`;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "on hold until Dec 20, 00:00", or "on hold" when the pause has no end. */

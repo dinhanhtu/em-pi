@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
-import { canRetry, canRun, canStop, failureText, fileName, holdLine, neverRun, nextLine, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 
-function RunCard({ name, sub, run, paused, next, onStarted }: { name: string; sub: string; run: RoutineRun | null; paused: { until: string | null } | null; next: string | null; onStarted: () => void }) {
+function RunCard({ name, sub, run, paused, next, loop, onStarted }: { name: string; sub: string; run: RoutineRun | null; paused: { until: string | null } | null; next: string | null; loop: KnownRoutine["loop"]; onStarted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"run" | "stop" | null>(null);
@@ -38,6 +38,7 @@ function RunCard({ name, sub, run, paused, next, onStarted }: { name: string; su
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
+      {loopLine(loop) && <div className="sub">{loopLine(loop)}</div>}
       {paused ? <div className="sub">{holdLine(paused)}</div> : nextLine(next) && <div className="sub">{nextLine(next)}</div>}
       {why && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{why}</pre>}
       {run && run.steps.length > 0 && (
@@ -77,8 +78,8 @@ export function RoutineRuns({ runs, known, bad, onStarted }: { runs: RoutineRun[
     <>
       <div className="section-label">Routines</div>
       {bad.map((b) => <div key={b.file} className="error" role="alert">{fileName(b.file)}: {b.error}</div>)}
-      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} paused={known.find((k) => k.name === r.routine)?.paused ?? null} next={known.find((k) => k.name === r.routine)?.next ?? null} onStarted={onStarted} />)}
-      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} paused={k.paused ?? null} next={k.next ?? null} onStarted={onStarted} />)}
+      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} paused={known.find((k) => k.name === r.routine)?.paused ?? null} next={known.find((k) => k.name === r.routine)?.next ?? null} loop={known.find((k) => k.name === r.routine)?.loop ?? null} onStarted={onStarted} />)}
+      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} paused={k.paused ?? null} next={k.next ?? null} loop={k.loop ?? null} onStarted={onStarted} />)}
     </>
   );
 }

@@ -14,6 +14,8 @@ export interface KnownRoutine {
   paused: { until: string | null } | null;
   /** When the next scheduled run should start (RFC 3339); null while one runs, when held with no end, or when the schedule never opens. */
   next: string | null;
+  /** Where a task loop stands; null for a routine without one. */
+  loop: { max: number | null; until: string | null; pass: number; over: string | null } | null;
 }
 
 export interface BadRoutineFile {
@@ -32,6 +34,17 @@ const NONE: KnownRoutines = { routines: [], errors: [] };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 20).map((s) => s.slice(0, 40)) : []);
 
+function parseLoop(l: unknown): KnownRoutine["loop"] {
+  const o = l as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return null;
+  return {
+    max: typeof o.max === "number" ? o.max : null,
+    until: typeof o.until === "string" ? o.until.slice(0, 40) : null,
+    pass: typeof o.pass === "number" ? o.pass : 0,
+    over: typeof o.over === "string" ? o.over.slice(0, 80) : null,
+  };
+}
+
 export function parseKnown(raw: string): KnownRoutines | null {
   try {
     const o = JSON.parse(raw) as { routines?: unknown; errors?: unknown };
@@ -45,6 +58,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
           windows: strings(r.windows),
           repeat: typeof r.repeat === "string" ? r.repeat.slice(0, 20) : null,
           steps: typeof r.steps === "number" ? r.steps : 0,
+          loop: parseLoop(r.loop),
           next: typeof r.next === "string" ? r.next.slice(0, 40) : null,
           paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,
         }]

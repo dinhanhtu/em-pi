@@ -437,6 +437,7 @@ export interface KnownRoutine {
   steps: number;
   paused?: { until: string | null } | null;
   next?: string | null;
+  loop?: { max: number | null; until: string | null; pass: number; over: string | null } | null;
 }
 
 export interface BadRoutineFile {

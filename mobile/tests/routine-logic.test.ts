@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, nextLine, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, loopLine, nextLine, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -111,4 +111,12 @@ test("a looping routine's line names its task", () => {
   const r = run({ status: "running", steps: [], task: { index: 3, total: 7, pass: 1, label: "Add filter" } });
   expect(runLine(r, NOW)).toContain("task 3/7: Add filter");
   expect(runLine(run({ task: { index: 1, total: 1, pass: 1, label: "" } }), NOW)).toContain("task 1/1 ·");
+});
+
+test("a loop's line says the pass and the limits, or why it is over", () => {
+  const at = new Date(2026, 11, 7, 19, 0).toISOString();
+  expect(loopLine({ max: 3, until: at, pass: 1, over: null })).toBe("pass 2 of 3 · until 19:00");
+  expect(loopLine({ max: null, until: "19:00", pass: 0, over: null })).toBe("pass 1 · until 19:00");
+  expect(loopLine({ max: 2, until: null, pass: 2, over: "2 passes done" })).toBe("loop over: 2 passes done");
+  expect(loopLine(null)).toBeNull();
 });
