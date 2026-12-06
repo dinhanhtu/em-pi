@@ -611,6 +611,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   of a suggestion it is at the start. omp cuts the suggestion to the pane's width, so the whole text comes from omp's own record
   (`composer_prediction_offers` in `~/.omp/agent/history.db`, skipped once accepted) and must start with what the pane shows;
   Claude Code's is read from the screen. Not for an omp inside an nvim terminal, which has no cursor to read.
+- **A message box that grows.** The box under a pane grows with what is in it, from one line up to about four (CSS `field-sizing:
+  content`, so a long message or a suggestion is read in full before it is sent), then scrolls. Where the property is missing it stays one
+  line and scrolls, as before.
 - **Context on a Claude Code card.** A Claude Code pane's card shows "context 183K", read from the last reply in its session log, in
   amber from 200K (the same point where the Compact button appears). It shows tokens, not a percent: the log names the model but
   not whether it has a 200K or a 1M window, and a wrong percent would be worse than none.
