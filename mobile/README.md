@@ -1007,6 +1007,6 @@ app header (next to the pin); a count appears on it for open questions and for r
 
 **Routines list.** Under the questions, the Inbox lists each routine's latest run, read from
 `$EM_ROUTINES_STATE/runs/<routine>/*.json`: "failed at scan · 12m ago" with the reason, "waiting for
-you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting)
+you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting; the first tap turns it into "Run it?" and a second within 4 s runs it, so a stray tap starts nothing)
 start `em routine retry|run <routine>` in the background; set `EM_ROUTINE_BIN` to use another `em`.
 *Steps (n)* on a card opens the run's steps one per line ("scan: done · 7 items", the failing step in red with its reason). *Pause 1 day* / *Pause 1 week* hold a routine (no new scheduled runs; one in progress carries on) and *Resume* lifts it, running `em routine pause|resume`; a held routine shows "on hold until Dec 13, 15:21". Routines that have never run are listed too, with their schedule and *Run now*, and a routine file that fails to load is shown as a red line: the dashboard asks `em routine list --json` (cached for 30 s; an `em` without it or failing gives an empty list). It sees the routines `em` finds from the dashboard's folder and `~/.config/em/routines`.

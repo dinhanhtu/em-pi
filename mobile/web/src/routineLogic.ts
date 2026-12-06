@@ -72,3 +72,6 @@ export function inboxLabel(questions: number, runs: RoutineRun[]): string {
   const parts = [questions > 0 && `${questions} routine question${questions === 1 ? "" : "s"} waiting`, failed > 0 && `${failed} failed routine${failed === 1 ? "" : "s"}`].filter(Boolean);
   return parts.length ? `Inbox, ${parts.join(", ")}` : "Inbox";
 }
+
+/** The Run now button: the first tap only asks, so the label says what the next tap does. */
+export const runLabel = (asking: boolean): string => (asking ? "Run it?" : "Run now");
