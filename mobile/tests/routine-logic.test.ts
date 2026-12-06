@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, failureText, runLine } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, failureText, inboxCount, inboxLabel, runLine } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -59,5 +59,22 @@ describe("a run's steps", () => {
     expect(stepLine({ id: "scan", status: "done", items: 1 })).toBe("scan: done · 1 item");
     expect(stepLine({ id: "pick", status: "waiting" })).toBe("pick: waiting");
     expect(stepLine({ id: "work#1/do", status: "failed", error: "exit 2" })).toBe("work#1/do: failed · exit 2");
+  });
+});
+
+describe("the Inbox button", () => {
+  const failed = run({ routine: "a", status: "failed" });
+  const runs = [failed, run({ routine: "b", status: "failed" }), run({ routine: "c", status: "done" }), run({ routine: "d", status: "waiting" })];
+
+  test("counts open questions and failed routines, not finished or waiting runs", () => {
+    expect(inboxCount(1, runs)).toBe(3);
+    expect(inboxCount(0, [run({ status: "done" })])).toBe(0);
+  });
+
+  test("names what the number is made of, with singular and plural", () => {
+    expect(inboxLabel(1, runs)).toBe("Inbox, 1 routine question waiting, 2 failed routines");
+    expect(inboxLabel(0, [failed])).toBe("Inbox, 1 failed routine");
+    expect(inboxLabel(2, [])).toBe("Inbox, 2 routine questions waiting");
+    expect(inboxLabel(0, [])).toBe("Inbox");
   });
 });

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll } from "./hooks.ts";
+import { inboxCount, inboxLabel } from "./routineLogic.ts";
 import { useRoute, go, paneHash } from "./router.ts";
-import type { AlertItem, GateItem, Pane } from "./types.ts";
+import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
@@ -39,6 +40,9 @@ export function App() {
   // Poll open gates at most every 10 s while visible — push arrives faster, this is just for the badge.
   const gates = usePoll<{ gates: GateItem[] }>(document.visibilityState !== "hidden" ? "/api/gates" : null, 10_000);
   const openGates = (gates.data?.gates ?? []).filter((g) => g.status === "open").length;
+  // A failed routine waits on you like a question does, and its push can be missed, so the badge counts it too.
+  const routines = usePoll<{ runs: RoutineRun[] }>(document.visibilityState !== "hidden" ? "/api/routines" : null, 30_000);
+  const inbox = inboxCount(openGates, routines.data?.runs ?? []);
 
   useEffect(() => {
     // The tab title and, where the browser has one, the app icon badge say how many agents need you.
@@ -74,7 +78,7 @@ export function App() {
       <header className="topbar">
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
-        <button className="icon-btn" aria-label={openGates > 0 ? `Inbox, ${openGates} routine question${openGates === 1 ? "" : "s"} waiting` : "Inbox"} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{openGates > 0 && <span className="count" aria-hidden="true">{openGates}</span>}</button>
+        <button className="icon-btn" aria-label={inboxLabel(openGates, routines.data?.runs ?? [])} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
           <MoonIcon />

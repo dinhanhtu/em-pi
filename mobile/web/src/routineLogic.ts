@@ -62,3 +62,13 @@ export function holdLine(p: { until: string | null }): string {
 
 /** The file name of a path, for a notice that must fit a phone. */
 export const fileName = (path: string): string => path.split("/").pop() ?? path;
+
+/** What the header's Inbox button counts: open questions plus routines whose latest run failed, both waiting on you. */
+export const inboxCount = (questions: number, runs: RoutineRun[]): number => questions + runs.filter((r) => r.status === "failed").length;
+
+/** The button's screen-reader name, which says what the number is made of. */
+export function inboxLabel(questions: number, runs: RoutineRun[]): string {
+  const failed = inboxCount(0, runs);
+  const parts = [questions > 0 && `${questions} routine question${questions === 1 ? "" : "s"} waiting`, failed > 0 && `${failed} failed routine${failed === 1 ? "" : "s"}`].filter(Boolean);
+  return parts.length ? `Inbox, ${parts.join(", ")}` : "Inbox";
+}
