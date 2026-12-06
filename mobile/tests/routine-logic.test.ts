@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, nextLine, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -94,4 +94,15 @@ test("only a live run can be stopped, and the button asks first", () => {
   expect((["done", "failed", "abandoned"] as const).map((status) => canStop(run({ status })))).toEqual([false, false, false]);
   expect(stopLabel(false)).toBe("Stop run");
   expect(stopLabel(true)).toBe("Stop it?");
+});
+
+test("the next run reads as today, tomorrow or a weekday, and is silent when unknown or far off", () => {
+  const now = new Date(2026, 11, 7, 10, 0); // Monday
+  const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
+  expect(nextLine(at(7, 14, 30), now)).toBe("next run today 14:30");
+  expect(nextLine(at(8, 9, 0), now)).toBe("next run tomorrow 09:00");
+  expect(nextLine(at(11, 9, 5), now)).toBe("next run Fri 09:05");
+  expect(nextLine(at(20, 9, 0), now)).toBeNull();
+  expect(nextLine(null, now)).toBeNull();
+  expect(nextLine("soon", now)).toBeNull();
 });

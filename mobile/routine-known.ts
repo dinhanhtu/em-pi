@@ -12,6 +12,8 @@ export interface KnownRoutine {
   steps: number;
   /** On hold (no new scheduled runs): until a time, or null for no end. Absent when not paused. */
   paused: { until: string | null } | null;
+  /** When the next scheduled run should start (RFC 3339); null while one runs, when held with no end, or when the schedule never opens. */
+  next: string | null;
 }
 
 export interface BadRoutineFile {
@@ -43,6 +45,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
           windows: strings(r.windows),
           repeat: typeof r.repeat === "string" ? r.repeat.slice(0, 20) : null,
           steps: typeof r.steps === "number" ? r.steps : 0,
+          next: typeof r.next === "string" ? r.next.slice(0, 40) : null,
           paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,
         }]
         : []);

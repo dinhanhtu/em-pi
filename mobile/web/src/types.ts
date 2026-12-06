@@ -435,6 +435,7 @@ export interface KnownRoutine {
   repeat: string | null;
   steps: number;
   paused?: { until: string | null } | null;
+  next?: string | null;
 }
 
 export interface BadRoutineFile {

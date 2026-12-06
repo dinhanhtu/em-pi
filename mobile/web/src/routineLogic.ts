@@ -51,6 +51,19 @@ export function scheduleLine(k: KnownRoutine): string {
   return parts.length ? parts.join(" · ") : "daily";
 }
 
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "next run today 14:30", "tomorrow 09:00", or "Mon 09:00"; null when none is known or it is more than a week off. */
+export function nextLine(next: string | null | undefined, now = new Date()): string | null {
+  const t = next ? new Date(next) : null;
+  if (!t || Number.isNaN(t.getTime()) || t.getTime() - now.getTime() > 7 * 86_400_000) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const ahead = Math.round((day(t) - day(now)) / 86_400_000);
+  const at = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  return `next run ${ahead <= 0 ? "today" : ahead === 1 ? "tomorrow" : DAYS[t.getDay()]} ${at}`;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "on hold until Dec 20, 00:00", or "on hold" when the pause has no end. */

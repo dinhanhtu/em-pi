@@ -19,7 +19,7 @@ const fakeEm = (json: string, exit = 0) => {
 const asked = (bin: string) => { try { return Bun.file(`${bin}.count`).text(); } catch { return Promise.resolve(""); } };
 
 const LIST = JSON.stringify({
-  routines: [{ name: "jira-triage", description: "Tickets", days: ["mon"], windows: ["09:00-12:00"], repeat: "2h", steps: 2, paused: { until: "2026-12-20T00:00:00+08:00" } }, { name: "../evil", steps: 1 }],
+  routines: [{ name: "jira-triage", description: "Tickets", days: ["mon"], windows: ["09:00-12:00"], repeat: "2h", steps: 2, next: "2026-12-21T09:00:00+08:00", paused: { until: "2026-12-20T00:00:00+08:00" } }, { name: "../evil", steps: 1 }],
   errors: [{ file: "/x/bad.yml", error: "step 1: nope" }],
 });
 
@@ -28,6 +28,7 @@ describe("routines `em` knows", () => {
     const k = parseKnown(LIST)!;
     expect(k.routines.map((r) => r.name)).toEqual(["jira-triage"]);
     expect(k.routines[0]).toMatchObject({ repeat: "2h", windows: ["09:00-12:00"] });
+    expect(k.routines[0]!.next).toBe("2026-12-21T09:00:00+08:00");
     expect(k.routines[0]!.paused).toEqual({ until: "2026-12-20T00:00:00+08:00" });
     expect(parseKnown(JSON.stringify({ routines: [{ name: "a" }, { name: "b", paused: { until: null } }] }))!.routines.map((r) => r.paused)).toEqual([null, { until: null }]);
     expect(k.errors).toEqual([{ file: "/x/bad.yml", error: "step 1: nope" }]);
