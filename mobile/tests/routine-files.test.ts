@@ -1,0 +1,108 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { forgetKnownRoutines } from "../routine-known.ts";
+import { handleRoutines } from "../routine-routes.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "em-routine-files-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+const oldBin = process.env.EM_ROUTINE_BIN, oldDir = process.env.EM_ROUTINES_DIR;
+afterAll(() => {
+  if (oldBin === undefined) delete process.env.EM_ROUTINE_BIN; else process.env.EM_ROUTINE_BIN = oldBin;
+  if (oldDir === undefined) delete process.env.EM_ROUTINES_DIR; else process.env.EM_ROUTINES_DIR = oldDir;
+});
+
+const dir = join(tmp, "routines");
+const daily = join(dir, "daily.yml"), broken = join(dir, "broken.yml");
+let n = 0;
+
+// A fake `em`: lists two files, `validate` accepts any text without BAD and prints its name, `example` prints a stub.
+beforeEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(daily, "name: daily\nsteps: [a]\n");
+  writeFileSync(broken, "BAD\n");
+  const list = JSON.stringify({ routines: [{ name: "daily", file: daily, steps: 1 }], errors: [{ file: broken, error: "step 1: nope" }] });
+  const bin = join(tmp, `em${n++}`);
+  writeFileSync(bin, `#!/bin/sh
+case "$2" in
+  list) cat <<'EOF'
+${list}
+EOF
+  ;;
+  validate) if grep -q BAD "$3"; then echo "$3: step 1: nope" >&2; exit 1; fi; echo "ok: $(sed -n 's/^name: //p' "$3") (1 steps)";;
+  example) printf '# an example\\nname: %s\\nsteps: []\\n' "$3";;
+esac
+`);
+  chmodSync(bin, 0o755);
+  process.env.EM_ROUTINE_BIN = bin;
+  process.env.EM_ROUTINES_DIR = dir;
+  forgetKnownRoutines();
+});
+
+const call = (method: string, path: string, body?: unknown, auth = "Bearer tok") =>
+  handleRoutines(new Request(`http://x${path}`, { method, headers: { authorization: auth, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }), new URL(`http://x${path}`), "tok").then((r) => r!);
+const json = async (r: Response) => (await r.json()) as { ok: boolean; error?: string; yaml?: string; file?: string };
+
+describe("reading a routine file", () => {
+  test("only a file `em` listed can be read, and it needs the write token", async () => {
+    const ok = await json(await call("GET", `/api/routine-file?file=${encodeURIComponent(daily)}`));
+    expect(ok).toEqual({ ok: true, yaml: "name: daily\nsteps: [a]\n" });
+    expect((await call("GET", `/api/routine-file?file=${encodeURIComponent(broken)}`)).status).toBe(200);
+    for (const file of ["/etc/passwd", join(dir, "other.yml"), `${dir}/../routines/daily.yml`, ""]) expect((await call("GET", `/api/routine-file?file=${encodeURIComponent(file)}`)).status).toBe(404);
+    expect((await call("GET", `/api/routine-file?file=${encodeURIComponent(daily)}`, undefined, "Bearer nope")).status).toBe(401);
+  });
+});
+
+describe("saving a routine file", () => {
+  const save = (file: string, yaml: string) => call("PUT", "/api/routine-file", { file, yaml });
+
+  test("em reads the text first: a good one replaces the file and keeps the old text as .prev, a bad one changes nothing", async () => {
+    const bad = await save(daily, "name: daily\nBAD\n");
+    expect(bad.status).toBe(422);
+    expect((await json(bad)).error).toContain("step 1: nope");
+    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    expect((await save(daily, "name: daily\nsteps: [a, b]\n")).status).toBe(200);
+    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a, b]\n");
+    expect(readFileSync(`${daily}.prev`, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    expect(existsSync(`${daily}.${process.pid}.tmp`)).toBe(false);
+  });
+
+  test("a routine keeps its name; a file em could not load may become any valid routine", async () => {
+    const rename = await save(daily, "name: other\nsteps: [a]\n");
+    expect(rename.status).toBe(422);
+    expect((await json(rename)).error).toBe("The name has to stay daily.");
+    expect((await save(broken, "name: fixed\nsteps: [a]\n")).status).toBe(200);
+  });
+
+  test("a path em did not list, a huge text and a missing field are refused; the write token is needed", async () => {
+    expect((await save("/tmp/evil.yml", "name: x\n")).status).toBe(404);
+    expect(existsSync("/tmp/evil.yml")).toBe(false);
+    expect((await save(daily, `name: daily\n# ${"x".repeat(70_000)}\n`)).status).toBe(413);
+    expect((await call("PUT", "/api/routine-file", { file: daily })).status).toBe(400);
+    expect((await call("PUT", "/api/routine-file", { file: daily, yaml: "name: daily\n" }, "Bearer nope")).status).toBe(401);
+    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
+  });
+});
+
+describe("a new routine from an example", () => {
+  const make = (name: unknown, example: unknown) => call("POST", "/api/routines/new", { name, example });
+
+  test("is written under its own name in the routines folder, private, and never over an existing one", async () => {
+    const r = await json(await make("nightly", "task-board"));
+    expect(r).toEqual({ ok: true, file: join(dir, "nightly.yml") });
+    expect(readFileSync(join(dir, "nightly.yml"), "utf8")).toBe("# an example\nname: nightly\nsteps: []\n");
+    expect((statSync(join(dir, "nightly.yml")).mode & 0o777).toString(8)).toBe("600");
+    expect((await make("daily", "task-board")).status).toBe(409);
+    expect((await make("nightly", "task-board")).status).toBe(409);
+  });
+
+  test("a name with a path in it, an unknown example and missing fields are refused", async () => {
+    for (const name of ["../evil", "a/b", "", "x".repeat(65), "with space"]) expect((await make(name, "task-board")).status).toBe(400);
+    expect((await make("ok", "rm -rf")).status).toBe(400);
+    expect((await call("POST", "/api/routines/new", { name: "ok" })).status).toBe(400);
+    expect((await call("POST", "/api/routines/new", { name: "ok", example: "task-board" }, "Bearer nope")).status).toBe(401);
+    expect(existsSync(join(dir, "ok.yml"))).toBe(false);
+  });
+});

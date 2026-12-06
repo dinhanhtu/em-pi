@@ -394,6 +394,8 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .ghost-send { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 
 /* A routine card's step list: the summary is a full-height tap target, the marker stays beside its label. */
+.routine-editor { margin: 6px 0; }
+.routine-text { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.35; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; resize: vertical; white-space: pre; overflow: auto; tab-size: 2; }
 .run-steps { margin-top: 6px; font-size: 14px; }
 .run-steps summary { cursor: pointer; padding: 12px 0; color: var(--muted); } /* not display:flex, which would drop the native marker */
 .run-steps ul { margin: 0 0 8px; padding-inline-start: 20px; overflow-wrap: anywhere; }

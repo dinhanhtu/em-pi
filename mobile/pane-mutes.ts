@@ -33,6 +33,11 @@ export class PaneMuteStore {
     return t !== undefined && t > now ? t : null;
   }
 
+  /** The panes with an unexpired entry. */
+  active(now = Date.now()): string[] {
+    return [...this.load()].filter(([, t]) => t > now).map(([id]) => id);
+  }
+
   /** Mutes a pane for `minutes`, or unmutes it with 0. Mutes that have ended are dropped on the way. */
   set(paneId: string, minutes: number, now = Date.now()): void {
     const rows = this.load();

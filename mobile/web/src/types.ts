@@ -432,6 +432,7 @@ export interface RoutineRun {
 
 export interface KnownRoutine {
   name: string;
+  file?: string;
   description: string;
   days: string[];
   windows: string[];

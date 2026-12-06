@@ -5,6 +5,8 @@ import { execFile } from "node:child_process";
 
 export interface KnownRoutine {
   name: string;
+  /** The file `em` read it from; the phone names it to edit it, and the server only edits files `em` listed. */
+  file: string;
   description: string;
   days: string[];
   windows: string[];
@@ -85,6 +87,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
       typeof r?.name === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(r.name)
         ? [{
           name: r.name,
+          file: typeof r.file === "string" ? r.file.slice(0, CAP) : "",
           description: typeof r.description === "string" ? r.description.slice(0, CAP) : "",
           days: strings(r.days),
           windows: strings(r.windows),

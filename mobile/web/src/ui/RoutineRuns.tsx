@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
+import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 
 function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; onStarted: () => void }) {
   const paused = k?.paused ?? null;
@@ -9,6 +10,7 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"run" | "stop" | null>(null);
+  const [editing, setEditing] = useState(false);
   const why = run ? failureText(run) : null;
 
   // A routine can post to Jira or send mail, and stopping kills its running command, so a stray tap must not do either: the first tap
@@ -67,7 +69,9 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
           {(!run || canRun(run)) && <button disabled={busy} aria-pressed={asking === "run"} onClick={() => (asking === "run" ? void start("run") : setAsking("run"))} style={{ minHeight: 44 }}>{runLabel(asking === "run")}</button>}
         </div>
       )}
+      {editing && k?.file && <RoutineEditor file={k.file} onClose={() => setEditing(false)} onSaved={onStarted} />}
       <div className="actions">
+        {k?.file && !editing && <button disabled={busy} onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit</button>}
         {paused ? (
           <button disabled={busy} onClick={() => void start("resume")} style={{ minHeight: 44 }}>Resume</button>
         ) : (
@@ -81,15 +85,28 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
   );
 }
 
+/** A routine file `em` could not load: its error, and a way to open it and fix it. */
+function BadFile({ b, onSaved }: { b: BadRoutineFile; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <div className="error" role="alert">{fileName(b.file)}: {b.error}</div>
+      {editing ? <RoutineEditor file={b.file} onClose={() => setEditing(false)} onSaved={onSaved} /> : <div className="actions"><button onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit {fileName(b.file)}</button></div>}
+    </>
+  );
+}
+
 export function RoutineRuns({ runs, known, bad, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; onStarted: () => void }) {
   const idle = neverRun(known, runs);
-  if (runs.length === 0 && idle.length === 0 && bad.length === 0) return null;
+  const [created, setCreated] = useState<string | null>(null);
   return (
     <>
       <div className="section-label">Routines</div>
-      {bad.map((b) => <div key={b.file} className="error" role="alert">{fileName(b.file)}: {b.error}</div>)}
+      {bad.map((b) => <BadFile key={b.file} b={b} onSaved={onStarted} />)}
       {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={known.find((k) => k.name === r.routine) ?? null} onStarted={onStarted} />)}
       {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} k={k} onStarted={onStarted} />)}
+      {created && <RoutineEditor file={created} onClose={() => setCreated(null)} onSaved={onStarted} />}
+      <NewRoutine onCreated={(file) => { setCreated(file); onStarted(); }} />
     </>
   );
 }

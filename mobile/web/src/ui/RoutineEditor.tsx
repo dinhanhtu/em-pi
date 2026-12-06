@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+import { get, post, put } from "../api.ts";
+
+const EXAMPLES: [id: string, label: string][] = [["task-board", "Task board loop"], ["jira-triage", "Jira triage"]];
+
+/** The text of one routine file. Saving asks `em` to read it first; a refusal is shown here and nothing changes. */
+export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClose: () => void; onSaved: () => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    get<{ yaml: string }>(`/api/routine-file?file=${encodeURIComponent(file)}`).then((r) => (setText(r.yaml), setSaved(r.yaml)), (err: Error) => setError(err.message));
+  }, [file]);
+
+  const save = async () => {
+    if (text === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await put("/api/routine-file", { file, yaml: text });
+      setSaved(text);
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="routine-editor">
+      {text === null && !error && <div className="notice">Loading…</div>}
+      {text !== null && (
+        <textarea
+          aria-label="Routine file"
+          className="routine-text"
+          value={text}
+          rows={16}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          wrap="off"
+          onChange={(e) => setText(e.target.value)}
+        />
+      )}
+      {error && <div className="error" role="alert">{error}</div>}
+      <div className="actions">
+        <button className="primary" disabled={busy || text === null || text === saved} onClick={() => void save()} style={{ minHeight: 44 }}>{busy ? "Checking…" : text === saved && text !== null ? "Saved" : "Save"}</button>
+        <button disabled={busy} onClick={onClose} style={{ minHeight: 44 }}>Close</button>
+      </div>
+    </div>
+  );
+}
+
+/** Starts a routine from one of `em`'s examples under a name, then opens it to edit. */
+export function NewRoutine({ onCreated }: { onCreated: (file: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [example, setExample] = useState(EXAMPLES[0]![0]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await post<{ file: string }>("/api/routines/new", { name: name.trim(), example });
+      setOpen(false);
+      setName("");
+      onCreated(r.file);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) return <div className="actions"><button onClick={() => setOpen(true)} style={{ minHeight: 44 }}>New routine</button></div>;
+  return (
+    <div className="card">
+      <input aria-label="Routine name" placeholder="Name, e.g. nightly" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+      <select aria-label="Start from" value={example} onChange={(e) => setExample(e.target.value)}>
+        {EXAMPLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      {error && <div className="error" role="alert">{error}</div>}
+      <div className="actions">
+        <button className="primary" disabled={busy || !name.trim()} onClick={() => void create()} style={{ minHeight: 44 }}>Create</button>
+        <button disabled={busy} onClick={() => setOpen(false)} style={{ minHeight: 44 }}>Cancel</button>
+      </div>
+    </div>
+  );
+}

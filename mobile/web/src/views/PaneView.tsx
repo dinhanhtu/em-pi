@@ -91,7 +91,7 @@ export function PaneView({ id }: { id: string }) {
         <button onClick={() => go(terminalHash(id))}>Terminal</button>
         <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
-        {data?.agent && <button aria-pressed={data.watching} title="One notification when its current run ends" onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
+        {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
         {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
         {(data?.interactive || data?.launch === "shell") && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
         </div>

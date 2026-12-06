@@ -1,16 +1,34 @@
 // GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
 // POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
-// Starting needs the dashboard token; reading needs auth.
+// GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
+// POST /api/routines/new {name, example:"jira-triage"|"task-board"} -> {ok:true, file}: a new routine from an example (routine-files.ts).
+// Starting and editing need the dashboard token; reading the list needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
+import { createRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { type Action, listRoutineRuns, startRoutine } from "./routine-runs.ts";
+
+const reply = (r: Done<object>): Response => (r.ok ? Response.json(r) : Response.json({ ok: false, error: r.error }, { status: r.status }));
 
 export async function handleRoutines(req: Request, url: URL, token: string | null): Promise<Response | null> {
   if (url.pathname === "/api/routines" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     const known = await knownRoutines();
     return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors });
+  }
+  if (url.pathname === "/api/routine-file" || url.pathname === "/api/routines/new") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    if (url.pathname === "/api/routine-file" && req.method === "GET") return reply(await readRoutineFile(url.searchParams.get("file") ?? ""));
+    const body = (await req.json().catch(() => null)) as { file?: unknown; yaml?: unknown; name?: unknown; example?: unknown } | null;
+    if (url.pathname === "/api/routine-file" && req.method === "PUT") {
+      return typeof body?.file === "string" && typeof body.yaml === "string" ? reply(await saveRoutineFile(body.file, body.yaml)) : Response.json({ ok: false, error: "Send the file and its text." }, { status: 400 });
+    }
+    if (url.pathname === "/api/routines/new" && req.method === "POST") {
+      return typeof body?.name === "string" && typeof body.example === "string" ? reply(await createRoutine(body.name, body.example)) : Response.json({ ok: false, error: "Send a name and an example." }, { status: 400 });
+    }
+    return null;
   }
   const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry|stop|pause|resume)$/);
   if (m && req.method === "POST") {
