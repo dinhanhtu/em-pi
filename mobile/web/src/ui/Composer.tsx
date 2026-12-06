@@ -70,7 +70,7 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
  */
 export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach?: (file: Blob) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useDraft(draftKey);
-  const [recent, remember] = useRecent();
+  const [recent, remember, forget] = useRecent(shell ? "shell-recent" : undefined);
   const [busy, setBusy] = useState(false);
   const { files, uploading, error, setError, picker, attach, drop, clear } = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const box = useRef<HTMLTextAreaElement>(null);
@@ -136,6 +136,12 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     <>
       <AttachmentStrip files={files} uploading={uploading} error={error} drop={drop} />
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
+      {shell && recent.length > 0 && (
+        <div className="keys recent-cmds" role="toolbar" aria-label="Recent commands">
+          {recent.map((cmd) => <button key={cmd} title={cmd} onClick={() => { setText(cmd); box.current?.focus(); }}>{cmd}</button>)}
+          <button aria-label="Forget recent commands" onClick={forget}>{"\u00d7"}</button>
+        </div>
+      )}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <AttachButton picker={picker} attach={attach} />}

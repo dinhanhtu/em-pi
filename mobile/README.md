@@ -775,6 +775,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   `git pull` and its output are on one page. Send clears what was half-typed, types the line and presses Enter. The line is
   one line of printable text (4000 characters at most, no control characters or newline); the server refuses it with 409 unless the
   pane's foreground program is a shell, so it never types into an editor or a running program. *Keys* hides the rows.
+  Commands you ran from this phone are kept (the last few, on this device only, apart from your agent messages) as chips above the box: a tap puts one in
+  the box to edit or run again, *×* forgets them all. They are stored in the browser's local storage as typed, so a command with a secret in it is kept too.
 - **Jump to the top or bottom of the Terminal view** (`GET /api/panes/:id/scroll` answers `{scrolled, canTop}`,
   `POST /api/panes/:id/top` and `/bottom`): swiping up in the ttyd terminal puts tmux in its scrollback
   (copy mode). While the pane is scrolled a *Bottom* button appears in the header and

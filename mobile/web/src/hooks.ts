@@ -130,11 +130,11 @@ export function useDraft(key: string | undefined): [string, (v: string | ((old: 
 
 const RECENT_KEY = "sent-recent";
 
-/** The messages sent from this phone lately (any pane), newest first, and a way to add one. */
-export function useRecent(): [string[], (text: string) => void] {
+/** The messages sent from this phone lately (any pane), newest first, a way to add one, and a way to forget them all. `key` keeps another list, such as shell commands. */
+export function useRecent(key = RECENT_KEY): [string[], (text: string) => void, () => void] {
   const [list, setList] = useState(() => {
     try {
-      return unpackRecent(localStorage.getItem(RECENT_KEY));
+      return unpackRecent(localStorage.getItem(key));
     } catch {
       return [];
     }
@@ -143,10 +143,16 @@ export function useRecent(): [string[], (text: string) => void] {
     setList((old) => {
       const next = pushRecent(old, text);
       try {
-        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+        localStorage.setItem(key, JSON.stringify(next));
       } catch {}
       return next;
     });
-  }, []);
-  return [list, add];
+  }, [key]);
+  const clear = useCallback(() => {
+    setList([]);
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+  }, [key]);
+  return [list, add, clear];
 }
