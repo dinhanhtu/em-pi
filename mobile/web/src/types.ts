@@ -72,6 +72,7 @@ export interface NotifyPrefs {
   budget?: boolean; // absent: on
   quota?: boolean; // absent: on
   stalled?: boolean; // absent: off
+  gate?: boolean; // absent: on
   quiet: { from: string; to: string; tz: string } | null;
 }
 
@@ -197,6 +198,7 @@ export type Route =
   | { name: "projects" }
   | { name: "pins" }
   | { name: "alerts" }
+  | { name: "inbox" }
   | { name: "share" };
 
 /** A notification the server raised: sent, or held back by a snooze or a pane's mute. */
@@ -207,7 +209,7 @@ export interface AlertItem {
   body: string;
   kind: string | null;
   paneId: string | null;
-  view: "stats" | null;
+  view: "stats" | "inbox" | null;
   held: boolean;
   muted?: boolean;
 }
@@ -372,4 +374,32 @@ export interface Queued {
   /** Not before this (ms). */
   notBefore: number;
   createdAt: number;
+}
+
+export interface GateOption {
+  id: string;
+  label: string;
+  detail?: string;
+}
+
+export interface GateAnswer {
+  selected: string[];
+  by: string;
+  at: string;
+}
+
+export interface GateItem {
+  id: string;
+  routine: string;
+  run: string;
+  step: string;
+  title: string;
+  body: string;
+  options: GateOption[];
+  multi: boolean;
+  min: number;
+  created: string;
+  expires: string | null;
+  status: "open" | "answered" | "expired" | "cancelled";
+  answer: GateAnswer | null;
 }

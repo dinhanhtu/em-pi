@@ -19,6 +19,7 @@ export function adoptDeepLink(): void {
   if (pane) history.replaceState(null, "", `/${paneHash(pane)}`);
   else if (params.get("share")) history.replaceState(null, "", "/#/share");
   else if (params.get("view") === "stats") history.replaceState(null, "", "/#/stats");
+  else if (params.get("view") === "inbox") history.replaceState(null, "", "/#/inbox");
 }
 
 export function useRoute(): Route {

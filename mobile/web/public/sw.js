@@ -178,10 +178,10 @@ self.addEventListener("notificationclick", (event) => {
         const client = open[0];
         await client.focus();
         if (paneId) client.postMessage({ type: "open-pane", paneId });
-        else if (view === "stats") client.postMessage({ type: "open-view", view });
+        else if (view === "stats" || view === "inbox") client.postMessage({ type: "open-view", view });
         return;
       }
-      await self.clients.openWindow(paneId ? `/?pane=${encodeURIComponent(paneId)}` : view === "stats" ? "/?view=stats" : "/");
+      await self.clients.openWindow(paneId ? `/?pane=${encodeURIComponent(paneId)}` : view === "stats" ? "/?view=stats" : view === "inbox" ? "/?view=inbox" : "/");
     })(),
   );
 });

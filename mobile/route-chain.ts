@@ -6,6 +6,7 @@ import { handleDigest } from "./digest-routes.ts";
 import { handleAccount } from "./account-routes.ts";
 import { handleCompact } from "./compact.ts";
 import { handleAlerts } from "./alert-routes.ts";
+import { handleGates } from "./gate-routes.ts";
 import { handleAnswer } from "./answer-routes.ts";
 import { handleApproval } from "./approval-routes.ts";
 import { handleAsk } from "./ask-routes.ts";
@@ -45,6 +46,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleQueued(req, url, token)) ??
     (await handleSnooze(req, url, token)) ??
     (await handleAlerts(req, url, token)) ??
+    (await handleGates(req, url, token)) ??
     (await handlePaneMute(req, url, token)) ??
     (await handlePaneWatch(req, url, token)) ??
     (await handlePanePin(req, url, token)) ??

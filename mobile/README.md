@@ -976,3 +976,24 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **Theme** follows the phone; the sun button cycles auto, light, dark. The look follows the Mesbah Lab "Geneva" template, tuned for night: near-black (`#111`) with slightly softer than white text, charcoal cards, pill buttons, a single soft green accent (`#99ff82`, dark text on it) and Mona Sans throughout. The font is served from `web/public/fonts`, so nothing loads from a third party. Light mode is a neutral warm grey with the same green. The Android shell's launch colour (`android/.../colors.xml`, `#111418`) is close enough to the new background not to flash.
 - Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
   transcript grouping). The bundle is about 75 KB gzipped.
+
+## Routine questions (Inbox)
+
+When `em routine` runs a recurring day flow and reaches a step that needs a human decision, it
+writes a *gate* file. The dashboard reads those files and surfaces them in the **Inbox** tab
+(`#/inbox`), sends a push notification when a new one appears, and lets you pick an answer.
+Submitting an answer rewrites the gate file atomically and spawns `em routine tick <routine>`
+in the background so the flow continues.
+
+**Gate file location:** `$EM_ROUTINES_STATE/gates/` (default
+`${XDG_STATE_HOME:-~/.local/state}/em/routines/gates`). Full file format and field semantics
+live in `docs/input/em-routines.md` in the `em` repo.
+
+**Environment variables:**
+- `EM_ROUTINES_STATE` — overrides the routines state directory; gates are at `$EM_ROUTINES_STATE/gates/`.
+- `EM_ROUTINE_TICK` — overrides the command run after answering a gate (space-separated; the
+  routine name is appended). Default: `em routine tick`.
+
+The dashboard polls the gates directory every 3 s. Push notifications use the `gate` kind
+(toggle: **Routine questions** in Notifications settings; on by default). The Inbox badge
+appears in the app header only when there are open gates.

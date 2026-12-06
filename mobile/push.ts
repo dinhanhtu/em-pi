@@ -26,7 +26,7 @@ export interface PushPayload {
   title: string;
   body: string;
   paneId: string | null;
-  view?: "stats"; // a page to open instead of a pane when the notification is tapped
+  view?: "stats" | "inbox"; // a page to open instead of a pane when the notification is tapped
   tag: string;
   kind?: PushKind; // which of a device's settings applies; none means always
   actions?: PushAction[]; // buttons on the notification

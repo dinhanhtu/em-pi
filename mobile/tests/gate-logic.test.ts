@@ -1,0 +1,115 @@
+import { describe, expect, test } from "bun:test";
+import { expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
+import { parseHash } from "../web/src/hash.ts";
+import type { GateItem } from "../web/src/types.ts";
+
+const makeGate = (overrides: Partial<GateItem> = {}): GateItem => ({
+  id: "test-gate",
+  routine: "daily",
+  run: "2026-12-06",
+  step: "pick",
+  title: "Pick tickets",
+  body: "Three open",
+  options: [{ id: "PKF-1", label: "Fix login" }, { id: "PKF-2", label: "Bug" }],
+  multi: true,
+  min: 0,
+  created: new Date().toISOString(),
+  expires: null,
+  status: "open",
+  answer: null,
+  ...overrides,
+});
+
+describe("selectionValid", () => {
+  test("empty selection is valid when min=0", () => {
+    expect(selectionValid(makeGate({ min: 0 }), new Set())).toBe(true);
+  });
+
+  test("empty selection is invalid when min=1", () => {
+    expect(selectionValid(makeGate({ min: 1 }), new Set())).toBe(false);
+  });
+
+  test("two items are valid when multi=true", () => {
+    expect(selectionValid(makeGate({ multi: true, min: 0 }), new Set(["PKF-1", "PKF-2"]))).toBe(true);
+  });
+
+  test("two items invalid when multi=false", () => {
+    expect(selectionValid(makeGate({ multi: false, min: 0 }), new Set(["PKF-1", "PKF-2"]))).toBe(false);
+  });
+
+  test("unknown option id is invalid", () => {
+    expect(selectionValid(makeGate(), new Set(["NOPE"]))).toBe(false);
+  });
+});
+
+describe("submitLabel", () => {
+  test("shows count when selected", () => {
+    expect(submitLabel(new Set(["a", "b"]))).toBe("Send 2 selected");
+  });
+
+  test("shows Submit when nothing selected", () => {
+    expect(submitLabel(new Set())).toBe("Submit");
+  });
+});
+
+describe("expiresLabel", () => {
+  test("returns null for no expiry", () => {
+    expect(expiresLabel(makeGate())).toBeNull();
+  });
+
+  test("returns expired for past time", () => {
+    expect(expiresLabel(makeGate({ expires: "2020-01-01T00:00:00Z" }), Date.now())).toBe("expired");
+  });
+
+  test("shows minutes when under an hour", () => {
+    const now = Date.now();
+    const expires = new Date(now + 25 * 60_000).toISOString();
+    expect(expiresLabel(makeGate({ expires }), now)).toBe("expires in 25m");
+  });
+
+  test("shows hours and minutes", () => {
+    const now = Date.now();
+    const expires = new Date(now + 3 * 3_600_000 + 15 * 60_000).toISOString();
+    expect(expiresLabel(makeGate({ expires }), now)).toBe("expires in 3h 15m");
+  });
+
+  test("shows only hours when minutes are zero", () => {
+    const now = Date.now();
+    const expires = new Date(now + 2 * 3_600_000).toISOString();
+    expect(expiresLabel(makeGate({ expires }), now)).toBe("expires in 2h");
+  });
+});
+
+describe("isApproveGate / isAckGate", () => {
+  test("detects approve+deny gate", () => {
+    const g = makeGate({ options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }], multi: false });
+    expect(isApproveGate(g)).toBe(true);
+    expect(isAckGate(g)).toBe(false);
+  });
+
+  test("detects ack gate", () => {
+    const g = makeGate({ options: [{ id: "ok", label: "OK" }], multi: false });
+    expect(isAckGate(g)).toBe(true);
+    expect(isApproveGate(g)).toBe(false);
+  });
+
+  test("plain pick gate is neither", () => {
+    const g = makeGate();
+    expect(isApproveGate(g)).toBe(false);
+    expect(isAckGate(g)).toBe(false);
+  });
+});
+
+describe("hash parsing for inbox", () => {
+  test("parses #/inbox", () => {
+    expect(parseHash("#/inbox")).toEqual({ name: "inbox" });
+  });
+
+  test("unknown route falls back to panes, not inbox", () => {
+    expect(parseHash("#/inboxstuff")).toEqual({ name: "panes" });
+  });
+
+  test("alerts route still works", () => {
+    expect(parseHash("#/alerts")).toEqual({ name: "alerts" });
+  });
+});

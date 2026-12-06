@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll } from "./hooks.ts";
 import { useRoute, go, paneHash } from "./router.ts";
-import type { AlertItem, Pane } from "./types.ts";
+import type { AlertItem, GateItem, Pane } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
@@ -22,6 +22,7 @@ import { Tasks } from "./views/Tasks.tsx";
 import { GitView } from "./views/GitView.tsx";
 import { TerminalView } from "./views/TerminalView.tsx";
 import { Transcript } from "./views/Transcript.tsx";
+import { Inbox } from "./views/Inbox.tsx";
 
 const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "Stats" } as const;
 
@@ -35,6 +36,9 @@ export function App() {
   const alerts = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 30_000);
   const held = heldSince(alerts.data?.alerts ?? [], seenAt());
   const waiting = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
+  // Poll open gates at most every 10 s while visible — push arrives faster, this is just for the badge.
+  const gates = usePoll<{ gates: GateItem[] }>(document.visibilityState !== "hidden" ? "/api/gates" : null, 10_000);
+  const openGates = (gates.data?.gates ?? []).filter((g) => g.status === "open").length;
 
   useEffect(() => {
     // The tab title and, where the browser has one, the app icon badge say how many agents need you.
@@ -48,6 +52,7 @@ export function App() {
     const on = (e: MessageEvent) => {
       if (e.data?.type === "open-pane" && e.data.paneId) go(paneHash(e.data.paneId));
       else if (e.data?.type === "open-view" && e.data.view === "stats") go("#/stats");
+      else if (e.data?.type === "open-view" && e.data.view === "inbox") go("#/inbox");
     };
     navigator.serviceWorker?.addEventListener("message", on);
     return () => navigator.serviceWorker?.removeEventListener("message", on);
@@ -61,6 +66,7 @@ export function App() {
   if (route.name === "projects") return <Projects />;
   if (route.name === "pins") return <AllPins />;
   if (route.name === "alerts") return <Alerts />;
+  if (route.name === "inbox") return <Inbox />;
   if (route.name === "share") return <ShareTarget panes={panes.data} error={panes.error} />;
 
   return (
@@ -68,6 +74,7 @@ export function App() {
       <header className="topbar">
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
+        {openGates > 0 && <button className="icon-btn" aria-label={`Routine questions, ${openGates} waiting`} title="Routine questions inbox" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span><span className="count" aria-hidden="true">{openGates}</span></button>}
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
           <MoonIcon />

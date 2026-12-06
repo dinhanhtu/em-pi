@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { post } from "../api.ts";
+import { usePoll } from "../hooks.ts";
+import { go } from "../router.ts";
+import type { GateItem } from "../types.ts";
+import { isAckGate, isApproveGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
+import { OfflineNote } from "../ui/OfflineNote.tsx";
+import { BackIcon } from "../ui/icons.tsx";
+
+function GateCard({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const expiry = expiresLabel(gate);
+
+  const toggle = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (gate.multi) {
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+      } else {
+        next.clear();
+        if (!prev.has(id)) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const submit = async (ids: string[]) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/api/gates/${encodeURIComponent(gate.id)}/answer`, { selected: ids });
+      onAnswered();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  const isApprove = isApproveGate(gate);
+  const isAck = isAckGate(gate);
+  const valid = selectionValid(gate, selected);
+
+  return (
+    <div className="card">
+      <div className="project">{gate.title}</div>
+      {expiry && <div className="sub">{gate.routine} · {expiry}</div>}
+      {!expiry && <div className="sub">{gate.routine}</div>}
+      {gate.body && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{gate.body}</pre>}
+      {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
+
+      {(isApprove || isAck) ? (
+        <div className="actions">
+          {gate.options.map((o) => (
+            <button key={o.id} disabled={busy} onClick={() => void submit([o.id])} style={{ minHeight: 44 }}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div style={{ marginTop: 10 }}>
+            {gate.options.map((o) => (
+              <label key={o.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, minHeight: 44, padding: "4px 0" }}>
+                <input
+                  type={gate.multi ? "checkbox" : "radio"}
+                  name={`gate-${gate.id}`}
+                  checked={selected.has(o.id)}
+                  onChange={() => toggle(o.id)}
+                  style={{ marginTop: 4, flexShrink: 0 }}
+                />
+                <span>
+                  <strong>{o.label}</strong>
+                  {o.detail && <span className="sub" style={{ display: "block" }}>{o.detail}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="actions">
+            <button disabled={busy || !valid} onClick={() => void submit([...selected])} style={{ minHeight: 44 }}>
+              {submitLabel(selected)}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AnsweredCard({ gate }: { gate: GateItem }) {
+  const chosen = gate.answer?.selected.join(", ") ?? gate.status;
+  return (
+    <div className="card" style={{ opacity: 0.6 }}>
+      <div className="project">{gate.title}</div>
+      <div className="sub">{gate.routine} · {gate.status} · {chosen}</div>
+    </div>
+  );
+}
+
+export function Inbox() {
+  const list = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
+  const open = (list.data?.gates ?? []).filter((g) => g.status === "open");
+  const done = (list.data?.gates ?? []).filter((g) => g.status !== "open");
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <h1>Inbox</h1>
+      </header>
+      <main className="content">
+        <OfflineNote />
+        {list.error && <div className="error" role="alert">{list.error}</div>}
+        {list.data && open.length === 0 && done.length === 0 && (
+          <div className="notice">Nothing waiting for you.</div>
+        )}
+        {open.map((g) => (
+          <GateCard key={g.id} gate={g} onAnswered={list.reload} />
+        ))}
+        {done.length > 0 && (
+          <>
+            <div className="section-label">Answered</div>
+            {done.map((g) => <AnsweredCard key={g.id} gate={g} />)}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

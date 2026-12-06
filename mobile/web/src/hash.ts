@@ -19,6 +19,7 @@ export function parseHash(hash: string): Route {
   if (name === "projects") return { name: "projects" };
   if (name === "pins") return { name: "pins" };
   if (name === "alerts") return { name: "alerts" };
+  if (name === "inbox") return { name: "inbox" };
   if (name === "share") return { name: "share" };
   return { name: "panes" };
 }
