@@ -22,8 +22,8 @@ const put = (routine: string, key: string, o: Record<string, unknown>, mtime?: n
   writeFileSync(f, JSON.stringify(run({ routine, key, ...o })));
   if (mtime) utimesSync(f, mtime, mtime);
 };
-const req = (method: string, path: string) => new Request(`http://x${path}`, { method, headers: { authorization: `Bearer ${TOKEN}` } });
-const call = (method: string, path: string) => handleRoutines(req(method, path), new URL(`http://x${path}`), TOKEN);
+const req = (method: string, path: string, body?: unknown) => new Request(`http://x${path}`, { method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+const call = (method: string, path: string, body?: unknown) => handleRoutines(req(method, path, body), new URL(`http://x${path}`), TOKEN);
 // The child is detached, so wait for its marker file; an absent one is only believed after the full wait.
 const started = async (expectSome = true) => {
   for (let i = 0; i < 40; i++) {
@@ -85,5 +85,26 @@ describe("starting from the phone", () => {
     expect((await started()).trim()).toBe("routine run jira");
     const noAuth = await handleRoutines(new Request("http://x/api/routines/jira/run", { method: "POST" }), new URL("http://x/api/routines/jira/run"), TOKEN);
     expect(noAuth!.status).toBe(401);
+  });
+});
+
+describe("pausing from the phone", () => {
+  test("pause passes a length from a short list, resume passes none", async () => {
+    expect((await call("POST", "/api/routines/jira/pause", { hold: "7d" }))!.status).toBe(200);
+    expect((await started()).trim()).toBe("routine pause jira --for 7d");
+    rmSync(calls, { force: true });
+    expect((await call("POST", "/api/routines/jira/resume"))!.status).toBe(200);
+    expect((await started()).trim()).toBe("routine resume jira");
+  });
+
+  test("a length that is not on the list, or on anything but pause, never reaches em", async () => {
+    expect((await call("POST", "/api/routines/jira/pause", { hold: "--until=x" }))!.status).toBe(400);
+    expect((await call("POST", "/api/routines/jira/pause", { hold: "9999d" }))!.status).toBe(400);
+    expect((await started(false)).trim()).toBe("");
+  });
+
+  test("a pause with no length lasts until it is resumed", async () => {
+    expect((await call("POST", "/api/routines/jira/pause", {}))!.status).toBe(200);
+    expect((await started()).trim()).toBe("routine pause jira");
   });
 });

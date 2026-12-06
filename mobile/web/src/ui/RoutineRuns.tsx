@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { canRetry, canRun, failureText, fileName, neverRun, runLine, scheduleLine } from "../routineLogic.ts";
+import { canRetry, canRun, failureText, fileName, holdLine, neverRun, runLine, scheduleLine } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 
-function RunCard({ name, sub, run, onStarted }: { name: string; sub: string; run: RoutineRun | null; onStarted: () => void }) {
+function RunCard({ name, sub, run, paused, onStarted }: { name: string; sub: string; run: RoutineRun | null; paused: { until: string | null } | null; onStarted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const why = run ? failureText(run) : null;
 
-  const start = async (action: "run" | "retry") => {
+  const start = async (action: "run" | "retry" | "pause" | "resume", hold?: string) => {
     setBusy(true);
     setError(null);
     try {
-      await post(`/api/routines/${encodeURIComponent(name)}/${action}`, {});
+      await post(`/api/routines/${encodeURIComponent(name)}/${action}`, hold ? { hold } : {});
       // The engine takes a moment to write its first step; look again after it has.
       setTimeout(() => {
         onStarted();
@@ -28,6 +28,7 @@ function RunCard({ name, sub, run, onStarted }: { name: string; sub: string; run
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
+      {paused && <div className="sub">{holdLine(paused)}</div>}
       {why && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{why}</pre>}
       {error && <div className="error" role="alert">{error}</div>}
       {(!run || canRun(run) || canRetry(run)) && (
@@ -36,6 +37,16 @@ function RunCard({ name, sub, run, onStarted }: { name: string; sub: string; run
           {(!run || canRun(run)) && <button disabled={busy} onClick={() => void start("run")} style={{ minHeight: 44 }}>Run now</button>}
         </div>
       )}
+      <div className="actions">
+        {paused ? (
+          <button disabled={busy} onClick={() => void start("resume")} style={{ minHeight: 44 }}>Resume</button>
+        ) : (
+          <>
+            <button disabled={busy} onClick={() => void start("pause", "1d")} style={{ minHeight: 44 }}>Pause 1 day</button>
+            <button disabled={busy} onClick={() => void start("pause", "7d")} style={{ minHeight: 44 }}>Pause 1 week</button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -47,8 +58,8 @@ export function RoutineRuns({ runs, known, bad, onStarted }: { runs: RoutineRun[
     <>
       <div className="section-label">Routines</div>
       {bad.map((b) => <div key={b.file} className="error" role="alert">{fileName(b.file)}: {b.error}</div>)}
-      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} onStarted={onStarted} />)}
-      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} onStarted={onStarted} />)}
+      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} paused={known.find((k) => k.name === r.routine)?.paused ?? null} onStarted={onStarted} />)}
+      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} paused={k.paused ?? null} onStarted={onStarted} />)}
     </>
   );
 }

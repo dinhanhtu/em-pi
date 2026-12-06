@@ -428,6 +428,7 @@ export interface KnownRoutine {
   windows: string[];
   repeat: string | null;
   steps: number;
+  paused?: { until: string | null } | null;
 }
 
 export interface BadRoutineFile {

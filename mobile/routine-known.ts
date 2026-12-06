@@ -10,6 +10,8 @@ export interface KnownRoutine {
   windows: string[];
   repeat: string | null;
   steps: number;
+  /** On hold (no new scheduled runs): until a time, or null for no end. Absent when not paused. */
+  paused: { until: string | null } | null;
 }
 
 export interface BadRoutineFile {
@@ -41,6 +43,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
           windows: strings(r.windows),
           repeat: typeof r.repeat === "string" ? r.repeat.slice(0, 20) : null,
           steps: typeof r.steps === "number" ? r.steps : 0,
+          paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,
         }]
         : []);
     const errors = (Array.isArray(o.errors) ? o.errors : []).slice(0, 10).flatMap((e: Record<string, unknown>): BadRoutineFile[] =>
@@ -50,6 +53,9 @@ export function parseKnown(raw: string): KnownRoutines | null {
     return null;
   }
 }
+
+/** Forget the cached list, so the next ask sees a change just made. */
+export const forgetKnownRoutines = (): void => cache.clear();
 
 /** Cached: the list is asked for by a screen that polls, and the files rarely change. A missing or failing `em` is an empty list. */
 export async function knownRoutines(now = Date.now()): Promise<KnownRoutines> {

@@ -39,3 +39,14 @@ describe("routines that have not run", () => {
     expect(fileName("/home/me/.config/em/routines/x.yml")).toBe("x.yml");
   });
 });
+
+import { holdLine } from "../web/src/routineLogic.ts";
+
+describe("a routine on hold", () => {
+  test("says until when, in local time, or just that it is on hold", () => {
+    const d = new Date(2026, 11, 20, 0, 5);
+    expect(holdLine({ until: d.toISOString() })).toBe("on hold until Dec 20, 00:05");
+    expect(holdLine({ until: null })).toBe("on hold");
+    expect(holdLine({ until: "nonsense" })).toBe("on hold");
+  });
+});

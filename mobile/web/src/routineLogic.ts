@@ -44,5 +44,15 @@ export function scheduleLine(k: KnownRoutine): string {
   return parts.length ? parts.join(" · ") : "daily";
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "on hold until Dec 20, 00:00", or "on hold" when the pause has no end. */
+export function holdLine(p: { until: string | null }): string {
+  const t = p.until ? new Date(p.until) : null;
+  if (!t || Number.isNaN(t.getTime())) return "on hold";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `on hold until ${MONTHS[t.getMonth()]} ${t.getDate()}, ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+}
+
 /** The file name of a path, for a notice that must fit a phone. */
 export const fileName = (path: string): string => path.split("/").pop() ?? path;
