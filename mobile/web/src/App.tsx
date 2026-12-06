@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll } from "./hooks.ts";
-import { inboxCount, inboxLabel } from "./routineLogic.ts";
+import { inboxCount, inboxLabel, tabTitle } from "./routineLogic.ts";
 import { useRoute, go, paneHash } from "./router.ts";
 import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
@@ -44,12 +44,13 @@ export function App() {
   const routines = usePoll<{ runs: RoutineRun[] }>(document.visibilityState !== "hidden" ? "/api/routines" : null, 30_000);
   const inbox = inboxCount(openGates, routines.data?.runs ?? []);
 
+  const needsYou = waiting + inbox;
   useEffect(() => {
-    // The tab title and, where the browser has one, the app icon badge say how many agents need you.
-    document.title = waiting > 0 ? `(${waiting}) em-pi` : "em-pi";
-    if (waiting > 0) void navigator.setAppBadge?.(waiting).catch(() => {});
+    // The tab title and, where the browser has one, the app icon badge say how many agents and routines need you.
+    document.title = tabTitle(needsYou);
+    if (needsYou > 0) void navigator.setAppBadge?.(needsYou).catch(() => {});
     else void navigator.clearAppBadge?.().catch(() => {});
-  }, [waiting]);
+  }, [needsYou]);
 
   useEffect(() => {
     // A notification tap focuses an already-open window instead of loading a new one.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, failureText, inboxCount, inboxLabel, runLabel, runLine } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, failureText, inboxCount, inboxLabel, runLabel, runLine, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -82,4 +82,9 @@ describe("the Inbox button", () => {
 test("Run now asks before it runs", () => {
   expect(runLabel(false)).toBe("Run now");
   expect(runLabel(true)).toBe("Run it?");
+});
+
+test("the tab title counts what needs you, and is plain when nothing does", () => {
+  expect(tabTitle(3)).toBe("(3) em-pi");
+  expect(tabTitle(0)).toBe("em-pi");
 });

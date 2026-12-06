@@ -75,3 +75,6 @@ export function inboxLabel(questions: number, runs: RoutineRun[]): string {
 
 /** The Run now button: the first tap only asks, so the label says what the next tap does. */
 export const runLabel = (asking: boolean): string => (asking ? "Run it?" : "Run now");
+
+/** The tab title: how many agents and routines need you, if any. */
+export const tabTitle = (needsYou: number): string => (needsYou > 0 ? `(${needsYou}) em-pi` : "em-pi");
