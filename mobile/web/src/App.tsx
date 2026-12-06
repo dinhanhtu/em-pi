@@ -74,7 +74,7 @@ export function App() {
       <header className="topbar">
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
-        {openGates > 0 && <button className="icon-btn" aria-label={`Routine questions, ${openGates} waiting`} title="Routine questions inbox" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span><span className="count" aria-hidden="true">{openGates}</span></button>}
+        <button className="icon-btn" aria-label={openGates > 0 ? `Inbox, ${openGates} routine question${openGates === 1 ? "" : "s"} waiting` : "Inbox"} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{openGates > 0 && <span className="count" aria-hidden="true">{openGates}</span>}</button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
           <MoonIcon />

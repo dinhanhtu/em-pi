@@ -998,8 +998,8 @@ live in `docs/routines.md` in the `em` repo.
   routine name is appended). Default: `em routine tick`.
 
 The dashboard polls the gates directory every 3 s. Push notifications use the `gate` kind
-(toggle: **Routine questions** in Notifications settings; on by default). The Inbox badge
-appears in the app header only when there are open gates.
+(toggle: **Routine questions** in Notifications settings; on by default). The Inbox is the ✦ button in the
+app header (next to the pin); a count appears on it while questions are open.
 
 **Text questions.** A gate with `input: "text"` (a routine's `ask: text`) shows a labelled box with its limits written under it ("at least 5 characters · 12 of 60") and *Send*; the answer is the trimmed text (counted in characters, `min` to `max`, default 2000), stored in the gate file and available to the routine as `{{ steps.<id>.text }}`. It gets no notification buttons.
 
