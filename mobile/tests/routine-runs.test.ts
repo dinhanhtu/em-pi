@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleRoutines } from "../routine-routes.ts";
-import { listRoutineRuns, parseRun } from "../routine-runs.ts";
+import { listRoutineRuns, parseRun, taskLabel } from "../routine-runs.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-runs-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -65,6 +65,22 @@ describe("reading runs", () => {
     expect(listRoutineRuns()).toEqual([]);
     put("big", "k", { status: "failed", error: "x".repeat(5000) });
     expect(listRoutineRuns()[0]!.error!.length).toBe(400);
+  });
+});
+
+describe("a looping routine's task", () => {
+  const raw = (task: unknown) => JSON.stringify({ routine: "r", key: "k", status: "done", started: "2026-12-07T09:00:00+08:00", steps: {}, task });
+  test("a run shows which task it works, named by the task's own text or a common field", () => {
+    expect(parseRun(raw({ value: "fix login", index: 2, total: 5, pass: 3 }))!.task).toEqual({ index: 2, total: 5, pass: 3, label: "fix login" });
+    expect(parseRun(raw({ value: { task_id: "PKF-1", description: "Add filter", n: 4 }, index: 1, total: 1, pass: 1 }))!.task!.label).toBe("Add filter");
+    expect(parseRun(raw({ value: { n: 4, note: "x" }, index: 1, total: 1, pass: 1 }))!.task!.label).toBe("x");
+    expect(taskLabel({ n: 4 })).toBe("");
+    expect(taskLabel("x".repeat(200)).length).toBe(80);
+  });
+
+  test("a run without a loop, or with a damaged task, has none", () => {
+    expect(parseRun(raw(undefined))!.task).toBeUndefined();
+    expect(parseRun(raw({ value: "a", index: "1" }))!.task).toBeUndefined();
   });
 });
 

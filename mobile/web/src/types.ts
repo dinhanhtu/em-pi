@@ -425,6 +425,7 @@ export interface RoutineRun {
   finished: string | null;
   error: string | null;
   steps: RoutineStep[];
+  task?: { index: number; total: number; pass: number; label: string };
 }
 
 export interface KnownRoutine {

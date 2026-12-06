@@ -29,7 +29,8 @@ export function runLine(r: RoutineRun, now = Date.now()): string {
   const t = Date.parse(r.finished ?? r.started);
   const when = Number.isNaN(t) ? "" : ` · ${agoLabel(t, now)}`;
   const word = WORD[r.status];
-  return `${at ? `${word} at ${at}` : word}${when}`;
+  const task = r.task ? ` · task ${r.task.index}/${r.task.total}${r.task.label ? `: ${r.task.label}` : ""}` : "";
+  return `${at ? `${word} at ${at}` : word}${task}${when}`;
 }
 
 /** "scan: done · 3 items", "pick: waiting", "fetch: failed · auth: the login was refused". */

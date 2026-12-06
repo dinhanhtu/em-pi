@@ -25,6 +25,8 @@ export interface RoutineRun {
   finished: string | null;
   error: string | null;
   steps: RoutineStep[];
+  /** The task of a looping routine this run works on. */
+  task?: { index: number; total: number; pass: number; label: string };
 }
 
 export const NAME_RE = /^[A-Za-z0-9._-]{1,80}$/;
@@ -33,6 +35,23 @@ const MAX_ROUTINES = 30, MAX_STEPS = 40, CAP = 400;
 
 const runsDir = () => join(routinesStateDir(), "runs");
 const cap = (s: unknown) => (typeof s === "string" ? s.slice(0, CAP) : undefined);
+
+const LABEL_KEYS = ["title", "name", "description", "summary", "task_id", "id", "key"];
+
+/** A one-line name for a task: the text itself, else the first of a few common fields, else its first text field. */
+export function taskLabel(v: unknown): string {
+  if (typeof v === "string" || typeof v === "number") return String(v).slice(0, 80);
+  if (v === null || typeof v !== "object") return "";
+  const o = v as Record<string, unknown>;
+  const key = LABEL_KEYS.find((k) => typeof o[k] === "string" && o[k] !== "") ?? Object.keys(o).find((k) => typeof o[k] === "string" && o[k] !== "");
+  return key ? String(o[key]).slice(0, 80) : "";
+}
+
+function parseTask(t: unknown): RoutineRun["task"] {
+  const o = t as Record<string, unknown> | null;
+  if (!o || typeof o !== "object" || typeof o.index !== "number" || typeof o.total !== "number") return undefined;
+  return { index: o.index, total: o.total, pass: typeof o.pass === "number" ? o.pass : 1, label: taskLabel(o.value) };
+}
 
 export function parseRun(raw: string): RoutineRun | null {
   try {
@@ -52,6 +71,7 @@ export function parseRun(raw: string): RoutineRun | null {
       finished: typeof o.finished === "string" ? o.finished : null,
       error: cap(o.error) ?? null,
       steps,
+      ...(parseTask(o.task) ? { task: parseTask(o.task) } : {}),
     };
   } catch {
     return null;

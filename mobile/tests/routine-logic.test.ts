@@ -106,3 +106,9 @@ test("the next run reads as today, tomorrow or a weekday, and is silent when unk
   expect(nextLine(null, now)).toBeNull();
   expect(nextLine("soon", now)).toBeNull();
 });
+
+test("a looping routine's line names its task", () => {
+  const r = run({ status: "running", steps: [], task: { index: 3, total: 7, pass: 1, label: "Add filter" } });
+  expect(runLine(r, NOW)).toContain("task 3/7: Add filter");
+  expect(runLine(run({ task: { index: 1, total: 1, pass: 1, label: "" } }), NOW)).toContain("task 1/1 ·");
+});
