@@ -1,14 +1,16 @@
-// GET  /api/routines                    -> {ok:true, runs:[latest run per routine]}
+// GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
 // POST /api/routines/:name/run|retry    -> {ok:true} (starts `em routine ...` in the background)
 // Starting needs the dashboard token; reading needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
+import { knownRoutines } from "./routine-known.ts";
 import { listRoutineRuns, startRoutine } from "./routine-runs.ts";
 
 export async function handleRoutines(req: Request, url: URL, token: string | null): Promise<Response | null> {
   if (url.pathname === "/api/routines" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    return Response.json({ ok: true, runs: listRoutineRuns() });
+    const known = await knownRoutines();
+    return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors });
   }
   const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry)$/);
   if (m && req.method === "POST") {

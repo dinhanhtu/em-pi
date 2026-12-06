@@ -1,7 +1,7 @@
 // Pure helpers for the routine cards in the Inbox: no DOM, unit-testable with bun.
 
 import { agoLabel } from "./logic.ts";
-import type { RoutineRun } from "./types.ts";
+import type { KnownRoutine, RoutineRun } from "./types.ts";
 
 const WORD: Record<RoutineRun["status"], string> = {
   running: "running",
@@ -34,3 +34,15 @@ export function runLine(r: RoutineRun, now = Date.now()): string {
 /** Why a run failed: the run's own error, else the failed step's. */
 export const failureText = (r: RoutineRun): string | null =>
   r.status !== "failed" ? null : (r.error ?? r.steps.find((s) => s.status === "failed")?.error ?? null);
+
+/** Routines that are defined but have no run yet. */
+export const neverRun = (known: KnownRoutine[], runs: RoutineRun[]): KnownRoutine[] => known.filter((k) => !runs.some((r) => r.routine === k.name));
+
+/** "mon,tue · 09:00-12:00 · every 2h", or "daily" for a routine with no schedule at all. */
+export function scheduleLine(k: KnownRoutine): string {
+  const parts = [k.days.join(","), k.windows.join(" "), k.repeat ? `every ${k.repeat}` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "daily";
+}
+
+/** The file name of a path, for a notice that must fit a phone. */
+export const fileName = (path: string): string => path.split("/").pop() ?? path;

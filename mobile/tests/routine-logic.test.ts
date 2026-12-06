@@ -27,3 +27,15 @@ describe("routine cards", () => {
     expect(canRetry(r)).toBe(false);
   });
 });
+
+import { fileName, neverRun, scheduleLine } from "../web/src/routineLogic.ts";
+
+describe("routines that have not run", () => {
+  const k = (name: string, o = {}) => ({ name, description: "", days: [], windows: [], repeat: null, steps: 1, ...o });
+  test("only a defined routine without a run is listed, with its schedule", () => {
+    expect(neverRun([k("a"), k("b")], [run({ routine: "a" })]).map((x) => x.name)).toEqual(["b"]);
+    expect(scheduleLine(k("a", { days: ["mon", "tue"], windows: ["09:00-12:00", "13:00-18:00"], repeat: "2h" }))).toBe("mon,tue · 09:00-12:00 13:00-18:00 · every 2h");
+    expect(scheduleLine(k("a"))).toBe("daily");
+    expect(fileName("/home/me/.config/em/routines/x.yml")).toBe("x.yml");
+  });
+});

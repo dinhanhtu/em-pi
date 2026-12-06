@@ -420,3 +420,17 @@ export interface RoutineRun {
   error: string | null;
   steps: RoutineStep[];
 }
+
+export interface KnownRoutine {
+  name: string;
+  description: string;
+  days: string[];
+  windows: string[];
+  repeat: string | null;
+  steps: number;
+}
+
+export interface BadRoutineFile {
+  file: string;
+  error: string;
+}

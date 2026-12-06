@@ -1005,4 +1005,4 @@ appears in the app header only when there are open gates.
 `$EM_ROUTINES_STATE/runs/<routine>/*.json`: "failed at scan · 12m ago" with the reason, "waiting for
 you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting)
 start `em routine retry|run <routine>` in the background; set `EM_ROUTINE_BIN` to use another `em`.
-A routine that has never run is not listed, since the dashboard learns routines from their runs.
+Routines that have never run are listed too, with their schedule and *Run now*, and a routine file that fails to load is shown as a red line: the dashboard asks `em routine list --json` (cached for 30 s; an `em` without it or failing gives an empty list). It sees the routines `em` finds from the dashboard's folder and `~/.config/em/routines`.
