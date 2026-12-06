@@ -20,6 +20,8 @@ export interface PaneInfo {
   isOmp: boolean;
   /** The tmux server's pid: pane ids start again from %0 when tmux does, so a pane is only the same one under the same server. */
   server: string;
+  /** Where the terminal cursor is on the visible screen (0-based column and row), which tells a draft from a suggestion in an agent's input box. */
+  cursor: { x: number; y: number };
 }
 
 const FIELDS = [
@@ -33,6 +35,8 @@ const FIELDS = [
   "#{pane_current_path}",
   "#{pane_active}",
   "#{pid}",
+  "#{cursor_x}",
+  "#{cursor_y}",
 ];
 
 export async function listPanes(): Promise<PaneInfo[]> {
@@ -51,6 +55,7 @@ export async function listPanes(): Promise<PaneInfo[]> {
     const cwd = parts[7] ?? "";
     const active = parts[8] ?? "0";
     const server = parts[9] ?? "";
+    const cursor = { x: Number(parts[10]) || 0, y: Number(parts[11]) || 0 };
     return {
       paneId,
       pid: Number(pid),
@@ -64,6 +69,7 @@ export async function listPanes(): Promise<PaneInfo[]> {
       focused: active === "1",
       isOmp: command === "omp",
       server,
+      cursor,
     };
   });
   return resolveNono(panes);

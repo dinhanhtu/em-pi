@@ -3,7 +3,7 @@ import type { OmpTarget } from "../detect.ts";
 import { findOpenSessions, type Deps } from "../open-sessions.ts";
 import type { PaneInfo } from "../tmux.ts";
 
-const pane = (paneId: string, command: string, cwd: string): PaneInfo => ({ paneId, pid: 1, session: "0", window: 1, windowName: "w", index: 1, target: `0:1.${paneId.slice(1)}`, command, cwd, focused: false, isOmp: false, server: "s" });
+const pane = (paneId: string, command: string, cwd: string): PaneInfo => ({ paneId, pid: 1, session: "0", window: 1, windowName: "w", index: 1, target: `0:1.${paneId.slice(1)}`, command, cwd, focused: false, isOmp: false, server: "s", cursor: { x: 0, y: 0 } });
 const target = { kind: "direct" } as unknown as OmpTarget;
 
 function deps(panes: PaneInfo[], over: Partial<Deps> = {}): Deps {

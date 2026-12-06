@@ -613,6 +613,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   of a suggestion it is at the start. omp cuts the suggestion to the pane's width, so the whole text comes from omp's own record
   (`composer_prediction_offers` in `~/.omp/agent/history.db`, skipped once accepted) and must start with what the pane shows;
   Claude Code's is read from the screen. Not for an omp inside an nvim terminal, which has no cursor to read.
+- **Send the suggestion from the list.** An idle omp or Claude Code pane that has a suggested next message (see below) shows it as a
+  button on its card, "↵ commit and push": one tap sends it, without opening the pane. The server looks again only when the pane's
+  screen or cursor changed, and not at all for a working pane. It is the same text the pane's message box fills in with.
 - **A message box that grows.** The box under a pane grows with what is in it, from one line up to about four (CSS `field-sizing:
   content`, so a long message or a suggestion is read in full before it is sent), then scrolls. Where the property is missing it stays one
   line and scrolls, as before.

@@ -64,6 +64,15 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       setError((err as Error).message);
     }
   };
+  const sendGhost = async () => {
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/send`, { text: pane.ghost });
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const togglePin = async () => {
     setError(null);
     try {
@@ -89,6 +98,11 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
         {pane.lastPrompt ? <div className="prompt">{pane.lastPrompt}</div> : <div className="prompt dim">{last || "(no output)"}</div>}
         {pane.lastReply && <div className="reply">{pane.lastReply}</div>}
       </a>
+      {pane.ghost && !pane.busy && (
+        <div className="actions">
+          <button className="primary ghost-send" onClick={() => void sendGhost()} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {pane.ghost}</button>
+        </div>
+      )}
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
         {pane.agent && <button aria-pressed={pane.watching} onClick={() => void watch()} title="One notification when its current run ends, even if finished alerts are off or the pane is muted">{pane.watching ? "Watching" : "Notify when done"}</button>}

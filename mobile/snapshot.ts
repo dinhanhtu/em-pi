@@ -5,6 +5,7 @@ import { outputWatch } from "./busy.ts";
 import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
+import { ghostIn, latestOffer } from "./ghost.ts";
 import { contextOfFile } from "./pane-context.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { claudePaneLog, directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
@@ -19,11 +20,29 @@ import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
 
 const claudeReply = (log: { file: string; id: string } | null): string | null => (log ? lastReply(log.file, claudeLineParser(log.id)) : null);
 
+const ghosts = new Map<string, { key: string; value: string | null }>();
+
+/**
+ * The next message an idle omp or Claude Code pane suggests in its input box (ghost.ts), found again only when its screen or
+ * cursor has changed: reading the visible rows and omp's offer table for every pane on every poll would cost more than it shows.
+ */
+async function paneGhost(pane: PaneInfo, agent: string | null, nested: boolean, file: string | null, busy: boolean, lastChange: number): Promise<string | null> {
+  if (busy || nested || (agent !== "omp" && agent !== "claude")) return null;
+  const key = `${lastChange}:${pane.cursor.x},${pane.cursor.y}:${file ?? ""}`; // the session log is found a moment after the pane first appears
+  const hit = ghosts.get(pane.paneId);
+  if (hit?.key === key) return hit.value;
+  const value = ghostIn(agent, await capturePane(pane.paneId, 0), pane.cursor, agent === "omp" && file ? latestOffer(file) : null);
+  ghosts.set(pane.paneId, { key, value });
+  return value;
+}
+
 export async function paneSnapshot() {
   const panes = await listPanes();
   const targets = await resolveOmpTargets(panes);
   const now = Date.now();
   const out = [];
+  const seen = new Set(panes.map((p) => p.paneId));
+  for (const id of ghosts.keys()) if (!seen.has(id)) ghosts.delete(id);
   for (const p of panes) {
     const target = targets.get(p.paneId);
     const captured = stripComposer(target ? await captureTarget(target, 30) : await capturePane(p.paneId, 30));
@@ -58,6 +77,7 @@ export async function paneSnapshot() {
       lastPrompt,
       lastReply: file ? lastReply(file) : claudeReply(claudeLog),
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
+      ghost: await paneGhost(p, agent, target?.kind === "nested", file, busy, lastChange),
       context: file ? contextOfFile(file, "omp", now) : claudeLog ? contextOfFile(claudeLog.file, "claude", now) : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,

@@ -22,6 +22,8 @@ export interface Pane {
   totals?: { cost: number | null; tokens: number } | null; // session total for the agent in this pane
   /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
   context?: { tokens: number; window: number | null; model: string | null } | null;
+  /** The next message the agent itself suggests in its empty input box (omp, Claude Code), when it is idle. */
+  ghost?: string | null;
   preview: string;
   collabLink: string | null;
   /** The name given to this pane, or null. */
