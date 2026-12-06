@@ -384,6 +384,7 @@ export interface GateOption {
 
 export interface GateAnswer {
   selected: string[];
+  text?: string;
   by: string;
   at: string;
 }
@@ -398,6 +399,10 @@ export interface GateItem {
   options: GateOption[];
   multi: boolean;
   min: number;
+  /** `text`: answered by typing; `min` and `max` are characters. */
+  input?: "text";
+  max?: number;
+  placeholder?: string;
   created: string;
   expires: string | null;
   status: "open" | "answered" | "expired" | "cancelled";

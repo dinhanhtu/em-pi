@@ -1001,6 +1001,8 @@ The dashboard polls the gates directory every 3 s. Push notifications use the `g
 (toggle: **Routine questions** in Notifications settings; on by default). The Inbox badge
 appears in the app header only when there are open gates.
 
+**Text questions.** A gate with `input: "text"` (a routine's `ask: text`) shows a labelled box with its limits written under it ("at least 5 characters · 12 of 60") and *Send*; the answer is the trimmed text (counted in characters, `min` to `max`, default 2000), stored in the gate file and available to the routine as `{{ steps.<id>.text }}`. It gets no notification buttons.
+
 **Answer from the notification.** A question with one choice among up to three options (Approve / Deny, OK, a short pick) puts those options on the notification as buttons; the tap posts the answer to the same endpoint as the Inbox and the notification is replaced by "Answered: Approve." or the server's reason. A multi-choice or longer question opens the Inbox.
 
 **Routines list.** Under the questions, the Inbox lists each routine's latest run, read from

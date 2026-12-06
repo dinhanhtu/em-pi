@@ -3,7 +3,8 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
-import { isAckGate, isApproveGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
+import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
+import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { RoutineRuns } from "../ui/RoutineRuns.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -52,7 +53,9 @@ function GateCard({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void
       {gate.body && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{gate.body}</pre>}
       {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
-      {(isApprove || isAck) ? (
+      {isTextGate(gate) ? (
+        <GateText gate={gate} onAnswered={onAnswered} />
+      ) : (isApprove || isAck) ? (
         <div className="actions">
           {gate.options.map((o) => (
             <button key={o.id} disabled={busy} onClick={() => void submit([o.id])} style={{ minHeight: 44 }}>
@@ -91,7 +94,7 @@ function GateCard({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void
 }
 
 function AnsweredCard({ gate }: { gate: GateItem }) {
-  const chosen = gate.answer?.selected.join(", ") ?? gate.status;
+  const chosen = answeredText(gate);
   return (
     <div className="card" style={{ opacity: 0.6 }}>
       <div className="project">{gate.title}</div>

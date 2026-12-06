@@ -43,3 +43,30 @@ export function isApproveGate(gate: GateItem): boolean {
 export function isAckGate(gate: GateItem): boolean {
   return !gate.multi && gate.options.length === 1 && gate.options[0]?.id === "ok";
 }
+
+export const isTextGate = (gate: GateItem): boolean => gate.input === "text";
+
+/** Characters typed, as the server counts them (code points, after trimming). */
+export const typedLength = (text: string): number => [...text.trim()].length;
+
+export const textMax = (gate: GateItem): number => gate.max ?? 2000;
+
+/** True when the trimmed text is between the gate's `min` and `max` characters. */
+export function textValid(gate: GateItem, text: string): boolean {
+  const n = typedLength(text);
+  return n >= gate.min && n <= textMax(gate);
+}
+
+/** "at least 3 characters · 12 of 40", the persistent hint under the box. */
+export function textHint(gate: GateItem, text: string): string {
+  const least = gate.min > 0 ? `at least ${gate.min} character${gate.min === 1 ? "" : "s"} · ` : "";
+  return `${least}${typedLength(text)} of ${textMax(gate)}`;
+}
+
+/** What an answered question shows: the choices, or the start of what was typed. */
+export function answeredText(gate: GateItem): string {
+  const a = gate.answer;
+  if (!a) return gate.status;
+  if (typeof a.text === "string") return a.text.length > 60 ? `${a.text.slice(0, 60)}…` : a.text;
+  return a.selected.join(", ") || gate.status;
+}

@@ -1,7 +1,7 @@
 // Gate files written by `em routine`: open decision points that need a human answer.
 // The gate file is the whole interface: the engine writes them open, the phone answers them atomically.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -14,6 +14,8 @@ export interface GateOption {
 
 export interface GateAnswer {
   selected: string[];
+  /** What was typed, for a text question. */
+  text?: string;
   by: string;
   at: string;
 }
@@ -29,6 +31,10 @@ export interface GateFile {
   options: GateOption[];
   multi: boolean;
   min: number;
+  /** `text` for a question answered by typing. For one, `min` and `max` are characters and `options` is empty. */
+  input?: "text";
+  max?: number;
+  placeholder?: string;
   created: string;
   expires: string | null;
   status: "open" | "answered" | "expired" | "cancelled";
@@ -47,6 +53,9 @@ export interface ClientGate {
   options: { id: string; label: string; detail?: string }[];
   multi: boolean;
   min: number;
+  input?: "text";
+  max?: number;
+  placeholder?: string;
   created: string;
   expires: string | null;
   status: "open" | "answered" | "expired" | "cancelled";
@@ -96,7 +105,7 @@ export function parseGateFile(raw: string, fileName: string): GateFile | null {
   }
 }
 
-function capGate(g: GateFile): ClientGate {
+export function capGate(g: GateFile): ClientGate {
   return {
     id: g.id,
     routine: g.routine,
@@ -111,10 +120,11 @@ function capGate(g: GateFile): ClientGate {
     })),
     multi: g.multi,
     min: g.min,
+    ...(g.input === "text" && { input: "text" as const, max: g.max, ...(typeof g.placeholder === "string" && { placeholder: g.placeholder.slice(0, CAP_LABEL) }) }),
     created: g.created,
     expires: g.expires,
     status: g.status,
-    answer: g.answer,
+    answer: g.answer && { ...g.answer, ...(typeof g.answer.text === "string" && { text: g.answer.text.slice(0, CAP_BODY) }) },
   };
 }
 
@@ -142,50 +152,6 @@ export function listGates(dir = gatesDir()): ClientGate[] {
     .sort((a, b) => (b.answer?.at ?? b.created).localeCompare(a.answer?.at ?? a.created))
     .slice(0, 10);
   return [...open, ...done];
-}
-
-export type AnswerResult =
-  | { ok: true; gate: ClientGate }
-  | { ok: false; status: 404 | 409 | 400; error: string };
-
-/** Atomically answers a gate: validates it is open, validates the selection, then rewrites the file. */
-export function answerGate(
-  id: string,
-  selected: string[],
-  by: string,
-  dir = gatesDir(),
-  now = new Date(),
-): AnswerResult {
-  if (!ID_RE.test(id)) return { ok: false, status: 404, error: "unknown gate" };
-  const path = join(dir, `${id}.json`);
-  let raw: string;
-  try {
-    raw = readFileSync(path, "utf8");
-  } catch {
-    return { ok: false, status: 404, error: "unknown gate" };
-  }
-  const g = parseGateFile(raw, id);
-  if (!g) return { ok: false, status: 404, error: "unknown gate" };
-  if (g.status !== "open") return { ok: false, status: 409, error: "not open" };
-  if (g.expires) {
-    const exp = new Date(g.expires);
-    if (!Number.isNaN(exp.getTime()) && now >= exp) return { ok: false, status: 409, error: "expired" };
-  }
-
-  if (!Array.isArray(selected)) return { ok: false, status: 400, error: "selected must be an array" };
-  const optionIds = new Set(g.options.map((o) => o.id));
-  if (selected.some((s) => typeof s !== "string" || !optionIds.has(s)))
-    return { ok: false, status: 400, error: "unknown option id" };
-  if (new Set(selected).size !== selected.length) return { ok: false, status: 400, error: "duplicate option" };
-  if (selected.length < g.min) return { ok: false, status: 400, error: `at least ${g.min} required` };
-  if (!g.multi && selected.length > 1) return { ok: false, status: 400, error: "only one option allowed" };
-
-  const answered: GateFile = { ...g, status: "answered", answer: { selected, by, at: now.toISOString() } };
-  mkdirSync(dir, { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(answered, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
-  return { ok: true, gate: capGate(answered) };
 }
 
 /** Best-effort: spawns `em routine tick <routine>` detached; ignores errors, never waits. */

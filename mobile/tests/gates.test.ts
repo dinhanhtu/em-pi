@@ -2,7 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerGate, gatesDir, listGates, parseGateFile } from "../gates.ts";
+import { answerGate } from "../gate-answer.ts";
+import { gatesDir, listGates, parseGateFile } from "../gates.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-gates-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
