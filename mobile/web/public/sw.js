@@ -109,7 +109,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : { title: "em-pi", body: "" };
   event.waitUntil(
-    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, view: data.view, approvalId: data.approvalId, gateId: data.gateId } }),
+    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, view: data.view, approvalId: data.approvalId, gateId: data.gateId, routine: data.routine } }),
   );
 });
 
@@ -153,6 +153,19 @@ async function answerGate(gateId, optionId, label, tag) {
   await self.registration.showNotification(note, { tag, silent: true, data: { view: "inbox" } });
 }
 
+// The Retry button of a failed routine: the server refuses when the latest run did not fail, e.g. it was already retried.
+async function retryRoutine(name, tag) {
+  let note;
+  try {
+    const res = await fetch(`/api/routines/${encodeURIComponent(name)}/retry`, { method: "POST" });
+    const body = await res.json().catch(() => ({}));
+    note = res.ok ? `Retrying ${name}.` : body.error || `Could not retry (${res.status}).`;
+  } catch {
+    note = "Could not reach the dashboard.";
+  }
+  await self.registration.showNotification(note, { tag, silent: true, data: { view: "inbox" } });
+}
+
 // The Reply box: the text goes to the agent as a message. On an approval the server turns it into "deny and steer", and
 // refuses when the dialog it was written for is gone.
 async function reply(paneId, text, id, tag) {
@@ -177,6 +190,11 @@ self.addEventListener("notificationclick", (event) => {
     const optionId = event.action.slice(5);
     const label = (event.notification.actions || []).find((a) => a.action === event.action)?.title;
     event.waitUntil(answerGate(gateId, optionId, label, event.notification.tag));
+    return;
+  }
+  const routine = event.notification.data?.routine;
+  if (routine && event.action === "routine:retry") {
+    event.waitUntil(retryRoutine(routine, event.notification.tag));
     return;
   }
   if (paneId && event.action === "reply" && typeof event.reply === "string" && event.reply.trim()) {

@@ -41,6 +41,8 @@ export class RoutineWatch {
         view: "inbox",
         tag: `routine-fail-${r.routine}`,
         kind: "gate",
+        routine: r.routine,
+        actions: [{ action: "routine:retry", title: "Retry" }],
       });
       sent++;
     }

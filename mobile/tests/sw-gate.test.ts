@@ -47,3 +47,16 @@ describe("a button on a routine question's notification", () => {
     expect(plain.fetched).toEqual([]);
   });
 });
+
+describe("the Retry button of a failed routine's notification", () => {
+  test("posts a retry for that routine and says what happened", async () => {
+    const r = await click("routine:retry", { routine: "jira triage", view: "inbox" }, async () => Response.json({ ok: true }));
+    expect(r.fetched).toEqual([{ url: "/api/routines/jira%20triage/retry", body: null }]);
+    expect(r.shown[0]!.title).toBe("Retrying jira triage.");
+  });
+
+  test("shows the server's reason when the latest run did not fail", async () => {
+    const r = await click("routine:retry", { routine: "r" }, async () => Response.json({ ok: false, error: "the latest run did not fail" }, { status: 409 }));
+    expect(r.shown[0]!.title).toBe("the latest run did not fail");
+  });
+});

@@ -998,7 +998,7 @@ live in `docs/routines.md` in the `em` repo.
   routine name is appended). Default: `em routine tick`.
 
 The dashboard polls the gates directory every 3 s. Push notifications use the `gate` kind
-(toggle: **Routine questions and failures** in Notifications settings; on by default). A run that fails also pushes "Routine failed: <name>" with the step it stopped at and why (checked every 30 s; failures already there when the dashboard starts are not announced; a retry that fails again alerts again); tapping it opens the Inbox. The Inbox is the ✦ button in the
+(toggle: **Routine questions and failures** in Notifications settings; on by default). A run that fails also pushes "Routine failed: <name>" with the step it stopped at and why (checked every 30 s; failures already there when the dashboard starts are not announced; a retry that fails again alerts again); its *Retry* button runs the routine again (the server refuses when the latest run did not fail); tapping the body opens the Inbox. The Android app shows the failure without the button. The Inbox is the ✦ button in the
 app header (next to the pin); a count appears on it while questions are open.
 
 **Text questions.** A gate with `input: "text"` (a routine's `ask: text`) shows a labelled box with its limits written under it ("at least 5 characters · 12 of 60") and *Send*; the answer is the trimmed text (counted in characters, `min` to `max`, default 2000), stored in the gate file and available to the routine as `{{ steps.<id>.text }}`. It gets no notification buttons.
