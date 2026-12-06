@@ -334,6 +334,9 @@ Spec: `specs/002-session-transcripts/`.
 - **Approve from the Panes list.** A pane that needs you shows its permission dialog on its own card, with the same
   buttons as the pane view, so a command can be allowed without opening the pane. The pane view's panel was only offered
   for omp and Claude Code; it now also shows for Gemini CLI and opencode, which the server already answered for.
+- **Needs you filter.** While any listed pane is waiting on you, a *Needs you · N* chip sits beside *Agents* and *All
+  panes*; it narrows the list to those panes (and works with the search box). It stays visible while on, so it can be
+  turned off when nothing is waiting any more.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when
   its current run ends. It goes through a mute, the dedupe window and a device that turned *Finished* off, and is used up
   by that notification; it lapses after 12 hours. Snooze and quiet hours still hold it back.
