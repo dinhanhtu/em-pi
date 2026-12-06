@@ -89,12 +89,12 @@ export function listRoutineRuns(): RoutineRun[] {
   return runs.sort((a, b) => b.started.localeCompare(a.started)).slice(0, MAX_ROUTINES);
 }
 
-export type Action = "run" | "retry" | "pause" | "resume";
+export type Action = "run" | "retry" | "stop" | "pause" | "resume";
 /** How long a phone may pause for; none means until resumed. */
 export const HOLDS = new Set(["12h", "1d", "7d"]);
 export type ActionResult = { ok: true } | { ok: false; status: number; error: string };
 
-/** Starts `em routine run|retry <name>` detached. A run in progress, or a retry of a run that did not fail, is refused. */
+/** Starts `em routine run|retry|stop <name>` detached. A run in progress, a retry of a run that did not fail, or a stop with nothing running is refused. */
 export function startRoutine(action: Action, name: string, hold?: string): ActionResult {
   if (!NAME_RE.test(name)) return { ok: false, status: 400, error: "bad routine name" };
   if (hold !== undefined && (action !== "pause" || !HOLDS.has(hold))) return { ok: false, status: 400, error: "bad pause length" };
@@ -103,6 +103,7 @@ export function startRoutine(action: Action, name: string, hold?: string): Actio
   if (action === "run" && (latest?.status === "running" || latest?.status === "waiting")) {
     return { ok: false, status: 409, error: "a run is already in progress" };
   }
+  if (action === "stop" && latest?.status !== "running" && latest?.status !== "waiting") return { ok: false, status: 409, error: "nothing is running" };
   try {
     const child = spawn(process.env.EM_ROUTINE_BIN || "em", ["routine", action, name, ...(hold ? ["--for", hold] : [])], { detached: true, stdio: "ignore" });
     child.on("error", () => {});

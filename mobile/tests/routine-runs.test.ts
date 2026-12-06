@@ -84,6 +84,15 @@ describe("starting from the phone", () => {
     expect(await started(false)).toBe("");
   });
 
+  test("stop starts `em routine stop` only while a run is live", async () => {
+    put("jira", "k", { status: "done" });
+    expect((await call("POST", "/api/routines/jira/stop"))!.status).toBe(409);
+    expect(await started(false)).toBe("");
+    put("jira", "k2", { status: "running" }, Date.now() / 1000 + 10);
+    expect((await call("POST", "/api/routines/jira/stop"))!.status).toBe(200);
+    expect((await started()).trim()).toBe("routine stop jira");
+  });
+
   test("a finished routine can be run again; starting needs the token", async () => {
     put("jira", "k", { status: "done" });
     expect((await call("POST", "/api/routines/jira/run"))!.status).toBe(200);

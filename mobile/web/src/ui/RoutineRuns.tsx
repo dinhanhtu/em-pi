@@ -1,24 +1,25 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
-import { canRetry, canRun, failureText, fileName, holdLine, neverRun, runLabel, runLine, scheduleLine, stepLine } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fileName, holdLine, neverRun, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 
 function RunCard({ name, sub, run, paused, onStarted }: { name: string; sub: string; run: RoutineRun | null; paused: { until: string | null } | null; onStarted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"run" | "stop" | null>(null);
   const why = run ? failureText(run) : null;
 
-  // A routine can post to Jira or send mail, so a stray tap must not start one: the first tap asks, a second within 4 s runs.
+  // A routine can post to Jira or send mail, and stopping kills its running command, so a stray tap must not do either: the first tap
+  // asks, a second within 4 s acts.
   useEffect(() => {
     if (!asking) return;
-    const t = setTimeout(() => setAsking(false), 4_000);
+    const t = setTimeout(() => setAsking(null), 4_000);
     return () => clearTimeout(t);
   }, [asking]);
 
-  const start = async (action: "run" | "retry" | "pause" | "resume", hold?: string) => {
+  const start = async (action: "run" | "retry" | "stop" | "pause" | "resume", hold?: string) => {
     setBusy(true);
-    setAsking(false);
+    setAsking(null);
     setError(null);
     try {
       await post(`/api/routines/${encodeURIComponent(name)}/${action}`, hold ? { hold } : {});
@@ -46,10 +47,13 @@ function RunCard({ name, sub, run, paused, onStarted }: { name: string; sub: str
         </details>
       )}
       {error && <div className="error" role="alert">{error}</div>}
+      <div className="actions">
+        {run && canStop(run) && <button disabled={busy} aria-pressed={asking === "stop"} onClick={() => (asking === "stop" ? void start("stop") : setAsking("stop"))} style={{ minHeight: 44 }}>{stopLabel(asking === "stop")}</button>}
+      </div>
       {(!run || canRun(run) || canRetry(run)) && (
         <div className="actions">
           {run && canRetry(run) && <button disabled={busy} onClick={() => void start("retry")} style={{ minHeight: 44 }}>Retry</button>}
-          {(!run || canRun(run)) && <button disabled={busy} aria-pressed={asking} onClick={() => (asking ? void start("run") : setAsking(true))} style={{ minHeight: 44 }}>{runLabel(asking)}</button>}
+          {(!run || canRun(run)) && <button disabled={busy} aria-pressed={asking === "run"} onClick={() => (asking === "run" ? void start("run") : setAsking("run"))} style={{ minHeight: 44 }}>{runLabel(asking === "run")}</button>}
         </div>
       )}
       <div className="actions">

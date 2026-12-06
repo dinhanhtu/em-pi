@@ -1,5 +1,5 @@
 // GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
-// POST /api/routines/:name/run|retry|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
+// POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
 // Starting needs the dashboard token; reading needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
@@ -12,7 +12,7 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     const known = await knownRoutines();
     return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors });
   }
-  const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry|pause|resume)$/);
+  const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry|stop|pause|resume)$/);
   if (m && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;

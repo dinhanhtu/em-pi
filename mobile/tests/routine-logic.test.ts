@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, failureText, inboxCount, inboxLabel, runLabel, runLine, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -87,4 +87,11 @@ test("Run now asks before it runs", () => {
 test("the tab title counts what needs you, and is plain when nothing does", () => {
   expect(tabTitle(3)).toBe("(3) em-pi");
   expect(tabTitle(0)).toBe("em-pi");
+});
+
+test("only a live run can be stopped, and the button asks first", () => {
+  expect((["running", "waiting"] as const).map((status) => canStop(run({ status })))).toEqual([true, true]);
+  expect((["done", "failed", "abandoned"] as const).map((status) => canStop(run({ status })))).toEqual([false, false, false]);
+  expect(stopLabel(false)).toBe("Stop run");
+  expect(stopLabel(true)).toBe("Stop it?");
 });
