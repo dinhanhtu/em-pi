@@ -14,7 +14,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** The Yes / No buttons of a notification: the server checks the question is still on screen before it sends the key. */
+/** The buttons of a notification: the server checks the question is still on screen (or still open) before it acts. */
 public final class AnswerReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
@@ -22,32 +22,44 @@ public final class AnswerReceiver extends BroadcastReceiver {
         String answer = intent.getStringExtra("answer");
         String tag = intent.getStringExtra("tag");
         String approvalId = intent.getStringExtra("approvalId");
-        if (!PaneIds.valid(pane) || !Answers.known(answer) || tag == null) return;
-        if (Answers.isApproval(answer) && !Answers.validApprovalId(approvalId)) return;
-        String text = null;
-        if (Answers.isReply(answer)) {
-            Bundle typed = RemoteInput.getResultsFromIntent(intent);
-            CharSequence value = typed == null ? null : typed.getCharSequence(Notices.KEY_REPLY);
-            text = value == null ? "" : value.toString().trim();
-            if (text.isEmpty() || text.length() > 4000) return;
+        String gate = intent.getStringExtra("gate");
+        if (tag == null || answer == null) return;
+        final String path, body, done;
+        if (Answers.isGate(answer)) {
+            if (!Answers.validGateId(gate)) return;
+            path = Answers.gatePath(gate);
+            body = Answers.gateBody(answer);
+            done = Answers.done(answer, intent.getStringExtra("label"));
+        } else {
+            if (!PaneIds.valid(pane) || !Answers.known(answer)) return;
+            if (Answers.isApproval(answer) && !Answers.validApprovalId(approvalId)) return;
+            String text = null;
+            if (Answers.isReply(answer)) {
+                Bundle typed = RemoteInput.getResultsFromIntent(intent);
+                CharSequence value = typed == null ? null : typed.getCharSequence(Notices.KEY_REPLY);
+                text = value == null ? "" : value.toString().trim();
+                if (text.isEmpty() || text.length() > 4000) return;
+            }
+            path = "/api/panes/" + pane.replace("%", "%25") + Answers.path(answer);
+            body = Answers.body(answer, approvalId, text);
+            done = Answers.done(answer);
         }
-        final String message = text;
         PendingResult pending = goAsync();
         new Thread(() -> {
             try {
-                Notices.result(ctx, tag, post(ctx, pane, answer, approvalId, message));
+                Notices.result(ctx, tag, post(ctx, path, body, done));
             } finally {
                 pending.finish();
             }
         }, "em-pi-answer").start();
     }
 
-    private static String post(Context ctx, String pane, String answer, String approvalId, String text) {
+    private static String post(Context ctx, String path, String body, String done) {
         String server = Session.server(ctx);
         String cookie = Session.cookie(ctx);
         if (server == null || cookie == null) return "Not paired.";
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(server + "/api/panes/" + pane.replace("%", "%25") + Answers.path(answer)).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(server + path).openConnection();
             try {
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Cookie", cookie);
@@ -56,16 +68,16 @@ public final class AnswerReceiver extends BroadcastReceiver {
                 c.setReadTimeout(15_000);
                 c.setDoOutput(true);
                 try (OutputStream out = c.getOutputStream()) {
-                    out.write(Answers.body(answer, approvalId, text).getBytes(StandardCharsets.UTF_8));
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
                 int status = c.getResponseCode();
-                if (status == 200) return Answers.done(answer);
+                if (status == 200) return done;
                 try (InputStream err = c.getErrorStream()) {
                     java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
                     byte[] chunk = new byte[1024];
                     for (int n; err != null && (n = err.read(chunk)) > 0 && buf.size() < 8192; ) buf.write(chunk, 0, n);
-                    String body = buf.toString("UTF-8");
-                    String why = new JSONObject(body).optString("error");
+                    String reply = buf.toString("UTF-8");
+                    String why = new JSONObject(reply).optString("error");
                     return why.isEmpty() ? "Could not answer (" + status + ")." : why;
                 }
             } finally {

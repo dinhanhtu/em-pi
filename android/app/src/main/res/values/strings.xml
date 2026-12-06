@@ -22,6 +22,7 @@
     <string name="ch_idle">Looks idle</string>
     <string name="ch_budget">Daily budget</string>
     <string name="ch_quota">Quota running low</string>
+    <string name="ch_gate">Routine questions</string>
     <string name="ch_digest">Daily summary</string>
     <string name="ch_service">Connection to the dashboard</string>
     <string name="service_title">em-pi is watching your agents</string>

@@ -33,6 +33,7 @@ final class Notices {
         nm.createNotificationChannel(new NotificationChannel("idle", ctx.getString(R.string.ch_idle), NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel("budget", ctx.getString(R.string.ch_budget), NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("quota", ctx.getString(R.string.ch_quota), NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel("gate", ctx.getString(R.string.ch_gate), NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(new NotificationChannel("digest", ctx.getString(R.string.ch_digest), NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(CH_SERVICE, ctx.getString(R.string.ch_service), NotificationManager.IMPORTANCE_MIN));
     }
@@ -56,9 +57,11 @@ final class Notices {
             return;
         }
         String kind = ev.optString("kind");
-        String channel = kind.equals("needs") || kind.equals("idle") || kind.equals("digest") || kind.equals("budget") || kind.equals("quota") ? kind : "finish";
+        String channel = kind.equals("needs") || kind.equals("idle") || kind.equals("digest") || kind.equals("budget") || kind.equals("quota") || kind.equals("gate") ? kind : "finish";
         String pane = ev.isNull("paneId") ? null : ev.optString("paneId", null);
         if (!PaneIds.valid(pane)) pane = null;
+        String gate = ev.isNull("gateId") ? null : ev.optString("gateId", null);
+        if (!Answers.validGateId(gate)) gate = null;
         String view = ev.optString("view");
         String tag = ev.optString("tag", "event");
         String body = ev.optString("body");
@@ -72,17 +75,20 @@ final class Notices {
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(ctx, tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         JSONArray actions = ev.optJSONArray("actions");
-        if (pane != null && actions != null) {
+        if ((pane != null || gate != null) && actions != null) {
             for (int i = 0; i < actions.length(); i++) {
-                String answer = actions.optJSONObject(i) == null ? "" : actions.optJSONObject(i).optString("action");
-                if (!Answers.known(answer)) continue;
+                JSONObject spec = actions.optJSONObject(i);
+                String answer = spec == null ? "" : spec.optString("action");
+                // A routine question's buttons name the question, a pane's name the pane.
+                if (Answers.isGate(answer) ? gate == null : pane == null || !Answers.known(answer)) continue;
+                String label = Answers.label(answer, spec.optString("title"));
                 Intent send = new Intent(ctx, AnswerReceiver.class).putExtra(EXTRA_PANE, pane).putExtra("answer", answer).putExtra("tag", tag)
-                        .putExtra("approvalId", ev.optString("approvalId"));
+                        .putExtra("approvalId", ev.optString("approvalId")).putExtra("gate", gate).putExtra("label", label);
                 boolean reply = Answers.isReply(answer);
                 // A reply box needs a PendingIntent the system can fill in with the typed text.
                 int mutability = reply ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE;
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, (tag + answer).hashCode(), send, mutability | PendingIntent.FLAG_UPDATE_CURRENT);
-                Notification.Action.Builder action = new Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_notify), Answers.label(answer), pi);
+                Notification.Action.Builder action = new Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_notify), label, pi);
                 if (reply) action.addRemoteInput(new RemoteInput.Builder(KEY_REPLY).setLabel(ctx.getString(R.string.reply_hint)).build());
                 b.addAction(action.build());
             }

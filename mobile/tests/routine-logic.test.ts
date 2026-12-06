@@ -50,3 +50,14 @@ describe("a routine on hold", () => {
     expect(holdLine({ until: "nonsense" })).toBe("on hold");
   });
 });
+
+import { stepLine } from "../web/src/routineLogic.ts";
+
+describe("a run's steps", () => {
+  test("each reads as one line: status, how many items, and why it failed", () => {
+    expect(stepLine({ id: "scan", status: "done", items: 3 })).toBe("scan: done · 3 items");
+    expect(stepLine({ id: "scan", status: "done", items: 1 })).toBe("scan: done · 1 item");
+    expect(stepLine({ id: "pick", status: "waiting" })).toBe("pick: waiting");
+    expect(stepLine({ id: "work#1/do", status: "failed", error: "exit 2" })).toBe("work#1/do: failed · exit 2");
+  });
+});

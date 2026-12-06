@@ -39,9 +39,9 @@ locale and the like) so the picker cannot make the phone recreate it, which woul
   relay, so the app keeps its own connection instead. After pairing it starts a foreground service (a quiet "em-pi is
   watching your agents" notification) that holds `GET /api/events`, a Server-Sent Events stream of the same events the
   server web-pushes: needs you, finished, looks idle. Each becomes a native notification on its own channel (*Needs you*
-  high, *Finished* default, *Looks idle* and *Daily summary* low, *Daily budget* and *Quota running low* default), so Android's notification settings give per-kind control and Do Not
+  high, *Finished* default, *Looks idle* and *Daily summary* low, *Daily budget* and *Quota running low* default, *Routine questions* high), so Android's notification settings give per-kind control and Do Not
   Disturb stands in for quiet hours. A notification's tag is the pane, so a question replaces that pane's "finished".
-  Tapping one opens that pane, or the Stats page for the daily summary, budget and quota warnings (`DashboardLink`; `MainActivity` is `singleTop`, the pane id is checked, `PaneIds`); Yes / No buttons on a
+  Tapping one opens that pane, or the Stats page for the daily summary, budget and quota warnings, or the Inbox for a routine question (`DashboardLink`; `MainActivity` is `singleTop`, the pane id is checked, `PaneIds`); a routine question (`kind: gate`, its own *Routine questions* channel, high importance) with one choice among up to three options carries them as buttons that post `/api/gates/<id>/answer` with the chosen option (`Answers.gateBody`; the server checks the question is still open); Yes / No buttons on a
   `y/n` question post `/api/panes/<id>/answer`, and Approve / Deny buttons on an omp or Claude Code permission prompt post
   `/api/panes/<id>/approval` with the dialog's id (`Answers`), and the *Reply* button opens Android's inline reply box (`RemoteInput`) and posts `/api/panes/<id>/reply`, all with the device's cookie (`AnswerReceiver`); the server
   still checks the question is on screen (and is that dialog) first. It reconnects with a 2 s to 60 s back-off (`Backoff`), treats 45 s of silence as a

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { canRetry, canRun, failureText, fileName, holdLine, neverRun, runLine, scheduleLine } from "../routineLogic.ts";
+import { canRetry, canRun, failureText, fileName, holdLine, neverRun, runLine, scheduleLine, stepLine } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 
 function RunCard({ name, sub, run, paused, onStarted }: { name: string; sub: string; run: RoutineRun | null; paused: { until: string | null } | null; onStarted: () => void }) {
@@ -30,6 +30,12 @@ function RunCard({ name, sub, run, paused, onStarted }: { name: string; sub: str
       <div className="sub">{sub}</div>
       {paused && <div className="sub">{holdLine(paused)}</div>}
       {why && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{why}</pre>}
+      {run && run.steps.length > 0 && (
+        <details className="run-steps">
+          <summary>Steps ({run.steps.length})</summary>
+          <ul>{run.steps.map((s) => <li key={s.id} className={s.status === "failed" ? "error" : undefined}>{stepLine(s)}</li>)}</ul>
+        </details>
+      )}
       {error && <div className="error" role="alert">{error}</div>}
       {(!run || canRun(run) || canRetry(run)) && (
         <div className="actions">

@@ -46,4 +46,32 @@ public class AnswersTest {
         assertEquals("\"\\u0001\"", Answers.quote("\u0001"));
         assertEquals("\"caf\u00e9 \u2713\"", Answers.quote("caf\u00e9 \u2713"));
     }
+
+    @Test
+    public void aRoutineQuestionButtonNamesTheOptionItChooses() {
+        assertTrue(Answers.isGate("gate:approve"));
+        assertTrue(Answers.isGate("gate:PKF-12"));
+        for (String a : new String[] {null, "", "gate:", "gate", "approve", "gates:x", "gate:" + "x".repeat(121)}) assertFalse(String.valueOf(a), Answers.isGate(a));
+        assertFalse(Answers.known("gate:approve")); // a pane button list does not take it
+        assertEquals("{\"selected\":[\"approve\"]}", Answers.gateBody("gate:approve"));
+        assertEquals("{\"selected\":[\"a\\\"b\"]}", Answers.gateBody("gate:a\"b")); // quoted, never spliced in
+    }
+
+    @Test
+    public void aQuestionIdIsSafeInAPathAsItStands() {
+        assertEquals("/api/gates/jira-triage-2026-12-07@0900-pick/answer", Answers.gatePath("jira-triage-2026-12-07@0900-pick"));
+        assertTrue(Answers.validGateId("daily-2026-12-07-go"));
+        for (String id : new String[] {null, "", "a/b", "..%2f", "a b", "a?x=1", "x".repeat(121)}) assertFalse(String.valueOf(id), Answers.validGateId(id));
+    }
+
+    @Test
+    public void aGateButtonShowsItsOwnLabelAndTheResultNamesIt() {
+        assertEquals("Approve", Answers.label("gate:approve", "Approve"));
+        assertEquals("Answer", Answers.label("gate:x", "  "));
+        assertEquals(30, Answers.label("gate:x", "y".repeat(80)).length());
+        assertEquals("Yes", Answers.label("yes", "ignored"));
+        assertEquals("Answered: Deny.", Answers.done("gate:deny", "Deny"));
+        assertEquals("Answered: deny.", Answers.done("gate:deny", null));
+        assertEquals("Approved.", Answers.done("approve"));
+    }
 }

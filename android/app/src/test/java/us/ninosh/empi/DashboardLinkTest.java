@@ -8,8 +8,9 @@ import org.junit.Test;
 
 public class DashboardLinkTest {
     @Test
-    public void onlyTheStatsViewIsNamed() {
+    public void onlyTheStatsAndInboxViewsAreNamed() {
         assertTrue(DashboardLink.validView("stats"));
+        assertTrue(DashboardLink.validView("inbox"));
         for (String v : new String[] {null, "", "devices", "stats/../x", "http://evil"}) assertFalse(DashboardLink.validView(v));
     }
 
@@ -17,6 +18,7 @@ public class DashboardLinkTest {
     public void aPaneWinsOverAViewAndAnythingElseIsTheHomePage() {
         assertEquals("https://s/", DashboardLink.of("https://s", null, null));
         assertEquals("https://s/#/stats", DashboardLink.of("https://s", null, "stats"));
+        assertEquals("https://s/#/inbox", DashboardLink.of("https://s", null, "inbox"));
         assertEquals("https://s/", DashboardLink.of("https://s", "%1x", "http://evil"));
     }
 }

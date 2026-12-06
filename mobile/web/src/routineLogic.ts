@@ -1,7 +1,7 @@
 // Pure helpers for the routine cards in the Inbox: no DOM, unit-testable with bun.
 
 import { agoLabel } from "./logic.ts";
-import type { KnownRoutine, RoutineRun } from "./types.ts";
+import type { KnownRoutine, RoutineRun, RoutineStep } from "./types.ts";
 
 const WORD: Record<RoutineRun["status"], string> = {
   running: "running",
@@ -29,6 +29,12 @@ export function runLine(r: RoutineRun, now = Date.now()): string {
   const when = Number.isNaN(t) ? "" : ` · ${agoLabel(t, now)}`;
   const word = WORD[r.status];
   return `${at ? `${word} at ${at}` : word}${when}`;
+}
+
+/** "scan: done · 3 items", "pick: waiting", "fetch: failed · auth: the login was refused". */
+export function stepLine(s: RoutineStep): string {
+  const items = s.items === undefined ? "" : ` · ${s.items} ${s.items === 1 ? "item" : "items"}`;
+  return `${s.id}: ${s.status}${items}${s.error ? ` · ${s.error}` : ""}`;
 }
 
 /** Why a run failed: the run's own error, else the failed step's. */

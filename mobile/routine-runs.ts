@@ -11,6 +11,8 @@ export type RunStatus = "running" | "waiting" | "done" | "failed" | "abandoned";
 export interface RoutineStep {
   id: string;
   status: string;
+  /** How many items a scan or pick produced. */
+  items?: number;
   error?: string;
 }
 
@@ -40,7 +42,7 @@ export function parseRun(raw: string): RoutineRun | null {
       .filter(([, s]) => typeof s?.status === "string")
       .sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b))
       .slice(0, MAX_STEPS)
-      .map(([id, s]) => ({ id, status: s.status as string, ...(cap(s.error) ? { error: cap(s.error) } : {}) }));
+      .map(([id, s]) => ({ id: id.slice(0, 80), status: s.status as string, ...(Array.isArray(s.items) ? { items: s.items.length } : {}), ...(cap(s.error) ? { error: cap(s.error) } : {}) }));
     return {
       routine: o.routine.slice(0, 80),
       key: o.key.slice(0, 80),

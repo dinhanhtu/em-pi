@@ -48,6 +48,11 @@ describe("reading runs", () => {
     expect(runs[0]!.steps.map((s) => s.id)).toEqual(["scan", "pick"]);
   });
 
+  test("a step carries how many items it produced, not the items themselves", () => {
+    const r = parseRun(JSON.stringify(run({ steps: { scan: { status: "done", items: [{ key: "A", secret: "x" }, { key: "B" }] }, pick: { status: "waiting" } } })))!;
+    expect(r.steps).toEqual([{ id: "pick", status: "waiting" }, { id: "scan", status: "done", items: 2 }]);
+  });
+
   test("a damaged or foreign file is skipped for the next newest", () => {
     put("a", "good", {}, 1_000);
     writeFileSync(join(tmp, "runs", "a", "bad.json"), "{nope");

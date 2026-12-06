@@ -407,6 +407,7 @@ export interface GateItem {
 export interface RoutineStep {
   id: string;
   status: string;
+  items?: number;
   error?: string;
 }
 
