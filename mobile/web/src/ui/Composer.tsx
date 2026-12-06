@@ -73,8 +73,9 @@ interface Attached {
 /**
  * A message box. `onAttach` uploads one picture and returns the path the agent can read it at.
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
+ * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, working, onStop, project, draftKey, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useDraft(draftKey);
   const [recent, remember] = useRecent();
   const [busy, setBusy] = useState(false);
@@ -83,6 +84,19 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const filled = useRef<string | null>(null);
+  const [suggested, setSuggested] = useState<string | null>(null);
+  // Once per suggestion, and never over anything typed or attached: a box the person emptied stays empty.
+  useEffect(() => {
+    if (!ghost) {
+      filled.current = null;
+      return;
+    }
+    if (ghost === filled.current || text.trim() || files.length > 0 || uploading > 0) return;
+    filled.current = ghost;
+    setSuggested(ghost);
+    setText(ghost);
+  }, [ghost]);
 
   const attach = async (picked: ArrayLike<File> | null) => {
     setError(null);
@@ -170,6 +184,7 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
           {error && <span className="attachment-note error" role="alert">{error}</span>}
         </div>
       )}
+      {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
       <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />

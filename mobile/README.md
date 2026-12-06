@@ -604,6 +604,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel. The answer is kept for
   a week per omp session (`~/.config/em-pi/detected-accounts.json`, mode 600), so leaving the pane, switching to Screen and back or
   restarting the dashboard does not lose it; the button then reads *Ask again*, for when the account was re-pinned from the pane.
+- **The agent's suggested next message.** omp and Claude Code draw a suggestion in their empty input box, in dim text with the
+  cursor in front of it. The pane's message box now fills with it, once per suggestion and only when the box is empty (a draft, an
+  attached picture, or a box you emptied is left alone), with a note saying where it came from; send it or edit it
+  (`GET /api/panes/:id/ghost`, polled every 3 s). It is found by the cursor: after a typed draft the cursor is at its end, in front
+  of a suggestion it is at the start. omp cuts the suggestion to the pane's width, so the whole text comes from omp's own record
+  (`composer_prediction_offers` in `~/.omp/agent/history.db`, skipped once accepted) and must start with what the pane shows;
+  Claude Code's is read from the screen. Not for an omp inside an nvim terminal, which has no cursor to read.
 - **Context on a Claude Code card.** A Claude Code pane's card shows "context 183K", read from the last reply in its session log, in
   amber from 200K (the same point where the Compact button appears). It shows tokens, not a percent: the log names the model but
   not whether it has a 200K or a 1M window, and a wrong percent would be worse than none.
