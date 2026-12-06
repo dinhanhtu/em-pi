@@ -9,7 +9,7 @@ const KINDS: [key: "finish" | "needs" | "idle" | "digest" | "budget" | "quota" |
   ["digest", "Daily summary", "the day's cost and tokens, once a day (set the time below)"],
   ["budget", "Daily budget", "the day's cost passed the limit you set"],
   ["quota", "Quota running low", "a 5h or 7d quota is nearly used up (checked every 15 minutes)"],
-  ["gate", "Routine questions", "a routine is waiting for your answer (Inbox)"],
+  ["gate", "Routine questions and failures", "a routine is waiting for your answer, or a run failed (Inbox)"],
 ];
 
 type State = { kind: "loading" } | { kind: "off"; why: string } | { kind: "ready"; endpoint: string; prefs: Prefs };

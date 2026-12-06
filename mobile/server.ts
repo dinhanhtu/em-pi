@@ -14,6 +14,7 @@ import { Digest } from "./digest-service.ts";
 import { QuotaWatch } from "./quota-watch.ts";
 import { StallWatch } from "./stall-watch.ts";
 import { GateWatch } from "./gate-watch.ts";
+import { RoutineWatch } from "./routine-watch.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
@@ -68,6 +69,7 @@ new QuotaWatch(deliver).start();
 new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true)).start();
 startQueueRunner(queue(), deliver);
 new GateWatch(deliver).start();
+new RoutineWatch(deliver).start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 

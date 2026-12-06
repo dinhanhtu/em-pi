@@ -1,0 +1,46 @@
+import { describe, expect, test } from "bun:test";
+import type { PushPayload } from "../push.ts";
+import type { RoutineRun } from "../routine-runs.ts";
+import { RoutineWatch } from "../routine-watch.ts";
+
+const run = (o: Partial<RoutineRun> = {}): RoutineRun => ({
+  routine: "jira-triage", key: "2026-12-07", status: "failed", manual: false,
+  started: "2026-12-07T09:00:00+08:00", finished: "2026-12-07T09:01:00+08:00", error: null, steps: [], ...o,
+});
+
+function setup(initial: RoutineRun[]) {
+  let current = initial;
+  const sent: PushPayload[] = [];
+  const watch = new RoutineWatch(async (p) => { sent.push(p); return 1; }, () => current);
+  return { watch, sent, set: (r: RoutineRun[]) => { current = r; } };
+}
+
+describe("RoutineWatch", () => {
+  test("a failure that was already there at startup is not announced", async () => {
+    const { watch, sent } = setup([run()]);
+    expect(await watch.check()).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  test("a run that fails after startup is announced once, naming the failed step and why", async () => {
+    const { watch, sent, set } = setup([run({ status: "done" })]);
+    await watch.check();
+    set([run({ steps: [{ id: "scan", status: "done", items: 3 }, { id: "post", status: "failed", error: "login expired" }] })]);
+    await watch.check();
+    await watch.check();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ title: "Routine failed: jira-triage", body: "Stopped at post: login expired", view: "inbox", kind: "gate", paneId: null });
+  });
+
+  test("a retry that fails again is announced again, a run still running is not", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    set([run({ error: "boom" })]);
+    await watch.check();
+    set([run({ status: "running", finished: null })]);
+    await watch.check();
+    set([run({ finished: "2026-12-07T09:30:00+08:00", error: "boom" })]);
+    await watch.check();
+    expect(sent.map((p) => p.body)).toEqual(["Run failed: boom", "Run failed: boom"]);
+  });
+});
