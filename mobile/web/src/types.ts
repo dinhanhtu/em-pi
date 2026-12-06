@@ -403,3 +403,20 @@ export interface GateItem {
   status: "open" | "answered" | "expired" | "cancelled";
   answer: GateAnswer | null;
 }
+
+export interface RoutineStep {
+  id: string;
+  status: string;
+  error?: string;
+}
+
+export interface RoutineRun {
+  routine: string;
+  key: string;
+  status: "running" | "waiting" | "done" | "failed" | "abandoned";
+  manual: boolean;
+  started: string;
+  finished: string | null;
+  error: string | null;
+  steps: RoutineStep[];
+}

@@ -1,0 +1,109 @@
+// The latest run of each `em routine`, read from its state files, and the two actions a phone may start:
+// run now and retry. The engine owns the state; this only reads it and spawns `em routine <action> <name>`.
+
+import { spawn } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { routinesStateDir } from "./gates.ts";
+
+export type RunStatus = "running" | "waiting" | "done" | "failed" | "abandoned";
+
+export interface RoutineStep {
+  id: string;
+  status: string;
+  error?: string;
+}
+
+export interface RoutineRun {
+  routine: string;
+  key: string;
+  status: RunStatus;
+  manual: boolean;
+  started: string;
+  finished: string | null;
+  error: string | null;
+  steps: RoutineStep[];
+}
+
+export const NAME_RE = /^[A-Za-z0-9._-]{1,80}$/;
+const STATUSES = new Set<string>(["running", "waiting", "done", "failed", "abandoned"]);
+const MAX_ROUTINES = 30, MAX_STEPS = 40, CAP = 400;
+
+const runsDir = () => join(routinesStateDir(), "runs");
+const cap = (s: unknown) => (typeof s === "string" ? s.slice(0, CAP) : undefined);
+
+export function parseRun(raw: string): RoutineRun | null {
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof o.routine !== "string" || typeof o.key !== "string" || typeof o.status !== "string" || !STATUSES.has(o.status)) return null;
+    const steps = Object.entries((o.steps ?? {}) as Record<string, Record<string, unknown>>)
+      .filter(([, s]) => typeof s?.status === "string")
+      .sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b))
+      .slice(0, MAX_STEPS)
+      .map(([id, s]) => ({ id, status: s.status as string, ...(cap(s.error) ? { error: cap(s.error) } : {}) }));
+    return {
+      routine: o.routine.slice(0, 80),
+      key: o.key.slice(0, 80),
+      status: o.status as RunStatus,
+      manual: o.manual === true,
+      started: String(o.started ?? ""),
+      finished: typeof o.finished === "string" ? o.finished : null,
+      error: cap(o.error) ?? null,
+      steps,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function newestRun(dir: string): RoutineRun | null {
+  let files: { f: string; t: number }[];
+  try {
+    files = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs }));
+  } catch {
+    return null;
+  }
+  files.sort((a, b) => b.t - a.t);
+  for (const { f } of files.slice(0, 3)) {
+    try {
+      const run = parseRun(readFileSync(join(dir, f), "utf8"));
+      if (run) return run;
+    } catch {
+      // a file removed by the engine's prune between listing and reading
+    }
+  }
+  return null;
+}
+
+/** One entry per routine that has run, the most recently active first. */
+export function listRoutineRuns(): RoutineRun[] {
+  let names: string[];
+  try {
+    names = readdirSync(runsDir());
+  } catch {
+    return [];
+  }
+  const runs = names.slice(0, 200).map((n) => newestRun(join(runsDir(), n))).filter((r): r is RoutineRun => r !== null);
+  return runs.sort((a, b) => b.started.localeCompare(a.started)).slice(0, MAX_ROUTINES);
+}
+
+export type Action = "run" | "retry";
+export type ActionResult = { ok: true } | { ok: false; status: number; error: string };
+
+/** Starts `em routine run|retry <name>` detached. A run in progress, or a retry of a run that did not fail, is refused. */
+export function startRoutine(action: Action, name: string): ActionResult {
+  if (!NAME_RE.test(name)) return { ok: false, status: 400, error: "bad routine name" };
+  const latest = listRoutineRuns().find((r) => r.routine === name);
+  if (action === "retry" && latest?.status !== "failed") return { ok: false, status: 409, error: "the latest run did not fail" };
+  if (action === "run" && (latest?.status === "running" || latest?.status === "waiting")) {
+    return { ok: false, status: 409, error: "a run is already in progress" };
+  }
+  try {
+    const child = spawn(process.env.EM_ROUTINE_BIN || "em", ["routine", action, name], { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, status: 500, error: (err as Error).message };
+  }
+}

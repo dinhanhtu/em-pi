@@ -569,6 +569,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   confirmations such as "Recursive force-remove?" for `rm -rf` (a box with a message, *Yes* / *No* and a "navigate / select
   / cancel" footer): Yes moves the cursor to its row and presses Enter, No sends Esc. Only a dialog at the bottom of the
   screen counts, so the same words in scrolled-up output never raise a question.
+  A box for a long command wraps to the pane's width and can be taller than the lines read, so its title is out of view: the
+  footer and the Yes / No rows still mark it, and it is then read again from 400 lines (the pane list shows *needs you* at
+  once, and the push and card carry the whole command).
   **Claude Code** (v2.1.336) is covered too: its "Do you want to proceed / create X / make this edit?" menu (rule-separated
   sections with the command or diff, numbered rows, an "Esc to cancel" footer) becomes the same card and push. A row is
   answered by its number, which Claude Code takes at once; the Yes / ... / No shape is required, so a menu of the agent's
@@ -987,7 +990,7 @@ in the background so the flow continues.
 
 **Gate file location:** `$EM_ROUTINES_STATE/gates/` (default
 `${XDG_STATE_HOME:-~/.local/state}/em/routines/gates`). Full file format and field semantics
-live in `docs/input/em-routines.md` in the `em` repo.
+live in `docs/routines.md` in the `em` repo.
 
 **Environment variables:**
 - `EM_ROUTINES_STATE` — overrides the routines state directory; gates are at `$EM_ROUTINES_STATE/gates/`.
@@ -997,3 +1000,9 @@ live in `docs/input/em-routines.md` in the `em` repo.
 The dashboard polls the gates directory every 3 s. Push notifications use the `gate` kind
 (toggle: **Routine questions** in Notifications settings; on by default). The Inbox badge
 appears in the app header only when there are open gates.
+
+**Routines list.** Under the questions, the Inbox lists each routine's latest run, read from
+`$EM_ROUTINES_STATE/runs/<routine>/*.json`: "failed at scan · 12m ago" with the reason, "waiting for
+you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting)
+start `em routine retry|run <routine>` in the background; set `EM_ROUTINE_BIN` to use another `em`.
+A routine that has never run is not listed, since the dashboard learns routines from their runs.

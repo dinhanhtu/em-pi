@@ -56,9 +56,12 @@ export interface ClientGate {
 const ID_RE = /^[A-Za-z0-9._@:-]{1,120}$/;
 const CAP_TITLE = 200, CAP_BODY = 2000, CAP_LABEL = 200, CAP_DETAIL = 400, CAP_OPTIONS = 100;
 
+export function routinesStateDir(): string {
+  return process.env.EM_ROUTINES_STATE ?? join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"), "em", "routines");
+}
+
 export function gatesDir(): string {
-  const base = process.env.EM_ROUTINES_STATE ?? join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"), "em", "routines");
-  return join(base, "gates");
+  return join(routinesStateDir(), "gates");
 }
 
 function isOption(v: unknown): v is { id: string; label: string; detail?: string } {

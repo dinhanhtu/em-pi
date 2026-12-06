@@ -1,0 +1,36 @@
+// Pure helpers for the routine cards in the Inbox: no DOM, unit-testable with bun.
+
+import { agoLabel } from "./logic.ts";
+import type { RoutineRun } from "./types.ts";
+
+const WORD: Record<RoutineRun["status"], string> = {
+  running: "running",
+  waiting: "waiting for you",
+  done: "done",
+  failed: "failed",
+  abandoned: "abandoned",
+};
+
+export const canRun = (r: RoutineRun): boolean => r.status !== "running" && r.status !== "waiting";
+export const canRetry = (r: RoutineRun): boolean => r.status === "failed";
+
+/** The step a failed run stopped at, or the one a live run is on; null when none stands out. */
+export function stepOfNote(r: RoutineRun): string | null {
+  const live = r.status === "failed" ? "failed" : r.status === "waiting" ? "waiting" : r.status === "running" ? "pending" : null;
+  if (!live) return null;
+  const hit = r.steps.find((s) => s.status === live) ?? (live === "pending" ? r.steps.find((s) => s.status === "retry") : undefined);
+  return hit?.id ?? null;
+}
+
+/** "failed at scan · 12m ago", "waiting for you at pick · 2h ago", "done · 3d ago". */
+export function runLine(r: RoutineRun, now = Date.now()): string {
+  const at = stepOfNote(r);
+  const t = Date.parse(r.finished ?? r.started);
+  const when = Number.isNaN(t) ? "" : ` · ${agoLabel(t, now)}`;
+  const word = WORD[r.status];
+  return `${at ? `${word} at ${at}` : word}${when}`;
+}
+
+/** Why a run failed: the run's own error, else the failed step's. */
+export const failureText = (r: RoutineRun): string | null =>
+  r.status !== "failed" ? null : (r.error ?? r.steps.find((s) => s.status === "failed")?.error ?? null);

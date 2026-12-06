@@ -1,6 +1,7 @@
 // The status the pane list and the pane view both show: needs you, working or idle.
 
 import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
+import { confirmCutOff } from "./approval-deep.ts";
 import { statSync } from "node:fs";
 import { ompTurn } from "./omp-turn.ts";
 import { runStart } from "./omp-run-start.ts";
@@ -10,7 +11,7 @@ import { inferStatus, type PaneStatus } from "./status.ts";
 /** `file` is the omp session log, when known: an open ask form there needs you whatever the screen shows. */
 export function paneStatus(agent: string | null, captured: string, busy: boolean, file: string | null): PaneStatus {
   if (!agent) return "idle";
-  const asking = (file !== null && hasPendingAsk(file)) || (APPROVAL_AGENTS.has(agent) && parseApproval(captured) !== null);
+  const asking = (file !== null && hasPendingAsk(file)) || (APPROVAL_AGENTS.has(agent) && (parseApproval(captured) !== null || confirmCutOff(captured)));
   return inferStatus(captured, busy, asking);
 }
 

@@ -1,0 +1,89 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { handleRoutines } from "../routine-routes.ts";
+import { listRoutineRuns, parseRun } from "../routine-runs.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "em-routine-runs-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+const TOKEN = "tok";
+const bin = join(tmp, "fake-em");
+const calls = join(tmp, "calls.txt");
+writeFileSync(bin, `#!/bin/sh\necho "$@" >> ${calls}\n`);
+chmodSync(bin, 0o755);
+
+const run = (o: Record<string, unknown>) => ({ routine: "r", key: "2026-12-07", manual: false, started: "2026-12-07T09:00:00+08:00", status: "done", steps: {}, ...o });
+const put = (routine: string, key: string, o: Record<string, unknown>, mtime?: number) => {
+  const dir = join(tmp, "runs", routine);
+  mkdirSync(dir, { recursive: true });
+  const f = join(dir, `${key}.json`);
+  writeFileSync(f, JSON.stringify(run({ routine, key, ...o })));
+  if (mtime) utimesSync(f, mtime, mtime);
+};
+const req = (method: string, path: string) => new Request(`http://x${path}`, { method, headers: { authorization: `Bearer ${TOKEN}` } });
+const call = (method: string, path: string) => handleRoutines(req(method, path), new URL(`http://x${path}`), TOKEN);
+// The child is detached, so wait for its marker file; an absent one is only believed after the full wait.
+const started = async (expectSome = true) => {
+  for (let i = 0; i < 40; i++) {
+    try { return readFileSync(calls, "utf8"); } catch { await Bun.sleep(i === 39 || !expectSome ? 0 : 75); if (!expectSome) break; }
+  }
+  return "";
+};
+
+beforeEach(() => {
+  rmSync(join(tmp, "runs"), { recursive: true, force: true });
+  rmSync(calls, { force: true });
+  process.env.EM_ROUTINES_STATE = tmp;
+  process.env.EM_ROUTINE_BIN = bin;
+});
+
+describe("reading runs", () => {
+  test("only the newest run of each routine is listed, steps in execution order", () => {
+    put("jira", "old", { status: "failed" }, 1_000);
+    put("jira", "new", { status: "waiting", started: "2026-12-07T10:00:00+08:00", steps: { pick: { status: "waiting", started: "2026-12-07T10:00:02+08:00" }, scan: { status: "done", started: "2026-12-07T10:00:01+08:00" } } }, 2_000);
+    const runs = listRoutineRuns();
+    expect(runs.map((r) => `${r.routine}:${r.key}`)).toEqual(["jira:new"]);
+    expect(runs[0]!.steps.map((s) => s.id)).toEqual(["scan", "pick"]);
+  });
+
+  test("a damaged or foreign file is skipped for the next newest", () => {
+    put("a", "good", {}, 1_000);
+    writeFileSync(join(tmp, "runs", "a", "bad.json"), "{nope");
+    utimesSync(join(tmp, "runs", "a", "bad.json"), 2_000, 2_000);
+    expect(listRoutineRuns().map((r) => r.key)).toEqual(["good"]);
+    expect(parseRun(JSON.stringify({ routine: "x", key: "k", status: "exploded" }))).toBeNull();
+  });
+
+  test("no state folder is an empty list, and long error text is capped", () => {
+    expect(listRoutineRuns()).toEqual([]);
+    put("big", "k", { status: "failed", error: "x".repeat(5000) });
+    expect(listRoutineRuns()[0]!.error!.length).toBe(400);
+  });
+});
+
+describe("starting from the phone", () => {
+  test("retry starts `em routine retry` for a failed run only", async () => {
+    put("jira", "k", { status: "done" });
+    expect((await call("POST", "/api/routines/jira/retry"))!.status).toBe(409);
+    put("jira", "k2", { status: "failed" }, Date.now() / 1000 + 10);
+    expect((await call("POST", "/api/routines/jira/retry"))!.status).toBe(200);
+    expect((await started()).trim()).toBe("routine retry jira");
+  });
+
+  test("run now is refused while a run is live, and a name cannot carry arguments", async () => {
+    put("jira", "k", { status: "waiting" });
+    expect((await call("POST", "/api/routines/jira/run"))!.status).toBe(409);
+    expect((await call("POST", "/api/routines/--help%20x/run"))!.status).toBe(400);
+    expect(await started(false)).toBe("");
+  });
+
+  test("a finished routine can be run again; starting needs the token", async () => {
+    put("jira", "k", { status: "done" });
+    expect((await call("POST", "/api/routines/jira/run"))!.status).toBe(200);
+    expect((await started()).trim()).toBe("routine run jira");
+    const noAuth = await handleRoutines(new Request("http://x/api/routines/jira/run", { method: "POST" }), new URL("http://x/api/routines/jira/run"), TOKEN);
+    expect(noAuth!.status).toBe(401);
+  });
+});

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go } from "../router.ts";
-import type { GateItem } from "../types.ts";
+import type { GateItem, RoutineRun } from "../types.ts";
 import { isAckGate, isApproveGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
+import { RoutineRuns } from "../ui/RoutineRuns.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
 function GateCard({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void }) {
@@ -101,6 +102,8 @@ function AnsweredCard({ gate }: { gate: GateItem }) {
 
 export function Inbox() {
   const list = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
+  const routines = usePoll<{ runs: RoutineRun[] }>("/api/routines", 10_000);
+  const runs = routines.data?.runs ?? [];
   const open = (list.data?.gates ?? []).filter((g) => g.status === "open");
   const done = (list.data?.gates ?? []).filter((g) => g.status !== "open");
 
@@ -113,12 +116,13 @@ export function Inbox() {
       <main className="content">
         <OfflineNote />
         {list.error && <div className="error" role="alert">{list.error}</div>}
-        {list.data && open.length === 0 && done.length === 0 && (
+        {list.data && open.length === 0 && done.length === 0 && runs.length === 0 && (
           <div className="notice">Nothing waiting for you.</div>
         )}
         {open.map((g) => (
           <GateCard key={g.id} gate={g} onAnswered={list.reload} />
         ))}
+        <RoutineRuns runs={runs} onStarted={routines.reload} />
         {done.length > 0 && (
           <>
             <div className="section-label">Answered</div>
