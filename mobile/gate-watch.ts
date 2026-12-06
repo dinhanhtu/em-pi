@@ -4,11 +4,18 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gatesDir, parseGateFile } from "./gates.ts";
-import type { PushPayload } from "./push.ts";
+import { type GateFile, gatesDir, parseGateFile } from "./gates.ts";
+import type { PushAction, PushPayload } from "./push.ts";
 
 const CHECK_MS = 3_000;
 const REANNOUNCE_H = 24;
+const MAX_BUTTONS = 3;
+
+/** A question with one choice among up to three options is answered from the notification itself; more, or several choices, opens the Inbox. */
+export function gateActions(g: Pick<GateFile, "options" | "multi">): PushAction[] {
+  if (g.multi || g.options.length < 1 || g.options.length > MAX_BUTTONS) return [];
+  return g.options.map((o) => ({ action: `gate:${o.id}`, title: o.label.slice(0, 30) }));
+}
 
 export class GateWatch {
   private readonly announced = new Set<string>();
@@ -71,6 +78,8 @@ export class GateWatch {
         view: "inbox",
         tag: `gate-${id}`,
         kind: "gate",
+        gateId: id,
+        ...(gateActions(g).length > 0 && { actions: gateActions(g) }),
       });
       sent++;
     }

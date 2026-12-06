@@ -30,6 +30,7 @@ export interface PushPayload {
   tag: string;
   kind?: PushKind; // which of a device's settings applies; none means always
   actions?: PushAction[]; // buttons on the notification
+  gateId?: string; // for the gate:<option> buttons: the routine question they answer (see gates.ts)
   approvalId?: string; // for approve / deny / reply buttons: the dialog they answer (see approval.ts)
 }
 export type Sender = (sub: Subscription, payload: string) => Promise<unknown>;

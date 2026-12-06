@@ -108,3 +108,29 @@ describe("GateWatch", () => {
     await expect(watch.check()).resolves.toBe(0);
   });
 });
+
+import { gateActions } from "../gate-watch.ts";
+
+describe("buttons on a routine question's notification", () => {
+  const opts = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `o${i}`, label: `Option ${i}` }));
+
+  test("a single choice among up to three options is answerable from the notification", () => {
+    expect(gateActions({ options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }], multi: false })).toEqual([{ action: "gate:approve", title: "Approve" }, { action: "gate:deny", title: "Deny" }]);
+    expect(gateActions({ options: opts(3), multi: false })).toHaveLength(3);
+  });
+
+  test("several choices, or a long list, open the Inbox instead", () => {
+    expect(gateActions({ options: opts(2), multi: true })).toEqual([]);
+    expect(gateActions({ options: opts(4), multi: false })).toEqual([]);
+    expect(gateActions({ options: [], multi: false })).toEqual([]);
+  });
+
+  test("a long label is clipped, and the push carries the gate it answers", async () => {
+    expect(gateActions({ options: [{ id: "x", label: "y".repeat(80) }], multi: false })[0]!.title).toHaveLength(30);
+    const dir = makeDir();
+    writeGate(dir, "g1", { options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }] });
+    const sent: PushPayload[] = [];
+    await new GateWatch(async (p) => (sent.push(p), 1), () => dir).check();
+    expect(sent[0]).toMatchObject({ gateId: "g1", kind: "gate", actions: [{ action: "gate:approve" }, { action: "gate:deny" }] });
+  });
+});

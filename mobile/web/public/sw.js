@@ -109,7 +109,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : { title: "em-pi", body: "" };
   event.waitUntil(
-    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, view: data.view, approvalId: data.approvalId } }),
+    self.registration.showNotification(data.title, { body: data.body, tag: data.tag, actions: data.actions, data: { paneId: data.paneId, view: data.view, approvalId: data.approvalId, gateId: data.gateId } }),
   );
 });
 
@@ -140,6 +140,19 @@ async function decide(paneId, choice, id, tag) {
   await self.registration.showNotification(note, { tag, silent: true, data: { paneId } });
 }
 
+// A button of a routine question: the answer is the option the button names, checked by the server like a tap in the Inbox.
+async function answerGate(gateId, optionId, label, tag) {
+  let note;
+  try {
+    const res = await fetch(`/api/gates/${encodeURIComponent(gateId)}/answer`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ selected: [optionId] }) });
+    const body = await res.json().catch(() => ({}));
+    note = res.ok ? `Answered: ${label || optionId}.` : body.error || `Could not answer (${res.status}).`;
+  } catch {
+    note = "Could not reach the dashboard.";
+  }
+  await self.registration.showNotification(note, { tag, silent: true, data: { view: "inbox" } });
+}
+
 // The Reply box: the text goes to the agent as a message. On an approval the server turns it into "deny and steer", and
 // refuses when the dialog it was written for is gone.
 async function reply(paneId, text, id, tag) {
@@ -159,6 +172,13 @@ self.addEventListener("notificationclick", (event) => {
   const paneId = event.notification.data?.paneId;
   const view = event.notification.data?.view;
   // A browser that does not support reply boxes sends the click without text: that falls through and opens the pane.
+  const gateId = event.notification.data?.gateId;
+  if (gateId && typeof event.action === "string" && event.action.startsWith("gate:")) {
+    const optionId = event.action.slice(5);
+    const label = (event.notification.actions || []).find((a) => a.action === event.action)?.title;
+    event.waitUntil(answerGate(gateId, optionId, label, event.notification.tag));
+    return;
+  }
   if (paneId && event.action === "reply" && typeof event.reply === "string" && event.reply.trim()) {
     event.waitUntil(reply(paneId, event.reply.trim(), event.notification.data?.approvalId, event.notification.tag));
     return;

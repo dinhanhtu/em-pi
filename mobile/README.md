@@ -1001,6 +1001,8 @@ The dashboard polls the gates directory every 3 s. Push notifications use the `g
 (toggle: **Routine questions** in Notifications settings; on by default). The Inbox badge
 appears in the app header only when there are open gates.
 
+**Answer from the notification.** A question with one choice among up to three options (Approve / Deny, OK, a short pick) puts those options on the notification as buttons; the tap posts the answer to the same endpoint as the Inbox and the notification is replaced by "Answered: Approve." or the server's reason. A multi-choice or longer question opens the Inbox.
+
 **Routines list.** Under the questions, the Inbox lists each routine's latest run, read from
 `$EM_ROUTINES_STATE/runs/<routine>/*.json`: "failed at scan · 12m ago" with the reason, "waiting for
 you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting)
