@@ -2,10 +2,12 @@
 // POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
 // GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
 // POST /api/routines/new {name, example:"jira-triage"|"task-board"} -> {ok:true, file}: a new routine from an example (routine-files.ts).
+// GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // Starting and editing need the dashboard token; reading the list needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
+import { runOutput } from "./routine-output.ts";
 import { createRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { type Action, listRoutineRuns, startRoutine } from "./routine-runs.ts";
 
@@ -29,6 +31,13 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
       return typeof body?.name === "string" && typeof body.example === "string" ? reply(await createRoutine(body.name, body.example)) : Response.json({ ok: false, error: "Send a name and an example." }, { status: 400 });
     }
     return null;
+  }
+  const out = url.pathname.match(/^\/api\/routines\/([^/]+)\/output$/);
+  if (out && req.method === "GET") {
+    const denied = requireWrite(req, token); // an agent's output can hold anything it read: as guarded as the files
+    if (denied) return denied;
+    const steps = runOutput(decodeURIComponent(out[1]!), url.searchParams.get("key") ?? "");
+    return steps ? Response.json({ ok: true, steps }) : Response.json({ ok: false, error: "No such run." }, { status: 404 });
   }
   const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry|stop|pause|resume)$/);
   if (m && req.method === "POST") {

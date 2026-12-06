@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
+import { StepOutputs } from "./StepOutputs.tsx";
 
 function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; onStarted: () => void }) {
   const paused = k?.paused ?? null;
@@ -57,6 +58,7 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
         <details className="run-steps">
           <summary>Steps ({run.steps.length})</summary>
           <ul>{run.steps.map((s) => <li key={s.id} className={s.status === "failed" ? "error" : undefined}>{stepLine(s)}</li>)}</ul>
+          <StepOutputs routine={run.routine} runKey={run.key} />
         </details>
       )}
       {error && <div className="error" role="alert">{error}</div>}
