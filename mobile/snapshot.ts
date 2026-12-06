@@ -17,10 +17,7 @@ import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
 
-function claudeReply(pane: PaneInfo, agent: string | null, now: number): string | null {
-  const log = claudePaneLog(pane, agent, now);
-  return log ? lastReply(log.file, claudeLineParser(log.id)) : null;
-}
+const claudeReply = (log: { file: string; id: string } | null): string | null => (log ? lastReply(log.file, claudeLineParser(log.id)) : null);
 
 export async function paneSnapshot() {
   const panes = await listPanes();
@@ -36,6 +33,7 @@ export async function paneSnapshot() {
     const agent = target ? "omp" : agentOf(p.command);
     const lastPrompt = target ? lastPromptCached(p, target) : null;
     const file = target ? sessionFileCached(p.paneId) : null;
+    const claudeLog = claudePaneLog(p, agent, now);
     const busy = agentBusy(agent, screenBusy, file);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     out.push({
@@ -58,9 +56,9 @@ export async function paneSnapshot() {
       lastChange,
       runStart: runningSince(agent, file, busy),
       lastPrompt,
-      lastReply: file ? lastReply(file) : claudeReply(p, agent, now),
+      lastReply: file ? lastReply(file) : claudeReply(claudeLog),
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
-      context: file ? contextOfFile(file, "omp", now) : null,
+      context: file ? contextOfFile(file, "omp", now) : claudeLog ? contextOfFile(claudeLog.file, "claude", now) : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
     });

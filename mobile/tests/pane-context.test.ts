@@ -112,7 +112,9 @@ describe("what a pane card says", () => {
     expect(cardContext({ tokens: 5000, window: 1000000 })).toEqual({ text: "context 0.5%", tone: "ok" });
     expect(cardContext({ tokens: 750000, window: 1000000 })).toEqual({ text: "context 75%", tone: "warn" });
     expect(cardContext({ tokens: 950000, window: 1000000 })).toEqual({ text: "context 95%", tone: "bad" });
-    expect(cardContext({ tokens: 5, window: null })).toBeNull();
+    expect(cardContext({ tokens: 5, window: null })).toEqual({ text: "context 5", tone: "ok" }); // Claude Code: no window to measure against
+    expect(cardContext({ tokens: 182000, window: null })).toEqual({ text: "context 182K", tone: "ok" });
+    expect(cardContext({ tokens: 200000, window: null })).toEqual({ text: "context 200K", tone: "warn" });
     expect(cardContext(null)).toBeNull();
     expect(cardContext(undefined)).toBeNull();
   });

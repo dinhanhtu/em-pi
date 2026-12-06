@@ -2,6 +2,7 @@
 // should do. Kept apart from the extension so the mapping can be tested without an agent.
 
 import { spawn } from "node:child_process";
+import { isProjectRemoval } from "./guard-rm.ts";
 
 export type DcgDecision = "allow" | "ask" | "deny" | "warn" | "log";
 export interface DcgVerdict {
@@ -42,14 +43,18 @@ export const isExecTool = (name: string): boolean => /(^|_)(ssh_run|tmux_run|pod
 
 export type Action = { kind: "allow" } | { kind: "notify"; text: string } | { kind: "block"; reason: string } | { kind: "confirm"; title: string; body: string; declined: string };
 
-/** deny always blocks; ask becomes a confirmation where a person can answer and a block where nobody can; a dcg that could not answer is treated as ask. */
-export function decide(result: DcgResult, command: string, hasUI: boolean): Action {
+/**
+ * deny always blocks; ask becomes a confirmation where a person can answer and a block where nobody can, except that removing
+ * files inside the working folder `cwd` is allowed (guard-rm.ts); a dcg that could not answer is treated as ask.
+ */
+export function decide(result: DcgResult, command: string, hasUI: boolean, cwd?: string): Action {
   if (result === "missing") return { kind: "allow" };
   const v: DcgVerdict = result === "failed" ? { decision: "ask", reason: "dcg did not answer in time, so this command was not checked.", rule: null } : result;
   const why = [v.rule && `[${v.rule}]`, v.reason].filter(Boolean).join(" ");
   if (v.decision === "deny") return { kind: "block", reason: `Blocked by dcg ${why}` };
   if (v.decision === "warn") return { kind: "notify", text: `dcg warns: ${why}` };
   if (v.decision !== "ask") return { kind: "allow" };
+  if (result !== "failed" && cwd && isProjectRemoval(command, cwd)) return { kind: "allow" };
   if (!hasUI) return { kind: "block", reason: `Blocked by dcg (nobody to ask): ${why}` };
   return { kind: "confirm", title: "Run this command?", body: `${command}\n\n${why}`, declined: `Declined by you: ${why}` };
 }

@@ -252,3 +252,28 @@ describe("opencode's permission prompt", () => {
     expect(parseApproval(prompt("Edit src/b.ts", ["- old line", "+ new line"]))!.id).not.toBe(parseApproval(edit)!.id);
   });
 });
+
+describe("a confirmation wrapped to a narrow pane", () => {
+  test("keeps the command's lines and joins the reason back into one sentence, without the Proceed? line", () => {
+    const screen = [
+      "╭─ Run this command? ───────────────────╮",
+      "│                                       │",
+      "│ rm -rf zz-dir2                        │",
+      "│                                       │",
+      "│ [core.filesystem:rm-rf-general] rm    │",
+      "│ -rf is destructive and requires human │",
+      "│ approval.                             │",
+      "│                                       │",
+      "│ Proceed?                              │",
+      "│                                       │",
+      "│  \u{f054} Yes                                │",
+      "│    No                                 │",
+      "│                                       │",
+      "│ ↑/↓ navigate  Enter select  Esc cancel │",
+      "│                                       │",
+      "╰───────────────────────────────────────╯",
+      "  high Sonnet 5.5",
+    ].join("\n");
+    expect(parseApproval(screen)).toMatchObject({ kind: "confirm", question: "Run this command?", detail: "rm -rf zz-dir2\n[core.filesystem:rm-rf-general] rm -rf is destructive and requires human approval." });
+  });
+});

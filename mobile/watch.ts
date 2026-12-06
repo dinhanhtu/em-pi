@@ -10,6 +10,9 @@ import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus, wantsYesNo } from "./status.ts";
 import { capturePane, listPanes } from "./tmux.ts";
 
+/** A dialog that parsed as an approval is not output scrolling past, so it is announced once two polls in a row show it. */
+export const APPROVAL_SETTLE_MS = 1_200;
+
 const hash = (s: string): string => String(Bun.hash(s));
 
 export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, now = Date.now()): Promise<void> {
@@ -30,7 +33,7 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const approval = APPROVAL_AGENTS.has(agent) ? parseApproval(text) : null;
     const asking = inferStatus(text, false, ask !== null || approval !== null) === "attention";
     // The tool box above an approval dialog keeps counting elapsed seconds, so the dialog itself says whether the screen has settled.
-    if (waits.observe(pane.paneId, approval ? hash(approval.id) : h, asking, now)) {
+    if (waits.observe(pane.paneId, approval ? hash(approval.id) : h, asking, now, approval ? APPROVAL_SETTLE_MS : undefined)) {
       const first = ask?.form.fields[0];
       const question = first?.question ? [first.question, ...first.options.map((o, i) => `${i + 1}. ${o.label}`)].join(" ") : last;
       await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && approval === null && wantsYesNo(text), ...(approval && { approval }), ...(ask && { form: true }) });
@@ -42,7 +45,7 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
   waits.forgetExcept(live);
 }
 
-export function startWatcher(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, hasSubscribers: () => boolean, everyMs = 3000): void {
+export function startWatcher(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, hasSubscribers: () => boolean, everyMs = 1000): void {
   let running = false;
   setInterval(async () => {
     if (running || !hasSubscribers()) return;

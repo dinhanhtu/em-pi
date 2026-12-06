@@ -164,16 +164,20 @@ export function accountSummary(a: { agent: string; provider: string | null; acco
   const parts: { text: string; tone: QuotaTone }[] = a.windows.map((w) => ({ text: `${w.key} ${w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining)}%`, tone: quotaTone(w.remaining) }));
   if (parts.length === 0 && a.candidates?.length) parts.push({ text: "account not known", tone: "warn" });
   else if (parts.length === 0 && a.canDetect) parts.push({ text: "account not known", tone: "warn" });
-  const c = a.context ? cardContext(a.context) : null;
+  const c = cardContext(a.context);
   if (c) parts.push(c);
-  else if (a.context) parts.push({ text: `context ${compact(a.context.tokens)}`, tone: "ok" });
   return { who, parts };
 }
 
-/** What a pane card says about the context: "context 25%" and its tone, or null when there is no window to measure against. */
+/** Where an agent whose window is unknown (Claude Code logs no suffix for a 1M model) starts to be worth compacting; the Compact button uses it too. */
+export const UNKNOWN_WINDOW_WARN = 200_000;
+
+/** What a pane card says about the context: "context 25%" with a window, "context 182K" without, and the tone. Null when there is no context. */
 export function cardContext(c: { tokens: number; window: number | null } | null | undefined): { text: string; tone: QuotaTone } | null {
-  const pct = c ? contextPercent(c) : null;
-  return pct === null ? null : { text: `context ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, tone: contextTone(pct) };
+  if (!c) return null;
+  const pct = contextPercent(c);
+  if (pct === null) return { text: `context ${compact(c.tokens)}`, tone: c.tokens >= UNKNOWN_WINDOW_WARN ? "warn" : "ok" };
+  return { text: `context ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, tone: contextTone(pct) };
 }
 
 /** "142K of 1M · 14%" with a window, "142K" without. */

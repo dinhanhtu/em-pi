@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { whenIdle } from "../idleRetry.ts";
-import { accountSummary, contextLabel, contextPercent, contextTone, timeAgo } from "../logic.ts";
+import { accountSummary, contextLabel, contextPercent, contextTone, timeAgo, UNKNOWN_WINDOW_WARN } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 import { Meter } from "./QuotaStrip.tsx";
@@ -60,7 +60,7 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const ctx = data.context;
   const ctxPct = ctx ? contextPercent(ctx) : null;
   // Claude's window is unknown here, so it is offered by size: an agent past 200K tokens is slow and costly.
-  const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= 200000);
+  const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= UNKNOWN_WINDOW_WARN);
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   return (
     <section className="pane-account" aria-label="Agent account and remaining quota">

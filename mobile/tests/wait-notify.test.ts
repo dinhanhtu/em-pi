@@ -86,3 +86,27 @@ describe("needs-you notifications", () => {
     expect(idle.observe("%1", "c", 40_000)).toBe(false);
   });
 });
+
+describe("WaitTracker with a shorter wait for approvals", () => {
+  test("a dialog seen on two polls 1.2 s apart is announced; a free-text question still needs the full wait", () => {
+    const w = new WaitTracker(6_000);
+    w.observe("%1", "busy", false, 0); // watching began before the dialog came
+    expect(w.observe("%1", "dialog", true, 500, 1_200)).toBe(false);
+    expect(w.observe("%1", "dialog", true, 1_500, 1_200)).toBe(false);
+    expect(w.observe("%1", "dialog", true, 1_800, 1_200)).toBe(true);
+    expect(w.observe("%1", "dialog", true, 9_000, 1_200)).toBe(false); // once per stretch
+    const v = new WaitTracker(6_000);
+    v.observe("%2", "busy", false, 0);
+    v.observe("%2", "screen", true, 500);
+    expect(v.observe("%2", "screen", true, 2_000)).toBe(false);
+    expect(v.observe("%2", "screen", true, 6_600)).toBe(true);
+  });
+  test("a dialog that changes under the poll restarts the wait", () => {
+    const w = new WaitTracker(6_000);
+    w.observe("%1", "busy", false, 0);
+    w.observe("%1", "a", true, 100, 1_200);
+    expect(w.observe("%1", "b", true, 1_100, 1_200)).toBe(false);
+    expect(w.observe("%1", "b", true, 2_000, 1_200)).toBe(false);
+    expect(w.observe("%1", "b", true, 2_400, 1_200)).toBe(true);
+  });
+});

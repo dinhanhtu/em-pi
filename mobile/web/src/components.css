@@ -166,7 +166,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .agent-menu summary { cursor: pointer; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); width: fit-content; }
 .agent-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .agent-menu-grid button { min-height: 44px; }
-.transcript { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.transcript { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .composer .attach-btn { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .composer .attach-btn svg { width: 22px; height: 22px; }
 .attachments { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); background: var(--surface); border-top: 1px solid var(--border); }

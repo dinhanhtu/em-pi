@@ -91,6 +91,23 @@ function parseNumbered(lines: string[]): { at: number; end: number; approval: Ap
   return { at: q, end, approval: { kind: "numbered", question, id, tool: body[0] ?? "", detail, options, cursor } };
 }
 
+/**
+ * The message of a confirmation box. omp wraps it to the pane's width (41 columns on a phone-sized pane), so the first
+ * paragraph (the command, whose own line breaks matter) keeps its lines and the paragraphs after it, prose, are joined
+ * back into sentences; each paragraph is one line of the result.
+ */
+function unwrap(cells: string[]): string {
+  const paragraphs: string[][] = [[]];
+  for (const c of cells) {
+    if (c) paragraphs.at(-1)!.push(c);
+    else if (paragraphs.at(-1)!.length) paragraphs.push([]);
+  }
+  return paragraphs
+    .filter((p) => p.length && !(p.length === 1 && /^proceed\?$/i.test(p[0]!)))
+    .map((p, i) => (i === 0 ? p.join("\n") : p.join(" ")))
+    .join("\n");
+}
+
 /** omp's yes-or-no confirmation box: a titled box, a message, Yes and No rows, and a "navigate / select / cancel" footer. */
 function parseConfirm(lines: string[]): { at: number; approval: Approval } | null {
   const at = lines.findLastIndex((l) => /^\s*[╭┌]─+ .+\?\s*─*[╮┐]?\s*$/.test(l));
@@ -110,7 +127,8 @@ function parseConfirm(lines: string[]): { at: number; approval: Approval } | nul
   const label = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, "");
   const pick = rows.slice(-3, -1); // the last two rows before the footer: Yes, No
   if (!/^yes\b/i.test(label(pick[0]!)) || !/^no\b/i.test(label(pick[1]!))) return null;
-  const detail = rows.slice(0, -3).filter((r) => !/^proceed\?$/i.test(r)).join("\n").slice(0, MAX_DETAIL);
+  const yesAt = inner.flatMap((c, i) => (c ? [i] : [])).at(-3)!;
+  const detail = unwrap(inner.slice(0, yesAt)).slice(0, MAX_DETAIL);
   const options = pick.map(label);
   const marked = pick.findIndex((r) => /^[^\p{L}\p{N}\s]/u.test(r));
   const id = createHash("sha1").update(`${title}\n${detail}`).digest("hex").slice(0, 12);

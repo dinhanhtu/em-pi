@@ -213,11 +213,13 @@ chmod 600 ~/.config/em-pi/mobile-token
      least `MOBILE_ACTIVE_MS` (10 000) and then stays unchanged for
      `MOBILE_IDLE_MS` (20 000) is reported as "looks idle". This is a heuristic:
      a long silent tool call can trigger it. The watcher polls only while at
-     least one device is subscribed.
+     least one device is subscribed, once a second.
    - **Needs you** ("omp needs you · project"): a pane whose screen ends in a question (the same check that marks a card
      *attention*: `(y/n)`, "do you want to proceed", "waiting for your input", ...) or that has an open omp `ask` form,
      and the screen has stayed unchanged for `MOBILE_WAIT_MS` (6 000), so a question scrolling past in busy output does
-     not count. One push per waiting stretch; answering ends it. A question already on screen when watching starts
+     not count. A permission dialog that parses as one (Allow tool, a confirmation, Claude Code's menu) needs only to be
+     seen on two polls in a row, about 1.5 s, and the pane's approval panel polls every second and hides the moment a button is
+     tapped (it returns after 4 s if the dialog is still there). One push per waiting stretch; answering ends it. A question already on screen when watching starts
      (server restart, first device subscribing) is not announced. It uses the finish notification's tag, so on the phone
      it replaces an older one for the same pane instead of stacking, and it stops the same quiet period from also being
      reported as "looks idle". Tapping it opens the pane. This is a screen heuristic like the idle watcher.
@@ -602,6 +604,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   session keeps it. Only on a tap, only when omp is idle (`POST /api/panes/:id/detect-account`, 409 otherwise). The pane you are talking to is working whenever you look, so the button then waits for the end of the run, retrying every 4 s while the page is open for up to 10 minutes; tap again to cancel. The answer is kept for
   a week per omp session (`~/.config/em-pi/detected-accounts.json`, mode 600), so leaving the pane, switching to Screen and back or
   restarting the dashboard does not lose it; the button then reads *Ask again*, for when the account was re-pinned from the pane.
+- **Context on a Claude Code card.** A Claude Code pane's card shows "context 183K", read from the last reply in its session log, in
+  amber from 200K (the same point where the Compact button appears). It shows tokens, not a percent: the log names the model but
+  not whether it has a 200K or a 1M window, and a wrong percent would be worse than none.
 - **Find a pane.** Once the Panes list has four or more panes, a *Find a pane* box appears under the Agents / All panes chips. Every
   word typed has to match somewhere in the pane's name, project folder, path, tmux target, agent, status, your last prompt or the
   agent's last reply (case-insensitive, any order), so "koufu attention" finds the Koufu agent that is waiting for you. While it is

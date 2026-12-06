@@ -166,7 +166,8 @@ export class WaitTracker {
   private readonly panes = new Map<string, WaitState>();
   constructor(private readonly settleMs = 6_000) {}
 
-  observe(paneId: string, hash: string, asking: boolean, now: number): boolean {
+  /** `settleMs` overrides the wait for a question that is certainly one (a parsed approval dialog), which needs only to be seen twice. */
+  observe(paneId: string, hash: string, asking: boolean, now: number, settleMs = this.settleMs): boolean {
     let s = this.panes.get(paneId);
     // A question already on screen when watching starts is not news: only ones that appear afterwards are announced.
     if (!s) this.panes.set(paneId, (s = { hash, since: now, fired: asking }));
@@ -178,7 +179,7 @@ export class WaitTracker {
       Object.assign(s, { hash, since: now });
       return false;
     }
-    if (s.fired || now - s.since < this.settleMs) return false;
+    if (s.fired || now - s.since < settleMs) return false;
     s.fired = true;
     return true;
   }

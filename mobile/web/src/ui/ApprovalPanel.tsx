@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import type { Approval } from "../types.ts";
+
+/** How long a tapped dialog is hidden while omp redraws; after that it is shown again if it is still there. */
+const ANSWER_GRACE_MS = 4000;
 
 const isDeny = (label: string) => /^(deny|no|reject)\b/i.test(label);
 const choiceOf = (a: Approval, i: number): "approve" | "deny" | number => (i === 0 ? "approve" : isDeny(a.options[i]!) ? "deny" : i);
@@ -9,18 +12,27 @@ const choiceOf = (a: Approval, i: number): "approve" | "deny" | number => (i ===
 /** The permission dialog of an omp, Claude Code, Gemini or opencode pane: what it would run, and a button per choice. The server checks the dialog is still this one. */
 export function ApprovalPanel({ paneId }: { paneId: string }) {
   const base = `/api/panes/${encodeURIComponent(paneId)}/approval`;
-  const open = usePoll<{ approval: Approval | null }>(base, 2000);
+  const open = usePoll<{ approval: Approval | null }>(base, 1000);
   const [sending, setSending] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The dialog stays on screen for a moment after a tap (omp has to redraw), so the panel hides at once and comes back only
+  // if the same dialog is still there seconds later: the key did not take.
+  const [answered, setAnswered] = useState<string | null>(null);
+  useEffect(() => {
+    if (answered === null) return;
+    const t = setTimeout(() => setAnswered(null), ANSWER_GRACE_MS);
+    return () => clearTimeout(t);
+  }, [answered]);
   const a = open.data?.approval;
-  if (!a) return null;
+  if (!a || a.id === answered) return null;
 
   const answer = async (i: number) => {
     setSending(i);
     setError(null);
     try {
       await post(base, { id: a.id, choice: choiceOf(a, i) });
-      open.reload();
+      setAnswered(a.id);
+      setTimeout(open.reload, 300);
     } catch (err) {
       setError((err as Error).message);
     } finally {

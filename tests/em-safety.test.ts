@@ -53,3 +53,45 @@ describe("cc-safety-net's Pi extension loads against our shim", () => {
     expect(await handlers[0]!({ type: "tool_call", toolName: "bash", input: { command: "ls -la" } }, ctx)).toBeUndefined();
   });
 });
+
+describe("removing files inside the working folder", () => {
+  const { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } = require("node:fs") as typeof import("node:fs");
+  const { tmpdir } = require("node:os") as typeof import("node:os");
+  const { join } = require("node:path") as typeof import("node:path");
+  const { isProjectRemoval } = require("../extensions/guard-rm.ts") as typeof import("../extensions/guard-rm.ts");
+  const ask = { decision: "ask", reason: "rm -rf is destructive", rule: "core.filesystem:rm-rf-general" } as const;
+  const root = mkdtempSync(join(tmpdir(), "em-rm-"));
+  const proj = join(root, "proj");
+  const outside = join(root, "other");
+  mkdirSync(join(proj, "dist"), { recursive: true });
+  mkdirSync(join(proj, ".git"));
+  mkdirSync(outside);
+  writeFileSync(join(outside, "keep.txt"), "x");
+  symlinkSync(outside, join(proj, "link"));
+  const yes = (c: string) => isProjectRemoval(c, proj);
+
+  test("a plain remove of paths below the working folder is allowed, in the usual spellings", () => {
+    for (const c of ["rm -rf dist", "rm -r dist/", "rm -fr dist build", "rm -rf -- dist", "rm -rfv ./dist", "rm --recursive --force dist", "rm -f a.txt", "rm -rf 'my dir'", `rm -rf ${join(proj, "dist")}`, "rm -rf dist/*", "rm -rf dist/*.map", "unlink a.txt", "rm -rf dist/../build"]) expect([c, yes(c)]).toEqual([c, true]);
+  });
+  test("anything that leaves the folder, is protected, or cannot be read with certainty is not", () => {
+    for (const c of ["rm -rf .", "rm -rf ..", "rm -rf ../other", `rm -rf ${outside}`, "rm -rf *", "rm -rf d*", "rm -rf .git", "rm -rf .git/hooks", "rm -rf .env", "rm -rf .env.local", "rm -rf .*", "rm -rf ~/x", "rm -rf /etc/x", "rm -rf link/", "rm -rf link/*", "rm -rf dist/../../other", "rm -rf $HOME/x", 'rm -rf "$DIR"', "rm -rf `pwd`", "rm -rf dist && rm -rf /", "rm -rf dist; ls", "rm -rf dist | cat", "rm -rf dist > x", "sudo rm -rf dist", "cd .. && rm -rf dist", "rm -rf --no-preserve-root dist", "rm -rf", "rm", "echo rm -rf dist", "rm -rf {a,b}", "rm -rf dist\nls", "rm -rf 'dist"]) expect([c, yes(c)]).toEqual([c, false]);
+  });
+  test("a folder that is the home, the root or a system folder is never treated as a project", () => {
+    for (const cwd of ["/", require("node:os").homedir(), "/etc", "/usr"]) expect([cwd, isProjectRemoval("rm -rf x", cwd)]).toEqual([cwd, false]);
+  });
+  test("decide lets such a remove through without asking, headless too, but still asks about anything else dcg asked about", () => {
+    expect(decide(ask, "rm -rf dist", true, proj).kind).toBe("allow");
+    expect(decide(ask, "rm -rf dist", false, proj).kind).toBe("allow");
+    expect(decide(ask, "rm -rf ../other", true, proj).kind).toBe("confirm");
+    expect(decide(ask, "rm -rf ../other", false, proj).kind).toBe("block");
+    expect(decide(ask, "rm -rf dist", true).kind).toBe("confirm"); // no folder known
+    expect(decide({ ...ask, decision: "deny" }, "rm -rf dist", true, proj).kind).toBe("block");
+    expect(decide("failed", "rm -rf dist", true, proj).kind).toBe("confirm"); // an unchecked command is still unchecked
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: the folder's own cleanup runs, the neighbour's does not", async () => {
+    const ok = decide(await runDcg("rm -rf dist", proj), "rm -rf dist", true, proj);
+    const no = decide(await runDcg("rm -rf ../other", proj), "rm -rf ../other", true, proj);
+    expect([ok.kind, no.kind]).toEqual(["allow", "confirm"]);
+    rmSync(root, { recursive: true, force: true });
+  });
+});

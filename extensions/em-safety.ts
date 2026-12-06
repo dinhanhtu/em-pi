@@ -62,7 +62,7 @@ export default function emSafety(pi: ExtensionAPI): void {
       warnedMissing = true;
       ctx.ui?.notify("dcg is not installed: destructive-command checks are off (see config/guard/README.md)", "warning");
     }
-    const action = decide(result, cmd, ctx.hasUI);
+    const action = decide(result, cmd, ctx.hasUI, ctx.cwd ?? process.cwd());
     if (action.kind === "block") return { block: true, reason: action.reason };
     if (action.kind === "notify") ctx.ui?.notify(action.text, "warning");
     if (action.kind === "confirm" && !(await ctx.ui.confirm(action.title, action.body))) return { block: true, reason: action.declined };

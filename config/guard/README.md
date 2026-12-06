@@ -49,6 +49,10 @@ config/guard/verify.sh           # feeds commands through the hook protocols; ex
 - Default mode is **ask**: a hard deny stops an agent mid-task on routine work (`podman rm -f` on a dev stack).
   Rules with no routine use (`rm -rf /`, `find / -delete`, `mkfs`, `dd of=/dev/…`) are pinned to **deny**.
 - Extra packs: database, kubernetes, cloud, containers, remote ssh/scp/rsync, secrets, GitHub, package managers, chmod.
+- Removing files inside the folder the agent was started in is not asked about (`extensions/guard-rm.ts`): one plain `rm` or `unlink`
+  whose every path is below the working folder, not `.git`, `.ssh`, `.gnupg`, `.aws` or `.env*`, not a system folder, and not through
+  a symlink out. Pipes, `&&`, variables, `~`, `sudo` and globs that could match dotfiles still go to dcg. A path outside the folder
+  is still stopped (cc-safety-net blocks it before dcg is asked).
 - `allow-commands.txt`: exact commands allowed without asking (`rm -rf node_modules`, `dist`, `build`, `.next`, `target`).
 - To let one command through once: run it yourself, or `dcg allow-once <code>` from the block message.
 
