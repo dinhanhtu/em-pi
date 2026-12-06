@@ -24,7 +24,7 @@ import { paneMutes } from "./pane-mutes.ts";
 import { takeWatch } from "./pane-watches.ts";
 import { queue } from "./queued.ts";
 import { startQueueRunner } from "./queue-start.ts";
-import { alertLog, recorded } from "./alert-log.ts";
+import { alertLog, recordMuted, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
@@ -60,7 +60,7 @@ const sendAll = async (payload: PushPayload): Promise<number> => {
   return sent + apps;
 };
 const deliver = recorded(snoozable(sendAll, snooze()), alertLog(), () => snooze().until() !== null);
-const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null, takeWatch);
+const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null, takeWatch, recordMuted(alertLog()));
 const digest = new Digest(deliver);
 digest.start();
 new QuotaWatch(deliver).start();

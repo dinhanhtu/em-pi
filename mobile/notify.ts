@@ -71,6 +71,8 @@ export class Notifier {
     private readonly now: () => number = Date.now,
     private readonly muted: (paneId: string) => boolean = () => false,
     private readonly takeWatch: (paneId: string) => boolean = () => false,
+    /** Told of a notification a mute held back, so it can still be looked up afterwards. */
+    private readonly onMuted: (p: PushPayload) => void = () => {},
   ) {}
 
   async finish(ev: FinishEvent): Promise<{ sent: number; deduped: boolean }> {
@@ -82,7 +84,10 @@ export class Notifier {
       this.last.set(key, at);
       return { sent: await this.deliver(buildPayload(ev, true)), deduped: false };
     }
-    if (ev.paneId && this.muted(ev.paneId)) return { sent: 0, deduped: false };
+    if (ev.paneId && this.muted(ev.paneId)) {
+      this.onMuted(buildPayload(ev));
+      return { sent: 0, deduped: false };
+    }
     const prev = this.last.get(key);
     if (prev !== undefined && at - prev < DEDUPE_MS) return { sent: 0, deduped: true };
     this.last.set(key, at);

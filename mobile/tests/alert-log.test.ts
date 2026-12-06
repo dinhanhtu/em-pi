@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleAlerts } from "../alert-routes.ts";
-import { AlertLog, KEEP_MS, MAX_ALERTS, recorded } from "../alert-log.ts";
+import { AlertLog, KEEP_MS, MAX_ALERTS, recordMuted, recorded } from "../alert-log.ts";
 import type { PushPayload } from "../push.ts";
 import { SnoozeStore, snoozable } from "../snooze.ts";
 import { alertSub } from "../web/src/logic.ts";
@@ -143,5 +143,21 @@ describe("what the phone shows", () => {
     expect(heldSince([a(5, true)], 5)).toBe(0); // seen at that very moment
     expect(heldSince([], 0)).toBe(0);
     expect(heldSince([a(1, false)], 0)).toBe(0); // sent alerts reached the device already
+  });
+});
+
+describe("alerts a pane mute held back", () => {
+  test("are logged as muted, not as held by a snooze, and survive a reload", () => {
+    const dir = mkdtempSync(join(tmpdir(), "empi-alerts-"));
+    const file = join(dir, "alerts.json");
+    const log = new AlertLog(file, () => 5000);
+    recordMuted(log)({ title: "omp finished", body: "done", paneId: "%3", tag: "t", kind: "idle" });
+    const [a] = new AlertLog(file, () => 5000).list();
+    expect([a?.muted, a?.held, a?.paneId]).toEqual([true, false, "%3"]);
+    expect(heldSince(new AlertLog(file, () => 5000).list(), 0)).toBe(0); // the snooze badge counts snoozes only
+    rmSync(dir, { recursive: true, force: true });
+  });
+  test("say so in the list's second line", () => {
+    expect(alertSub({ kind: "idle", at: 0, held: false, muted: true }, 60_000)).toBe("looks idle \u00b7 1m ago \u00b7 pane muted, not sent");
   });
 });

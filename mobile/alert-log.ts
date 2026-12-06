@@ -22,6 +22,8 @@ export interface Alert {
   view: "stats" | null;
   /** True when a snooze stopped it from being sent. */
   held: boolean;
+  /** True when the pane's mute stopped it from being sent (absent in entries written before mutes were recorded). */
+  muted?: boolean;
 }
 
 export class AlertLog {
@@ -50,7 +52,7 @@ export class AlertLog {
     return this.load().filter((a) => a.at >= cutoff);
   }
 
-  record(p: PushPayload, held: boolean): void {
+  record(p: PushPayload, held: boolean, muted = false): void {
     const at = this.now();
     const alert: Alert = {
       id: `${at}-${++this.seq}`,
@@ -61,6 +63,7 @@ export class AlertLog {
       paneId: p.paneId,
       view: p.view ?? null,
       held,
+      ...(muted && { muted: true }),
     };
     this.items = [alert, ...this.list()].slice(0, MAX_ALERTS);
     this.save();
@@ -93,3 +96,12 @@ export function recorded(deliver: (p: PushPayload) => Promise<number>, log: Aler
     return deliver(p);
   };
 }
+
+/** For the notifier: a notification a pane's mute held back goes in the log, marked muted. */
+export const recordMuted = (log: AlertLog) => (p: PushPayload): void => {
+  try {
+    log.record(p, false, true);
+  } catch (err) {
+    console.warn(`alert log failed: ${(err as Error).message}`);
+  }
+};

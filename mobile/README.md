@@ -326,7 +326,9 @@ Spec: `specs/002-session-transcripts/`.
 - **Mute a pane's finished alerts.** *Mute 1h* and *Mute 8h* on a pane's card hold back its "finished" and "looks idle"
   notifications until the time shown (*Unmute* lifts it). A question or an approval still comes through, since that is an
   agent waiting on you. `POST /api/panes/<id>/mute {minutes: 0|60|480}`, kept in `~/.config/em-pi/pane-mutes.json` and
-  shared by every device; it always ends on its own, because pane ids start again from %0 when tmux restarts.
+  shared by every device; it always ends on its own, because pane ids start again from %0 when tmux restarts. What a mute holds back
+  is still written to *Recent alerts*, marked "pane muted, not sent", so a muted pane that finished can be found there (it does not
+  count towards the snooze badge).
 - **Waiting count in the tab title and app icon.** With agents waiting on you the tab reads "(2) em-pi", and where the
   browser supports it (an installed web app) the icon carries the same number.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when

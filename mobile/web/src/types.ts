@@ -197,7 +197,7 @@ export type Route =
   | { name: "alerts" }
   | { name: "share" };
 
-/** A notification the server raised: sent, or held back by a snooze. */
+/** A notification the server raised: sent, or held back by a snooze or a pane's mute. */
 export interface AlertItem {
   id: string;
   at: number;
@@ -207,6 +207,7 @@ export interface AlertItem {
   paneId: string | null;
   view: "stats" | null;
   held: boolean;
+  muted?: boolean;
 }
 
 export interface QuotaWindow {

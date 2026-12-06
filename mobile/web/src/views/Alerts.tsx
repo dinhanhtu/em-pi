@@ -41,7 +41,7 @@ export function Alerts() {
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {list.data?.alerts.length === 0 && <div className="notice">No alerts in the last week.</div>}
         {list.data?.alerts.map((a) => (
-          <button key={a.id} className={`card search-hit alert-row${a.held ? " held" : ""}`} disabled={!a.paneId && !a.view} onClick={() => open(a)}>
+          <button key={a.id} className={`card search-hit alert-row${a.held || a.muted ? " held" : ""}`} disabled={!a.paneId && !a.view} onClick={() => open(a)}>
             <span className="sub">{alertSub(a)}</span>
             <span className="snippet"><strong>{a.title}</strong>{a.body ? ` · ${a.body}` : ""}</span>
           </button>

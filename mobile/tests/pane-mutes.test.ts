@@ -43,4 +43,12 @@ describe("a muted pane's notifications", () => {
     expect(sent).toEqual(["idle", "needs"]);
     expect(covered).toContain("%3");
   });
+
+  test("what a mute holds back is handed on to be recorded, not lost; what is sent is not", async () => {
+    const held: string[] = [];
+    const n = new Notifier(async () => 1, () => {}, () => 0, (id) => id === "%3", () => false, (p) => held.push(`${p.kind}:${p.paneId}`));
+    await n.finish(ev);
+    await n.finish({ ...ev, paneId: "%4" });
+    expect(held).toEqual(["idle:%3"]);
+  });
 });
