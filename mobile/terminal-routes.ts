@@ -1,14 +1,14 @@
 // HTTP, websocket and SSH routes for pane terminals. ttyd listens on loopback only; everything
 // reaches it through here, behind the same token as the rest of the dashboard.
-// POST /api/panes/:id/termkey {key|text} sends a key a phone keyboard lacks (term-keys.ts).
+// POST /api/panes/:id/termkey {key|text|line} sends a key a phone keyboard lacks, or a command line to a shell prompt (term-keys.ts).
 
 import type { Server, ServerWebSocket } from "bun";
 import { hostname, userInfo } from "node:os";
-import { PANE_ID_RE } from "./agents.ts";
+import { PANE_ID_RE, launchHost } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
 import { sshInfo, Terminals, termPath, type Launcher } from "./terminal.ts";
 import { termKey } from "./term-keys.ts";
-import { listPanes, sendKey, sendText } from "./tmux.ts";
+import { listPanes, sendKey, sendLiteralLine, sendText } from "./tmux.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const ttydBin = (): string => process.env.TTYD_BIN ?? "ttyd";
@@ -89,9 +89,13 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
     const pane = (await listPanes()).find((p) => p.paneId === paneId);
     if (!pane) return fail(404, "Pane not found.");
     if (api[2] === "termkey") {
-      const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown } | null);
+      const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown; line?: unknown } | null);
       if (!k) return fail(400, "That key is not offered.");
-      await ("named" in k ? sendKey(paneId, k.named) : sendText(paneId, k.literal));
+      if ("line" in k) {
+        // Typed at a prompt only: into an editor or any other program it would be keystrokes, not a command.
+        if (launchHost(pane.command) !== "shell") return fail(409, "This pane is not at a shell prompt.");
+        await sendLiteralLine(paneId, k.line);
+      } else await ("named" in k ? sendKey(paneId, k.named) : sendText(paneId, k.literal));
       return Response.json({ ok: true });
     }
     if (!wantPost) return Response.json({ ok: true, ...sshInfo(pane, { host: await sshHost(), user: userInfo().username, port: Number(process.env.MOBILE_SSH_PORT) || 22, tmuxTmpdir: process.env.TMUX_TMPDIR }) });

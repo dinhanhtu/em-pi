@@ -15,6 +15,7 @@ import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
+import { TermKeys } from "../ui/TermKeys.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
@@ -92,7 +93,7 @@ export function PaneView({ id }: { id: string }) {
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data?.agent && <button aria-pressed={data.watching} title="One notification when its current run ends" onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
         {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
-        {data?.interactive && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
+        {(data?.interactive || data?.launch === "shell") && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
         </div>
         <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
         </div>
@@ -138,7 +139,17 @@ export function PaneView({ id }: { id: string }) {
           <Composer draftKey={`draft:${id}:${data.project}`} ghost={ghost.data?.ghost ?? null} onSend={(text) => act(() => post(`${base}/send`, { text }))} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
-        data && (data.launch ? <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} /> : <div className="readonly">This pane is not running an agent: view only.</div>)
+        data && (data.launch ? (
+          <>
+            {data.launch === "shell" && (
+              <>
+                {keys && <TermKeys paneId={id} />}
+                <Composer shell draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} />
+              </>
+            )}
+            <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} />
+          </>
+        ) : <div className="readonly">This pane is not running an agent: view only.</div>)
       )}
     </div>
   );

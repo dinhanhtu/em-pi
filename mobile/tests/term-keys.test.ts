@@ -15,4 +15,10 @@ describe("keys offered for a shell's terminal", () => {
       expect(termKey(body as never)).toBeNull();
     }
   });
+
+  test("a command line is one line of printable text, not blank, not over the length limit", () => {
+    expect(termKey({ line: "git status -sb" })).toEqual({ line: "git status -sb" });
+    expect(termKey({ line: "echo 'héllo' | wc -c" })).toEqual({ line: "echo 'héllo' | wc -c" });
+    for (const line of ["", "   ", "a\nb", "a\rb", "a\x03", "a\x1b[A", "x".repeat(4001), 5, null]) expect(termKey({ line } as never)).toBeNull();
+  });
 });

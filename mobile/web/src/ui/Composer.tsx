@@ -68,11 +68,11 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach: (file: Blob) => Promise<string>; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach?: (file: Blob) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useDraft(draftKey);
   const [recent, remember] = useRecent();
   const [busy, setBusy] = useState(false);
-  const { files, uploading, error, setError, picker, attach, drop, clear } = useAttachments(onAttach);
+  const { files, uploading, error, setError, picker, attach, drop, clear } = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const box = useRef<HTMLTextAreaElement>(null);
   const filled = useRef<string | null>(null);
   const [suggested, setSuggested] = useState<string | null>(null);
@@ -91,6 +91,7 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
   // A picture or text shared from another app (Android) arrives here once the user has picked this pane: it is only
   // put in the box, so the user can add words or remove it before pressing Send.
   useEffect(() => {
+    if (shell) return; // a shared picture is for an agent: leave it until one is picked
     const shared = takeShare();
     if (!shared) return;
     if (shared.text) setText(shared.text);
@@ -135,15 +136,15 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
     <>
       <AttachmentStrip files={files} uploading={uploading} error={error} drop={drop} />
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
-      <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />
+      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <AttachButton picker={picker} attach={attach} />
+        {!shell && <AttachButton picker={picker} attach={attach} />}
         <textarea
           ref={box}
           rows={1}
           value={text}
-          placeholder="Message the agent"
-          aria-label="Message to the agent"
+          placeholder={shell ? "Run a command" : "Message the agent"}
+          aria-label={shell ? "Command to run" : "Message to the agent"}
           enterKeyHint="send"
           autoCapitalize="off"
           onChange={(e) => {

@@ -770,6 +770,11 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   anything else is refused. Tapping a key does not take focus from the terminal, so the phone keyboard should stay open
   [INFERENCE: checked in a desktop browser, not on a phone]. The keys go to the pane through tmux, so they work for any
   pane the Terminal view opens.
+- **Run a command in a shell pane** (`POST /api/panes/:id/termkey {line}`, write token): a pane at a plain shell prompt
+  (bash, zsh, fish...) shows the same two key rows and a *Run a command* box above the *omp / agy / claude* buttons, so
+  `git pull` and its output are on one page. Send clears what was half-typed, types the line and presses Enter. The line is
+  one line of printable text (4000 characters at most, no control characters or newline); the server refuses it with 409 unless the
+  pane's foreground program is a shell, so it never types into an editor or a running program. *Keys* hides the rows.
 - **Jump to the top or bottom of the Terminal view** (`GET /api/panes/:id/scroll` answers `{scrolled, canTop}`,
   `POST /api/panes/:id/top` and `/bottom`): swiping up in the ttyd terminal puts tmux in its scrollback
   (copy mode). While the pane is scrolled a *Bottom* button appears in the header and
