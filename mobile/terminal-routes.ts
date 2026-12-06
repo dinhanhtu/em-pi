@@ -1,12 +1,14 @@
 // HTTP, websocket and SSH routes for pane terminals. ttyd listens on loopback only; everything
 // reaches it through here, behind the same token as the rest of the dashboard.
+// POST /api/panes/:id/termkey {key|text} sends a key a phone keyboard lacks (term-keys.ts).
 
 import type { Server, ServerWebSocket } from "bun";
 import { hostname, userInfo } from "node:os";
 import { PANE_ID_RE } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
 import { sshInfo, Terminals, termPath, type Launcher } from "./terminal.ts";
-import { listPanes } from "./tmux.ts";
+import { termKey } from "./term-keys.ts";
+import { listPanes, sendKey, sendText } from "./tmux.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const ttydBin = (): string => process.env.TTYD_BIN ?? "ttyd";
@@ -72,7 +74,7 @@ const copy = (src: Headers, strip: Set<string>): Headers => {
 
 /** `Response`: answer it. "upgraded": the websocket took over. null: not a terminal route. */
 export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>, token: string | null): Promise<Response | "upgraded" | null> {
-  const api = url.pathname.match(/^\/api\/panes\/([^/]+)\/(terminal|ssh)$/);
+  const api = url.pathname.match(/^\/api\/panes\/([^/]+)\/(terminal|ssh|termkey)$/);
   const proxied = url.pathname.match(/^\/term\/(\d+)(\/.*)?$/);
   if (!api && !proxied) return null;
   if (process.env.MOBILE_TERMINAL === "off") return fail(403, "Terminals are disabled (MOBILE_TERMINAL=off).");
@@ -80,12 +82,18 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
   if (denied) return denied;
 
   if (api) {
-    const wantPost = api[2] === "terminal";
+    const wantPost = api[2] !== "ssh";
     if ((req.method === "POST") !== wantPost || (!wantPost && req.method !== "GET")) return fail(405, "Method not allowed.");
     const paneId = decodeURIComponent(api[1]!);
     if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
     const pane = (await listPanes()).find((p) => p.paneId === paneId);
     if (!pane) return fail(404, "Pane not found.");
+    if (api[2] === "termkey") {
+      const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown } | null);
+      if (!k) return fail(400, "That key is not offered.");
+      await ("named" in k ? sendKey(paneId, k.named) : sendText(paneId, k.literal));
+      return Response.json({ ok: true });
+    }
     if (!wantPost) return Response.json({ ok: true, ...sshInfo(pane, { host: await sshHost(), user: userInfo().username, port: Number(process.env.MOBILE_SSH_PORT) || 22, tmuxTmpdir: process.env.TMUX_TMPDIR }) });
     try {
       await terminals.open(pane);

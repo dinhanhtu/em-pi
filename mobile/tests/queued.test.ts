@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { QueueRunner, SETTLE_MS, type RunnerDeps } from "../queue-runner.ts";
 import { handleQueued } from "../queued-routes.ts";
-import { MAX_QUEUED, QueueStore, STALE_MS, type Queued } from "../queued.ts";
+import { MAX_QUEUED, QueueStore, STALE_MS, lineOf, type Queued } from "../queued.ts";
 import type { PaneStatus } from "../status.ts";
 import type { PaneInfo } from "../tmux.ts";
 
@@ -132,5 +132,72 @@ describe("queue store and routes", () => {
     expect(list.items[0]).not.toHaveProperty("key");
     expect((await call(store, "POST", `/api/queued/${other.id}/cancel`)).status).toBe(200);
     expect((await call(store, "POST", `/api/queued/${other.id}/cancel`)).status).toBe(404);
+  });
+});
+
+describe("pictures with a queued message", () => {
+  const pics = join(dir, "uploads");
+  mkdirSync(pics, { recursive: true });
+  const png = (name: string) => (writeFileSync(join(pics, name), "x"), join(pics, name));
+  const withUploads = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    const old = process.env.MOBILE_UPLOAD_DIR;
+    process.env.MOBILE_UPLOAD_DIR = pics;
+    try {
+      return await fn();
+    } finally {
+      if (old === undefined) delete process.env.MOBILE_UPLOAD_DIR;
+      else process.env.MOBILE_UPLOAD_DIR = old;
+    }
+  };
+  const post = (body: unknown) => {
+    const url = new URL("http://x/api/panes/%253/queue");
+    return handleQueued(new Request(url.href, { method: "POST", headers: { authorization: "Bearer tok", "content-type": "application/json" }, body: JSON.stringify(body) }), url, "tok", new QueueStore(join(dir, `p${++n}.json`)), 1_000_000).then((r) => r!);
+  };
+
+  test("only a file this server saved as an upload is accepted, at most four, and one that is still there", async () => {
+    await withUploads(async () => {
+      const good = png("20261206150000-0123abcd.png");
+      expect((await post({ text: "", files: ["/etc/passwd"] })).status).toBe(400);
+      expect((await post({ text: "", files: [`${pics}/../uploads/20261206150000-0123abcd.png`] })).status).toBe(400);
+      expect((await post({ text: "", files: [join(pics, "notes.txt")] })).status).toBe(400);
+      expect((await post({ text: "", files: [join(pics, "20261206150000-ffffffff.png")] })).status).toBe(400);
+      expect((await post({ text: "", files: [good, good, good, good, good] })).status).toBe(400);
+      expect((await post({ text: "", files: "x" })).status).toBe(400);
+      expect((await post({ text: "", files: [] })).status).toBe(400);
+      expect((await post({ text: "", files: [good] })).status, "valid: only the missing pane stops it").not.toBe(400);
+    });
+  });
+
+  test("a message with pictures may not wait past the week uploads are kept", async () => {
+    await withUploads(async () => {
+      const good = png("20261206150001-0123abce.png");
+      expect((await post({ text: "hi", files: [good], at: 1_000_000 + 6 * 86_400_000 })).status).toBe(400);
+      expect((await post({ text: "hi", files: [good], at: 1_000_000 + 4 * 86_400_000 })).status).not.toBe(400);
+    });
+  });
+
+  test("the line typed in is @path for each picture, a space, the words; a picture gone by then is left out and counted", () => {
+    const a = png("20261206150002-0123abcf.png");
+    expect(lineOf({ text: "what is this?", files: [a] })).toEqual({ line: `@${a} what is this?`, missing: 0 });
+    expect(lineOf({ text: "", files: [a] }).line).toBe(`@${a} `);
+    const gone = join(pics, "20261206150003-00000000.png");
+    expect(lineOf({ text: "hi", files: [gone, a] })).toEqual({ line: `@${a} hi`, missing: 1 });
+    expect(lineOf({ text: "plain" })).toEqual({ line: "plain", missing: 0 });
+  });
+
+  test("the runner types that line, with a picture that has gone left out", async () => {
+    const a = png("20261206150004-0123abd0.png");
+    const gone = join(pics, "20261206150005-00000001.png");
+    const { runner, state } = rig([row({ text: "look", files: [gone, a] })]);
+    await runner.tick(0);
+    await runner.tick(SETTLE_MS);
+    expect(state.sent).toEqual([`@${a} look`]);
+    expect(state.told).toEqual(["Sent your queued message · proj"]);
+  });
+
+  test("a stored row with a damaged files list is ignored, an old row without one still loads", () => {
+    const f = join(dir, "mixed.json");
+    writeFileSync(f, JSON.stringify([row({ id: "old" }), { ...row({ id: "bad" }), files: [1] }, row({ id: "new", files: ["/p"] })]));
+    expect(new QueueStore(f).list().map((r) => r.id)).toEqual(["old", "new"]);
   });
 });

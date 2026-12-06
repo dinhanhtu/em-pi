@@ -347,8 +347,11 @@ Spec: `specs/002-session-transcripts/`.
   agent has been idle for 8 seconds: never over a question or an approval, never into a run that is still going. Two for
   one pane go out one at a time. A message names its pane by tmux server, pane id, folder and agent, and is dropped (with
   a notification) if that pane is gone or runs something else, or if the agent never went idle within a day. A
-  notification says when one was sent. At most 20 wait. `GET /api/queued?pane=`, `POST /api/panes/<id>/queue
-  {text, at?}`, `POST /api/queued/<id>/cancel`; kept in `~/.config/em-pi/queued-messages.json` (mode 600).
+  notification says when one was sent. At most 20 wait. The paperclip in the box attaches up to 4 pictures (uploaded as in the
+  composer; a message may be pictures alone): at send time the agent gets `@<path>` for each, a space, then your words, and a
+  picture deleted meanwhile is left out and the notification says so. A message with pictures can wait 5 days at most, because
+  uploads are kept a week. `GET /api/queued?pane=`, `POST /api/panes/<id>/queue
+  {text, files?, at?}` (`files` are paths `/image` returned; any other path is refused), `POST /api/queued/<id>/cancel`; kept in `~/.config/em-pi/queued-messages.json` (mode 600).
 - **Snooze all alerts.** The moon button in the header offers *1 hour* or *4 hours*: for every device, the server sends
   no notification at all meanwhile (questions and approvals included, unlike a pane mute), and what was held back is
   not replayed afterwards. *End snooze* lifts it early; it always ends on its own. `GET /api/snooze` and
@@ -759,6 +762,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   page to be secure (the tunnel is; `localhost` counts), and falls back to the older copy command
   otherwise. It copies what the screen shows (the last 120 lines); for the whole conversation use the
   Transcript.
+- **Terminal keys** (`POST /api/panes/:id/termkey {key}` or `{text}`, write token): *term* beside *omp*, *claude* and *agy* on
+  *Open a project* opens a plain shell in the project and goes straight to its Terminal view. That view has a *Keys* button
+  (on by default) for two rows a phone keyboard lacks: Esc, Enter, arrows, Tab, ^C, y, n, Ctrl and Alt (armed for the next key), brackets,
+  Backspace and *⋯* (the same quick keys as an agent pane), then ^D ^Z ^L ^R ^A ^E ^U ^W, `~ | / \ - _ $ & * < > { }`, and F1 to F12.
+  The server accepts only those: tmux key names, Ctrl or Alt with a letter, F1 to F12, and one of those symbols typed as it is;
+  anything else is refused. Tapping a key does not take focus from the terminal, so the phone keyboard should stay open
+  [INFERENCE: checked in a desktop browser, not on a phone]. The keys go to the pane through tmux, so they work for any
+  pane the Terminal view opens.
 - **Jump to the top or bottom of the Terminal view** (`GET /api/panes/:id/scroll` answers `{scrolled, canTop}`,
   `POST /api/panes/:id/top` and `/bottom`): swiping up in the ttyd terminal puts tmux in its scrollback
   (copy mode). While the pane is scrolled a *Bottom* button appears in the header and
@@ -1015,4 +1026,4 @@ app header (next to the pin); the tab title and app icon badge count waiting age
 `$EM_ROUTINES_STATE/runs/<routine>/*.json`: "failed at scan · 12m ago" with the reason, "waiting for
 you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting; the first tap turns it into "Run it?" and a second within 4 s runs it, so a stray tap starts nothing)
 start `em routine retry|run <routine>` in the background; set `EM_ROUTINE_BIN` to use another `em`.
-A looping routine's card shows "pass 2 of 3 · until 19:00" (or "loop over: 3 passes done") and names the task it works ("running at work · task 3/7: Add filter"). *Steps (n)* on a card opens the run's steps one per line ("scan: done · 7 items", the failing step in red with its reason). *Stop run* (shown while a run is in progress; the first tap asks "Stop it?", a second within 4 s stops) ends the run: its running command is killed together with what it started, an open question is withdrawn, and the run shows as abandoned, not failed (no failure push), by running `em routine stop`. *Pause 1 day* / *Pause 1 week* hold a routine (no new scheduled runs; one in progress carries on) and *Resume* lifts it, running `em routine pause|resume`; a held routine shows "on hold until Dec 13, 15:21", any other one "next run today 14:30" / "tomorrow 09:00" / "Mon 09:00" (from `em routine list --json`; it follows days, windows, the repeat gap and a pause, and is blank while a run is in progress). Routines that have never run are listed too, with their schedule and *Run now*, and a routine file that fails to load is shown as a red line: the dashboard asks `em routine list --json` (cached for 30 s; an `em` without it or failing gives an empty list). It sees the routines `em` finds from the dashboard's folder and `~/.config/em/routines`.
+Each card also shows the routine's description and schedule, and *Plan (n steps)* lists every step with its kind, what it runs (a command, a URL without its query, a question), its timeout, retries, and the steps inside an `each`. A looping routine's card shows "pass 2 of 3 · until 19:00" (or "loop over: 3 passes done") and names the task it works ("running at work · task 3/7: Add filter"). *Steps (n)* on a card opens the run's steps one per line ("scan: done · 7 items", the failing step in red with its reason). *Stop run* (shown while a run is in progress; the first tap asks "Stop it?", a second within 4 s stops) ends the run: its running command is killed together with what it started, an open question is withdrawn, and the run shows as abandoned, not failed (no failure push), by running `em routine stop`. *Pause 1 day* / *Pause 1 week* hold a routine (no new scheduled runs; one in progress carries on) and *Resume* lifts it, running `em routine pause|resume`; a held routine shows "on hold until Dec 13, 15:21", any other one "next run today 14:30" / "tomorrow 09:00" / "Mon 09:00" (from `em routine list --json`; it follows days, windows, the repeat gap and a pause, and is blank while a run is in progress). Routines that have never run are listed too, with their schedule and *Run now*, and a routine file that fails to load is shown as a red line: the dashboard asks `em routine list --json` (cached for 30 s; an `em` without it or failing gives an empty list). It sees the routines `em` finds from the dashboard's folder and `~/.config/em/routines`.

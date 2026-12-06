@@ -2,13 +2,13 @@ import { useMemo, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { filterProjects } from "../logic.ts";
-import { go, paneHash } from "../router.ts";
+import { go, paneHash, terminalHash } from "../router.ts";
 import type { Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
 const AGENTS = ["omp", "claude", "agy"] as const;
 
-/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell, or an agent's name to open it and start that agent in one tap. */
+/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *term* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
   const list = usePoll<{ projects: Project[] }>("/api/projects");
   const [query, setQuery] = useState("");
@@ -16,12 +16,12 @@ export function Projects() {
   const [error, setError] = useState<string | null>(null);
   const shown = useMemo(() => filterProjects(list.data?.projects ?? [], query), [list.data, query]);
 
-  const open = async (p: Project, agent?: string) => {
+  const open = async (p: Project, agent?: string, terminal = false) => {
     setOpening(p.name);
     setError(null);
     try {
       const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });
-      go(paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
+      go(terminal ? terminalHash(r.paneId) : paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
     } catch (err) {
       setError((err as Error).message);
       setOpening(null);
@@ -60,6 +60,7 @@ export function Projects() {
             </button>
             {opening === p.name ? <span className="open-label">Opening…</span> : (
               <span className="project-agents">
+                <button disabled={opening !== null} aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
                 {AGENTS.map((a) => <button key={a} disabled={opening !== null} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
               </span>
             )}

@@ -15,7 +15,19 @@ export interface KnownRoutine {
   /** When the next scheduled run should start (RFC 3339); null while one runs, when held with no end, or when the schedule never opens. */
   next: string | null;
   /** Where a task loop stands; null for a routine without one. */
-  loop: { max: number | null; until: string | null; pass: number; over: string | null } | null;
+  loop: { tasks: number | null; from: string | null; max: number | null; until: string | null; pass: number; over: string | null } | null;
+  /** What each step does, in order. */
+  plan: PlanStep[];
+}
+
+export interface PlanStep {
+  id: string;
+  kind: string;
+  what: string;
+  timeout: string | null;
+  retries?: number;
+  on_error?: string;
+  steps?: PlanStep[];
 }
 
 export interface BadRoutineFile {
@@ -34,10 +46,30 @@ const NONE: KnownRoutines = { routines: [], errors: [] };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 20).map((s) => s.slice(0, 40)) : []);
 
+const str = (v: unknown, n: number): string => (typeof v === "string" ? v.slice(0, n) : "");
+
+function parsePlan(p: unknown, limit = 40): PlanStep[] {
+  if (!Array.isArray(p)) return [];
+  return p.slice(0, limit).flatMap((s: Record<string, unknown>): PlanStep[] =>
+    typeof s?.id === "string" && typeof s.kind === "string"
+      ? [{
+        id: s.id.slice(0, 64),
+        kind: s.kind.slice(0, 8),
+        what: str(s.what, 170),
+        timeout: typeof s.timeout === "string" ? s.timeout.slice(0, 12) : null,
+        ...(typeof s.retries === "number" ? { retries: s.retries } : {}),
+        ...(s.on_error === "continue" ? { on_error: "continue" } : {}),
+        ...(Array.isArray(s.steps) ? { steps: parsePlan(s.steps, 20) } : {}),
+      }]
+      : []);
+}
+
 function parseLoop(l: unknown): KnownRoutine["loop"] {
   const o = l as Record<string, unknown> | null;
   if (!o || typeof o !== "object") return null;
   return {
+    tasks: typeof o.tasks === "number" ? o.tasks : null,
+    from: typeof o.from === "string" ? o.from.slice(0, 160) : null,
     max: typeof o.max === "number" ? o.max : null,
     until: typeof o.until === "string" ? o.until.slice(0, 40) : null,
     pass: typeof o.pass === "number" ? o.pass : 0,
@@ -59,6 +91,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
           repeat: typeof r.repeat === "string" ? r.repeat.slice(0, 20) : null,
           steps: typeof r.steps === "number" ? r.steps : 0,
           loop: parseLoop(r.loop),
+          plan: parsePlan(r.plan),
           next: typeof r.next === "string" ? r.next.slice(0, 40) : null,
           paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,
         }]

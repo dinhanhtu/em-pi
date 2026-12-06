@@ -371,6 +371,8 @@ export interface Queued {
   id: string;
   paneId: string;
   text: string;
+  /** How many pictures go with it. */
+  pictures?: number;
   /** Not before this (ms). */
   notBefore: number;
   createdAt: number;
@@ -437,7 +439,20 @@ export interface KnownRoutine {
   steps: number;
   paused?: { until: string | null } | null;
   next?: string | null;
-  loop?: { max: number | null; until: string | null; pass: number; over: string | null } | null;
+  loop?: { tasks: number | null; from: string | null; max: number | null; until: string | null; pass: number; over: string | null } | null;
+  /** What each step does, in order. */
+  plan?: PlanStep[];
+}
+
+export interface PlanStep {
+  id: string;
+  kind: string;
+  what: string;
+  timeout: string | null;
+  retries?: number;
+  on_error?: string;
+  /** The steps an `each` repeats. */
+  steps?: PlanStep[];
 }
 
 export interface BadRoutineFile {

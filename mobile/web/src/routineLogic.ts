@@ -1,7 +1,7 @@
 // Pure helpers for the routine cards in the Inbox: no DOM, unit-testable with bun.
 
 import { agoLabel } from "./logic.ts";
-import type { KnownRoutine, RoutineRun, RoutineStep } from "./types.ts";
+import type { KnownRoutine, PlanStep, RoutineRun, RoutineStep } from "./types.ts";
 
 const WORD: Record<RoutineRun["status"], string> = {
   running: "running",
@@ -72,7 +72,16 @@ export function loopLine(l: KnownRoutine["loop"]): string | null {
   const t = l.until ? new Date(l.until) : null;
   const pad = (n: number) => String(n).padStart(2, "0");
   const until = !l.until ? "" : t && !Number.isNaN(t.getTime()) ? ` · until ${pad(t.getHours())}:${pad(t.getMinutes())}` : ` · until ${l.until}`;
-  return `pass ${l.pass + 1}${l.max ? ` of ${l.max}` : ""}${until}`;
+  const source = l.from ? `tasks from ${l.from} · ` : l.tasks ? `${l.tasks} task${l.tasks === 1 ? "" : "s"} · ` : "";
+  return `${source}pass ${l.pass + 1}${l.max ? ` of ${l.max}` : ""}${until}`;
+}
+
+/** One line per step, loop bodies indented: "work · run · 45m: omp -p …", "pick · gate · 3h: Which ticket?". */
+export function planRows(plan: PlanStep[] | undefined, depth = 0): string[] {
+  return (plan ?? []).flatMap((s) => {
+    const facts = [s.kind, s.timeout, s.retries ? `${s.retries} ${s.retries === 1 ? "retry" : "retries"}` : "", s.on_error ? "carries on if it fails" : ""].filter(Boolean).join(" · ");
+    return [`${"↳ ".repeat(depth)}${s.id} · ${facts}${s.what ? `: ${s.what}` : ""}`, ...planRows(s.steps, depth + 1)];
+  });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

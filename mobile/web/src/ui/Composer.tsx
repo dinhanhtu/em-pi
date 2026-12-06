@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft, useRecent, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
-import { attachFailure } from "../logic.ts";
-import { prepareImage } from "../image.ts";
 import { NO_MODS, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
-import { PaperclipIcon } from "./icons.tsx";
+import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 // One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, ^C, y, n) comes first, so it is in view without scrolling.
@@ -65,11 +63,6 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
   );
 }
 
-interface Attached {
-  path: string;
-  preview: string;
-}
-
 /**
  * A message box. `onAttach` uploads one picture and returns the path the agent can read it at.
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
@@ -79,11 +72,8 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
   const [text, setText] = useDraft(draftKey);
   const [recent, remember] = useRecent();
   const [busy, setBusy] = useState(false);
-  const [files, setFiles] = useState<Attached[]>([]);
-  const [uploading, setUploading] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const { files, uploading, error, setError, picker, attach, drop, clear } = useAttachments(onAttach);
   const box = useRef<HTMLTextAreaElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const filled = useRef<string | null>(null);
   const [suggested, setSuggested] = useState<string | null>(null);
   // Once per suggestion, and never over anything typed or attached: a box the person emptied stays empty.
@@ -98,29 +88,6 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
     setText(ghost);
   }, [ghost]);
 
-  const attach = async (picked: ArrayLike<File> | null) => {
-    setError(null);
-    // A picker that closes without a file sends nothing; say so rather than doing nothing.
-    if (!picked || picked.length === 0) {
-      setError("The picker gave no file. Try again, or pick from Gallery or Files.");
-      return;
-    }
-    for (const file of Array.from(picked)) {
-      setUploading((n) => n + 1);
-      try {
-        // Scaled down when it can be; a picture the phone's browser cannot decode goes up as picked, and the server
-        // checks the format from its bytes.
-        const blob = await prepareImage(file).catch(() => file);
-        const path = await onAttach(blob);
-        setFiles((old) => [...old, { path, preview: URL.createObjectURL(blob) }]);
-      } catch (err) {
-        setError(attachFailure(err, file));
-      } finally {
-        setUploading((n) => n - 1);
-      }
-    }
-    if (picker.current) picker.current.value = "";
-  };
   // A picture or text shared from another app (Android) arrives here once the user has picked this pane: it is only
   // put in the box, so the user can add words or remove it before pressing Send.
   useEffect(() => {
@@ -140,11 +107,6 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
       clearShared();
     })();
   }, []);
-  const drop = (f: Attached) => {
-    URL.revokeObjectURL(f.preview);
-    setFiles((old) => old.filter((x) => x !== f));
-  };
-
   const send = async () => {
     const value = text.trim();
     if ((!value && files.length === 0) || busy || uploading > 0) return;
@@ -154,8 +116,7 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
     try {
       await onSend(files.length ? `${refs} ${value}` : value);
       remember(value);
-      files.forEach((f) => URL.revokeObjectURL(f.preview));
-      setFiles([]);
+      clear();
       setText("");
     } finally {
       setBusy(false);
@@ -172,23 +133,11 @@ export function Composer({ onSend, onAttach, working, onStop, project, draftKey,
 
   return (
     <>
-      {(files.length > 0 || uploading > 0 || error) && (
-        <div className="attachments">
-          {files.map((f) => (
-            <button key={f.path} type="button" className="attachment" aria-label="Remove picture" onClick={() => drop(f)}>
-              <img src={f.preview} alt="" />
-              <span aria-hidden="true">{"\u00d7"}</span>
-            </button>
-          ))}
-          {uploading > 0 && <span className="attachment-note">Uploading…</span>}
-          {error && <span className="attachment-note error" role="alert">{error}</span>}
-        </div>
-      )}
+      <AttachmentStrip files={files} uploading={uploading} error={error} drop={drop} />
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
       <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
-        <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>
+        <AttachButton picker={picker} attach={attach} />
         <textarea
           ref={box}
           rows={1}

@@ -6,8 +6,10 @@ import { basename } from "node:path";
 import { paneKey } from "./pane-pins.ts";
 import type { PushPayload } from "./push.ts";
 import type { PaneStatus } from "./status.ts";
-import { STALE_MS, type Queued, type QueueStore } from "./queued.ts";
+import { STALE_MS, lineOf, type Queued, type QueueStore } from "./queued.ts";
 import type { PaneInfo } from "./tmux.ts";
+
+const summary = (row: Queued, note = ""): string => `${row.files?.length ? `[${row.files.length} 📎] ` : ""}${row.text} ${note}`.trim();
 
 /** Idle for this long before sending, so a pause between two tool calls is not mistaken for the end of a run. */
 export const SETTLE_MS = 8_000;
@@ -24,11 +26,11 @@ export class QueueRunner {
 
   constructor(private readonly store: QueueStore, private readonly deps: RunnerDeps) {}
 
-  private async report(row: Queued, ok: boolean, reason = ""): Promise<void> {
+  private async report(row: Queued, ok: boolean, reason = "", note = ""): Promise<void> {
     const project = basename(row.cwd);
     await this.deps.tell({
       title: ok ? `Sent your queued message · ${project}` : `Could not send your queued message · ${project}`,
-      body: (ok ? row.text : `${reason} ${row.text}`).slice(0, 140),
+      body: (ok ? summary(row, note) : `${reason} ${summary(row)}`).slice(0, 140),
       paneId: ok ? row.paneId : null,
       tag: `queued-${row.id}`,
       kind: "finish",
@@ -66,8 +68,9 @@ export class QueueRunner {
       served.add(row.paneId);
       this.store.remove(row.id);
       this.idleSince.delete(row.id);
-      const ok = await this.deps.send(row.paneId, row.text).catch(() => false);
-      await this.report(row, ok, "Delivery failed.");
+      const { line, missing } = lineOf(row);
+      const ok = await this.deps.send(row.paneId, line).catch(() => false);
+      await this.report(row, ok, "Delivery failed.", missing ? `(${missing} picture${missing === 1 ? " was" : "s were"} gone)` : "");
       for (const other of due) this.idleSince.delete(other.id); // the next one waits for the agent to be idle again
     }
   }

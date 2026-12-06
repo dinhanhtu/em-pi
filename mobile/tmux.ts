@@ -124,6 +124,11 @@ export async function sendKey(paneId: string, key: string): Promise<void> {
   await $`tmux send-keys -t ${paneId} ${key}`.nothrow().quiet();
 }
 
+/** Types `text` as it is, with no Enter and without clearing the line. */
+export async function sendText(paneId: string, text: string): Promise<void> {
+  await $`tmux send-keys -t ${paneId} -l -- ${text}`.nothrow().quiet();
+}
+
 /**
  * Clears whatever is currently typed on the pane's input line, types `text`
  * literally (so leading `/` isn't reinterpreted by tmux's key-name parser),

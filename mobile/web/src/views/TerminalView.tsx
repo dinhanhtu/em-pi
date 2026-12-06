@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import { BackIcon } from "../ui/icons.tsx";
+import { TermKeys } from "../ui/TermKeys.tsx";
 
 /** A live, typeable terminal on the pane's tmux session: ttyd, started by the server and served through it. */
 export function TerminalView({ id }: { id: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [keys, setKeys] = useStoredFlag("term-keys", true); // Esc, Tab, Ctrl, arrows, F-keys: what a phone keyboard lacks
 
   useEffect(() => {
     setSrc(null);
@@ -27,6 +29,7 @@ export function TerminalView({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
         <h1>Terminal<small>{id}</small></h1>
+        <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>
         {scroll.data?.canTop && <button onClick={() => void jump("top")}>Top</button>}
         {scroll.data?.scrolled && <button className="primary" onClick={() => void jump("bottom")}>Bottom</button>}
       </header>
@@ -37,6 +40,7 @@ export function TerminalView({ id }: { id: string }) {
           <iframe className="terminal-frame" src={src} title={`Terminal for pane ${id}`} allow="clipboard-read; clipboard-write" />
         </div>
       )}
+      {src && keys && <TermKeys paneId={id} />}
     </div>
   );
 }

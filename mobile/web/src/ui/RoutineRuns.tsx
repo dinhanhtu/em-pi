@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
-import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 
-function RunCard({ name, sub, run, paused, next, loop, onStarted }: { name: string; sub: string; run: RoutineRun | null; paused: { until: string | null } | null; next: string | null; loop: KnownRoutine["loop"]; onStarted: () => void }) {
+function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; onStarted: () => void }) {
+  const paused = k?.paused ?? null;
+  const plan = planRows(k?.plan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"run" | "stop" | null>(null);
@@ -38,8 +40,16 @@ function RunCard({ name, sub, run, paused, next, loop, onStarted }: { name: stri
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
-      {loopLine(loop) && <div className="sub">{loopLine(loop)}</div>}
-      {paused ? <div className="sub">{holdLine(paused)}</div> : nextLine(next) && <div className="sub">{nextLine(next)}</div>}
+      {k?.description && <div className="sub">{k.description}</div>}
+      {run && k && <div className="sub">{scheduleLine(k)}</div>}
+      {loopLine(k?.loop) && <div className="sub">{loopLine(k?.loop)}</div>}
+      {paused ? <div className="sub">{holdLine(paused)}</div> : nextLine(k?.next) && <div className="sub">{nextLine(k?.next)}</div>}
+      {plan.length > 0 && (
+        <details className="run-steps">
+          <summary>Plan ({plan.length} {plan.length === 1 ? "step" : "steps"})</summary>
+          <ul>{plan.map((p, i) => <li key={i}>{p}</li>)}</ul>
+        </details>
+      )}
       {why && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{why}</pre>}
       {run && run.steps.length > 0 && (
         <details className="run-steps">
@@ -78,8 +88,8 @@ export function RoutineRuns({ runs, known, bad, onStarted }: { runs: RoutineRun[
     <>
       <div className="section-label">Routines</div>
       {bad.map((b) => <div key={b.file} className="error" role="alert">{fileName(b.file)}: {b.error}</div>)}
-      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} paused={known.find((k) => k.name === r.routine)?.paused ?? null} next={known.find((k) => k.name === r.routine)?.next ?? null} loop={known.find((k) => k.name === r.routine)?.loop ?? null} onStarted={onStarted} />)}
-      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} paused={k.paused ?? null} next={k.next ?? null} loop={k.loop ?? null} onStarted={onStarted} />)}
+      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={known.find((k) => k.name === r.routine) ?? null} onStarted={onStarted} />)}
+      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} k={k} onStarted={onStarted} />)}
     </>
   );
 }

@@ -2,15 +2,22 @@
 // where it can read it: the client puts `@<path>` in the message (omp and Claude Code read an image that way,
 // and an agent that does not still gets a path it can open). Files are private and deleted after a week.
 
-import { chmodSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { resolve, type Failure } from "./screen.ts";
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const KEEP_MS = 7 * 24 * 3600 * 1000;
 
 export const uploadDir = (env: Record<string, string | undefined> = process.env): string => env.MOBILE_UPLOAD_DIR || join(homedir(), ".cache", "em-pi", "uploads");
+
+const UPLOAD_NAME = /^\d{14}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/;
+
+/** A path this server saved an upload at (the folder and the name `attachImage` makes), never any other file a client names. */
+export const isUploadPath = (p: string, dir = uploadDir()): boolean => p === join(dir, basename(p)) && dirname(p) === dir && UPLOAD_NAME.test(basename(p));
+
+export { existsSync as uploadExists };
 
 /** The format by its magic bytes, not by what the client claims. */
 export function imageType(b: Uint8Array): "png" | "jpg" | "gif" | "webp" | null {

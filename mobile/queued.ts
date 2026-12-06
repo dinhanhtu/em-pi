@@ -3,12 +3,15 @@
 // pane by tmux server and pane id plus its folder and agent, because pane ids start again from %0 when tmux restarts: it
 // must never be typed into whichever pane takes the number.
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CONFIG_DIR } from "./auth.ts";
 
 export const MAX_QUEUED = 20;
 export const MAX_AHEAD_MS = 8 * 86_400_000;
+export const MAX_FILES = 4;
+/** Uploads are kept a week; a message with pictures may wait this long plus the day it can go stale. */
+export const MAX_FILE_AHEAD_MS = 5 * 86_400_000;
 /** A message still waiting this long after its time (the agent never went idle) is dropped, with a notification. */
 export const STALE_MS = 24 * 3_600_000;
 
@@ -19,6 +22,8 @@ export interface Queued {
   cwd: string;
   agent: string;
   text: string;
+  /** Pictures uploaded for this message (paths under the upload folder), typed in as `@path` before the words. */
+  files?: string[];
   /** Not sent before this (ms); the time it was queued for "when idle". */
   notBefore: number;
   createdAt: number;
@@ -26,8 +31,14 @@ export interface Queued {
 
 const valid = (r: unknown): r is Queued => {
   const q = r as Partial<Queued> | null;
-  return !!q && [q.id, q.paneId, q.key, q.cwd, q.agent, q.text].every((v) => typeof v === "string") && Number.isFinite(q.notBefore) && Number.isFinite(q.createdAt);
+  return !!q && (q.files === undefined || (Array.isArray(q.files) && q.files.every((f) => typeof f === "string"))) && [q.id, q.paneId, q.key, q.cwd, q.agent, q.text].every((v) => typeof v === "string") && Number.isFinite(q.notBefore) && Number.isFinite(q.createdAt);
 };
+
+/** What is typed into the agent: `@path` for each picture still on disk, a space, then the words (the composer's shape; the space closes the agent's file picker). */
+export function lineOf(q: Pick<Queued, "text" | "files">, exists: (p: string) => boolean = existsSync): { line: string; missing: number } {
+  const there = (q.files ?? []).filter(exists);
+  return { line: there.length ? `${there.map((f) => `@${f}`).join(" ")} ${q.text}` : q.text, missing: (q.files?.length ?? 0) - there.length };
+}
 
 export class QueueStore {
   private rows: Queued[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, loopLine, nextLine, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -113,10 +113,29 @@ test("a looping routine's line names its task", () => {
   expect(runLine(run({ task: { index: 1, total: 1, pass: 1, label: "" } }), NOW)).toContain("task 1/1 ·");
 });
 
-test("a loop's line says the pass and the limits, or why it is over", () => {
+test("a loop's line says the source, the pass and the limits, or why it is over", () => {
   const at = new Date(2026, 11, 7, 19, 0).toISOString();
-  expect(loopLine({ max: 3, until: at, pass: 1, over: null })).toBe("pass 2 of 3 · until 19:00");
-  expect(loopLine({ max: null, until: "19:00", pass: 0, over: null })).toBe("pass 1 · until 19:00");
-  expect(loopLine({ max: 2, until: null, pass: 2, over: "2 passes done" })).toBe("loop over: 2 passes done");
+  const base = { tasks: null, from: null, max: null, until: null, pass: 0, over: null };
+  expect(loopLine({ ...base, from: "em tasks --json", max: 3, until: at, pass: 1 })).toBe("tasks from em tasks --json · pass 2 of 3 · until 19:00");
+  expect(loopLine({ ...base, tasks: 4, until: "19:00" })).toBe("4 tasks · pass 1 · until 19:00");
+  expect(loopLine({ ...base, tasks: 1, max: 1 })).toBe("1 task · pass 1 of 1");
+  expect(loopLine({ ...base, max: 2, pass: 2, over: "2 passes done" })).toBe("loop over: 2 passes done");
   expect(loopLine(null)).toBeNull();
+});
+
+test("the plan lists each step with its kind and limits, a loop body indented under it", () => {
+  const rows = planRows([
+    { id: "scan", kind: "http", what: "GET https://x.test/api", timeout: "30m", retries: 2 },
+    { id: "work", kind: "run", what: "omp -p do it", timeout: "45m", on_error: "continue" },
+    { id: "each", kind: "each", what: "each of {{ steps.scan.items }}", timeout: "30m", steps: [{ id: "one", kind: "sh", what: "echo hi", timeout: "30m" }] },
+    { id: "ask", kind: "gate", what: "", timeout: null },
+  ]);
+  expect(rows).toEqual([
+    "scan · http · 30m · 2 retries: GET https://x.test/api",
+    "work · run · 45m · carries on if it fails: omp -p do it",
+    "each · each · 30m: each of {{ steps.scan.items }}",
+    "↳ one · sh · 30m: echo hi",
+    "ask · gate",
+  ]);
+  expect(planRows(undefined)).toEqual([]);
 });

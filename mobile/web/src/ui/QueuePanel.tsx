@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { post } from "../api.ts";
+import { post, upload } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { resetLabel } from "../logic.ts";
 import { dueLabel, whenToAt, type When } from "../queueTime.ts";
 import type { PaneAccount, Queued } from "../types.ts";
+import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -16,6 +17,8 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
   const [when, setWhen] = useState<"idle" | "in30" | "in60" | "clock" | `reset-${string}`>("idle");
   const [hhmm, setHhmm] = useState("09:00");
   const [error, setError] = useState<string | null>(null);
+  const base = `/api/panes/${encodeURIComponent(paneId)}`;
+  const pics = useAttachments(async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path);
   const account = usePoll<PaneAccount & { ok?: boolean }>(`/api/panes/${encodeURIComponent(paneId)}/account`, 60000);
   const resets = (account.data?.windows ?? []).filter((w) => w.resetsAt && w.resetsAt * 1000 > Date.now());
 
@@ -25,7 +28,6 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
     if (when.startsWith("reset-")) return { kind: "reset", resetsAtSec: Number(when.slice(6)) };
     return { kind: "idle" };
   };
-  const base = `/api/panes/${encodeURIComponent(paneId)}`;
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -40,12 +42,20 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
   const add = async () => {
     const at = whenToAt(choice());
     if (at === null) return setError("That time has passed.");
-    if (await run(() => post(`${base}/queue`, { text, ...(at !== undefined && { at }) }))) setText("");
+    const files = pics.files.map((f) => f.path);
+    if (await run(() => post(`${base}/queue`, { text, ...(files.length > 0 && { files }), ...(at !== undefined && { at }) }))) {
+      setText("");
+      pics.clear();
+    }
   };
 
   return (
     <section className="card queue" aria-label="Messages for later">
-      <textarea aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
+      <AttachmentStrip files={pics.files} uploading={pics.uploading} error={pics.error} drop={pics.drop} />
+      <div className="queue-box">
+        <AttachButton picker={pics.picker} attach={pics.attach} />
+        <textarea aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
+      </div>
       <div className="queue-when" role="radiogroup" aria-label="When to send">
         <label><input type="radio" name="when" checked={when === "idle"} onChange={() => setWhen("idle")} /> When the agent is idle</label>
         <label><input type="radio" name="when" checked={when === "in30"} onChange={() => setWhen("in30")} /> In 30 minutes</label>
@@ -60,14 +70,14 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
           </label>
         ))}
       </div>
-      <div className="actions"><button disabled={!text.trim()} onClick={() => void add()}>Queue message</button></div>
+      <div className="actions"><button disabled={(!text.trim() && pics.files.length === 0) || pics.uploading > 0} onClick={() => void add()}>Queue message</button></div>
       <div className="queue-note">Sent once the agent has been idle for a few seconds: never over a question.</div>
       {error && <div className="error" role="alert">{error}</div>}
       {items.length > 0 && (
         <ul className="queue-list" aria-label="Waiting to be sent">
           {items.map((q) => (
             <li key={q.id}>
-              <span className="queue-text">{q.text}</span>
+              <span className="queue-text">{q.pictures ? `\u{1F4CE}${q.pictures} ` : ""}{q.text}</span>
               <small>{dueLabel(q.notBefore, q.createdAt)}</small>
               <button onClick={() => void run(() => post(`/api/queued/${q.id}/cancel`))}>Cancel</button>
             </li>
