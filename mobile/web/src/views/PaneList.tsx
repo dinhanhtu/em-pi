@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { cardContext, filterPanes, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
+import { canApprove, cardContext, filterPanes, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
+import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { PinIcon } from "../ui/icons.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
@@ -103,6 +104,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
           <button className="primary ghost-send" onClick={() => void sendGhost()} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {pane.ghost}</button>
         </div>
       )}
+      {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
         {pane.agent && <button aria-pressed={pane.watching} onClick={() => void watch()} title="One notification when its current run ends, even if finished alerts are off or the pane is muted">{pane.watching ? "Watching" : "Notify when done"}</button>}

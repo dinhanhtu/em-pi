@@ -3,6 +3,8 @@ import { parseAnsi } from "../web/src/ansi.ts";
 import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
+import { APPROVAL_AGENTS } from "../approval.ts";
+import { canApprove } from "../web/src/logic.ts";
 
 const pane = (over: Partial<Pane>): Pane => ({
   paneId: "%1", target: "0:1.1", session: "s", windowName: "w", command: "omp", cwd: "/home/u/Develop/em", focused: false,
@@ -444,5 +446,11 @@ describe("rules on a narrow screen", () => {
   test("columns that fit a width", () => {
     expect(colsFor(360, 12)).toBe(50);
     expect(colsFor(0, 12)).toBe(0);
+  });
+});
+
+describe("canApprove", () => {
+  test("the phone offers approval for exactly the agents the server can answer for", () => {
+    for (const agent of ["omp", "claude", "agy", "gemini", "opencode", "codex", null]) expect(canApprove(agent)).toBe(APPROVAL_AGENTS.has(agent ?? ""));
   });
 });

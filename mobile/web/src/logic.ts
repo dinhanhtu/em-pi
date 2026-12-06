@@ -17,6 +17,9 @@ export function sortPanes(panes: Pane[]): Pane[] {
 /** What to call a pane: the name it was given, else its project folder. */
 export const paneTitle = (p: { name?: string | null; cwd: string }): string => p.name || projectOf(p.cwd);
 
+/** Agents whose permission dialog the server can read and answer (`APPROVAL_AGENTS` in mobile/approval.ts). */
+export const canApprove = (agent: string | null): boolean => agent === "omp" || agent === "claude" || agent === "gemini" || agent === "opencode";
+
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));
 
 /** Panes whose name, project, path, target, agent, status, last prompt or last reply contain every word of `query`. */
