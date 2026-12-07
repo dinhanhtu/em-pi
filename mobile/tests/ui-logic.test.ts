@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -171,6 +171,14 @@ describe("stats formatting", () => {
   });
   test("folderLabel drops the encoded Develop prefix", () => {
     expect([folderLabel("-Develop-koufu-v1"), folderLabel("-Develop-Hyprland-NixOS-Hyprland"), folderLabel("-tmp-x")]).toEqual(["koufu-v1", "Hyprland-NixOS-Hyprland", "tmp-x"]);
+  });
+});
+
+describe("sessionsLine", () => {
+  test("totals on one line; says agy has no price, and how many per agent were loaded", () => {
+    expect(sessionsLine({ count: 198, cost: 9857.4, tokens: 23_200_000_000, unpriced: true }, 100)).toBe("198 sessions · $9857 (agy has no price) · 23.2B tokens incl. cached · latest 100 per agent");
+    expect(sessionsLine({ count: 1, cost: 2.5, tokens: 900, unpriced: false }, null)).toBe("1 session · $2.50 · 900 tokens incl. cached");
+    expect(sessionsLine({ count: 4, cost: 0, tokens: 5000, unpriced: true }, null)).toBe("4 sessions · no price (agy has none) · 5K tokens incl. cached");
   });
 });
 

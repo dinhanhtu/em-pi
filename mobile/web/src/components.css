@@ -104,9 +104,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
-.tiles.three { grid-template-columns: repeat(3, 1fr); }
-.tiles.three .tile { padding: 8px 10px; min-width: 0; }
-.tiles.three .tile-value { font-size: 20px; overflow: hidden; text-overflow: ellipsis; }
+.sessions-sum { margin: 0 2px 10px; font-size: 13px; color: var(--muted); }
 .tile-label { font-size: 12px; color: var(--muted); }
 .tile-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tile-sub { font-size: 12px; color: var(--muted); min-height: 16px; }

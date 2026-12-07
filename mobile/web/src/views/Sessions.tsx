@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
-import { agoLabel, compact, filterSessions, money, sizeLabel, summarizeSessions } from "../logic.ts";
+import { agoLabel, compact, filterSessions, money, sessionsLine, sizeLabel, summarizeSessions } from "../logic.ts";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
 import type { OpenSession, SessionAgent, SessionRow } from "../types.ts";
@@ -38,11 +38,7 @@ export function Sessions() {
         {openCount > 0 && <button className="chip-btn" aria-pressed={onlyOpen} onClick={() => setOnlyOpen(!onlyOpen)}>Open now · {openCount}</button>}
       </div>
       {list.data && shown.length > 0 && (
-        <div className="tiles three" aria-label="Totals for the sessions listed">
-          <div className="tile"><div className="tile-label">Sessions</div><div className="tile-value">{sum.count}</div><div className="tile-sub">{capped ? `latest ${limit} per agent` : "all loaded"}</div></div>
-          <div className="tile"><div className="tile-label">Cost</div><div className="tile-value">{sum.cost === 0 && sum.unpriced ? "n/a" : money(sum.cost)}</div><div className="tile-sub">{sum.unpriced ? "agy has no price" : "omp, Claude"}</div></div>
-          <div className="tile"><div className="tile-label">Tokens</div><div className="tile-value">{compact(sum.tokens)}</div><div className="tile-sub">incl. cached</div></div>
-        </div>
+        <p className="sessions-sum">{sessionsLine(sum, capped ? limit : null)}</p>
       )}
       {list.error && <div className="error">Could not load sessions: {list.error}</div>}
       {list.loading && !list.data && <div className="notice">Loading sessions…</div>}

@@ -244,6 +244,12 @@ export function summarizeSessions(rows: SessionRow[]): { count: number; cost: nu
   };
 }
 
+/** The listed sessions' totals as one line: "198 sessions · $9857 (agy has no price) · 23.2B tokens incl. cached · latest 100 per agent". */
+export function sessionsLine(sum: ReturnType<typeof summarizeSessions>, cappedAt: number | null): string {
+  const cost = sum.cost === 0 && sum.unpriced ? "no price (agy has none)" : `${money(sum.cost)}${sum.unpriced ? " (agy has no price)" : ""}`;
+  return [`${sum.count} ${sum.count === 1 ? "session" : "sessions"}`, cost, `${compact(sum.tokens)} tokens incl. cached`, cappedAt === null ? "" : `latest ${cappedAt} per agent`].filter(Boolean).join(" · ");
+}
+
 export function bytesLabel(n: number): string {
   const gb = n / 1024 ** 3;
   return gb >= 100 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
