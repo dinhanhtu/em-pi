@@ -24,6 +24,8 @@ export interface RoutineRun {
   key: string;
   status: RunStatus;
   manual: boolean;
+  /** Whether the run put a question to the person (a step with a gate): someone is waiting to hear how it ended. */
+  asked: boolean;
   started: string;
   finished: string | null;
   error: string | null;
@@ -79,6 +81,7 @@ export function parseRun(raw: string): RoutineRun | null {
       key: o.key.slice(0, 80),
       status: o.status as RunStatus,
       manual: o.manual === true,
+      asked: Object.values((o.steps ?? {}) as Record<string, Record<string, unknown>>).some((s) => typeof s?.gate === "string"),
       started: String(o.started ?? ""),
       finished: typeof o.finished === "string" ? o.finished : null,
       error: cap(o.error) ?? null,
