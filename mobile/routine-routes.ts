@@ -3,7 +3,7 @@
 // POST /api/routines/:name/option {key, value} -> {ok:true}: picks one of the choices the routine file declares (routine-option.ts).
 // GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
 // POST /api/routines/new {name, yaml, project?} -> {ok:true, file}: a new routine from text em accepts, in the personal folder or a project's.
-// GET /api/routines/projects -> {ok:true, projects, candidates}; POST {folder} adds a project folder, DELETE ?folder= takes it off (routine-projects.ts).
+// GET /api/routines/projects -> {ok:true, current (the folder em always reads), projects, candidates}; POST {folder} adds a project folder, DELETE ?folder= takes it off (routine-projects.ts).
 // POST /api/routines/draft {instruction, yaml?, name?, project?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
 // GET /api/routines/models -> {ok:true, models:[names omp accepts on --model]} (routine-models.ts); a draft may carry {model}.
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).

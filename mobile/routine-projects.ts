@@ -35,14 +35,18 @@ export function projectRoot(folder: string): string | null {
   return null;
 }
 
-/** What is listed now, and the repositories open terminals are in that could be added (not the home folder, not already listed). */
-export async function projectChoices(): Promise<{ projects: string[]; candidates: string[] }> {
+/** The folder `em` runs in (the dashboard's, as the timer's): its `.em/routines` is always read, listed or not. */
+export const currentFolder = (): string => process.env.PROJECT_ROOT || process.cwd();
+
+/** What is listed now, the folder em always reads, and the repositories open terminals are in that could be added (not the home folder, not already read). */
+export async function projectChoices(): Promise<{ current: string; projects: string[]; candidates: string[] }> {
   const { projects } = await knownRoutines();
-  const taken = new Set([...projects, homedir(), "/"]);
+  const current = currentFolder();
+  const taken = new Set([...projects, current, homedir(), "/"]);
   const seen = new Set<string>();
   for (const p of await listPanes()) {
     const root = isFolder(p.cwd) ? projectRoot(p.cwd) : null;
     if (root && !taken.has(root)) seen.add(root);
   }
-  return { projects, candidates: [...seen].sort().slice(0, 12) };
+  return { current, projects, candidates: [...seen].sort().slice(0, 12) };
 }

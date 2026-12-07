@@ -226,6 +226,23 @@ describe("project folders", () => {
     expect(existsSync(join(dir, "nightly.yml"))).toBe(false);
   });
 
+  test("the folder em runs in is reported as always read, and a routine can be made there without adding it to the list", async () => {
+    const saved = process.env.PROJECT_ROOT;
+    const cur = join(tmp, "current-project");
+    process.env.PROJECT_ROOT = cur;
+    try {
+      const got = (await (await call("GET", "/api/routines/projects")).json()) as { current: string; candidates: string[] };
+      expect(got.current).toBe(cur);
+      expect(got.candidates).not.toContain(cur);
+      // The fake em refuses `projects add` for a folder that does not exist: reaching it would fail with 422.
+      const made = await json(await call("POST", "/api/routines/new", { name: "here", yaml: "name: here\nsteps: [a]\n", project: cur }));
+      expect(made).toEqual({ ok: true, file: join(cur, ".em", "routines", "here.yml") });
+    } finally {
+      if (saved === undefined) delete process.env.PROJECT_ROOT;
+      else process.env.PROJECT_ROOT = saved;
+    }
+  });
+
   test("a project that cannot be added, or text em refuses, leaves no file behind", async () => {
     const r = await call("POST", "/api/routines/new", { name: "x", yaml: "name: x\nsteps: [a]\n", project: join(tmp, "missing-project") });
     expect(r.status).toBe(422);

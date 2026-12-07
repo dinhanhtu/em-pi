@@ -138,6 +138,7 @@ export function NewRoutine({ choices, onCreated }: { choices: Choices; onCreated
         <span>For project</span>
         <select aria-label="For project" value={project} disabled={draft !== null} onChange={(e) => setProject(e.target.value)}>
           <option value="">None (a personal routine)</option>
+          {choices.current && <option value={choices.current}>{projectName(choices.current)}</option>}
           {choices.projects.map((p) => <option key={p} value={p}>{projectName(p)}</option>)}
           {choices.candidates.map((p) => <option key={p} value={p}>{projectName(p)} (open in a terminal, will be added)</option>)}
         </select>

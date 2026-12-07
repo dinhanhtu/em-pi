@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameS
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
-import { addProject, isFolder } from "./routine-projects.ts";
+import { addProject, currentFolder, isFolder } from "./routine-projects.ts";
 import { listRoutineRuns } from "./routine-runs.ts";
 
 export const MAX_ROUTINE_BYTES = 64 * 1024;
@@ -116,7 +116,7 @@ export async function createRoutine(name: string, yaml: string, project: string 
   if (v.name !== name) return fail(422, `The routine has to be named ${name}.`);
   let dir = personalDir();
   if (project !== null) {
-    const listedAlready = known.projects.includes(project);
+    const listedAlready = known.projects.includes(project) || project === currentFolder();
     const added = listedAlready ? { ok: true as const, folder: project } : await addProject(project);
     if (!added.ok) return added;
     dir = join(added.folder, ".em", "routines");

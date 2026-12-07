@@ -3,13 +3,15 @@ import { del, get, post } from "../api.ts";
 import { projectName } from "../routineLogic.ts";
 
 export interface Choices {
+  /** The folder `em` runs in: its routines are always read, so it is not on the list and cannot be taken off. */
+  current: string | null;
   projects: string[];
   candidates: string[];
 }
 
 /** The project folders `em` reads routines from, and the folders of open terminals that could be added. */
 export function useProjectChoices(): { choices: Choices; reload: () => void } {
-  const [choices, setChoices] = useState<Choices>({ projects: [], candidates: [] });
+  const [choices, setChoices] = useState<Choices>({ current: null, projects: [], candidates: [] });
   const reload = useCallback(() => {
     get<Choices>("/api/routines/projects").then(setChoices).catch(() => {
       // reading the list needs the write token; without it there is nothing to offer
@@ -42,8 +44,9 @@ export function ProjectFolders({ choices, onChanged }: { choices: Choices; onCha
 
   return (
     <details className="run-steps">
-      <summary>Project folders ({choices.projects.length})</summary>
+      <summary>Project folders ({choices.projects.length + (choices.current ? 1 : 0)})</summary>
       <div className="sub">A routine in a folder's <code>.em/routines</code> runs its commands there. Add the folder to see its routines here.</div>
+      {choices.current && <div className="sub"><b>{projectName(choices.current)}</b> · {choices.current} · always read (the folder em runs in)</div>}
       {choices.projects.map((p) => (
         <div key={p} className="actions">
           <span className="sub"><b>{projectName(p)}</b> · {p}</span>
