@@ -1,5 +1,6 @@
 // Pure gate UI helpers — no DOM, unit-testable with bun.
 
+import { agoLabel } from "./logic.ts";
 import type { GateItem } from "./types.ts";
 
 /** True when the selection satisfies min/max constraints for this gate. */
@@ -27,6 +28,12 @@ export function expiresLabel(gate: GateItem, now = Date.now()): string | null {
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   return m === 0 ? `expires in ${h}h` : `expires in ${h}h ${m}m`;
+}
+
+/** "asked 2h ago": how long an open question has waited for you, which an approval left overnight needs more than its expiry does. */
+export function askedLabel(gate: GateItem, now = Date.now()): string | null {
+  const t = Date.parse(gate.created);
+  return Number.isNaN(t) ? null : `asked ${agoLabel(t, now)}`;
 }
 
 /** True when this gate uses the simple approve/deny button layout. */

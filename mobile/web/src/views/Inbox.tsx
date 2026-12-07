@@ -4,7 +4,7 @@ import { usePoll } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { inProject, projectChips, projectName, projectOf } from "../routineLogic.ts";
-import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
+import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
@@ -19,6 +19,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const expiry = expiresLabel(gate);
+  const asked = askedLabel(gate);
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -53,7 +54,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
   return (
     <div className="card">
       <div className="project">{gate.title}</div>
-      <div className="sub">{[gate.routine, project && projectName(project), expiry].filter(Boolean).join(" · ")}</div>
+      <div className="sub">{[gate.routine, project && projectName(project), asked, expiry].filter(Boolean).join(" · ")}</div>
       {isApprove && project && <GateGit routine={gate.routine} />}
       {gate.body && <RichText text={gate.body} />}
       {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}

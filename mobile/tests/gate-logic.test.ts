@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
+import { askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
 import { parseHash } from "../web/src/hash.ts";
 import type { GateItem } from "../web/src/types.ts";
 
@@ -49,6 +49,18 @@ describe("submitLabel", () => {
 
   test("shows Submit when nothing selected", () => {
     expect(submitLabel(new Set())).toBe("Submit");
+  });
+});
+
+describe("askedLabel", () => {
+  const now = Date.parse("2026-12-08T09:00:00Z");
+  test("says how long the question has waited, and just now for a fresh one", () => {
+    expect(askedLabel(makeGate({ created: "2026-12-08T06:55:00Z" }), now)).toBe("asked 2h ago");
+    expect(askedLabel(makeGate({ created: "2026-12-08T08:59:50Z" }), now)).toBe("asked just now");
+  });
+
+  test("says nothing when the time cannot be read", () => {
+    expect(askedLabel(makeGate({ created: "" }), now)).toBeNull();
   });
 });
 
