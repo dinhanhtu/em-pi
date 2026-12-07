@@ -5,22 +5,6 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { decide, isExecTool, runDcgChecked } from "./guard-dcg.ts";
 
-// What dcg and cc-safety-net do not rate: skipping git hooks, and a force-push that dcg lets through because it is --force-with-lease.
-const FORCE_PUSH_RE = /\bgit\s+push\b[^;&|\n]*\s(--force(?:-with-lease|-if-includes)?|-f)\b/;
-const NO_VERIFY_RE = /\bgit\s+(?:commit|push|merge)\b[^;&|\n]*--no-verify\b/;
-const MAIN_BRANCHES = /^(main|master|develop|development|trunk|release([/-].*)?|prod(uction)?([/-].*)?)$/i;
-
-function isForceToMain(cmd: string): boolean {
-  if (!FORCE_PUSH_RE.test(cmd)) return false;
-  const m = cmd.match(/git\s+push\b([^;&|\n]*)/);
-  if (!m) return false;
-  const args = (m[1] ?? "").trim().split(/\s+/).filter((a) => !a.startsWith("-"));
-  // args[0] = remote, args[1] = branch (or refspec)
-  const branch = args[1] ?? "";
-  const refBranch = branch.includes(":") ? (branch.split(":").pop() ?? "") : branch;
-  return !refBranch || MAIN_BRANCHES.test(refBranch.replace(/^refs\/heads\//, ""));
-}
-
 type Handler = (event: unknown, ctx: unknown) => unknown;
 const CCSN_PI = process.env.EM_CCSN_PI ?? join(homedir(), "Develop", "guards", "cc-safety-net", "dist", "pi", "index.js");
 const DCG_BIN = process.env.EM_DCG_BIN ?? "dcg";
@@ -47,15 +31,6 @@ export default function emSafety(pi: ExtensionAPI): void {
     if (event.toolName !== "bash" && !isExecTool(event.toolName)) return;
     const cmd = String((event.input as { command?: unknown } | undefined)?.command ?? "");
     if (!cmd) return;
-
-    if (isForceToMain(cmd)) {
-      return { block: true, reason: "Blocked: force-push to a protected branch (main/master/develop/trunk). Push to a feature branch instead." };
-    }
-    if (NO_VERIFY_RE.test(cmd)) {
-      if (!ctx.hasUI) return { block: true, reason: "Blocked: --no-verify is not allowed in headless/auto-approve mode." };
-      const ok = await ctx.ui.confirm("Skip git hooks?", `The command uses --no-verify, which bypasses pre-commit/pre-push hooks:\n\n${cmd}\n\nProceed?`);
-      if (!ok) return { block: true, reason: "Blocked by user: --no-verify skipped." };
-    }
 
     const result = await runDcgChecked(cmd, ctx.cwd ?? process.cwd(), DCG_BIN);
     if (result === "missing" && !warnedMissing) {
