@@ -420,6 +420,8 @@ export interface RoutineStep {
   error?: string;
   /** For a step waiting to be tried again: when (RFC 3339). */
   retryAt?: string;
+  /** For a step waiting for the person: when it began waiting. */
+  since?: string;
 }
 
 export interface RoutineRun {

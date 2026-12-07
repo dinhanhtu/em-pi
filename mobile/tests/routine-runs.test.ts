@@ -64,6 +64,8 @@ describe("reading runs", () => {
   test("a step carries how many items it produced, not the items themselves", () => {
     const r = parseRun(JSON.stringify(run({ steps: { scan: { status: "done", items: [{ key: "A", secret: "x" }, { key: "B" }] }, pick: { status: "waiting" } } })))!;
     expect(r.steps).toEqual([{ id: "pick", status: "waiting" }, { id: "scan", status: "done", items: 2 }]);
+    const asked = parseRun(JSON.stringify(run({ steps: { pick: { status: "waiting", started: "2026-12-07T09:07:00Z" }, scan: { status: "done", started: "2026-12-07T09:00:00Z" } } })))!;
+    expect(asked.steps.map((s) => s.since)).toEqual([undefined, "2026-12-07T09:07:00Z"]);
   });
 
   test("a step waiting to be tried again carries when; the time of a step that is not waiting is left out", () => {

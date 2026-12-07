@@ -14,6 +14,12 @@ describe("routine cards", () => {
     expect(canRetry(r) && canRun(r)).toBe(true);
   });
 
+  test("a waiting run counts from when its question was asked, not from when the run began; without that time it falls back to the start", () => {
+    const asked = run({ status: "waiting", steps: [{ id: "done1", status: "done" }, { id: "approve", status: "waiting", since: "2026-12-07T09:07:00Z" }] });
+    expect(runLine(asked, NOW)).toBe("waiting for you at approve · 5m ago");
+    expect(runLine(run({ status: "waiting", steps: [{ id: "approve", status: "waiting", since: "soon" }] }), NOW)).toBe("waiting for you at approve · 12m ago");
+  });
+
   test("a waiting run points at the question and cannot be started again", () => {
     const r = run({ status: "waiting", steps: [{ id: "scan", status: "done" }, { id: "pick", status: "waiting" }] });
     expect(runLine(r, NOW)).toBe("waiting for you at pick · 12m ago");

@@ -53,7 +53,9 @@ export function resultNote(r: RoutineRun): { label: string; text: string; tone: 
 /** "failed at scan · 12m ago", "waiting for you at pick · 2h ago", "done · took 4m · 3d ago". */
 export function runLine(r: RoutineRun, now = Date.now()): string {
   const at = stepOfNote(r);
-  const t = Date.parse(r.finished ?? r.started);
+  // A pass can start hours before it asks its question, and "waiting 3h" for one asked 5 minutes ago would send the person off for nothing.
+  const asked = r.status === "waiting" ? Date.parse(r.steps.find((s) => s.status === "waiting")?.since ?? "") : NaN;
+  const t = Number.isNaN(asked) ? Date.parse(r.finished ?? r.started) : asked;
   const when = Number.isNaN(t) ? "" : ` · ${agoLabel(t, now)}`;
   // The History lists many runs, and a pile of identical empty ones must not read like a pile of successes.
   const word = skippedNote(r) ? "done, nothing ran" : WORD[r.status];
