@@ -32,6 +32,8 @@ export interface RoutineRun {
   steps: RoutineStep[];
   /** The command or request running right now (the engine writes it before the step starts and clears it after). */
   current?: { step: string; since: string };
+  /** The last two lines of what the last step that printed text produced, on a finished run: the result it is judged by (a commit hash, CI). */
+  result?: string;
   /** For a run marked running: whether a tick holds the routine's lock, so something is really working on it. */
   live?: boolean;
   /** The task of a looping routine this run works on. */
@@ -67,6 +69,14 @@ function parseCurrent(c: unknown): RoutineRun["current"] {
   return o && typeof o === "object" && typeof o.step === "string" && typeof o.since === "string" ? { step: o.step.slice(0, 80), since: o.since.slice(0, 40) } : undefined;
 }
 
+function resultOf(steps: Record<string, Record<string, unknown>>): string | undefined {
+  const printed = Object.entries(steps).filter(([, s]) => s?.status === "done" && typeof s.out === "string" && s.out.trim() !== "");
+  printed.sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b));
+  const last = printed.at(-1)?.[1].out as string | undefined;
+  const text = last?.split("\n").map((l) => l.trim()).filter(Boolean).slice(-2).join(" · ").slice(0, 200);
+  return text || undefined;
+}
+
 export function parseRun(raw: string): RoutineRun | null {
   try {
     const o = JSON.parse(raw) as Record<string, unknown>;
@@ -76,6 +86,7 @@ export function parseRun(raw: string): RoutineRun | null {
       .sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b))
       .slice(0, MAX_STEPS)
       .map(([id, s]) => ({ id: id.slice(0, 80), status: s.status as string, ...(Array.isArray(s.items) ? { items: s.items.length } : {}), ...(cap(s.error) ? { error: cap(s.error) } : {}), ...(s.status === "retry" && typeof s.not_before === "string" ? { retryAt: s.not_before.slice(0, 40) } : {}) }));
+    const result = o.status === "done" ? resultOf((o.steps ?? {}) as Record<string, Record<string, unknown>>) : undefined;
     return {
       routine: o.routine.slice(0, 80),
       key: o.key.slice(0, 80),
@@ -86,6 +97,7 @@ export function parseRun(raw: string): RoutineRun | null {
       finished: typeof o.finished === "string" ? o.finished : null,
       error: cap(o.error) ?? null,
       steps,
+      ...(result ? { result } : {}),
       ...(parseTask(o.task) ? { task: parseTask(o.task) } : {}),
       ...(parseCurrent(o.current) ? { current: parseCurrent(o.current) } : {}),
     };

@@ -3,7 +3,6 @@
 // of finishes, so they need not watch it. It shares the "Routine questions" switch: all are a routine needing or awaited by the person, and all open the Inbox.
 
 import { isStuck } from "./routine-live.ts";
-import { runOutput } from "./routine-output.ts";
 import { type RoutineRun, listRoutineRuns } from "./routine-runs.ts";
 import type { PushPayload } from "./push.ts";
 
@@ -40,12 +39,6 @@ function tookText(r: RoutineRun): string {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 }
 
-/** The last two lines of what the run's last step printed: after a question was answered, that is the result being waited for (a commit hash, CI). */
-export function lastWords(r: RoutineRun): string {
-  const last = runOutput(r.routine, r.key)?.at(-1);
-  return last ? last.text.split("\n").map((l) => l.trim()).filter(Boolean).slice(-2).join(" · ").slice(0, 200) : "";
-}
-
 export class RoutineWatch {
   private readonly seen = new Set<string>();
   private primed = false;
@@ -55,8 +48,7 @@ export class RoutineWatch {
   constructor(
     private readonly deliver: (p: PushPayload) => Promise<number>,
     private readonly runs: () => RoutineRun[] = listRoutineRuns,
-    private readonly words: (r: RoutineRun) => string = lastWords,
-  ) {}
+      ) {}
 
   /** The first check only remembers what already failed: a restart (every deploy) must not replay old failures. */
   async check(): Promise<number> {
@@ -95,7 +87,7 @@ export class RoutineWatch {
     if (!this.primed) return 0;
     await this.deliver({
       title: `Routine finished: ${r.routine}`.slice(0, 200),
-      body: [describeFinish(r), r.asked ? this.words(r) : ""].filter(Boolean).join("\n").slice(0, 400),
+      body: [describeFinish(r), r.asked ? (r.result ?? "") : ""].filter(Boolean).join("\n").slice(0, 400),
       paneId: null,
       view: "inbox",
       tag: `routine-done-${r.routine}`,

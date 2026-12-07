@@ -3,7 +3,6 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleRoutines } from "../routine-routes.ts";
-import { lastWords } from "../routine-watch.ts";
 import { listRoutineRuns, parseRun, routineHistory, taskLabel } from "../routine-runs.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-runs-"));
@@ -49,13 +48,16 @@ describe("reading runs", () => {
     expect(runs[0]!.steps.map((s) => s.id)).toEqual(["scan", "pick"]);
   });
 
-  test("a run that put a question to the person is marked asked, and the end of its last step's output is what the finish push quotes", () => {
+  test("a run that put a question to the person is marked asked, and a finished run carries the end of its last step's output as its result", () => {
     put("q", "k1", { steps: { approve: { status: "done", gate: "q-k1-approve", started: "2026-12-07T09:01:00Z" }, commit: { status: "done", out: "building\n\nabc1234 feat: x\nCI: success\n", started: "2026-12-07T09:02:00Z" } } });
     put("p", "k2", { steps: { scan: { status: "done", out: "ok" } } });
     const byName = (n: string) => listRoutineRuns().find((r) => r.routine === n)!;
     expect(byName("q").asked).toBe(true);
     expect(byName("p").asked).toBe(false);
-    expect(lastWords(byName("q"))).toBe("abc1234 feat: x · CI: success");
+    expect(byName("q").result).toBe("abc1234 feat: x · CI: success");
+    expect(byName("p").result).toBe("ok");
+    put("f", "k3", { status: "failed", steps: { go: { status: "done", out: "half done" } } });
+    expect(byName("f").result).toBeUndefined();
   });
 
   test("a step carries how many items it produced, not the items themselves", () => {

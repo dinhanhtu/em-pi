@@ -424,6 +424,8 @@ export interface RoutineStep {
 
 export interface RoutineRun {
   routine: string;
+  /** The end of what the last step printed, on a finished run. */
+  result?: string;
   key: string;
   status: "running" | "waiting" | "done" | "failed" | "abandoned";
   manual: boolean;

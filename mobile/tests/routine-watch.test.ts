@@ -8,10 +8,10 @@ const run = (o: Partial<RoutineRun> = {}): RoutineRun => ({
   asked: false, started: "2026-12-07T09:00:00+08:00", finished: "2026-12-07T09:01:00+08:00", error: null, steps: [], ...o,
 });
 
-function setup(initial: RoutineRun[], words: (r: RoutineRun) => string = () => "") {
+function setup(initial: RoutineRun[]) {
   let current = initial;
   const sent: PushPayload[] = [];
-  const watch = new RoutineWatch(async (p) => { sent.push(p); return 1; }, () => current, words);
+  const watch = new RoutineWatch(async (p) => { sent.push(p); return 1; }, () => current);
   return { watch, sent, set: (r: RoutineRun[]) => { current = r; } };
 }
 
@@ -91,19 +91,19 @@ describe("RoutineWatch", () => {
   });
 
   test("a run that asked a question finishes with a push that ends with what its last step printed, wherever it was started", async () => {
-    const { watch, sent, set } = setup([], () => "abc1234 feat: x · CI: success");
+    const { watch, sent, set } = setup([]);
     await watch.check();
     const steps = [{ id: "approve", status: "done" }, { id: "commit", status: "done" }];
-    set([run({ status: "done", asked: true, key: "q", steps }), run({ status: "done", key: "plain", steps })]);
+    set([run({ status: "done", asked: true, key: "q", steps, result: "abc1234 feat: x · CI: success" }), run({ status: "done", key: "plain", steps })]);
     await watch.check();
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toBe("Finished in 1m: 2 steps done.\nabc1234 feat: x · CI: success");
   });
 
   test("a hand-started run that asked nothing gets no output line, and an empty output adds nothing", async () => {
-    const { watch, sent, set } = setup([], () => "should not appear");
+    const { watch, sent, set } = setup([]);
     await watch.check();
-    set([run({ status: "done", manual: true, key: "m", steps: [{ id: "scan", status: "done" }] })]);
+    set([run({ status: "done", manual: true, key: "m", steps: [{ id: "scan", status: "done" }], result: "should not appear" })]);
     await watch.check();
     expect(sent[0]?.body).toBe("Finished in 1m: 1 step done.");
   });
