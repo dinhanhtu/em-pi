@@ -3,7 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { REMOVAL_RULE, isIsolatedContainerRun } from "./guard-container.ts";
-import { withoutDataHeredocs } from "./guard-heredoc.ts";
+import { SUBSTITUTION_RULE, splitQuotedHeredocs, withoutDataHeredocs } from "./guard-heredoc.ts";
 import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
 
@@ -41,12 +41,20 @@ export function runDcg(command: string, cwd: string, bin = "dcg", timeoutMs = 50
   });
 }
 
-/** runDcg, plus a second look when it asked: text a command only writes into a file (guard-heredoc.ts) is not part of what it runs. */
+/**
+ * runDcg, plus second looks when it asked. Text a command only writes into a file (guard-heredoc.ts) is not part of what it runs.
+ * And where dcg could not parse a heredoc body that is followed by more shell, the shell part and each body are judged apart.
+ */
 export async function runDcgChecked(command: string, cwd: string, bin = "dcg", timeoutMs = 5000): Promise<DcgResult> {
   const first = await runDcg(command, cwd, bin, timeoutMs);
   if (typeof first === "string" || first.decision !== "ask") return first;
   const rest = withoutDataHeredocs(command);
-  return rest === command ? first : runDcg(rest, cwd, bin, timeoutMs);
+  const second = rest === command ? first : await runDcg(rest, cwd, bin, timeoutMs);
+  if (typeof second === "string" || second.decision !== "ask" || second.rule !== SUBSTITUTION_RULE) return second;
+  const split = splitQuotedHeredocs(command);
+  if (!split) return second;
+  const parts = await Promise.all([split.shell, ...split.heredocs].map((c) => runDcg(c, cwd, bin, timeoutMs)));
+  return parts.find((p) => typeof p === "string" || p.decision !== "allow") ?? parts[0]!;
 }
 
 /** MCP tools that run a shell command somewhere else (ai-hub and em, with or without an `mcp__server_` prefix); their `command` is checked like a bash call's. */

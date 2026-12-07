@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { type DcgVerdict, decide, isExecTool, parseDcg, runDcg, runDcgChecked } from "../extensions/guard-dcg.ts";
-import { withoutDataHeredocs } from "../extensions/guard-heredoc.ts";
+import { splitQuotedHeredocs, withoutDataHeredocs } from "../extensions/guard-heredoc.ts";
 
 const haveDcg = Bun.which("dcg") !== null;
 
@@ -179,5 +179,28 @@ describe("an rm inside a podman run that cannot reach the host", () => {
     const mounted = "podman run --rm -v /home/travis:/h alpine rm -rf /h/Documents";
     const k = async (c: string) => decide(await runDcgChecked(c, "/tmp"), c, true).kind;
     expect([await k(run), await k("podman run --rm alpine rm -rf /"), await k(mounted)]).toEqual(["allow", "allow", "block"]);
+  });
+});
+
+describe("a heredoc dcg cannot parse next to more shell is judged in pieces", () => {
+  const fence = "```";
+  const py = (body: string) => ["python3 - <<'E'", `print('''split on ${fence} are code blocks`, body + "''')", "E"].join("\n");
+  const tail = "cd ../../..; timeout 150 bun run typecheck 2>&1 | tail -4";
+  const kind = async (c: string, check: typeof runDcg) => decide(await check(c, "/tmp"), c, true).kind;
+
+  test("the shell part and each body come apart; anything it cannot place with certainty is not split", () => {
+    const two = ["cat > a <<'X'", "1", "X", "python3 - <<\"Y\"", "2", "Y", "ls"].join("\n");
+    expect(splitQuotedHeredocs(`${py("x")}\n${tail}`)).toEqual({ shell: `python3 - <<'E'\nE\n${tail}`, heredocs: [py("x")] });
+    expect(splitQuotedHeredocs(two)).toEqual({ shell: "cat > a <<'X'\nX\npython3 - <<\"Y\"\nY\nls", heredocs: ["cat > a <<'X'\n1\nX", 'python3 - <<"Y"\n2\nY'] });
+    for (const c of ["cat <<EOF\n$(rm -rf x)\nEOF", "cat <<'EOF'\nx", "cat <<'A' <<'B'\nx\nA\ny\nB", `echo "<<'X'"\nrm -rf x\nX`, "cat <<< hi\nls", "ls", "cat <<\\EOF\nx\nEOF"]) {
+      expect([c, splitQuotedHeredocs(c)]).toEqual([c, null]);
+    }
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: the pieces are fine, so the whole goes through; a bad piece still stops it", async () => {
+    const whole = `${py("x")}\n${tail}`;
+    expect(await kind(whole, runDcg)).toBe("confirm"); // without the split, the fence alone makes dcg ask
+    const badShell = `${py("x")}\nrm -rf ~/zz-nothing && ls`;
+    const badBody = `${["python3 - <<'E'", "import shutil", "shutil.rmtree('/home/travis/Documents')", `print('split on ${fence} are code blocks')`, "E"].join("\n")}\n${tail}`;
+    expect([await kind(whole, runDcgChecked), await kind(badShell, runDcgChecked), await kind(badBody, runDcgChecked)]).toEqual(["allow", "block", "confirm"]);
   });
 });

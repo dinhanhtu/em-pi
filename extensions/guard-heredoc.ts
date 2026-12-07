@@ -29,5 +29,52 @@ export function withoutDataHeredocs(command: string): string {
   return out.join("\n");
 }
 
+/** The rule dcg raises when text in a heredoc looks like a shell substitution it cannot parse. */
+export const SUBSTITUTION_RULE = "heredoc.posix:substitution-unverified";
+
+const ANY_OP = /(?<!<)<<(?!<)-?[ \t]*['"\\]?[A-Za-z_]/g;
+const QUOTED_OP = /(?<!<)<<(?!<)(-?)[ \t]*(?:'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)")/g;
+
+export interface HeredocSplit {
+  /** What the shell runs: the command with every heredoc body removed. */
+  shell: string;
+  /** Each heredoc with its header line and terminator, as a command of its own. */
+  heredocs: string[];
+}
+
+/**
+ * dcg sometimes cannot parse a heredoc body that is followed by more shell (a "```" in a Python string is enough), although the
+ * same body alone is fine. Splitting the command into what the shell runs and each body on its own lets dcg judge both. Null
+ * unless every heredoc has a quoted delimiter and a terminator, sits alone on its line, and is not inside a quoted string.
+ */
+export function splitQuotedHeredocs(command: string): HeredocSplit | null {
+  const lines = command.split("\n");
+  const shell: string[] = [];
+  const heredocs: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    shell.push(line);
+    const any = [...line.matchAll(ANY_OP)];
+    if (any.length === 0) continue;
+    const quoted = [...line.matchAll(QUOTED_OP)];
+    if (any.length !== 1 || quoted.length !== 1) return null;
+    const m = quoted[0]!;
+    if (((line.slice(0, m.index).match(/['"]/g) ?? []).length & 1) === 1) return null;
+    const tag = m[2] ?? m[3];
+    let end = -1;
+    for (let j = i + 1; j < lines.length; j++) {
+      if ((m[1] === "-" ? lines[j]!.replace(/^\t+/, "") : lines[j]) === tag) {
+        end = j;
+        break;
+      }
+    }
+    if (end === -1) return null;
+    heredocs.push(lines.slice(i, end + 1).join("\n"));
+    shell.push(lines[end]!);
+    i = end;
+  }
+  return heredocs.length > 0 ? { shell: shell.join("\n"), heredocs } : null;
+}
+
 // omp loads every file in this directory as an extension and refuses one without a factory; this module is only a library for em-safety.ts.
 export default function guardHeredoc(): void {}
