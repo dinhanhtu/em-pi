@@ -86,6 +86,24 @@ describe("saving a routine file", () => {
   });
 });
 
+describe("checking a routine text without saving", () => {
+  const check = (file: string, yaml: string, auth?: string) => call("POST", "/api/routine-file/check", { file, yaml }, auth);
+
+  test("answers with em's summary or the reason a save would be refused, and never writes", async () => {
+    const good = await check(daily, "name: daily\nsteps: [a, b]\n");
+    expect(((await good.json()) as { summary: string }).summary).toBe("ok: daily (1 steps)");
+    expect((await json(await check(daily, "name: daily\nBAD\n"))).error).toContain("step 1: nope");
+    expect((await json(await check(daily, "name: other\nsteps: [a]\n"))).error).toBe("The name has to stay daily.");
+    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    expect(existsSync(`${daily}.prev`)).toBe(false);
+  });
+
+  test("holds an unlisted path and a missing token to the same rules as a save", async () => {
+    expect((await check("/tmp/evil.yml", "name: x\n")).status).toBe(404);
+    expect((await check(daily, "name: daily\n", "Bearer nope")).status).toBe(401);
+  });
+});
+
 describe("a new routine from an example", () => {
   const make = (name: unknown, example: unknown) => call("POST", "/api/routines/new", { name, example });
 

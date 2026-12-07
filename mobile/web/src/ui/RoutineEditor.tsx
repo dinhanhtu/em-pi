@@ -9,15 +9,31 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
 
   useEffect(() => {
     get<{ yaml: string }>(`/api/routine-file?file=${encodeURIComponent(file)}`).then((r) => (setText(r.yaml), setSaved(r.yaml)), (err: Error) => setError(err.message));
   }, [file]);
 
+  const check = async () => {
+    if (text === null) return;
+    setBusy(true);
+    setError(null);
+    setSummary(null);
+    try {
+      setSummary((await post<{ summary: string }>("/api/routine-file/check", { file, yaml: text })).summary);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
     if (text === null) return;
     setBusy(true);
     setError(null);
+    setSummary(null);
     try {
       await put("/api/routine-file", { file, yaml: text });
       setSaved(text);
@@ -42,11 +58,13 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
           autoCapitalize="off"
           autoCorrect="off"
           wrap="off"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => (setText(e.target.value), setSummary(null))}
         />
       )}
       {error && <div className="error" role="alert">{error}</div>}
+      {summary && <div className="notice" role="status">{summary}</div>}
       <div className="actions">
+        <button disabled={busy || text === null} onClick={() => void check()} style={{ minHeight: 44 }}>Check</button>
         <button className="primary" disabled={busy || text === null || text === saved} onClick={() => void save()} style={{ minHeight: 44 }}>{busy ? "Checking…" : text === saved && text !== null ? "Saved" : "Save"}</button>
         <button disabled={busy} onClick={onClose} style={{ minHeight: 44 }}>Close</button>
       </div>

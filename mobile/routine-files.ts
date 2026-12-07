@@ -40,7 +40,7 @@ export async function readRoutineFile(file: string): Promise<Done<{ yaml: string
 }
 
 /** Asks `em` to read `yaml`: the routine's name when it is a valid routine, or why not. */
-async function validated(yaml: string): Promise<Done<{ name: string }>> {
+async function validated(yaml: string): Promise<Done<{ name: string; summary: string }>> {
   const dir = mkdtempSync(join(tmpdir(), "routine-"));
   const tmp = join(dir, "check.yml");
   try {
@@ -48,7 +48,7 @@ async function validated(yaml: string): Promise<Done<{ name: string }>> {
     const r = await em(["validate", tmp]);
     if (r.code !== 0) return fail(422, (r.err || r.out).replaceAll(tmp, "the file").trim().slice(0, 400) || "em could not read it.");
     const name = r.out.match(/^ok: (\S+)/)?.[1];
-    return name ? { ok: true, name } : fail(502, "Unexpected answer from `em routine validate`.");
+    return name ? { ok: true, name, summary: r.out.split("\n")[0]!.slice(0, 200) } : fail(502, "Unexpected answer from `em routine validate`.");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -62,7 +62,8 @@ function replace(file: string, yaml: string): void {
   forgetKnownRoutines();
 }
 
-export async function saveRoutineFile(file: string, yaml: string): Promise<Done> {
+/** Everything a save is held to, without writing: `em`'s own summary ("ok: nightly (3 steps)") or the reason it would be refused. */
+export async function checkRoutineFile(file: string, yaml: string): Promise<Done<{ summary: string }>> {
   const known = await listed(file);
   if (!known) return fail(404, "That routine file is not one `em` lists.");
   if (Buffer.byteLength(yaml) > MAX_ROUTINE_BYTES) return fail(413, "A routine file is at most 64 KB.");
@@ -70,6 +71,12 @@ export async function saveRoutineFile(file: string, yaml: string): Promise<Done>
   if (!v.ok) return v;
   // Runs, pauses and the phone's cards are keyed by the name: a rename would orphan them.
   if (known.name && v.name !== known.name) return fail(422, `The name has to stay ${known.name}.`);
+  return { ok: true, summary: v.summary };
+}
+
+export async function saveRoutineFile(file: string, yaml: string): Promise<Done> {
+  const c = await checkRoutineFile(file, yaml);
+  if (!c.ok) return c;
   replace(file, yaml);
   return { ok: true };
 }
