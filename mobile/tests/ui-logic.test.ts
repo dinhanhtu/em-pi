@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -352,6 +352,14 @@ test("the all-agents total adds only agents that ran and flags a missing cost", 
   const row = (source: "omp" | "agy" | "claude", available: boolean, requests: number, cost: number | null, tokens: number) => ({ source, available, requests, cost, tokens, asOf: null });
   expect(sumTotals([row("omp", true, 10, 5.5, 1000), row("claude", true, 4, 2, 500), row("agy", true, 3, null, 200)])).toEqual({ requests: 17, cost: 7.5, tokens: 1700, costMissing: true });
   expect(sumTotals([row("omp", true, 10, 5, 1000), row("agy", false, 0, null, 0)])).toEqual({ requests: 10, cost: 5, tokens: 1000, costMissing: false });
+});
+
+test("the one-line totals say what ran, mark a sum that leaves an agent's cost out, and say so when nothing ran", () => {
+  const row = (source: "omp" | "agy" | "claude", requests: number, cost: number | null, tokens: number) => ({ source, available: true, requests, cost, tokens, asOf: null });
+  expect(totalsSummary([row("omp", 948, 31.83, 134_000_000), row("agy", 0, null, 0)])).toBe("948 requests · $31.83 · 134M tokens");
+  expect(totalsSummary([row("omp", 10, 5, 1000), row("agy", 3, null, 200)])).toBe("13 requests · $5.00* · 1.2K tokens");
+  expect(totalsSummary([row("omp", 1, 0.5, 900)])).toBe("1 request · $0.500 · 900 tokens");
+  expect(totalsSummary([row("omp", 0, 0, 0), row("agy", 0, null, 0)])).toBe("no requests yet");
 });
 
 test("a pinned tool result is listed under its tool's name", () => {

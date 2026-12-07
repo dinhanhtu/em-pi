@@ -3,7 +3,7 @@ import { usePoll, useStoredText } from "../hooks.ts";
 import { filterTasks } from "../logic.ts";
 import { go } from "../router.ts";
 import type { Task } from "../types.ts";
-import { AgentTotals } from "../ui/AgentTotals.tsx";
+import { UsageToday } from "../ui/AgentTotals.tsx";
 import { TaskRow } from "../ui/TaskRow.tsx";
 
 const STATUSES = ["todo", "in-progress", "blocked", "failed", "done", "all"] as const;
@@ -34,8 +34,7 @@ export function Tasks() {
 
   return (
     <>
-      <div className="section-label">Agent usage today</div>
-      <AgentTotals range="today" onSelect={() => go("#/stats")} />
+      <UsageToday onOpen={() => go("#/stats")} />
       {projects.length > 1 && (
         <label className="project-pick">
           <span>Project</span>

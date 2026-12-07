@@ -1,5 +1,6 @@
 import { usePoll } from "../hooks.ts";
-import { compact, money, sumTotals } from "../logic.ts";
+import { compact, money, sumTotals, totalsSummary } from "../logic.ts";
+import { ChevronIcon } from "./icons.tsx";
 import type { AgentTotal, StatsRange, StatsSource } from "../types.ts";
 
 const NAMES: Record<StatsSource, string> = { omp: "omp", agy: "agy", claude: "Claude" };
@@ -42,5 +43,17 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
       )}
       {all.costMissing && <div className="agent-totals-note">* leaves out agents with no cost figure (agy is quota-based).</div>}
     </section>
+  );
+}
+
+/** Today's totals on one line: on Tasks the full table pushed the tasks down, and Stats has the table. */
+export function UsageToday({ onOpen }: { onOpen: () => void }) {
+  const { data } = usePoll<{ range: StatsRange; agents: AgentTotal[] }>("/api/stats/summary?range=today", 60000);
+  if (data?.range !== "today") return null;
+  return (
+    <button className="usage-today" onClick={onOpen}>
+      <span><span className="usage-today-label">Agents today</span> {totalsSummary(data.agents)}</span>
+      <span className="usage-today-more">Stats<ChevronIcon /></span>
+    </button>
   );
 }

@@ -412,6 +412,13 @@ export function sumTotals(agents: AgentTotal[]): { requests: number; cost: numbe
   };
 }
 
+/** The one-line form of the totals table: "948 requests · $31.83 · 134M tokens". */
+export function totalsSummary(agents: AgentTotal[]): string {
+  const all = sumTotals(agents);
+  if (all.requests === 0) return "no requests yet";
+  return `${all.requests === 1 ? "1 request" : `${compact(all.requests)} requests`} · ${money(all.cost)}${all.costMissing ? "*" : ""} · ${compact(all.tokens)} tokens`;
+}
+
 /** What to tell the reader when the server answered with something that is not JSON. */
 export function badReply(status: number): string {
   if (status === 401 || status === 403) return "Signed out. Reload the page to sign in again.";

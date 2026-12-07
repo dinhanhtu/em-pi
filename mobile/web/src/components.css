@@ -143,6 +143,10 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .agent-totals-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 6px; align-items: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 .agent-totals-row > :first-child { text-align: left; }
 .agent-totals-row.total { min-height: 40px; border-top: 1px solid var(--border); border-radius: 0; font-weight: 650; cursor: default; }
+.usage-today { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 10px; padding: 4px 12px; text-align: left; font-size: 13px; color: var(--muted); }
+.usage-today-label { font-weight: 650; color: var(--text); }
+.usage-today-more { display: inline-flex; align-items: center; flex: none; }
+.usage-today-more svg { width: 18px; height: 18px; transform: rotate(-90deg); }
 .agent-totals-note { padding: 2px 8px 6px; font-size: 12px; color: var(--muted); }
 .agent-totals-row.head { min-height: 28px; font-size: 12px; color: var(--muted); }
 .agent-totals-name { font-weight: 650; }
