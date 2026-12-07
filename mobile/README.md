@@ -899,7 +899,7 @@ bun run build:mobile   # or: just build-mobile  (the systemd unit builds before 
 bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 ```
 
-- **Narrow screens.** On a 320 px phone the six top-bar buttons on Panes, Sessions, Tasks and Stats are 4 px wider than the screen, so the last one (the theme button) was cut off. At 340 px and under the gap between them is 4 px, and on those four screens the title (which had no room left, only a stray letter) is hidden, as the bottom bar names the screen. Wider phones are unchanged.
+- **Narrow screens.** On a 320 px phone the six top-bar buttons on Panes, Sessions, Tasks and Stats are 4 px wider than the screen, so the last one (the theme button) was cut off. At 340 px and under the gap between them is 4 px. At 430 px and under the title on those four screens is hidden from view, because six buttons leave it under about 95 px: it showed as *Pa…* on a 390 px phone and as a stray letter on a 320 px one. The bottom bar names the screen, and the heading stays for screen readers. Wider phones show the full title.
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,
