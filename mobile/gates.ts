@@ -154,10 +154,10 @@ export function listGates(dir = gatesDir()): ClientGate[] {
   return [...open, ...done];
 }
 
-/** Best-effort: spawns `em routine tick <routine>` detached; ignores errors, never waits. */
+/** Best-effort: spawns `em routine tick <routine>` detached (the `em` of EM_ROUTINE_BIN, like every other routine call; EM_ROUTINE_TICK replaces the whole command); ignores errors, never waits. */
 export function tickRoutine(routine: string): void {
   try {
-    const cmd = process.env.EM_ROUTINE_TICK ? process.env.EM_ROUTINE_TICK.split(/\s+/) : ["em", "routine", "tick"];
+    const cmd = process.env.EM_ROUTINE_TICK ? process.env.EM_ROUTINE_TICK.split(/\s+/) : [process.env.EM_ROUTINE_BIN || "em", "routine", "tick"];
     const [bin, ...args] = [...cmd, routine];
     spawn(bin!, args, { detached: true, stdio: "ignore" }).unref();
   } catch {
