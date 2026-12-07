@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { get, post, put } from "../api.ts";
+import { del, get, post, put } from "../api.ts";
 
 const EXAMPLES: [id: string, label: string][] = [["task-board", "Task board loop"], ["jira-triage", "Jira triage"]];
 
@@ -10,6 +10,28 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  // Removing a routine takes it off its schedule: the first tap asks, a second within 4 s does it.
+  useEffect(() => {
+    if (!asking) return;
+    const t = setTimeout(() => setAsking(false), 4_000);
+    return () => clearTimeout(t);
+  }, [asking]);
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await del(`/api/routine-file?file=${encodeURIComponent(file)}`);
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+      setAsking(false);
+    }
+  };
 
   useEffect(() => {
     get<{ yaml: string }>(`/api/routine-file?file=${encodeURIComponent(file)}`).then((r) => (setText(r.yaml), setSaved(r.yaml)), (err: Error) => setError(err.message));
@@ -67,6 +89,7 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
         <button disabled={busy || text === null} onClick={() => void check()} style={{ minHeight: 44 }}>Check</button>
         <button className="primary" disabled={busy || text === null || text === saved} onClick={() => void save()} style={{ minHeight: 44 }}>{busy ? "Checking…" : text === saved && text !== null ? "Saved" : "Save"}</button>
         <button disabled={busy} onClick={onClose} style={{ minHeight: 44 }}>Close</button>
+        <button disabled={busy} aria-pressed={asking} onClick={() => (asking ? void remove() : setAsking(true))} style={{ minHeight: 44 }}>{asking ? "Remove it?" : "Remove"}</button>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
 import { runOutput } from "./routine-output.ts";
-import { checkRoutineFile, createRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
+import { checkRoutineFile, createRoutine, deleteRoutineFile, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
 
 const reply = (r: Done<object>): Response => (r.ok ? Response.json(r) : Response.json({ ok: false, error: r.error }, { status: r.status }));
@@ -28,6 +28,7 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     const denied = requireWrite(req, token);
     if (denied) return denied;
     if (url.pathname === "/api/routine-file" && req.method === "GET") return reply(await readRoutineFile(url.searchParams.get("file") ?? ""));
+    if (url.pathname === "/api/routine-file" && req.method === "DELETE") return reply(await deleteRoutineFile(url.searchParams.get("file") ?? ""));
     const body = (await req.json().catch(() => null)) as { file?: unknown; yaml?: unknown; name?: unknown; example?: unknown } | null;
     if (url.pathname === "/api/routine-file" && req.method === "PUT") {
       return typeof body?.file === "string" && typeof body.yaml === "string" ? reply(await saveRoutineFile(body.file, body.yaml)) : Response.json({ ok: false, error: "Send the file and its text." }, { status: 400 });

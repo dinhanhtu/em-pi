@@ -104,6 +104,41 @@ describe("checking a routine text without saving", () => {
   });
 });
 
+describe("removing a routine", () => {
+  const remove = (file: string, auth?: string) => call("DELETE", `/api/routine-file?file=${encodeURIComponent(file)}`, undefined, auth);
+
+  test("the file is renamed to .deleted, so it can be put back; a file em could not load can go too", async () => {
+    expect((await remove(daily)).status).toBe(200);
+    expect(existsSync(daily)).toBe(false);
+    expect(readFileSync(`${daily}.deleted`, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    expect((await remove(broken)).status).toBe(200);
+    expect(existsSync(`${broken}.deleted`)).toBe(true);
+  });
+
+  test("an unlisted path and a missing token change nothing", async () => {
+    const other = join(tmp, "other.yml");
+    writeFileSync(other, "x");
+    expect((await remove(other)).status).toBe(404);
+    expect(existsSync(other)).toBe(true);
+    expect((await remove(daily, "Bearer nope")).status).toBe(401);
+    expect(existsSync(daily)).toBe(true);
+  });
+
+  test("a routine with a run in progress is refused until it is stopped", async () => {
+    const old = process.env.EM_ROUTINES_STATE;
+    process.env.EM_ROUTINES_STATE = join(tmp, "state");
+    try {
+      mkdirSync(join(tmp, "state", "runs", "daily"), { recursive: true });
+      writeFileSync(join(tmp, "state", "runs", "daily", "k.json"), JSON.stringify({ routine: "daily", key: "k", status: "running", manual: true, started: "2026-12-07T09:00:00+08:00", steps: {} }));
+      const r = await remove(daily);
+      expect(r.status).toBe(409);
+      expect(existsSync(daily)).toBe(true);
+    } finally {
+      if (old === undefined) delete process.env.EM_ROUTINES_STATE; else process.env.EM_ROUTINES_STATE = old;
+    }
+  });
+});
+
 describe("a new routine from an example", () => {
   const make = (name: unknown, example: unknown) => call("POST", "/api/routines/new", { name, example });
 

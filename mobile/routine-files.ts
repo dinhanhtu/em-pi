@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameS
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
+import { listRoutineRuns } from "./routine-runs.ts";
 
 export const MAX_ROUTINE_BYTES = 64 * 1024;
 export const EXAMPLES = ["jira-triage", "task-board"] as const;
@@ -78,6 +79,21 @@ export async function saveRoutineFile(file: string, yaml: string): Promise<Done>
   const c = await checkRoutineFile(file, yaml);
   if (!c.ok) return c;
   replace(file, yaml);
+  return { ok: true };
+}
+
+/** Takes a routine out of service by renaming its file to `<file>.deleted` (em reads only .yml), so a mistaken tap can be undone from a terminal. */
+export async function deleteRoutineFile(file: string): Promise<Done> {
+  const known = await listed(file);
+  if (!known) return fail(404, "That routine file is not one `em` lists.");
+  const latest = known.name ? listRoutineRuns().find((r) => r.routine === known.name) : undefined;
+  if (latest?.status === "running" || latest?.status === "waiting") return fail(409, "Stop its run first.");
+  try {
+    renameSync(file, `${file}.deleted`);
+  } catch (err) {
+    return fail(500, `Could not remove it: ${(err as Error).message}`);
+  }
+  forgetKnownRoutines();
   return { ok: true };
 }
 
