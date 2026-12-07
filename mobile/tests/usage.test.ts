@@ -101,6 +101,17 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, tag: "a" })).toBe("a");
   });
 
+  test("data in a label never reaches the log: a message, a file name, a pane name or a counter", () => {
+    expect(tapLabel({ ...base, aria: "Send the suggested message: yes comment on PKF-376 and move" })).toBe("Send the suggested message");
+    expect(tapLabel({ ...base, aria: "Only commits that changed mobile/README.md" })).toBe("Only commits that changed");
+    expect(tapLabel({ ...base, aria: "Open .gitignore", cls: "git-path" })).toBe("Open");
+    expect(tapLabel({ ...base, text: "mobile/README.md", cls: "git-path" })).toBe("button.git-path");
+    expect(tapLabel({ ...base, text: "omp · 83", cls: "card-link", tag: "a" })).toBe("a.card-link");
+    expect(tapLabel({ ...base, text: "11 sub-agents", cls: "row" })).toBe("button.row");
+    expect(tapLabel({ ...base, text: "Pause 1 day" })).toBe("Pause 1 day");
+    expect(tapLabel({ ...base, track: "Approve: done" })).toBe("Approve: done");
+  });
+
   test("screens and requests are named without ids", () => {
     expect(screenName("#/pane/%251")).toBe("pane");
     expect(screenName("")).toBe("panes");

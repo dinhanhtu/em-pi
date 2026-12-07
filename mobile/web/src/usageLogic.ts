@@ -15,12 +15,20 @@ export interface Tapped {
 
 const SHORT = 24;
 
-/** A button's name: its own label if it has one, else its text when short enough to be a label rather than a title, else its tag and class. */
+/** What comes after a colon is data ("Send the suggested message: <the message>") and a word with a slash or dot is a path or file name. */
+const scrub = (label: string): string =>
+  label.split(":")[0]!.split(/\s+/).filter((w) => !/[/\\@]|\w\.\w|^\.\w/.test(w)).join(" ").trim();
+
+/** Only plain words and counts read as a label; a pane name, path or number-first counter is data and falls through to tag and class. */
+const LABEL_TEXT = /^[A-Za-z][A-Za-z0-9 ']*$/;
+
+/** A button's name: its own label if it has one, else its text when it reads as a label, else its tag and class. */
 export function tapLabel(t: Tapped): string {
-  const named = t.track || t.aria || t.title;
-  if (named) return named.trim().slice(0, 60);
+  if (t.track) return t.track.trim().slice(0, 60);
+  const named = scrub(t.aria || t.title || "");
+  if (named) return named.slice(0, 60);
   const text = t.text.replace(/\s+/g, " ").trim();
-  if (text && text.length <= SHORT) return text;
+  if (text && text.length <= SHORT && LABEL_TEXT.test(text)) return text;
   return t.cls ? `${t.tag}.${t.cls}` : t.tag;
 }
 

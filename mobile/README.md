@@ -1073,7 +1073,7 @@ it rolls over to `usage.jsonl.1`, which the summary also reads). Kinds: `view` (
 it), `tap` (a button or link, named by its aria-label, `title` or `data-track`, else its text when under 24 characters, else
 `tag.class`, so a pane or session name is never the label), `rage` (three taps on one control within a second: it seemed
 dead), `error` (a script error, first 80 characters) and `apifail` (a request answered 4xx or 5xx other than 401, as
-`GET /api/panes/:id/screen 500`). Typed text, agent output and ids are never sent. `GET /api/usage?days=7` returns the
+`GET /api/panes/:id/screen 500`). Typed text, agent output and ids are never sent, and a button's name drops whatever follows a colon and any word that is a path or file name, so a suggested message or a changed file does not reach the log; text that is not plain words (a pane name, a counter) is logged as its tag and class. `GET /api/usage?days=7` returns the
 ranked summary (screens with visits and time, taps, rage taps, errors, failed requests); the end of *Stats* shows it.
 The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns it off on the server. An agent improving
 the app can read the same file or the summary.
