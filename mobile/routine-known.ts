@@ -16,6 +16,8 @@ export interface KnownRoutine {
   paused: { until: string | null } | null;
   /** When the next scheduled run should start (RFC 3339); null while one runs, when held with no end, or when the schedule never opens. */
   next: string | null;
+  /** What a scheduled run is waiting for ("waiting for wifi Office"), when the routine requires a network or a device; else null. */
+  waiting: string | null;
   /** Where a task loop stands; null for a routine without one. */
   loop: { tasks: number | null; from: string | null; max: number | null; until: string | null; pass: number; over: string | null } | null;
   /** What each step does, in order. */
@@ -104,6 +106,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
           cwd: typeof r.cwd === "string" && r.cwd ? r.cwd.slice(0, CAP) : null,
           project: typeof r.project === "string" && r.project ? r.project.slice(0, CAP) : null,
           next: typeof r.next === "string" ? r.next.slice(0, 40) : null,
+          waiting: typeof r.waiting === "string" && r.waiting ? r.waiting.slice(0, 200) : null,
           paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,
         }]
         : []);

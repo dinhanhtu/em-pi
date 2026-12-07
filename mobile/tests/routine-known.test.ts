@@ -40,6 +40,7 @@ describe("routines `em` knows", () => {
     expect(k.projects).toEqual(["/code/shop"]);
     expect(k.routines[0]).toMatchObject({ cwd: "/code/shop/api", project: "/code/shop" });
     expect(parseKnown(JSON.stringify({ routines: [{ name: "a", cwd: null, project: null }] }))!.routines[0]).toMatchObject({ cwd: null, project: null });
+    expect(parseKnown(JSON.stringify({ routines: [{ name: "a", waiting: "waiting for wifi Office" }, { name: "b", waiting: null }, { name: "c", waiting: 5 }] }))!.routines.map((r) => r.waiting)).toEqual(["waiting for wifi Office", null, null]);
     expect(parseKnown("not json")).toBeNull();
     expect(parseKnown("{}")).toBeNull();
   });

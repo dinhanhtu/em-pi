@@ -6,12 +6,14 @@
 // POST /api/routines/draft {instruction, yaml?, name?, project?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
+// GET /api/routines/:name/sessions?key=<run key> -> {ok:true, sessions:[{step, status, id, title, needsYou}]}: the agent sessions its steps started (routine-sessions.ts).
 // Starting and editing need the dashboard token; reading the list needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
 import { clearRuns } from "./routine-clear.ts";
 import { runOutput } from "./routine-output.ts";
+import { runSessions } from "./routine-sessions.ts";
 import { draftState, startDraft } from "./routine-draft.ts";
 import { addProject, projectChoices, removeProject } from "./routine-projects.ts";
 import { checkRoutineFile, createRoutine, deleteRoutineFile, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
@@ -83,6 +85,13 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     if (denied) return denied;
     const steps = runOutput(decodeURIComponent(out[1]!), url.searchParams.get("key") ?? "");
     return steps ? Response.json({ ok: true, steps }) : Response.json({ ok: false, error: "No such run." }, { status: 404 });
+  }
+  const sess = url.pathname.match(/^\/api\/routines\/([^/]+)\/sessions$/);
+  if (sess && req.method === "GET") {
+    const denied = requireWrite(req, token); // titles and the commands an agent was refused say what it was doing
+    if (denied) return denied;
+    const sessions = await runSessions(decodeURIComponent(sess[1]!), url.searchParams.get("key") ?? "");
+    return sessions ? Response.json({ ok: true, sessions }) : Response.json({ ok: false, error: "No such run." }, { status: 404 });
   }
   const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry|stop|pause|resume)$/);
   if (m && req.method === "POST") {

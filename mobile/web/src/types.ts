@@ -445,6 +445,8 @@ export interface KnownRoutine {
   steps: number;
   paused?: { until: string | null } | null;
   next?: string | null;
+  /** What a scheduled run is waiting for (a Wi-Fi network or a Bluetooth device), or null. */
+  waiting?: string | null;
   loop?: { tasks: number | null; from: string | null; max: number | null; until: string | null; pass: number; over: string | null } | null;
   /** What each step does, in order. */
   plan?: PlanStep[];

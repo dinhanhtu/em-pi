@@ -3,6 +3,7 @@ import { get } from "../api.ts";
 import { failureText, runLine, stepLine } from "../routineLogic.ts";
 import type { RoutineRun } from "../types.ts";
 import { StepOutputs } from "./StepOutputs.tsx";
+import { StepSessions } from "./StepSessions.tsx";
 
 /** The last few runs of a routine, loaded when opened; each one opens to its steps and what they printed. */
 export function RunHistory({ routine }: { routine: string }) {
@@ -25,6 +26,7 @@ export function RunHistory({ routine }: { routine: string }) {
           {failureText(r) && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{failureText(r)}</pre>}
           <ul>{r.steps.map((s) => <li key={s.id} className={s.status === "failed" ? "error" : undefined}>{stepLine(s)}</li>)}</ul>
           <StepOutputs routine={routine} runKey={r.key} />
+          <StepSessions routine={routine} runKey={r.key} />
         </details>
       ))}
     </details>

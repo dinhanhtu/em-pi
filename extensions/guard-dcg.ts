@@ -7,6 +7,7 @@ import { UNPARSED_HEREDOC_RULE, splitQuotedHeredocs, withPlainBody, withoutDataH
 import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
 import { withoutSafeSegments } from "./guard-segments.ts";
+import { NOBODY_TO_ASK } from "./guard-unattended.ts";
 
 export type DcgDecision = "allow" | "ask" | "deny" | "warn" | "log";
 export interface DcgVerdict {
@@ -95,7 +96,7 @@ export function decide(result: DcgResult, command: string, hasUI: boolean, cwd?:
   if (v.decision !== "ask") return { kind: "allow" };
   if (result !== "failed" && cwd && isProjectRemoval(command, cwd)) return { kind: "allow" };
   if (result !== "failed" && v.rule === INLINE_LAUNCHER_RULE && isPlainNodeEval(command)) return { kind: "allow" };
-  if (!hasUI) return { kind: "block", reason: `Blocked by dcg (nobody to ask): ${why}` };
+  if (!hasUI) return { kind: "block", reason: `${NOBODY_TO_ASK}: ${why}` };
   return { kind: "confirm", title: "Run this command?", body: `${command}\n\n${why}`, declined: `Declined by you: ${why}` };
 }
 
