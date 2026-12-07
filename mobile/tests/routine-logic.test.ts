@@ -218,6 +218,16 @@ describe("what a running routine is really doing", () => {
     expect(liveNote(run({ status: "running", live: false }), NOW)!.tone).toBe("idle");
   });
 
+  test("a run far past its usual time is marked slow, but only past twice as long and ten minutes over, and only while it moves", () => {
+    const live = (usualMs: number, at: number) => liveNote(run({ status: "running", live: true, current, usualMs }), at)!;
+    const hour = NOW + 53 * 60_000; // run started 65m ago
+    expect(live(25 * 60_000, hour).slow).toBe(true);
+    expect(live(25 * 60_000, hour).text).toEndWith("usually takes 25m: well past that");
+    expect(live(40 * 60_000, hour).slow).toBeUndefined(); // 65m is not twice 40m
+    expect(live(2 * 60_000, NOW - 6 * 60_000).slow).toBeUndefined(); // 6m is over twice 2m but under ten minutes over it
+    expect(liveNote(run({ status: "running", live: false, current, usualMs: 25 * 60_000 }), hour)!.slow).toBeUndefined();
+  });
+
   test("a run that has done nothing for a quarter of an hour is not waiting for the next check, it is stuck", () => {
     const late = NOW + 31 * 60_000;
     const stuck = liveNote(run({ status: "running", live: false }), late)!;

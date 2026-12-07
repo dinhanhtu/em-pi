@@ -221,6 +221,8 @@ export const inProject = (pick: string | null, k: Pick<KnownRoutine, "project" |
 export interface LiveNote {
   text: string;
   tone: "live" | "stuck" | "idle";
+  /** Moving, but far past how long this routine usually takes: worth a look, not yet something to stop. */
+  slow?: true;
 }
 
 /**
@@ -235,7 +237,9 @@ export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
   // Next to how long this one has run, so a run far past its usual time is seen without opening History.
   const began = Date.parse(r.started);
   const usual = r.usualMs && !Number.isNaN(began) ? ` · run started ${agoLabel(began, now)}, usually takes ${spanLabel(r.usualMs)}` : "";
-  if (r.live === true) return { tone: "live", text: `${r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps"}${usual}` };
+  // Twice the usual and at least ten minutes over: a two-minute routine at five minutes is noise, an hour-long one at three is not.
+  const slow = !!r.usualMs && !Number.isNaN(began) && now - began > 2 * r.usualMs && now - began - r.usualMs > 10 * 60_000;
+  if (r.live === true) return { tone: "live", ...(slow ? { slow: true as const } : {}), text: `${r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps"}${usual}${slow ? ": well past that" : ""}` };
   if (r.current) return { tone: "stuck", text: `Stopped without finishing ${r.current.step}: nothing is running it. Stop run clears it; Retry or Run now starts again.` };
   const waiting = r.steps.find((s) => s.status === "retry" && s.retryAt);
   if (waiting) return { tone: "idle", text: `${limitedNote(waiting) ? "The agent is rate limited" : `${waiting.id} failed`}: em waits and tries ${waiting.id} again at ${clockOf(waiting.retryAt!)}. Nothing to do; Stop run ends it.` };

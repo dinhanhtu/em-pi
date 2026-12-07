@@ -71,7 +71,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
       {note && <div className={`sub result-${note.tone}`}>{note.label}<ResultText routine={name} text={note.text} /></div>}
-      {live && <div className={`live-note ${live.tone}`} role="status">{live.text}</div>}
+      {live && <div className={`live-note ${live.tone}${live.slow ? " slow" : ""}`} role="status">{live.text}</div>}
       {skipped && <div className="live-note idle" role="status">{skipped}</div>}
       {k?.description && <div className="sub">{k.description}</div>}
       {folder && <div className="sub">Project: <b>{projectName(folder)}</b> · {folder}</div>}
