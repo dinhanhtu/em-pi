@@ -116,12 +116,16 @@ export function holdLine(p: { until: string | null }): string {
 export const fileName = (path: string): string => path.split("/").pop() ?? path;
 
 /** What the header's Inbox button counts: open questions plus routines whose latest run failed, both waiting on you. */
-export const inboxCount = (questions: number, runs: RoutineRun[]): number => questions + runs.filter((r) => r.status === "failed").length;
+export function inboxCount(questions: number, runs: RoutineRun[], refused = 0, now = Date.now()): number {
+  return questions + refused + runs.filter((r) => r.status === "failed" || liveNote(r, now)?.tone === "stuck").length;
+}
 
-/** The button's screen-reader name, which says what the number is made of. */
-export function inboxLabel(questions: number, runs: RoutineRun[]): string {
-  const failed = inboxCount(0, runs);
-  const parts = [questions > 0 && `${questions} routine question${questions === 1 ? "" : "s"} waiting`, failed > 0 && `${failed} failed routine${failed === 1 ? "" : "s"}`].filter(Boolean);
+/** The button's screen-reader name, which says what the number is made of. A stuck run is one the card shows in red: nothing is running it. */
+export function inboxLabel(questions: number, runs: RoutineRun[], refused = 0, now = Date.now()): string {
+  const failed = runs.filter((r) => r.status === "failed").length;
+  const stuck = runs.filter((r) => liveNote(r, now)?.tone === "stuck").length;
+  const n = (c: number, one: string, many: string) => c > 0 && `${c} ${c === 1 ? one : many}`;
+  const parts = [n(questions, "routine question waiting", "routine questions waiting"), n(failed, "failed routine", "failed routines"), n(stuck, "stuck routine", "stuck routines"), n(refused, "routine file em refuses", "routine files em refuses")].filter(Boolean);
   return parts.length ? `Inbox, ${parts.join(", ")}` : "Inbox";
 }
 

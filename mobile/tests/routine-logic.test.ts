@@ -77,6 +77,15 @@ describe("the Inbox button", () => {
     expect(inboxLabel(2, [])).toBe("Inbox, 2 routine questions waiting");
     expect(inboxLabel(0, [])).toBe("Inbox");
   });
+
+  test("also counts a run nothing is running and a file em refuses, which no push announces", () => {
+    const late = NOW + 31 * 60_000;
+    const stuck = run({ routine: "s", status: "running", live: false });
+    const working = run({ routine: "w", status: "running", live: true, current: { step: "x", since: "2026-12-07T09:40:00Z" } });
+    expect(inboxCount(0, [stuck, working], 1, late)).toBe(2);
+    expect(inboxLabel(0, [stuck, working], 2, late)).toBe("Inbox, 1 stuck routine, 2 routine files em refuses");
+    expect(inboxCount(0, [stuck], 0, NOW)).toBe(0);
+  });
 });
 
 test("Run now asks before it runs", () => {

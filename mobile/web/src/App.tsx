@@ -41,9 +41,10 @@ export function App() {
   // Open gates: push arrives faster and the Inbox polls them every 5 s, so this is only the badge.
   const gates = usePoll<{ gates: GateItem[] }>(document.visibilityState !== "hidden" ? "/api/gates" : null, 30_000);
   const openGates = (gates.data?.gates ?? []).filter((g) => g.status === "open").length;
-  // A failed routine waits on you like a question does, and its push can be missed, so the badge counts it too.
-  const routines = usePoll<{ runs: RoutineRun[] }>(document.visibilityState !== "hidden" ? "/api/routines" : null, 30_000);
-  const inbox = inboxCount(openGates, routines.data?.runs ?? []);
+  // A failed, stuck or refused routine waits on you like a question does, and its push can be missed, so the badge counts it too.
+  const routines = usePoll<{ runs: RoutineRun[]; bad?: unknown[] }>(document.visibilityState !== "hidden" ? "/api/routines" : null, 60_000);
+  const refused = routines.data?.bad?.length ?? 0;
+  const inbox = inboxCount(openGates, routines.data?.runs ?? [], refused);
 
   const needsYou = waiting + inbox;
   useEffect(() => {
@@ -80,7 +81,7 @@ export function App() {
       <header className="topbar">
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
-        <button className="icon-btn" aria-label={inboxLabel(openGates, routines.data?.runs ?? [])} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
+        <button className="icon-btn" aria-label={inboxLabel(openGates, routines.data?.runs ?? [], refused)} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
           <MoonIcon />
