@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, fixRequest, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fixRequest, inProject, liveNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -156,5 +156,51 @@ describe("routine names typed by a person", () => {
     expect(routineSlug("ok_name-1")).toBe("ok_name-1");
     expect(routineSlug("???")).toBe("");
     expect(routineSlug("a".repeat(80))).toHaveLength(64);
+  });
+});
+
+describe("which project a routine is about", () => {
+  const k = (project: string | null, cwd: string | null = null) => ({ project, cwd });
+
+  test("the project folder of its file wins, then a folder it names; a templated or relative cwd is no project", () => {
+    expect(projectOf(k("/code/shop", "/elsewhere"))).toBe("/code/shop");
+    expect(projectOf(k(null, "/code/api"))).toBe("/code/api");
+    expect(projectOf(k(null, "~/code/api"))).toBe("~/code/api");
+    expect(projectOf(k(null, "{{ env.DIR }}"))).toBeNull();
+    expect(projectOf(k(null))).toBeNull();
+    expect(projectOf(undefined)).toBeNull();
+    expect(projectName("/code/shop/")).toBe("shop");
+    expect(projectName("~")).toBe("home");
+  });
+
+  test("chips appear only when there is a choice, with no-project last, and a pick narrows the list", () => {
+    expect(projectChips([k("/code/shop")])).toEqual([]);
+    expect(projectChips([k(null)])).toEqual([]);
+    expect(projectChips([k("/code/shop"), k("/code/shop", "/code/shop")])).toEqual([]);
+    const chips = projectChips([k("/code/web"), k(null), k("/code/api")]);
+    expect(chips.map((c) => c.name)).toEqual(["api", "web", "No project"]);
+    expect(chips[2]!.folder).toBe("");
+    const rows = [k("/code/web"), k(null), k("/code/api")];
+    expect(rows.filter((r) => inProject("/code/api", r))).toEqual([rows[2]!]);
+    expect(rows.filter((r) => inProject("", r))).toEqual([rows[1]!]);
+    expect(rows.filter((r) => inProject(null, r))).toHaveLength(3);
+  });
+});
+
+describe("what a running routine is really doing", () => {
+  const NOW = Date.parse("2026-12-07T09:12:00Z");
+  const current = { step: "fix/implement", since: "2026-12-07T09:08:00Z" };
+
+  test("a lock means it is working, a named command without one means it died, neither means it waits for the next check", () => {
+    expect(liveNote(run({ status: "running", live: true, current }), NOW)).toEqual({ tone: "live", text: "Working now on fix/implement · started 4m ago" });
+    expect(liveNote(run({ status: "running", live: true }), NOW)!.tone).toBe("live");
+    const dead = liveNote(run({ status: "running", live: false, current }), NOW)!;
+    expect(dead.tone).toBe("stuck");
+    expect(dead.text).toContain("fix/implement");
+    expect(liveNote(run({ status: "running", live: false }), NOW)!.tone).toBe("idle");
+  });
+
+  test("a run that is not running says nothing", () => {
+    for (const status of ["done", "failed", "waiting", "abandoned"] as const) expect(liveNote(run({ status, live: true, current }), NOW)).toBeNull();
   });
 });

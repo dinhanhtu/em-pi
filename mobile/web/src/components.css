@@ -432,3 +432,8 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .routine-raw { margin: 8px 0; }
 .routine-raw summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 13px; cursor: pointer; }
 .ask-agent { margin: 6px 0 10px; }
+/* A run marked running says what is really behind it: moving (ok), its process gone (bad), or between checks (muted). */
+.live-note { margin: 4px 0; font-size: 13px; }
+.live-note.live { color: var(--ok); }
+.live-note.stuck { color: var(--bad); }
+.live-note.idle { color: var(--muted); }

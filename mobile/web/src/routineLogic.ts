@@ -127,3 +127,50 @@ export const stopLabel = (asking: boolean): string => (asking ? "Stop it?" : "St
 
 /** The tab title: how many agents and routines need you, if any. */
 export const tabTitle = (needsYou: number): string => (needsYou > 0 ? `(${needsYou}) em-pi` : "em-pi");
+
+/** The project a routine belongs to: the folder whose `.em/routines` holds it, else the folder it works in; null for neither. */
+export function projectOf(k: Pick<KnownRoutine, "project" | "cwd"> | null | undefined): string | null {
+  if (!k) return null;
+  if (k.project) return k.project;
+  return k.cwd && (k.cwd.startsWith("/") || k.cwd.startsWith("~")) ? k.cwd : null;
+}
+
+/** "shop" for /home/me/code/shop, "home" for ~. */
+export const projectName = (folder: string): string => (folder === "~" ? "home" : folder.replace(/\/+$/, "").split("/").pop() || folder);
+
+export interface ProjectChip {
+  /** "" stands for routines that belong to no project. */
+  folder: string;
+  name: string;
+}
+
+/** What the Inbox can be narrowed to: each project that has a routine, plus "no project" when some have none. Empty unless there is a choice. */
+export function projectChips(known: Pick<KnownRoutine, "project" | "cwd">[]): ProjectChip[] {
+  const folders = [...new Set(known.map((k) => projectOf(k)).filter((f): f is string => f !== null))];
+  const chips = folders.map((folder) => ({ folder, name: projectName(folder) })).sort((a, b) => a.name.localeCompare(b.name));
+  const none = known.some((k) => projectOf(k) === null);
+  if (chips.length + (none ? 1 : 0) < 2) return [];
+  return none ? [...chips, { folder: "", name: "No project" }] : chips;
+}
+
+/** Whether a routine shows under the chosen chip (null shows everything). */
+export const inProject = (pick: string | null, k: Pick<KnownRoutine, "project" | "cwd"> | null | undefined): boolean => pick === null || (projectOf(k) ?? "") === pick;
+
+export interface LiveNote {
+  text: string;
+  tone: "live" | "stuck" | "idle";
+}
+
+/**
+ * What a run marked running is really doing. The engine names the command it is running and holds a lock while a tick works, so:
+ * a lock means it is moving; a named command with no lock means the process that ran it is gone; neither means it waits for the
+ * next tick (a break, a retry delay).
+ */
+export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
+  if (r.status !== "running") return null;
+  const t = r.current ? Date.parse(r.current.since) : NaN;
+  const since = Number.isNaN(t) ? "" : ` · started ${agoLabel(t, now)}`;
+  if (r.live === true) return { tone: "live", text: r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps" };
+  if (r.current) return { tone: "stuck", text: `Stopped without finishing ${r.current.step}: nothing is running it. Stop run clears it; Retry or Run now starts again.` };
+  return { tone: "idle", text: "Nothing is running it at this moment. The next check (every few minutes) carries on, or waits for the schedule's next window." };
+}

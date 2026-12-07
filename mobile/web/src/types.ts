@@ -427,6 +427,9 @@ export interface RoutineRun {
   finished: string | null;
   error: string | null;
   steps: RoutineStep[];
+  /** The command running now, and whether a tick is really holding the run (only sent for a run marked running). */
+  current?: { step: string; since: string };
+  live?: boolean;
   task?: { index: number; total: number; pass: number; label: string };
 }
 
@@ -443,6 +446,9 @@ export interface KnownRoutine {
   loop?: { tasks: number | null; from: string | null; max: number | null; until: string | null; pass: number; over: string | null } | null;
   /** What each step does, in order. */
   plan?: PlanStep[];
+  /** The folder the routine names for its commands, and the project whose `.em/routines` holds its file. */
+  cwd?: string | null;
+  project?: string | null;
 }
 
 export interface PlanStep {

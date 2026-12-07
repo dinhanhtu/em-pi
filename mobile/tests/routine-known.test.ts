@@ -19,8 +19,9 @@ const fakeEm = (json: string, exit = 0) => {
 const asked = (bin: string) => { try { return Bun.file(`${bin}.count`).text(); } catch { return Promise.resolve(""); } };
 
 const LIST = JSON.stringify({
-  routines: [{ name: "jira-triage", description: "Tickets", days: ["mon"], windows: ["09:00-12:00"], repeat: "2h", steps: 2, next: "2026-12-21T09:00:00+08:00", loop: { tasks: null, from: "em tasks --json", max: 3, until: "2026-12-21T19:00:00+08:00", pass: 1, over: null }, plan: [{ id: "work", kind: "run", what: "omp -p x", timeout: "45m", retries: 1, steps: [{ id: "in", kind: "sh", what: "echo", timeout: null }] }, { id: 7 }, { id: "bad" }], paused: { until: "2026-12-20T00:00:00+08:00" } }, { name: "../evil", steps: 1 }],
+  routines: [{ name: "jira-triage", description: "Tickets", days: ["mon"], windows: ["09:00-12:00"], repeat: "2h", steps: 2, cwd: "/code/shop/api", project: "/code/shop", next: "2026-12-21T09:00:00+08:00", loop: { tasks: null, from: "em tasks --json", max: 3, until: "2026-12-21T19:00:00+08:00", pass: 1, over: null }, plan: [{ id: "work", kind: "run", what: "omp -p x", timeout: "45m", retries: 1, steps: [{ id: "in", kind: "sh", what: "echo", timeout: null }] }, { id: 7 }, { id: "bad" }], paused: { until: "2026-12-20T00:00:00+08:00" } }, { name: "../evil", steps: 1 }],
   errors: [{ file: "/x/bad.yml", error: "step 1: nope" }],
+  projects: ["/code/shop", 7],
 });
 
 describe("routines `em` knows", () => {
@@ -36,6 +37,9 @@ describe("routines `em` knows", () => {
     expect(k.routines[0]!.paused).toEqual({ until: "2026-12-20T00:00:00+08:00" });
     expect(parseKnown(JSON.stringify({ routines: [{ name: "a" }, { name: "b", paused: { until: null } }] }))!.routines.map((r) => r.paused)).toEqual([null, { until: null }]);
     expect(k.errors).toEqual([{ file: "/x/bad.yml", error: "step 1: nope" }]);
+    expect(k.projects).toEqual(["/code/shop"]);
+    expect(k.routines[0]).toMatchObject({ cwd: "/code/shop/api", project: "/code/shop" });
+    expect(parseKnown(JSON.stringify({ routines: [{ name: "a", cwd: null, project: null }] }))!.routines[0]).toMatchObject({ cwd: null, project: null });
     expect(parseKnown("not json")).toBeNull();
     expect(parseKnown("{}")).toBeNull();
   });
@@ -52,9 +56,9 @@ describe("routines `em` knows", () => {
 
   test("an em that is missing or fails is an empty list, not an error for the screen", async () => {
     process.env.EM_ROUTINE_BIN = join(tmp, "no-such-em");
-    expect(await knownRoutines()).toEqual({ routines: [], errors: [] });
+    expect(await knownRoutines()).toEqual({ routines: [], errors: [], projects: [] });
     process.env.EM_ROUTINE_BIN = fakeEm("garbage", 1);
-    expect(await knownRoutines()).toEqual({ routines: [], errors: [] });
+    expect(await knownRoutines()).toEqual({ routines: [], errors: [], projects: [] });
   });
 
   test("GET /api/routines carries the known routines and the files that failed", async () => {

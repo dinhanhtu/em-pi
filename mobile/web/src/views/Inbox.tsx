@@ -3,13 +3,15 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
+import { inProject, projectChips, projectName, projectOf } from "../routineLogic.ts";
 import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
+import { useProjectChoices } from "../ui/ProjectFolders.tsx";
 import { RoutineRuns } from "../ui/RoutineRuns.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
-function GateCard({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void }) {
+function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: string | null; onAnswered: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +50,7 @@ function GateCard({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void
   return (
     <div className="card">
       <div className="project">{gate.title}</div>
-      {expiry && <div className="sub">{gate.routine} · {expiry}</div>}
-      {!expiry && <div className="sub">{gate.routine}</div>}
+      <div className="sub">{[gate.routine, project && projectName(project), expiry].filter(Boolean).join(" · ")}</div>
       {gate.body && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{gate.body}</pre>}
       {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
@@ -105,12 +106,16 @@ function AnsweredCard({ gate }: { gate: GateItem }) {
 
 export function Inbox() {
   const list = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
-  const routines = usePoll<{ runs: RoutineRun[]; known?: KnownRoutine[]; bad?: BadRoutineFile[]; removed?: string[]; listed?: boolean }>("/api/routines", 10_000);
+  const routines = usePoll<{ runs: RoutineRun[]; known?: KnownRoutine[]; bad?: BadRoutineFile[]; listed?: boolean }>("/api/routines", 10_000);
   const runs = routines.data?.runs ?? [];
   const known = routines.data?.known ?? [];
   const bad = routines.data?.bad ?? [];
-  const open = (list.data?.gates ?? []).filter((g) => g.status === "open");
-  const done = (list.data?.gates ?? []).filter((g) => g.status !== "open");
+  const [pick, setPick] = useState<string | null>(null);
+  const { choices, reload: reloadChoices } = useProjectChoices();
+  const chips = projectChips(known);
+  const mine = (g: GateItem) => inProject(pick, known.find((k) => k.name === g.routine));
+  const open = (list.data?.gates ?? []).filter((g) => g.status === "open" && mine(g));
+  const done = (list.data?.gates ?? []).filter((g) => g.status !== "open" && mine(g));
 
   return (
     <div className="app">
@@ -124,10 +129,17 @@ export function Inbox() {
         {list.data && open.length === 0 && done.length === 0 && runs.length === 0 && known.length === 0 && bad.length === 0 && (
           <div className="notice">Nothing waiting for you.</div>
         )}
+        {chips.length > 0 && (
+          <div className="actions" role="group" aria-label="Project">
+            {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => (
+              <button key={c.folder ?? "all"} aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => setPick(c.folder)} style={{ minHeight: 44 }}>{c.name}</button>
+            ))}
+          </div>
+        )}
         {open.map((g) => (
-          <GateCard key={g.id} gate={g} onAnswered={list.reload} />
+          <GateCard key={g.id} gate={g} project={projectOf(known.find((k) => k.name === g.routine))} onAnswered={list.reload} />
         ))}
-        <RoutineRuns runs={runs} known={known} bad={bad} removed={routines.data?.removed ?? []} listed={routines.data?.listed ?? false} onStarted={routines.reload} />
+        <RoutineRuns runs={runs} known={known} bad={bad} listed={routines.data?.listed ?? false} pick={pick} choices={choices} onChoices={reloadChoices} onStarted={routines.reload} />
         {done.length > 0 && (
           <>
             <div className="section-label">Answered</div>

@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isFolder } from "./routine-projects.ts";
 import { type Done, EXAMPLES, MAX_ROUTINE_BYTES, em, fail, validated } from "./routine-files.ts";
 
 const MAX_WORDS = 2000;
@@ -35,7 +36,7 @@ How a routine file works:
 Rules:
 - Use only what the request needs, and comment the lines a person may want to change, in plain words.
 - Put a gate (ask: approve) before anything hard to undo: deploy, delete, send, publish.
-- If commands need a project folder the request does not name, write cwd: /path/to/your/project and say so in a comment.
+- Write cwd only for a folder the request names, as an absolute path or starting with ~/. Never write a placeholder: em refuses a folder that does not exist. Without cwd the commands start in the routine's project folder (given below when there is one), else in the person's home folder.
 - Start with one comment line saying what the routine does.
 - Answer with the complete file only, in one \`\`\`yaml block, and no other text.`;
 
@@ -46,10 +47,11 @@ function bare(example: string): string {
   return (at > 1 ? [lines[0]!, ...lines.slice(at)] : lines).join("\n");
 }
 
-function prompt(instruction: string, current: string | null, examples: string[]): string {
+function prompt(instruction: string, current: string | null, examples: string[], project: string | null): string {
   const ex = examples.map((e, i) => `Example ${i + 1}, as em prints it:\n\`\`\`yaml\n${bare(e).trim()}\n\`\`\``).join("\n\n");
   const edit = current === null ? "" : `\n\nThe routine as it is now:\n\`\`\`yaml\n${current.trim()}\n\`\`\`\nChange it as asked, keep everything else, and give back the whole file.`;
-  return `${GUIDE}\n\n${ex}${edit}\n\nThe request:\n${instruction.trim()}`;
+  const where = project === null ? "" : `\n\nThis routine lives in the project folder ${project}: its commands start there unless a step names another cwd.`;
+  return `${GUIDE}\n\n${ex}${edit}${where}\n\nThe request:\n${instruction.trim()}`;
 }
 
 function omp(text: string): Promise<{ ok: true; out: string } | { ok: false; error: string }> {
@@ -76,11 +78,11 @@ function named(yaml: string, name: string): string {
   return /^name:.*$/m.test(yaml) ? yaml.replace(/^name:.*$/m, `name: ${name}`) : `name: ${name}\n${yaml}`;
 }
 
-async function work(job: Draft, instruction: string, current: string | null, name: string | null): Promise<void> {
+async function work(job: Draft, instruction: string, current: string | null, name: string | null, project: string | null): Promise<void> {
   try {
     const shown = await Promise.all(EXAMPLES.map((x) => em(["example", x])));
     if (shown.some((r) => r.code !== 0 || !r.out.trim())) throw new Error("`em` could not print its examples (is it the new build?).");
-    const base = prompt(instruction, current, shown.map((r) => r.out));
+    const base = prompt(instruction, current, shown.map((r) => r.out), project);
     let ask = base;
     for (let attempt = 0; attempt < 2; attempt++) {
       const a = await omp(ask);
@@ -98,17 +100,18 @@ async function work(job: Draft, instruction: string, current: string | null, nam
   }
 }
 
-/** Starts writing; one at a time, because each is a model call. `current` is the text to change, `name` the name the file has to carry. */
-export function startDraft(instruction: string, current: string | null, name: string | null): Done<{ id: string }> {
+/** Starts writing; one at a time, because each is a model call. `current` is the text to change, `name` the name the file has to carry, `project` the folder the routine will live in. */
+export function startDraft(instruction: string, current: string | null, name: string | null, project: string | null = null): Done<{ id: string }> {
   const now = Date.now();
   for (const [id, j] of jobs) if (j.state !== "working" && now - j.at > KEEP_MS) jobs.delete(id);
   if (!instruction.trim() || instruction.length > MAX_WORDS) return fail(400, `Describe it in 1 to ${MAX_WORDS} characters.`);
   if (current !== null && Buffer.byteLength(current) > MAX_ROUTINE_BYTES) return fail(413, "A routine file is at most 64 KB.");
   if (name !== null && !NAME.test(name)) return fail(400, "A name is letters, digits, - and _ (up to 64).");
+  if (project !== null && !isFolder(project)) return fail(400, "Name the project folder as a full path.");
   if ([...jobs.values()].some((j) => j.state === "working")) return fail(429, "Another routine is being written; try again in a minute.");
   const job: Draft = { id: randomUUID(), state: "working", at: now };
   jobs.set(job.id, job);
-  void work(job, instruction, current, name);
+  void work(job, instruction, current, name, project);
   return { ok: true, id: job.id };
 }
 

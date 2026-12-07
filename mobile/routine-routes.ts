@@ -1,8 +1,9 @@
 // GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
 // POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
 // GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
-// POST /api/routines/new {name, example:"jira-triage"|"task-board"} or {name, yaml} -> {ok:true, file}: a new routine from an example, or from text em accepts.
-// POST /api/routines/draft {instruction, yaml?, name?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
+// POST /api/routines/new {name, yaml, project?} -> {ok:true, file}: a new routine from text em accepts, in the personal folder or a project's.
+// GET /api/routines/projects -> {ok:true, projects, candidates}; POST {folder} adds a project folder, DELETE ?folder= takes it off (routine-projects.ts).
+// POST /api/routines/draft {instruction, yaml?, name?, project?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // Starting and editing need the dashboard token; reading the list needs auth.
@@ -12,7 +13,8 @@ import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-k
 import { clearRuns } from "./routine-clear.ts";
 import { runOutput } from "./routine-output.ts";
 import { draftState, startDraft } from "./routine-draft.ts";
-import { checkRoutineFile, createRoutine, deleteRoutineFile, removedRoutines, restoreRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
+import { addProject, projectChoices, removeProject } from "./routine-projects.ts";
+import { checkRoutineFile, createRoutine, deleteRoutineFile, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
 
 const reply = (r: Done<object>): Response => (r.ok ? Response.json(r) : Response.json({ ok: false, error: r.error }, { status: r.status }));
@@ -21,7 +23,18 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/routines" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     const known = await knownRoutines();
-    return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors, removed: await removedRoutines(), listed: !listUnavailable(known) });
+    return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors, listed: !listUnavailable(known) });
+  }
+  if (url.pathname === "/api/routines/projects") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    if (req.method === "GET") return Response.json({ ok: true, ...(await projectChoices()) });
+    if (req.method === "DELETE") return reply(await removeProject(url.searchParams.get("folder") ?? ""));
+    if (req.method === "POST") {
+      const b = (await req.json().catch(() => null)) as { folder?: unknown } | null;
+      return reply(await addProject(typeof b?.folder === "string" ? b.folder : ""));
+    }
+    return null;
   }
   const past = url.pathname.match(/^\/api\/routines\/([^/]+)\/runs$/);
   if (past && req.method === "GET") {
@@ -43,28 +56,24 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/routines/draft" && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
-    const b = (await req.json().catch(() => null)) as { instruction?: unknown; yaml?: unknown; name?: unknown } | null;
+    const b = (await req.json().catch(() => null)) as { instruction?: unknown; yaml?: unknown; name?: unknown; project?: unknown } | null;
     if (typeof b?.instruction !== "string") return Response.json({ ok: false, error: "Describe what the routine should do." }, { status: 400 });
-    return reply(startDraft(b.instruction, typeof b.yaml === "string" ? b.yaml : null, typeof b.name === "string" ? b.name : null));
+    return reply(startDraft(b.instruction, typeof b.yaml === "string" ? b.yaml : null, typeof b.name === "string" ? b.name : null, typeof b.project === "string" ? b.project : null));
   }
-  if (url.pathname === "/api/routine-file" || url.pathname === "/api/routine-file/check" || url.pathname === "/api/routines/restore" || url.pathname === "/api/routines/new") {
+  if (url.pathname === "/api/routine-file" || url.pathname === "/api/routine-file/check" || url.pathname === "/api/routines/new") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
     if (url.pathname === "/api/routine-file" && req.method === "GET") return reply(await readRoutineFile(url.searchParams.get("file") ?? ""));
     if (url.pathname === "/api/routine-file" && req.method === "DELETE") return reply(await deleteRoutineFile(url.searchParams.get("file") ?? ""));
-    const body = (await req.json().catch(() => null)) as { file?: unknown; yaml?: unknown; name?: unknown; example?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { file?: unknown; yaml?: unknown; name?: unknown; project?: unknown } | null;
     if (url.pathname === "/api/routine-file" && req.method === "PUT") {
       return typeof body?.file === "string" && typeof body.yaml === "string" ? reply(await saveRoutineFile(body.file, body.yaml)) : Response.json({ ok: false, error: "Send the file and its text." }, { status: 400 });
     }
     if (url.pathname === "/api/routine-file/check" && req.method === "POST") {
       return typeof body?.file === "string" && typeof body.yaml === "string" ? reply(await checkRoutineFile(body.file, body.yaml)) : Response.json({ ok: false, error: "Send the file and its text." }, { status: 400 });
     }
-    if (url.pathname === "/api/routines/restore" && req.method === "POST") {
-      return typeof body?.file === "string" ? reply(await restoreRoutine(body.file)) : Response.json({ ok: false, error: "Send the file." }, { status: 400 });
-    }
     if (url.pathname === "/api/routines/new" && req.method === "POST") {
-      const from = typeof body?.yaml === "string" ? { yaml: body.yaml } : typeof body?.example === "string" ? { example: body.example } : null;
-      return typeof body?.name === "string" && from ? reply(await createRoutine(body.name, from)) : Response.json({ ok: false, error: "Send a name and an example or the text." }, { status: 400 });
+      return typeof body?.name === "string" && typeof body.yaml === "string" ? reply(await createRoutine(body.name, body.yaml, typeof body.project === "string" ? body.project : null)) : Response.json({ ok: false, error: "Send a name and the text." }, { status: 400 });
     }
     return null;
   }

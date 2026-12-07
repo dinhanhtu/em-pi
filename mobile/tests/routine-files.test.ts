@@ -33,6 +33,10 @@ EOF
   ;;
   validate) if grep -q BAD "$3"; then echo "$3: step 1: nope" >&2; exit 1; fi; echo "ok: $(sed -n 's/^name: //p' "$3") (1 steps)";;
   example) printf '# an example\\nname: %s\\nsteps: []\\n' "$3";;
+  projects) case "$3" in
+    add) if [ -d "$4" ]; then echo "added: $4"; else echo "$4 is not a folder" >&2; exit 1; fi;;
+    remove) if [ "$4" = "/code/listed" ]; then echo "removed: $4"; else exit 1; fi;;
+  esac;;
 esac
 `);
   chmodSync(bin, 0o755);
@@ -107,12 +111,13 @@ describe("checking a routine text without saving", () => {
 describe("removing a routine", () => {
   const remove = (file: string, auth?: string) => call("DELETE", `/api/routine-file?file=${encodeURIComponent(file)}`, undefined, auth);
 
-  test("the file is renamed to .deleted, so it can be put back; a file em could not load can go too", async () => {
+  test("the file and its .prev copy are erased; a file em could not load can go too", async () => {
+    writeFileSync(`${daily}.prev`, "older");
     expect((await remove(daily)).status).toBe(200);
     expect(existsSync(daily)).toBe(false);
-    expect(readFileSync(`${daily}.deleted`, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    expect(existsSync(`${daily}.prev`)).toBe(false);
     expect((await remove(broken)).status).toBe(200);
-    expect(existsSync(`${broken}.deleted`)).toBe(true);
+    expect(existsSync(broken)).toBe(false);
   });
 
   test("an unlisted path and a missing token change nothing", async () => {
@@ -136,30 +141,6 @@ describe("removing a routine", () => {
     } finally {
       if (old === undefined) delete process.env.EM_ROUTINES_STATE; else process.env.EM_ROUTINES_STATE = old;
     }
-  });
-});
-
-describe("putting a removed routine back", () => {
-  const restore = (file: string, auth?: string) => call("POST", "/api/routines/restore", { file }, auth);
-  const removed = async () => ((await (await call("GET", "/api/routines")).json()) as { removed: string[] }).removed;
-
-  test("a removed file is listed, and restoring renames it back so em reads it again", async () => {
-    await call("DELETE", `/api/routine-file?file=${encodeURIComponent(daily)}`);
-    expect(await removed()).toEqual([`${daily}.deleted`]);
-    expect((await restore(`${daily}.deleted`)).status).toBe(200);
-    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
-    expect(await removed()).toEqual([]);
-  });
-
-  test("it never overwrites a file of that name, and only a listed removed file can be restored", async () => {
-    writeFileSync(`${daily}.deleted`, "old");
-    expect((await restore(`${daily}.deleted`)).status).toBe(409);
-    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
-    const stray = join(tmp, "stray.yml.deleted");
-    writeFileSync(stray, "x");
-    expect((await restore(stray)).status).toBe(404);
-    expect((await restore(daily)).status).toBe(404);
-    expect((await restore(`${daily}.deleted`, "Bearer nope")).status).toBe(401);
   });
 });
 
@@ -195,23 +176,64 @@ describe("clearing the history of a routine that is gone", () => {
   });
 });
 
-describe("a new routine from an example", () => {
-  const make = (name: unknown, example: unknown) => call("POST", "/api/routines/new", { name, example });
+describe("a new routine from text", () => {
+  const make = (name: unknown, yaml: unknown, auth?: string) => call("POST", "/api/routines/new", { name, yaml }, auth);
+  const text = (name: string) => `name: ${name}\nsteps: [a]\n`;
 
   test("is written under its own name in the routines folder, private, and never over an existing one", async () => {
-    const r = await json(await make("nightly", "task-board"));
+    const r = await json(await make("nightly", text("nightly")));
     expect(r).toEqual({ ok: true, file: join(dir, "nightly.yml") });
-    expect(readFileSync(join(dir, "nightly.yml"), "utf8")).toBe("# an example\nname: nightly\nsteps: []\n");
+    expect(readFileSync(join(dir, "nightly.yml"), "utf8")).toBe(text("nightly"));
     expect((statSync(join(dir, "nightly.yml")).mode & 0o777).toString(8)).toBe("600");
-    expect((await make("daily", "task-board")).status).toBe(409);
-    expect((await make("nightly", "task-board")).status).toBe(409);
+    expect((await make("daily", text("daily"))).status).toBe(409);
+    expect((await make("nightly", text("nightly"))).status).toBe(409);
   });
 
-  test("a name with a path in it, an unknown example and missing fields are refused", async () => {
-    for (const name of ["../evil", "a/b", "", "x".repeat(65), "with space"]) expect((await make(name, "task-board")).status).toBe(400);
-    expect((await make("ok", "rm -rf")).status).toBe(400);
+  test("a name with a path in it, text em refuses or under another name, and missing fields are refused", async () => {
+    for (const name of ["../evil", "a/b", "", "x".repeat(65), "with space"]) expect((await make(name, text("ok"))).status).toBe(400);
+    expect((await make("ok", "BAD\n")).status).toBe(422);
+    expect((await make("ok", text("other"))).status).toBe(422);
     expect((await call("POST", "/api/routines/new", { name: "ok" })).status).toBe(400);
-    expect((await call("POST", "/api/routines/new", { name: "ok", example: "task-board" }, "Bearer nope")).status).toBe(401);
+    expect((await make("ok", text("ok"), "Bearer nope")).status).toBe(401);
     expect(existsSync(join(dir, "ok.yml"))).toBe(false);
+  });
+});
+
+describe("project folders", () => {
+  const add = (folder: unknown, auth?: string) => call("POST", "/api/routines/projects", { folder }, auth);
+
+  test("a folder is added through em, a missing or relative one is refused, and the write token is needed", async () => {
+    expect(await json(await add(tmp))).toMatchObject({ ok: true, folder: tmp });
+    const missing = await add(join(tmp, "nope"));
+    expect(missing.status).toBe(422);
+    expect((await json(missing)).error).toContain("is not a folder");
+    expect((await add("relative/path")).status).toBe(400);
+    expect((await add(tmp, "Bearer nope")).status).toBe(401);
+  });
+
+  test("a listed folder can be taken off, an unknown one is a 404", async () => {
+    const off = (folder: string) => call("DELETE", `/api/routines/projects?folder=${encodeURIComponent(folder)}`);
+    expect((await off("/code/listed")).status).toBe(200);
+    expect((await off("/code/other")).status).toBe(404);
+  });
+
+  test("a new routine for a project is written in its .em/routines, and the project is added first", async () => {
+    const proj = join(tmp, "shop");
+    mkdirSync(proj, { recursive: true });
+    const made = await json(await call("POST", "/api/routines/new", { name: "nightly", yaml: "name: nightly\nsteps: [a]\n", project: proj }));
+    expect(made).toEqual({ ok: true, file: join(proj, ".em", "routines", "nightly.yml") });
+    expect(readFileSync(made.file!, "utf8")).toBe("name: nightly\nsteps: [a]\n");
+    expect(existsSync(join(dir, "nightly.yml"))).toBe(false);
+  });
+
+  test("a project that cannot be added, or text em refuses, leaves no file behind", async () => {
+    const r = await call("POST", "/api/routines/new", { name: "x", yaml: "name: x\nsteps: [a]\n", project: join(tmp, "missing-project") });
+    expect(r.status).toBe(422);
+    expect(existsSync(join(tmp, "missing-project"))).toBe(false);
+    const proj = join(tmp, "shop2");
+    mkdirSync(proj, { recursive: true });
+    expect((await call("POST", "/api/routines/new", { name: "y", yaml: "BAD\n", project: proj })).status).toBe(422);
+    expect(existsSync(join(proj, ".em"))).toBe(false);
+    expect((await call("POST", "/api/routines/new", { name: "z", yaml: "name: z\nsteps: [a]\n", project: "relative" })).status).toBe(400);
   });
 });

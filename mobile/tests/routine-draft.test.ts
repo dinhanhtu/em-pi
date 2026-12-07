@@ -62,6 +62,14 @@ const GOOD = "Here you go:\n```yaml\n# every morning\nname: whatever\nsteps: [a]
 describe("writing a routine from plain words", () => {
   beforeEach(() => fakes(`cat <<'EOF'\n${GOOD}\nEOF`));
 
+  test("a project folder is told to the agent, and one that is not a full path is refused", async () => {
+    await draft({ instruction: "run the tests", name: "nightly", project: "/code/shop" });
+    expect(readFileSync(promptFile, "utf8")).toContain("lives in the project folder /code/shop");
+    await draft({ instruction: "run the tests", name: "nightly" });
+    expect(readFileSync(promptFile, "utf8")).not.toContain("lives in the project folder");
+    expect((await call("POST", "/api/routines/draft", { instruction: "x", project: "relative" })).status).toBe(400);
+  });
+
   test("the answer's YAML comes back under the asked name, read by em, and nothing is saved", async () => {
     const s = await draft({ instruction: "every morning, run the tests", name: "nightly" });
     expect(s).toMatchObject({ ok: true, state: "done", summary: "ok: nightly (1 steps)", yaml: "# every morning\nname: nightly\nsteps: [a]\n" });

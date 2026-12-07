@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { del, get, post, put } from "../api.ts";
-import { routineSlug } from "../routineLogic.ts";
+import { projectName, routineSlug } from "../routineLogic.ts";
 import { AskAgent } from "./AskAgent.tsx";
+import type { Choices } from "./ProjectFolders.tsx";
 import { RoutineForm } from "./RoutineForm.tsx";
-
-const EXAMPLES: [id: string, label: string][] = [["task-board", "Task board loop"], ["jira-triage", "Jira triage"]];
 
 /** The text of one routine file. Saving asks `em` to read it first; a refusal is shown here and nothing changes. */
 export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; hint?: string; onClose: () => void; onSaved: () => void }) {
@@ -103,22 +102,23 @@ export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; 
   );
 }
 
-/** Starts a routine: described in words (an agent writes it, a person reads it, then Create), or copied from one of `em`'s examples. */
-export function NewRoutine({ onCreated }: { onCreated: (file: string) => void }) {
+/** Starts a routine: described in words, an agent writes it, a person reads it, then Create. */
+export function NewRoutine({ choices, onCreated }: { choices: Choices; onCreated: (file: string) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [example, setExample] = useState(EXAMPLES[0]![0]);
   const [draft, setDraft] = useState<string | null>(null);
+  // "" keeps the routine personal; a folder puts its file in that project, where its commands start.
+  const [project, setProject] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const slug = routineSlug(name);
   const validName = slug !== "";
 
-  const create = async (from: { example: string } | { yaml: string }) => {
+  const create = async (yaml: string) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ file: string }>("/api/routines/new", { name: slug, ...from });
+      const r = await post<{ file: string }>("/api/routines/new", { name: slug, yaml, project: project || undefined });
       setOpen(false);
       setName("");
       setDraft(null);
@@ -134,27 +134,25 @@ export function NewRoutine({ onCreated }: { onCreated: (file: string) => void })
   return (
     <div className="card routine-editor">
       <input aria-label="Routine name" placeholder="Name, e.g. koufu daily tasks" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+      <label className="field">
+        <span>For project</span>
+        <select aria-label="For project" value={project} disabled={draft !== null} onChange={(e) => setProject(e.target.value)}>
+          <option value="">None (a personal routine)</option>
+          {choices.projects.map((p) => <option key={p} value={p}>{projectName(p)}</option>)}
+          {choices.candidates.map((p) => <option key={p} value={p}>{projectName(p)} (open in a terminal, will be added)</option>)}
+        </select>
+      </label>
       {validName ? slug !== name.trim() && <div className="sub">The file will be called {slug}.yml</div> : name.trim() !== "" && <div className="sub">Use letters or digits in the name.</div>}
-      {validName && draft === null && <AskAgent name={slug} label="Say what it should do" placeholder="e.g. every weekday at 9, run the tests in ~/code/shop and ask me before it deploys" onYaml={setDraft} />}
+      {validName && draft === null && <AskAgent name={slug} project={project} label="Say what it should do" placeholder="e.g. every weekday at 9, run the tests in ~/code/shop and ask me before it deploys" onYaml={setDraft} />}
       {draft !== null && (
         <>
           <textarea aria-label="Written routine" className="routine-text" value={draft} rows={14} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" onChange={(e) => setDraft(e.target.value)} />
           <div className="notice">Nothing is saved yet. Create it when it reads right; it can be changed after.</div>
         </>
       )}
-      {draft === null && (
-        <>
-          <div className="sub">Or start from an example, to edit by hand:</div>
-          <select aria-label="Start from" value={example} onChange={(e) => setExample(e.target.value)}>
-            {EXAMPLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </>
-      )}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
-        {draft !== null
-          ? <button className="primary" disabled={busy || !validName} onClick={() => void create({ yaml: draft })} style={{ minHeight: 44 }}>Create routine</button>
-          : <button disabled={busy || !validName} onClick={() => void create({ example })} style={{ minHeight: 44 }}>Use the example</button>}
+        {draft !== null && <button className="primary" disabled={busy || !validName} onClick={() => void create(draft)} style={{ minHeight: 44 }}>Create routine</button>}
         {draft !== null && <button disabled={busy} onClick={() => setDraft(null)} style={{ minHeight: 44 }}>Discard</button>}
         <button disabled={busy} onClick={() => (setOpen(false), setDraft(null))} style={{ minHeight: 44 }}>Cancel</button>
       </div>

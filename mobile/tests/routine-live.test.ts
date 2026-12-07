@@ -1,0 +1,48 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { lockHeld, withLive } from "../routine-live.ts";
+import { parseRun } from "../routine-runs.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "em-routine-live-"));
+const old = process.env.EM_ROUTINES_STATE;
+process.env.EM_ROUTINES_STATE = tmp;
+afterAll(() => {
+  rmSync(tmp, { recursive: true, force: true });
+  if (old === undefined) delete process.env.EM_ROUTINES_STATE; else process.env.EM_ROUTINES_STATE = old;
+});
+mkdirSync(join(tmp, "locks"));
+const lock = (name: string, pid: string, ageMs = 0) => {
+  const f = join(tmp, "locks", `${name}.lock`);
+  writeFileSync(f, pid);
+  const t = new Date(Date.now() - ageMs);
+  utimesSync(f, t, t);
+};
+
+describe("is anything working on a run", () => {
+  test("a lock held by a process that exists is live; no lock, a dead process or an old lock is not", () => {
+    lock("alive", String(process.pid));
+    lock("dead", "999999999");
+    lock("old", String(process.pid), 7 * 3600_000);
+    expect(lockHeld("alive")).toBe(true);
+    expect(lockHeld("dead")).toBe(false);
+    expect(lockHeld("old")).toBe(false);
+    expect(lockHeld("never")).toBe(false);
+  });
+
+  test("a routine name is turned into the engine's file name before the lock is looked for", () => {
+    lock("my_routine.v2", String(process.pid));
+    expect(lockHeld("my routine.v2")).toBe(true);
+  });
+
+  test("only a run marked running is given a live flag, and the command it is running is read from the file", () => {
+    lock("r", String(process.pid));
+    const running = parseRun(JSON.stringify({ routine: "r", key: "k", status: "running", started: "2026-12-07T09:00:00Z", current: { step: "fix/implement", since: "2026-12-07T09:01:00Z" }, steps: {} }))!;
+    expect(running.current).toEqual({ step: "fix/implement", since: "2026-12-07T09:01:00Z" });
+    expect(withLive(running).live).toBe(true);
+    const done = parseRun(JSON.stringify({ routine: "r", key: "k", status: "done", started: "2026-12-07T09:00:00Z", steps: {} }))!;
+    expect(withLive(done).live).toBeUndefined();
+    expect(parseRun(JSON.stringify({ routine: "r", key: "k", status: "running", started: "x", current: { step: 5 }, steps: {} }))!.current).toBeUndefined();
+  });
+});

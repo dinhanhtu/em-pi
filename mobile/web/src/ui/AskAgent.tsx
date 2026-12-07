@@ -4,9 +4,11 @@ import { get, post } from "../api.ts";
 type Draft = { state: "working" | "done" | "failed"; yaml?: string; summary?: string; problem?: string; error?: string };
 
 /** Say what a routine should do (or what to change) in plain words; an agent writes the file text. Saves nothing: the text goes to `onYaml`. */
-export function AskAgent({ current, name, label, placeholder, initial, onYaml }: {
+export function AskAgent({ current, name, project, label, placeholder, initial, onYaml }: {
   current?: string;
   name?: string;
+  /** The project folder the routine will live in, so the agent knows where its commands start. */
+  project?: string;
   label: string;
   placeholder: string;
   initial?: string;
@@ -31,7 +33,7 @@ export function AskAgent({ current, name, label, placeholder, initial, onYaml }:
     setError(null);
     setNote(null);
     try {
-      const { id } = await post<{ id: string }>("/api/routines/draft", { instruction: words, yaml: current, name });
+      const { id } = await post<{ id: string }>("/api/routines/draft", { instruction: words, yaml: current, name, project: project || undefined });
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000));
         if (!alive.current) return;

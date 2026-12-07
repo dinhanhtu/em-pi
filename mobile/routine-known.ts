@@ -20,6 +20,10 @@ export interface KnownRoutine {
   loop: { tasks: number | null; from: string | null; max: number | null; until: string | null; pass: number; over: string | null } | null;
   /** What each step does, in order. */
   plan: PlanStep[];
+  /** The folder the routine names for its commands, if any. */
+  cwd: string | null;
+  /** The project folder whose `.em/routines` holds the file; null for a personal routine. */
+  project: string | null;
 }
 
 export interface PlanStep {
@@ -40,11 +44,13 @@ export interface BadRoutineFile {
 export interface KnownRoutines {
   routines: KnownRoutine[];
   errors: BadRoutineFile[];
+  /** Project folders `em` reads routines from besides the one it runs in. */
+  projects: string[];
 }
 
 const OK_TTL_MS = 30_000, FAIL_TTL_MS = 60_000, MAX = 50, CAP = 300;
 const cache = new Map<string, { at: number; ttl: number; value: KnownRoutines }>();
-const NONE: KnownRoutines = { routines: [], errors: [] };
+const NONE: KnownRoutines = { routines: [], errors: [], projects: [] };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 20).map((s) => s.slice(0, 40)) : []);
 
@@ -81,7 +87,7 @@ function parseLoop(l: unknown): KnownRoutine["loop"] {
 
 export function parseKnown(raw: string): KnownRoutines | null {
   try {
-    const o = JSON.parse(raw) as { routines?: unknown; errors?: unknown };
+    const o = JSON.parse(raw) as { routines?: unknown; errors?: unknown; projects?: unknown };
     if (!Array.isArray(o.routines)) return null;
     const routines = o.routines.slice(0, MAX).flatMap((r: Record<string, unknown>): KnownRoutine[] =>
       typeof r?.name === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(r.name)
@@ -95,13 +101,16 @@ export function parseKnown(raw: string): KnownRoutines | null {
           steps: typeof r.steps === "number" ? r.steps : 0,
           loop: parseLoop(r.loop),
           plan: parsePlan(r.plan),
+          cwd: typeof r.cwd === "string" && r.cwd ? r.cwd.slice(0, CAP) : null,
+          project: typeof r.project === "string" && r.project ? r.project.slice(0, CAP) : null,
           next: typeof r.next === "string" ? r.next.slice(0, 40) : null,
           paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,
         }]
         : []);
     const errors = (Array.isArray(o.errors) ? o.errors : []).slice(0, 10).flatMap((e: Record<string, unknown>): BadRoutineFile[] =>
       typeof e?.file === "string" && typeof e?.error === "string" ? [{ file: e.file.slice(0, CAP), error: e.error.slice(0, CAP) }] : []);
-    return { routines, errors };
+    const projects = (Array.isArray(o.projects) ? o.projects : []).slice(0, 30).filter((p): p is string => typeof p === "string").map((p) => p.slice(0, CAP));
+    return { routines, errors, projects };
   } catch {
     return null;
   }

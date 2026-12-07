@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { withLive } from "./routine-live.ts";
 import { routinesStateDir } from "./gates.ts";
 
 export type RunStatus = "running" | "waiting" | "done" | "failed" | "abandoned";
@@ -25,6 +26,10 @@ export interface RoutineRun {
   finished: string | null;
   error: string | null;
   steps: RoutineStep[];
+  /** The command or request running right now (the engine writes it before the step starts and clears it after). */
+  current?: { step: string; since: string };
+  /** For a run marked running: whether a tick holds the routine's lock, so something is really working on it. */
+  live?: boolean;
   /** The task of a looping routine this run works on. */
   task?: { index: number; total: number; pass: number; label: string };
 }
@@ -53,6 +58,11 @@ function parseTask(t: unknown): RoutineRun["task"] {
   return { index: o.index, total: o.total, pass: typeof o.pass === "number" ? o.pass : 1, label: taskLabel(o.value) };
 }
 
+function parseCurrent(c: unknown): RoutineRun["current"] {
+  const o = c as Record<string, unknown> | null;
+  return o && typeof o === "object" && typeof o.step === "string" && typeof o.since === "string" ? { step: o.step.slice(0, 80), since: o.since.slice(0, 40) } : undefined;
+}
+
 export function parseRun(raw: string): RoutineRun | null {
   try {
     const o = JSON.parse(raw) as Record<string, unknown>;
@@ -72,6 +82,7 @@ export function parseRun(raw: string): RoutineRun | null {
       error: cap(o.error) ?? null,
       steps,
       ...(parseTask(o.task) ? { task: parseTask(o.task) } : {}),
+      ...(parseCurrent(o.current) ? { current: parseCurrent(o.current) } : {}),
     };
   } catch {
     return null;
@@ -105,7 +116,7 @@ export function listRoutineRuns(): RoutineRun[] {
   } catch {
     return [];
   }
-  const runs = names.slice(0, 200).map((n) => newestRun(join(runsDir(), n))).filter((r): r is RoutineRun => r !== null);
+  const runs = names.slice(0, 200).map((n) => newestRun(join(runsDir(), n))).filter((r): r is RoutineRun => r !== null).map(withLive);
   return runs.sort((a, b) => b.started.localeCompare(a.started)).slice(0, MAX_ROUTINES);
 }
 

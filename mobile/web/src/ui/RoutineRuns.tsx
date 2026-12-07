@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { canRetry, canRun, canStop, failureText, fileName, fixRequest, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fileName, fixRequest, holdLine, inProject, liveNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
-import { RemovedRoutines } from "./RemovedRoutines.tsx";
+import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 
@@ -18,6 +18,8 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const [editing, setEditing] = useState(false);
   const [hint, setHint] = useState<string | undefined>(undefined);
   const why = run ? failureText(run) : null;
+  const live = run ? liveNote(run) : null;
+  const folder = projectOf(k);
 
   // A routine can post to Jira or send mail, and stopping kills its running command, so a stray tap must not do either: the first tap
   // asks, a second within 4 s acts.
@@ -61,7 +63,9 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
+      {live && <div className={`live-note ${live.tone}`} role="status">{live.text}</div>}
       {k?.description && <div className="sub">{k.description}</div>}
+      {folder && <div className="sub">Project: <b>{projectName(folder)}</b> · {folder}</div>}
       {run && k && <div className="sub">{scheduleLine(k)}</div>}
       {loopLine(k?.loop) && <div className="sub">{loopLine(k?.loop)}</div>}
       {paused ? <div className="sub">{holdLine(paused)}</div> : nextLine(k?.next) && <div className="sub">{nextLine(k?.next)}</div>}
@@ -72,10 +76,13 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
         </details>
       )}
       {why && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{why}</pre>}
-      {run && run.steps.length > 0 && (
+      {run && (run.steps.length > 0 || (run.current && live?.tone === "live")) && (
         <details className="run-steps">
-          <summary>Steps ({run.steps.length})</summary>
-          <ul>{run.steps.map((s) => <li key={s.id} className={s.status === "failed" ? "error" : undefined}>{stepLine(s)}</li>)}</ul>
+          <summary>Steps ({run.steps.length}{live?.tone === "live" ? ", one running" : ""})</summary>
+          <ul>
+            {run.current && live?.tone === "live" && <li>{run.current.step}: running now</li>}
+            {run.steps.map((s) => <li key={s.id} className={s.status === "failed" ? "error" : undefined}>{stepLine(s)}</li>)}
+          </ul>
           <StepOutputs routine={run.routine} runKey={run.key} />
         </details>
       )}
@@ -125,18 +132,20 @@ function BadFile({ b, onSaved }: { b: BadRoutineFile; onSaved: () => void }) {
   );
 }
 
-export function RoutineRuns({ runs, known, bad, removed, listed, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; removed: string[]; listed: boolean; onStarted: () => void }) {
-  const idle = neverRun(known, runs);
+export function RoutineRuns({ runs, known, bad, listed, pick, choices, onChoices, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; listed: boolean; pick: string | null; choices: Choices; onChoices: () => void; onStarted: () => void }) {
+  const byName = (name: string) => known.find((k) => k.name === name) ?? null;
+  const shown = runs.filter((r) => inProject(pick, byName(r.routine)));
+  const idle = neverRun(known, runs).filter((k) => inProject(pick, k));
   const [created, setCreated] = useState<string | null>(null);
   return (
     <>
       <div className="section-label">Routines</div>
       {bad.map((b) => <BadFile key={b.file} b={b} onSaved={onStarted} />)}
-      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={known.find((k) => k.name === r.routine) ?? null} listed={listed} onStarted={onStarted} />)}
+      {shown.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={byName(r.routine)} listed={listed} onStarted={onStarted} />)}
       {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} k={k} listed={listed} onStarted={onStarted} />)}
       {created && <RoutineEditor file={created} onClose={() => setCreated(null)} onSaved={onStarted} />}
-      {removed.length > 0 && <RemovedRoutines files={removed} onRestored={onStarted} />}
-      <NewRoutine onCreated={(file) => { setCreated(file); onStarted(); }} />
+      <ProjectFolders choices={choices} onChanged={() => (onChoices(), onStarted())} />
+      <NewRoutine choices={choices} onCreated={(file) => { setCreated(file); onChoices(); onStarted(); }} />
     </>
   );
 }
