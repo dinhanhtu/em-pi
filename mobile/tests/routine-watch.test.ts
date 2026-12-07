@@ -99,4 +99,13 @@ describe("RoutineWatch", () => {
     await watch.check();
     expect(sent.map((p) => p.body)).toEqual(["Finished in 40s: 1 step done.", "Finished in 2h 5m: 1 step done.", "Finished: 1 step done."]);
   });
+
+  test("a finished push names how many items a list step produced, even none", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    const steps = [{ id: "scan", status: "done", items: 3 }, { id: "pick", status: "done", items: 0 }, { id: "post", status: "done" }, { id: "old", status: "failed", items: 9 }];
+    set([run({ status: "done", manual: true, key: "k", steps })]);
+    await watch.check();
+    expect(sent[0]?.body).toBe("Finished in 1m: 3 steps done. scan: 3 items, pick: 0 items.");
+  });
 });

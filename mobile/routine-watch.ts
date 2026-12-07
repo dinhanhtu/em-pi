@@ -23,7 +23,8 @@ function describeFinish(r: RoutineRun): string {
   const skipped = r.steps.filter((s) => s.status === "skipped").length;
   if (r.steps.length > 0 && ran === 0 && skipped === r.steps.length) return "Finished, but nothing ran: every step was skipped.";
   const took = tookText(r);
-  return `Finished${took ? ` in ${took}` : ""}: ${ran} ${ran === 1 ? "step" : "steps"} done${skipped ? `, ${skipped} skipped` : ""}.`;
+  const lists = r.steps.filter((s) => s.status === "done" && s.items !== undefined).map((s) => `${s.id}: ${s.items} ${s.items === 1 ? "item" : "items"}`);
+  return `Finished${took ? ` in ${took}` : ""}: ${ran} ${ran === 1 ? "step" : "steps"} done${skipped ? `, ${skipped} skipped` : ""}.${lists.length ? ` ${lists.join(", ")}.` : ""}`;
 }
 
 /** Same wording as the card's "took 4m" (web/src/routineLogic.ts); the server and the web build share no code. Nothing under 5 s: an instant run has nothing to say. */
