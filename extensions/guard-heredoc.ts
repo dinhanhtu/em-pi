@@ -76,5 +76,26 @@ export function splitQuotedHeredocs(command: string): HeredocSplit | null {
   return heredocs.length > 0 ? { shell: shell.join("\n"), heredocs } : null;
 }
 
+const INTERPRETER = /^(?:python3?(?:\.\d+)?|node|bun|deno)$/;
+
+/**
+ * A quoted heredoc fed to python, node, bun or deno is text for that interpreter, where a backtick or a backslash is no shell
+ * syntax; dcg still reads the body as shell and may give up on it ("did not complete within the analysis budget": a lone "\)" is
+ * enough). This is `piece` (a header line, the body and the terminator) with each backtick and backslash in the body made a plain
+ * character so dcg can read the rest, or null when the command is anything else (bash, perl and ruby run backticks) or the body
+ * has neither. The header stays as it is: the shell does run backticks there.
+ */
+export function withPlainBody(piece: string): string | null {
+  const nl = piece.indexOf("\n");
+  if (nl === -1 || !/[`\\]/.test(piece.slice(nl))) return null;
+  const header = piece.slice(0, nl);
+  const op = header.search(/<</);
+  const segment = (op === -1 ? header : header.slice(0, op)).split(/;|&&|\|\||\||\(/).pop() ?? "";
+  const words = segment.trim().split(/\s+/);
+  while (words.length > 0 && /^[A-Za-z_]\w*=/.test(words[0]!)) words.shift();
+  const program = words[0]?.split("/").pop() ?? "";
+  return INTERPRETER.test(program) ? header + piece.slice(nl).replace(/[`\\]/g, "_") : null;
+}
+
 // omp loads every file in this directory as an extension and refuses one without a factory; this module is only a library for em-safety.ts.
 export default function guardHeredoc(): void {}

@@ -15,13 +15,15 @@ They overlap and each misses things the other catches, so a command is stopped i
 | Agent | How |
 |---|---|
 | omp | `extensions/em-safety.ts`: loads cc-safety-net's Pi extension from the fork and calls dcg for every `bash` call. A dcg *ask* becomes a confirmation (answerable from the phone); with nobody to ask it blocks. The command tools of ai-hub and em (`ssh_run`, `tmux_run`, `podman_exec`, `container_exec`) are checked the same way. |
-| Claude Code | `PreToolUse` hooks in `~/.claude/settings.json`: `dcg` and `cc-safety-net hook --coding-cli` |
-| agy | `~/.gemini/config/hooks.json`: `dcg` and `cc-safety-net hook --agy-cli` |
+| Claude Code | `PreToolUse` hooks in `~/.claude/settings.json`: `bun scripts/dcg-hook.ts` (dcg plus the shared carve-outs, below) and `cc-safety-net hook --coding-cli` |
+| agy | `~/.gemini/config/hooks.json`: `bun scripts/dcg-hook.ts` and `cc-safety-net hook --agy-cli` |
 | OpenCode | `~/.config/opencode/plugins/dcg-guard.js` (`dcg install --opencode`) |
 | em MCP server | `rust-core/src/mcp/tools/guard.rs`, called by `ssh_run` and `container_exec`; refuses anything dcg does not allow |
 | ai-hub MCP server | not changed: its source is not on this machine and it is built by Nix. Covered at the agent instead (omp, row one). |
 
 Not covered: Codex (not used here; `dcg doctor` reports it) and the Pi-family dcg extension that `dcg doctor` looks for: omp uses our own bridge instead.
+
+**One set of allow rules.** What dcg is let to wave through (a heredoc it cannot parse next to more shell, a `cat > file <<'EOF'` text, a plain `node -e`, an `rm` inside the working folder, an `rm` in an isolated `podman run`) lives in `extensions/guard-*.ts` and is used by omp directly and by `scripts/dcg-hook.ts` for Claude Code and agy. The script runs the real `dcg` hook first and returns its answer untouched; it only turns an ask or deny into allow when those shared rules say so, and any error or unreadable payload leaves dcg's answer standing. Its entry replaces the plain `dcg` entry in both configs, so `dcg doctor` reports "hook wiring NOT REGISTERED" for Claude Code. Do not run `dcg install` to fix that: it would add a second `dcg` hook that asks again. The force-push and `--no-verify` checks in `em-safety.ts` are still omp only.
 
 ## Install on a machine
 

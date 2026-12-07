@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { type DcgVerdict, decide, isExecTool, parseDcg, runDcg, runDcgChecked } from "../extensions/guard-dcg.ts";
-import { splitQuotedHeredocs, withoutDataHeredocs } from "../extensions/guard-heredoc.ts";
+import { splitQuotedHeredocs, withPlainBody, withoutDataHeredocs } from "../extensions/guard-heredoc.ts";
 
 const haveDcg = Bun.which("dcg") !== null;
 
@@ -209,5 +209,27 @@ describe("a heredoc dcg cannot parse next to more shell is judged in pieces", ()
     expect(await runDcg(whole, "/tmp")).toMatchObject({ rule: "heredoc.posix:process-substitution" });
     expect(await kind(whole, runDcgChecked)).toBe("allow");
     expect(await kind(`${whole}\nrm -rf ~/zz-nothing && ls`, runDcgChecked)).toBe("block");
+  });
+});
+
+describe("a python heredoc dcg gives up on because of a backtick or backslash", () => {
+  const line = 't=t.replace(a,"The name can be typed as words (\\\\"koufu daily tasks\\\\"); the file is called `koufu-daily-tasks.yml`, and the form says so. "+a,1)';
+  const fixture = ["cd ~/Develop/em-pi/mobile; python3 - <<'E'", line, "E", "cd ..; timeout 100 bun test 2>&1 | tail -4"].join("\n");
+  const kind = async (c: string) => decide(await runDcgChecked(c, "/tmp"), c, true).kind;
+
+  test("backticks and backslashes in the body of a python, node, bun or deno heredoc become plain characters; the header and other programs stay as they are", () => {
+    expect(withPlainBody("python3 - <<'E'\nx = `a`\\)\nE")).toBe("python3 - <<'E'\nx = _a__)\nE");
+    expect(withPlainBody("cd x; FOO=1 /usr/bin/node <<'E'\n`a`\nE")).toBe("cd x; FOO=1 /usr/bin/node <<'E'\n_a_\nE");
+    expect(withPlainBody("python3 -c `id` - <<'E'\n`a`\nE")).toBe("python3 -c `id` - <<'E'\n_a_\nE");
+    for (const p of ["bash <<'E'\n`id`\nE", "perl <<'E'\n`id`\nE", "echo `id` | sh <<'E'\n`id`\nE", "python3 <<'E'\nx = 1\nE", "cat <<'E'\n`id`\nE"]) {
+      expect([p, withPlainBody(p)]).toEqual([p, null]);
+    }
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: it answers nothing for the whole, but the pieces read fine, and a bad piece still stops it", async () => {
+    expect(await runDcg(fixture, "/tmp")).toBe("failed"); // dcg: "did not complete within the analysis budget"
+    const badBody = ["python3 - <<'E'", "import shutil", "shutil.rmtree('/home/travis/Documents')", line, "E"].join("\n");
+    expect(await kind(fixture)).toBe("allow");
+    expect(await kind(`${fixture}\nrm -rf ~/zz-nothing && ls`)).toBe("block");
+    expect(await kind(badBody)).not.toBe("allow");
   });
 });

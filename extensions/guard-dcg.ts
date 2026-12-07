@@ -3,7 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { REMOVAL_RULE, isIsolatedContainerRun } from "./guard-container.ts";
-import { UNPARSED_HEREDOC_RULE, splitQuotedHeredocs, withoutDataHeredocs } from "./guard-heredoc.ts";
+import { UNPARSED_HEREDOC_RULE, splitQuotedHeredocs, withPlainBody, withoutDataHeredocs } from "./guard-heredoc.ts";
 import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
 
@@ -41,19 +41,30 @@ export function runDcg(command: string, cwd: string, bin = "dcg", timeoutMs = 50
   });
 }
 
+/** True for a dcg answer that is only "I could not read this": it gave up, or asked about heredoc text it could not parse. */
+const unread = (r: DcgResult): boolean => r === "failed" || (typeof r !== "string" && r.decision === "ask" && r.rule !== null && UNPARSED_HEREDOC_RULE.test(r.rule));
+
+/** One piece of a split command; a python/node heredoc dcg cannot read because of a backtick or backslash is read again with those made plain. */
+async function runPiece(piece: string, cwd: string, bin: string, timeoutMs: number): Promise<DcgResult> {
+  const r = await runDcg(piece, cwd, bin, timeoutMs);
+  const plain = unread(r) ? withPlainBody(piece) : null;
+  return plain === null ? r : runDcg(plain, cwd, bin, timeoutMs);
+}
+
 /**
- * runDcg, plus second looks when it asked. Text a command only writes into a file (guard-heredoc.ts) is not part of what it runs.
- * And where dcg could not parse a heredoc body that is followed by more shell, the shell part and each body are judged apart.
+ * runDcg, plus second looks when dcg asked or could not read the command. Text a command only writes into a file
+ * (guard-heredoc.ts) is not part of what it runs. And where dcg could not read a heredoc body that is followed by more shell, the
+ * shell part and each body are judged apart; a piece that is still unread is no better than before, so the whole stays unread.
  */
 export async function runDcgChecked(command: string, cwd: string, bin = "dcg", timeoutMs = 5000): Promise<DcgResult> {
   const first = await runDcg(command, cwd, bin, timeoutMs);
-  if (typeof first === "string" || first.decision !== "ask") return first;
+  if (first === "missing" || (first !== "failed" && first.decision !== "ask")) return first;
   const rest = withoutDataHeredocs(command);
   const second = rest === command ? first : await runDcg(rest, cwd, bin, timeoutMs);
-  if (typeof second === "string" || second.decision !== "ask" || !second.rule || !UNPARSED_HEREDOC_RULE.test(second.rule)) return second;
+  if (!unread(second)) return second;
   const split = splitQuotedHeredocs(command);
   if (!split) return second;
-  const parts = await Promise.all([split.shell, ...split.heredocs].map((c) => runDcg(c, cwd, bin, timeoutMs)));
+  const parts = await Promise.all([split.shell, ...split.heredocs].map((c) => runPiece(c, cwd, bin, timeoutMs)));
   return parts.find((p) => typeof p === "string" || p.decision !== "allow") ?? parts[0]!;
 }
 
