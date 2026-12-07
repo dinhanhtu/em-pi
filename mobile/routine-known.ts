@@ -107,6 +107,9 @@ export function parseKnown(raw: string): KnownRoutines | null {
   }
 }
 
+/** True for the stand-in answer given when `em` could not list its routines: an empty list that means "unknown", not "none". */
+export const listUnavailable = (k: KnownRoutines): boolean => k === NONE;
+
 /** Forget the cached list, so the next ask sees a change just made. */
 export const forgetKnownRoutines = (): void => cache.clear();
 

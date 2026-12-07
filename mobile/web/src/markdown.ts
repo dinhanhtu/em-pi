@@ -1,0 +1,80 @@
+// Block structure of the prose between code fences in an assistant message: headings, rules, quotes, lists, tables and
+// paragraphs. Parsed to plain data (the renderer builds React nodes, never HTML, so agent output cannot inject markup).
+
+export type Align = "left" | "right" | "center" | null;
+export type Block =
+  | { kind: "heading"; level: number; text: string }
+  | { kind: "rule" }
+  | { kind: "quote"; text: string }
+  | { kind: "list"; items: { depth: number; marker: string; text: string }[] }
+  | { kind: "table"; head: string[]; align: Align[]; rows: string[][] }
+  | { kind: "para"; text: string };
+
+const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
+const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const ITEM = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
+const DIVIDER = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
+
+/** The cells of a table row; a `\|` stays inside its cell, and the outer pipes are optional. */
+export function cells(line: string): string[] {
+  const parts = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/);
+  return parts.map((c) => c.replaceAll("\\|", "|").trim());
+}
+
+const isDivider = (line: string): boolean => line.includes("-") && line.includes("|") && DIVIDER.test(line);
+
+function alignOf(cell: string): Align {
+  const l = cell.startsWith(":"), r = cell.endsWith(":");
+  return l && r ? "center" : r ? "right" : l ? "left" : null;
+}
+
+export function parseBlocks(text: string): Block[] {
+  const lines = text.split("\n");
+  const out: Block[] = [];
+  let para: string[] = [];
+  const flush = () => {
+    if (para.length) out.push({ kind: "para", text: para.join("\n") });
+    para = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.trim() === "") { flush(); continue; }
+    const h = HEADING.exec(line);
+    if (h) { flush(); out.push({ kind: "heading", level: h[1]!.length, text: h[2]! }); continue; }
+    if (RULE.test(line)) { flush(); out.push({ kind: "rule" }); continue; }
+    if (/^\s{0,3}>/.test(line)) {
+      flush();
+      const quoted: string[] = [];
+      for (; i < lines.length && /^\s{0,3}>/.test(lines[i]!); i++) quoted.push(lines[i]!.replace(/^\s{0,3}>\s?/, ""));
+      i--;
+      out.push({ kind: "quote", text: quoted.join("\n") });
+      continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && isDivider(lines[i + 1]!)) {
+      flush();
+      const head = cells(line);
+      const align = cells(lines[i + 1]!).map(alignOf);
+      const rows: string[][] = [];
+      for (i += 2; i < lines.length && lines[i]!.includes("|") && lines[i]!.trim() !== ""; i++) rows.push(cells(lines[i]!));
+      i--;
+      out.push({ kind: "table", head, align, rows });
+      continue;
+    }
+    if (ITEM.test(line)) {
+      flush();
+      const items: { depth: number; marker: string; text: string }[] = [];
+      for (; i < lines.length; i++) {
+        const m = ITEM.exec(lines[i]!);
+        if (m) items.push({ depth: Math.min(3, Math.floor(m[1]!.replaceAll("\t", "  ").length / 2)), marker: /\d/.test(m[2]!) ? m[2]! : "•", text: m[3]! });
+        else if (/^\s+\S/.test(lines[i]!) && items.length && !HEADING.test(lines[i]!)) items[items.length - 1]!.text += `\n${lines[i]!.trim()}`; // a wrapped item
+        else break;
+      }
+      i--;
+      out.push({ kind: "list", items });
+      continue;
+    }
+    para.push(line);
+  }
+  flush();
+  return out;
+}

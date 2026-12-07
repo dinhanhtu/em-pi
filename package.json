@@ -1,7 +1,7 @@
 {
   "name": "@em-ai/pi-skills",
   "version": "0.5.0",
-  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent \u2014 unified em-pi-core",
+  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent — unified em-pi-core",
   "keywords": [
     "pi-package",
     "sdd",
@@ -114,6 +114,7 @@
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "yaml": "2.9.0"
   }
 }

@@ -1,0 +1,40 @@
+import { describe, expect, test } from "bun:test";
+import { cells, parseBlocks } from "../web/src/markdown.ts";
+
+describe("markdown blocks", () => {
+  test("a table with no blank line before it, as an agent writes it", () => {
+    const b = parseBlocks("Blocked:\n| Ticket | Status |\n|---|---|\n| PKF-376 | To Do |\n| PKF-132 | Reopened |\n\nafter");
+    expect(b.map((x) => x.kind)).toEqual(["para", "table", "para"]);
+    expect(b[1]).toEqual({ kind: "table", head: ["Ticket", "Status"], align: [null, null], rows: [["PKF-376", "To Do"], ["PKF-132", "Reopened"]] });
+  });
+
+  test("alignment, optional outer pipes and an escaped pipe inside a cell", () => {
+    const [t] = parseBlocks("a | b | c\n:--|:-:|--:\nx \\| y | 2 | 3");
+    expect(t).toEqual({ kind: "table", head: ["a", "b", "c"], align: ["left", "center", "right"], rows: [["x | y", "2", "3"]] });
+    expect(cells("| a | b |")).toEqual(["a", "b"]);
+  });
+
+  test("a line with a pipe but no divider under it is prose, not a table", () => {
+    expect(parseBlocks("use a | b to pipe\nnext").map((x) => x.kind)).toEqual(["para"]);
+  });
+
+  test("headings, rules, quotes and lists", () => {
+    const b = parseBlocks("## Plan\n---\n> careful\n> now\n- one\n  - nested\n2. two\n\ntext");
+    expect(b[0]).toEqual({ kind: "heading", level: 2, text: "Plan" });
+    expect(b[1]).toEqual({ kind: "rule" });
+    expect(b[2]).toEqual({ kind: "quote", text: "careful\nnow" });
+    expect(b[3]).toEqual({ kind: "list", items: [{ depth: 0, marker: "•", text: "one" }, { depth: 1, marker: "•", text: "nested" }, { depth: 0, marker: "2.", text: "two" }] });
+    expect(b[4]).toEqual({ kind: "para", text: "text" });
+  });
+
+  test("a list item wraps onto an indented line, and a hash without a space is not a heading", () => {
+    const b = parseBlocks("- first line\n  more of it\n#nospace");
+    expect(b[0]).toEqual({ kind: "list", items: [{ depth: 0, marker: "•", text: "first line\nmore of it" }] });
+    expect(b[1]).toEqual({ kind: "para", text: "#nospace" });
+  });
+
+  test("a bold line of dashes is not a rule, and three stars are", () => {
+    expect(parseBlocks("**done**").map((x) => x.kind)).toEqual(["para"]);
+    expect(parseBlocks("***").map((x) => x.kind)).toEqual(["rule"]);
+  });
+});

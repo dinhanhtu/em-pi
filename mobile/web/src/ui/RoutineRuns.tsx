@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { post } from "../api.ts";
+import { del, post } from "../api.ts";
 import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
@@ -7,12 +7,14 @@ import { RemovedRoutines } from "./RemovedRoutines.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 
-function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; onStarted: () => void }) {
+function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; listed: boolean; onStarted: () => void }) {
+  // `em` answered and has no routine by this name: only its old runs are left.
+  const gone = listed && run !== null && !k;
   const paused = k?.paused ?? null;
   const plan = planRows(k?.plan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"run" | "stop" | null>(null);
+  const [asking, setAsking] = useState<"run" | "stop" | "clear" | null>(null);
   const [editing, setEditing] = useState(false);
   const why = run ? failureText(run) : null;
 
@@ -41,6 +43,19 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
     }
   };
 
+  const clear = async () => {
+    setBusy(true);
+    setAsking(null);
+    setError(null);
+    try {
+      await del(`/api/routines/${encodeURIComponent(name)}/runs`);
+      onStarted();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
+
   return (
     <div className="card">
       <div className="project">{name}</div>
@@ -63,19 +78,26 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
           <StepOutputs routine={run.routine} runKey={run.key} />
         </details>
       )}
+      {listed && k && !k.file && <div className="sub">Editing needs a newer `em` on the computer (run `just build` in the em folder).</div>}
+      {gone && <div className="sub">No routine file by this name any more.</div>}
       {run && <RunHistory routine={name} />}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
         {run && canStop(run) && <button disabled={busy} aria-pressed={asking === "stop"} onClick={() => (asking === "stop" ? void start("stop") : setAsking("stop"))} style={{ minHeight: 44 }}>{stopLabel(asking === "stop")}</button>}
       </div>
-      {(!run || canRun(run) || canRetry(run)) && (
+      {gone && !canStop(run) && (
+        <div className="actions">
+          <button disabled={busy} aria-pressed={asking === "clear"} onClick={() => (asking === "clear" ? void clear() : setAsking("clear"))} style={{ minHeight: 44 }}>{asking === "clear" ? "Clear it?" : "Clear history"}</button>
+        </div>
+      )}
+      {!gone && (!run || canRun(run) || canRetry(run)) && (
         <div className="actions">
           {run && canRetry(run) && <button disabled={busy} onClick={() => void start("retry")} style={{ minHeight: 44 }}>Retry</button>}
           {(!run || canRun(run)) && <button disabled={busy} aria-pressed={asking === "run"} onClick={() => (asking === "run" ? void start("run") : setAsking("run"))} style={{ minHeight: 44 }}>{runLabel(asking === "run")}</button>}
         </div>
       )}
       {editing && k?.file && <RoutineEditor file={k.file} onClose={() => setEditing(false)} onSaved={onStarted} />}
-      <div className="actions">
+      {!gone && <div className="actions">
         {k?.file && !editing && <button disabled={busy} onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit</button>}
         {paused ? (
           <button disabled={busy} onClick={() => void start("resume")} style={{ minHeight: 44 }}>Resume</button>
@@ -85,7 +107,7 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
             <button disabled={busy} onClick={() => void start("pause", "7d")} style={{ minHeight: 44 }}>Pause 1 week</button>
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -101,15 +123,15 @@ function BadFile({ b, onSaved }: { b: BadRoutineFile; onSaved: () => void }) {
   );
 }
 
-export function RoutineRuns({ runs, known, bad, removed, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; removed: string[]; onStarted: () => void }) {
+export function RoutineRuns({ runs, known, bad, removed, listed, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; removed: string[]; listed: boolean; onStarted: () => void }) {
   const idle = neverRun(known, runs);
   const [created, setCreated] = useState<string | null>(null);
   return (
     <>
       <div className="section-label">Routines</div>
       {bad.map((b) => <BadFile key={b.file} b={b} onSaved={onStarted} />)}
-      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={known.find((k) => k.name === r.routine) ?? null} onStarted={onStarted} />)}
-      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} k={k} onStarted={onStarted} />)}
+      {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={known.find((k) => k.name === r.routine) ?? null} listed={listed} onStarted={onStarted} />)}
+      {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} k={k} listed={listed} onStarted={onStarted} />)}
       {created && <RoutineEditor file={created} onClose={() => setCreated(null)} onSaved={onStarted} />}
       {removed.length > 0 && <RemovedRoutines files={removed} onRestored={onStarted} />}
       <NewRoutine onCreated={(file) => { setCreated(file); onStarted(); }} />

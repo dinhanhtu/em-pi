@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, get, post, put } from "../api.ts";
+import { RoutineForm } from "./RoutineForm.tsx";
 
 const EXAMPLES: [id: string, label: string][] = [["task-board", "Task board loop"], ["jira-triage", "Jira triage"]];
 
@@ -70,6 +71,7 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
   return (
     <div className="routine-editor">
       {text === null && !error && <div className="notice">Loading…</div>}
+      {text !== null && <RoutineForm text={text} onText={(t) => (setText(t), setSummary(null))} />}
       {text !== null && (
         <textarea
           aria-label="Routine file"

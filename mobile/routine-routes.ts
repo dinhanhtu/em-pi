@@ -6,7 +6,8 @@
 // Starting and editing need the dashboard token; reading the list needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
-import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
+import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
+import { clearRuns } from "./routine-clear.ts";
 import { runOutput } from "./routine-output.ts";
 import { checkRoutineFile, createRoutine, deleteRoutineFile, removedRoutines, restoreRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
@@ -17,12 +18,17 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/routines" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     const known = await knownRoutines();
-    return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors, removed: await removedRoutines() });
+    return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors, removed: await removedRoutines(), listed: !listUnavailable(known) });
   }
   const past = url.pathname.match(/^\/api\/routines\/([^/]+)\/runs$/);
   if (past && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     return Response.json({ ok: true, runs: routineHistory(decodeURIComponent(past[1]!)) });
+  }
+  if (past && req.method === "DELETE") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    return reply(await clearRuns(decodeURIComponent(past[1]!)));
   }
   if (url.pathname === "/api/routine-file" || url.pathname === "/api/routine-file/check" || url.pathname === "/api/routines/restore" || url.pathname === "/api/routines/new") {
     const denied = requireWrite(req, token);

@@ -163,6 +163,38 @@ describe("putting a removed routine back", () => {
   });
 });
 
+describe("clearing the history of a routine that is gone", () => {
+  const state = join(tmp, "state-clear");
+  const old = process.env.EM_ROUTINES_STATE;
+  const put = (name: string, status: string) => {
+    mkdirSync(join(state, "runs", name), { recursive: true });
+    writeFileSync(join(state, "runs", name, "k.json"), JSON.stringify({ routine: name, key: "k", status, manual: true, started: "2026-12-07T09:00:00+08:00", steps: {} }));
+  };
+  const clear = (name: string, auth?: string) => call("DELETE", `/api/routines/${name}/runs`, undefined, auth);
+  beforeEach(() => { rmSync(state, { recursive: true, force: true }); process.env.EM_ROUTINES_STATE = state; });
+  afterAll(() => { if (old === undefined) delete process.env.EM_ROUTINES_STATE; else process.env.EM_ROUTINES_STATE = old; });
+
+  test("a routine em no longer lists loses its runs; one it lists, or one still running, keeps them", async () => {
+    put("ghost", "done"); put("daily", "done"); put("busy", "running");
+    expect((await clear("ghost")).status).toBe(200);
+    expect(existsSync(join(state, "runs", "ghost"))).toBe(false);
+    expect((await clear("daily")).status).toBe(409);
+    expect((await clear("busy")).status).toBe(409);
+    expect(existsSync(join(state, "runs", "daily"))).toBe(true);
+    expect(existsSync(join(state, "runs", "busy"))).toBe(true);
+  });
+
+  test("when em cannot list its routines nothing is cleared, and a bad name or missing token is refused", async () => {
+    put("ghost", "done");
+    process.env.EM_ROUTINE_BIN = join(tmp, "no-such-em");
+    forgetKnownRoutines();
+    expect((await clear("ghost")).status).toBe(503);
+    expect(existsSync(join(state, "runs", "ghost"))).toBe(true);
+    expect((await clear("..%2Fghost")).status).toBe(400);
+    expect((await clear("ghost", "Bearer nope")).status).toBe(401);
+  });
+});
+
 describe("a new routine from an example", () => {
   const make = (name: unknown, example: unknown) => call("POST", "/api/routines/new", { name, example });
 
