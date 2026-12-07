@@ -5,7 +5,7 @@ import { listPanes } from "./tmux.ts";
 
 export const collabLinks = new Map<string, string>();
 
-export type CollabMode = "collab" | "collab-view" | "collab-stop";
+export type CollabMode = "collab" | "collab-stop";
 
 export async function triggerCollab(paneId: string, mode: CollabMode): Promise<{ ok: boolean; link?: string; error?: string }> {
   const panes = await listPanes();
@@ -23,7 +23,7 @@ export async function triggerCollab(paneId: string, mode: CollabMode): Promise<{
     };
   }
 
-  const command = mode === "collab" ? "/collab" : mode === "collab-view" ? "/collab view" : "/collab stop";
+  const command = mode === "collab" ? "/collab" : "/collab stop";
   const sent = await sendCommand(target, command);
   if (!sent) return { ok: false, error: "Failed to deliver the command to this session." };
 

@@ -14,7 +14,7 @@ import { SystemStrip } from "../ui/SystemStrip.tsx";
 function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (mode: "collab-view" | "collab-stop") => {
+  const run = async (mode: "collab-stop") => {
     setBusy(true);
     setError(null);
     try {
@@ -26,17 +26,13 @@ function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
       setBusy(false);
     }
   };
+  // Sharing is started from the terminal; the card only offers to open or stop one that is running.
+  if (!pane.collabLink) return null;
   return (
     <>
       <div className="actions">
-        {pane.collabLink ? (
-          <>
-            <a className="chip" href={pane.collabLink} target="_blank" rel="noopener" style={{ minHeight: 44, padding: "0 14px" }}>Open shared session</a>
-            <button className="danger" disabled={busy} onClick={() => run("collab-stop")}>Stop sharing</button>
-          </>
-        ) : (
-          <button disabled={busy} onClick={() => run("collab-view")}>View only</button>
-        )}
+        <a className="chip" href={pane.collabLink} target="_blank" rel="noopener" style={{ minHeight: 44, padding: "0 14px" }}>Open shared session</a>
+        <button className="danger" disabled={busy} onClick={() => run("collab-stop")}>Stop sharing</button>
       </div>
       {error && <div className="error">{error}</div>}
     </>

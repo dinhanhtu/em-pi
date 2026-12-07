@@ -1,0 +1,121 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { handleUsage } from "../usage-routes.ts";
+import { UsageLog, cleanEvents } from "../usage.ts";
+import { RageTaps, apiLabel, screenName, tapLabel, worthReporting } from "../web/src/usageLogic.ts";
+
+const NOW = 1_800_000_000_000;
+const DAY = 86_400_000;
+const file = () => join(mkdtempSync(join(tmpdir(), "usage-")), "usage.jsonl");
+
+describe("cleanEvents", () => {
+  test("keeps well formed events and drops the rest", () => {
+    const got = cleanEvents([{ k: "tap", l: "  Send   it " }, { k: "nope", l: "x" }, { k: "tap", l: "  " }, null, { k: "dwell", l: "panes" }, { k: "dwell", l: "panes", ms: 4000 }], NOW);
+    expect(got.map((e) => [e.k, e.l, e.ms])).toEqual([["tap", "Send it", undefined], ["dwell", "panes", 4000]]);
+  });
+
+  test("a clock far off is replaced by the arrival time, an offline backlog keeps its own", () => {
+    const got = cleanEvents([{ k: "tap", l: "a", t: NOW + DAY }, { k: "tap", l: "b", t: NOW - 3600_000 }, { k: "tap", l: "c", t: NOW - 30 * DAY }], NOW);
+    expect(got.map((e) => e.t)).toEqual([NOW, NOW - 3600_000, NOW]);
+  });
+
+  test("caps a batch and a label", () => {
+    expect(cleanEvents(Array.from({ length: 80 }, () => ({ k: "tap", l: "x".repeat(500) })), NOW)).toHaveLength(50);
+    expect(cleanEvents([{ k: "tap", l: "x".repeat(500) }], NOW)[0]!.l).toHaveLength(80);
+  });
+});
+
+describe("UsageLog", () => {
+  test("ranks by count, adds up screen time, and leaves out what is older than the window", () => {
+    const log = new UsageLog(file(), () => NOW);
+    log.append(cleanEvents([
+      { k: "view", l: "inbox", t: NOW - 1000 }, { k: "view", l: "inbox", t: NOW - 500 }, { k: "view", l: "stats", t: NOW - 400 },
+      { k: "dwell", l: "inbox", ms: 30_000, t: NOW - 300 }, { k: "dwell", l: "inbox", ms: 15_000, t: NOW - 200 },
+      { k: "tap", l: "Approve", t: NOW - 100 }, { k: "tap", l: "Approve", t: NOW - 90 }, { k: "tap", l: "Old", t: NOW - 3 * DAY },
+    ], NOW));
+    const s = log.summary(1);
+    expect(s.views).toEqual([{ label: "inbox", count: 2, seconds: 45 }, { label: "stats", count: 1, seconds: 0 }]);
+    expect(s.taps).toEqual([{ label: "Approve", count: 2 }]);
+    expect(log.summary(7).taps.map((t) => t.label)).toEqual(["Approve", "Old"]);
+  });
+
+  test("past the size limit the log rolls over and the summary still reads both files", () => {
+    const f = file();
+    writeFileSync(f, JSON.stringify({ t: NOW - 10, k: "tap", l: "before" }) + "\n" + " ".repeat(2_100_000));
+    const log = new UsageLog(f, () => NOW);
+    log.append([{ t: NOW, k: "tap", l: "after" }]);
+    expect(readFileSync(f, "utf8").trim().split("\n")).toHaveLength(1);
+    expect(log.summary(1).taps.map((t) => t.label).sort()).toEqual(["after", "before"]);
+  });
+
+  test("a half-written line does not hide the rest", () => {
+    const f = file();
+    writeFileSync(f, JSON.stringify({ t: NOW, k: "tap", l: "ok" }) + '\n{"t":1,"k":"ta');
+    expect(new UsageLog(f, () => NOW).summary(1).taps).toEqual([{ label: "ok", count: 1 }]);
+  });
+
+  test("recording off writes nothing", () => {
+    const f = file();
+    expect(new UsageLog(f, () => NOW, false).append([{ t: NOW, k: "tap", l: "x" }])).toBe(0);
+    expect(() => readFileSync(f)).toThrow();
+  });
+});
+
+describe("/api/usage", () => {
+  const post = (body: string, headers: Record<string, string> = { authorization: "Bearer tok" }) => new Request("http://x/api/usage", { method: "POST", body, headers });
+  const url = new URL("http://x/api/usage");
+
+  test("needs the token to report or read", async () => {
+    const log = new UsageLog(file(), () => NOW);
+    expect((await handleUsage(post("{}", {}), url, "tok", log))!.status).toBe(401);
+    expect((await handleUsage(new Request(url.href), url, "tok", log))!.status).toBe(401);
+    expect((await handleUsage(post("{}"), url, null, log))!.status).toBe(403);
+  });
+
+  test("saves what is valid and reports it back in the summary", async () => {
+    const log = new UsageLog(file(), Date.now);
+    const res = await handleUsage(post(JSON.stringify({ events: [{ k: "tap", l: "Approve" }, { k: "x", l: "bad" }] })), url, "tok", log);
+    expect(await res!.json()).toEqual({ ok: true, saved: 1 });
+    const got = (await (await handleUsage(new Request("http://x/api/usage?days=3", { headers: { authorization: "Bearer tok" } }), new URL("http://x/api/usage?days=3"), "tok", log))!.json()) as { summary: { days: number; taps: unknown[] } };
+    expect(got.summary.days).toBe(3);
+    expect(got.summary.taps).toEqual([{ label: "Approve", count: 1 }]);
+  });
+
+  test("refuses a body that is not events, and one too large", async () => {
+    const log = new UsageLog(file(), () => NOW);
+    expect((await handleUsage(post("nope"), url, "tok", log))!.status).toBe(400);
+    expect((await handleUsage(post(JSON.stringify({ events: "x" })), url, "tok", log))!.status).toBe(400);
+    expect((await handleUsage(post(" ".repeat(40_000)), url, "tok", log))!.status).toBe(413);
+  });
+});
+
+describe("what the page names", () => {
+  const base = { tag: "button", aria: null, title: null, track: null, text: "", cls: "" };
+
+  test("a button is named by its own label, then short text, never a long title", () => {
+    expect(tapLabel({ ...base, aria: "Send to agent", text: "↑" })).toBe("Send to agent");
+    expect(tapLabel({ ...base, text: " Approve  " })).toBe("Approve");
+    expect(tapLabel({ ...base, text: "Fix the login bug in the koufu backend now", cls: "row" })).toBe("button.row");
+    expect(tapLabel({ ...base, tag: "a" })).toBe("a");
+  });
+
+  test("screens and requests are named without ids", () => {
+    expect(screenName("#/pane/%251")).toBe("pane");
+    expect(screenName("")).toBe("panes");
+    expect(apiLabel("get", "/api/panes/%251/screen?lines=60", 500)).toBe("GET /api/panes/:id/screen 500");
+    expect(apiLabel("post", "/api/routines/run", 400)).toBe("POST /api/routines/run 400");
+  });
+
+  test("only failures that say something are reported", () => {
+    expect([200, 401, 404, 500].map((s) => worthReporting(s, "/api/panes"))).toEqual([false, false, true, true]);
+    expect(worthReporting(500, "/api/usage")).toBe(false);
+  });
+
+  test("three hits on one control within a second is a rage tap", () => {
+    const r = new RageTaps();
+    expect([r.hit("a", 0), r.hit("a", 300), r.hit("a", 600)]).toEqual([false, false, true]);
+    expect([r.hit("a", 700), r.hit("b", 800), r.hit("a", 900), r.hit("a", 2500), r.hit("a", 2600)]).toEqual([false, false, false, false, false]);
+  });
+});

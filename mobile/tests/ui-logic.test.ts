@@ -28,14 +28,14 @@ describe("inferStatus", () => {
 });
 
 describe("pane list logic", () => {
-  test("needs-you first, then working, then idle, newest first inside a group", () => {
+  test("what waits on a person first (a question, then a finished agent), then working, newest first inside a group", () => {
     const sorted = sortPanes([
       pane({ paneId: "%idle-new", status: "idle", lastChange: 900 }),
       pane({ paneId: "%work", status: "working", lastChange: 500 }),
       pane({ paneId: "%idle-old", status: "idle", lastChange: 100 }),
       pane({ paneId: "%ask", status: "attention", lastChange: 1 }),
     ]);
-    expect(sorted.map((p) => p.paneId)).toEqual(["%ask", "%work", "%idle-new", "%idle-old"]);
+    expect(sorted.map((p) => p.paneId)).toEqual(["%ask", "%idle-new", "%idle-old", "%work"]);
   });
   test("pinned panes lead in the order they were pinned, whatever their status; the rest keep their order", () => {
     const sorted = sortPanes([

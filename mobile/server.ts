@@ -106,7 +106,7 @@ Bun.serve<WsData>({
       return Response.json(await paneSnapshot());
     }
 
-    const collabMatch = url.pathname.match(/^\/api\/panes\/([^/]+)\/(collab|collab-view|collab-stop)$/);
+    const collabMatch = url.pathname.match(/^\/api\/panes\/([^/]+)\/(collab|collab-stop)$/);
     if (collabMatch && req.method === "POST") {
       if (!isAuthed(req, TOKEN)) return Response.json({ error: "unauthorized" }, { status: 401 });
       return Response.json(await triggerCollab(decodeURIComponent(collabMatch[1]!), collabMatch[2] as CollabMode));

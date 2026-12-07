@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
+import { androidNotify } from "../android.ts";
 import type { NotifyPrefs as Prefs } from "../types.ts";
 
 const KINDS: [key: "finish" | "needs" | "idle" | "digest" | "budget" | "quota" | "gate", label: string, hint: string][] = [
@@ -21,8 +22,10 @@ export function NotifyPrefs() {
 
   useEffect(() => {
     let live = true;
+    // The app gets its notifications over its own stream, with kinds chosen in Android's settings, so there is no web push to set up.
+    if (androidNotify()) return;
     (async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return { kind: "off", why: "This browser cannot receive notifications (the Android app cannot either: use the web app in Chrome)." } as const;
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return { kind: "off", why: "This browser cannot receive notifications." } as const;
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       if (!sub) return { kind: "off", why: "Notifications are off on this device: turn them on with the bell at the top of the dashboard." } as const;
       const { prefs } = await post<{ prefs: Prefs }>("/api/push/prefs", { endpoint: sub.endpoint });
@@ -46,7 +49,7 @@ export function NotifyPrefs() {
     }
   };
 
-  if (state.kind === "loading") return null;
+  if (state.kind === "loading") return null; // also what the Android app shows: see above
   if (state.kind === "off") return <div className="notice">{state.why}</div>;
   const { prefs } = state;
   const quiet = prefs.quiet;

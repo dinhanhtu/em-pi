@@ -2,11 +2,11 @@
 
 import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status, Task, TaskDetail } from "./types.ts";
 
-const RANK: Record<Status, number> = { attention: 0, working: 1, idle: 2 };
+const RANK: Record<Status, number> = { attention: 0, idle: 1, working: 2 };
 
 export const projectOf = (cwd: string): string => cwd.split("/").filter(Boolean).pop() || cwd;
 
-/** Pinned panes first, in the order they were pinned; then needs-you, working, idle, most recent change first within a group. */
+/** Pinned panes first, in the order they were pinned; then needs-you, idle, working, most recent change first within a group. An idle agent has finished and waits for your next prompt; a working one needs nothing from you. */
 export function sortPanes(panes: Pane[]): Pane[] {
   return [...panes].sort((a, b) => {
     if (a.pinnedAt !== null || b.pinnedAt !== null) return a.pinnedAt === null ? 1 : b.pinnedAt === null ? -1 : a.pinnedAt - b.pinnedAt;

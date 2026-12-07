@@ -35,7 +35,7 @@ export function DigestSettings() {
     setSending(true);
     try {
       const { sent } = await post<{ sent: number }>("/api/digest/test");
-      setNote({ text: sent ? "Sent." : "Nothing received it: no device has notifications on and no app is connected.", bad: sent === 0 });
+      setNote({ text: sent ? "Sent." : "Nothing received it: no browser has notifications on and no app is connected to the server right now. After the server restarts the app takes up to a minute to reconnect, so try again.", bad: sent === 0 });
     } catch (err) {
       setNote({ text: (err as Error).message, bad: true });
     } finally {

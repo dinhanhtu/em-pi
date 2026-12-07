@@ -1,5 +1,6 @@
 import { badReply } from "./logic.ts";
 import { savedTime, setOffline } from "./offline.ts";
+import { reportRequest } from "./usage.ts";
 
 /** The JSON body of an answer; a page or an empty reply (a proxy error, an app older than the server) becomes a readable error. */
 async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: string }> {
@@ -10,6 +11,7 @@ async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: s
 export async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
   setOffline(savedTime(res.headers));
+  reportRequest("GET", url, res.status);
   if (res.status === 401) {
     location.reload(); // token cookie expired: the server answers with the sign-in page
     throw new Error("unauthorized");
@@ -25,6 +27,7 @@ export async function post<T = { ok: boolean }>(url: string, data?: unknown): Pr
     headers: { "content-type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
+  reportRequest("POST", url, res.status);
   const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;

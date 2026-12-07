@@ -143,11 +143,12 @@ processes pointed at the same local port.
   unsafe to do blindly.
 - "busy"/"idle" is a heuristic: the target's output changed since the last
   ~3s poll. It is not a substitute for opening the session.
-- "Connect" sends `/collab` (idempotent — re-prints the existing link if
-  already sharing), "View only" sends `/collab view`, "Stop" sends
-  `/collab stop`. Each clears the target's current input line first before
-  typing the command — avoid pressing these while you're mid-typing
-  something else directly in that pane/terminal.
+- A pane card has no button to start sharing; one that is sharing offers
+  "Open shared session" and "Stop sharing", which sends `/collab stop`.
+  (`POST /api/panes/:id/collab` still sends `/collab`, idempotent — it
+  re-prints the existing link if already sharing.) Each clears the target's
+  current input line first before typing the command — avoid pressing these
+  while you're mid-typing something else directly in that pane/terminal.
 - The "Open session" link is the same `/collab` web link `omp` prints
   itself; this tool never sees session content, tokens, or transcripts.
 
@@ -895,7 +896,7 @@ bun run build:mobile   # or: just build-mobile  (the systemd unit builds before 
 bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 ```
 
-- **Panes**: agent panes sorted *needs you*, *working*, *idle* (most recent first),
+- **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,
   "Do you want to proceed", permission wording) is *needs you*. An open omp `ask`
@@ -1063,3 +1064,16 @@ The card shows the latest finished run's result as *Last result: …* under its 
 **Projects.** A routine's project is the folder whose `.em/routines` holds its file, else the folder its `cwd` names, shown on the card as *Project: shop · /path*. With two or more, chips (*All · shop · web · No project*) narrow the questions and the routines. *Project folders (n)* lists the folders `em` reads (`GET/POST/DELETE /api/routines/projects`, write token, through `em routine projects`), offers the git repositories open terminals are in, and takes a typed path. *New routine* has *For project*: the file is written to `<project>/.em/routines/<name>.yml` (the folder is added first if needed), the agent is told where its commands start, and no `cwd` is needed.
 
 **In your own words.** *New routine* takes a name and then *Say what it should do* ("every weekday at 9, run the tests in ~/code/shop and ask me before it deploys"). *Write it for me* has a headless omp (no tools, no memory, an empty folder) write the file from em's two examples and a short guide; `em routine validate` reads the answer and a refusal is fed back once. It takes 10 to 60 seconds, and the phone polls the job (`POST /api/routines/draft {instruction, yaml?, name?}`, `GET /api/routines/draft/:id`, write token, one at a time). Nothing is saved until you read the text and tap *Create routine* (`POST /api/routines/new {name, yaml}`, accepted only if `em` reads it and it carries that name). The name can be typed as words ("koufu daily tasks"); the file is called `koufu-daily-tasks.yml`, and the form says so. A file `em` will not load (shown in red above the cards) has *Fix with words* too: the box opens with em's reason typed in, and for a folder that does not exist, ends with "The project folder is: " for you to finish. After a failed run, *Fix with words* on the card opens the same box with the failed step and its reason already typed in (editable). An open routine has *Change it in your own words* the same way: the new text lands in the editor unsaved, ready for *Check* and *Save*. The raw YAML sits under *The file text (for editing by hand)*. `EM_ROUTINE_OMP_BIN` replaces the `omp` it runs.
+
+## How the dashboard is used
+
+The page reports what it is used for to its own server only, so the next feature follows counts and not guesses.
+`POST /api/usage {events: [{t, k, l, ms?}]}` appends one line per event to `~/.config/em-pi/usage.jsonl` (mode 600; at 2 MB
+it rolls over to `usage.jsonl.1`, which the summary also reads). Kinds: `view` (a screen opened), `dwell` (visible time on
+it), `tap` (a button or link, named by its aria-label, `title` or `data-track`, else its text when under 24 characters, else
+`tag.class`, so a pane or session name is never the label), `rage` (three taps on one control within a second: it seemed
+dead), `error` (a script error, first 80 characters) and `apifail` (a request answered 4xx or 5xx other than 401, as
+`GET /api/panes/:id/screen 500`). Typed text, agent output and ids are never sent. `GET /api/usage?days=7` returns the
+ranked summary (screens with visits and time, taps, rage taps, errors, failed requests); the end of *Stats* shows it.
+The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns it off on the server. An agent improving
+the app can read the same file or the summary.

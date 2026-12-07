@@ -5,6 +5,7 @@ import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
+import { UsageCard } from "../ui/UsageCard.tsx";
 
 const RANGES: { id: StatsRange; label: string }[] = [
   { id: "today", label: "Today" },
@@ -127,6 +128,7 @@ export function Stats() {
           {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}
+      <UsageCard />
     </>
   );
 }
