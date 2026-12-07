@@ -2,6 +2,7 @@
 // should do. Kept apart from the extension so the mapping can be tested without an agent.
 
 import { spawn } from "node:child_process";
+import { REMOVAL_RULE, isIsolatedContainerRun } from "./guard-container.ts";
 import { withoutDataHeredocs } from "./guard-heredoc.ts";
 import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
@@ -56,12 +57,14 @@ export type Action = { kind: "allow" } | { kind: "notify"; text: string } | { ki
 /**
  * deny always blocks; ask becomes a confirmation where a person can answer and a block where nobody can, except that removing
  * files inside the working folder `cwd` is allowed (guard-rm.ts), as is a plain `node -e` with literal values that dcg only
- * could not read as one line (guard-node.ts); a dcg that could not answer is treated as ask.
+ * could not read as one line (guard-node.ts), or an rm inside a `podman run` that cannot reach the host (guard-container.ts,
+ * even where dcg would deny it); a dcg that could not answer is treated as ask.
  */
 export function decide(result: DcgResult, command: string, hasUI: boolean, cwd?: string): Action {
   if (result === "missing") return { kind: "allow" };
   const v: DcgVerdict = result === "failed" ? { decision: "ask", reason: "dcg did not answer in time, so this command was not checked.", rule: null } : result;
   const why = [v.rule && `[${v.rule}]`, v.reason].filter(Boolean).join(" ");
+  if (result !== "failed" && v.rule && REMOVAL_RULE.test(v.rule) && isIsolatedContainerRun(command)) return { kind: "allow" };
   if (v.decision === "deny") return { kind: "block", reason: `Blocked by dcg ${why}` };
   if (v.decision === "warn") return { kind: "notify", text: `dcg warns: ${why}` };
   if (v.decision !== "ask") return { kind: "allow" };

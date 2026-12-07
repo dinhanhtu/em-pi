@@ -277,3 +277,20 @@ describe("a confirmation wrapped to a narrow pane", () => {
     expect(parseApproval(screen)).toMatchObject({ kind: "confirm", question: "Run this command?", detail: "rm -rf zz-dir2\n[core.filesystem:rm-rf-general] rm -rf is destructive and requires human approval." });
   });
 });
+
+describe("a dialog with more text than the panel shows", () => {
+  const lines = (last: string) => [...Array.from({ length: 99 }, (_, i) => `line ${i} `.padEnd(50, "x")), last];
+
+  test("shows a long command in full up to the cap, then says how much is left instead of stopping silently", () => {
+    const a = parseApproval(dialog("bash", lines("rm -rf /important".padEnd(50, "y"))))!;
+    expect(a.detail.startsWith("line 0 ")).toBe(true);
+    expect(a.detail.length).toBeGreaterThan(4000);
+    expect(a.detail).toMatch(/\n… \d+ more characters not shown\. Open the pane to read all of it\.$/);
+    expect(a.detail).not.toContain("rm -rf /important");
+  });
+  test("a change in the part that is not shown still makes it a different dialog", () => {
+    const id = (last: string) => parseApproval(dialog("bash", lines(last.padEnd(50, "y"))))!.id;
+    expect(id("ls")).not.toBe(id("rm -rf /important"));
+    expect(id("ls")).toBe(id("ls"));
+  });
+});

@@ -152,3 +152,32 @@ describe("text written into a file by a quoted heredoc is not what the command r
     expect([await kind(plainWrite, runDcgChecked), await kind(withRm, runDcgChecked)]).toEqual(["allow", "confirm"]);
   });
 });
+
+describe("an rm inside a podman run that cannot reach the host", () => {
+  const deny = { decision: "deny", reason: "rm on root", rule: "core.filesystem:rm-rf-root-home" } as const;
+  const ask = { decision: "ask", reason: "rm -rf is destructive", rule: "core.filesystem:rm-rf-general" } as const;
+  const other = { decision: "ask", reason: "drops a table", rule: "database.postgresql:drop-table" } as const;
+  const run = "podman run --rm alpine sh -c 'cd /app && rm -rf node_modules /tmp/x'";
+  const kind = (c: string, r: DcgVerdict = deny, ui = true) => decide(r, c, ui).kind;
+
+  test("is let through, whether dcg asked or denied, with or without a person to ask", () => {
+    for (const c of [run, "docker run --rm alpine rm -rf /", "podman run -it --rm -w /app -e A=1 node:22 bash -c 'rm -rf dist'"]) {
+      expect([c, kind(c), kind(c, ask), kind(c, ask, false)]).toEqual([c, "allow", "allow", "allow"]);
+    }
+  });
+  test("a way to the host, another engine, or anything outside the one run keeps dcg's answer", () => {
+    for (const c of ["podman run --rm -v /home/travis:/h alpine rm -rf /h/x", "podman run --rm --volume=/srv:/s alpine rm -rf /s", "podman run --rm -v/srv:/s alpine rm -rf /s", "podman run --rm --mount type=bind,src=/srv,dst=/s alpine rm -rf /s", "podman run --rm --privileged alpine rm -rf /", "podman run --rm --pid=host alpine rm -rf /", "podman run --rm --device /dev/sda alpine rm -rf /", "podman --remote run --rm alpine rm -rf /x", "podman exec koufu-be rm -rf /app/tmp", `${run} && rm -rf ~/x`, `${run}; rm -rf x`, "podman run --rm alpine rm -rf $HOME", "podman run --rm alpine true | rm -rf x"]) {
+      expect([c, kind(c)]).toEqual([c, "block"]);
+    }
+  });
+  test("only removal rules are overridden", () => {
+    expect(kind(run, other)).toBe("confirm");
+    expect(kind(run, { ...ask, rule: null })).toBe("confirm");
+    expect(decide("failed", run, true).kind).toBe("confirm");
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: the isolated run goes through, the same run with a mount does not", async () => {
+    const mounted = "podman run --rm -v /home/travis:/h alpine rm -rf /h/Documents";
+    const k = async (c: string) => decide(await runDcgChecked(c, "/tmp"), c, true).kind;
+    expect([await k(run), await k("podman run --rm alpine rm -rf /"), await k(mounted)]).toEqual(["allow", "allow", "block"]);
+  });
+});

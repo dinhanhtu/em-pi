@@ -4,7 +4,7 @@
 // call, Esc denies or cancels) and otherwise moves the cursor to the row and presses Enter.
 
 import { createHash } from "node:crypto";
-import { parseGemini, parseOpencode } from "./approval-other.ts";
+import { clip, parseGemini, parseOpencode } from "./approval-other.ts";
 
 export interface Approval {
   /**
@@ -28,7 +28,7 @@ export type ApprovalChoice = "approve" | "deny" | number;
 const HEADER = /Allow tool:\s*(\S+)/;
 const DENY = /^(deny|no|reject)\b/i;
 const OPTION = /^(approve|deny|allow|always|reject)\b/i;
-const MAX_DETAIL = 600;
+
 /** The agents whose dialogs are read here. */
 export const APPROVAL_AGENTS: ReadonlySet<string> = new Set(["omp", "claude", "gemini", "opencode"]);
 const RULE = /^\s*[─╌━┄-]{8,}\s*$/;
@@ -86,9 +86,9 @@ function parseNumbered(lines: string[]): { at: number; end: number; approval: Ap
     if (RULE.test(lines[top]!)) rules++;
   }
   const body = lines.slice(top, q).filter((l) => l.trim() && !RULE.test(l) && !/^\s*Tip:/.test(l)).map((l) => l.trim());
-  const detail = body.join("\n").slice(0, MAX_DETAIL);
-  const id = createHash("sha1").update(`${question}\n${detail}`).digest("hex").slice(0, 12);
-  return { at: q, end, approval: { kind: "numbered", question, id, tool: body[0] ?? "", detail, options, cursor } };
+  const full = body.join("\n");
+  const id = createHash("sha1").update(`${question}\n${full}`).digest("hex").slice(0, 12);
+  return { at: q, end, approval: { kind: "numbered", question, id, tool: body[0] ?? "", detail: clip(full), options, cursor } };
 }
 
 /**
@@ -128,11 +128,11 @@ function parseConfirm(lines: string[]): { at: number; approval: Approval } | nul
   const pick = rows.slice(-3, -1); // the last two rows before the footer: Yes, No
   if (!/^yes\b/i.test(label(pick[0]!)) || !/^no\b/i.test(label(pick[1]!))) return null;
   const yesAt = inner.flatMap((c, i) => (c ? [i] : [])).at(-3)!;
-  const detail = unwrap(inner.slice(0, yesAt)).slice(0, MAX_DETAIL);
+  const full = unwrap(inner.slice(0, yesAt));
   const options = pick.map(label);
   const marked = pick.findIndex((r) => /^[^\p{L}\p{N}\s]/u.test(r));
-  const id = createHash("sha1").update(`${title}\n${detail}`).digest("hex").slice(0, 12);
-  return { at, approval: { kind: "confirm", question: title, id, tool: title.replace(/\?$/, ""), detail, options, cursor: Math.max(0, marked) } };
+  const id = createHash("sha1").update(`${title}\n${full}`).digest("hex").slice(0, 12);
+  return { at, approval: { kind: "confirm", question: title, id, tool: title.replace(/\?$/, ""), detail: clip(full), options, cursor: Math.max(0, marked) } };
 }
 
 function parseTool(lines: string[]): { at: number; approval: Approval } | null {
@@ -158,9 +158,9 @@ function parseTool(lines: string[]): { at: number; approval: Approval } | null {
   const options = rows.map(label);
   if (options.length < 2) return null;
   const marked = rows.findIndex((r) => /^[^\p{L}\p{N}\s]/u.test(r));
-  const detail = body.slice(0, first).filter(Boolean).join("\n").slice(0, MAX_DETAIL);
-  const id = createHash("sha1").update(`${tool}\n${detail}`).digest("hex").slice(0, 12);
-  return { at, approval: { kind: "tool", question: `Allow ${tool}?`, id, tool, detail, options, cursor: Math.max(0, marked) } };
+  const full = body.slice(0, first).filter(Boolean).join("\n");
+  const id = createHash("sha1").update(`${tool}\n${full}`).digest("hex").slice(0, 12);
+  return { at, approval: { kind: "tool", question: `Allow ${tool}?`, id, tool, detail: clip(full), options, cursor: Math.max(0, marked) } };
 }
 
 /** The row a choice names: "approve" is the first, "deny" the one that says Deny; null when there is no such row. */

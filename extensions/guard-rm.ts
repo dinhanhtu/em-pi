@@ -14,13 +14,13 @@ const SYSTEM = ["/etc", "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/b
 /** Names whose removal loses history or secrets that no rebuild brings back. */
 const KEEP = new Set([".git", ".ssh", ".gnupg", ".aws"]);
 
-interface Word {
+export interface Word {
   text: string;
   glob: boolean;
 }
 
 /** The words of a single simple command, or null for anything with shell syntax beyond quoting. */
-function words(command: string): Word[] | null {
+export function words(command: string): Word[] | null {
   const out: Word[] = [];
   let cur: Word | null = null;
   let quote: "'" | '"' | null = null;

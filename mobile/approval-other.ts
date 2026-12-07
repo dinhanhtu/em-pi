@@ -5,8 +5,13 @@
 import { createHash } from "node:crypto";
 import type { Approval } from "./approval.ts";
 
-const MAX_DETAIL = 600;
-const DETAIL_ROWS = 10;
+export const MAX_DETAIL = 4000;
+const DETAIL_ROWS = 40;
+
+/** What the panel shows of a dialog's text; when it is cut, it says so, so a command seen only in part does not look complete. */
+export function clip(full: string): string {
+  return full.length <= MAX_DETAIL ? full : `${full.slice(0, MAX_DETAIL)}\n… ${full.length - MAX_DETAIL} more characters not shown. Open the pane to read all of it.`;
+}
 const cell = (line: string) => line.replace(/^\s*[│┃|]/, "").replace(/[│┃|]\s*$/, "").trim();
 const idOf = (a: string, b: string) => createHash("sha1").update(`${a}\n${b}`).digest("hex").slice(0, 12);
 
@@ -36,8 +41,8 @@ export function parseGemini(lines: string[]): { at: number; end: number; approva
   const question = rows[q]!;
   const body: string[] = [];
   for (let i = q - 1; i >= 0 && body.length < DETAIL_ROWS && !/^[╭╰┌└]/.test(rows[i]!); i--) if (rows[i]) body.unshift(rows[i]!);
-  const detail = body.join("\n").slice(0, MAX_DETAIL);
-  return { at: q, end, approval: { kind: "numbered", question, id: idOf(question, detail), tool: body[0] ?? "", detail, options, cursor } };
+  const full = body.join("\n");
+  return { at: q, end, approval: { kind: "numbered", question, id: idOf(question, full), tool: body[0] ?? "", detail: clip(full), options, cursor } };
 }
 
 /**
@@ -54,6 +59,6 @@ export function parseOpencode(lines: string[]): { at: number; end: number; appro
   const body = rows.slice(at + 1, end).filter(Boolean);
   if (!body.length) return null;
   const tool = body[0]!.replace(/^[^\p{L}\p{N}]+/u, "");
-  const detail = body.slice(1).join("\n").slice(0, MAX_DETAIL);
-  return { at, end, approval: { kind: "buttons", question: `Allow ${tool}?`, id: idOf(tool, detail), tool, detail, options: ["Allow once", "Reject"], cursor: 0 } };
+  const full = body.slice(1).join("\n");
+  return { at, end, approval: { kind: "buttons", question: `Allow ${tool}?`, id: idOf(tool, full), tool, detail: clip(full), options: ["Allow once", "Reject"], cursor: 0 } };
 }
