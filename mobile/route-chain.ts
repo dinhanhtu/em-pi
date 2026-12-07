@@ -32,6 +32,7 @@ import { handleSnippets } from "./snippet-routes.ts";
 import { handleTasks } from "./task-routes.ts";
 import { handleTime } from "./time-routes.ts";
 import { handleUsage } from "./usage-routes.ts";
+import { handleHandover } from "./handover-routes.ts";
 import { handleAutopilot } from "./autopilot-routes.ts";
 
 export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore, digest: Digest): Promise<Response | null> {
@@ -43,6 +44,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleAccount(req, url, token)) ??
     (await handleCompact(req, url, token)) ??
     (await handleResume(req, url, token)) ??
+    (await handleHandover(req, url, token)) ??
     (await handleQuotaLevel(req, url, token)) ??
     (await handleOpen(req, url, token)) ??
     (await handleSessions(req, url, token)) ??

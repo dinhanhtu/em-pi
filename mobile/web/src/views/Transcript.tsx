@@ -2,6 +2,7 @@ import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { projectOf } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
+import { HandoverBar } from "../ui/HandoverBar.tsx";
 import { ResumeButton } from "../ui/ResumeButton.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -25,7 +26,8 @@ export function Transcript({ id, jump }: { id: string; jump?: Jump }) {
         {page && !page.parent && <ResumeButton id={id} onError={setResumeError} onAsk={setAsking} />}
       </header>
       {running && <div className="notice">{running.agent} is already running in this folder. <a href={paneHash(running.paneId)}>Open it</a>, or tap again to start another.</div>}
-      {resumeError && <div className="error" role="alert">Could not resume: {resumeError}</div>}
+      {page && !page.parent && <HandoverBar id={id} agent={page.agent ?? "omp"} onError={setResumeError} />}
+      {resumeError && <div className="error" role="alert">Could not start it: {resumeError}</div>}
       <OfflineNote />
       <TranscriptBody id={id} jump={jump} onPage={(p) => setPage((old) => (old?.title === p.title && old.project === p.project && old.agent === p.agent && old.parent?.id === p.parent?.id ? old : { project: p.project, title: p.title, agent: p.agent, parent: p.parent }))} />
     </div>
