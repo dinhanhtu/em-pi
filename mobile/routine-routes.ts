@@ -9,7 +9,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
 import { runOutput } from "./routine-output.ts";
 import { createRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
-import { type Action, listRoutineRuns, startRoutine } from "./routine-runs.ts";
+import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
 
 const reply = (r: Done<object>): Response => (r.ok ? Response.json(r) : Response.json({ ok: false, error: r.error }, { status: r.status }));
 
@@ -18,6 +18,11 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     const known = await knownRoutines();
     return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors });
+  }
+  const past = url.pathname.match(/^\/api\/routines\/([^/]+)\/runs$/);
+  if (past && req.method === "GET") {
+    if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    return Response.json({ ok: true, runs: routineHistory(decodeURIComponent(past[1]!)) });
   }
   if (url.pathname === "/api/routine-file" || url.pathname === "/api/routines/new") {
     const denied = requireWrite(req, token);

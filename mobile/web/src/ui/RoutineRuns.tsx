@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
+import { RunHistory } from "./RunHistory.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 
 function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; onStarted: () => void }) {
@@ -61,6 +62,7 @@ function RunCard({ name, sub, run, k, onStarted }: { name: string; sub: string; 
           <StepOutputs routine={run.routine} runKey={run.key} />
         </details>
       )}
+      {run && <RunHistory routine={name} />}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
         {run && canStop(run) && <button disabled={busy} aria-pressed={asking === "stop"} onClick={() => (asking === "stop" ? void start("stop") : setAsking("stop"))} style={{ minHeight: 44 }}>{stopLabel(asking === "stop")}</button>}

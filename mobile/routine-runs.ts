@@ -109,6 +109,28 @@ export function listRoutineRuns(): RoutineRun[] {
   return runs.sort((a, b) => b.started.localeCompare(a.started)).slice(0, MAX_ROUTINES);
 }
 
+/** The last few runs of one routine, newest first: what a card's History lists. */
+export function routineHistory(name: string, limit = 10): RoutineRun[] {
+  if (!NAME_RE.test(name)) return [];
+  const dir = join(runsDir(), name);
+  const runs: RoutineRun[] = [];
+  try {
+    const files = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+    for (const { f } of files) {
+      if (runs.length >= limit) break;
+      try {
+        const run = parseRun(readFileSync(join(dir, f), "utf8"));
+        if (run) runs.push(run);
+      } catch {
+        // a file the engine pruned between listing and reading
+      }
+    }
+  } catch {
+    // no such routine
+  }
+  return runs;
+}
+
 export type Action = "run" | "retry" | "stop" | "pause" | "resume";
 /** How long a phone may pause for; none means until resumed. */
 export const HOLDS = new Set(["12h", "1d", "7d"]);

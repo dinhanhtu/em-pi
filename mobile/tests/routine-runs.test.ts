@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleRoutines } from "../routine-routes.ts";
-import { listRoutineRuns, parseRun, taskLabel } from "../routine-runs.ts";
+import { listRoutineRuns, parseRun, routineHistory, taskLabel } from "../routine-runs.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-runs-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -136,5 +136,32 @@ describe("pausing from the phone", () => {
   test("a pause with no length lasts until it is resumed", async () => {
     expect((await call("POST", "/api/routines/jira/pause", {}))!.status).toBe(200);
     expect((await started()).trim()).toBe("routine pause jira");
+  });
+});
+
+describe("history of one routine", () => {
+  test("the last runs, newest first, capped, and an unreadable file is skipped", () => {
+    for (let i = 0; i < 12; i++) put("r", `k${i}`, { status: i === 5 ? "failed" : "done" }, 1_700_000_000 + i);
+    writeFileSync(join(tmp, "runs", "r", "junk.json"), "{nope");
+    utimesSync(join(tmp, "runs", "r", "junk.json"), 1_700_000_100, 1_700_000_100);
+    const h = routineHistory("r");
+    expect(h.map((r) => r.key)).toEqual(["k11", "k10", "k9", "k8", "k7", "k6", "k5", "k4", "k3", "k2"]);
+    expect(h[6]!.status).toBe("failed");
+  });
+
+  test("a bad name or an unknown routine has no history, and only that routine's runs are listed", () => {
+    put("r", "a", {});
+    put("other", "b", {});
+    expect(routineHistory("../r")).toEqual([]);
+    expect(routineHistory("nope")).toEqual([]);
+    expect(routineHistory("r").map((r) => r.key)).toEqual(["a"]);
+  });
+
+  test("the route lists them for a signed-in phone and refuses a stranger", async () => {
+    put("r", "a", {});
+    const ok = await call("GET", "/api/routines/r/runs");
+    expect(((await ok!.json()) as { runs: unknown[] }).runs).toHaveLength(1);
+    const r = await handleRoutines(new Request("http://x/api/routines/r/runs"), new URL("http://x/api/routines/r/runs"), TOKEN);
+    expect(r!.status).toBe(401);
   });
 });
