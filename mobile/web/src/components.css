@@ -133,6 +133,11 @@ details.tools details.result { margin: 0 8px 6px; background: var(--bg); }
 .system-who { font-size: 13px; font-weight: 600; color: var(--text); }
 .system-line .warn { color: var(--warn); font-weight: 600; }
 .system-line .bad { color: var(--bad); font-weight: 700; }
+.autopilot-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.autopilot-sum svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.autopilot-text { display: grid; gap: 1px; min-width: 0; }
+.autopilot-title { font-size: 16px; font-weight: 700; }
+.autopilot-hint { font-size: 12px; color: var(--muted); }
 .source-switch { margin-bottom: 8px; }
 .agent-totals { margin: 0 0 10px; padding: 4px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: grid; }
 .agent-totals-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 6px; align-items: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }

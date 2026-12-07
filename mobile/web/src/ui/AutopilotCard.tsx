@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
+import { ChevronIcon } from "./icons.tsx";
 
 interface Entry { at: number; source: "routine" | "pane"; id: string; title: string; action: "answered" | "left"; answer?: string; why: string }
 interface State { settings: { until: number | null; commit: boolean; choices: boolean }; active: boolean; log: Entry[] }
@@ -14,8 +15,10 @@ export function AutopilotCard() {
   const { data, reload } = usePoll<State>("/api/autopilot", 10_000);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [asked, setAsked] = useState<boolean | null>(null); // until tapped, open while it is on and closed while it is off
   if (!data) return null;
   const { settings: s, active, log } = data;
+  const open = asked ?? active;
   const change = async (body: object) => {
     setError(null);
     try {
@@ -28,7 +31,15 @@ export function AutopilotCard() {
   const shown = showAll ? log : log.slice(0, LOG_SHOWN);
   return (
     <section className="card" aria-label="Autopilot">
-      <h2 className="section">Autopilot {active && s.until ? `· on until ${new Date(s.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "· off"}</h2>
+      {/* Off is the usual state, and its options alone filled a phone's screen above the questions waiting for you. */}
+      <button className="autopilot-sum" aria-expanded={open} onClick={() => setAsked(!open)}>
+        <span className="autopilot-text">
+          <span className="autopilot-title">Autopilot {active && s.until ? `· on until ${new Date(s.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "· off"}</span>
+          {!open && !active && <span className="autopilot-hint">{log.length > 0 ? `${log.length} in its log · tap to turn it on for a while` : "Tap to turn it on for a while"}</span>}
+        </span>
+        <ChevronIcon up={open} />
+      </button>
+      {open && <>
       <div className="stats-foot">While on, it approves a "commit and push?" question and takes the option an agent marked recommended, in routines and in agent panes. A question that needs typing gets "do the best". It never approves a command the guard refused, and leaves anything with no recommendation here for you.</div>
       <div className="actions" role="group" aria-label="Turn autopilot on for">
         {FOR.map((f) => <button key={f.minutes} onClick={() => void change({ minutes: f.minutes })} style={{ minHeight: 44 }}>{active ? "Extend to" : "On for"} {f.label}</button>)}
@@ -51,6 +62,7 @@ export function AutopilotCard() {
           {log.length > LOG_SHOWN && <button onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${log.length}`}</button>}
         </div>
       )}
+      </>}
     </section>
   );
 }
