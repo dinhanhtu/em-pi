@@ -6,6 +6,8 @@ export interface Pane {
   session: string;
   windowName: string;
   command: string;
+  /** The branch and uncommitted count of the folder; null until it is read, or when it is no repository. */
+  git?: { branch: string | null; head: string | null; changed: number; ahead: number; behind: number } | null;
   cwd: string;
   focused: boolean;
   isOmp: boolean;

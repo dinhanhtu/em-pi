@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
@@ -452,5 +453,12 @@ describe("rules on a narrow screen", () => {
 describe("canApprove", () => {
   test("the phone offers approval for exactly the agents the server can answer for", () => {
     for (const agent of ["omp", "claude", "agy", "gemini", "opencode", "codex", null]) expect(canApprove(agent)).toBe(APPROVAL_AGENTS.has(agent ?? ""));
+  });
+});
+
+describe("panesPollMs", () => {
+  test("every 5 s where the pane list is on screen, a slow poll behind every other screen", () => {
+    expect(["panes", "share"].map(panesPollMs)).toEqual([5000, 5000]);
+    expect(["pane", "terminal", "git", "session", "tasks", "stats", "inbox"].every((r) => panesPollMs(r) >= 15_000)).toBe(true);
   });
 });

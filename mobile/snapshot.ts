@@ -15,6 +15,7 @@ import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReply } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
+import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
 
@@ -43,6 +44,7 @@ export async function paneSnapshot() {
   const out = [];
   const seen = new Set(panes.map((p) => p.paneId));
   for (const id of ghosts.keys()) if (!seen.has(id)) ghosts.delete(id);
+  paneGits().keepOnly(new Set(panes.map((p) => p.cwd)));
   for (const p of panes) {
     const target = targets.get(p.paneId);
     const captured = stripComposer(target ? await captureTarget(target, 30) : await capturePane(p.paneId, 30));
@@ -62,6 +64,7 @@ export async function paneSnapshot() {
       windowName: p.windowName,
       command: p.command,
       cwd: p.cwd,
+      git: paneGits().of(p.cwd, now),
       focused: p.focused,
       name: paneNames().nameOf(paneKey(p)),
       pinnedAt: panePins().pinnedAt(paneKey(p)),

@@ -340,6 +340,7 @@ Spec: `specs/002-session-transcripts/`.
   600 with no sign). Past that it ends with "… N more characters not shown. Open the pane to read all of it." A change in
   the hidden part still makes it a different dialog, so a tap on an old notification cannot approve the new one.
 - **By project.** A *By project* chip on the Panes list gathers the panes of one working folder under a heading with how many there are and how many need you. The list order (pinned, needs you, most recent) still decides which project comes first, and two folders with the same name show their parent too. The choice is kept on this device.
+- **Branch on the card.** Each pane's card shows its folder's branch, the number of tracked files with a change, and how far it is ahead or behind its upstream, as `main · 3 changed · ↑2 ↓1` (a detached HEAD shows its commit; a folder that is no repository shows nothing). The server reads each folder in the background, at most once every 20 seconds, without looking for untracked files, so a big tree does not slow the list; a card gets its line one poll after the pane first appears.
 - **Needs you filter.** While any listed pane is waiting on you, a *Needs you · N* chip sits beside *Agents* and *All
   panes*; it narrows the list to those panes (and works with the search box). It stays visible while on, so it can be
   turned off when nothing is waiting any more.

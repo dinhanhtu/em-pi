@@ -28,6 +28,12 @@ export async function readStatus(root: string): Promise<GitStatus | null> {
   return r.ok ? parseStatus(r.out) : null;
 }
 
+/** The same without untracked files and with a short timeout, for the Panes list, which reads many folders in the background. */
+export async function readStatusQuick(root: string): Promise<GitStatus | null> {
+  const r = await git(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=no"], 5000);
+  return r.ok ? parseStatus(r.out) : null;
+}
+
 /** What git said when it refused, for the phone: its "hint:" advice (about commands to type) dropped, the end kept. */
 export function refusal(r: { err: string; out: string }, fallback: string): string {
   const text = `${r.err}\n${r.out}`.split("\n").filter((l) => !l.startsWith("hint:")).join("\n").trim();

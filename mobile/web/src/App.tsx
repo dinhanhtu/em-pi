@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll } from "./hooks.ts";
+import { panesPollMs } from "./logic.ts";
 import { inboxCount, inboxLabel, tabTitle } from "./routineLogic.ts";
 import { useRoute, go, paneHash } from "./router.ts";
 import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
@@ -29,16 +30,16 @@ const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "S
 
 export function App() {
   const route = useRoute();
-  const panes = usePoll<Pane[]>("/api/panes", 3000);
+  const panes = usePoll<Pane[]>("/api/panes", panesPollMs(route.name));
   const [note, setNote] = useState<string | null>(null);
-  const snooze = usePoll<{ until: number | null }>("/api/snooze", 30_000);
+  const snooze = usePoll<{ until: number | null }>("/api/snooze", 120_000); // changed from this device, which reloads it
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const snoozed = (snooze.data?.until ?? 0) > Date.now();
-  const alerts = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 30_000);
+  const alerts = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 60_000);
   const held = heldSince(alerts.data?.alerts ?? [], seenAt());
   const waiting = (panes.data ?? []).filter((p) => p.agent && p.status === "attention").length;
-  // Poll open gates at most every 10 s while visible — push arrives faster, this is just for the badge.
-  const gates = usePoll<{ gates: GateItem[] }>(document.visibilityState !== "hidden" ? "/api/gates" : null, 10_000);
+  // Open gates: push arrives faster and the Inbox polls them every 5 s, so this is only the badge.
+  const gates = usePoll<{ gates: GateItem[] }>(document.visibilityState !== "hidden" ? "/api/gates" : null, 30_000);
   const openGates = (gates.data?.gates ?? []).filter((g) => g.status === "open").length;
   // A failed routine waits on you like a question does, and its push can be missed, so the badge counts it too.
   const routines = usePoll<{ runs: RoutineRun[] }>(document.visibilityState !== "hidden" ? "/api/routines" : null, 30_000);

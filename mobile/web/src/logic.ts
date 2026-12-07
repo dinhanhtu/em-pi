@@ -17,6 +17,22 @@ export function sortPanes(panes: Pane[]): Pane[] {
 /** What to call a pane: the name it was given, else its project folder. */
 export const paneTitle = (p: { name?: string | null; cwd: string }): string => p.name || projectOf(p.cwd);
 
+/**
+ * How often the app-wide pane poll runs: every 5 s where the list is on screen (and the share target), else every 15 s, which is
+ * enough for the "needs you" count on the tab bar. A pane's own view, terminal or transcript polls what it shows itself.
+ */
+export const panesPollMs = (route: string): number => (route === "panes" || route === "share" ? 5000 : 15_000);
+
+/** The branch line of a pane's card: "main · 3 changed · ↑2 ↓1"; a detached HEAD shows its commit. Null when the folder is no repository. */
+export function gitLabel(git: Pane["git"]): string | null {
+  if (!git) return null;
+  const parts = [git.branch ?? `detached ${git.head ?? ""}`.trim()];
+  if (git.changed > 0) parts.push(`${git.changed} changed`);
+  const sync = [git.ahead > 0 ? `↑${git.ahead}` : "", git.behind > 0 ? `↓${git.behind}` : ""].filter(Boolean).join(" ");
+  if (sync) parts.push(sync);
+  return parts.join(" · ");
+}
+
 /** Agents whose permission dialog the server can read and answer (`APPROVAL_AGENTS` in mobile/approval.ts). */
 export const canApprove = (agent: string | null): boolean => agent === "omp" || agent === "claude" || agent === "gemini" || agent === "opencode";
 
