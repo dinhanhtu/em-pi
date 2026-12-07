@@ -1,6 +1,7 @@
 // Where a routine's project stands in git (branch, what is uncommitted, ahead/behind), so a "commit and push?" question can say
 // what is about to be committed. Only the folder a listed routine works in is read, never one the request names.
 
+import { fileDiff } from "./git-ops.ts";
 import { readStatus } from "./git-run.ts";
 import type { GitStatus } from "./git-status.ts";
 import { type KnownRoutine, knownRoutines } from "./routine-known.ts";
@@ -49,4 +50,19 @@ export async function routineGit(
   const value = read(folder).then((s) => (s ? shape(s) : null), () => null);
   memo.set(folder, { at: now, value });
   return value;
+}
+
+/** One changed file of the routine's project against HEAD; null when the routine has no folder, or the file has no change any more. */
+export async function routineDiff(
+  name: string,
+  path: string,
+  list: () => Promise<{ routines: KnownRoutine[] }> = knownRoutines,
+  read: (folder: string) => Promise<GitStatus | null> = readStatus,
+): Promise<{ diff: string; truncated: boolean } | null> {
+  const k = (await list()).routines.find((r) => r.name === name);
+  const folder = k && routineFolder(k);
+  const status = folder ? await read(folder) : null;
+  if (!folder || !status) return null;
+  const d = await fileDiff(folder, status, path, "head");
+  return d.ok ? { diff: d.diff, truncated: d.truncated } : null;
 }

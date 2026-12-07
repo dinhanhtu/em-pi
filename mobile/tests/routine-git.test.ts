@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { routineFolder, routineGit } from "../routine-git.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readStatus } from "../git-run.ts";
+import { routineDiff, routineFolder, routineGit } from "../routine-git.ts";
 import type { GitStatus } from "../git-status.ts";
 import type { KnownRoutine } from "../routine-known.ts";
 
@@ -38,5 +42,23 @@ describe("the git state of a routine's project", () => {
 
   test("a folder git cannot read is no state, not an error", async () => {
     expect(await routineGit("features", list, async () => { throw new Error("boom"); }, 3_000_000)).toBeNull();
+  });
+
+  test("a file's change is read only for a file the status lists, so a path in the request cannot reach any other", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rg-"));
+    const run = (...a: string[]) => Bun.spawnSync(["git", ...a], { cwd: dir, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" } });
+    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t");
+    writeFileSync(join(dir, "a.txt"), "one\n"); run("add", "."); run("commit", "-qm", "first");
+    writeFileSync(join(dir, "a.txt"), "two\n"); run("add", "a.txt"); // staged
+    writeFileSync(join(dir, "a.txt"), "three\n"); // and edited again, so only a diff against HEAD shows both
+    writeFileSync(join(dir, "new.txt"), "fresh\n");
+    const here = async () => ({ routines: [routine("features", dir, null)] });
+    const tracked = await routineDiff("features", "a.txt", here, readStatus);
+    expect(tracked?.diff).toContain("-one");
+    expect(tracked?.diff).toContain("+three");
+    expect((await routineDiff("features", "new.txt", here, readStatus))?.diff).toContain("+fresh");
+    expect(await routineDiff("features", "../../etc/passwd", here, readStatus)).toBeNull();
+    expect(await routineDiff("loose", "a.txt", list, readStatus)).toBeNull();
+    rmSync(dir, { recursive: true });
   });
 });

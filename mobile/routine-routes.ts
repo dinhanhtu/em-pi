@@ -10,11 +10,12 @@
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // GET /api/routines/:name/sessions?key=<run key> -> {ok:true, sessions:[{step, status, id, title, needsYou}]}: the agent sessions its steps started (routine-sessions.ts).
 // GET /api/routines/:name/git -> {ok:true, git:{branch, head, changed, ahead, behind, files:[{path, letter}]}|null}: where the routine's project stands in git, new files included (routine-git.ts).
+// GET /api/routines/:name/git/diff?path= -> {ok:true, diff, truncated}: one changed file against HEAD, as a commit of everything would take it.
 // Starting and editing need the dashboard token; reading the list needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
-import { routineGit } from "./routine-git.ts";
+import { routineDiff, routineGit } from "./routine-git.ts";
 import { clearRuns } from "./routine-clear.ts";
 import { ompModels } from "./routine-models.ts";
 import { setRoutineOption } from "./routine-option.ts";
@@ -53,6 +54,12 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     const denied = requireWrite(req, token);
     if (denied) return denied;
     return reply(await clearRuns(decodeURIComponent(past[1]!)));
+  }
+  const diffOf = url.pathname.match(/^\/api\/routines\/([^/]+)\/git\/diff$/);
+  if (diffOf && req.method === "GET") {
+    if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    const d = await routineDiff(decodeURIComponent(diffOf[1]!), url.searchParams.get("path") ?? "");
+    return d ? Response.json({ ok: true, ...d }) : Response.json({ ok: false, error: "That file has no changes any more." }, { status: 404 });
   }
   const gitOf = url.pathname.match(/^\/api\/routines\/([^/]+)\/git$/);
   if (gitOf && req.method === "GET") {

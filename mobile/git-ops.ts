@@ -36,12 +36,12 @@ export async function listBranches(root: string): Promise<Branch[]> {
     });
 }
 
-/** One file's diff, staged (against HEAD) or not (against the index); an untracked file shows as all added. */
-export async function fileDiff(root: string, status: GitStatus, path: string, staged: boolean): Promise<{ ok: true; diff: string; truncated: boolean } | { ok: false; error: string }> {
+/** One file's diff, staged (against HEAD) or not (against the index), or `"head"` for all of it against HEAD (what a commit of everything takes); an untracked file shows as all added. */
+export async function fileDiff(root: string, status: GitStatus, path: string, staged: boolean | "head"): Promise<{ ok: true; diff: string; truncated: boolean } | { ok: false; error: string }> {
   const file = status.files.find((f) => f.path === path);
   if (!file) return { ok: false, error: "That file has no changes any more." };
   const base = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"];
-  const args = file.untracked ? [...base, "--no-index", "--", "/dev/null", path] : [...base, ...(staged ? ["--cached"] : []), "--", path];
+  const args = file.untracked ? [...base, "--no-index", "--", "/dev/null", path] : [...base, ...(staged === "head" ? ["HEAD"] : staged ? ["--cached"] : []), "--", path];
   const r = await git(root, args);
   // --no-index exits 1 when the files differ.
   if (!r.ok && !(file.untracked && r.out)) return { ok: false, error: r.err.slice(0, 300) || "git diff failed." };
