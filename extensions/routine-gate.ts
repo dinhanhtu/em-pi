@@ -136,5 +136,12 @@ export async function askToAllow(command: string, why: string, env: Env = proces
   return a.selected.includes("approve") ? "approved" : "denied";
 }
 
+/** What to show the person for a tool call the guard refused: a shell command as it is, any other tool by name and its arguments. */
+export function describeCall(toolName: string, input: unknown): string {
+  const command = (input as { command?: unknown } | null | undefined)?.command;
+  if (typeof command === "string" && command) return command;
+  return `${toolName} ${JSON.stringify(input ?? {})}`.slice(0, 600);
+}
+
 // omp loads every file in this directory as an extension and refuses one without a factory; this module is a library for em-routine-ask.ts and em-safety.ts.
 export default function routineGate(): void {}

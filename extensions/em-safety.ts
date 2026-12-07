@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { decide, isExecTool, runDcgChecked } from "./guard-dcg.ts";
 import { NOBODY_TO_ASK, recordBlocked } from "./guard-unattended.ts";
-import { askToAllow } from "./routine-gate.ts";
+import { askToAllow, describeCall } from "./routine-gate.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 const CCSN_PI = process.env.EM_CCSN_PI ?? join(homedir(), "Develop", "guards", "cc-safety-net", "dist", "pi", "index.js");
@@ -28,7 +28,12 @@ export default function emSafety(pi: ExtensionAPI): void {
   pi.on("tool_call", async (event, ctx) => {
     for (const h of ccsn) {
       const out = (await h(event, ctx)) as { block?: boolean; reason?: string } | undefined;
-      if (out?.block) return { block: true, reason: out.reason ?? "Blocked by cc-safety-net." };
+      if (!out?.block) continue;
+      const reason = out.reason ?? "Blocked by cc-safety-net.";
+      // Nobody is at a routine agent's terminal, but its step has a gate folder: the phone decides, and a "no" or no answer stays a block.
+      const said = ctx.hasUI ? null : await askToAllow(describeCall(event.toolName, event.input), reason);
+      if (said === "approved") continue;
+      return { block: true, reason: said === "denied" ? "Declined by the person on their phone." : reason };
     }
     if (event.toolName !== "bash" && !isExecTool(event.toolName)) return;
     const cmd = String((event.input as { command?: unknown } | undefined)?.command ?? "");

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import emRoutineAsk from "../extensions/em-routine-ask.ts";
-import { askToAllow, openGate, stepGates, waitForAnswer, waitMinutes } from "../extensions/routine-gate.ts";
+import { askToAllow, describeCall, openGate, stepGates, waitForAnswer, waitMinutes } from "../extensions/routine-gate.ts";
 import { parseGateFile } from "../mobile/gates.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-ask-"));
@@ -176,4 +176,13 @@ describe("the ask tool", () => {
     answer(dir, typed, { selected: [], text: "Orion" });
     expect((await asked).content[0]!.text).toContain("wrote: Orion");
   }, 10_000);
+});
+
+describe("describeCall", () => {
+  test("a shell command is shown as typed, any other tool by name and arguments", () => {
+    expect(describeCall("bash", { command: "git clean -fd" })).toBe("git clean -fd");
+    expect(describeCall("read", { path: "/home/x/.ssh/id_rsa" })).toBe('read {"path":"/home/x/.ssh/id_rsa"}');
+    expect(describeCall("read", undefined)).toBe("read {}");
+    expect(describeCall("write", { content: "x".repeat(2000) })).toHaveLength(600);
+  });
 });
