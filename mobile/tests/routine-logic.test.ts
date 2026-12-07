@@ -200,6 +200,14 @@ describe("what a running routine is really doing", () => {
     expect(liveNote(run({ status: "running", live: false }), NOW)!.tone).toBe("idle");
   });
 
+  test("a run that has done nothing for a quarter of an hour is not waiting for the next check, it is stuck", () => {
+    const late = NOW + 31 * 60_000;
+    const stuck = liveNote(run({ status: "running", live: false }), late)!;
+    expect(stuck.tone).toBe("stuck");
+    expect(stuck.text).toContain("Nothing has run in 43m");
+    expect(liveNote(run({ status: "running", live: false, steps: [{ id: "a", status: "done" }] }), late)!.tone).toBe("idle");
+  });
+
   test("a run that is not running says nothing", () => {
     for (const status of ["done", "failed", "waiting", "abandoned"] as const) expect(liveNote(run({ status, live: true, current }), NOW)).toBeNull();
   });

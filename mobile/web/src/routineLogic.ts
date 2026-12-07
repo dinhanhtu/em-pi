@@ -178,5 +178,9 @@ export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
   const since = Number.isNaN(t) ? "" : ` · started ${agoLabel(t, now)}`;
   if (r.live === true) return { tone: "live", text: r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps" };
   if (r.current) return { tone: "stuck", text: `Stopped without finishing ${r.current.step}: nothing is running it. Stop run clears it; Retry or Run now starts again.` };
+  const age = Date.parse(r.started);
+  if (r.steps.length === 0 && now - age > 15 * 60_000) {
+    return { tone: "stuck", text: `Nothing has run in ${agoLabel(age, now).replace(" ago", "")}: no check has picked this run up. Stop run clears it; Run now starts again. If em refuses the file, a red line above says why.` };
+  }
   return { tone: "idle", text: "Nothing is running it at this moment. The next check (every few minutes) carries on, or waits for the schedule's next window." };
 }
