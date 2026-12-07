@@ -10,6 +10,7 @@ import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
 import { MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
 import { SnoozeBar } from "./ui/SnoozeBar.tsx";
+import { AutopilotBanner } from "./ui/AutopilotBanner.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
 import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
@@ -93,6 +94,7 @@ export function App() {
       <main className="content">
         <OfflineNote />
         <SnoozeBar until={snooze.data?.until ?? null} open={snoozeOpen} reload={snooze.reload} held={held} />
+        <AutopilotBanner />
         {note && <div className="error" role="alert">{note}</div>}
         {route.name === "panes" && <PaneList panes={panes.data} error={panes.error} reload={panes.reload} />}
         {route.name === "sessions" && <Sessions />}
