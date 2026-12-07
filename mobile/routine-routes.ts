@@ -9,10 +9,12 @@
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // GET /api/routines/:name/sessions?key=<run key> -> {ok:true, sessions:[{step, status, id, title, needsYou}]}: the agent sessions its steps started (routine-sessions.ts).
+// GET /api/routines/:name/git -> {ok:true, git:{branch, head, changed, ahead, behind}|null}: where the routine's project stands in git (routine-git.ts).
 // Starting and editing need the dashboard token; reading the list needs auth.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
+import { routineGit } from "./routine-git.ts";
 import { clearRuns } from "./routine-clear.ts";
 import { ompModels } from "./routine-models.ts";
 import { setRoutineOption } from "./routine-option.ts";
@@ -51,6 +53,11 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     const denied = requireWrite(req, token);
     if (denied) return denied;
     return reply(await clearRuns(decodeURIComponent(past[1]!)));
+  }
+  const gitOf = url.pathname.match(/^\/api\/routines\/([^/]+)\/git$/);
+  if (gitOf && req.method === "GET") {
+    if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    return Response.json({ ok: true, git: await routineGit(decodeURIComponent(gitOf[1]!)) });
   }
   if (url.pathname === "/api/routines/models" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
