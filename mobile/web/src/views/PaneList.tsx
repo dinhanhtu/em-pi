@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, totalsLabel } from "../logic.ts";
+import { groupPanes } from "../groupPanes.ts";
+import { useStoredFlag } from "../hooks.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -136,6 +138,7 @@ export function PaneList({ panes, error, reload }: Props) {
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
+  const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);
   const listed = panes ? filterPanes(panes, showAll) : [];
   const waiting = listed.filter((p) => p.status === "attention").length;
   const visible = sortPanes(searchPanes(needsOnly ? listed.filter((p) => p.status === "attention") : listed, query));
@@ -148,6 +151,7 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
           <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
           {(waiting > 0 || needsOnly) && <button className="chip-btn" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
+          <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
         </div>
         <a className="chip-btn open-project" href="#/projects">+ Project</a>
       </div>
@@ -160,7 +164,14 @@ export function PaneList({ panes, error, reload }: Props) {
       {error && <div className="error">Could not refresh: {error}</div>}
       {!panes && !error && <div className="notice">Loading panes…</div>}
       {panes && visible.length === 0 && <div className="notice">{query.trim() !== "" ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : showAll ? "No tmux panes found." : "No agent panes running."}</div>}
-      {visible.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
+      {byProject
+        ? groupPanes(visible).map((g) => (
+            <section key={g.key} className="pane-group" aria-label={g.title}>
+              <h2 className="group-title">{g.title}<span className="sub">{g.panes.length}{g.waiting > 0 ? ` · ${g.waiting} need you` : ""}</span></h2>
+              {g.panes.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
+            </section>
+          ))
+        : visible.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
     </>
   );
 }

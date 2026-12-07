@@ -339,6 +339,7 @@ Spec: `specs/002-session-transcripts/`.
 - **Long commands in an approval.** The panel shows up to 4000 characters of what a dialog would run (it used to stop at
   600 with no sign). Past that it ends with "… N more characters not shown. Open the pane to read all of it." A change in
   the hidden part still makes it a different dialog, so a tap on an old notification cannot approve the new one.
+- **By project.** A *By project* chip on the Panes list gathers the panes of one working folder under a heading with how many there are and how many need you. The list order (pinned, needs you, most recent) still decides which project comes first, and two folders with the same name show their parent too. The choice is kept on this device.
 - **Needs you filter.** While any listed pane is waiting on you, a *Needs you · N* chip sits beside *Agents* and *All
   panes*; it narrows the list to those panes (and works with the search box). It stays visible while on, so it can be
   turned off when nothing is waiting any more.
