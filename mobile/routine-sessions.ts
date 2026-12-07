@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { routinesStateDir } from "./gates.ts";
+import { type PaneContext, contextOfFile } from "./pane-context.ts";
 import { NAME_RE } from "./routine-runs.ts";
 import { UUID_RE, allFiles, readHeader, sessionsDir } from "./sessions.ts";
 
@@ -18,6 +19,8 @@ export interface RunSession {
   status: string;
   id: string;
   title: string;
+  /** How full the session's context is after its last reply; null before one, or just after a compaction. */
+  context: PaneContext | null;
   /** The last command an unattended agent was refused for want of someone to ask, if any. */
   needsYou: string | null;
 }
@@ -35,7 +38,7 @@ function lastBlocked(id: string, dir: string): string | null {
 }
 
 /** Sessions of the run's steps in the order the steps began; null when there is no such run. */
-export async function runSessions(routine: string, key: string, dir = routinesStateDir(), sessions = sessionsDir()): Promise<RunSession[] | null> {
+export async function runSessions(routine: string, key: string, dir = routinesStateDir(), sessions = sessionsDir(), now = Date.now()): Promise<RunSession[] | null> {
   if (!NAME_RE.test(routine) || !KEY_RE.test(key)) return null;
   let steps: [string, Record<string, unknown>][];
   try {
@@ -60,7 +63,7 @@ export async function runSessions(routine: string, key: string, dir = routinesSt
     const file = files.find((f) => f.file.endsWith(`_${id}.jsonl`));
     if (!file) continue;
     const info = await readHeader(file);
-    out.push({ step: path.slice(0, 80), status: String(s.status ?? ""), id, title: info && info.title !== "(untitled)" ? info.title : `(untitled) ${id.slice(0, 8)}`, needsYou: lastBlocked(id, dir) });
+    out.push({ step: path.slice(0, 80), status: String(s.status ?? ""), id, title: info && info.title !== "(untitled)" ? info.title : `(untitled) ${id.slice(0, 8)}`, context: contextOfFile(file.file, "omp", now), needsYou: lastBlocked(id, dir) });
   }
   return out;
 }

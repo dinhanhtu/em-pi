@@ -54,6 +54,16 @@ describe("the agent sessions of a routine run", () => {
     rmSync(join(sessions, "-code-shop", `2026-12-07T01-00-00-000Z_${C}.jsonl`));
   });
 
+  test("a session carries how full its context is: the prompt of its last reply against the model's window; none before a reply", async () => {
+    const reply = { type: "message", message: { role: "assistant", model: "m", usage: { input: 100, cacheRead: 40_000, cacheWrite: 900 } } };
+    writeFileSync(join(sessions, "-code-shop", `2026-12-07T01-00-00-000Z_${A}.jsonl`), `${JSON.stringify({ type: "session", id: A, cwd: "/code/shop", title: "Fix PKF-1" })}\n${JSON.stringify(reply)}\n`);
+    // A later clock, because a file's context is remembered for 10 s and the tests above have read it.
+    const list = await runSessions("daily", "2026-12-07", state, sessions, Date.now() + 60_000);
+    expect(list?.find((x) => x.id === A)?.context).toMatchObject({ tokens: 41_000, model: "m" });
+    expect(list?.find((x) => x.id === B)?.context).toBeNull();
+    writeFileSync(join(sessions, "-code-shop", `2026-12-07T01-00-00-000Z_${A}.jsonl`), `${JSON.stringify({ type: "session", id: A, cwd: "/code/shop", title: "Fix PKF-1" })}\n`);
+  });
+
   test("a command an unattended agent was refused shows on its session, the latest one", async () => {
     const env = { EM_ROUTINES_STATE: state, EM_STEP_SESSION: A };
     recordBlocked("rm -rf ~/Documents/old", "Blocked by dcg (nobody to ask): x", env);
