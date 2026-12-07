@@ -79,7 +79,7 @@ describe("RoutineWatch", () => {
     await watch.check();
     await watch.check();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ title: "Routine finished: jira-triage", body: "Finished: 2 steps done, 1 skipped.", view: "inbox", paneId: null, routine: "jira-triage" });
+    expect(sent[0]).toMatchObject({ title: "Routine finished: jira-triage", body: "Finished in 1m: 2 steps done, 1 skipped.", view: "inbox", paneId: null, routine: "jira-triage" });
   });
 
   test("a hand-started run whose every step was skipped says nothing ran", async () => {
@@ -88,5 +88,15 @@ describe("RoutineWatch", () => {
     set([run({ status: "done", manual: true, steps: [{ id: "a", status: "skipped" }, { id: "b", status: "skipped" }] })]);
     await watch.check();
     expect(sent[0]?.body).toBe("Finished, but nothing ran: every step was skipped.");
+  });
+
+  test("a finished push says how long the run took, and says nothing of an instant one", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    const one = [{ id: "scan", status: "done" }];
+    const at = (key: string, finished: string) => run({ status: "done", manual: true, key, steps: one, finished });
+    set([at("s", "2026-12-07T09:00:40+08:00"), at("h", "2026-12-07T11:05:00+08:00"), at("i", "2026-12-07T09:00:02+08:00")]);
+    await watch.check();
+    expect(sent.map((p) => p.body)).toEqual(["Finished in 40s: 1 step done.", "Finished in 2h 5m: 1 step done.", "Finished: 1 step done."]);
   });
 });
