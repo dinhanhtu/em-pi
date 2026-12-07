@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { canRetry, canRun, canStop, failureText, fileName, fixRequest, holdLine, inProject, liveNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
@@ -124,10 +124,18 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
 /** A routine file `em` could not load: its error, and a way to open it and fix it. */
 function BadFile({ b, onSaved }: { b: BadRoutineFile; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [hint, setHint] = useState<string | undefined>(undefined);
   return (
     <>
       <div className="error" role="alert">{fileName(b.file)}: {b.error}</div>
-      {editing ? <RoutineEditor file={b.file} onClose={() => setEditing(false)} onSaved={onSaved} /> : <div className="actions"><button onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit {fileName(b.file)}</button></div>}
+      {editing
+        ? <RoutineEditor file={b.file} hint={hint} onClose={() => (setEditing(false), setHint(undefined))} onSaved={onSaved} />
+        : (
+          <div className="actions">
+            <button onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit {fileName(b.file)}</button>
+            <button onClick={() => (setHint(badFileRequest(b.error)), setEditing(true))} style={{ minHeight: 44 }}>Fix with words</button>
+          </div>
+        )}
     </>
   );
 }

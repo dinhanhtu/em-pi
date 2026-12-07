@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, fixRequest, inProject, liveNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -202,5 +202,14 @@ describe("what a running routine is really doing", () => {
 
   test("a run that is not running says nothing", () => {
     for (const status of ["done", "failed", "waiting", "abandoned"] as const) expect(liveNote(run({ status, live: true, current }), NOW)).toBeNull();
+  });
+});
+
+describe("asking an agent to fix a file em refused", () => {
+  test("carries em's reason, and leaves a blank for a folder only the person knows", () => {
+    expect(badFileRequest("step 1: nope")).toBe("em refused this routine file: step 1: nope\nChange it so em accepts it.");
+    const cwd = badFileRequest("`cwd: /path/to/your/project` is not a folder on this computer (name a real folder, or leave `cwd` out)");
+    expect(cwd.endsWith("\nThe project folder is: ")).toBe(true);
+    expect(badFileRequest("x".repeat(3000)).length).toBeLessThan(900);
   });
 });

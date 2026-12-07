@@ -55,6 +55,12 @@ export function fixRequest(r: RoutineRun): string | null {
   return `The last run failed${step ? ` at step "${step}"` : ""}: ${why.slice(0, 1200)}\nChange the routine so it does not fail like that.`;
 }
 
+/** What to tell the agent about a file `em` would not load. A refused folder gets a blank to fill in, since only the person knows it. */
+export function badFileRequest(error: string): string {
+  const folder = /cwd: .* is not a folder/.test(error);
+  return `em refused this routine file: ${error.slice(0, 800)}\nChange it so em accepts it.${folder ? "\nThe project folder is: " : ""}`;
+}
+
 /** Routines that are defined but have no run yet. */
 export const neverRun = (known: KnownRoutine[], runs: RoutineRun[]): KnownRoutine[] => known.filter((k) => !runs.some((r) => r.routine === k.name));
 
