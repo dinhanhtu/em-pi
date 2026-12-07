@@ -1077,3 +1077,7 @@ dead), `error` (a script error, first 80 characters) and `apifail` (a request an
 ranked summary (screens with visits and time, taps, rage taps, errors, failed requests); the end of *Stats* shows it.
 The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns it off on the server. An agent improving
 the app can read the same file or the summary.
+
+### Questions from a routine's agent
+
+An agent a routine starts (`omp -p`) has no terminal. Inside a routine step `em` sets `EM_GATES_DIR`, `EM_ROUTINE`, `EM_RUN_KEY` and `EM_STEP_ID`, and `extensions/em-routine-ask.ts` then replaces omp's `ask` tool with one that writes a gate file there: each question shows in the Inbox with its options, plus *Something else (I will type it)*, and the agent waits for the answer (`EM_ASK_TIMEOUT_MIN`, default 45; on timeout it is told to take the recommended option). `extensions/em-safety.ts` does the same for a command the guard would refuse for want of someone to ask, so the phone can allow or decline it. Outside a routine step nothing changes. Checked with a real `omp -p`: the question reached a gate and the answer came back; the command confirmation is only unit-tested, since in two live tries the CC Safety Net hook blocked the command before this code ran.

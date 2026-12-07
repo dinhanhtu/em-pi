@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { decide, isExecTool, runDcgChecked } from "./guard-dcg.ts";
 import { NOBODY_TO_ASK, recordBlocked } from "./guard-unattended.ts";
+import { askToAllow } from "./routine-gate.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 const CCSN_PI = process.env.EM_CCSN_PI ?? join(homedir(), "Develop", "guards", "cc-safety-net", "dist", "pi", "index.js");
@@ -40,7 +41,13 @@ export default function emSafety(pi: ExtensionAPI): void {
     }
     const action = decide(result, cmd, ctx.hasUI, ctx.cwd ?? process.cwd());
     if (action.kind === "block") {
-      if (!ctx.hasUI && action.reason.startsWith(NOBODY_TO_ASK)) recordBlocked(cmd, action.reason);
+      if (!ctx.hasUI && action.reason.startsWith(NOBODY_TO_ASK)) {
+        // A routine's agent has nobody at a terminal, but its step has a gate folder: the phone asks the person instead.
+        const said = await askToAllow(cmd, action.reason);
+        if (said === "approved") return;
+        if (said === "denied") return { block: true, reason: "Declined by the person on their phone." };
+        recordBlocked(cmd, action.reason);
+      }
       return { block: true, reason: action.reason };
     }
     if (action.kind === "notify") ctx.ui?.notify(action.text, "warning");
