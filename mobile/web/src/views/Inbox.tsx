@@ -2,15 +2,23 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { go } from "../router.ts";
-import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
+import type { BadRoutineFile, GateItem, KnownRoutine, Pane, RoutineRun } from "../types.ts";
 import { inProject, projectChips, projectName, projectOf } from "../routineLogic.ts";
 import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
-import { fullText } from "../ui/fullText.ts";
+import { gitLabel } from "../logic.ts";
+import { RichText } from "../ui/RichText.tsx";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { useProjectChoices } from "../ui/ProjectFolders.tsx";
 import { RoutineRuns } from "../ui/RoutineRuns.tsx";
 import { BackIcon } from "../ui/icons.tsx";
+
+/** What the project is at while a "commit and push?" waits: the branch and how much is uncommitted. */
+function GateGit({ routine }: { routine: string }) {
+  const git = usePoll<{ git: Pane["git"] }>(`/api/routines/${encodeURIComponent(routine)}/git`, 5000).data?.git ?? null;
+  const label = gitLabel(git);
+  return label ? <div className="sub">Project now: {label}</div> : null;
+}
 
 function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: string | null; onAnswered: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -52,7 +60,8 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
     <div className="card">
       <div className="project">{gate.title}</div>
       <div className="sub">{[gate.routine, project && projectName(project), expiry].filter(Boolean).join(" · ")}</div>
-      {gate.body && <pre className="prompt" style={fullText}>{gate.body}</pre>}
+      {isApprove && project && <GateGit routine={gate.routine} />}
+      {gate.body && <RichText text={gate.body} />}
       {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
       {isTextGate(gate) ? (

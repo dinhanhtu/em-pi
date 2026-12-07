@@ -4,7 +4,7 @@ import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRe
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
-import { fullText } from "./fullText.ts";
+import { RichText } from "./RichText.tsx";
 import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepList } from "./StepList.tsx";
@@ -83,7 +83,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
           <ul>{plan.map((p, i) => <li key={i}>{p}</li>)}</ul>
         </details>
       )}
-      {why && <pre className="prompt" style={fullText}>{why}</pre>}
+      {why && <RichText text={why} />}
       {run && (run.steps.length > 0 || (run.current && live?.tone === "live")) && (
         <details className="run-steps">
           <summary>Steps ({stepsCount(run.steps)}{live?.tone === "live" ? ", one running" : ""})</summary>

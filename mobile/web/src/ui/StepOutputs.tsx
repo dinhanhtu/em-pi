@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { get } from "../api.ts";
-import { fullText } from "./fullText.ts";
+import { OutputText } from "./RichText.tsx";
 
 interface StepOutput { id: string; status: string; text: string; truncated: boolean }
 
@@ -30,7 +30,7 @@ export function StepOutputs({ routine, runKey }: { routine: string; runKey: stri
       {steps?.map((s) => (
         <div key={s.id}>
           <div className="sub">{s.id} · {s.status}{s.truncated ? " · last part" : ""}</div>
-          <pre className="prompt" style={{ ...fullText, fontFamily: "ui-monospace, monospace", fontSize: 12 }}>{s.text}</pre>
+          <OutputText text={s.text} />
         </div>
       ))}
     </div>
