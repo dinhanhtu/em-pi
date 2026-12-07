@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleRoutines } from "../routine-routes.ts";
+import { withPrevious } from "../routine-previous.ts";
 import { listRoutineRuns, parseRun, routineHistory, taskLabel } from "../routine-runs.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-runs-"));
@@ -180,5 +181,28 @@ describe("history of one routine", () => {
     expect(((await ok!.json()) as { runs: unknown[] }).runs).toHaveLength(1);
     const r = await handleRoutines(new Request("http://x/api/routines/r/runs"), new URL("http://x/api/routines/r/runs"), TOKEN);
     expect(r!.status).toBe(401);
+  });
+});
+
+describe("the result of the run before", () => {
+  const out = (text: string) => ({ commit: { status: "done", out: text } });
+  const prior = (n: number) => 1_800_000_000 + n;
+
+  test("a running pass carries the newest finished run's result, skipping runs without one", () => {
+    put("loop", "k1", { status: "done", steps: out("old\none") }, prior(1));
+    put("loop", "k2", { status: "done", finished: "2026-12-07T09:04:00+08:00", steps: out("abc1234 feat: x\nCI: success") }, prior(2));
+    put("loop", "k3", { status: "failed", error: "boom" }, prior(3));
+    put("loop", "k4", { status: "running" }, prior(4));
+    const r = withPrevious(listRoutineRuns())[0]!;
+    expect(r.status).toBe("running");
+    expect(r.previous).toEqual({ key: "k2", finished: "2026-12-07T09:04:00+08:00", result: "abc1234 feat: x · CI: success" });
+  });
+
+  test("a finished run speaks for itself, and a routine that never finished one has no previous", () => {
+    put("a", "k1", { status: "done", steps: out("fine") }, prior(1));
+    put("b", "k1", { status: "running" }, prior(1));
+    const byName = (n: string) => withPrevious(listRoutineRuns()).find((r) => r.routine === n)!;
+    expect(byName("a").previous).toBeUndefined();
+    expect(byName("b").previous).toBeUndefined();
   });
 });

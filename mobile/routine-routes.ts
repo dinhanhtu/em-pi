@@ -24,6 +24,7 @@ import { runSessions } from "./routine-sessions.ts";
 import { draftState, startDraft } from "./routine-draft.ts";
 import { addProject, projectChoices, removeProject } from "./routine-projects.ts";
 import { checkRoutineFile, createRoutine, deleteRoutineFile, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
+import { withPrevious } from "./routine-previous.ts";
 import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
 
 const reply = (r: Done<object>): Response => (r.ok ? Response.json(r) : Response.json({ ok: false, error: r.error }, { status: r.status }));
@@ -32,7 +33,7 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/routines" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     const known = await knownRoutines();
-    return Response.json({ ok: true, runs: listRoutineRuns(), known: known.routines, bad: known.errors, listed: !listUnavailable(known) });
+    return Response.json({ ok: true, runs: withPrevious(listRoutineRuns()), known: known.routines, bad: known.errors, listed: !listUnavailable(known) });
   }
   if (url.pathname === "/api/routines/projects") {
     const denied = requireWrite(req, token);

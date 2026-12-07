@@ -426,6 +426,8 @@ export interface RoutineRun {
   routine: string;
   /** The end of what the last step printed, on a finished run. */
   result?: string;
+  /** On a run that is not finished: the result of the newest finished run before it. */
+  previous?: { key: string; finished: string | null; result: string };
   key: string;
   status: "running" | "waiting" | "done" | "failed" | "abandoned";
   manual: boolean;

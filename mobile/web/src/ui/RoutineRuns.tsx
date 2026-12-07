@@ -68,7 +68,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
-      {run?.result && <div className="sub" style={{ overflowWrap: "anywhere" }}>Last result: {run.result}</div>}
+      {(run?.result || run?.previous) && <div className="sub" style={{ overflowWrap: "anywhere" }}>{run.result ? "Last result: " : "Previous run's result: "}{run.result ?? run.previous?.result}</div>}
       {live && <div className={`live-note ${live.tone}`} role="status">{live.text}</div>}
       {skipped && <div className="live-note idle" role="status">{skipped}</div>}
       {k?.description && <div className="sub">{k.description}</div>}
