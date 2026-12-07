@@ -246,7 +246,10 @@ describe("a script dcg cannot verify is allowed unless a piece of it is a real h
     expect(await kind('bash -c "$(cat /tmp/x.sh)"')).toBe("allow");
     expect(await kind(`${whole}\nrm -rf ~/zz-nothing && ls`)).toBe("block");
   });
-  test.skipIf(!haveDcg)("a real rule hit is still asked about, not mistaken for an unreadable script", async () => {
-    expect(await kind("git reset --hard HEAD~3")).toBe("confirm");
+  test.skipIf(!haveDcg)("a real rule hit is still asked about, not mistaken for an unreadable script; the rules for git, containers and the like are off", async () => {
+    expect(await kind('psql -c "DROP TABLE users"')).toBe("confirm");
+    expect(await kind("rm -rf /home/travis/Documents/x")).toBe("confirm");
+    expect(await kind("git reset --hard HEAD~3")).toBe("allow");
+    expect(await kind("podman rm -f web")).toBe("allow");
   });
 });

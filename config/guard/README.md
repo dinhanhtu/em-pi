@@ -10,6 +10,8 @@ cc-safety-net's own docs list encoding tricks that get past it. They catch the m
 
 They overlap and each misses things the other catches, so a command is stopped if either stops it.
 
+**What dcg is set to stop** (`dcg.toml`): removing files (`rm`, `find -delete`, `shred`, `python rmtree`; `rm -rf` of home or root is denied), destructive SQL (`database.*`), removing over ssh or rsync `--delete` (`remote.ssh`, `remote.rsync`), and wiping a device (`dd`, `mkfs`). Git, containers, kubernetes, cloud, package managers, secrets, scp and permissions are off, so they no longer ask. `core.git` cannot be switched off, so each of its rules is set to `log` (allowed, noted in dcg's log); a dcg release that adds a git rule asks until it is added to `dcg.toml`. A rule value of `allow` is invalid in dcg's config and makes it refuse every command, so use `log`. The wording above in this table lists what dcg *can* catch, not what is on.
+
 ## Where each guard runs
 
 | Agent | How |

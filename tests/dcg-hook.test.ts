@@ -40,8 +40,10 @@ describe("the dcg hook with the shared carve-outs", () => {
   });
 
   test.skipIf(!haveDcg)("what dcg stops stays stopped: its own answer comes back untouched", async () => {
-    expect((await hook(claude("git reset --hard HEAD~3"))).stdout).toContain('"permissionDecision":"ask"');
-    expect((await hook(agy("git reset --hard HEAD~3"))).stdout).toContain('"decision":"deny"');
+    const drop = `psql -c "DROP TABLE users"`;
+    expect((await hook(claude(drop))).stdout).toContain('"permissionDecision":"ask"');
+    expect((await hook(agy(drop))).stdout).toContain('"decision":"deny"');
+    expect(await hook(claude("git reset --hard HEAD~3"))).toEqual({ stdout: "", code: 0 }); // git is no longer guarded
     expect((await hook(claude(`${heredoc}\nrm -rf ~/zz-nothing && ls`))).stdout).not.toBe("");
     expect(await hook(claude("ls"))).toEqual({ stdout: "", code: 0 });
   });

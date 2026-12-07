@@ -1,7 +1,9 @@
 # Policy for dcg (Destructive Command Guard), shared by omp, Claude Code and agy. install.sh links it to ~/.config/dcg/config.toml.
-# Why "ask": a hard deny stops an agent in the middle of routine work (podman rm -f on a dev stack, force-pushing a branch it owns).
-# An ask is answered on the phone like any other omp confirmation. A global ask also softens dcg's Critical rules, so the
-# ones with no routine use are pinned to deny below.
+# dcg is here to stop three things: removing files, running destructive SQL, and removing things over ssh / on a server
+# (rsync --delete included). Every other rule is off, so git, containers, kubernetes, cloud, package managers, secrets and
+# permissions no longer ask.
+# Why "ask": a hard deny stops an agent in the middle of routine work. An ask is answered on the phone like any other omp
+# confirmation. A global ask also softens dcg's Critical rules, so the ones with no routine use are pinned to deny below.
 
 [policy]
 default_mode = "ask"
@@ -12,16 +14,50 @@ default_mode = "ask"
 "system.disk:dd-device" = "deny"
 "system.disk:mkfs" = "deny"
 
+# core.git is a core pack and cannot be switched off, and a rule has no plain "allow" (only deny, ask, warn, log), so each of its
+# rules is set to "log": allowed, and noted in dcg's log. A dcg release that adds a git rule will ask about it until it is
+# listed here (`dcg pack info core.git`).
+"core.git:git-alias-semantic-unverified" = "log"
+"core.git:branch-dynamic-token" = "log"
+"core.git:checkout-discard" = "log"
+"core.git:checkout-ref-discard" = "log"
+"core.git:checkout-discard-cwd" = "log"
+"core.git:filter-branch" = "log"
+"core.git:reflog-expire-now" = "log"
+"core.git:checkout-force" = "log"
+"core.git:switch-discard" = "log"
+"core.git:rm-force" = "log"
+"core.git:update-ref-delete" = "log"
+"core.git:read-tree-reset" = "log"
+"core.git:show-redirect-overwrite-source" = "log"
+"core.git:restore-worktree" = "log"
+"core.git:restore-worktree-explicit" = "log"
+"core.git:reset-hard" = "log"
+"core.git:reset-merge" = "log"
+"core.git:clean-force" = "log"
+"core.git:push-force-long" = "log"
+"core.git:push-force-short" = "log"
+"core.git:push-force-refspec" = "log"
+"core.git:branch-delete" = "log"
+"core.git:branch-force-delete" = "log"
+"core.git:stash-drop" = "log"
+"core.git:stash-clear" = "log"
+"core.git:lfs-migrate-rewrite" = "log"
+"core.git:lfs-prune" = "log"
+"core.git:lfs-uninstall" = "log"
+
 [packs]
-# Added to dcg's defaults. Category IDs enable every pack under them (see `dcg packs`).
+# core.filesystem (removals) and system.disk (wiping a device) are on by default and stay on.
 enabled = [
   "database",
+  "remote.ssh",
+  "remote.rsync",
+]
+disabled = [
   "kubernetes",
   "cloud",
   "containers",
-  "remote.ssh",
   "remote.scp",
-  "remote.rsync",
   "secrets",
   "platform.github",
   "package_managers",
