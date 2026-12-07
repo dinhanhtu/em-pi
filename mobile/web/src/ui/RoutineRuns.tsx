@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
@@ -20,6 +20,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const [hint, setHint] = useState<string | undefined>(undefined);
   const why = run ? failureText(run) : null;
   const live = run ? liveNote(run) : null;
+  const skipped = run ? skippedNote(run) : null;
   const folder = projectOf(k);
 
   // A routine can post to Jira or send mail, and stopping kills its running command, so a stray tap must not do either: the first tap
@@ -65,6 +66,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
       {live && <div className={`live-note ${live.tone}`} role="status">{live.text}</div>}
+      {skipped && <div className="live-note idle" role="status">{skipped}</div>}
       {k?.description && <div className="sub">{k.description}</div>}
       {folder && <div className="sub">Project: <b>{projectName(folder)}</b> · {folder}</div>}
       {run && k && <div className="sub">{scheduleLine(k)}</div>}

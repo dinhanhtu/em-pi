@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -228,5 +228,15 @@ describe("asking an agent to fix a file em refused", () => {
     const cwd = badFileRequest("`cwd: /path/to/your/project` is not a folder on this computer (name a real folder, or leave `cwd` out)");
     expect(cwd.endsWith("\nThe project folder is: ")).toBe(true);
     expect(badFileRequest("x".repeat(3000)).length).toBeLessThan(900);
+  });
+});
+
+describe("a finished run that did nothing", () => {
+  const step = (status: string) => ({ id: status + Math.random(), status });
+  test("every step skipped is said; one step that ran, or no steps yet, is not", () => {
+    expect(skippedNote(run({ steps: [step("skipped"), step("skipped")] }))).toContain("every step was skipped");
+    expect(skippedNote(run({ steps: [step("skipped"), step("done")] }))).toBeNull();
+    expect(skippedNote(run({ steps: [] }))).toBeNull();
+    expect(skippedNote(run({ status: "running", steps: [step("skipped")] }))).toBeNull();
   });
 });

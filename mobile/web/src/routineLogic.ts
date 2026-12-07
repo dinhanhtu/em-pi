@@ -188,3 +188,9 @@ export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
   }
   return { tone: "idle", text: "Nothing is running it at this moment. The next check (every few minutes) carries on, or waits for the schedule's next window." };
 }
+
+/** A run that finished but did nothing: every step was skipped, which means each `when` was false (a condition that never matches looks like a healthy "done"). */
+export function skippedNote(r: RoutineRun): string | null {
+  if (r.status !== "done" || r.steps.length === 0 || r.steps.some((s) => s.status !== "skipped")) return null;
+  return "Finished, but every step was skipped: no `when` matched, so nothing ran. Check the conditions in the file, or use Fix with words.";
+}
