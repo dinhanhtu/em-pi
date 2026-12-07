@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tookLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, stepGroups, stepsCount, tookLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -257,5 +257,15 @@ describe("how long a run took", () => {
   });
   test("the run line carries it before when it ended", () => {
     expect(runLine(run({ started: "2026-12-07T09:00:00Z", finished: "2026-12-07T09:04:00Z", steps: [{ id: "a", status: "done" }] }), NOW)).toBe("done · took 4m · 8m ago");
+  });
+});
+
+describe("steps that ran and steps that were skipped", () => {
+  const steps = [{ id: "scan", status: "done" }, { id: "gap", status: "skipped" }, { id: "fix", status: "skipped" }, { id: "push", status: "failed" }];
+  test("skipped steps are named together and the heading counts both", () => {
+    expect(stepGroups(steps)).toEqual({ ran: [{ id: "scan", status: "done" }, { id: "push", status: "failed" }], skipped: ["gap", "fix"] });
+    expect(stepsCount(steps)).toBe("2, 2 skipped");
+    expect(stepsCount([{ id: "scan", status: "done" }])).toBe("1");
+    expect(stepsCount([])).toBe("0");
   });
 });

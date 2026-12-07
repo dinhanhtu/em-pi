@@ -50,6 +50,17 @@ export function stepLine(s: RoutineStep): string {
   return `${s.id}: ${s.status}${items}${s.error ? ` · ${s.error}` : ""}`;
 }
 
+/** A run's steps split into the ones that did something and the names of the ones a `when` skipped: a loop pass often skips most of the file, and a list of "skipped" lines hides the one that ran. */
+export function stepGroups(steps: RoutineStep[]): { ran: RoutineStep[]; skipped: string[] } {
+  return { ran: steps.filter((s) => s.status !== "skipped"), skipped: steps.filter((s) => s.status === "skipped").map((s) => s.id) };
+}
+
+/** "3", "3, 4 skipped" (the count in a Steps heading). */
+export function stepsCount(steps: RoutineStep[]): string {
+  const { ran, skipped } = stepGroups(steps);
+  return skipped.length ? `${ran.length}, ${skipped.length} skipped` : String(ran.length);
+}
+
 /** Why a run failed: the run's own error, else the failed step's. */
 export const failureText = (r: RoutineRun): string | null =>
   r.status !== "failed" ? null : (r.error ?? r.steps.find((s) => s.status === "failed")?.error ?? null);

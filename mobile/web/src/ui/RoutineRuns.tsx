@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepsCount, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
 import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
+import { StepList } from "./StepList.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 import { StepSessions } from "./StepSessions.tsx";
 
@@ -84,11 +85,8 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {why && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{why}</pre>}
       {run && (run.steps.length > 0 || (run.current && live?.tone === "live")) && (
         <details className="run-steps">
-          <summary>Steps ({run.steps.length}{live?.tone === "live" ? ", one running" : ""})</summary>
-          <ul>
-            {run.current && live?.tone === "live" && <li>{run.current.step}: running now</li>}
-            {run.steps.map((s) => <li key={s.id} className={s.status === "failed" ? "error" : undefined}>{stepLine(s)}</li>)}
-          </ul>
+          <summary>Steps ({stepsCount(run.steps)}{live?.tone === "live" ? ", one running" : ""})</summary>
+          <StepList steps={run.steps} running={run.current && live?.tone === "live" ? run.current.step : undefined} />
           <StepOutputs routine={run.routine} runKey={run.key} />
           <StepSessions routine={run.routine} runKey={run.key} />
         </details>
