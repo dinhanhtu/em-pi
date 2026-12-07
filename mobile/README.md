@@ -853,6 +853,10 @@ tmux window there, in the session you are looking at (the most recently active c
 unselected so nobody's screen jumps. The dashboard then opens that pane, which is a shell pane, so it offers
 **omp**, **agy** and **claude**. A name must be one visible folder name: `..`, paths and hidden folders are refused.
 
+## Reading a project's Markdown files
+
+In a pane's Git view, **Docs** lists the Markdown files (`*.md`, `*.markdown`) git knows in that project, tracked or new and not ignored (at most 300, top folder first; a filter box appears past 8), and a tap shows one as a page: tables, headings, lists, links, code. Files are read only from that list, never through a path the browser names; a symbolic link, or a file that resolves outside the project, is refused; a file over 200 KB is cut and says so. *Copy* copies the text. (`GET /api/panes/:id/git/docs` and `/git/doc?path=`, read access like the diffs.) Links between files are not followed yet.
+
 ## Terminal and SSH from a pane
 
 The pane view has a **Terminal** button and an **SSH** panel.

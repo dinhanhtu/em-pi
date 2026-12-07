@@ -6,6 +6,7 @@ import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
 import { GitCommit } from "../ui/GitCommit.tsx";
 import { GitBranches } from "../ui/GitBranches.tsx";
+import { GitDocs } from "../ui/GitDocs.tsx";
 import { GitFiles } from "../ui/GitFiles.tsx";
 import { GitLog } from "../ui/GitLog.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -18,6 +19,7 @@ export function GitView({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [history, setHistory] = useState(false);
+  const [docs, setDocs] = useState(false);
   const r = repo.data?.repo ?? null;
 
   const [note, setNote] = useState<string | null>(null);
@@ -68,7 +70,8 @@ export function GitView({ id }: { id: string }) {
         <div className="git-body">
           <div className="git-branch-bar">
             <strong>{branchLine(r)}</strong>
-            <button aria-expanded={history} onClick={() => setHistory(!history)}>{history ? "Changes" : "History"}</button>
+            <button aria-expanded={history} onClick={() => (setHistory(!history), setDocs(false))}>{history ? "Changes" : "History"}</button>
+            <button aria-expanded={docs} onClick={() => (setDocs(!docs), setHistory(false))}>{docs ? "Changes" : "Docs"}</button>
             <button aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Branches"}</button>
           </div>
           <div className="git-sync">
@@ -77,7 +80,7 @@ export function GitView({ id }: { id: string }) {
             <button disabled={busy || !r.branch} onClick={() => sync("push")}>Push{r.ahead ? ` ↑${r.ahead}` : ""}</button>
           </div>
           {picking && <GitBranches base={base} busy={busy} onSwitch={switchTo} onCreate={(branch) => void run({ action: "create", branch }, () => setPicking(false))} />}
-          {history ? <GitLog base={base} /> : <>
+          {docs ? <GitDocs base={base} /> : history ? <GitLog base={base} /> : <>
           {!r.files.length && <div className="notice">Nothing to commit, working tree clean.</div>}
           <GitFiles title="Conflicts" files={s.conflicts} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} />
           <GitFiles title="Staged" files={s.staged} side="index" base={base} busy={busy} actionLabel="Unstage" onAct={move("unstage")} onAll={() => void run({ action: "unstage-all" })} allLabel="Unstage all" />

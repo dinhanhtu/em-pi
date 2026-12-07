@@ -5,6 +5,8 @@
 //   q: message or author contains it, any case; path: touched that file or folder; since/until: YYYY-MM-DD, inclusive)
 // GET  /api/panes/<id>/git/commit?hash=          -> {commit: {..., body, files: [{path, from?, status}]}}
 // GET  /api/panes/<id>/git/commit?hash=&path=    -> {diff, truncated}   (that file's change in the commit)
+// GET  /api/panes/<id>/git/docs                  -> {docs: [path]}   (Markdown files git knows, git-docs.ts)
+// GET  /api/panes/<id>/git/doc?path=             -> {text, truncated}   (one of them, at most 200 KB)
 // POST /api/panes/<id>/git {action, paths? | branch?}: stage, unstage, stage-all, unstage-all, commit {message}, switch, create.
 //   commit answers {ok, commit: "<short hash>"}.
 // The repository is the one the pane's project is in; the browser never names a directory.
@@ -12,6 +14,7 @@
 import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
+import { listDocs, readDoc } from "./git-docs.ts";
 import { commitDetail, commitFileDiff, listLog } from "./git-log.ts";
 import { parseLogFilter } from "./git-log-filter.ts";
 import { applyAction, fileDiff, listBranches, parseAction, readStatus, repoRoot } from "./git-ops.ts";
@@ -21,7 +24,7 @@ import { resolve } from "./screen.ts";
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 
 export async function handleGit(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/git(?:\/(branches|diff|log|commit))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/git(?:\/(branches|diff|log|commit|docs|doc))?$/);
   if (!m) return null;
   const sub = m[2];
   const write = req.method === "POST";
@@ -60,6 +63,11 @@ export async function handleGit(req: Request, url: URL, token: string | null): P
     }
     const commit = await commitDetail(root, hash);
     return commit ? Response.json({ ok: true, commit }) : fail(404, "No such commit.");
+  }
+  if (sub === "docs") return Response.json({ ok: true, docs: await listDocs(root) });
+  if (sub === "doc") {
+    const d = await readDoc(root, url.searchParams.get("path") ?? "");
+    return d.ok ? Response.json(d) : fail(d.status, d.error);
   }
   const status = await readStatus(root);
   if (!status) return fail(502, "Could not read the repository.");
