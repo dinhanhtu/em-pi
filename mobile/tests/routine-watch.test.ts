@@ -100,6 +100,20 @@ describe("RoutineWatch", () => {
     expect(sent[0]?.body).toBe("Finished in 1m: 2 steps done.\nabc1234 feat: x · CI: success");
   });
 
+  test("a finish whose CI did not pass says so in the title, and one still building or without CI does not", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    const steps = [{ id: "commit", status: "done" }];
+    set([
+      run({ status: "done", asked: true, key: "red", routine: "red", steps, result: "abc1234 feat: x · CI: failure (run 9)" }),
+      run({ status: "done", asked: true, key: "wait", routine: "wait", steps, result: "abc1234 feat: x · CI: in_progress" }),
+      run({ status: "done", asked: true, key: "none", routine: "none", steps, result: "Nothing new to commit" }),
+      run({ status: "done", manual: true, key: "hand", routine: "hand", steps, result: "abc1234 · CI: failure" }),
+    ]);
+    await watch.check();
+    expect(sent.map((p) => p.title).sort()).toEqual(["Routine finished, CI failed: red", "Routine finished: hand", "Routine finished: none", "Routine finished: wait"]);
+  });
+
   test("a hand-started run that asked nothing gets no output line, and an empty output adds nothing", async () => {
     const { watch, sent, set } = setup([]);
     await watch.check();

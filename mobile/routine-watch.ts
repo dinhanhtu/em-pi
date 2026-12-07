@@ -39,6 +39,12 @@ function tookText(r: RoutineRun): string {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 }
 
+/** A result whose CI word is anything but success or still-going (the card's red, web/src/routineLogic.ts resultTone; no code is shared). */
+function ciFailed(result: string): boolean {
+  const word = /\bCI:\s*([a-z_]+)/i.exec(result)?.[1]?.toLowerCase();
+  return word !== undefined && !["success", "in_progress", "queued", "pending"].includes(word);
+}
+
 export class RoutineWatch {
   private readonly seen = new Set<string>();
   private primed = false;
@@ -86,7 +92,8 @@ export class RoutineWatch {
     this.seen.add(id);
     if (!this.primed) return 0;
     await this.deliver({
-      title: `Routine finished: ${r.routine}`.slice(0, 200),
+      // A red build on a pass the person approved is the one thing in a finish that needs them, so it is on the lock screen, not under the body.
+      title: `Routine finished${r.asked && r.result && ciFailed(r.result) ? ", CI failed" : ""}: ${r.routine}`.slice(0, 200),
       body: [describeFinish(r), r.asked ? (r.result ?? "") : ""].filter(Boolean).join("\n").slice(0, 400),
       paneId: null,
       view: "inbox",
