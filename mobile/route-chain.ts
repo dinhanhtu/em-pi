@@ -32,11 +32,13 @@ import { handleSnippets } from "./snippet-routes.ts";
 import { handleTasks } from "./task-routes.ts";
 import { handleTime } from "./time-routes.ts";
 import { handleUsage } from "./usage-routes.ts";
+import { handleAutopilot } from "./autopilot-routes.ts";
 
 export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore, digest: Digest): Promise<Response | null> {
   return (
     (await handleTime(req, url, token)) ??
     (await handleUsage(req, url, token)) ??
+    (await handleAutopilot(req, url, token)) ??
     (await handleSearch(req, url, token)) ??
     (await handleAccount(req, url, token)) ??
     (await handleCompact(req, url, token)) ??

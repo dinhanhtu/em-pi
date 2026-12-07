@@ -5,6 +5,7 @@ import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { inProject, projectChips, projectName, projectOf } from "../routineLogic.ts";
 import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
+import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
 import { GateText } from "../ui/GateText.tsx";
@@ -128,6 +129,7 @@ export function Inbox() {
       </header>
       <main className="content">
         <OfflineNote />
+        <AutopilotCard />
         {list.error && <div className="error" role="alert">{list.error}</div>}
         {list.data && open.length === 0 && done.length === 0 && runs.length === 0 && known.length === 0 && bad.length === 0 && (
           <div className="notice">Nothing waiting for you.</div>

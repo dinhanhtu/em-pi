@@ -15,6 +15,9 @@ import { QuotaWatch } from "./quota-watch.ts";
 import { StallWatch } from "./stall-watch.ts";
 import { GateWatch } from "./gate-watch.ts";
 import { RoutineWatch } from "./routine-watch.ts";
+import { autopilot, autopilotLog } from "./autopilot.ts";
+import { AutopilotWatch } from "./autopilot-watch.ts";
+import { paneAsks } from "./autopilot-panes.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
@@ -72,6 +75,7 @@ startQueueRunner(queue(), deliver);
 new GateWatch(deliver).start();
 new CommandWatch(deliver).start();
 new RoutineWatch(deliver).start();
+new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, paneAsks(TOKEN)).start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 
