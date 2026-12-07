@@ -15,9 +15,9 @@ type Fail = { ok: false; status: number; error: string };
 export type Done<T = object> = ({ ok: true } & T) | Fail;
 
 const bin = (): string => process.env.EM_ROUTINE_BIN || "em";
-const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
+export const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 
-function em(args: string[]): Promise<{ code: number; out: string; err: string }> {
+export function em(args: string[]): Promise<{ code: number; out: string; err: string }> {
   return new Promise((done) => {
     execFile(bin(), ["routine", ...args], { timeout: 15_000, maxBuffer: 256 * 1024 }, (e, out, err) => done({ code: e ? ((e as { code?: unknown }).code as number | undefined) ?? 1 : 0, out: String(out), err: String(err) }));
   });
@@ -41,7 +41,7 @@ export async function readRoutineFile(file: string): Promise<Done<{ yaml: string
 }
 
 /** Asks `em` to read `yaml`: the routine's name when it is a valid routine, or why not. */
-async function validated(yaml: string): Promise<Done<{ name: string; summary: string }>> {
+export async function validated(yaml: string): Promise<Done<{ name: string; summary: string }>> {
   const dir = mkdtempSync(join(tmpdir(), "routine-"));
   const tmp = join(dir, "check.yml");
   try {
@@ -126,16 +126,25 @@ export async function restoreRoutine(file: string): Promise<Done> {
 
 const NEW_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** A new routine in the personal folder, copied from one of `em`'s examples under its own name. */
-export async function createRoutine(name: string, example: string): Promise<Done<{ file: string }>> {
+/** A new routine in the personal folder: `em`'s example of that name, or the given text once `em` has read it (it has to be named `name`). */
+export async function createRoutine(name: string, from: { example: string } | { yaml: string }): Promise<Done<{ file: string }>> {
   if (!NEW_NAME.test(name)) return fail(400, "A name is letters, digits, - and _ (up to 64).");
-  if (!(EXAMPLES as readonly string[]).includes(example)) return fail(400, "Unknown example.");
+  if ("example" in from && !(EXAMPLES as readonly string[]).includes(from.example)) return fail(400, "Unknown example.");
+  if ("yaml" in from && Buffer.byteLength(from.yaml) > MAX_ROUTINE_BYTES) return fail(413, "A routine file is at most 64 KB.");
   const dir = personalDir();
   const file = join(dir, `${name}.yml`);
   if (existsSync(file) || (await knownRoutines()).routines.some((r) => r.name === name)) return fail(409, `A routine called ${name} already exists.`);
-  const r = await em(["example", example]);
-  if (r.code !== 0 || !r.out.trim()) return fail(502, "`em` could not print the example (is it the new build?).");
-  const yaml = r.out.replace(/^name: .*$/m, `name: ${name}`);
+  let yaml: string;
+  if ("yaml" in from) {
+    const v = await validated(from.yaml);
+    if (!v.ok) return v;
+    if (v.name !== name) return fail(422, `The routine has to be named ${name}.`);
+    yaml = from.yaml;
+  } else {
+    const r = await em(["example", from.example]);
+    if (r.code !== 0 || !r.out.trim()) return fail(502, "`em` could not print the example (is it the new build?).");
+    yaml = r.out.replace(/^name: .*$/m, `name: ${name}`);
+  }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, yaml, { mode: 0o600, flag: "wx" });
   forgetKnownRoutines();

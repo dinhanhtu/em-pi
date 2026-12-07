@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from "react";
+import { get, post } from "../api.ts";
+
+type Draft = { state: "working" | "done" | "failed"; yaml?: string; summary?: string; problem?: string; error?: string };
+
+/** Say what a routine should do (or what to change) in plain words; an agent writes the file text. Saves nothing: the text goes to `onYaml`. */
+export function AskAgent({ current, name, label, placeholder, onYaml }: {
+  current?: string;
+  name?: string;
+  label: string;
+  placeholder: string;
+  onYaml: (yaml: string) => void;
+}) {
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+
+  const write = async () => {
+    setBusy(true);
+    setSeconds(0);
+    setError(null);
+    setNote(null);
+    try {
+      const { id } = await post<{ id: string }>("/api/routines/draft", { instruction: words, yaml: current, name });
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        if (!alive.current) return;
+        const d = await get<Draft>(`/api/routines/draft/${id}`);
+        if (d.state === "working") continue;
+        if (d.state === "failed" || !d.yaml) throw new Error(d.error ?? "No answer.");
+        onYaml(d.yaml);
+        setWords("");
+        setNote(d.problem ? `Written, but em does not accept it yet: ${d.problem} Fix it below.` : "Written. Read it below, then Check and save.");
+        break;
+      }
+    } catch (err) {
+      if (alive.current) setError((err as Error).message);
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  return (
+    <div className="ask-agent">
+      <label className="field">
+        <span>{label}</span>
+        <textarea aria-label={label} rows={3} placeholder={placeholder} value={words} disabled={busy} onChange={(e) => setWords(e.target.value)} />
+      </label>
+      {error && <div className="error" role="alert">{error}</div>}
+      {note && <div className="notice" role="status">{note}</div>}
+      <div className="actions">
+        <button className="primary" disabled={busy || !words.trim()} onClick={() => void write()} style={{ minHeight: 44 }}>{busy ? `Writing… ${seconds} s` : "Write it for me"}</button>
+      </div>
+    </div>
+  );
+}

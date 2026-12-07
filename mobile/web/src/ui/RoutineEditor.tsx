@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, get, post, put } from "../api.ts";
+import { AskAgent } from "./AskAgent.tsx";
 import { RoutineForm } from "./RoutineForm.tsx";
 
 const EXAMPLES: [id: string, label: string][] = [["task-board", "Task board loop"], ["jira-triage", "Jira triage"]];
@@ -71,19 +72,23 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
   return (
     <div className="routine-editor">
       {text === null && !error && <div className="notice">Loading…</div>}
+      {text !== null && <AskAgent current={text} label="Change it in your own words" placeholder="e.g. also run on Fridays, and ask me before it deploys" onYaml={(t) => (setText(t), setSummary(null))} />}
       {text !== null && <RoutineForm text={text} onText={(t) => (setText(t), setSummary(null))} />}
       {text !== null && (
-        <textarea
-          aria-label="Routine file"
-          className="routine-text"
-          value={text}
-          rows={16}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          wrap="off"
-          onChange={(e) => (setText(e.target.value), setSummary(null))}
-        />
+        <details className="routine-raw">
+          <summary>The file text (for editing by hand)</summary>
+          <textarea
+            aria-label="Routine file"
+            className="routine-text"
+            value={text}
+            rows={16}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            wrap="off"
+            onChange={(e) => (setText(e.target.value), setSummary(null))}
+          />
+        </details>
       )}
       {error && <div className="error" role="alert">{error}</div>}
       {summary && <div className="notice" role="status">{summary}</div>}
@@ -97,21 +102,24 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
   );
 }
 
-/** Starts a routine from one of `em`'s examples under a name, then opens it to edit. */
+/** Starts a routine: described in words (an agent writes it, a person reads it, then Create), or copied from one of `em`'s examples. */
 export function NewRoutine({ onCreated }: { onCreated: (file: string) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [example, setExample] = useState(EXAMPLES[0]![0]);
+  const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const validName = /^[A-Za-z0-9_-]{1,64}$/.test(name.trim());
 
-  const create = async () => {
+  const create = async (from: { example: string } | { yaml: string }) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ file: string }>("/api/routines/new", { name: name.trim(), example });
+      const r = await post<{ file: string }>("/api/routines/new", { name: name.trim(), ...from });
       setOpen(false);
       setName("");
+      setDraft(null);
       onCreated(r.file);
     } catch (err) {
       setError((err as Error).message);
@@ -122,15 +130,30 @@ export function NewRoutine({ onCreated }: { onCreated: (file: string) => void })
 
   if (!open) return <div className="actions"><button onClick={() => setOpen(true)} style={{ minHeight: 44 }}>New routine</button></div>;
   return (
-    <div className="card">
-      <input aria-label="Routine name" placeholder="Name, e.g. nightly" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
-      <select aria-label="Start from" value={example} onChange={(e) => setExample(e.target.value)}>
-        {EXAMPLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-      </select>
+    <div className="card routine-editor">
+      <input aria-label="Routine name" placeholder="Name, e.g. nightly (letters, digits, - and _)" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+      {validName && draft === null && <AskAgent name={name.trim()} label="Say what it should do" placeholder="e.g. every weekday at 9, run the tests in ~/code/shop and ask me before it deploys" onYaml={setDraft} />}
+      {draft !== null && (
+        <>
+          <textarea aria-label="Written routine" className="routine-text" value={draft} rows={14} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" onChange={(e) => setDraft(e.target.value)} />
+          <div className="notice">Nothing is saved yet. Create it when it reads right; it can be changed after.</div>
+        </>
+      )}
+      {draft === null && (
+        <>
+          <div className="sub">Or start from an example, to edit by hand:</div>
+          <select aria-label="Start from" value={example} onChange={(e) => setExample(e.target.value)}>
+            {EXAMPLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </>
+      )}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
-        <button className="primary" disabled={busy || !name.trim()} onClick={() => void create()} style={{ minHeight: 44 }}>Create</button>
-        <button disabled={busy} onClick={() => setOpen(false)} style={{ minHeight: 44 }}>Cancel</button>
+        {draft !== null
+          ? <button className="primary" disabled={busy || !validName} onClick={() => void create({ yaml: draft })} style={{ minHeight: 44 }}>Create routine</button>
+          : <button disabled={busy || !validName} onClick={() => void create({ example })} style={{ minHeight: 44 }}>Use the example</button>}
+        {draft !== null && <button disabled={busy} onClick={() => setDraft(null)} style={{ minHeight: 44 }}>Discard</button>}
+        <button disabled={busy} onClick={() => (setOpen(false), setDraft(null))} style={{ minHeight: 44 }}>Cancel</button>
       </div>
     </div>
   );

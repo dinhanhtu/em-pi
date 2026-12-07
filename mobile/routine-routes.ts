@@ -1,7 +1,9 @@
 // GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
 // POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
 // GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
-// POST /api/routines/new {name, example:"jira-triage"|"task-board"} -> {ok:true, file}: a new routine from an example (routine-files.ts).
+// POST /api/routines/new {name, example:"jira-triage"|"task-board"} or {name, yaml} -> {ok:true, file}: a new routine from an example, or from text em accepts.
+// POST /api/routines/draft {instruction, yaml?, name?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
+// GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // Starting and editing need the dashboard token; reading the list needs auth.
 
@@ -9,6 +11,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
 import { clearRuns } from "./routine-clear.ts";
 import { runOutput } from "./routine-output.ts";
+import { draftState, startDraft } from "./routine-draft.ts";
 import { checkRoutineFile, createRoutine, deleteRoutineFile, removedRoutines, restoreRoutine, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
 
@@ -30,6 +33,20 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     if (denied) return denied;
     return reply(await clearRuns(decodeURIComponent(past[1]!)));
   }
+  const drafted = url.pathname.match(/^\/api\/routines\/draft\/([\w-]+)$/);
+  if (drafted && req.method === "GET") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const d = draftState(drafted[1]!);
+    return d ? Response.json({ ok: true, state: d.state, yaml: d.yaml, summary: d.summary, problem: d.problem, error: d.error }) : Response.json({ ok: false, error: "No such draft." }, { status: 404 });
+  }
+  if (url.pathname === "/api/routines/draft" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const b = (await req.json().catch(() => null)) as { instruction?: unknown; yaml?: unknown; name?: unknown } | null;
+    if (typeof b?.instruction !== "string") return Response.json({ ok: false, error: "Describe what the routine should do." }, { status: 400 });
+    return reply(startDraft(b.instruction, typeof b.yaml === "string" ? b.yaml : null, typeof b.name === "string" ? b.name : null));
+  }
   if (url.pathname === "/api/routine-file" || url.pathname === "/api/routine-file/check" || url.pathname === "/api/routines/restore" || url.pathname === "/api/routines/new") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
@@ -46,7 +63,8 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
       return typeof body?.file === "string" ? reply(await restoreRoutine(body.file)) : Response.json({ ok: false, error: "Send the file." }, { status: 400 });
     }
     if (url.pathname === "/api/routines/new" && req.method === "POST") {
-      return typeof body?.name === "string" && typeof body.example === "string" ? reply(await createRoutine(body.name, body.example)) : Response.json({ ok: false, error: "Send a name and an example." }, { status: 400 });
+      const from = typeof body?.yaml === "string" ? { yaml: body.yaml } : typeof body?.example === "string" ? { example: body.example } : null;
+      return typeof body?.name === "string" && from ? reply(await createRoutine(body.name, from)) : Response.json({ ok: false, error: "Send a name and an example or the text." }, { status: 400 });
     }
     return null;
   }
