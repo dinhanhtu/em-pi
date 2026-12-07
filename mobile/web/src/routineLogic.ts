@@ -23,7 +23,16 @@ export function stepOfNote(r: RoutineRun): string | null {
   return hit?.id ?? null;
 }
 
-/** "failed at scan · 12m ago", "waiting for you at pick · 2h ago", "done · 3d ago". */
+/** How long a finished run took: "40s", "4m", "2h 5m"; empty under 5 seconds (an instant run has nothing to say) or without both times. */
+export function tookLabel(r: Pick<RoutineRun, "started" | "finished">): string {
+  const ms = Date.parse(r.finished ?? "") - Date.parse(r.started);
+  if (!(ms >= 5_000)) return "";
+  const m = Math.floor(ms / 60_000);
+  if (m < 1) return `${Math.round(ms / 1000)}s`;
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+}
+
+/** "failed at scan · 12m ago", "waiting for you at pick · 2h ago", "done · took 4m · 3d ago". */
 export function runLine(r: RoutineRun, now = Date.now()): string {
   const at = stepOfNote(r);
   const t = Date.parse(r.finished ?? r.started);
@@ -31,7 +40,8 @@ export function runLine(r: RoutineRun, now = Date.now()): string {
   // The History lists many runs, and a pile of identical empty ones must not read like a pile of successes.
   const word = skippedNote(r) ? "done, nothing ran" : WORD[r.status];
   const task = r.task ? ` · task ${r.task.index}/${r.task.total}${r.task.label ? `: ${r.task.label}` : ""}` : "";
-  return `${at ? `${word} at ${at}` : word}${task}${when}`;
+  const took = tookLabel(r);
+  return `${at ? `${word} at ${at}` : word}${task}${took ? ` · took ${took}` : ""}${when}`;
 }
 
 /** "scan: done · 3 items", "pick: waiting", "fetch: failed · auth: the login was refused". */

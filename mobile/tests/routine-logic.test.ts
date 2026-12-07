@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tookLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -242,5 +242,20 @@ describe("a finished run that did nothing", () => {
   test("its line in the card and the History says nothing ran", () => {
     expect(runLine(run({ finished: "2026-12-07T09:00:00Z", steps: [step("skipped")] }), NOW)).toBe("done, nothing ran · 12m ago");
     expect(runLine(run({ finished: "2026-12-07T09:00:00Z", steps: [step("done")] }), NOW)).toBe("done · 12m ago");
+  });
+});
+
+describe("how long a run took", () => {
+  const at = (finished: string) => ({ started: "2026-12-07T09:00:00Z", finished });
+  test("seconds, minutes, and hours with leftover minutes; an instant or unfinished run says nothing", () => {
+    expect(tookLabel(at("2026-12-07T09:00:40Z"))).toBe("40s");
+    expect(tookLabel(at("2026-12-07T09:04:10Z"))).toBe("4m");
+    expect(tookLabel(at("2026-12-07T11:05:00Z"))).toBe("2h 5m");
+    expect(tookLabel(at("2026-12-07T11:00:00Z"))).toBe("2h");
+    expect(tookLabel(at("2026-12-07T09:00:02Z"))).toBe("");
+    expect(tookLabel({ started: "2026-12-07T09:00:00Z", finished: null })).toBe("");
+  });
+  test("the run line carries it before when it ended", () => {
+    expect(runLine(run({ started: "2026-12-07T09:00:00Z", finished: "2026-12-07T09:04:00Z", steps: [{ id: "a", status: "done" }] }), NOW)).toBe("done · took 4m · 8m ago");
   });
 });
