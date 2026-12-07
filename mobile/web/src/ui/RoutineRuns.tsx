@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
+import { RemovedRoutines } from "./RemovedRoutines.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 
@@ -100,7 +101,7 @@ function BadFile({ b, onSaved }: { b: BadRoutineFile; onSaved: () => void }) {
   );
 }
 
-export function RoutineRuns({ runs, known, bad, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; onStarted: () => void }) {
+export function RoutineRuns({ runs, known, bad, removed, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; removed: string[]; onStarted: () => void }) {
   const idle = neverRun(known, runs);
   const [created, setCreated] = useState<string | null>(null);
   return (
@@ -110,6 +111,7 @@ export function RoutineRuns({ runs, known, bad, onStarted }: { runs: RoutineRun[
       {runs.map((r) => <RunCard key={r.routine} name={r.routine} sub={runLine(r)} run={r} k={known.find((k) => k.name === r.routine) ?? null} onStarted={onStarted} />)}
       {idle.map((k) => <RunCard key={k.name} name={k.name} sub={`never run · ${scheduleLine(k)}`} run={null} k={k} onStarted={onStarted} />)}
       {created && <RoutineEditor file={created} onClose={() => setCreated(null)} onSaved={onStarted} />}
+      {removed.length > 0 && <RemovedRoutines files={removed} onRestored={onStarted} />}
       <NewRoutine onCreated={(file) => { setCreated(file); onStarted(); }} />
     </>
   );

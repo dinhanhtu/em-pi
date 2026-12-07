@@ -3,7 +3,7 @@
 // a client never names a path of its own. The previous text is kept beside the file as `<name>.prev`.
 
 import { execFile } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
@@ -97,13 +97,40 @@ export async function deleteRoutineFile(file: string): Promise<Done> {
   return { ok: true };
 }
 
+const personalDir = (): string => process.env.EM_ROUTINES_DIR || join(homedir(), ".config", "em", "routines");
+
+/** Removed routine files (`<name>.yml.deleted`) in the folders `em` reads routines from; only these can be put back. */
+export async function removedRoutines(): Promise<string[]> {
+  const k = await knownRoutines();
+  const dirs = new Set([personalDir(), ...[...k.routines.map((r) => r.file), ...k.errors.map((e) => e.file)].filter(Boolean).map((f) => dirname(f))]);
+  const found: string[] = [];
+  for (const dir of dirs) {
+    try {
+      for (const f of readdirSync(dir)) if (f.endsWith(".yml.deleted")) found.push(join(dir, f));
+    } catch {
+      // a folder that is not there has nothing removed
+    }
+  }
+  return found.sort().slice(0, 30);
+}
+
+/** Puts a removed file back under its own name, unless something already has it. */
+export async function restoreRoutine(file: string): Promise<Done> {
+  if (!(await removedRoutines()).includes(file)) return fail(404, "That is not a removed routine.");
+  const back = file.slice(0, -".deleted".length);
+  if (existsSync(back)) return fail(409, "A routine file with that name exists already.");
+  renameSync(file, back);
+  forgetKnownRoutines();
+  return { ok: true };
+}
+
 const NEW_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** A new routine in the personal folder, copied from one of `em`'s examples under its own name. */
 export async function createRoutine(name: string, example: string): Promise<Done<{ file: string }>> {
   if (!NEW_NAME.test(name)) return fail(400, "A name is letters, digits, - and _ (up to 64).");
   if (!(EXAMPLES as readonly string[]).includes(example)) return fail(400, "Unknown example.");
-  const dir = process.env.EM_ROUTINES_DIR || join(homedir(), ".config", "em", "routines");
+  const dir = personalDir();
   const file = join(dir, `${name}.yml`);
   if (existsSync(file) || (await knownRoutines()).routines.some((r) => r.name === name)) return fail(409, `A routine called ${name} already exists.`);
   const r = await em(["example", example]);

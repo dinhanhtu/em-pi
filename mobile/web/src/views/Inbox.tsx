@@ -105,7 +105,7 @@ function AnsweredCard({ gate }: { gate: GateItem }) {
 
 export function Inbox() {
   const list = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
-  const routines = usePoll<{ runs: RoutineRun[]; known?: KnownRoutine[]; bad?: BadRoutineFile[] }>("/api/routines", 10_000);
+  const routines = usePoll<{ runs: RoutineRun[]; known?: KnownRoutine[]; bad?: BadRoutineFile[]; removed?: string[] }>("/api/routines", 10_000);
   const runs = routines.data?.runs ?? [];
   const known = routines.data?.known ?? [];
   const bad = routines.data?.bad ?? [];
@@ -127,7 +127,7 @@ export function Inbox() {
         {open.map((g) => (
           <GateCard key={g.id} gate={g} onAnswered={list.reload} />
         ))}
-        <RoutineRuns runs={runs} known={known} bad={bad} onStarted={routines.reload} />
+        <RoutineRuns runs={runs} known={known} bad={bad} removed={routines.data?.removed ?? []} onStarted={routines.reload} />
         {done.length > 0 && (
           <>
             <div className="section-label">Answered</div>

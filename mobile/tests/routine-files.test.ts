@@ -139,6 +139,30 @@ describe("removing a routine", () => {
   });
 });
 
+describe("putting a removed routine back", () => {
+  const restore = (file: string, auth?: string) => call("POST", "/api/routines/restore", { file }, auth);
+  const removed = async () => ((await (await call("GET", "/api/routines")).json()) as { removed: string[] }).removed;
+
+  test("a removed file is listed, and restoring renames it back so em reads it again", async () => {
+    await call("DELETE", `/api/routine-file?file=${encodeURIComponent(daily)}`);
+    expect(await removed()).toEqual([`${daily}.deleted`]);
+    expect((await restore(`${daily}.deleted`)).status).toBe(200);
+    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    expect(await removed()).toEqual([]);
+  });
+
+  test("it never overwrites a file of that name, and only a listed removed file can be restored", async () => {
+    writeFileSync(`${daily}.deleted`, "old");
+    expect((await restore(`${daily}.deleted`)).status).toBe(409);
+    expect(readFileSync(daily, "utf8")).toBe("name: daily\nsteps: [a]\n");
+    const stray = join(tmp, "stray.yml.deleted");
+    writeFileSync(stray, "x");
+    expect((await restore(stray)).status).toBe(404);
+    expect((await restore(daily)).status).toBe(404);
+    expect((await restore(`${daily}.deleted`, "Bearer nope")).status).toBe(401);
+  });
+});
+
 describe("a new routine from an example", () => {
   const make = (name: unknown, example: unknown) => call("POST", "/api/routines/new", { name, example });
 
