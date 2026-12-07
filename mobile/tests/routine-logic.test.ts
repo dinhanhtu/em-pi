@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fixRequest, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -138,4 +138,23 @@ test("the plan lists each step with its kind and limits, a loop body indented un
     "ask · gate",
   ]);
   expect(planRows(undefined)).toEqual([]);
+});
+
+describe("asking an agent to fix a routine after a failed run", () => {
+  test("names the failed step and the reason, and is absent when nothing failed", () => {
+    const r = run({ status: "failed", steps: [{ id: "a", status: "done" }, { id: "scan", status: "failed", error: "exit 2: no such file" }] });
+    expect(fixRequest(r)).toBe('The last run failed at step "scan": exit 2: no such file\nChange the routine so it does not fail like that.');
+    expect(fixRequest(run({ status: "done" }))).toBeNull();
+    expect(fixRequest(run({ status: "failed", error: "x".repeat(5000) }))!.length).toBeLessThan(1400);
+  });
+});
+
+describe("routine names typed by a person", () => {
+  test("words become a file name, and nothing usable gives an empty one", () => {
+    expect(routineSlug("koufu daily tasks")).toBe("koufu-daily-tasks");
+    expect(routineSlug("  Nightly  Tests! ")).toBe("nightly-tests");
+    expect(routineSlug("ok_name-1")).toBe("ok_name-1");
+    expect(routineSlug("???")).toBe("");
+    expect(routineSlug("a".repeat(80))).toHaveLength(64);
+  });
 });

@@ -4,14 +4,15 @@ import { get, post } from "../api.ts";
 type Draft = { state: "working" | "done" | "failed"; yaml?: string; summary?: string; problem?: string; error?: string };
 
 /** Say what a routine should do (or what to change) in plain words; an agent writes the file text. Saves nothing: the text goes to `onYaml`. */
-export function AskAgent({ current, name, label, placeholder, onYaml }: {
+export function AskAgent({ current, name, label, placeholder, initial, onYaml }: {
   current?: string;
   name?: string;
   label: string;
   placeholder: string;
+  initial?: string;
   onYaml: (yaml: string) => void;
 }) {
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(initial ?? "");
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);

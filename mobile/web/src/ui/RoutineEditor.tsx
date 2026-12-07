@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { del, get, post, put } from "../api.ts";
+import { routineSlug } from "../routineLogic.ts";
 import { AskAgent } from "./AskAgent.tsx";
 import { RoutineForm } from "./RoutineForm.tsx";
 
 const EXAMPLES: [id: string, label: string][] = [["task-board", "Task board loop"], ["jira-triage", "Jira triage"]];
 
 /** The text of one routine file. Saving asks `em` to read it first; a refusal is shown here and nothing changes. */
-export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClose: () => void; onSaved: () => void }) {
+export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; hint?: string; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState<string | null>(null);
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,7 +73,7 @@ export function RoutineEditor({ file, onClose, onSaved }: { file: string; onClos
   return (
     <div className="routine-editor">
       {text === null && !error && <div className="notice">Loading…</div>}
-      {text !== null && <AskAgent current={text} label="Change it in your own words" placeholder="e.g. also run on Fridays, and ask me before it deploys" onYaml={(t) => (setText(t), setSummary(null))} />}
+      {text !== null && <AskAgent current={text} initial={hint} label="Change it in your own words" placeholder="e.g. also run on Fridays, and ask me before it deploys" onYaml={(t) => (setText(t), setSummary(null))} />}
       {text !== null && <RoutineForm text={text} onText={(t) => (setText(t), setSummary(null))} />}
       {text !== null && (
         <details className="routine-raw">
@@ -110,13 +111,14 @@ export function NewRoutine({ onCreated }: { onCreated: (file: string) => void })
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const validName = /^[A-Za-z0-9_-]{1,64}$/.test(name.trim());
+  const slug = routineSlug(name);
+  const validName = slug !== "";
 
   const create = async (from: { example: string } | { yaml: string }) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ file: string }>("/api/routines/new", { name: name.trim(), ...from });
+      const r = await post<{ file: string }>("/api/routines/new", { name: slug, ...from });
       setOpen(false);
       setName("");
       setDraft(null);
@@ -131,8 +133,9 @@ export function NewRoutine({ onCreated }: { onCreated: (file: string) => void })
   if (!open) return <div className="actions"><button onClick={() => setOpen(true)} style={{ minHeight: 44 }}>New routine</button></div>;
   return (
     <div className="card routine-editor">
-      <input aria-label="Routine name" placeholder="Name, e.g. nightly (letters, digits, - and _)" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
-      {validName && draft === null && <AskAgent name={name.trim()} label="Say what it should do" placeholder="e.g. every weekday at 9, run the tests in ~/code/shop and ask me before it deploys" onYaml={setDraft} />}
+      <input aria-label="Routine name" placeholder="Name, e.g. koufu daily tasks" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+      {validName ? slug !== name.trim() && <div className="sub">The file will be called {slug}.yml</div> : name.trim() !== "" && <div className="sub">Use letters or digits in the name.</div>}
+      {validName && draft === null && <AskAgent name={slug} label="Say what it should do" placeholder="e.g. every weekday at 9, run the tests in ~/code/shop and ask me before it deploys" onYaml={setDraft} />}
       {draft !== null && (
         <>
           <textarea aria-label="Written routine" className="routine-text" value={draft} rows={14} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" onChange={(e) => setDraft(e.target.value)} />

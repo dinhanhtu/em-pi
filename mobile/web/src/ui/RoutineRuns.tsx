@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { canRetry, canRun, canStop, failureText, fileName, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, fileName, fixRequest, holdLine, loopLine, neverRun, nextLine, planRows, runLabel, runLine, scheduleLine, stepLine, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { RemovedRoutines } from "./RemovedRoutines.tsx";
@@ -16,6 +16,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"run" | "stop" | "clear" | null>(null);
   const [editing, setEditing] = useState(false);
+  const [hint, setHint] = useState<string | undefined>(undefined);
   const why = run ? failureText(run) : null;
 
   // A routine can post to Jira or send mail, and stopping kills its running command, so a stray tap must not do either: the first tap
@@ -96,9 +97,10 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
           {(!run || canRun(run)) && <button disabled={busy} aria-pressed={asking === "run"} onClick={() => (asking === "run" ? void start("run") : setAsking("run"))} style={{ minHeight: 44 }}>{runLabel(asking === "run")}</button>}
         </div>
       )}
-      {editing && k?.file && <RoutineEditor file={k.file} onClose={() => setEditing(false)} onSaved={onStarted} />}
+      {editing && k?.file && <RoutineEditor file={k.file} hint={hint} onClose={() => (setEditing(false), setHint(undefined))} onSaved={onStarted} />}
       {!gone && <div className="actions">
         {k?.file && !editing && <button disabled={busy} onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit</button>}
+        {k?.file && !editing && run && fixRequest(run) && <button disabled={busy} onClick={() => (setHint(fixRequest(run) ?? undefined), setEditing(true))} style={{ minHeight: 44 }}>Fix with words</button>}
         {paused ? (
           <button disabled={busy} onClick={() => void start("resume")} style={{ minHeight: 44 }}>Resume</button>
         ) : (

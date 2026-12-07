@@ -43,6 +43,18 @@ export function stepLine(s: RoutineStep): string {
 export const failureText = (r: RoutineRun): string | null =>
   r.status !== "failed" ? null : (r.error ?? r.steps.find((s) => s.status === "failed")?.error ?? null);
 
+/** A file name from whatever was typed: "Koufu daily tasks" -> "koufu-daily-tasks". Empty when nothing usable is left. */
+export const routineSlug = (typed: string): string =>
+  typed.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, 64).replace(/-+$/, "");
+
+/** What to tell the agent that rewrites a routine after a failed run; the person can change it before sending. Null when the run did not fail. */
+export function fixRequest(r: RoutineRun): string | null {
+  const why = failureText(r);
+  if (!why) return null;
+  const step = r.steps.find((s) => s.status === "failed")?.id;
+  return `The last run failed${step ? ` at step "${step}"` : ""}: ${why.slice(0, 1200)}\nChange the routine so it does not fail like that.`;
+}
+
 /** Routines that are defined but have no run yet. */
 export const neverRun = (known: KnownRoutine[], runs: RoutineRun[]): KnownRoutine[] => known.filter((k) => !runs.some((r) => r.routine === k.name));
 
