@@ -4,7 +4,7 @@ import { reportRequest } from "./usage.ts";
 
 /** The JSON body of an answer; a page or an empty reply (a proxy error, an app older than the server) becomes a readable error. */
 async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: string }> {
-  if (!(res.headers.get("content-type") ?? "").includes("json")) throw new Error(badReply(res.status));
+  if (!(res.headers.get("content-type") ?? "").includes("json")) throw Object.assign(new Error(badReply(res.status)), { blip: res.status >= 502 && res.status <= 504 });
   return (await res.json()) as T & { ok?: boolean; error?: string };
 }
 

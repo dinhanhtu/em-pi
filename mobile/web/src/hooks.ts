@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get } from "./api.ts";
-import { packDraft, pushRecent, unpackDraft, unpackRecent } from "./logic.ts";
+import { packDraft, pushRecent, quietMiss, unpackDraft, unpackRecent } from "./logic.ts";
 
 export interface Polled<T> {
   data: T | null;
@@ -21,16 +21,21 @@ export function usePoll<T>(url: string | null, ms = 0): Polled<T> {
     alive.current = true;
     if (url === null) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let misses = 0;
+    let had = false;
     const run = async () => {
       if (document.visibilityState === "visible") {
         try {
           const next = await get<T>(url);
+          misses = 0;
+          had = true;
           if (alive.current) {
             setData(next);
             setError(null);
           }
         } catch (err) {
-          if (alive.current) setError((err as Error).message);
+          misses++;
+          if (alive.current && !(ms > 0 && quietMiss(err, misses, had))) setError((err as Error).message);
         }
         if (alive.current) setLoading(false);
       }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -404,6 +404,21 @@ describe("sending a task to an agent", () => {
     ];
     expect(agentTargets(panes, "em").map((p) => p.paneId)).toEqual(["%3", "%2", "%1", "%5"]);
     expect(panes.map((p) => p.paneId)).toEqual(["%1", "%2", "%3", "%4", "%5"]); // the caller's list is not reordered
+  });
+});
+
+describe("quietMiss", () => {
+  const down = Object.assign(new Error(badReply(502)), { blip: true });
+  test("the first miss of an unreachable server on a view that has data stays off the screen, the second does not", () => {
+    expect(quietMiss(down, 1, true)).toBe(true);
+    expect(quietMiss(new TypeError("Failed to fetch"), 1, true)).toBe(true);
+    expect(quietMiss(down, 2, true)).toBe(false);
+  });
+
+  test("a view with nothing yet, or an error the server really sent, always shows it", () => {
+    expect(quietMiss(down, 1, false)).toBe(false);
+    expect(quietMiss(new Error("Request failed"), 1, true)).toBe(false);
+    expect(quietMiss(Object.assign(new Error(badReply(500)), { blip: false }), 1, true)).toBe(false);
   });
 });
 

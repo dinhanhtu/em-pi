@@ -396,6 +396,12 @@ export function badReply(status: number): string {
   return `The server sent an unexpected reply (${status}).`;
 }
 
+/** Whether a failed poll is kept off the screen: the first miss of a refresh, on a view that already has data, when the server only could not be reached (a restart after each deploy takes a few seconds). A real error, a second miss, or a view with nothing to show yet is always shown. */
+export function quietMiss(err: unknown, misses: number, hadData: boolean): boolean {
+  const unreachable = err instanceof TypeError || (err as { blip?: boolean } | null)?.blip === true;
+  return unreachable && hadData && misses === 1;
+}
+
 /** The label and value rows a task's detail shows; what the board has no value for is left out. */
 export function taskFacts(d: TaskDetail): [string, string][] {
   const rows: [string, string | null][] = [

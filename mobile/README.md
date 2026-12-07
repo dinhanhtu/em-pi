@@ -407,6 +407,9 @@ Spec: `specs/002-session-transcripts/`.
   that is older than the server and asks for a route it does not have, which the server answers with the app's own
   page), the screen says so ("The dashboard can't be reached (502)", "The server sent a page instead of data. Reload the
   app to update it.", "Signed out. Reload the page to sign in again.") instead of a JSON parse error.
+  A refresh that only cannot reach the server (a 502-504 or no connection) once, on a screen that already has data, shows
+  nothing: the service restarts for a few seconds after each deploy, and the next refresh recovers. A second miss in a row,
+  a screen with nothing yet, and an error the server really sent are shown at once (`quietMiss` in `web/src/logic.ts`).
   - *Sub-agents*: a session's delegated work sits in a sibling directory `<session>/<name>.jsonl`
     (and `<session>/<name>/` for a sub-agent's own). They fold under the session's card as "N
     sub-agents" (all levels counted), each sub-agent's own indented below it and titled by its file name and opening at `#/session/<uuid>--<name>`
