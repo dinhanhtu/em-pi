@@ -4,6 +4,7 @@ import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRe
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
+import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 import { StepSessions } from "./StepSessions.tsx";
@@ -73,6 +74,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {loopLine(k?.loop) && <div className="sub">{loopLine(k?.loop)}</div>}
       {paused ? <div className="sub">{holdLine(paused)}</div> : nextLine(k?.next) && <div className="sub">{nextLine(k?.next)}</div>}
       {!paused && k?.waiting && <div className="sub">{k.waiting}</div>}
+      {k?.options && k.options.length > 0 && !gone && <RoutineOptions name={name} options={k.options} onChanged={onStarted} />}
       {plan.length > 0 && (
         <details className="run-steps">
           <summary>Plan ({plan.length} {plan.length === 1 ? "step" : "steps"})</summary>

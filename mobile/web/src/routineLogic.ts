@@ -28,7 +28,8 @@ export function runLine(r: RoutineRun, now = Date.now()): string {
   const at = stepOfNote(r);
   const t = Date.parse(r.finished ?? r.started);
   const when = Number.isNaN(t) ? "" : ` · ${agoLabel(t, now)}`;
-  const word = WORD[r.status];
+  // The History lists many runs, and a pile of identical empty ones must not read like a pile of successes.
+  const word = skippedNote(r) ? "done, nothing ran" : WORD[r.status];
   const task = r.task ? ` · task ${r.task.index}/${r.task.total}${r.task.label ? `: ${r.task.label}` : ""}` : "";
   return `${at ? `${word} at ${at}` : word}${task}${when}`;
 }

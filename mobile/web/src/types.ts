@@ -435,6 +435,15 @@ export interface RoutineRun {
   task?: { index: number; total: number; pass: number; label: string };
 }
 
+/** A choice the routine file declares, such as which model a run uses. */
+export interface RoutineOption {
+  key: string;
+  label: string;
+  choices: string[];
+  default: string;
+  value: string;
+}
+
 export interface KnownRoutine {
   name: string;
   file?: string;
@@ -453,6 +462,7 @@ export interface KnownRoutine {
   /** The folder the routine names for its commands, and the project whose `.em/routines` holds its file. */
   cwd?: string | null;
   project?: string | null;
+  options?: RoutineOption[];
 }
 
 export interface PlanStep {

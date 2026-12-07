@@ -239,4 +239,8 @@ describe("a finished run that did nothing", () => {
     expect(skippedNote(run({ steps: [] }))).toBeNull();
     expect(skippedNote(run({ status: "running", steps: [step("skipped")] }))).toBeNull();
   });
+  test("its line in the card and the History says nothing ran", () => {
+    expect(runLine(run({ finished: "2026-12-07T09:00:00Z", steps: [step("skipped")] }), NOW)).toBe("done, nothing ran · 12m ago");
+    expect(runLine(run({ finished: "2026-12-07T09:00:00Z", steps: [step("done")] }), NOW)).toBe("done · 12m ago");
+  });
 });

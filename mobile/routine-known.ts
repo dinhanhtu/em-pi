@@ -26,6 +26,16 @@ export interface KnownRoutine {
   cwd: string | null;
   /** The project folder whose `.em/routines` holds the file; null for a personal routine. */
   project: string | null;
+  options: RoutineOption[];
+}
+
+/** A choice the routine file declares (which model a run uses): the person picks among `choices`, `value` is what the next step will read. */
+export interface RoutineOption {
+  key: string;
+  label: string;
+  choices: string[];
+  default: string;
+  value: string;
 }
 
 export interface PlanStep {
@@ -74,6 +84,16 @@ function parsePlan(p: unknown, limit = 40): PlanStep[] {
       : []);
 }
 
+function parseOptions(o: unknown): RoutineOption[] {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return [];
+  return Object.entries(o as Record<string, Record<string, unknown>>).slice(0, 8).flatMap(([key, v]): RoutineOption[] => {
+    const choices = Array.isArray(v?.choices) ? v.choices.filter((c): c is string => typeof c === "string" && c !== "").slice(0, 20).map((c) => c.slice(0, 80)) : [];
+    if (!choices.length || typeof v.default !== "string") return [];
+    const value = typeof v.value === "string" && choices.includes(v.value) ? v.value : v.default.slice(0, 80);
+    return [{ key: key.slice(0, 64), label: typeof v.label === "string" && v.label ? v.label.slice(0, 40) : key.slice(0, 64), choices, default: v.default.slice(0, 80), value }];
+  });
+}
+
 function parseLoop(l: unknown): KnownRoutine["loop"] {
   const o = l as Record<string, unknown> | null;
   if (!o || typeof o !== "object") return null;
@@ -105,6 +125,7 @@ export function parseKnown(raw: string): KnownRoutines | null {
           plan: parsePlan(r.plan),
           cwd: typeof r.cwd === "string" && r.cwd ? r.cwd.slice(0, CAP) : null,
           project: typeof r.project === "string" && r.project ? r.project.slice(0, CAP) : null,
+          options: parseOptions(r.options),
           next: typeof r.next === "string" ? r.next.slice(0, 40) : null,
           waiting: typeof r.waiting === "string" && r.waiting ? r.waiting.slice(0, 200) : null,
           paused: r.paused && typeof r.paused === "object" ? { until: typeof (r.paused as Record<string, unknown>).until === "string" ? ((r.paused as Record<string, unknown>).until as string).slice(0, 40) : null } : null,

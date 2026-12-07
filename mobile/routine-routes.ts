@@ -1,5 +1,6 @@
 // GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
 // POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
+// POST /api/routines/:name/option {key, value} -> {ok:true}: picks one of the choices the routine file declares (routine-option.ts).
 // GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
 // POST /api/routines/new {name, yaml, project?} -> {ok:true, file}: a new routine from text em accepts, in the personal folder or a project's.
 // GET /api/routines/projects -> {ok:true, projects, candidates}; POST {folder} adds a project folder, DELETE ?folder= takes it off (routine-projects.ts).
@@ -12,6 +13,7 @@
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
 import { clearRuns } from "./routine-clear.ts";
+import { setRoutineOption } from "./routine-option.ts";
 import { runOutput } from "./routine-output.ts";
 import { runSessions } from "./routine-sessions.ts";
 import { draftState, startDraft } from "./routine-draft.ts";
@@ -92,6 +94,13 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     if (denied) return denied;
     const sessions = await runSessions(decodeURIComponent(sess[1]!), url.searchParams.get("key") ?? "");
     return sessions ? Response.json({ ok: true, sessions }) : Response.json({ ok: false, error: "No such run." }, { status: 404 });
+  }
+  const opt = url.pathname.match(/^\/api\/routines\/([^/]+)\/option$/);
+  if (opt && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const body = await req.json().catch(() => null) as { key?: unknown; value?: unknown } | null;
+    return reply(await setRoutineOption(decodeURIComponent(opt[1]!), body?.key, body?.value));
   }
   const m = url.pathname.match(/^\/api\/routines\/([^/]+)\/(run|retry|stop|pause|resume)$/);
   if (m && req.method === "POST") {
