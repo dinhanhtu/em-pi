@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Align, type Block, parseBlocks } from "../markdown.ts";
+import { type Align, type Block, anchorOf, outline, parseBlocks } from "../markdown.ts";
 
 // A small subset on purpose: fenced code, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
@@ -8,7 +8,7 @@ const LINK = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/;
 const FILE_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
 /** Lets a viewed file's relative links open other project files; without it such links stay as typed. */
-export type FileLinks = { resolve: (href: string) => string | null; open: (path: string) => void };
+export type FileLinks = { resolve: (href: string) => string | null; open: (path: string, anchor: string) => void; jump: (anchor: string) => void };
 
 function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
@@ -19,8 +19,11 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
     if (link) return <a key={k} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
     const rel = files && FILE_LINK.exec(part);
     if (rel) {
-      const path = files.resolve(rel[2]!);
-      return path ? <a key={k} href="#" className="md-doc" onClick={(e) => (e.preventDefault(), files.open(path))}>{rel[1]}</a> : rel[1];
+      const href = rel[2]!;
+      const path = href.startsWith("#") ? "" : files.resolve(href);
+      if (!path && !href.startsWith("#")) return rel[1];
+      const go = () => (path ? files.open(path, anchorOf(href)) : files.jump(anchorOf(href)));
+      return <a key={k} href="#" className="md-doc" onClick={(e) => (e.preventDefault(), go())}>{rel[1]}</a>;
     }
     if (part.length > 2 && part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <em key={k}>{inline(part.slice(1, -1), k, files)}</em>;
     return part;
@@ -29,9 +32,9 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
 
 const style = (a: Align) => (a ? { textAlign: a } : undefined);
 
-function block(b: Block, key: string, files?: FileLinks): ReactNode {
+function block(b: Block, key: string, files?: FileLinks, id?: string): ReactNode {
   switch (b.kind) {
-    case "heading": return <div key={key} className={`md-h md-h${Math.min(b.level, 3)}`}>{inline(b.text, key, files)}</div>;
+    case "heading": return <div key={key} id={id && `md-${id}`} className={`md-h md-h${Math.min(b.level, 3)}`}>{inline(b.text, key, files)}</div>;
     case "rule": return <hr key={key} className="md-rule" />;
     case "quote": return <blockquote key={key} className="md-quote">{inline(b.text, key, files)}</blockquote>;
     case "para": return <p key={key} className="md-p">{inline(b.text, key, files)}</p>;
@@ -53,13 +56,16 @@ function block(b: Block, key: string, files?: FileLinks): ReactNode {
 
 export function Markdown({ text, files }: { text: string; files?: FileLinks }) {
   // Odd-numbered segments of a split on ``` are code blocks (an unclosed fence counts as code).
+  // Headings get anchors only in a file view: replies share one page, so their ids would repeat.
+  const heads = files ? outline(text) : [];
+  let n = 0;
   return (
     <>
       {text.split("```").map((seg, i) =>
         i % 2 === 1 ? (
           <pre className="code" key={i}>{seg.replace(/^[^\n]*\n/, "")}</pre>
         ) : (
-          parseBlocks(seg).map((b, j) => block(b, `${i}-${j}`, files))
+          parseBlocks(seg).map((b, j) => block(b, `${i}-${j}`, files, b.kind === "heading" ? heads[n++]?.slug : undefined))
         ),
       )}
     </>

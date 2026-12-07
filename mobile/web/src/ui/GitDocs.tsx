@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { CopyButton } from "./CopyButton.tsx";
-import { resolveDocLink } from "../markdown.ts";
+import { outline, resolveDocLink } from "../markdown.ts";
 import { Markdown } from "./Markdown.tsx";
 
 /** The project's Markdown files: pick one to read it as a page. */
@@ -11,6 +11,13 @@ export function GitDocs({ base }: { base: string }) {
   const [doc, setDoc] = useState<{ text: string; truncated: boolean } | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const pending = useRef("");
+  const heads = useMemo(() => (doc ? outline(doc.text) : []), [doc]);
+  const jump = (anchor: string) => document.getElementById(`md-${anchor}`)?.scrollIntoView({ block: "start" });
+  // A link into another file waits for that file to arrive before scrolling.
+  useEffect(() => {
+    if (doc && pending.current) setTimeout(() => (jump(pending.current), (pending.current = "")), 0);
+  }, [doc]);
 
   useEffect(() => {
     get<{ docs: string[] }>(`${base}/docs`).then((r) => setDocs(r.docs), (e: Error) => setError(e.message));
@@ -31,7 +38,13 @@ export function GitDocs({ base }: { base: string }) {
         {!doc && !error && <div className="notice">Loading…</div>}
         {doc && (
           <div className="msg assistant md-file">
-            <Markdown text={doc.text} files={{ resolve: (h) => resolveDocLink(open, h, docs ?? []), open: setOpen }} />
+            {heads.length >= 4 && (
+              <details className="md-toc">
+                <summary>Contents</summary>
+                {heads.map((h) => <button key={h.slug} style={{ paddingLeft: (h.level - 1) * 14 }} onClick={() => jump(h.slug)}>{h.text}</button>)}
+              </details>
+            )}
+            <Markdown text={doc.text} files={{ resolve: (h) => resolveDocLink(open, h, docs ?? []), open: (p, a) => (a && p !== open ? (pending.current = a, setOpen(p)) : p === open ? jump(a) : setOpen(p)), jump }} />
             {doc.truncated && <div className="sub">Cut at 200 KB.</div>}
             <div className="msg-foot"><span /><CopyButton text={() => doc.text} onError={(m) => window.alert(m)} /></div>
           </div>

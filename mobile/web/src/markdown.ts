@@ -93,3 +93,32 @@ export function resolveDocLink(from: string, href: string, docs: readonly string
   const path = parts.join("/");
   return docs.includes(path) ? path : null;
 }
+
+export type Heading = { level: number; text: string; slug: string };
+
+const plain = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "").trim();
+
+/** The headings of a document in order, each with its GitHub-style anchor (repeats get -1, -2); headings inside code fences do not count. */
+export function outline(text: string): Heading[] {
+  const seen = new Map<string, number>();
+  const out: Heading[] = [];
+  text.split("```").forEach((seg, i) => {
+    if (i % 2 === 1) return;
+    for (const b of parseBlocks(seg)) {
+      if (b.kind !== "heading") continue;
+      const shown = plain(b.text);
+      const base = shown.toLowerCase().replace(/[^\p{L}\p{N}_\s-]/gu, "").trim().replace(/\s/g, "-");
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      out.push({ level: b.level, text: shown, slug: n ? `${base}-${n}` : base });
+    }
+  });
+  return out;
+}
+
+/** The `#anchor` of a link, lowercased and decoded, or "" when it has none. */
+export function anchorOf(href: string): string {
+  const i = href.indexOf("#");
+  if (i < 0) return "";
+  try { return decodeURIComponent(href.slice(i + 1)).toLowerCase(); } catch { return ""; }
+}

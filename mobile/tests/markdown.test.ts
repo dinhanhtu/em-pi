@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cells, parseBlocks, resolveDocLink } from "../web/src/markdown.ts";
+import { anchorOf, cells, outline, parseBlocks, resolveDocLink } from "../web/src/markdown.ts";
 
 describe("markdown blocks", () => {
   test("a table with no blank line before it, as an agent writes it", () => {
@@ -52,5 +52,21 @@ describe("links between project files", () => {
     for (const h of ["https://example.com/README.md", "mailto:a@b.c", "#intro", "src/app.ts", "../../../README.md", "missing.md", "//host/README.md"]) {
       expect(resolveDocLink("docs/guide.md", h, docs)).toBeNull();
     }
+  });
+});
+
+describe("document outline", () => {
+  test("anchors as GitHub writes them: lowercase, punctuation dropped, repeats numbered, links and code unwrapped", () => {
+    const o = outline("# Setup & Run\n\n## Install\n\n## `em` [docs](x.md)\n\n## Install\n\n### Über uns?");
+    expect(o.map((h) => [h.level, h.slug])).toEqual([[1, "setup--run"], [2, "install"], [2, "em-docs"], [2, "install-1"], [3, "über-uns"]]);
+    expect(o[2]!.text).toBe("em docs");
+  });
+  test("a heading inside a code fence is not one", () => {
+    expect(outline("# Real\n\n```sh\n# comment\n```\n\n## After").map((h) => h.slug)).toEqual(["real", "after"]);
+  });
+  test("the anchor of a link, decoded and lowercased", () => {
+    expect(anchorOf("guide.md#Über%20Uns")).toBe("über uns");
+    expect(anchorOf("guide.md")).toBe("");
+    expect(anchorOf("#%E0%A4%A")).toBe("");
   });
 });
