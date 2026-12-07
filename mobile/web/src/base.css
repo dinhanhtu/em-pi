@@ -35,6 +35,12 @@ a { color: var(--accent-text); }
 .topbar { display: flex; align-items: center; gap: 8px; padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left)); border-bottom: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(14px); }
 .topbar h1 { flex: 1; margin: 0; font: 600 22px/1.15 var(--font-sans); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar h1 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; font-family: ui-monospace, monospace; }
+/* Six 44px buttons with 8px gaps are wider than a 320px screen, which cut the last one off. The title has no room left then (the bottom bar names the screen), and what shows of it is a stray letter. */
+@media (max-width: 340px) {
+  .topbar { gap: 4px; }
+  .topbar:has(> .icon-btn:nth-of-type(6)) { justify-content: flex-end; }
+  .topbar:has(> .icon-btn:nth-of-type(6)) h1 { display: none; }
+}
 .icon-btn { padding: 0; display: inline-grid; place-items: center; }
 .icon-btn svg { width: 22px; height: 22px; }
 .content { flex: 1; overflow-y: auto; padding: 12px calc(12px + var(--safe-right)) 16px calc(12px + var(--safe-left)); }
