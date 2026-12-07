@@ -43,6 +43,8 @@ export function ContentSearch() {
   };
   const query = text.trim();
   const submit = () => query.length >= 2 && void search(query, scope);
+  // Nothing to scope until there are words or results, and a scope picked earlier stays visible so it is never applied unseen.
+  const scoping = text !== "" || found !== null || scope !== "all";
 
   return (
     <section className="content-search" aria-label="Search inside sessions">
@@ -50,11 +52,13 @@ export function ContentSearch() {
         <input type="search" value={text} placeholder="Search what was said, in every session" aria-label="Words to find in sessions" enterKeyHint="search" onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="chip-btn" aria-label="Search" disabled={busy || query.length < 2}>{busy ? "…" : "Go"}</button>
       </form>
-      <div className="toolbar chips">
-        {(["all", "omp", "agy", "claude"] as const).map((a) => (
-          <button key={a} className="chip-btn" aria-pressed={scope === a} onClick={() => { setScope(a); if (query.length >= 2 && found) void search(query, a); }}>{a === "all" ? "Every agent" : a}</button>
-        ))}
-      </div>
+      {scoping && (
+        <div className="toolbar chips">
+          {(["all", "omp", "agy", "claude"] as const).map((a) => (
+            <button key={a} className="chip-btn" aria-pressed={scope === a} onClick={() => { setScope(a); if (query.length >= 2 && found) void search(query, a); }}>{a === "all" ? "Every agent" : a}</button>
+          ))}
+        </div>
+      )}
       {error && <div className="error">Could not search: {error}</div>}
       {busy && <div className="notice">Searching the latest sessions…</div>}
       {found && !busy && <div className="notice">{searchedNote(found)}</div>}
