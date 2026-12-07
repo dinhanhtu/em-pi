@@ -233,3 +233,20 @@ describe("a python heredoc dcg gives up on because of a backtick or backslash", 
     expect(await kind(badBody)).not.toBe("allow");
   });
 });
+
+describe("a script dcg cannot verify is allowed unless a piece of it is a real hit", () => {
+  const writer = ["tr '\\0' '\\n' < /proc/1/environ > /tmp/e.txt", "python3 - <<'EOF' > /tmp/x.sh", "import os", "print('x')", "EOF"].join("\n");
+  const launcher = 'timeout 40 env -i zsh -c "$(cat /tmp/x.sh); unset A B && command omp --version" 2>&1 | tail -5';
+  const kind = async (c: string) => decide(await runDcgChecked(c, "/tmp"), c, true).kind;
+
+  test.skipIf(!haveDcg)("an inline launcher whose script comes from a substitution is not asked about; a removal next to it still stops", async () => {
+    const whole = `${writer}\n${launcher}`;
+    expect(await runDcg(whole, "/tmp")).toMatchObject({ decision: "ask", rule: "heredoc.posix:inline-launcher-unverified" }); // dcg alone asks
+    expect(await kind(whole)).toBe("allow");
+    expect(await kind('bash -c "$(cat /tmp/x.sh)"')).toBe("allow");
+    expect(await kind(`${whole}\nrm -rf ~/zz-nothing && ls`)).toBe("block");
+  });
+  test.skipIf(!haveDcg)("a real rule hit is still asked about, not mistaken for an unreadable script", async () => {
+    expect(await kind("git reset --hard HEAD~3")).toBe("confirm");
+  });
+});
