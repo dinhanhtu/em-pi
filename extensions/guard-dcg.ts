@@ -3,7 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { REMOVAL_RULE, isIsolatedContainerRun } from "./guard-container.ts";
-import { SUBSTITUTION_RULE, splitQuotedHeredocs, withoutDataHeredocs } from "./guard-heredoc.ts";
+import { UNPARSED_HEREDOC_RULE, splitQuotedHeredocs, withoutDataHeredocs } from "./guard-heredoc.ts";
 import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
 
@@ -50,7 +50,7 @@ export async function runDcgChecked(command: string, cwd: string, bin = "dcg", t
   if (typeof first === "string" || first.decision !== "ask") return first;
   const rest = withoutDataHeredocs(command);
   const second = rest === command ? first : await runDcg(rest, cwd, bin, timeoutMs);
-  if (typeof second === "string" || second.decision !== "ask" || second.rule !== SUBSTITUTION_RULE) return second;
+  if (typeof second === "string" || second.decision !== "ask" || !second.rule || !UNPARSED_HEREDOC_RULE.test(second.rule)) return second;
   const split = splitQuotedHeredocs(command);
   if (!split) return second;
   const parts = await Promise.all([split.shell, ...split.heredocs].map((c) => runDcg(c, cwd, bin, timeoutMs)));

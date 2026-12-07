@@ -29,8 +29,8 @@ export function withoutDataHeredocs(command: string): string {
   return out.join("\n");
 }
 
-/** The rule dcg raises when text in a heredoc looks like a shell substitution it cannot parse. */
-export const SUBSTITUTION_RULE = "heredoc.posix:substitution-unverified";
+/** The rules dcg raises when text in a heredoc body looks like a shell substitution it cannot parse, which a body alone often does not. */
+export const UNPARSED_HEREDOC_RULE = /^heredoc\.posix:(?:substitution-unverified|process-substitution)$/;
 
 const ANY_OP = /(?<!<)<<(?!<)-?[ \t]*['"\\]?[A-Za-z_]/g;
 const QUOTED_OP = /(?<!<)<<(?!<)(-?)[ \t]*(?:'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)")/g;

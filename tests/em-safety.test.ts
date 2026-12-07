@@ -203,4 +203,11 @@ describe("a heredoc dcg cannot parse next to more shell is judged in pieces", ()
     const badBody = `${["python3 - <<'E'", "import shutil", "shutil.rmtree('/home/travis/Documents')", `print('split on ${fence} are code blocks')`, "E"].join("\n")}\n${tail}`;
     expect([await kind(whole, runDcgChecked), await kind(badShell, runDcgChecked), await kind(badBody, runDcgChecked)]).toEqual(["allow", "block", "confirm"]);
   });
+  test.skipIf(!haveDcg)("the same for a body dcg reports as a process substitution (a quote after a backtick pair, then JSX)", async () => {
+    const body = ["s=s[:i]+'''/** Starts a routine: or copied from one of `em`'s examples. */", "  const [draft, setDraft] = useState<string | null>(null);", "            {EXAMPLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}", "'''"];
+    const whole = ["python3 - <<'E'", ...body, "E", tail].join("\n");
+    expect(await runDcg(whole, "/tmp")).toMatchObject({ rule: "heredoc.posix:process-substitution" });
+    expect(await kind(whole, runDcgChecked)).toBe("allow");
+    expect(await kind(`${whole}\nrm -rf ~/zz-nothing && ls`, runDcgChecked)).toBe("block");
+  });
 });
