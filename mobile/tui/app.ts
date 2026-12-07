@@ -1,0 +1,214 @@
+// The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
+// is a call to the dashboard, and the next poll shows the result.
+
+import type { Entry, GateItem, Pane, Quota, RoutineRun, SessionRow } from "../web/src/types.ts";
+import { Api } from "./api.ts";
+import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
+import { TABS, listedPanes, type Tab } from "./views.ts";
+
+export type Mode =
+  | { k: "list" }
+  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null }
+  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number }
+  | { k: "gate"; form: Form }
+  | { k: "confirm"; text: string; run: () => Promise<void> };
+
+export class App {
+  tab: Tab = "panes";
+  mode: Mode = { k: "list" };
+  sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0 };
+  panes: Pane[] = [];
+  gates: GateItem[] = [];
+  runs: RoutineRun[] = [];
+  sessions: SessionRow[] = [];
+  quota: Quota | null = null;
+  autopilotUntil: number | null = null;
+  toast: { text: string; bad: boolean } | null = null;
+  quit = false;
+
+  constructor(
+    readonly api: Api,
+    readonly size: () => { w: number; h: number },
+    private readonly redraw: () => void,
+  ) {}
+
+  say(text: string, bad = false): void {
+    this.toast = { text, bad };
+    this.redraw();
+  }
+
+  private async run<T>(job: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await job();
+    } catch (err) {
+      this.say((err as Error).message, true);
+      return undefined;
+    }
+  }
+
+  async poll(): Promise<void> {
+    const [panes, gates, runs, quota, ap] = await Promise.all([
+      this.run(() => this.api.get<{ panes?: Pane[] } | Pane[]>("/api/panes")),
+      this.run(() => this.api.get<{ gates: GateItem[] }>("/api/gates")),
+      this.run(() => this.api.get<{ runs: RoutineRun[] }>("/api/routines")),
+      this.run(() => this.api.get<Quota>("/api/quota")),
+      this.run(() => this.api.get<{ active: boolean; settings: { until: number | null } }>("/api/autopilot")),
+    ]);
+    if (panes) this.panes = Array.isArray(panes) ? panes : (panes.panes ?? []);
+    if (gates) this.gates = gates.gates.filter((g) => g.status === "open");
+    if (runs) this.runs = runs.runs;
+    if (quota) this.quota = quota;
+    if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
+    this.redraw();
+  }
+
+  async loadSessions(): Promise<void> {
+    const r = await this.run(() => this.api.get<{ sessions: SessionRow[] }>("/api/sessions?limit=60"));
+    if (r) this.sessions = r.sessions;
+    this.redraw();
+  }
+
+  async peek(): Promise<void> {
+    if (this.mode.k !== "pane") return;
+    const id = this.mode.id;
+    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80`));
+    if (r && this.mode.k === "pane" && this.mode.id === id) {
+      this.mode.lines = r.lines.split("\n");
+      this.redraw();
+    }
+  }
+
+  private async older(): Promise<void> {
+    const m = this.mode;
+    if (m.k !== "read" || m.cursor === null) return;
+    const r = await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(`/api/sessions/${encodeURIComponent(m.id)}?before=${m.cursor}&limit=40`));
+    if (r && this.mode === m) {
+      m.entries = [...r.entries, ...m.entries];
+      m.cursor = r.cursor;
+      m.from = 0;
+      this.redraw();
+    }
+  }
+
+  private async open(): Promise<void> {
+    if (this.tab === "panes") {
+      const p = listedPanes(this.panes)[this.sel.panes];
+      if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null }), await this.peek();
+    } else if (this.tab === "inbox") {
+      const g = this.gates[this.sel.inbox];
+      if (g) this.mode = { k: "gate", form: openForm(g) };
+    } else {
+      const s = this.sessions[this.sel.sessions];
+      if (!s) return;
+      const r = await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(`/api/sessions/${encodeURIComponent(s.id)}?limit=60`));
+      if (r) this.mode = { k: "read", id: s.id, title: s.title || s.project, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER };
+    }
+    this.redraw();
+  }
+
+  private async answer(f: Form): Promise<void> {
+    const body = answerOf(f);
+    if (!body) return this.say("That answer is not valid yet.", true);
+    if (await this.run(() => this.api.post(`/api/gates/${encodeURIComponent(f.gate.id)}/answer`, body))) {
+      this.mode = { k: "list" };
+      this.say("Answered.");
+      await this.poll();
+    }
+  }
+
+  private handover(): void {
+    const s = this.sessions[this.sel.sessions];
+    const to = s?.agent === "omp" ? "agy" : s?.agent === "agy" ? "omp" : null;
+    if (!s || !to) return this.say("Only omp and agy sessions can be handed over.", true);
+    this.mode = { k: "confirm", text: `Hand "${s.title || s.project}" over to ${to}? (y/n)`, run: async () => {
+      const r = await this.run(() => this.api.post<{ paneId: string }>(`/api/sessions/${encodeURIComponent(s.id)}/handover`, { to }));
+      if (r) (this.tab = "panes"), this.say(`Started ${to} in pane ${r.paneId}.`), await this.poll();
+    } };
+  }
+
+  private async autopilot(): Promise<void> {
+    const on = this.autopilotUntil === null;
+    await this.run(() => this.api.post("/api/autopilot", { minutes: on ? 240 : 0 }));
+    this.say(on ? "Autopilot on for 4 hours." : "Autopilot off.");
+    await this.poll();
+  }
+
+  key(k: string): void {
+    void this.dispatch(k).then(() => this.redraw());
+  }
+
+  private async dispatch(k: string): Promise<void> {
+    const m = this.mode;
+    if (k === "ctrl-c") return void (this.quit = true);
+    this.toast = null;
+    if (m.k === "confirm") {
+      this.mode = { k: "list" };
+      if (k === "y") await m.run();
+      return;
+    }
+    if (m.k === "gate") {
+      const f = m.form;
+      if (k === "esc") this.mode = { k: "list" };
+      else if (f.gate.input === "text") {
+        if (k === "enter") await this.answer(f);
+        else if (k === "backspace") f.typed = [...f.typed].slice(0, -1).join("");
+        else if ([...k].length === 1) f.typed += k;
+      } else if (k === "up" || k === "k") f.cursor = Math.max(0, f.cursor - 1);
+      else if (k === "down" || k === "j") f.cursor = Math.min(f.gate.options.length - 1, f.cursor + 1);
+      else if (k === " ") toggle(f);
+      else if (k === "enter") await this.answer(f);
+      return;
+    }
+    if (m.k === "pane") return this.paneKey(m, k);
+    if (m.k === "read") return this.readKey(m, k);
+    if (k === "q") return void (this.quit = true);
+    const at = TABS.indexOf(this.tab);
+    if (k === "tab" || k === "right" || k === "l") this.tab = TABS[(at + 1) % TABS.length]!;
+    else if (k === "shift-tab" || k === "left" || k === "h" && this.tab !== "sessions") this.tab = TABS[(at + TABS.length - 1) % TABS.length]!;
+    else if (k >= "1" && k <= String(TABS.length)) this.tab = TABS[Number(k) - 1]!;
+    else if (k === "up" || k === "k") this.sel[this.tab] = Math.max(0, this.sel[this.tab] - 1);
+    else if (k === "down" || k === "j") this.sel[this.tab]++;
+    else if (k === "enter") await this.open();
+    else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined]);
+    else if (k === "A") await this.autopilot();
+    else if (k === "h" && this.tab === "sessions") this.handover();
+    if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
+    const count = this.tab === "panes" ? listedPanes(this.panes).length : this.tab === "inbox" ? this.gates.length : this.sessions.length;
+    this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
+  }
+
+  private async readKey(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
+    const page = Math.max(3, this.size().h - 6);
+    const at = Math.min(m.from, 1e9);
+    if (k === "q" || k === "esc") this.mode = { k: "list" };
+    else if (k === "up" || k === "k") m.from = Math.max(0, at - 1);
+    else if (k === "down" || k === "j") m.from += 1;
+    else if (k === "pgup") m.from = Math.max(0, at - page);
+    else if (k === "pgdn") m.from += page;
+    else if (k === "g") m.from = 0;
+    else if (k === "G") m.from = Number.MAX_SAFE_INTEGER;
+    else if (k === "o") await this.older();
+  }
+
+  private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {
+    const id = encodeURIComponent(m.id);
+    if (m.typing !== null) {
+      if (k === "esc") m.typing = null;
+      else if (k === "enter") {
+        const text = m.typing;
+        m.typing = null;
+        if (text.trim()) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text }));
+        await this.peek();
+      } else if (k === "backspace") m.typing = [...m.typing].slice(0, -1).join("");
+      else if ([...k].length === 1) m.typing += k;
+      return;
+    }
+    if (k === "q" || k === "esc") this.mode = { k: "list" };
+    else if (k === "i") m.typing = "";
+    else if (k === "r") await this.peek();
+    else if (k === "e" || k === "x" || k === "y" || k === "n") {
+      await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: k === "e" ? "Enter" : k === "x" ? "Escape" : k }));
+      await this.peek();
+    }
+  }
+}

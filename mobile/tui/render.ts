@@ -1,0 +1,40 @@
+// The text client's screens as lines, from the app's state.
+
+import type { App } from "./app.ts";
+import { c, clip, pad } from "./term.ts";
+import { gateForm, headerLines, inboxItems, paneItems, sessionItems, transcriptLines } from "./views.ts";
+
+export function renderApp(app: App): string[] {
+  const { w, h } = app.size();
+  const m = app.mode;
+  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: app.gates.length, sessions: 0 };
+  const ap = app.autopilotUntil ? `Autopilot on until ${new Date(app.autopilotUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} (A to turn off)` : null;
+  const body = Math.max(3, h - 4);
+  let lines: string[];
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
+  if (m.k === "pane") {
+    lines = [c.bold(m.title), ...m.lines.slice(-(body - 2)).map((l) => clip(l, w))];
+    if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
+    hint = m.typing !== null ? "Enter send · Esc cancel" : "i type · e Enter · x Esc · y/n · r refresh · q back";
+  } else if (m.k === "read") {
+    const all = transcriptLines(m.entries, w);
+    const start = Math.min(m.from, Math.max(0, all.length - (body - 1)));
+    m.from = m.from >= all.length ? Number.MAX_SAFE_INTEGER : start;
+    lines = [c.bold(m.title), ...all.slice(start, start + body - 1)];
+    hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""} · q back`;
+  } else if (m.k === "gate") {
+    lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
+    hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
+  } else if (m.k === "confirm") lines = [m.text];
+  else if (app.tab === "panes") lines = paneItems(app.panes, app.sel.panes, body, w);
+  else if (app.tab === "inbox") lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
+  else {
+    lines = sessionItems(app.sessions, app.sel.sessions, body, w);
+    hint = "↑↓ move · Enter read · h hand over to the other agent · r refresh · q quit";
+  }
+  const foot = app.toast ? (app.toast.bad ? c.red(app.toast.text) : c.green(app.toast.text)) : "";
+  const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body)];
+  while (out.length < h - 2) out.push("");
+  // Nothing may be longer than the terminal is wide, or it wraps and pushes the header off the top.
+  return [...out, pad(foot, w), c.dim(hint)].map((l) => clip(l, w));
+}

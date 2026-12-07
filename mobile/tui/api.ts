@@ -1,0 +1,60 @@
+// The dashboard's HTTP API as the text client uses it: the same server the phone talks to, so every screen shows what the phone shows.
+
+export class ApiError extends Error {}
+
+export class Api {
+  constructor(
+    readonly base: string,
+    private readonly token: string | null,
+  ) {}
+
+  private headers(json = false): Record<string, string> {
+    return { ...(this.token ? { authorization: `Bearer ${this.token}` } : {}), ...(json ? { "content-type": "application/json" } : {}) };
+  }
+
+  private async read<T>(res: Response): Promise<T> {
+    if (res.status === 401) throw new ApiError("The token was refused: set MOBILE_DASHBOARD_TOKEN or pass --token.");
+    const body = (await res.json().catch(() => null)) as (T & { ok?: boolean; error?: string }) | null;
+    if (!body) throw new ApiError(`The server answered ${res.status} without JSON.`);
+    if (body.ok === false) throw new ApiError(body.error ?? `Request failed (${res.status}).`);
+    return body;
+  }
+
+  async get<T>(path: string): Promise<T> {
+    return this.read<T>(await fetch(`${this.base}${path}`, { headers: this.headers() }));
+  }
+
+  async post<T = { ok: boolean }>(path: string, data?: unknown): Promise<T> {
+    return this.read<T>(await fetch(`${this.base}${path}`, { method: "POST", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
+  }
+
+  /** The notifications the server would push, as they happen; reconnects until `signal` aborts. */
+  async watch(onEvent: (e: { title: string; body: string; kind?: string | null }) => void, signal: AbortSignal): Promise<void> {
+    for (let wait = 1000; !signal.aborted; wait = Math.min(wait * 2, 30_000)) {
+      try {
+        const res = await fetch(`${this.base}/api/events`, { headers: this.headers(), signal });
+        if (!res.ok || !res.body) continue;
+        wait = 500;
+        let buf = "";
+        const dec = new TextDecoder();
+        for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+          buf += dec.decode(chunk, { stream: true });
+          for (let at = buf.indexOf("\n\n"); at >= 0; at = buf.indexOf("\n\n")) {
+            const data = buf.slice(0, at).split("\n").find((l) => l.startsWith("data: "));
+            buf = buf.slice(at + 2);
+            if (data) {
+              try {
+                onEvent(JSON.parse(data.slice(6)));
+              } catch {
+                // a comment or a half event
+              }
+            }
+          }
+        }
+      } catch {
+        // dropped or refused: wait and try again
+      }
+      await Bun.sleep(wait);
+    }
+  }
+}

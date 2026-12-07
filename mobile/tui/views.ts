@@ -1,0 +1,92 @@
+// What each text screen shows, as lines. Pure: the wording, order and numbers come from the phone's own logic, so the two never disagree.
+
+import { expiresLabel } from "../web/src/gateLogic.ts";
+import { agoLabel, cardContext, compact, filterPanes, gitLabel, money, paneTitle, runLength, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
+import type { Entry, GateItem, Pane, Quota, RoutineRun, SessionRow } from "../web/src/types.ts";
+import { c, pad, wrap } from "./term.ts";
+
+export const TABS = ["panes", "inbox", "sessions"] as const;
+export type Tab = (typeof TABS)[number];
+
+const DOT = { attention: c.red("●"), working: c.yellow("●"), idle: c.green("●") } as const;
+
+/** The panes the Agents filter shows, in the phone's order. */
+export const listedPanes = (panes: Pane[]): Pane[] => sortPanes(filterPanes(panes, false));
+
+/** First index to show so that `sel` is on screen when `rows` lines fit and each item takes `each`. */
+export function windowStart(sel: number, count: number, rows: number, each: number): number {
+  const fit = Math.max(1, Math.floor(rows / each));
+  return Math.min(Math.max(0, sel - Math.floor(fit / 2)), Math.max(0, count - fit));
+}
+
+const mark = (line: string, on: boolean, w: number): string => (on ? c.inverse(pad(line, w)) : line);
+
+export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota | null, autopilot: string | null, w: number): string[] {
+  const tabs = TABS.map((t, i) => {
+    const label = `${i + 1} ${t[0]!.toUpperCase()}${t.slice(1)}${badges[t] > 0 ? ` (${badges[t]})` : ""}`;
+    return t === tab ? c.inverse(` ${label} `) : ` ${label} `;
+  }).join("");
+  const q = (quota?.providers ?? []).filter((p) => p.windows.length).slice(0, 3).map((p) => `${p.label} ${p.windows.map((x) => `${x.key} ${Math.round(x.remaining)}%`).join(" ")}`).join(c.dim("  ·  "));
+  return [pad(`${tabs}   ${c.dim(q)}`, w), autopilot ? c.yellow(pad(autopilot, w)) : c.dim("─".repeat(w))];
+}
+
+export function paneItems(panes: Pane[], sel: number, rows: number, w: number): string[] {
+  const list = listedPanes(panes);
+  if (!list.length) return [c.dim("No agent panes running.")];
+  const out: string[] = [];
+  for (let i = windowStart(sel, list.length, rows, 2); i < list.length && out.length + 2 <= rows; i++) {
+    const p = list[i]!;
+    const ctx = cardContext(p.context)?.text;
+    const facts = [p.agent ?? "shell", p.status, gitLabel(p.git), p.totals ? totalsLabel(p.totals) : "", p.totals ? tokenSplit(p.totals) : "", ctx, p.runStart ? `running ${runLength(p.runStart)}` : timeAgo(p.lastChange)].filter(Boolean).join(" · ");
+    out.push(mark(`${DOT[p.status]} ${c.bold(paneTitle(p))}  ${c.dim(facts)}`, i === sel, w));
+    out.push(c.dim(`    ${(p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ")}`));
+  }
+  return out;
+}
+
+export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, rows: number, w: number): string[] {
+  const out: string[] = [];
+  if (!gates.length) out.push(c.dim("Nothing is waiting for you."));
+  for (let i = windowStart(sel, gates.length, Math.max(2, rows - 6), 1); i < gates.length && out.length < Math.max(2, rows - 6); i++) {
+    const g = gates[i]!;
+    out.push(mark(`${c.red("●")} ${c.bold(g.title)}  ${c.dim(`${g.routine} · ${agoLabel(Date.parse(g.created))}${expiresLabel(g) ? ` · ${expiresLabel(g)}` : ""}`)}`, i === sel, w));
+  }
+  const live = runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting").slice(0, 5);
+  if (live.length) out.push("", c.bold("Routines"));
+  for (const r of live) out.push(`${r.status === "failed" ? c.red("✗") : r.status === "running" ? c.yellow("●") : c.cyan("…")} ${r.routine} ${c.dim(`${r.status}${r.error ? `: ${r.error}` : ""}`)}`);
+  return out;
+}
+
+export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number): string[] {
+  if (!rows.length) return [c.dim("No sessions.")];
+  const out: string[] = [];
+  for (let i = windowStart(sel, rows.length, avail, 1); i < rows.length && out.length < avail; i++) {
+    const s = rows[i]!;
+    const cost = s.cost ? money(s.cost) : s.tokens ? `${compact(s.tokens)} tok` : "";
+    out.push(mark(`${pad(s.agent, 6)} ${pad(s.project, 16)} ${pad(s.title || "(untitled)", Math.max(10, w - 52))} ${c.dim(`${agoLabel(s.updated)}  ${cost}`)}`, i === sel, w));
+  }
+  return out;
+}
+
+export function gateForm(g: GateItem, cursor: number, picked: Set<string>, typed: string, w: number): string[] {
+  const out = [c.bold(g.title), c.dim(`${g.routine} · ${g.step}`), "", ...wrap(g.body.replace(/[`*#]/g, ""), w - 2).slice(0, 14), ""];
+  if (g.input === "text") return [...out, `${c.cyan("›")} ${typed}${c.inverse(" ")}`, c.dim(`${[...typed.trim()].length} characters · Enter sends`)];
+  g.options.forEach((o, i) => {
+    const box = g.multi ? (picked.has(o.id) ? "[x]" : "[ ]") : picked.has(o.id) ? "(•)" : "( )";
+    out.push(mark(`${box} ${o.label}${o.detail ? c.dim(`  ${o.detail}`) : ""}`, i === cursor, w));
+  });
+  return out;
+}
+
+const WHO = { user: c.cyan("You"), assistant: c.green("Agent"), tool: c.dim("tool"), result: c.dim("result"), marker: c.dim("—") } as const;
+
+/** A session's messages as wrapped lines, oldest first, with a heading above each. */
+export function transcriptLines(entries: Entry[], w: number): string[] {
+  const out: string[] = [];
+  for (const e of entries) {
+    if (!e.text.trim() && e.kind !== "marker") continue;
+    const body = wrap(e.text.trim(), w - 2).slice(0, e.kind === "tool" || e.kind === "result" ? 2 : 60);
+    out.push(`${c.bold(WHO[e.kind])}${e.tool ? c.dim(` ${e.tool}`) : ""}`, ...body.map((l) => (e.kind === "tool" || e.kind === "result" ? c.dim(`  ${l}`) : `  ${l}`)), "");
+  }
+  return out;
+}

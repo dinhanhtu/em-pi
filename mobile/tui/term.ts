@@ -1,0 +1,96 @@
+// Terminal plumbing for the text client: key names from raw input, and text that fits a width without cutting an escape code.
+
+/** Names for what a terminal sends: "up", "enter", "esc", "tab", "backspace", "ctrl-c", "pgup", or the character itself. */
+export function parseKeys(data: string): string[] {
+  const out: string[] = [];
+  const named: [string, string][] = [
+    ["\x1b[A", "up"], ["\x1b[B", "down"], ["\x1b[C", "right"], ["\x1b[D", "left"], ["\x1b[5~", "pgup"], ["\x1b[6~", "pgdn"],
+    ["\x1b[H", "home"], ["\x1b[F", "end"], ["\x1b[Z", "shift-tab"], ["\x1bOA", "up"], ["\x1bOB", "down"], ["\x1bOC", "right"], ["\x1bOD", "left"],
+  ];
+  for (let i = 0; i < data.length; ) {
+    const hit = named.find(([seq]) => data.startsWith(seq, i));
+    if (hit) {
+      out.push(hit[1]);
+      i += hit[0].length;
+      continue;
+    }
+    const c = data[i]!;
+    const code = c.charCodeAt(0);
+    if (c === "\x1b") out.push("esc");
+    else if (c === "\r" || c === "\n") out.push("enter");
+    else if (c === "\t") out.push("tab");
+    else if (c === "\x7f" || c === "\b") out.push("backspace");
+    else if (code >= 1 && code <= 26) out.push(`ctrl-${String.fromCharCode(code + 96)}`);
+    else {
+      const point = String.fromCodePoint(data.codePointAt(i)!);
+      out.push(point);
+      i += point.length;
+      continue;
+    }
+    i++;
+  }
+  return out;
+}
+
+const SGR = /\x1b\[[0-9;]*m/g;
+export const visible = (s: string): number => [...s.replace(SGR, "")].length;
+
+/** `s` cut to `width` visible characters (an ellipsis when cut), keeping its colour codes whole and closing them. */
+export function clip(s: string, width: number): string {
+  if (width <= 0) return "";
+  if (visible(s) <= width) return s;
+  let out = "";
+  let seen = 0;
+  for (let i = 0; i < s.length && seen < width - 1; ) {
+    const m = /^\x1b\[[0-9;]*m/.exec(s.slice(i));
+    if (m) {
+      out += m[0];
+      i += m[0].length;
+      continue;
+    }
+    const ch = String.fromCodePoint(s.codePointAt(i)!);
+    out += ch;
+    i += ch.length;
+    seen++;
+  }
+  return `${out}…\x1b[0m`;
+}
+
+export const pad = (s: string, width: number): string => clip(s, width) + " ".repeat(Math.max(0, width - visible(clip(s, width))));
+
+/** Plain text broken into lines of at most `width` characters, at spaces where it can. */
+export function wrap(text: string, width: number): string[] {
+  const out: string[] = [];
+  for (const raw of text.split("\n")) {
+    let line = raw.replace(/\t/g, "  ");
+    if (!line) {
+      out.push("");
+      continue;
+    }
+    while ([...line].length > width) {
+      const cut = line.lastIndexOf(" ", width);
+      const at = cut > width / 3 ? cut : width;
+      out.push(line.slice(0, at).trimEnd());
+      line = line.slice(at).trimStart();
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+export const c = {
+  reset: "\x1b[0m",
+  bold: (s: string) => `\x1b[1m${s}\x1b[22m`,
+  dim: (s: string) => `\x1b[2m${s}\x1b[22m`,
+  inverse: (s: string) => `\x1b[7m${s}\x1b[27m`,
+  green: (s: string) => `\x1b[32m${s}\x1b[39m`,
+  yellow: (s: string) => `\x1b[33m${s}\x1b[39m`,
+  red: (s: string) => `\x1b[31m${s}\x1b[39m`,
+  cyan: (s: string) => `\x1b[36m${s}\x1b[39m`,
+};
+
+export const ENTER_SCREEN = "\x1b[?1049h\x1b[?25l";
+export const LEAVE_SCREEN = "\x1b[?25h\x1b[?1049l";
+
+/** A frame of lines as one write: each line cleared to its end, the rest of the screen cleared. */
+export const frame = (lines: string[], height: number): string => `\x1b[H${lines.slice(0, height).map((l) => `${l}\x1b[K`).join("\r\n")}\x1b[J`;

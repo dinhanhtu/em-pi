@@ -1,0 +1,159 @@
+import { describe, expect, test } from "bun:test";
+import type { GateItem, Pane } from "../web/src/types.ts";
+import { Api } from "../tui/api.ts";
+import { App } from "../tui/app.ts";
+import { answerOf, openForm, toggle } from "../tui/gate-form.ts";
+import { renderApp } from "../tui/render.ts";
+import { clip, frame, pad, parseKeys, visible, wrap } from "../tui/term.ts";
+import { windowStart } from "../tui/views.ts";
+
+const gate = (over: Partial<GateItem> = {}): GateItem => ({ id: "g1", routine: "r", run: "k", step: "s", title: "Which?", body: "b", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], multi: false, min: 1, created: new Date().toISOString(), expires: null, status: "open", answer: null, ...over });
+const pane = (over: Partial<Pane> = {}): Pane => ({ paneId: "%1", target: "0:1.1", session: "0", windowName: "w", command: "node", cwd: "/work/em-pi", focused: false, isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: Date.now(), ...over }) as Pane;
+
+describe("keys and text fitting", () => {
+  test("named keys, control keys and characters come out as names", () => {
+    expect(parseKeys("\x1b[A\x1b[B\r\x1b\t\x7f\x03q é")).toEqual(["up", "down", "enter", "esc", "tab", "backspace", "ctrl-c", "q", " ", "é"]);
+    expect(parseKeys("\x1b[5~\x1b[6~\x1b[Z")).toEqual(["pgup", "pgdn", "shift-tab"]);
+  });
+
+  test("clip counts visible characters, keeps colour codes whole and closes them", () => {
+    const s = "\x1b[31mred text here\x1b[39m";
+    expect(visible(s)).toBe(13);
+    expect(visible(clip(s, 6))).toBe(6);
+    expect(clip(s, 6)).toBe("\x1b[31mred t…\x1b[0m");
+    expect(clip("short", 10)).toBe("short");
+    expect(pad("ab", 5)).toBe("ab   ");
+  });
+
+  test("wrap breaks at spaces and keeps blank lines", () => {
+    expect(wrap("one two three four", 9)).toEqual(["one two", "three", "four"]);
+    expect(wrap("a\n\nb", 5)).toEqual(["a", "", "b"]);
+    expect(wrap("x".repeat(25), 10).map((l) => l.length)).toEqual([10, 10, 5]);
+  });
+
+  test("a frame never has more lines than the screen", () => {
+    expect(frame(["a", "b", "c"], 2).match(/\r\n/g)).toHaveLength(1);
+  });
+
+  test("a list scrolls so the selection stays on screen", () => {
+    expect(windowStart(0, 20, 10, 2)).toBe(0);
+    expect(windowStart(19, 20, 10, 2)).toBe(15);
+    expect(windowStart(10, 20, 10, 2)).toBe(8);
+  });
+});
+
+describe("answering a gate", () => {
+  test("Enter on a single choice sends the option under the cursor, Space picks another", () => {
+    const f = openForm(gate());
+    expect(answerOf(f)).toEqual({ selected: ["a"] });
+    f.cursor = 1;
+    toggle(f);
+    toggle(openForm(gate()));
+    expect(answerOf(f)).toEqual({ selected: ["b"] });
+  });
+
+  test("a multi-choice needs its minimum ticked; a text gate needs enough characters", () => {
+    const multi = openForm(gate({ multi: true, min: 2 }));
+    toggle(multi);
+    expect(answerOf(multi)).toBeNull();
+    multi.cursor = 1;
+    toggle(multi);
+    expect(answerOf(multi)).toEqual({ selected: ["a", "b"] });
+    const text = openForm(gate({ input: "text", options: [], min: 3, max: 10 }));
+    text.typed = "ab";
+    expect(answerOf(text)).toBeNull();
+    text.typed = " abc ";
+    expect(answerOf(text)).toEqual({ text: "abc" });
+    text.typed = "x".repeat(11);
+    expect(answerOf(text)).toBeNull();
+  });
+});
+
+describe("the app", () => {
+  const calls: { path: string; body?: unknown }[] = [];
+  const fake = (routes: Record<string, unknown>) => {
+    const api = new Api("http://x", null);
+    api.get = (async (path: string) => routes[path.split("?")[0]!] ?? { ok: true }) as typeof api.get;
+    api.post = (async (path: string, body?: unknown) => (calls.push({ path, body }), { ok: true, paneId: "%9" })) as typeof api.post;
+    return api;
+  };
+  const make = (routes: Record<string, unknown>) => new App(fake(routes), () => ({ w: 80, h: 20 }), () => {});
+  const press = async (app: App, ...keys: string[]) => {
+    for (const k of keys) {
+      app.key(k);
+      await Bun.sleep(5);
+    }
+  };
+
+  test("the screen is exactly the terminal's size, with the header, the panes the phone lists, and the hints", async () => {
+    calls.length = 0;
+    const app = make({ "/api/panes": [pane({ name: "em-pi", status: "attention" }), pane({ paneId: "%2", agent: null, command: "zsh" })], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } });
+    await app.poll();
+    const lines = renderApp(app);
+    expect(lines).toHaveLength(20);
+    expect(lines.every((l) => visible(l) <= 80)).toBe(true);
+    expect(lines[0]).toContain("1 Panes (1)");
+    expect(lines.join("\n")).toContain("em-pi");
+    expect(lines.join("\n")).not.toContain("zsh");
+    expect(lines[19]).toContain("q quit");
+  });
+
+  test("Tab and the digits switch screens and the inbox lists open gates only", async () => {
+    const app = make({ "/api/panes": [], "/api/gates": { gates: [gate(), gate({ id: "g2", status: "answered" })] }, "/api/routines": { runs: [] }, "/api/sessions": { sessions: [] } });
+    await app.poll();
+    await press(app, "2");
+    expect(app.tab).toBe("inbox");
+    expect(app.gates).toHaveLength(1);
+    await press(app, "tab");
+    expect(app.tab).toBe("sessions");
+    await press(app, "shift-tab", "1");
+    expect(app.tab).toBe("panes");
+  });
+
+  test("answering a gate posts the answer and leaves the form", async () => {
+    calls.length = 0;
+    const app = make({ "/api/panes": [], "/api/gates": { gates: [gate()] }, "/api/routines": { runs: [] } });
+    await app.poll();
+    await press(app, "2", "enter", "down", "enter");
+    expect(calls).toEqual([{ path: "/api/gates/g1/answer", body: { selected: ["b"] } }]);
+    expect(app.mode.k).toBe("list");
+  });
+
+  test("typing into a pane sends the line, and a stray key is not sent", async () => {
+    calls.length = 0;
+    const app = make({ "/api/panes": [pane()], "/api/gates": { gates: [] }, "/api/routines": { runs: [] }, "/api/panes/%251/screen": { lines: "hello\nworld" } });
+    await app.poll();
+    await press(app, "enter");
+    expect(app.mode).toMatchObject({ k: "pane", lines: ["hello", "world"] });
+    await press(app, "z", "i", "h", "i", "enter");
+    expect(calls).toEqual([{ path: "/api/panes/%251/send", body: { text: "hi" } }]);
+    await press(app, "y", "x", "e");
+    expect(calls.slice(1).map((c) => (c.body as { key: string }).key)).toEqual(["y", "Escape", "Enter"]);
+    await press(app, "q");
+    expect(app.mode.k).toBe("list");
+  });
+
+  test("handing a session over asks first, and only y does it; an agent with no other agent is refused", async () => {
+    calls.length = 0;
+    const rows = [{ id: "s1", agent: "omp", project: "p", cwd: "/p", title: "T", updated: Date.now(), size: 1 }, { id: "s2", agent: "claude", project: "p", cwd: "/p", title: "C", updated: 1, size: 1 }];
+    const app = make({ "/api/panes": [], "/api/gates": { gates: [] }, "/api/routines": { runs: [] }, "/api/sessions": { sessions: rows } });
+    await app.poll();
+    await press(app, "3", "h", "n");
+    expect(calls).toEqual([]);
+    await press(app, "h", "y");
+    expect(calls).toEqual([{ path: "/api/sessions/s1/handover", body: { to: "agy" } }]);
+    expect(app.tab).toBe("panes");
+    await press(app, "3", "down", "h");
+    expect(app.toast?.bad).toBe(true);
+  });
+
+  test("autopilot is switched on for four hours and off again", async () => {
+    calls.length = 0;
+    const app = make({ "/api/panes": [], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } });
+    await press(app, "A");
+    expect(calls).toEqual([{ path: "/api/autopilot", body: { minutes: 240 } }]);
+    app.autopilotUntil = Date.now() + 1000;
+    await press(app, "A");
+    expect(calls[1]).toEqual({ path: "/api/autopilot", body: { minutes: 0 } });
+  });
+});

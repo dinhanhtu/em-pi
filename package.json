@@ -28,7 +28,8 @@
     "check": "npm run typecheck && npm run lint:pipeline && npm run lint:skills",
     "build:mobile": "vite build mobile/web",
     "dev:mobile": "vite mobile/web",
-    "mobile:pair": "bun mobile/pair.ts"
+    "mobile:pair": "bun mobile/pair.ts",
+    "mobile:tui": "bun mobile/tui.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "^0.83.0",
