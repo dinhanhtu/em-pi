@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AutopilotLog, AutopilotStore } from "../autopilot.ts";
 import { handleAutopilot } from "../autopilot-routes.ts";
 import { DO_THE_BEST, decide, isActive, type AutopilotSettings, type Question } from "../autopilot-rules.ts";
-import { AutopilotWatch } from "../autopilot-watch.ts";
+import { AutopilotWatch, HOURLY_CAP } from "../autopilot-watch.ts";
 
 process.env.EM_ROUTINE_TICK = "true"; // answering a gate asks the engine to tick; here that is a no-op command
 
@@ -189,5 +189,37 @@ describe("telling you it ended", () => {
     tick(30 * 60_000);
     store.set({ minutes: 240 }, at());
     expect(store.get().since).toBe(first!);
+  });
+});
+
+describe("the hourly cap", () => {
+  test("switches itself off, and says so, when it has answered more than a helper plausibly would", async () => {
+    const d = dir();
+    const store = new AutopilotStore(join(d, "a.json"));
+    const sent: { title: string; body: string }[] = [];
+    let now = Date.now();
+    const watch = new AutopilotWatch(store, new AutopilotLog(join(d, "l.jsonl")), () => join(d, "none"), () => now, async () => {}, async (p) => (sent.push(p), 1));
+    store.set({ minutes: 60 }, now);
+    for (let i = 0; i < HOURLY_CAP - 1; i++) watch.note({ source: "routine", id: `g${i}`, title: "t", action: "answered", answer: "Ok", why: "w" });
+    await watch.check();
+    expect(isActive(store.get(), now)).toBe(true);
+    watch.note({ source: "routine", id: "last", title: "t", action: "answered", answer: "Ok", why: "w" });
+    await watch.check();
+    expect(isActive(store.get(), now)).toBe(false);
+    expect(sent).toMatchObject([{ title: "Autopilot stopped itself" }]);
+    await watch.check();
+    expect(sent).toHaveLength(1);
+  });
+
+  test("answers older than an hour do not count", async () => {
+    const d = dir();
+    const store = new AutopilotStore(join(d, "a.json"));
+    let now = Date.now();
+    const watch = new AutopilotWatch(store, new AutopilotLog(join(d, "l.jsonl")), () => join(d, "none"), () => now, async () => {});
+    store.set({ minutes: 720 }, now);
+    for (let i = 0; i < HOURLY_CAP; i++) watch.note({ source: "routine", id: `g${i}`, title: "t", action: "answered", answer: "Ok", why: "w" });
+    now += 3_700_000;
+    await watch.check();
+    expect(isActive(store.get(), now)).toBe(true);
   });
 });

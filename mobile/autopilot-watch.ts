@@ -10,6 +10,8 @@ import { answerGate, answerGateText } from "./gate-answer.ts";
 import { type GateFile, gatesDir, parseGateFile, tickRoutine } from "./gates.ts";
 
 const CHECK_MS = 1_500;
+/** More answers than this in an hour looks like an agent in a loop, not a person being helped: it switches itself off. */
+export const HOURLY_CAP = 40;
 
 export const questionOf = (g: GateFile): Question => ({ title: g.title, options: g.options, multi: g.multi, min: g.min, ...(g.input === "text" && { typed: { max: g.max ?? 2000 } }) });
 
@@ -29,6 +31,8 @@ export class AutopilotWatch {
   ) {}
 
   private was: number | null = null;
+  private answers: number[] = [];
+  private capped = false;
 
   start(): void {
     setInterval(() => void this.check(), CHECK_MS).unref?.();
@@ -47,6 +51,7 @@ export class AutopilotWatch {
 
   note(e: Parameters<AutopilotLog["record"]>[0]): void {
     this.log.record(e, this.now());
+    if (e.action === "answered") this.answers.push(this.now());
   }
 
   /** What it did since `since`, as the push that tells you it has stopped. */
@@ -54,6 +59,10 @@ export class AutopilotWatch {
     const mine = this.log.recent(500).filter((e) => e.at >= since);
     const answered = mine.filter((e) => e.action === "answered").length;
     const left = mine.filter((e) => e.action === "left").length;
+    if (this.capped) {
+      this.capped = false;
+      return { title: "Autopilot stopped itself", body: `It answered ${HOURLY_CAP} questions in an hour, more than usual. Check that nothing is looping, then turn it on again.`, paneId: null, view: "inbox", tag: "autopilot-ended", kind: "gate" };
+    }
     return {
       title: "Autopilot ended",
       body: answered + left === 0 ? "Nothing needed an answer." : `Answered ${answered}${left ? `, left ${left} for you in the Inbox` : ""}.`,
@@ -66,7 +75,14 @@ export class AutopilotWatch {
 
   async check(): Promise<void> {
     const s = this.store.get();
-    const on = isActive(s, this.now());
+    let on = isActive(s, this.now());
+    this.answers = this.answers.filter((t) => t > this.now() - 3_600_000);
+    if (on && this.answers.length >= HOURLY_CAP) {
+      this.store.set({ minutes: 0 }, this.now());
+      this.capped = true;
+      this.answers = [];
+      on = false;
+    }
     if (on) this.was = s.since ?? this.was ?? this.now();
     else if (this.was !== null) {
       const since = this.was;
