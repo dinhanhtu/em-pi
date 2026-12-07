@@ -32,6 +32,21 @@ export function tookLabel(r: Pick<RoutineRun, "started" | "finished">): string {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 }
 
+/** Whether a result that quotes CI says it went well, badly, or nothing: a red build must not read like a green one. */
+export function resultTone(result: string): "ok" | "bad" | "plain" {
+  const m = /\bCI:\s*([a-z_]+)/i.exec(result);
+  if (!m) return "plain";
+  const word = m[1]!.toLowerCase();
+  if (word === "success") return "ok";
+  return word === "in_progress" || word === "queued" || word === "pending" ? "plain" : "bad";
+}
+
+/** The line a card shows for a run's result: its own on a finished run, else the run before's. */
+export function resultNote(r: RoutineRun): { text: string; tone: "ok" | "bad" | "plain" } | null {
+  const text = r.result ?? r.previous?.result;
+  return text ? { text: `${r.result ? "Last result" : "Previous run's result"}: ${text}`, tone: resultTone(text) } : null;
+}
+
 /** "failed at scan · 12m ago", "waiting for you at pick · 2h ago", "done · took 4m · 3d ago". */
 export function runLine(r: RoutineRun, now = Date.now()): string {
   const at = stepOfNote(r);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -284,5 +284,21 @@ describe("a step waiting to be tried again", () => {
   test("a retry with no time keeps the plain line, and a bad stamp gives no clock", () => {
     expect(stepLine({ id: "a", status: "retry" })).toBe("a: retry");
     expect(clockOf("nope")).toBe("");
+  });
+});
+
+describe("a run's result line", () => {
+  test("CI's word sets the tone, and a build still going is neither good nor bad", () => {
+    expect(resultTone("abc1234 feat: x · CI: success")).toBe("ok");
+    expect(resultTone("abc1234 feat: x · CI: failure (run 9)")).toBe("bad");
+    expect(resultTone("abc1234 · CI: cancelled")).toBe("bad");
+    expect(resultTone("abc1234 · CI: in_progress")).toBe("plain");
+    expect(resultTone("Nothing new to commit")).toBe("plain");
+  });
+
+  test("a finished run shows its own result, an unfinished one the run before's, and a bare one nothing", () => {
+    expect(resultNote(run({ result: "ok · CI: success" }))).toEqual({ text: "Last result: ok · CI: success", tone: "ok" });
+    expect(resultNote(run({ status: "running", previous: { key: "p", finished: null, result: "x · CI: failure" } }))).toEqual({ text: "Previous run's result: x · CI: failure", tone: "bad" });
+    expect(resultNote(run({ status: "running" }))).toBeNull();
   });
 });

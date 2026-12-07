@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepsCount, stopLabel } from "../routineLogic.ts";
+import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepsCount, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
@@ -14,6 +14,7 @@ import { StepSessions } from "./StepSessions.tsx";
 function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; listed: boolean; onStarted: () => void }) {
   // `em` answered and has no routine by this name: only its old runs are left.
   const gone = listed && run !== null && !k;
+  const note = run ? resultNote(run) : null;
   const paused = k?.paused ?? null;
   const plan = planRows(k?.plan);
   const [busy, setBusy] = useState(false);
@@ -68,7 +69,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
-      {(run?.result || run?.previous) && <div className="sub" style={{ overflowWrap: "anywhere" }}>{run.result ? "Last result: " : "Previous run's result: "}{run.result ?? run.previous?.result}</div>}
+      {note && <div className={`sub result-${note.tone}`} style={{ overflowWrap: "anywhere" }}>{note.text}</div>}
       {live && <div className={`live-note ${live.tone}`} role="status">{live.text}</div>}
       {skipped && <div className="live-note idle" role="status">{skipped}</div>}
       {k?.description && <div className="sub">{k.description}</div>}

@@ -439,3 +439,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .live-note.live { color: var(--ok); }
 .live-note.stuck { color: var(--bad); }
 .live-note.idle { color: var(--muted); }
+.result-ok { color: var(--ok); }
+.result-bad { color: var(--bad); }
