@@ -12,8 +12,9 @@ const KEY_RE = /^[A-Za-z0-9._@#:-]{1,80}$/;
 const MAX = 40;
 
 export interface RunSession {
-  /** The step's path in the run ("fix#0/implement"). */
+  /** The steps that ran in it, in order ("fix#0/implement"; "implement, report, commit" when a routine shares one session between steps). */
   step: string;
+  /** The status of the last of those steps. */
   status: string;
   id: string;
   title: string;
@@ -49,10 +50,17 @@ export async function runSessions(routine: string, key: string, dir = routinesSt
   const out: RunSession[] = [];
   for (const [path, s] of wanted) {
     const id = s.session as string;
+    const again = out.find((o) => o.id === id);
+    // `session: project` gives every step one session: a card per step would read as many conversations.
+    if (again) {
+      again.step = `${again.step}, ${path}`.slice(0, 200);
+      again.status = String(s.status ?? "");
+      continue;
+    }
     const file = files.find((f) => f.file.endsWith(`_${id}.jsonl`));
     if (!file) continue;
     const info = await readHeader(file);
-    out.push({ step: path.slice(0, 80), status: String(s.status ?? ""), id, title: info?.title ?? "(untitled)", needsYou: lastBlocked(id, dir) });
+    out.push({ step: path.slice(0, 80), status: String(s.status ?? ""), id, title: info && info.title !== "(untitled)" ? info.title : `(untitled) ${id.slice(0, 8)}`, needsYou: lastBlocked(id, dir) });
   }
   return out;
 }

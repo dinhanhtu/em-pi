@@ -25,6 +25,7 @@ beforeAll(() => {
       "fix#1/implement": { status: "done", started: "2026-12-07T09:20:00+08:00", session: B },
       "fix#0/implement": { status: "failed", started: "2026-12-07T09:10:00+08:00", session: A },
       "fix#2/implement": { status: "done", started: "2026-12-07T09:30:00+08:00", session: C }, // no session file: a plain command
+      "fix#1/report": { status: "pending", started: "2026-12-07T09:25:00+08:00", session: B }, // the same session as fix#1/implement
       weird: { status: "done", started: "2026-12-07T09:40:00+08:00", session: "../../etc/passwd" },
     },
   };
@@ -40,8 +41,17 @@ describe("the agent sessions of a routine run", () => {
     const list = await runSessions("daily", "2026-12-07", state, sessions);
     expect(list?.map((s) => [s.step, s.status, s.id, s.title])).toEqual([
       ["fix#0/implement", "failed", A, "Fix PKF-1"],
-      ["fix#1/implement", "done", B, "Fix PKF-2"],
+      ["fix#1/implement, fix#1/report", "pending", B, "Fix PKF-2"],
     ]);
+  });
+
+  test("steps that share one session are one entry, named after all of them; a session with no title carries the start of its id", async () => {
+    const list = await runSessions("daily", "2026-12-07", state, sessions);
+    expect(list).toHaveLength(2);
+    writeFileSync(join(sessions, "-code-shop", `2026-12-07T01-00-00-000Z_${C}.jsonl`), `${JSON.stringify({ type: "session", id: C, cwd: "/code/shop" })}\n`);
+    const withC = await runSessions("daily", "2026-12-07", state, sessions);
+    expect(withC?.find((x) => x.id === C)?.title).toBe("(untitled) 33333333");
+    rmSync(join(sessions, "-code-shop", `2026-12-07T01-00-00-000Z_${C}.jsonl`));
   });
 
   test("a command an unattended agent was refused shows on its session, the latest one", async () => {

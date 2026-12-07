@@ -5,6 +5,7 @@ import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { inProject, projectChips, projectName, projectOf } from "../routineLogic.ts";
 import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel } from "../gateLogic.ts";
+import { fullText } from "../ui/fullText.ts";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { useProjectChoices } from "../ui/ProjectFolders.tsx";
@@ -51,7 +52,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
     <div className="card">
       <div className="project">{gate.title}</div>
       <div className="sub">{[gate.routine, project && projectName(project), expiry].filter(Boolean).join(" · ")}</div>
-      {gate.body && <pre className="prompt" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{gate.body}</pre>}
+      {gate.body && <pre className="prompt" style={fullText}>{gate.body}</pre>}
       {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
       {isTextGate(gate) ? (
