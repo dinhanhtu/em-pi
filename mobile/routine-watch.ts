@@ -1,6 +1,6 @@
 // Pushes a notification when an `em routine` run fails (an expired login, a broken step) or is stuck (nothing advances it), so an
-// overnight failure is not found by opening the Inbox. It shares the "Routine questions" switch: both are a routine
-// needing the person, and both open the Inbox.
+// overnight failure is not found by opening the Inbox, and when a run the person started by hand (Run now) finishes, so they
+// need not watch it. It shares the "Routine questions" switch: all are a routine needing or awaited by the person, and all open the Inbox.
 
 import { isStuck } from "./routine-live.ts";
 import { type RoutineRun, listRoutineRuns } from "./routine-runs.ts";
@@ -15,6 +15,14 @@ function describeFailure(r: RoutineRun): string {
   const step = r.steps.find((s) => s.status === "failed");
   const why = step?.error ?? r.error;
   return [step ? `Stopped at ${step.id}` : "Run failed", why].filter(Boolean).join(": ");
+}
+
+/** Skipped steps are a `when` that was false; a run where every one was skipped did nothing, which the person should hear. */
+function describeFinish(r: RoutineRun): string {
+  const ran = r.steps.filter((s) => s.status === "done").length;
+  const skipped = r.steps.filter((s) => s.status === "skipped").length;
+  if (r.steps.length > 0 && ran === 0 && skipped === r.steps.length) return "Finished, but nothing ran: every step was skipped.";
+  return `Finished: ${ran} ${ran === 1 ? "step" : "steps"} done${skipped ? `, ${skipped} skipped` : ""}.`;
 }
 
 export class RoutineWatch {
@@ -32,6 +40,10 @@ export class RoutineWatch {
   async check(): Promise<number> {
     let sent = 0;
     for (const r of this.runs()) {
+      if (r.status === "done" && r.manual) {
+        sent += await this.announceFinish(r);
+        continue;
+      }
       if (r.status !== "failed") continue;
       const id = failureId(r);
       if (this.seen.has(id)) continue;
@@ -52,6 +64,23 @@ export class RoutineWatch {
     sent += await this.announceStuck();
     this.primed = true;
     return sent;
+  }
+
+  private async announceFinish(r: RoutineRun): Promise<number> {
+    const id = `${r.routine}/${r.key}/done/${r.finished ?? r.started}`;
+    if (this.seen.has(id)) return 0;
+    this.seen.add(id);
+    if (!this.primed) return 0;
+    await this.deliver({
+      title: `Routine finished: ${r.routine}`.slice(0, 200),
+      body: describeFinish(r),
+      paneId: null,
+      view: "inbox",
+      tag: `routine-done-${r.routine}`,
+      kind: "gate",
+      routine: r.routine,
+    });
+    return 1;
   }
 
   private async announceStuck(): Promise<number> {

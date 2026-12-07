@@ -182,3 +182,4 @@ Status: `todo` unless marked.
 | K | Android: downloads, share sheet, first run on a real device (was #7) | The app has never run on a device. | M, built; not yet run on a device |
 | L | Voice input in the composer (was #6) | The phone keyboard's own mic already types into the message box; a server-side whisper costs about 5 cores and 500 MB per clip. | Dropped (tried and removed) |
 | R | Restyle: Ada (plum) first, then Geneva (near-black, green, Mona Sans) for easy night reading | The old blue-grey look was plain, and the plum was too busy at night. | S, built (Geneva) |
+| DW | Push when a run you started finishes | *Run now* on a phone and then waiting at the Inbox for the result; only failures pushed. | S, built (*Routine finished: NAME* with steps done and skipped, or "nothing ran"; only runs started by hand, once, same switch as failures; not run on a phone) |

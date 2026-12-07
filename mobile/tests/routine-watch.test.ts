@@ -70,4 +70,23 @@ describe("RoutineWatch", () => {
     await watch.check();
     expect(sent).toHaveLength(0);
   });
+
+  test("a run started by hand that finishes after startup is announced once with what it did; a scheduled one stays quiet", async () => {
+    const { watch, sent, set } = setup([run({ status: "done", manual: true, key: "old" })]);
+    await watch.check();
+    const steps = [{ id: "scan", status: "done" }, { id: "post", status: "done" }, { id: "mail", status: "skipped" }];
+    set([run({ status: "done", manual: true, key: "old" }), run({ status: "done", manual: true, key: "new", steps }), run({ status: "done", manual: false, key: "sched", steps })]);
+    await watch.check();
+    await watch.check();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ title: "Routine finished: jira-triage", body: "Finished: 2 steps done, 1 skipped.", view: "inbox", paneId: null, routine: "jira-triage" });
+  });
+
+  test("a hand-started run whose every step was skipped says nothing ran", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    set([run({ status: "done", manual: true, steps: [{ id: "a", status: "skipped" }, { id: "b", status: "skipped" }] })]);
+    await watch.check();
+    expect(sent[0]?.body).toBe("Finished, but nothing ran: every step was skipped.");
+  });
 });
