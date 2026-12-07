@@ -2,6 +2,8 @@
 // should do. Kept apart from the extension so the mapping can be tested without an agent.
 
 import { spawn } from "node:child_process";
+import { withoutDataHeredocs } from "./guard-heredoc.ts";
+import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
 
 export type DcgDecision = "allow" | "ask" | "deny" | "warn" | "log";
@@ -38,6 +40,14 @@ export function runDcg(command: string, cwd: string, bin = "dcg", timeoutMs = 50
   });
 }
 
+/** runDcg, plus a second look when it asked: text a command only writes into a file (guard-heredoc.ts) is not part of what it runs. */
+export async function runDcgChecked(command: string, cwd: string, bin = "dcg", timeoutMs = 5000): Promise<DcgResult> {
+  const first = await runDcg(command, cwd, bin, timeoutMs);
+  if (typeof first === "string" || first.decision !== "ask") return first;
+  const rest = withoutDataHeredocs(command);
+  return rest === command ? first : runDcg(rest, cwd, bin, timeoutMs);
+}
+
 /** MCP tools that run a shell command somewhere else (ai-hub and em, with or without an `mcp__server_` prefix); their `command` is checked like a bash call's. */
 export const isExecTool = (name: string): boolean => /(^|_)(ssh_run|tmux_run|podman_exec|container_exec)$/.test(name);
 
@@ -45,7 +55,8 @@ export type Action = { kind: "allow" } | { kind: "notify"; text: string } | { ki
 
 /**
  * deny always blocks; ask becomes a confirmation where a person can answer and a block where nobody can, except that removing
- * files inside the working folder `cwd` is allowed (guard-rm.ts); a dcg that could not answer is treated as ask.
+ * files inside the working folder `cwd` is allowed (guard-rm.ts), as is a plain `node -e` with literal values that dcg only
+ * could not read as one line (guard-node.ts); a dcg that could not answer is treated as ask.
  */
 export function decide(result: DcgResult, command: string, hasUI: boolean, cwd?: string): Action {
   if (result === "missing") return { kind: "allow" };
@@ -55,6 +66,7 @@ export function decide(result: DcgResult, command: string, hasUI: boolean, cwd?:
   if (v.decision === "warn") return { kind: "notify", text: `dcg warns: ${why}` };
   if (v.decision !== "ask") return { kind: "allow" };
   if (result !== "failed" && cwd && isProjectRemoval(command, cwd)) return { kind: "allow" };
+  if (result !== "failed" && v.rule === INLINE_LAUNCHER_RULE && isPlainNodeEval(command)) return { kind: "allow" };
   if (!hasUI) return { kind: "block", reason: `Blocked by dcg (nobody to ask): ${why}` };
   return { kind: "confirm", title: "Run this command?", body: `${command}\n\n${why}`, declined: `Declined by you: ${why}` };
 }

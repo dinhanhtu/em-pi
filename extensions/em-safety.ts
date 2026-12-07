@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { decide, isExecTool, runDcg } from "./guard-dcg.ts";
+import { decide, isExecTool, runDcgChecked } from "./guard-dcg.ts";
 
 // What dcg and cc-safety-net do not rate: skipping git hooks, and a force-push that dcg lets through because it is --force-with-lease.
 const FORCE_PUSH_RE = /\bgit\s+push\b[^;&|\n]*\s(--force(?:-with-lease|-if-includes)?|-f)\b/;
@@ -57,7 +57,7 @@ export default function emSafety(pi: ExtensionAPI): void {
       if (!ok) return { block: true, reason: "Blocked by user: --no-verify skipped." };
     }
 
-    const result = await runDcg(cmd, ctx.cwd ?? process.cwd(), DCG_BIN);
+    const result = await runDcgChecked(cmd, ctx.cwd ?? process.cwd(), DCG_BIN);
     if (result === "missing" && !warnedMissing) {
       warnedMissing = true;
       ctx.ui?.notify("dcg is not installed: destructive-command checks are off (see config/guard/README.md)", "warning");

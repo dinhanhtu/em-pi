@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { decide, isExecTool, parseDcg, runDcg } from "../extensions/guard-dcg.ts";
+import { type DcgVerdict, decide, isExecTool, parseDcg, runDcg, runDcgChecked } from "../extensions/guard-dcg.ts";
+import { withoutDataHeredocs } from "../extensions/guard-heredoc.ts";
 
 const haveDcg = Bun.which("dcg") !== null;
 
@@ -93,5 +94,61 @@ describe("removing files inside the working folder", () => {
     const no = decide(await runDcg("rm -rf ../other", proj), "rm -rf ../other", true, proj);
     expect([ok.kind, no.kind]).toEqual(["allow", "confirm"]);
     rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe("a plain node -e is not asked about, anything else dcg asks about it still is", () => {
+  const rule = { decision: "ask", reason: "cannot be verified", rule: "heredoc.posix:inline-launcher-unverified" } as const;
+  const other = { decision: "ask", reason: "drops a table", rule: "database.postgresql:drop-table" } as const;
+  const query = "const p = new P();\n(async () => { console.log(await p.user.findMany({ take: 10 })); })();";
+  const plain = `cd /home/travis/k/backend\nPRISMA_LIB=/home/travis/k/n/l.so \\\nDATABASE_URL="postgresql://a:b@127.0.0.1:5434/k?schema=public" \\\nnode -e '\n${query}\n'`;
+  const kind = (c: string, r: DcgVerdict = rule, ui = true) => decide(r, c, ui).kind;
+
+  test("literal values over backslash-continued lines pass, with or without a person to ask", () => {
+    expect([kind(plain), kind(plain, rule, false)]).toEqual(["allow", "allow"]);
+    expect(kind(`FOO=/tmp/x \\\nnode -e 'console.log(1)'`)).toBe("allow");
+    expect(kind(`node --eval 'console.log(1)'`)).toBe("allow");
+  });
+  test("a value the shell would work out, or an unread tail, keeps the question", () => {
+    for (const c of [plain.replace("/home/travis/k/n/l.so", '"$(pwd)/l.so"'), plain.replace("/home/travis/k/n/l.so", "$HOME/l.so"), plain.replace("/home/travis/k/n/l.so", "`pwd`/l.so"), plain.replace("/home/travis/k/n/l.so", "~/l.so"), `${plain} && rm -rf x`, `${plain} | sh`, `FOO=/tmp/x \\\nnode -e 'console.log(1)'; ls`, `FOO=/tmp/x \\\nbash -c 'console.log(1)'`]) {
+      expect([c, kind(c)]).toEqual([c, "confirm"]);
+    }
+  });
+  test("variables that make node load other code, and scripts that run or delete things, keep the question", () => {
+    for (const c of ["NODE_OPTIONS=--require=/tmp/x.js \\\nnode -e '1'", "LD_PRELOAD=/tmp/x.so \\\nnode -e '1'", "PATH=/tmp \\\nnode -e '1'", `FOO=/tmp/x \\\nnode -e 'require("child_process").execSync("id")'`, `FOO=/tmp/x \\\nnode -e 'require("fs").rmSync("/tmp/y", { recursive: true })'`, `FOO=/tmp/x \\\nnode -e 'eval(process.argv[1])'`]) {
+      expect([c, kind(c)]).toEqual([c, "confirm"]);
+    }
+  });
+  test("only that one rule is let through: another rule on the same command, a deny, and an unanswered dcg are untouched", () => {
+    expect(kind(plain, other)).toBe("confirm");
+    expect(decide({ ...rule, decision: "deny" }, plain, true).kind).toBe("block");
+    expect(decide("failed", plain, true).kind).toBe("confirm");
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: the continued form is let through, the same with $(pwd) is asked about", async () => {
+    const lit = "FOO=/tmp/x \\\nnode -e 'console.log(1)'";
+    const dyn = "FOO=\"$(pwd)/x\" \\\nnode -e 'console.log(1)'";
+    expect([decide(await runDcg(lit, "/tmp"), lit, true).kind, decide(await runDcg(dyn, "/tmp"), dyn, true).kind]).toEqual(["allow", "confirm"]);
+  });
+});
+
+describe("text written into a file by a quoted heredoc is not what the command runs", () => {
+  const body = "for (const c of [`${plain} && rm -rf x`, `${plain} | sh`]) expect(c).toBe(c);";
+  const write = ["cat >> tests/x.test.ts <<'EOF'", body, "EOF"];
+  const kind = async (c: string, check: typeof runDcg) => decide(await check(c, "/tmp"), c, true).kind;
+
+  test("the body goes, the header and the lines around it stay", () => {
+    expect(withoutDataHeredocs(["cd /tmp; " + write[0], body, "EOF", "ls"].join("\n"))).toBe(["cd /tmp; cat >> tests/x.test.ts <<'EOF'", "EOF", "ls"].join("\n"));
+    expect(withoutDataHeredocs(["cat > a <<-'T'", "x", "\tT", "ls"].join("\n"))).toBe(["cat > a <<-'T'", "\tT", "ls"].join("\n"));
+  });
+  test("a body that is run, or might be, is left alone", () => {
+    for (const c of [["cat >> f <<EOF", "$(rm -rf x)", "EOF"], ['cat >> f <<"EOF"', "x", "EOF"], ["cat <<'EOF' | sh", "rm -rf x", "EOF"], ["bash <<'EOF'", "rm -rf x", "EOF"], ["cat >> f <<'EOF'", "rm -rf x"], ["cat >> $F <<'EOF'", "x", "EOF"]]) {
+      expect(withoutDataHeredocs(c.join("\n"))).toBe(c.join("\n"));
+    }
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: written text no longer asks, a command next to it still does", async () => {
+    const plainWrite = [...write, "bun test tests/x.test.ts 2>&1 | tail -5"].join("\n");
+    const withRm = [...write, "rm -rf ../other"].join("\n");
+    expect(await kind(plainWrite, runDcg)).toBe("confirm"); // without the second look, the text alone makes dcg ask
+    expect([await kind(plainWrite, runDcgChecked), await kind(withRm, runDcgChecked)]).toEqual(["allow", "confirm"]);
   });
 });
