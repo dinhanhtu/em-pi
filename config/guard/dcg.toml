@@ -5,6 +5,11 @@
 # Why "ask": a hard deny stops an agent in the middle of routine work. An ask is answered on the phone like any other omp
 # confirmation. A global ask also softens dcg's Critical rules, so the ones with no routine use are pinned to deny below.
 
+[general]
+# dcg's default evaluation budget is 1000 ms. On a loaded machine (several agents, a build) it ran out on commands with an
+# embedded script, and dcg then answered deny or "could not complete" for a command that is fine. omp stops waiting at 5 s.
+hook_timeout_ms = 3000
+
 [policy]
 default_mode = "ask"
 

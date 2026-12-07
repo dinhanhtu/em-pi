@@ -6,6 +6,7 @@ import { REMOVAL_RULE, isIsolatedContainerRun } from "./guard-container.ts";
 import { UNPARSED_HEREDOC_RULE, splitQuotedHeredocs, withPlainBody, withoutDataHeredocs } from "./guard-heredoc.ts";
 import { INLINE_LAUNCHER_RULE, isPlainNodeEval } from "./guard-node.ts";
 import { isProjectRemoval } from "./guard-rm.ts";
+import { withoutSafeSegments } from "./guard-segments.ts";
 
 export type DcgDecision = "allow" | "ask" | "deny" | "warn" | "log";
 export interface DcgVerdict {
@@ -56,14 +57,15 @@ async function runPiece(piece: string, cwd: string, bin: string, timeoutMs: numb
 
 /**
  * runDcg, plus second looks when dcg asked or could not read the command. Text a command only writes into a file
- * (guard-heredoc.ts) is not part of what it runs. Where dcg still cannot read it, the shell part and each quoted heredoc body are
+ * (guard-heredoc.ts) is not part of what it runs, and so are a `mv` inside ~/.cargo/bin, ~/.local/bin or ~/Develop and an `rm` below /tmp
+ * (guard-segments.ts). Where dcg still cannot read it, the shell part and each quoted heredoc body are
  * judged apart, so a real rule hit in any piece still stops it. What no piece can show is allowed: dcg is here to stop removals
  * and the like that it can see, not to ask about every script it cannot parse.
  */
 export async function runDcgChecked(command: string, cwd: string, bin = "dcg", timeoutMs = 5000): Promise<DcgResult> {
   const first = await runDcg(command, cwd, bin, timeoutMs);
   if (first === "missing" || (first !== "failed" && first.decision !== "ask")) return first;
-  const rest = withoutDataHeredocs(command);
+  const rest = withoutSafeSegments(withoutDataHeredocs(command), cwd);
   const second = rest === command ? first : await runDcg(rest, cwd, bin, timeoutMs);
   if (!unread(second)) return second;
   const split = splitQuotedHeredocs(command);

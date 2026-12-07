@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { type DcgVerdict, decide, isExecTool, parseDcg, runDcg, runDcgChecked } from "../extensions/guard-dcg.ts";
 import { splitQuotedHeredocs, withPlainBody, withoutDataHeredocs } from "../extensions/guard-heredoc.ts";
+import { homedir } from "node:os";
+import { withoutSafeSegments } from "../extensions/guard-segments.ts";
 
 const haveDcg = Bun.which("dcg") !== null;
 
@@ -201,7 +203,8 @@ describe("a heredoc dcg cannot parse next to more shell is judged in pieces", ()
     expect(await kind(whole, runDcg)).toBe("confirm"); // without the split, the fence alone makes dcg ask
     const badShell = `${py("x")}\nrm -rf ~/zz-nothing && ls`;
     const badBody = `${["python3 - <<'E'", "import shutil", "shutil.rmtree('/home/travis/Documents')", `print('split on ${fence} are code blocks')`, "E"].join("\n")}\n${tail}`;
-    expect([await kind(whole, runDcgChecked), await kind(badShell, runDcgChecked), await kind(badBody, runDcgChecked)]).toEqual(["allow", "block", "confirm"]);
+    expect([await kind(whole, runDcgChecked), await kind(badShell, runDcgChecked)]).toEqual(["allow", "block"]);
+    expect(await kind(badBody, runDcgChecked)).not.toBe("allow"); // an ask, or a deny when dcg runs out of time on a busy machine
   });
   test.skipIf(!haveDcg)("the same for a body dcg reports as a process substitution (a quote after a backtick pair, then JSX)", async () => {
     const body = ["s=s[:i]+'''/** Starts a routine: or copied from one of `em`'s examples. */", "  const [draft, setDraft] = useState<string | null>(null);", "            {EXAMPLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}", "'''"];
@@ -251,5 +254,46 @@ describe("a script dcg cannot verify is allowed unless a piece of it is a real h
     expect(await kind("rm -rf /home/travis/Documents/x")).toBe("confirm");
     expect(await kind("git reset --hard HEAD~3")).toBe("allow");
     expect(await kind("podman rm -f web")).toBe("allow");
+  });
+});
+
+describe("segments dcg asks about that are routine: a mv in the dev tree, an rm below /tmp", () => {
+  const home = homedir();
+  test("a mv inside ~/.cargo/bin, ~/.local/bin or ~/Develop is taken out of the command; any other mv, and everything around it, stays", () => {
+    expect(withoutSafeSegments("cp t/em ~/.cargo/bin/em.new && mv ~/.cargo/bin/em.new ~/.cargo/bin/em && ~/.cargo/bin/em --version | head -c 3", null)).toBe("cp t/em ~/.cargo/bin/em.new && : && ~/.cargo/bin/em --version | head -c 3");
+    expect(withoutSafeSegments(`mv -f ${home}/Develop/a ${home}/Develop/b\nls`, null)).toBe(":\nls");
+    for (const c of [
+      "mv ~/Documents/x /tmp/x", "mv ~/.cargo/bin/em ~/Documents/em", "mv ~/Develop ~/Develop/x", "mv ~/Develop/../x ~/Develop/y", "mv -t ~/Develop ~/Develop/a",
+      "mv ~/Develop/*.txt ~/Develop/x", "mv ~/Develop/$X ~/Develop/y", "mv ~/Develop/a y", "mv ~/Develop/a", 'echo "mv ~/.cargo/bin/a ~/.cargo/bin/b"', 'mv ~/Develop/a "~/Develop/b', "ls ~/.cargo/bin",
+    ]) {
+      expect([c, withoutSafeSegments(c, null)]).toEqual([c, c]);
+    }
+  });
+  test("an rm below /tmp is taken out, also when reached through cd or a glob; /tmp itself, other places and an unknown folder stay", () => {
+    expect(withoutSafeSegments("cd /tmp/rt; rm -rf s/*; ls", "/work")).toBe("cd /tmp/rt; :; ls");
+    expect(withoutSafeSegments("cd /tmp/rt && rm -rf *", "/work")).toBe("cd /tmp/rt && :");
+    expect(withoutSafeSegments("rm -rf s out/*", "/tmp/rt")).toBe(":");
+    expect(withoutSafeSegments("rm -rf /tmp/rt/s", "/work")).toBe(":");
+    for (const [c, cwd] of [
+      ["rm -rf /tmp/*", "/work"], ["rm -rf /tmp", "/work"], ["rm -rf *", "/tmp"], ["rm -rf s/*", "/work"], ["cd /tmp/rt; rm -rf ../x", "/work"], ["cd /tmp/rt; rm -rf ~/Documents", "/work"],
+      ["cd $D; rm -rf s", "/work"], ["cd /tmp/rt | cat; rm -rf s", "/work"], ["cd /tmp/rt; cd ..; rm -rf s", "/work"], ["cd /tmp/rt; cd ~/Documents; rm -rf s/*", "/work"],
+      ["rm -rf /tmp/a/*/b", "/work"], ["rm -rf s", null], ["rm -rf /tmp/rt/s --no-preserve-root", "/work"], ["rm -rf /tmp/x $HOME", "/work"], ["sudo rm -rf /tmp/x", "/work"],
+    ] as const) {
+      expect([c, withoutSafeSegments(c, cwd)]).toEqual([c, c]);
+    }
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: they go through; moving something out of home, a removal outside /tmp, or a removal next to them does not", async () => {
+    const kind = async (c: string) => decide(await runDcgChecked(c, "/usr"), c, true).kind;
+    const install = "cd ~/Develop/em; git log -1 --format=%h; cp target/debug/em ~/.cargo/bin/em.new && mv ~/.cargo/bin/em.new ~/.cargo/bin/em && ~/.cargo/bin/em routine list --json | head -c 300";
+    expect(await runDcg(install, "/usr")).toMatchObject({ decision: "ask", rule: "core.filesystem:mv-sensitive-source-root-home" }); // dcg alone asks
+    expect(await kind(install)).toBe("allow");
+    expect(await kind("mv ~/Documents/x /tmp/x")).toBe("confirm");
+    expect(await kind("mv ~/.cargo/bin/em ~/Documents/em")).toBe("confirm");
+    expect(await kind(`${install} && rm -rf ~/zz-nothing`)).toBe("block");
+    const scratch = ["cd /tmp/rt; rm -rf s/*; cat > r/t.yml <<'EOF'", "name: t", "EOF", "export A=/tmp/rt/r; ~/Develop/em/target/debug/em routine tick; grep -n x ~/Develop/em/a.rs"].join("\n");
+    expect(await runDcg(scratch, "/usr")).toMatchObject({ decision: "ask", rule: "core.filesystem:rm-rf-general" });
+    expect(await kind(scratch)).toBe("allow");
+    expect(await kind("cd ~/Documents; rm -rf s/*")).toBe("confirm");
+    expect(await kind(`${scratch}\nrm -rf ~/zz-nothing`)).toBe("block");
   });
 });
