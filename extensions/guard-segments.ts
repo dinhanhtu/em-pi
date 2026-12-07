@@ -1,7 +1,9 @@
 // dcg asks about commands that are routine when read as a whole: a `mv` inside ~/.cargo/bin, ~/.local/bin or ~/Develop
 // (`core.filesystem:mv-sensitive-source-root-home` fires on any `mv` that names a home path), and an `rm -rf` of something under
 // /tmp that is reached through `cd /tmp/x; rm -rf s/*` (dcg's own temp exemption covers only an absolute path without a glob).
-// This takes those segments out of a command, so dcg can be asked again about all the rest of it.
+// This takes those segments out of a command, so dcg can be asked again about all the rest of it. It also drops comments: a
+// comment that contains the word `case` ("# the new case fails") makes dcg lose track of `V=$(mktemp -d)` above it, and the
+// `echo x > $V/a` below then asks as a redirect to a dynamic path.
 
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -66,20 +68,33 @@ interface Pieces {
   segs: string[];
   /** seps[i] follows segs[i]; "" after the last one. */
   seps: string[];
+  /** A comment was left out of the segments. */
+  stripped: boolean;
 }
 
-/** The command cut at top-level `;`, `&&`, `||`, `|`, `&` and newlines; null when its quoting cannot be followed. */
-function cut(command: string): Pieces | null {
+/**
+ * The command cut at top-level `;`, `&&`, `||`, `|`, `&` and newlines; null when its quoting cannot be followed. With `comments`,
+ * a `#` that starts a word (outside quotes) ends the line for the segments: the comment is left out.
+ */
+function cut(command: string, comments: boolean): Pieces | null {
   const segs: string[] = [];
   const seps: string[] = [];
   let seg = "";
+  let stripped = false;
   let quote: "'" | '"' | null = null;
+  let escapedAt = -1; // where the segment ended after a backslash pair: that space is part of a word, not between two
   for (let i = 0; i < command.length; i++) {
     const ch = command[i]!;
-    if (ch === "\\") seg += ch + (command[++i] ?? "");
-    else if (quote) {
+    if (ch === "\\") {
+      seg += ch + (command[++i] ?? "");
+      escapedAt = seg.length;
+    } else if (quote) {
       seg += ch;
       if (ch === quote) quote = null;
+    } else if (comments && ch === "#" && (seg === "" || (/\s$/.test(seg) && seg.length !== escapedAt))) {
+      const end = command.indexOf("\n", i);
+      i = end < 0 ? command.length : end - 1;
+      stripped = true;
     } else if (ch === "'" || ch === '"') {
       seg += ch;
       quote = ch;
@@ -94,7 +109,7 @@ function cut(command: string): Pieces | null {
   if (quote) return null;
   segs.push(seg);
   seps.push("");
-  return { segs, seps };
+  return { segs, seps, stripped };
 }
 
 const PLAIN_SEP = new Set(["", ";", "&&", "\n"]);
@@ -106,7 +121,8 @@ const PLAIN_SEP = new Set(["", ";", "&&", "\n"]);
  * commands, pipes and separators are kept as written, so dcg still judges them.
  */
 export function withoutSafeSegments(command: string, cwd: string | null): string {
-  const p = cut(command);
+  // Not with a heredoc: an unquoted one runs `$(…)` even on a line that looks like a comment, and dcg must see that.
+  const p = cut(command, !command.includes("<<"));
   if (!p) return command;
   let here = cwd;
   let changed = false;
@@ -125,7 +141,7 @@ export function withoutSafeSegments(command: string, cwd: string | null): string
     }
     return seg;
   });
-  return changed ? out.map((s, i) => s + p.seps[i]).join("") : command;
+  return changed || p.stripped ? out.map((s, i) => s + p.seps[i]).join("") : command;
 }
 
 // omp loads every file in this directory as an extension and refuses one without a factory; this module is only a library for em-safety.ts.

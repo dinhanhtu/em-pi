@@ -296,4 +296,22 @@ describe("segments dcg asks about that are routine: a mv in the dev tree, an rm 
     expect(await kind("cd ~/Documents; rm -rf s/*")).toBe("confirm");
     expect(await kind(`${scratch}\nrm -rf ~/zz-nothing`)).toBe("block");
   });
+  test("a comment line is left out of what dcg is asked about; a # inside a quote, a word or a heredoc is not a comment", () => {
+    expect(withoutSafeSegments("# why\nls", null)).toBe("\nls");
+    expect(withoutSafeSegments("ls # the new case\ncat x", null)).toBe("ls \ncat x");
+    expect(withoutSafeSegments("echo a; # b; rm -rf ~/x\nls", null)).toBe("echo a; \nls"); // the ; inside the comment does not start a command
+    expect(withoutSafeSegments("# it's here\nls", null)).toBe("\nls"); // a quote in a comment is no quote
+    for (const c of ["echo 'a # b'", 'echo "a # b" && ls', "echo a#b", "echo $#", "echo ${#x}", "echo a\\ #b", "cat <<EOF\n# $(rm -rf ~/x)\nEOF"]) {
+      expect([c, withoutSafeSegments(c, null)]).toEqual([c, c]);
+    }
+  });
+  test.skipIf(!haveDcg)("end to end with the real dcg: a comment with the word case no longer turns an earlier mktemp into a dynamic redirect", async () => {
+    const kind = async (c: string) => decide(await runDcgChecked(c, "/usr"), c, true).kind;
+    const body = ["V=$(mktemp -d); D=$(mktemp -d); mkdir -p $D/src; echo '<p>Hello</p>' > $V/LICENSE.html; echo 'export default 1;' > $D/src/App.tsx", 'node a.mjs --check $D >/dev/null; echo "exit=$?"; rm -rf $V $D'];
+    const whole = ["node t.mjs 2>&1 | tail -4", "# prove the new case fails on the old walker", ...body].join("\n");
+    expect(await runDcg(whole, "/usr")).toMatchObject({ decision: "ask", rule: "core.filesystem:redirect-truncate-dynamic-path" });
+    expect(await kind(whole)).toBe("allow");
+    expect(await kind(`${whole}\nrm -rf ~/zz-nothing`)).toBe("block");
+    expect(await kind(`# the new case\necho x > $HOME/zz-nothing`)).toBe("confirm"); // a real dynamic redirect still asks
+  });
 });
