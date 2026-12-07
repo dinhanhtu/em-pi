@@ -142,3 +142,52 @@ describe("/api/autopilot", () => {
     expect((await call(store, log, undefined, {}))!.status).toBe(401);
   });
 });
+
+describe("telling you it ended", () => {
+  const rig = () => {
+    const d = dir();
+    const gates = join(d, "gates");
+    mkdirSync(gates);
+    const store = new AutopilotStore(join(d, "a.json"));
+    const log = new AutopilotLog(join(d, "l.jsonl"));
+    const sent: { title: string; body: string; view?: string }[] = [];
+    let now = Date.now();
+    const watch = new AutopilotWatch(store, log, () => gates, () => now, async () => {}, async (p) => (sent.push(p), 1));
+    return { store, log, sent, watch, gates, tick: (ms: number) => void (now += ms), at: () => now };
+  };
+
+  test("says what it answered and left once it is turned off, and only once", async () => {
+    const { store, log, sent, watch, gates, tick, at } = rig();
+    store.set({ minutes: 60 }, at());
+    writeFileSync(join(gates, "g1.json"), JSON.stringify(gate("g1")));
+    writeFileSync(join(gates, "g2.json"), JSON.stringify(gate("g2", { options: [{ id: "a", label: "A" }, { id: "b", label: "B" }] })));
+    await watch.check();
+    expect(sent).toEqual([]);
+    expect(log.recent().map((e) => e.action).sort()).toEqual(["answered", "left"]);
+    store.set({ minutes: 0 }, at());
+    await watch.check();
+    await watch.check();
+    expect(sent).toMatchObject([{ title: "Autopilot ended", body: "Answered 1, left 1 for you in the Inbox.", view: "inbox" }]);
+    tick(1000);
+  });
+
+  test("says it too when the time simply runs out, and says nothing needed answering when that is so", async () => {
+    const { store, sent, watch, tick, at } = rig();
+    store.set({ minutes: 60 }, at());
+    await watch.check();
+    tick(61 * 60_000);
+    await watch.check();
+    expect(sent).toMatchObject([{ body: "Nothing needed an answer." }]);
+  });
+
+  test("extending keeps counting from the first start; a server that was never on says nothing", async () => {
+    const { store, sent, watch, tick, at } = rig();
+    await watch.check();
+    expect(sent).toEqual([]);
+    store.set({ minutes: 60 }, at());
+    const first = store.get().since;
+    tick(30 * 60_000);
+    store.set({ minutes: 240 }, at());
+    expect(store.get().since).toBe(first!);
+  });
+});

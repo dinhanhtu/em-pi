@@ -75,7 +75,7 @@ startQueueRunner(queue(), deliver);
 new GateWatch(deliver).start();
 new CommandWatch(deliver).start();
 new RoutineWatch(deliver).start();
-new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, paneAsks(TOKEN)).start();
+new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, paneAsks(TOKEN), deliver).start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 

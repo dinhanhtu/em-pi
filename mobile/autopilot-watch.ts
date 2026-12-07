@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AutopilotLog, AutopilotStore } from "./autopilot.ts";
+import type { PushPayload } from "./push.ts";
 import { decide, isActive, type Question } from "./autopilot-rules.ts";
 import { answerGate, answerGateText } from "./gate-answer.ts";
 import { type GateFile, gatesDir, parseGateFile, tickRoutine } from "./gates.ts";
@@ -23,7 +24,11 @@ export class AutopilotWatch {
     private readonly now: () => number = Date.now,
     /** The other places a question can wait (an agent pane's ask form); each looks at its own and logs. */
     private readonly more: (watch: AutopilotWatch) => Promise<void> = async () => {},
+    /** Told when it ends, so a switch that ran out (or was ended on another device) is not a silent change. */
+    private readonly deliver: (p: PushPayload) => Promise<number> = async () => 0,
   ) {}
+
+  private was: number | null = null;
 
   start(): void {
     setInterval(() => void this.check(), CHECK_MS).unref?.();
@@ -44,8 +49,31 @@ export class AutopilotWatch {
     this.log.record(e, this.now());
   }
 
+  /** What it did since `since`, as the push that tells you it has stopped. */
+  private ended(since: number): PushPayload {
+    const mine = this.log.recent(500).filter((e) => e.at >= since);
+    const answered = mine.filter((e) => e.action === "answered").length;
+    const left = mine.filter((e) => e.action === "left").length;
+    return {
+      title: "Autopilot ended",
+      body: answered + left === 0 ? "Nothing needed an answer." : `Answered ${answered}${left ? `, left ${left} for you in the Inbox` : ""}.`,
+      paneId: null,
+      view: "inbox",
+      tag: "autopilot-ended",
+      kind: "gate",
+    };
+  }
+
   async check(): Promise<void> {
-    if (this.busy || !isActive(this.store.get(), this.now())) return;
+    const s = this.store.get();
+    const on = isActive(s, this.now());
+    if (on) this.was = s.since ?? this.was ?? this.now();
+    else if (this.was !== null) {
+      const since = this.was;
+      this.was = null;
+      await this.deliver(this.ended(since)).catch(() => 0);
+    }
+    if (this.busy || !on) return;
     this.busy = true;
     try {
       this.gates();

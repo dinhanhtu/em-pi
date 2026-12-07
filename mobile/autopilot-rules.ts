@@ -5,6 +5,8 @@
 export interface AutopilotSettings {
   /** When autopilot ends (unix ms); null when it is off. */
   until: number | null;
+  /** When it was last turned on, to count what it did before it ended. */
+  since?: number;
   /** Approve a "commit and push?" question. */
   commit: boolean;
   /** Take the recommended option; type "do the best" where a question needs typing. */
