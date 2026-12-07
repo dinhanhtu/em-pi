@@ -92,7 +92,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
         </details>
       )}
       {listed && k && !k.file && <div className="sub">Editing needs a newer `em` on the computer (run `just build` in the em folder).</div>}
-      {gone && <div className="sub">No routine file by this name any more.</div>}
+      {gone && <div className="sub">em lists no routine by this name, so no check advances it: its file was removed, or it lives in a project folder that is not under Project folders (add the folder back there).</div>}
       {run && <RunHistory routine={name} />}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
