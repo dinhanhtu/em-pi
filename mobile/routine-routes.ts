@@ -9,7 +9,7 @@
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // GET /api/routines/:name/sessions?key=<run key> -> {ok:true, sessions:[{step, status, id, title, needsYou}]}: the agent sessions its steps started (routine-sessions.ts).
-// GET /api/routines/:name/git -> {ok:true, git:{branch, head, changed, ahead, behind, files:[{path, letter}]}|null}: where the routine's project stands in git, new files included (routine-git.ts).
+// GET /api/routines/:name/git -> {ok:true, git:{branch, head, changed, ahead, behind, files:[{path, letter}], remote}|null}: where the routine's project stands in git, new files included (routine-git.ts).
 // GET /api/routines/:name/git/diff?path= -> {ok:true, diff, truncated}: one changed file against HEAD, as a commit of everything would take it.
 // Starting and editing need the dashboard token; reading the list needs auth.
 

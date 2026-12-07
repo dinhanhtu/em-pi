@@ -439,5 +439,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .live-note.live { color: var(--ok); }
 .live-note.stuck { color: var(--bad); }
 .live-note.idle { color: var(--muted); }
+/* A result is two lines of what a step printed, and its end (the CI run) is the part that matters, so it wraps instead of being cut. */
+.sub.result-ok, .sub.result-bad, .sub.result-plain { white-space: normal; overflow-wrap: anywhere; }
 .result-ok { color: var(--ok); }
 .result-bad { color: var(--bad); }

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readStatus } from "../git-run.ts";
-import { routineDiff, routineFolder, routineGit } from "../routine-git.ts";
+import { routineDiff, routineFolder, routineGit, webRemote } from "../routine-git.ts";
 import type { GitStatus } from "../git-status.ts";
 import type { KnownRoutine } from "../routine-known.ts";
 
@@ -60,5 +60,24 @@ describe("the git state of a routine's project", () => {
     expect(await routineDiff("features", "../../etc/passwd", here, readStatus)).toBeNull();
     expect(await routineDiff("loose", "a.txt", list, readStatus)).toBeNull();
     rmSync(dir, { recursive: true });
+  });
+});
+
+describe("the GitHub page of a routine's project", () => {
+  test("ssh, https and .git forms of a GitHub remote give one web address; any other host or shape gives none", () => {
+    for (const u of ["git@github.com:travisdinh/em-pi.git", "ssh://git@github.com/travisdinh/em-pi", "https://github.com/travisdinh/em-pi.git", "https://x-token@github.com/travisdinh/em-pi/\n"]) {
+      expect(webRemote(u)).toBe("https://github.com/travisdinh/em-pi");
+    }
+    for (const u of ["git@gitlab.com:o/r.git", "https://github.com.evil.sh/o/r", "https://github.com/o", "http://github.com/o/r", "/srv/repos/r.git", ""]) {
+      expect(webRemote(u)).toBeNull();
+    }
+  });
+
+  test("the remote rides along with the status, and a routine whose remote cannot be read still gets its status", async () => {
+    const got = await routineGit("features", list, async () => status(1), 5_000_000, async () => "https://github.com/o/r");
+    expect(got?.remote).toBe("https://github.com/o/r");
+    const none = await routineGit("features", list, async () => status(1), 6_000_000, async () => null);
+    expect(none?.branch).toBe("main");
+    expect(none?.remote).toBeNull();
   });
 });

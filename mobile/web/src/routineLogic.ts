@@ -42,9 +42,9 @@ export function resultTone(result: string): "ok" | "bad" | "plain" {
 }
 
 /** The line a card shows for a run's result: its own on a finished run, else the run before's. */
-export function resultNote(r: RoutineRun): { text: string; tone: "ok" | "bad" | "plain" } | null {
+export function resultNote(r: RoutineRun): { label: string; text: string; tone: "ok" | "bad" | "plain" } | null {
   const text = r.result ?? r.previous?.result;
-  return text ? { text: `${r.result ? "Last result" : "Previous run's result"}: ${text}`, tone: resultTone(text) } : null;
+  return text ? { label: `${r.result ? "Last result" : "Previous run's result"}: `, text, tone: resultTone(text) } : null;
 }
 
 /** "failed at scan · 12m ago", "waiting for you at pick · 2h ago", "done · took 4m · 3d ago". */

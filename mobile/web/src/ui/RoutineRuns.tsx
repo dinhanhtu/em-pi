@@ -4,6 +4,7 @@ import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fil
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
+import { ResultText } from "./ResultText.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
@@ -69,7 +70,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     <div className="card">
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
-      {note && <div className={`sub result-${note.tone}`} style={{ overflowWrap: "anywhere" }}>{note.text}</div>}
+      {note && <div className={`sub result-${note.tone}`}>{note.label}<ResultText routine={name} text={note.text} /></div>}
       {live && <div className={`live-note ${live.tone}`} role="status">{live.text}</div>}
       {skipped && <div className="live-note idle" role="status">{skipped}</div>}
       {k?.description && <div className="sub">{k.description}</div>}

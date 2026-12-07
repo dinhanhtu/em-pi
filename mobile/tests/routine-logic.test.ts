@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote } from "../web/src/routineLogic.ts";
+import { namesLinks, resultParts } from "../web/src/resultLinks.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -297,8 +298,28 @@ describe("a run's result line", () => {
   });
 
   test("a finished run shows its own result, an unfinished one the run before's, and a bare one nothing", () => {
-    expect(resultNote(run({ result: "ok · CI: success" }))).toEqual({ text: "Last result: ok · CI: success", tone: "ok" });
-    expect(resultNote(run({ status: "running", previous: { key: "p", finished: null, result: "x · CI: failure" } }))).toEqual({ text: "Previous run's result: x · CI: failure", tone: "bad" });
+    expect(resultNote(run({ result: "ok · CI: success" }))).toEqual({ label: "Last result: ", text: "ok · CI: success", tone: "ok" });
+    expect(resultNote(run({ status: "running", previous: { key: "p", finished: null, result: "x · CI: failure" } }))).toEqual({ label: "Previous run's result: ", text: "x · CI: failure", tone: "bad" });
     expect(resultNote(run({ status: "running" }))).toBeNull();
+  });
+});
+
+describe("links in a result line", () => {
+  const remote = "https://github.com/o/r";
+  test("the commit at the start and the CI run number become links, and the rest stays text", () => {
+    expect(resultParts("1e07b64 · CI: success (run 47853674894); restarted", remote)).toEqual([
+      { text: "1e07b64", href: `${remote}/commit/1e07b64` },
+      { text: " · CI: success (run " },
+      { text: "47853674894", href: `${remote}/actions/runs/47853674894` },
+      { text: "); restarted" },
+    ]);
+  });
+
+  test("prose is never read as a commit, a run number alone is not a hash, and with no remote nothing is linked", () => {
+    expect(resultParts("Nothing new to commit: deadbeef was pushed", remote)).toEqual([{ text: "Nothing new to commit: deadbeef was pushed" }]);
+    expect(resultParts("47853674894 files", remote)[0]).toEqual({ text: "47853674894", href: `${remote}/commit/47853674894` });
+    expect(resultParts("abc1234 · CI: success", null)).toEqual([{ text: "abc1234 · CI: success" }]);
+    expect(namesLinks("Nothing new")).toBe(false);
+    expect(namesLinks("abc1234 x")).toBe(true);
   });
 });
