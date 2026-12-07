@@ -34,6 +34,5 @@
     },
     "allow_paths": []
   },
-  "secret_protection": { "enabled": false, "overrides": {}, "deny_paths": [], "allow_paths": [] },
-  "audit": { "retention_days": 30 }
+  "secret_protection": { "enabled": true, "overrides": {}, "deny_paths": [], "allow_paths": ["/home/vinova/koufu-dev/.env"] }
 }

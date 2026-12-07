@@ -154,6 +154,32 @@ describe("text written into a file by a quoted heredoc is not what the command r
     expect([await kind(plainWrite, runDcgChecked), await kind(withRm, runDcgChecked)]).toEqual(["allow", "confirm"]);
   });
 });
+describe("an inline-launcher-unverified from a cat>file heredoc body is treated as data, not a real hit", () => {
+  // dcg fires inline-launcher-unverified when a variable-assembled executable (C="...cargo"; $C ...) is in
+  // the heredoc body together with an inline-code-like flag (-D). The body is data written to a script file by
+  // the shell, not executed; withoutDataHeredocs strips it so the second look sees only the header + chmod/nohup.
+  const chain = [
+    "cat > /tmp/chain.sh <<'E'",
+    'C="env CAP_MAX=10G capped direnv exec . cargo"',
+    "$C clippy -- -D warnings",
+    "$C build -p rust-cli",
+    "E",
+    "chmod +x /tmp/chain.sh; (nohup /tmp/chain.sh >/tmp/chain.log 2>&1 &); echo started",
+  ].join("\n");
+  const withRm = `${chain}\nrm -rf ~/zz-nothing`;
+
+  test("withoutDataHeredocs strips the body so dcg no longer sees the launcher pattern", () => {
+    const stripped = withoutDataHeredocs(chain);
+    expect(stripped).toBe(["cat > /tmp/chain.sh <<'E'", "E", "chmod +x /tmp/chain.sh; (nohup /tmp/chain.sh >/tmp/chain.log 2>&1 &); echo started"].join("\n"));
+  });
+
+  test.skipIf(!haveDcg)("dcg alone asks; runDcgChecked allows; appending rm -rf to the shell still blocks", async () => {
+    expect(await runDcg(chain, "/usr")).toMatchObject({ decision: "ask", rule: "heredoc.posix:inline-launcher-unverified" });
+    expect(decide(await runDcgChecked(chain, "/usr"), chain, true).kind).toBe("allow");
+    expect(decide(await runDcgChecked(withRm, "/usr"), withRm, true).kind).not.toBe("allow"); // ask or deny
+  });
+});
+
 
 describe("an rm inside a podman run that cannot reach the host", () => {
   const deny = { decision: "deny", reason: "rm on root", rule: "core.filesystem:rm-rf-root-home" } as const;

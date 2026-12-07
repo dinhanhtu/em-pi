@@ -47,4 +47,22 @@ describe("the dcg hook with the shared carve-outs", () => {
     expect((await hook(claude(`${heredoc}\nrm -rf ~/zz-nothing && ls`))).stdout).not.toBe("");
     expect(await hook(claude("ls"))).toEqual({ stdout: "", code: 0 });
   });
+
+  test.skipIf(!haveDcg)("cat>file heredoc body with a variable-assembled executable is allowed by the hook; with rm -rf on the shell line it is not", async () => {
+    // The body of `cat > /tmp/chain.sh <<'E' ... E` is data written to a file; it is not run by the shell.
+    // dcg fires inline-launcher-unverified on it (a $VAR-assembled launcher followed by -D inside the body).
+    // dcg-hook.ts must suppress that ask, and must not suppress rm -rf on the shell line after the heredoc.
+    const chain = [
+      "cat > /tmp/chain.sh <<'E'",
+      'C="env CAP_MAX=10G CAP_HIGH=8G CAP_SWAP=2G capped direnv exec . cargo"',
+      "$C clippy --all -- -D warnings",
+      "$C build -p rust-cli",
+      "E",
+      "chmod +x /tmp/chain.sh; (nohup /tmp/chain.sh >/tmp/chain.log 2>&1 &); echo started",
+    ].join("\n");
+    const bare = Bun.spawn(["dcg"], { stdin: new TextEncoder().encode(claude(chain)), stdout: "pipe", stderr: "ignore" });
+    expect(await new Response(bare.stdout).text()).toContain('"permissionDecision":"ask"'); // plain dcg asks
+    expect(await hook(claude(chain))).toEqual({ stdout: "", code: 0 }); // hook suppresses it
+    expect((await hook(claude(`${chain}\nrm -rf ~/zz-nothing`))).stdout).not.toBe(""); // shell-line removal stays
+  });
 });
