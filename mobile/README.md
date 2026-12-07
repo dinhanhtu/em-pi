@@ -336,6 +336,9 @@ Spec: `specs/002-session-transcripts/`.
 - **Approve from the Panes list.** A pane that needs you shows its permission dialog on its own card, with the same
   buttons as the pane view, so a command can be allowed without opening the pane. The pane view's panel was only offered
   for omp and Claude Code; it now also shows for Gemini CLI and opencode, which the server already answered for.
+- **Long commands in an approval.** The panel shows up to 4000 characters of what a dialog would run (it used to stop at
+  600 with no sign). Past that it ends with "… N more characters not shown. Open the pane to read all of it." A change in
+  the hidden part still makes it a different dialog, so a tap on an old notification cannot approve the new one.
 - **Needs you filter.** While any listed pane is waiting on you, a *Needs you · N* chip sits beside *Agents* and *All
   panes*; it narrows the list to those panes (and works with the search box). It stays visible while on, so it can be
   turned off when nothing is waiting any more.
@@ -855,7 +858,7 @@ unselected so nobody's screen jumps. The dashboard then opens that pane, which i
 
 ## Reading a project's Markdown files
 
-In a pane's Git view, **Docs** lists the Markdown files (`*.md`, `*.markdown`) git knows in that project, tracked or new and not ignored (at most 300, top folder first; a filter box appears past 8), and a tap shows one as a page: tables, headings, lists, links, code. Files are read only from that list, never through a path the browser names; a symbolic link, or a file that resolves outside the project, is refused; a file over 200 KB is cut and says so. *Copy* copies the text. (`GET /api/panes/:id/git/docs` and `/git/doc?path=`, read access like the diffs.) Links between files are not followed yet.
+In a pane's Git view, **Docs** lists the Markdown files (`*.md`, `*.markdown`) git knows in that project, tracked or new and not ignored (at most 300, top folder first; a filter box appears past 8), and a tap shows one as a page: tables, headings, lists, links, code. Files are read only from that list, never through a path the browser names; a symbolic link, or a file that resolves outside the project, is refused; a file over 200 KB is cut and says so. *Copy* copies the text. (`GET /api/panes/:id/git/docs` and `/git/doc?path=`, read access like the diffs.) A relative link to another listed Markdown file (`[guide](docs/guide.md#top)`, `../README.md`, `/CHANGES.md`) opens that file; links to anything else show as plain text, web links open in a new tab.
 
 ## Terminal and SSH from a pane
 

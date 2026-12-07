@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { CopyButton } from "./CopyButton.tsx";
+import { resolveDocLink } from "../markdown.ts";
 import { Markdown } from "./Markdown.tsx";
 
 /** The project's Markdown files: pick one to read it as a page. */
@@ -30,7 +31,7 @@ export function GitDocs({ base }: { base: string }) {
         {!doc && !error && <div className="notice">Loading…</div>}
         {doc && (
           <div className="msg assistant md-file">
-            <Markdown text={doc.text} />
+            <Markdown text={doc.text} files={{ resolve: (h) => resolveDocLink(open, h, docs ?? []), open: setOpen }} />
             {doc.truncated && <div className="sub">Cut at 200 KB.</div>}
             <div className="msg-foot"><span /><CopyButton text={() => doc.text} onError={(m) => window.alert(m)} /></div>
           </div>

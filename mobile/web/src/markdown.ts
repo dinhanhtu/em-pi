@@ -78,3 +78,18 @@ export function parseBlocks(text: string): Block[] {
   flush();
   return out;
 }
+
+/** The project file a relative link points at, or null when it is not one of `docs` (a URL, an anchor, a file git does not list as Markdown). */
+export function resolveDocLink(from: string, href: string, docs: readonly string[]): string | null {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")) return null;
+  let target = href.replace(/[?#].*$/, "");
+  try { target = decodeURIComponent(target); } catch { return null; }
+  if (!target) return null;
+  const parts = target.startsWith("/") ? [] : from.split("/").slice(0, -1);
+  for (const seg of target.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") { if (!parts.pop()) return null; } else parts.push(seg);
+  }
+  const path = parts.join("/");
+  return docs.includes(path) ? path : null;
+}

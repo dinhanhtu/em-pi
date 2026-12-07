@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cells, parseBlocks } from "../web/src/markdown.ts";
+import { cells, parseBlocks, resolveDocLink } from "../web/src/markdown.ts";
 
 describe("markdown blocks", () => {
   test("a table with no blank line before it, as an agent writes it", () => {
@@ -36,5 +36,21 @@ describe("markdown blocks", () => {
   test("a bold line of dashes is not a rule, and three stars are", () => {
     expect(parseBlocks("**done**").map((x) => x.kind)).toEqual(["para"]);
     expect(parseBlocks("***").map((x) => x.kind)).toEqual(["rule"]);
+  });
+});
+
+describe("links between project files", () => {
+  const docs = ["README.md", "docs/guide.md", "docs/api/v1.md", "CHANGES.md"];
+  test("relative to the viewed file, with ./ and ../ and an anchor", () => {
+    expect(resolveDocLink("README.md", "docs/guide.md", docs)).toBe("docs/guide.md");
+    expect(resolveDocLink("docs/guide.md", "./api/v1.md#auth", docs)).toBe("docs/api/v1.md");
+    expect(resolveDocLink("docs/api/v1.md", "../../README.md", docs)).toBe("README.md");
+    expect(resolveDocLink("docs/guide.md", "/CHANGES.md", docs)).toBe("CHANGES.md");
+    expect(resolveDocLink("docs/guide.md", "api/v1%2Emd", docs)).toBe("docs/api/v1.md");
+  });
+  test("not a file link: a URL, an anchor, a file git does not list, a climb above the project", () => {
+    for (const h of ["https://example.com/README.md", "mailto:a@b.c", "#intro", "src/app.ts", "../../../README.md", "missing.md", "//host/README.md"]) {
+      expect(resolveDocLink("docs/guide.md", h, docs)).toBeNull();
+    }
   });
 });

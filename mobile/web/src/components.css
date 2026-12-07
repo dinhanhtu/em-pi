@@ -419,6 +419,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .run-steps li.error { padding: 2px 0; font-size: inherit; }
 
 .md-file { max-width: 100%; margin: 4px 0; }
+.md-file .md-doc { text-decoration: underline; }
 .git-section .doc-path { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; margin: 0; }
 .doc-row { width: 100%; min-height: 44px; text-align: left; background: none; border: 0; box-shadow: none; font: 14px ui-monospace, monospace; overflow-wrap: anywhere; }
 .doc-row .sub { color: var(--muted); }
