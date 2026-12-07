@@ -14,7 +14,10 @@ const failureId = (r: RoutineRun) => `${r.routine}/${r.key}/${r.finished ?? r.st
 function describeFailure(r: RoutineRun): string {
   const step = r.steps.find((s) => s.status === "failed");
   const why = step?.error ?? r.error;
-  return [step ? `Stopped at ${step.id}` : "Run failed", why].filter(Boolean).join(": ");
+  // Retry resumes at the failed step, so how much is already done is what decides whether to tap it.
+  const done = r.steps.filter((s) => s.status === "done").length;
+  const head = step ? `Stopped at ${step.id}${done ? ` after ${done} ${done === 1 ? "step" : "steps"} done` : ""}` : "Run failed";
+  return [head, why].filter(Boolean).join(": ");
 }
 
 /** Skipped steps are a `when` that was false; a run where every one was skipped did nothing, which the person should hear. */

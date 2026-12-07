@@ -29,7 +29,15 @@ describe("RoutineWatch", () => {
     await watch.check();
     await watch.check();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ title: "Routine failed: jira-triage", body: "Stopped at post: login expired", view: "inbox", kind: "gate", paneId: null, routine: "jira-triage", actions: [{ action: "routine:retry", title: "Retry" }] });
+    expect(sent[0]).toMatchObject({ title: "Routine failed: jira-triage", body: "Stopped at post after 1 step done: login expired", view: "inbox", kind: "gate", paneId: null, routine: "jira-triage", actions: [{ action: "routine:retry", title: "Retry" }] });
+  });
+
+  test("a failure at the first step does not claim any step was done", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    set([run({ steps: [{ id: "scan", status: "failed", error: "no login" }, { id: "post", status: "pending" }] })]);
+    await watch.check();
+    expect(sent[0]?.body).toBe("Stopped at scan: no login");
   });
 
   test("a retry that fails again is announced again, a run still running is not", async () => {
