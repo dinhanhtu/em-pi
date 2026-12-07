@@ -1,9 +1,9 @@
 ---
 name: sdd-new-plugin
-description: Scaffold and implement a new AI Workspace plugin using the SDD pipeline
+description: Scaffold and implement a new Earth Mind plugin using the SDD pipeline
 ---
 
-Create a new AI Workspace plugin from scratch.
+Create a new Earth Mind plugin from scratch.
 
 ## Arguments
 
@@ -13,7 +13,7 @@ Provide: plugin name/idea. Example: "Git Dashboard — show recent commits and b
 
 ## What is a Plugin?
 
-A plugin extends the AI Workspace dashboard with a new page/feature. It lives in `plugins/<id>/` and has:
+A plugin extends the Earth Mind dashboard with a new page/feature. It lives in `plugins/<id>/` and has:
 
 ```
 plugins/<id>/
@@ -56,7 +56,7 @@ export function mount(container) {
     // container is a plain DOM element — build UI here
     // Use DOM APIs (createElement, textContent) — NOT innerHTML with user data
     // Call /api/plugins/<id>/your-route for backend data
-    // Call /api/* for built-in AI Workspace APIs (tasks, artifacts, RAG, etc.)
+    // Call /api/* for built-in Earth Mind APIs (tasks, artifacts, RAG, etc.)
 }
 ```
 

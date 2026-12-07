@@ -1,9 +1,9 @@
 ---
 name: aiw-start
-description: Start the AI Workspace browser dashboard for the current project. NOTE — AI tools (search_project, list_tasks, etc.) work without this via the global MCP plugin. Only needed to open the visual dashboard (Task Board, Project Planner, War Room, Architecture).
+description: Start the Earth Mind browser dashboard for the current project. NOTE — AI tools (search_project, list_tasks, etc.) work without this via the global MCP plugin. Only needed to open the visual dashboard (Task Board, Project Planner, War Room, Architecture).
 ---
 
-Start the AI Workspace **browser dashboard** for this project.
+Start the Earth Mind **browser dashboard** for this project.
 
 > **Note:** AI tools (`search_project`, `list_tasks`, `update_task`, etc.) are always available
 > via the global MCP plugin — you do NOT need the dashboard running for AI work.
@@ -77,7 +77,7 @@ curl -s http://127.0.0.1:<port>/api/info
 Report to the user:
 
 ```
-✓ AI Workspace started: http://localhost:<port>
+✓ Earth Mind started: http://localhost:<port>
   Project: <projectName from /api/info>
   Open in browser or click the URL above.
 ```

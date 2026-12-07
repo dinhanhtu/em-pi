@@ -1,6 +1,6 @@
 {
   "name": "em-sdd",
-  "description": "SDD pipeline crew for AI Workspace projects — spec → plan → implement → review",
+  "description": "SDD pipeline crew for Earth Mind projects — spec → plan → implement → review",
   "version": "0.1.0",
   "members": [
     {

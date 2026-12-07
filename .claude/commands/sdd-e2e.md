@@ -36,7 +36,7 @@ run), `--report-only` (regenerate the report from the last run without re-runnin
 2. **Require test cases.** Read `specs/{slug}/testcases.json`. If missing, stop and tell the user to
    run `/sdd-testcases {slug}` first — that artifact is the source of truth for what to test.
 3. **Reuse a running instance, else boot.** FIRST probe whether the app is already serving (e.g. the
-   AI Workspace dashboard via `em start` is a **singleton per project root** — trying to boot a second
+   Earth Mind dashboard via `em start` is a **singleton per project root** — trying to boot a second
    instance fails with "already running on port N"). If something answers, set `BASE_URL` to it and skip
    booting. Only if nothing is running: find the dev-server command + port (npm/pnpm/yarn script, framework
    default port, Procfile, backend run command) and start it via `with_server.py` (`--help` shows

@@ -170,7 +170,7 @@ async function send(message) {
 async function run() {
   // Inject context: workspace constitution + rules
   await send(
-    `You are implementing feature "${slug}" in an AI Workspace project using the SDD pipeline.
+    `You are implementing feature "${slug}" in an Earth Mind project using the SDD pipeline.
 Read the project constitution from specs/constitution.md and code quality rules from .ai-workspace/rules.json before proceeding.
 Reply with "Ready." when loaded.`
   );

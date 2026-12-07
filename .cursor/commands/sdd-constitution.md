@@ -3,7 +3,7 @@ name: sdd-constitution
 description: Create or update project constitution with core principles
 ---
 
-Create or update the project constitution for this AI Workspace project.
+Create or update the project constitution for this Earth Mind project.
 
 ## Instructions
 

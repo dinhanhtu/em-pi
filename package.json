@@ -1,7 +1,7 @@
 {
   "name": "@em-ai/pi-skills",
   "version": "0.5.0",
-  "description": "AI Workspace (em) SDD pipeline and workspace skills for Pi coding agent — unified em-pi-core",
+  "description": "Earth Mind (em) SDD pipeline and workspace skills for Pi coding agent — unified em-pi-core",
   "keywords": [
     "pi-package",
     "sdd",

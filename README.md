@@ -1,8 +1,8 @@
 # @em-ai/pi-skills
 
-> AI Workspace (em) SDD pipeline and workspace skills for [Pi](https://pi.dev/) coding agent.
+> Earth Mind (em) SDD pipeline and workspace skills for [Pi](https://pi.dev/) coding agent.
 
-Brings the full **Spec-Driven Development (SDD)** pipeline from [AI Workspace](https://github.com/travisdinh/ai-workspace) into Pi — and lets em use Pi as its execution engine. Two directions, one package.
+Brings the full **Spec-Driven Development (SDD)** pipeline from [Earth Mind](https://github.com/travisdinh/ai-workspace) into Pi — and lets em use Pi as its execution engine. Two directions, one package.
 
 ## What's included
 
