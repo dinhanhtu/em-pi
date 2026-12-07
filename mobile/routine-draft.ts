@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MODEL_RE } from "./routine-models.ts";
 import { isFolder } from "./routine-projects.ts";
 import { type Done, EXAMPLES, MAX_ROUTINE_BYTES, em, fail, validated } from "./routine-files.ts";
 
@@ -54,9 +55,9 @@ function prompt(instruction: string, current: string | null, examples: string[],
   return `${GUIDE}\n\n${ex}${edit}${where}\n\nThe request:\n${instruction.trim()}`;
 }
 
-function omp(text: string): Promise<{ ok: true; out: string } | { ok: false; error: string }> {
+function omp(text: string, model: string | null): Promise<{ ok: true; out: string } | { ok: false; error: string }> {
   const cwd = mkdtempSync(join(tmpdir(), "routine-draft-"));
-  const args = ["-p", "--no-tools", "--no-session", "--no-extensions", "--no-skills", "--no-rules", "--no-context-files", "--no-lsp", "--no-title", text];
+  const args = ["-p", "--no-tools", "--no-session", "--no-extensions", "--no-skills", "--no-rules", "--no-context-files", "--no-lsp", "--no-title", ...(model ? ["--model", model] : []), text];
   return new Promise((done) => {
     const child = execFile(process.env.EM_ROUTINE_OMP_BIN || "omp", args, { cwd, timeout: 150_000, maxBuffer: 1024 * 1024 }, (e, out, err) => {
       rmSync(cwd, { recursive: true, force: true });
@@ -78,14 +79,14 @@ function named(yaml: string, name: string): string {
   return /^name:.*$/m.test(yaml) ? yaml.replace(/^name:.*$/m, `name: ${name}`) : `name: ${name}\n${yaml}`;
 }
 
-async function work(job: Draft, instruction: string, current: string | null, name: string | null, project: string | null): Promise<void> {
+async function work(job: Draft, instruction: string, current: string | null, name: string | null, project: string | null, model: string | null): Promise<void> {
   try {
     const shown = await Promise.all(EXAMPLES.map((x) => em(["example", x])));
     if (shown.some((r) => r.code !== 0 || !r.out.trim())) throw new Error("`em` could not print its examples (is it the new build?).");
     const base = prompt(instruction, current, shown.map((r) => r.out), project);
     let ask = base;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const a = await omp(ask);
+      const a = await omp(ask, model);
       if (!a.ok) throw new Error(a.error);
       const raw = yamlOf(a.out);
       if (!raw) throw new Error("The agent answered without a routine file.");
@@ -100,18 +101,19 @@ async function work(job: Draft, instruction: string, current: string | null, nam
   }
 }
 
-/** Starts writing; one at a time, because each is a model call. `current` is the text to change, `name` the name the file has to carry, `project` the folder the routine will live in. */
-export function startDraft(instruction: string, current: string | null, name: string | null, project: string | null = null): Done<{ id: string }> {
+/** Starts writing; one at a time, because each is a model call. `current` is the text to change, `name` the name the file has to carry, `project` the folder the routine will live in, `model` what omp is asked to use (its own default when null). */
+export function startDraft(instruction: string, current: string | null, name: string | null, project: string | null = null, model: string | null = null): Done<{ id: string }> {
   const now = Date.now();
   for (const [id, j] of jobs) if (j.state !== "working" && now - j.at > KEEP_MS) jobs.delete(id);
   if (!instruction.trim() || instruction.length > MAX_WORDS) return fail(400, `Describe it in 1 to ${MAX_WORDS} characters.`);
   if (current !== null && Buffer.byteLength(current) > MAX_ROUTINE_BYTES) return fail(413, "A routine file is at most 64 KB.");
   if (name !== null && !NAME.test(name)) return fail(400, "A name is letters, digits, - and _ (up to 64).");
   if (project !== null && !isFolder(project)) return fail(400, "Name the project folder as a full path.");
+  if (model !== null && !MODEL_RE.test(model)) return fail(400, "That is not a model name omp knows how to take.");
   if ([...jobs.values()].some((j) => j.state === "working")) return fail(429, "Another routine is being written; try again in a minute.");
   const job: Draft = { id: randomUUID(), state: "working", at: now };
   jobs.set(job.id, job);
-  void work(job, instruction, current, name, project);
+  void work(job, instruction, current, name, project, model);
   return { ok: true, id: job.id };
 }
 

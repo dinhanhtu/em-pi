@@ -31,7 +31,7 @@ case "$2" in
   example) printf '# an example\\n# Copy to somewhere\\nname: %s\\nsteps: []\\n' "$3";;
 esac
 `);
-  writeFileSync(bin, `#!/bin/sh\nfor last; do :; done\nprintf %s "$last" > ${promptFile}\n${omp}\n`);
+  writeFileSync(bin, `#!/bin/sh\nfor last; do :; done\nprintf %s "$last" > ${promptFile}\nprintf '%s\\n' "$@" > ${promptFile}.args\n${omp}\n`);
   chmodSync(em, 0o755);
   chmodSync(bin, 0o755);
   process.env.EM_ROUTINE_BIN = em;
@@ -61,6 +61,15 @@ const GOOD = "Here you go:\n```yaml\n# every morning\nname: whatever\nsteps: [a]
 
 describe("writing a routine from plain words", () => {
   beforeEach(() => fakes(`cat <<'EOF'\n${GOOD}\nEOF`));
+
+  test("a model the person names is passed to omp as --model; none leaves omp to choose; a name that could be a flag is refused", async () => {
+    const args = () => readFileSync(`${promptFile}.args`, "utf8").split("\n");
+    await draft({ instruction: "run the tests", name: "nightly", model: "anthropic/claude-opus-5" });
+    expect(args().slice(args().indexOf("--model"), args().indexOf("--model") + 2)).toEqual(["--model", "anthropic/claude-opus-5"]);
+    await draft({ instruction: "run the tests", name: "nightly" });
+    expect(args()).not.toContain("--model");
+    for (const bad of ["--api-key=x", "a b", "x;rm"]) expect((await call("POST", "/api/routines/draft", { instruction: "x", model: bad })).status).toBe(400);
+  });
 
   test("a project folder is told to the agent, and one that is not a full path is refused", async () => {
     await draft({ instruction: "run the tests", name: "nightly", project: "/code/shop" });

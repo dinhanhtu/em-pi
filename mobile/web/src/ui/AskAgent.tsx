@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
+import { useStoredText } from "../hooks.ts";
 
 type Draft = { state: "working" | "done" | "failed"; yaml?: string; summary?: string; problem?: string; error?: string };
 
@@ -19,6 +20,8 @@ export function AskAgent({ current, name, project, label, placeholder, initial, 
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [model, setModel] = useStoredText("em-pi.routine-model", "");
+  const [models, setModels] = useState<string[] | null>(null);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
   useEffect(() => {
@@ -27,13 +30,20 @@ export function AskAgent({ current, name, project, label, placeholder, initial, 
     return () => clearInterval(t);
   }, [busy]);
 
+  // omp lists hundreds of models and takes a while to say so: ask once, when the box is first used.
+  const loadModels = () => {
+    if (models !== null) return;
+    setModels([]);
+    get<{ models: string[] }>("/api/routines/models").then((r) => alive.current && setModels(r.models), () => {});
+  };
+
   const write = async () => {
     setBusy(true);
     setSeconds(0);
     setError(null);
     setNote(null);
     try {
-      const { id } = await post<{ id: string }>("/api/routines/draft", { instruction: words, yaml: current, name, project: project || undefined });
+      const { id } = await post<{ id: string }>("/api/routines/draft", { instruction: words, yaml: current, name, project: project || undefined, model: model.trim() || undefined });
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000));
         if (!alive.current) return;
@@ -57,6 +67,11 @@ export function AskAgent({ current, name, project, label, placeholder, initial, 
       <label className="field">
         <span>{label}</span>
         <textarea aria-label={label} rows={3} placeholder={placeholder} value={words} disabled={busy} onChange={(e) => setWords(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Model that writes it (optional)</span>
+        <input aria-label="Model that writes it" list="routine-models" placeholder="omp's own default" value={model} disabled={busy} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ width: "100%", boxSizing: "border-box", minHeight: 44, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg)", color: "inherit", padding: "0 12px", font: "inherit", fontSize: 15 }} onFocus={loadModels} onChange={(e) => setModel(e.target.value)} />
+        <datalist id="routine-models">{(models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
       </label>
       {error && <div className="error" role="alert">{error}</div>}
       {note && <div className="notice" role="status">{note}</div>}

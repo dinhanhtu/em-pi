@@ -5,6 +5,7 @@
 // POST /api/routines/new {name, yaml, project?} -> {ok:true, file}: a new routine from text em accepts, in the personal folder or a project's.
 // GET /api/routines/projects -> {ok:true, projects, candidates}; POST {folder} adds a project folder, DELETE ?folder= takes it off (routine-projects.ts).
 // POST /api/routines/draft {instruction, yaml?, name?, project?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
+// GET /api/routines/models -> {ok:true, models:[names omp accepts on --model]} (routine-models.ts); a draft may carry {model}.
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // GET /api/routines/:name/sessions?key=<run key> -> {ok:true, sessions:[{step, status, id, title, needsYou}]}: the agent sessions its steps started (routine-sessions.ts).
@@ -13,6 +14,7 @@
 import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
 import { clearRuns } from "./routine-clear.ts";
+import { ompModels } from "./routine-models.ts";
 import { setRoutineOption } from "./routine-option.ts";
 import { runOutput } from "./routine-output.ts";
 import { runSessions } from "./routine-sessions.ts";
@@ -50,6 +52,10 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     if (denied) return denied;
     return reply(await clearRuns(decodeURIComponent(past[1]!)));
   }
+  if (url.pathname === "/api/routines/models" && req.method === "GET") {
+    if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    return Response.json({ ok: true, models: await ompModels() });
+  }
   const drafted = url.pathname.match(/^\/api\/routines\/draft\/([\w-]+)$/);
   if (drafted && req.method === "GET") {
     const denied = requireWrite(req, token);
@@ -60,9 +66,9 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/routines/draft" && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
-    const b = (await req.json().catch(() => null)) as { instruction?: unknown; yaml?: unknown; name?: unknown; project?: unknown } | null;
+    const b = (await req.json().catch(() => null)) as { instruction?: unknown; yaml?: unknown; name?: unknown; project?: unknown; model?: unknown } | null;
     if (typeof b?.instruction !== "string") return Response.json({ ok: false, error: "Describe what the routine should do." }, { status: 400 });
-    return reply(startDraft(b.instruction, typeof b.yaml === "string" ? b.yaml : null, typeof b.name === "string" ? b.name : null, typeof b.project === "string" ? b.project : null));
+    return reply(startDraft(b.instruction, typeof b.yaml === "string" ? b.yaml : null, typeof b.name === "string" ? b.name : null, typeof b.project === "string" ? b.project : null, typeof b.model === "string" && b.model ? b.model : null));
   }
   if (url.pathname === "/api/routine-file" || url.pathname === "/api/routine-file/check" || url.pathname === "/api/routines/new") {
     const denied = requireWrite(req, token);
