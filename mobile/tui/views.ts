@@ -1,11 +1,12 @@
 // What each text screen shows, as lines. Pure: the wording, order and numbers come from the phone's own logic, so the two never disagree.
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
-import { agoLabel, cardContext, compact, filterPanes, gitLabel, money, paneTitle, runLength, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
-import type { Entry, GateItem, Pane, Quota, RoutineRun, SessionRow } from "../web/src/types.ts";
-import { c, pad, wrap } from "./term.ts";
+import { agoLabel, cardContext, compact, filterPanes, gitLabel, money, paneTitle, runLength, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
+import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import { c, clip, pad, wrap } from "./term.ts";
 
-export const TABS = ["panes", "inbox", "sessions"] as const;
+export const TABS = ["panes", "inbox", "sessions", "stats"] as const;
+export const RANGES: StatsRange[] = ["today", "7d", "30d", "all"];
 export type Tab = (typeof TABS)[number];
 
 const DOT = { attention: c.red("●"), working: c.yellow("●"), idle: c.green("●") } as const;
@@ -66,6 +67,17 @@ export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: 
     out.push(mark(`${pad(s.agent, 6)} ${pad(s.project, 16)} ${pad(s.title || "(untitled)", Math.max(10, w - 52))} ${c.dim(`${agoLabel(s.updated)}  ${cost}`)}`, i === sel, w));
   }
   return out;
+}
+
+/** Requests, cost and tokens per agent for a range, as the phone's Stats screen lists them. */
+export function statsItems(agents: AgentTotal[], range: StatsRange, w: number): string[] {
+  const row = (name: string, req: string, cost: string, tok: string) => `${pad(name, 10)}${pad(req, 12, true)}${pad(cost, 12, true)}${pad(tok, 12, true)}`;
+  const out = [`Range: ${RANGES.map((r) => (r === range ? c.inverse(` ${r} `) : ` ${r} `)).join("")}`, "", c.dim(row("", "Requests", "Cost", "Tokens"))];
+  for (const a of agents) out.push(row(a.source, a.available ? compact(a.requests) : "–", !a.available ? "–" : a.cost === null ? "n/a" : money(a.cost), a.available ? compact(a.tokens) : "–"));
+  const all = sumTotals(agents);
+  if (agents.filter((a) => a.available).length > 1) out.push(c.bold(row("All", compact(all.requests), `${money(all.cost)}${all.costMissing ? "*" : ""}`, compact(all.tokens))));
+  if (all.costMissing) out.push("", c.dim("* leaves out agents with no cost figure (agy is quota-based)."));
+  return out.map((l) => clip(l, w));
 }
 
 export function gateForm(g: GateItem, cursor: number, picked: Set<string>, typed: string, w: number): string[] {

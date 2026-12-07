@@ -14,7 +14,7 @@ function option(name: string): string | undefined {
 }
 
 if (Bun.argv.includes("--help") || Bun.argv.includes("-h")) {
-  console.log("bun mobile/tui.ts [--url http://127.0.0.1:4790] [--token T]\nKeys: 1/2/3 or Tab switch · ↑↓ move · Enter open · r refresh · A autopilot · q quit");
+  console.log("bun mobile/tui.ts [--url http://127.0.0.1:4790] [--token T]\nKeys: 1-4 or Tab switch · ↑↓ move · Enter open · r refresh · A autopilot · q quit");
   process.exit(0);
 }
 if (!process.stdin.isTTY || !process.stdout.isTTY) {

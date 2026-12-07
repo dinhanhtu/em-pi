@@ -157,3 +157,34 @@ describe("the app", () => {
     expect(calls[1]).toEqual({ path: "/api/autopilot", body: { minutes: 0 } });
   });
 });
+
+describe("the stats screen", () => {
+  const agents = [{ source: "omp", available: true, requests: 1200, cost: 12.5, tokens: 3_400_000, asOf: 1 }, { source: "agy", available: true, requests: 30, cost: null, tokens: 90_000, asOf: 1 }, { source: "claude", available: false, requests: 0, cost: null, tokens: 0, asOf: null }];
+  const gets: string[] = [];
+  const mk = () => {
+    const api = new Api("http://x", null);
+    api.get = (async (path: string) => (gets.push(path), path.startsWith("/api/stats/summary") ? { ok: true, agents } : path === "/api/gates" ? { gates: [] } : path === "/api/routines" ? { runs: [] } : { ok: true })) as typeof api.get;
+    return new App(api, () => ({ w: 80, h: 20 }), () => {});
+  };
+
+  test("key 4 opens it, lists each agent with the phone's figures, and [ ] change the range", async () => {
+    const app = mk();
+    app.key("4");
+    await Bun.sleep(20);
+    expect(app.tab).toBe("stats");
+    const text = renderApp(app).join("\n");
+    expect(text).toContain("12.50");
+    expect(text).toContain("3.4M");
+    expect(text).toContain("n/a");
+    expect(text).toContain("leaves out agents with no cost figure");
+    expect(gets).toContain("/api/stats/summary?range=7d");
+    app.key("]");
+    await Bun.sleep(20);
+    expect(app.range).toBe("30d");
+    expect(gets).toContain("/api/stats/summary?range=30d");
+    app.key("[");
+    app.key("[");
+    await Bun.sleep(20);
+    expect(app.range).toBe("today");
+  });
+});

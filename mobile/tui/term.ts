@@ -56,7 +56,11 @@ export function clip(s: string, width: number): string {
   return `${out}…\x1b[0m`;
 }
 
-export const pad = (s: string, width: number): string => clip(s, width) + " ".repeat(Math.max(0, width - visible(clip(s, width))));
+export function pad(s: string, width: number, right = false): string {
+  const fit = clip(s, width);
+  const fill = " ".repeat(Math.max(0, width - visible(fit)));
+  return right ? fill + fit : fit + fill;
+}
 
 /** Plain text broken into lines of at most `width` characters, at spaces where it can. */
 export function wrap(text: string, width: number): string[] {

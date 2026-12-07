@@ -1,10 +1,10 @@
 // The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
 // is a call to the dashboard, and the next poll shows the result.
 
-import type { Entry, GateItem, Pane, Quota, RoutineRun, SessionRow } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
-import { TABS, listedPanes, type Tab } from "./views.ts";
+import { RANGES, TABS, listedPanes, type Tab } from "./views.ts";
 
 export type Mode =
   | { k: "list" }
@@ -16,11 +16,13 @@ export type Mode =
 export class App {
   tab: Tab = "panes";
   mode: Mode = { k: "list" };
-  sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0 };
+  sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0 };
   panes: Pane[] = [];
   gates: GateItem[] = [];
   runs: RoutineRun[] = [];
   sessions: SessionRow[] = [];
+  stats: AgentTotal[] = [];
+  range: StatsRange = "7d";
   quota: Quota | null = null;
   autopilotUntil: number | null = null;
   toast: { text: string; bad: boolean } | null = null;
@@ -65,6 +67,13 @@ export class App {
   async loadSessions(): Promise<void> {
     const r = await this.run(() => this.api.get<{ sessions: SessionRow[] }>("/api/sessions?limit=60"));
     if (r) this.sessions = r.sessions;
+    this.redraw();
+  }
+
+  async loadStats(): Promise<void> {
+    const range = this.range;
+    const r = await this.run(() => this.api.get<{ agents: AgentTotal[] }>(`/api/stats/summary?range=${range}`));
+    if (r && range === this.range) this.stats = r.agents;
     this.redraw();
   }
 
@@ -169,11 +178,13 @@ export class App {
     else if (k === "up" || k === "k") this.sel[this.tab] = Math.max(0, this.sel[this.tab] - 1);
     else if (k === "down" || k === "j") this.sel[this.tab]++;
     else if (k === "enter") await this.open();
-    else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined]);
+    else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined, this.tab === "stats" ? this.loadStats() : undefined]);
+    else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), await this.loadStats();
     else if (k === "A") await this.autopilot();
     else if (k === "h" && this.tab === "sessions") this.handover();
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
-    const count = this.tab === "panes" ? listedPanes(this.panes).length : this.tab === "inbox" ? this.gates.length : this.sessions.length;
+    if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
+    const count = this.tab === "panes" ? listedPanes(this.panes).length : this.tab === "inbox" ? this.gates.length : this.tab === "sessions" ? this.sessions.length : 0;
     this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
   }
 
