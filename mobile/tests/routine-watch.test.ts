@@ -43,4 +43,31 @@ describe("RoutineWatch", () => {
     await watch.check();
     expect(sent.map((p) => p.body)).toEqual(["Run failed: boom", "Run failed: boom"]);
   });
+
+  const stuck = (o: Partial<RoutineRun> = {}) => run({ status: "running", finished: null, live: false, current: { step: "build", since: "2026-12-07T09:00:30+08:00" }, ...o });
+
+  test("a run nothing advances is announced on the second look that finds it stuck, once", async () => {
+    const { watch, sent, set } = setup([]);
+    await watch.check();
+    set([stuck()]);
+    await watch.check();
+    expect(sent).toHaveLength(0);
+    await watch.check();
+    await watch.check();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ title: "Routine stuck: jira-triage", body: "Stopped without finishing build: nothing is running it.", view: "inbox", routine: "jira-triage" });
+  });
+
+  test("a run that is moving again before the second look, one with a lock, and one stuck at startup are not announced", async () => {
+    const { watch, sent, set } = setup([stuck({ key: "old" })]);
+    await watch.check();
+    set([stuck()]);
+    await watch.check();
+    set([stuck({ live: true })]);
+    await watch.check();
+    set([stuck({ key: "old" })]);
+    await watch.check();
+    await watch.check();
+    expect(sent).toHaveLength(0);
+  });
 });

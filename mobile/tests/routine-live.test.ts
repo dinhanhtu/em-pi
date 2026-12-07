@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lockHeld, withLive } from "../routine-live.ts";
+import { isStuck, lockHeld, withLive } from "../routine-live.ts";
 import { parseRun } from "../routine-runs.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-live-"));
@@ -44,5 +44,20 @@ describe("is anything working on a run", () => {
     const done = parseRun(JSON.stringify({ routine: "r", key: "k", status: "done", started: "2026-12-07T09:00:00Z", steps: {} }))!;
     expect(withLive(done).live).toBeUndefined();
     expect(parseRun(JSON.stringify({ routine: "r", key: "k", status: "running", started: "x", current: { step: 5 }, steps: {} }))!.current).toBeUndefined();
+  });
+});
+
+describe("isStuck", () => {
+  const NOW = Date.parse("2026-12-07T09:20:00Z");
+  const run = (o: Record<string, unknown>) => ({ ...parseRun(JSON.stringify({ routine: "r", key: "k", status: "running", started: "2026-12-07T09:00:00Z", steps: {} }))!, live: false, ...o });
+  test("a named command with no lock is stuck; with a lock it is not", () => {
+    expect(isStuck(run({ current: { step: "a", since: "x" } }), NOW)).toBe(true);
+    expect(isStuck(run({ current: { step: "a", since: "x" }, live: true }), NOW)).toBe(false);
+  });
+  test("a run with no step for over 15 minutes is stuck; a younger one, one with steps, and one not running are not", () => {
+    expect(isStuck(run({}), NOW)).toBe(true);
+    expect(isStuck(run({}), Date.parse("2026-12-07T09:10:00Z"))).toBe(false);
+    expect(isStuck(run({ steps: [{ id: "a", status: "done" }] }), NOW)).toBe(false);
+    expect(isStuck(run({ status: "done" }), NOW)).toBe(false);
   });
 });

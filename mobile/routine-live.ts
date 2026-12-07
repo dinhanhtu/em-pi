@@ -24,3 +24,9 @@ export function lockHeld(routine: string, now = Date.now()): boolean {
 }
 
 export const withLive = (r: RoutineRun): RoutineRun => (r.status === "running" ? { ...r, live: lockHeld(r.routine) } : r);
+
+const NO_STEP_MS = 15 * 60_000;
+
+/** A run marked running that nothing is advancing: it names a command but no lock is held (the tick that ran it died), or no tick has started a single step for a quarter of an hour. The card says the same (`liveNote` in the web code). */
+export const isStuck = (r: RoutineRun, now = Date.now()): boolean =>
+  r.status === "running" && r.live === false && (r.current !== undefined || (r.steps.length === 0 && now - Date.parse(r.started) > NO_STEP_MS));

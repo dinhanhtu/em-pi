@@ -1,7 +1,8 @@
-// Pushes a notification when an `em routine` run fails (an expired login, a broken step), so an overnight
-// failure is not found by opening the Inbox. It shares the "Routine questions" switch: both are a routine
+// Pushes a notification when an `em routine` run fails (an expired login, a broken step) or is stuck (nothing advances it), so an
+// overnight failure is not found by opening the Inbox. It shares the "Routine questions" switch: both are a routine
 // needing the person, and both open the Inbox.
 
+import { isStuck } from "./routine-live.ts";
 import { type RoutineRun, listRoutineRuns } from "./routine-runs.ts";
 import type { PushPayload } from "./push.ts";
 
@@ -19,6 +20,8 @@ function describeFailure(r: RoutineRun): string {
 export class RoutineWatch {
   private readonly seen = new Set<string>();
   private primed = false;
+  /** Stuck runs seen once; the lock is taken a moment after a tick starts, so a run is announced when the next look still finds it stuck. */
+  private readonly maybeStuck = new Set<string>();
 
   constructor(
     private readonly deliver: (p: PushPayload) => Promise<number>,
@@ -46,7 +49,37 @@ export class RoutineWatch {
       });
       sent++;
     }
+    sent += await this.announceStuck();
     this.primed = true;
+    return sent;
+  }
+
+  private async announceStuck(): Promise<number> {
+    let sent = 0;
+    const now = new Set<string>();
+    for (const r of this.runs()) {
+      if (!isStuck(r)) continue;
+      const id = `${r.routine}/${r.key}/stuck`;
+      now.add(id);
+      if (!this.primed) {
+        this.seen.add(id);
+        continue;
+      }
+      if (this.seen.has(id) || !this.maybeStuck.has(id)) continue;
+      this.seen.add(id);
+      await this.deliver({
+        title: `Routine stuck: ${r.routine}`.slice(0, 200),
+        body: (r.current ? `Stopped without finishing ${r.current.step}: nothing is running it.` : "Nothing has picked this run up for a while.").slice(0, 400),
+        paneId: null,
+        view: "inbox",
+        tag: `routine-stuck-${r.routine}`,
+        kind: "gate",
+        routine: r.routine,
+      });
+      sent++;
+    }
+    this.maybeStuck.clear();
+    for (const id of now) this.maybeStuck.add(id);
     return sent;
   }
 
