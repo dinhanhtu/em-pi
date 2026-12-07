@@ -405,6 +405,9 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .topbar .icon-btn { position: relative; }
 .topbar .icon-btn .count { position: absolute; top: -2px; right: -2px; background: var(--warn); color: #111; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; min-width: 16px; padding: 0 4px; text-align: center; pointer-events: none; }
 .project-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; border: 0; background: none; padding: 0; min-height: 44px; }
+.project-row { flex-wrap: wrap; }
+.project-row .project-open { flex: 1 1 auto; } /* auto, not 0: a name too long for the room left drops the agent buttons under it */
+.project-open .project { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .project-agents { display: flex; gap: 6px; flex: none; }
 .project-agents button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; }
 .ctx.warn { color: var(--warn); font-weight: 600; }
