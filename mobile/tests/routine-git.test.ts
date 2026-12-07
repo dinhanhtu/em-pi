@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readStatus } from "../git-run.ts";
-import { routineDiff, routineFolder, routineGit, webRemote } from "../routine-git.ts";
+import { routineDiff, routineFolder, routineGit, parseRemote, webRemote } from "../routine-git.ts";
 import type { GitStatus } from "../git-status.ts";
 import type { KnownRoutine } from "../routine-known.ts";
 
@@ -68,9 +68,17 @@ describe("the GitHub page of a routine's project", () => {
     for (const u of ["git@github.com:travisdinh/em-pi.git", "ssh://git@github.com/travisdinh/em-pi", "https://github.com/travisdinh/em-pi.git", "https://x-token@github.com/travisdinh/em-pi/\n"]) {
       expect(webRemote(u)).toBe("https://github.com/travisdinh/em-pi");
     }
-    for (const u of ["git@gitlab.com:o/r.git", "https://github.com.evil.sh/o/r", "https://github.com/o", "http://github.com/o/r", "/srv/repos/r.git", ""]) {
+    for (const u of ["https://github.com.evil.sh/o/r", "git@github.com:o/r/extra.git", "git@bitbucket.org:o/r.git", "ssh://git@-oProxyCommand=x/o/r", "https://github.com/o", "http://github.com/o/r", "/srv/repos/r.git", ""]) {
       expect(webRemote(u)).toBeNull();
     }
+  });
+
+  test("a GitLab remote keeps its groups, and a host that is only an ssh alias is told apart from a real one", () => {
+    expect(webRemote("git@gitlab.vinova.sg:vinova/project-koufu/specs/specs.git")).toBe("https://gitlab.vinova.sg/vinova/project-koufu/specs/specs");
+    expect(webRemote("ssh://git@gitlab.com:2222/o/r.git")).toBe("https://gitlab.com/o/r");
+    expect(parseRemote("git@koufu:travisdinh/em-pi.git")).toEqual({ host: "koufu", path: "travisdinh/em-pi", viaSsh: true });
+    expect(webRemote("git@koufu:travisdinh/em-pi.git")).toBeNull();
+    expect(parseRemote("https://tok@gitlab.x.io/g/r.git")).toEqual({ host: "gitlab.x.io", path: "g/r", viaSsh: false });
   });
 
   test("the remote rides along with the status, and a routine whose remote cannot be read still gets its status", async () => {

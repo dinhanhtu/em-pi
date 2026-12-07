@@ -28,15 +28,52 @@ export function routineFolder(k: Pick<KnownRoutine, "project" | "cwd">): string 
   return k.project ?? (k.cwd?.startsWith("/") ? k.cwd : null);
 }
 
-/** `git@github.com:o/r.git`, `ssh://git@github.com/o/r` and `https://github.com/o/r.git` all become `https://github.com/o/r`. */
+/** The host and path of an ssh or https remote as written. `viaSsh` hosts may be a `Host` alias from ~/.ssh/config (`git@koufu:o/r.git`). */
+export function parseRemote(url: string): { host: string; path: string; viaSsh: boolean } | null {
+  const m = /^(?:(?:[\w.-]+@)?(?!-)([\w.-]+):(?!\/\/)|ssh:\/\/(?:[\w.-]+@)?(?!-)([\w.-]+)(?::\d+)?\/|https:\/\/(?:[^@/\s]+@)?(?!-)([\w.-]+)(?::\d+)?\/)([\w.-]+(?:\/[\w.-]+)+)\/?$/.exec(url.trim());
+  const host = m && (m[1] ?? m[2] ?? m[3]);
+  return m && host ? { host, path: m[4]!.replace(/\.git$/, ""), viaSsh: m[3] === undefined } : null;
+}
+
+/** The web page of a repository on GitHub (owner/repo) or on a GitLab (a host named `gitlab.…`, groups may nest); null for any other host. */
+export function webAddress(host: string, path: string): string | null {
+  if (host === "github.com") return path.split("/").length === 2 ? `https://github.com/${path}` : null;
+  return /^gitlab\.[\w.-]+$/.test(host) ? `https://${host}/${path}` : null;
+}
+
+const aliases = new Map<string, Promise<string | null>>();
+/** The real host behind an ssh alias, as ssh itself resolves it (it connects to nothing with -G); null when it cannot say. */
+function sshHostname(alias: string): Promise<string | null> {
+  let p = aliases.get(alias);
+  if (!p) {
+    p = (async () => {
+      try {
+        const run = Bun.spawn(["ssh", "-G", "--", alias], { stdout: "pipe", stderr: "ignore", stdin: "ignore", timeout: 3000 });
+        const out = await new Response(run.stdout).text();
+        return /^hostname (\S+)$/m.exec(out)?.[1]?.toLowerCase() ?? null;
+      } catch {
+        return null;
+      }
+    })();
+    aliases.set(alias, p);
+  }
+  return p;
+}
+
+/** The web page for a remote URL as written, without asking ssh what an alias stands for. */
 export function webRemote(url: string): string | null {
-  const m = /^(?:git@github\.com:|ssh:\/\/git@github\.com\/|https:\/\/(?:[\w.-]+@)?github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim());
-  return m ? `https://github.com/${m[1]}/${m[2]}` : null;
+  const p = parseRemote(url);
+  return p ? webAddress(p.host, p.path) : null;
 }
 
 const readRemote = async (folder: string): Promise<string | null> => {
   const r = await git(folder, ["remote", "get-url", "origin"], 5000);
-  return r.ok ? webRemote(r.out) : null;
+  const p = r.ok ? parseRemote(r.out) : null;
+  if (!p) return null;
+  const direct = webAddress(p.host, p.path);
+  if (direct || !p.viaSsh) return direct;
+  const real = await sshHostname(p.host);
+  return real ? webAddress(real, p.path) : null;
 };
 
 const shape = (s: GitStatus, remote: string | null): RoutineGit => ({

@@ -315,6 +315,14 @@ describe("links in a result line", () => {
     ]);
   });
 
+  test("on GitLab the commit link uses its /-/ path and a GitHub-style run number is left as text", () => {
+    const lab = "https://gitlab.vinova.sg/g/p/r";
+    expect(resultParts("1e07b64 · CI: success (run 12)", lab)).toEqual([
+      { text: "1e07b64", href: `${lab}/-/commit/1e07b64` },
+      { text: " · CI: success (run 12)" },
+    ]);
+  });
+
   test("prose is never read as a commit, a run number alone is not a hash, and with no remote nothing is linked", () => {
     expect(resultParts("Nothing new to commit: deadbeef was pushed", remote)).toEqual([{ text: "Nothing new to commit: deadbeef was pushed" }]);
     expect(resultParts("47853674894 files", remote)[0]).toEqual({ text: "47853674894", href: `${remote}/commit/47853674894` });
