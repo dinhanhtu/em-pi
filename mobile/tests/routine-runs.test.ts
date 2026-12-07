@@ -53,6 +53,11 @@ describe("reading runs", () => {
     expect(r.steps).toEqual([{ id: "pick", status: "waiting" }, { id: "scan", status: "done", items: 2 }]);
   });
 
+  test("a step waiting to be tried again carries when; the time of a step that is not waiting is left out", () => {
+    const r = parseRun(JSON.stringify(run({ steps: { a: { status: "retry", not_before: "2026-12-07T09:05:00+08:00", error: "rate limited: x" }, b: { status: "done", not_before: "2026-12-07T09:05:00+08:00" } } })))!;
+    expect(r.steps).toEqual([{ id: "a", status: "retry", error: "rate limited: x", retryAt: "2026-12-07T09:05:00+08:00" }, { id: "b", status: "done" }]);
+  });
+
   test("a damaged or foreign file is skipped for the next newest", () => {
     put("a", "good", {}, 1_000);
     writeFileSync(join(tmp, "runs", "a", "bad.json"), "{nope");

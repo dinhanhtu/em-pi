@@ -44,8 +44,18 @@ export function runLine(r: RoutineRun, now = Date.now()): string {
   return `${at ? `${word} at ${at}` : word}${task}${took ? ` · took ${took}` : ""}${when}`;
 }
 
+/** "09:05" in this device's time, from an RFC 3339 stamp; empty when it is not one. */
+export function clockOf(iso: string): string {
+  const t = new Date(iso);
+  return Number.isNaN(t.getTime()) ? "" : `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+}
+
+/** The engine ends the error of a step the agent or service turned away for rate with this start; such a step waits instead of failing. */
+const limitedNote = (s: RoutineStep): boolean => s.error?.startsWith("rate limited:") === true;
+
 /** "scan: done · 3 items", "pick: waiting", "fetch: failed · auth: the login was refused". */
 export function stepLine(s: RoutineStep): string {
+  if (s.status === "retry" && s.retryAt) return `${s.id}: ${limitedNote(s) ? "rate limited, " : ""}tries again at ${clockOf(s.retryAt)}${s.error && !limitedNote(s) ? ` · ${s.error}` : ""}`;
   const items = s.items === undefined ? "" : ` · ${s.items} ${s.items === 1 ? "item" : "items"}`;
   return `${s.id}: ${s.status}${items}${s.error ? ` · ${s.error}` : ""}`;
 }
@@ -204,6 +214,8 @@ export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
   const since = Number.isNaN(t) ? "" : ` · started ${agoLabel(t, now)}`;
   if (r.live === true) return { tone: "live", text: r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps" };
   if (r.current) return { tone: "stuck", text: `Stopped without finishing ${r.current.step}: nothing is running it. Stop run clears it; Retry or Run now starts again.` };
+  const waiting = r.steps.find((s) => s.status === "retry" && s.retryAt);
+  if (waiting) return { tone: "idle", text: `${limitedNote(waiting) ? "The agent is rate limited" : `${waiting.id} failed`}: em waits and tries ${waiting.id} again at ${clockOf(waiting.retryAt!)}. Nothing to do; Stop run ends it.` };
   const age = Date.parse(r.started);
   if (r.steps.length === 0 && now - age > 15 * 60_000) {
     return { tone: "stuck", text: `Nothing has run in ${agoLabel(age, now).replace(" ago", "")}: no check has picked this run up. Stop run clears it; Run now starts again. If em refuses the file, a red line above says why.` };

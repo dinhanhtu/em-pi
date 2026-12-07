@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, stepGroups, stepsCount, tookLabel, tabTitle } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle } from "../web/src/routineLogic.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
 const run = (o: Partial<RoutineRun>): RoutineRun => ({ routine: "r", key: "k", status: "done", manual: false, started: "2026-12-07T09:00:00Z", finished: null, error: null, steps: [], ...o });
@@ -267,5 +267,22 @@ describe("steps that ran and steps that were skipped", () => {
     expect(stepsCount(steps)).toBe("2, 2 skipped");
     expect(stepsCount([{ id: "scan", status: "done" }])).toBe("1");
     expect(stepsCount([])).toBe("0");
+  });
+});
+
+describe("a step waiting to be tried again", () => {
+  const at = "2026-12-07T09:05:00Z";
+  const wait = (error: string) => run({ status: "running", steps: [{ id: "logwork", status: "retry", error, retryAt: at }] });
+  test("a rate limit says the agent is limited and when em asks again; another failure names the step", () => {
+    const limited = liveNote(wait("rate limited: `omp` exited with 1: 429"), NOW)!;
+    expect(limited.tone).toBe("idle");
+    expect(limited.text).toContain(`The agent is rate limited: em waits and tries logwork again at ${clockOf(at)}`);
+    expect(liveNote(wait("boom"), NOW)!.text).toContain("logwork failed: em waits");
+    expect(stepLine({ id: "logwork", status: "retry", error: "rate limited: x", retryAt: at })).toBe(`logwork: rate limited, tries again at ${clockOf(at)}`);
+    expect(stepLine({ id: "logwork", status: "retry", error: "boom", retryAt: at })).toBe(`logwork: tries again at ${clockOf(at)} · boom`);
+  });
+  test("a retry with no time keeps the plain line, and a bad stamp gives no clock", () => {
+    expect(stepLine({ id: "a", status: "retry" })).toBe("a: retry");
+    expect(clockOf("nope")).toBe("");
   });
 });

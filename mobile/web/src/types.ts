@@ -418,6 +418,8 @@ export interface RoutineStep {
   status: string;
   items?: number;
   error?: string;
+  /** For a step waiting to be tried again: when (RFC 3339). */
+  retryAt?: string;
 }
 
 export interface RoutineRun {

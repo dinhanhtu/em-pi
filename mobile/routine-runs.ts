@@ -15,6 +15,8 @@ export interface RoutineStep {
   /** How many items a scan or pick produced. */
   items?: number;
   error?: string;
+  /** For a step waiting to be tried again (a retry delay, or a rate limit): when. */
+  retryAt?: string;
 }
 
 export interface RoutineRun {
@@ -71,7 +73,7 @@ export function parseRun(raw: string): RoutineRun | null {
       .filter(([, s]) => typeof s?.status === "string")
       .sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b))
       .slice(0, MAX_STEPS)
-      .map(([id, s]) => ({ id: id.slice(0, 80), status: s.status as string, ...(Array.isArray(s.items) ? { items: s.items.length } : {}), ...(cap(s.error) ? { error: cap(s.error) } : {}) }));
+      .map(([id, s]) => ({ id: id.slice(0, 80), status: s.status as string, ...(Array.isArray(s.items) ? { items: s.items.length } : {}), ...(cap(s.error) ? { error: cap(s.error) } : {}), ...(s.status === "retry" && typeof s.not_before === "string" ? { retryAt: s.not_before.slice(0, 40) } : {}) }));
     return {
       routine: o.routine.slice(0, 80),
       key: o.key.slice(0, 80),
