@@ -122,7 +122,7 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     void refreshStats(0);
     const all = sessionTotals();
     const own = totalsOfSession(all, ompFile);
-    const totals: { cost: number; tokens: number; own?: number; subagents?: number } = { cost: own.cost, tokens: own.tokens };
+    const totals: { cost: number; tokens: number; input: number; output: number; own?: number; subagents?: number } = { cost: own.cost, tokens: own.tokens, input: own.input, output: own.output };
     const info = { project: head?.project ?? "", cwd: head?.cwd ?? "" };
     const subs = ompSubagents(ompFile, ompChild?.uuid ?? rawId, ompChild?.segs);
     const flat = subs.map((s) => ompRow(subInfo(s, info), all, true));

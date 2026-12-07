@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -189,6 +189,15 @@ describe("totalsLabel", () => {
     expect(totalsLabel({ cost: 148.6, tokens: 570_272_020 })).toBe("$149 · 570M tokens");
     expect(totalsLabel({ cost: null, tokens: 52_104_993 })).toBe("52.1M tokens");
     expect(totalsLabel({ cost: 0, tokens: 900 })).toBe("900 tokens");
+  });
+});
+
+describe("tokenSplit", () => {
+  test("splits a session's tokens into fresh input, output and cache; nothing where the agent logs no split", () => {
+    expect(tokenSplit({ tokens: 711_000_000, input: 2_100_000, output: 1_300_000 })).toBe("in 2.1M · out 1.3M · cache 708M");
+    expect(tokenSplit({ tokens: 3000, input: 2000, output: 1000 })).toBe("in 2K · out 1K");
+    expect(tokenSplit({ tokens: 52_000_000 })).toBe("");
+    expect(tokenSplit({ tokens: 900, input: 0, output: 0 })).toBe("");
   });
 });
 

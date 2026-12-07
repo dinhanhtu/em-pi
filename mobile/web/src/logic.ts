@@ -213,6 +213,13 @@ export const folderLabel = (folder: string): string => folder.replace(/^-?(?:[^-
 /** "$149 · 570M tokens"; agy has no price, so it shows tokens only. */
 export const totalsLabel = (t: { cost: number | null; tokens: number }): string => `${t.cost ? `${money(t.cost)} · ` : ""}${compact(t.tokens)} tokens`;
 
+/** "in 2.1M · out 1.3M · cache 707M": what a session read fresh, wrote, and re-read from the cache, which is most of the total. "" when the agent does not log the split. */
+export function tokenSplit(t: { tokens: number; input?: number; output?: number }): string {
+  if (!t.input && !t.output) return "";
+  const cache = t.tokens - (t.input ?? 0) - (t.output ?? 0);
+  return [`in ${compact(t.input ?? 0)}`, `out ${compact(t.output ?? 0)}`, ...(cache > 0 ? [`cache ${compact(cache)}`] : [])].join(" \u00b7 ");
+}
+
 /** "own 4.1M + sub-agents 54.8M" for a session that spawned sub-agents, else "". */
 export const splitLabel = (t: { own?: number; subagents?: number }): string =>
   t.subagents ? `own ${compact(t.own ?? 0)} + sub-agents ${compact(t.subagents)}` : "";

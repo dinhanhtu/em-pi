@@ -15,6 +15,9 @@ import type { PaneInfo } from "./tmux.ts";
 export interface PaneTotals {
   cost: number | null; // null: the agent records no price
   tokens: number;
+  /** Fresh input and output tokens, where the agent logs them; the rest of `tokens` is cache. */
+  input?: number;
+  output?: number;
 }
 
 const TTL_MS = 20_000;
