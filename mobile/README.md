@@ -900,6 +900,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 ```
 
 - **Narrow screens.** On a 320 px phone the six top-bar buttons on Panes, Sessions, Tasks and Stats are 4 px wider than the screen, so the last one (the theme button) was cut off. At 340 px and under the gap between them is 4 px. At 430 px and under the title on those four screens is hidden from view, because six buttons leave it under about 95 px: it showed as *Pa…* on a 390 px phone and as a stray letter on a 320 px one. The bottom bar names the screen, and the heading stays for screen readers. Wider phones show the full title.
+- **The computer's strip is closed by default.** Battery, CPU, RAM and disk are one line, *This computer battery 100% · CPU 12% · RAM 55% · disk 54.5 GB free*, amber or red for whatever is low (a battery that is charging never reads low); tap it for the four bars. Open, the bars pushed the first agent below the fold on a 390×700 phone (it now starts about 125 px higher). The choice is kept in this browser (`em-pi.system.open`). The quota meters above it are unchanged.
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,

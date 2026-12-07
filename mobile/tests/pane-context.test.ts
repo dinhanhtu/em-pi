@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextOfFile, contextWindows, contextIn, readTail } from "../pane-context.ts";
-import { accountSummary, cardContext, contextLabel, contextPercent, contextTone } from "../web/src/logic.ts";
+import { accountSummary, cardContext, contextLabel, contextPercent, contextTone, systemParts } from "../web/src/logic.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "empi-ctx-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -159,5 +159,18 @@ describe("the collapsed account strip", () => {
   test("an agent whose context window is unknown shows its size alone; one without a context shows none", () => {
     expect(accountSummary({ agent: "claude", provider: null, account: "Claude", windows: [], context: { tokens: 150000, window: null } }).parts).toEqual([{ text: "context 150K", tone: "ok" }]);
     expect(accountSummary({ agent: "agy", provider: null, account: "agy", windows: [win("5h", 80)] }).parts).toEqual([{ text: "5h 80%", tone: "ok" }]);
+  });
+});
+
+describe("the host strip's closed line", () => {
+  const GB = 1024 ** 3;
+  const host = { battery: { percent: 18, status: "Discharging", minutesLeft: 40 }, cpu: { percent: 20, cores: 16, load1: 1 }, memory: { totalBytes: 32 * GB, usedBytes: 29 * GB, swapUsedBytes: 0 }, disk: { path: "/", totalBytes: 1000 * GB, freeBytes: 54.5 * GB } };
+
+  test("one figure each, amber or red by what is low: a discharging battery, used RAM, free disk", () => {
+    expect(systemParts(host).map((p) => [p.text, p.tone])).toEqual([["battery 18%", "warn"], ["CPU 20%", "ok"], ["RAM 91%", "bad"], ["disk 54.5 GB free", "bad"]]);
+  });
+  test("a battery that is charging never reads low, and a host without a part leaves it out", () => {
+    expect(systemParts({ ...host, battery: { percent: 5, status: "Charging", minutesLeft: null }, cpu: null, memory: null, disk: null })).toEqual([{ key: "battery", text: "battery 5%", tone: "ok" }]);
+    expect(systemParts({ battery: null, cpu: null, memory: null, disk: null })).toEqual([]);
   });
 });

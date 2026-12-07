@@ -1,6 +1,7 @@
-import { usePoll } from "../hooks.ts";
-import { bytesLabel, minutesLabel, quotaTone } from "../logic.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
+import { bytesLabel, minutesLabel, systemParts } from "../logic.ts";
 import type { SystemInfo } from "../types.ts";
+import { ChevronIcon } from "./icons.tsx";
 
 function Row({ name, pct, note, tone, label }: { name: string; pct: number; note: string; tone: "ok" | "warn" | "bad"; label: string }) {
   const shown = Math.round(pct);
@@ -13,48 +14,59 @@ function Row({ name, pct, note, tone, label }: { name: string; pct: number; note
   );
 }
 
-/** Host battery, CPU and RAM in use and free disk space. A battery that is charging or full never reads as low. */
+/**
+ * Host battery, CPU and RAM in use and free disk space. Closed it is one line, amber or red where something is low: open,
+ * the bars sat between the person and the first agent, so a phone showed them and no pane without a scroll.
+ */
 export function SystemStrip() {
   const { data } = usePoll<SystemInfo>("/api/system", 60000);
+  const [open, setOpen] = useStoredFlag("em-pi.system.open", false);
   if (!data || (!data.battery && !data.cpu && !data.memory && !data.disk)) return null;
   const { battery: b, cpu: c, memory: m, disk: d } = data;
-  const power = b && b.status !== "Discharging";
+  const tone = Object.fromEntries(systemParts(data).map((p) => [p.key, p.tone])) as Record<string, "ok" | "warn" | "bad">;
   const ramUsed = m ? (m.usedBytes / m.totalBytes) * 100 : 0;
   const diskFree = d ? (d.freeBytes / d.totalBytes) * 100 : 0;
   return (
     <section className="system" aria-label="Host battery, CPU, memory and disk">
-      {b && (
+      <button className="system-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the host details" : "Show battery, CPU, RAM and disk"}>
+        <span className="system-line">
+          <span className="system-who">This computer</span>{" "}
+          {systemParts(data).map((p, i) => <span key={p.key}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>)}
+        </span>
+        <ChevronIcon up={open} />
+      </button>
+      {open && b && (
         <Row
           name="Battery"
           pct={b.percent}
-          tone={power ? "ok" : quotaTone(b.percent)}
+          tone={tone.battery!}
           note={`${b.percent}% · ${b.minutesLeft ? `${minutesLabel(b.minutesLeft)} left` : b.status.toLowerCase()}`}
           label={`Battery ${b.percent}%, ${b.status}`}
         />
       )}
-      {c && (
+      {open && c && (
         <Row
           name="CPU"
           pct={c.percent}
-          tone={quotaTone(100 - c.percent)}
+          tone={tone.cpu!}
           note={`${c.percent}% of ${c.cores} cores${c.load1 !== null ? ` · load ${c.load1.toFixed(1)}` : ""}`}
           label={`CPU ${c.percent}% busy across ${c.cores} cores${c.load1 !== null ? `, load average ${c.load1.toFixed(1)}` : ""}`}
         />
       )}
-      {m && (
+      {open && m && (
         <Row
           name="RAM"
           pct={ramUsed}
-          tone={quotaTone(100 - ramUsed)}
+          tone={tone.ram!}
           note={`${bytesLabel(m.usedBytes)} of ${bytesLabel(m.totalBytes)}${m.swapUsedBytes >= 256 * 1024 ** 2 ? ` · swap ${bytesLabel(m.swapUsedBytes)}` : ""}`}
           label={`${bytesLabel(m.usedBytes)} of ${bytesLabel(m.totalBytes)} memory in use${m.swapUsedBytes ? `, ${bytesLabel(m.swapUsedBytes)} swap` : ""}`}
         />
       )}
-      {d && (
+      {open && d && (
         <Row
           name="Disk"
           pct={diskFree}
-          tone={quotaTone(diskFree)}
+          tone={tone.disk!}
           note={`${bytesLabel(d.freeBytes)} free`}
           label={`${bytesLabel(d.freeBytes)} free of ${bytesLabel(d.totalBytes)} on ${d.path}`}
         />

@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status, Task, TaskDetail } from "./types.ts";
+import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, idle: 1, working: 2 };
 
@@ -247,6 +247,25 @@ export function summarizeSessions(rows: SessionRow[]): { count: number; cost: nu
 export function bytesLabel(n: number): string {
   const gb = n / 1024 ** 3;
   return gb >= 100 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
+}
+
+/**
+ * The host's battery, CPU, RAM and disk as one short figure each, with the tone the strip's bars use. A battery that is
+ * charging or full never reads as low; disk is judged by what is free, the others by what is used.
+ */
+export function systemParts(s: SystemInfo): { key: "battery" | "cpu" | "ram" | "disk"; text: string; tone: QuotaTone }[] {
+  const out: { key: "battery" | "cpu" | "ram" | "disk"; text: string; tone: QuotaTone }[] = [];
+  if (s.battery) out.push({ key: "battery", text: `battery ${s.battery.percent}%`, tone: s.battery.status !== "Discharging" ? "ok" : quotaTone(s.battery.percent) });
+  if (s.cpu) out.push({ key: "cpu", text: `CPU ${s.cpu.percent}%`, tone: quotaTone(100 - s.cpu.percent) });
+  if (s.memory) {
+    const used = (s.memory.usedBytes / s.memory.totalBytes) * 100;
+    out.push({ key: "ram", text: `RAM ${Math.round(used)}%`, tone: quotaTone(100 - used) });
+  }
+  if (s.disk) {
+    const free = (s.disk.freeBytes / s.disk.totalBytes) * 100;
+    out.push({ key: "disk", text: `disk ${bytesLabel(s.disk.freeBytes)} free`, tone: quotaTone(free) });
+  }
+  return out;
 }
 
 export function minutesLabel(min: number): string {
