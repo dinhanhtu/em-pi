@@ -672,7 +672,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   no such start in their logs here and show the old wording.
 - **A calmer pane header.** The pane view's controls used to take half of a phone screen before the transcript began. The tool
   buttons are now one row that scrolls sideways (*More* stays at the right), and the account strip is two lines: who, then the
-  5h and 7d quota and the context, amber and red as they run low ("account not known" when omp has not said). Tap it for the
+  5h and 7d quota and the context, amber and red as they run low ("account not known" when omp has not said). A window that is amber or red also says when it refills, e.g. *5h 12% (resets in 2h 10m)*, so the strip wraps to a third line instead of cutting it off; a healthy window shows no date. Tap it for the
   meters, notes and the Ask omp and Compact buttons; it stays open or closed as you last left it, per device. On a 392 x 870
   screen the transcript went from 303 px to 504 px tall.
 - **Context on the pane cards.** An omp pane's card ends its totals line with how full the context is ("context 25%", amber from

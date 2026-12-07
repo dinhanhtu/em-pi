@@ -145,6 +145,13 @@ describe("the collapsed account strip", () => {
     expect(low.parts.map((p) => p.tone)).toEqual(["bad", "bad", "warn"]);
     expect(low.parts[1]!.text).toBe("7d 3.2%");
   });
+  test("a window running low says when it resets; a healthy one, or one with no reset time, does not", () => {
+    const now = Date.parse("2026-12-08T10:00:00Z");
+    const at = (min: number) => now / 1000 + min * 60;
+    const s = accountSummary({ ...base, windows: [{ ...win("5h", 12), resetsAt: at(130) }, { ...win("7d", 64), resetsAt: at(3000) }] }, now);
+    expect(s.parts.map((p) => p.text)).toEqual(["5h 12% (resets in 2h 10m)", "7d 64%"]);
+    expect(accountSummary({ ...base, windows: [{ ...win("5h", 30), resetsAt: null }, win("7d", 2)] }, now).parts.map((p) => p.text)).toEqual(["5h 30%", "7d 2.0%"]);
+  });
   test("an account that is not known says so, in a warning tone, instead of showing nothing", () => {
     expect(accountSummary({ agent: "omp", provider: null, account: null, windows: [], candidates: [{}, {}] }).parts).toEqual([{ text: "account not known", tone: "warn" }]);
     expect(accountSummary({ agent: "omp", provider: null, account: null, windows: [], canDetect: true }).parts[0]!.text).toBe("account not known");

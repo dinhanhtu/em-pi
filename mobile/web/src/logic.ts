@@ -178,9 +178,14 @@ export const contextPercent = (c: { tokens: number; window: number | null }): nu
 export const contextTone = (percent: number): QuotaTone => (percent < 70 ? "ok" : percent < 90 ? "warn" : "bad");
 
 /** The collapsed account strip: who, and the few numbers worth seeing without opening it. */
-export function accountSummary(a: { agent: string; provider: string | null; account: string | null; windows: { key: string; remaining: number }[]; candidates?: unknown[]; canDetect?: boolean; context?: { tokens: number; window: number | null } }): { who: string; parts: { text: string; tone: QuotaTone }[] } {
+export function accountSummary(a: { agent: string; provider: string | null; account: string | null; windows: { key: string; remaining: number; resetsAt?: number | null }[]; candidates?: unknown[]; canDetect?: boolean; context?: { tokens: number; window: number | null } }, now = Date.now()): { who: string; parts: { text: string; tone: QuotaTone }[] } {
   const who = [a.agent, a.provider && a.provider !== a.agent ? a.provider : null, a.account].filter(Boolean).join(" \u00b7 ");
-  const parts: { text: string; tone: QuotaTone }[] = a.windows.map((w) => ({ text: `${w.key} ${w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining)}%`, tone: quotaTone(w.remaining) }));
+  // A window that is running low says when it refills, which is the reason to open the strip; a healthy one needs no date.
+  const parts: { text: string; tone: QuotaTone }[] = a.windows.map((w) => {
+    const tone = quotaTone(w.remaining);
+    const reset = tone !== "ok" && w.resetsAt ? ` (resets in ${resetLabel(w.resetsAt, now)})` : "";
+    return { text: `${w.key} ${w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining)}%${reset}`, tone };
+  });
   if (parts.length === 0 && a.candidates?.length) parts.push({ text: "account not known", tone: "warn" });
   else if (parts.length === 0 && a.canDetect) parts.push({ text: "account not known", tone: "warn" });
   const c = cardContext(a.context);
