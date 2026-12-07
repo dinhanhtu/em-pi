@@ -28,7 +28,7 @@
       },
       "optionalDependencies": {
         "agent-comms": "*",
-        "omp-designer": "github:travisdinh/omp-designer#5e5cf526ab02ae214c6770a0c35a1100e5a54d2f",
+        "omp-designer": "github:travisdinh/omp-designer#b52e8179e46efc16b761d6ef5a12a8433ecc08c6",
       },
       "peerDependencies": {
         "@danypops/pi-web-spider": "*",
@@ -594,7 +594,7 @@
 
     "object-inspect": ["object-inspect@1.13.4", "", {}, "sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew=="],
 
-    "omp-designer": ["omp-designer@github:travisdinh/omp-designer#5e5cf52", { "bin": { "omp-designer": "./scripts/lifecycle-cli.mjs" } }, "travisdinh-omp-designer-5e5cf52", "sha512-xaH9C+8sqXZDbYkVg1lXLFck7LbcvS/benMGxSIlosNooqEPdOwiXeq1z5HNsb8DPdPSNfqmDq4KJkX9DQh6Kw=="],
+    "omp-designer": ["omp-designer@github:travisdinh/omp-designer#b52e817", { "bin": { "omp-designer": "./scripts/lifecycle-cli.mjs" } }, "travisdinh-omp-designer-b52e817", "sha512-CsZN+/xOiUP2EG4lEiFnNCaGV+k94SVqbEL4K/OJAxKz8RqfcL91ZJQv1NB1XHcAI+uSgVHUUOdFYpFK/pgdTQ=="],
 
     "on-finished": ["on-finished@2.4.1", "", { "dependencies": { "ee-first": "1.1.1" } }, "sha512-oVlzkg3ENAhCk2zdv7IJwd/QUD4z2RxRwpkcGY8psCVcCYZNq4wYnVWALHM+brtuJjePWiYF/ClmuDr8Ch5+kg=="],
 

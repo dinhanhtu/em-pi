@@ -48,7 +48,7 @@
   },
   "optionalDependencies": {
     "agent-comms": "*",
-    "omp-designer": "github:travisdinh/omp-designer#5e5cf526ab02ae214c6770a0c35a1100e5a54d2f"
+    "omp-designer": "github:travisdinh/omp-designer#b52e8179e46efc16b761d6ef5a12a8433ecc08c6"
   },
   "repository": {
     "type": "git",
