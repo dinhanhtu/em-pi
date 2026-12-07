@@ -26,11 +26,14 @@ export function stepOfNote(r: RoutineRun): string | null {
 /** How long a finished run took: "40s", "4m", "2h 5m"; empty under 5 seconds (an instant run has nothing to say) or without both times. */
 export function tookLabel(r: Pick<RoutineRun, "started" | "finished">): string {
   const ms = Date.parse(r.finished ?? "") - Date.parse(r.started);
-  if (!(ms >= 5_000)) return "";
+  return ms >= 5_000 ? spanLabel(ms) : "";
+}
+
+const spanLabel = (ms: number): string => {
   const m = Math.floor(ms / 60_000);
   if (m < 1) return `${Math.round(ms / 1000)}s`;
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
-}
+};
 
 /** Whether a result that quotes CI says it went well, badly, or nothing: a red build must not read like a green one. */
 export function resultTone(result: string): "ok" | "bad" | "plain" {
@@ -227,7 +230,10 @@ export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
   if (r.status !== "running") return null;
   const t = r.current ? Date.parse(r.current.since) : NaN;
   const since = Number.isNaN(t) ? "" : ` · started ${agoLabel(t, now)}`;
-  if (r.live === true) return { tone: "live", text: r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps" };
+  // Next to how long this one has run, so a run far past its usual time is seen without opening History.
+  const began = Date.parse(r.started);
+  const usual = r.usualMs && !Number.isNaN(began) ? ` · run started ${agoLabel(began, now)}, usually takes ${spanLabel(r.usualMs)}` : "";
+  if (r.live === true) return { tone: "live", text: `${r.current ? `Working now on ${r.current.step}${since}` : "Working now, between steps"}${usual}` };
   if (r.current) return { tone: "stuck", text: `Stopped without finishing ${r.current.step}: nothing is running it. Stop run clears it; Retry or Run now starts again.` };
   const waiting = r.steps.find((s) => s.status === "retry" && s.retryAt);
   if (waiting) return { tone: "idle", text: `${limitedNote(waiting) ? "The agent is rate limited" : `${waiting.id} failed`}: em waits and tries ${waiting.id} again at ${clockOf(waiting.retryAt!)}. Nothing to do; Stop run ends it.` };

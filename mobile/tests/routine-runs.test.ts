@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleRoutines } from "../routine-routes.ts";
-import { withPrevious } from "../routine-previous.ts";
+import { usualMs, withPrevious } from "../routine-previous.ts";
 import { listRoutineRuns, parseRun, routineHistory, taskLabel } from "../routine-runs.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-runs-"));
@@ -196,6 +196,19 @@ describe("the result of the run before", () => {
     const r = withPrevious(listRoutineRuns())[0]!;
     expect(r.status).toBe("running");
     expect(r.previous).toEqual({ key: "k2", finished: "2026-12-07T09:04:00+08:00", result: "abc1234 feat: x · CI: success" });
+  });
+
+  test("a running run says how long finished runs usually take: the middle one, never from fewer than three, never counting runs that asked the person", () => {
+    const took = (min: number) => ({ started: "2026-12-07T09:00:00+08:00", finished: `2026-12-07T09:${String(min).padStart(2, "0")}:00+08:00` });
+    put("scan", "k1", { status: "done", ...took(4) }, prior(1));
+    put("scan", "k2", { status: "done", ...took(30) }, prior(2));
+    put("scan", "k3", { status: "running" }, prior(3));
+    expect(withPrevious(listRoutineRuns())[0]!.usualMs).toBeUndefined();
+    put("scan", "k0", { status: "done", ...took(6) }, prior(0));
+    put("scan", "k5", { status: "done", ...took(1), steps: { approve: { status: "done", gate: "scan-k5-approve" } } }, prior(5));
+    put("scan", "k4", { status: "running" }, prior(6));
+    expect(withPrevious(listRoutineRuns()).find((r) => r.key === "k4")!.usualMs).toBe(6 * 60_000);
+    expect(usualMs([])).toBeUndefined();
   });
 
   test("a finished run speaks for itself, and a routine that never finished one has no previous", () => {

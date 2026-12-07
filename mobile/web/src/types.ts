@@ -428,6 +428,8 @@ export interface RoutineRun {
   result?: string;
   /** On a run that is not finished: the result of the newest finished run before it. */
   previous?: { key: string; finished: string | null; result: string };
+  /** On a running run: how long the routine's finished runs usually took, in ms (only when at least 3 did, and none asked the person). */
+  usualMs?: number;
   key: string;
   status: "running" | "waiting" | "done" | "failed" | "abandoned";
   manual: boolean;

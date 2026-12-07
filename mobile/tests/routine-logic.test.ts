@@ -204,6 +204,8 @@ describe("what a running routine is really doing", () => {
   test("a lock means it is working, a named command without one means it died, neither means it waits for the next check", () => {
     expect(liveNote(run({ status: "running", live: true, current }), NOW)).toEqual({ tone: "live", text: "Working now on fix/implement · started 4m ago" });
     expect(liveNote(run({ status: "running", live: true }), NOW)!.tone).toBe("live");
+    expect(liveNote(run({ status: "running", live: true, current, usualMs: 25 * 60_000 }), NOW)!.text).toBe("Working now on fix/implement · started 4m ago · run started 12m ago, usually takes 25m");
+    expect(liveNote(run({ status: "running", live: false, current, usualMs: 25 * 60_000 }), NOW)!.text).not.toContain("usually");
     const dead = liveNote(run({ status: "running", live: false, current }), NOW)!;
     expect(dead.tone).toBe("stuck");
     expect(dead.text).toContain("fix/implement");
