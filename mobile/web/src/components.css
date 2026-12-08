@@ -326,7 +326,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .card.pinned { border-left: 4px solid var(--accent); }
 .group-title { display: flex; align-items: baseline; gap: 8px; margin: 14px 2px 8px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .pane-group:first-of-type .group-title { margin-top: 4px; }
-.actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
+.actions button[aria-pressed="true"]:not(.primary) { border-color: var(--accent); color: var(--accent-text); }
 .actions button svg { width: 18px; height: 18px; margin-right: 6px; }
 .topbar .icon-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .ask-other { display: flex; align-items: center; gap: 8px; min-height: 44px; }
