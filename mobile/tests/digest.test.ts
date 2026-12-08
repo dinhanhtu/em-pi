@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { budgetPayload, digestDue, digestPayload, parseDigestInput, type DigestSettings } from "../digest.ts";
+import { budgetPayload, digestDue, digestPayload, parseDigestInput, routinesLine, type DigestSettings } from "../digest.ts";
 import { Digest } from "../digest-service.ts";
 import { handleDigest } from "../digest-routes.ts";
 import { parsePrefs, wants } from "../push-prefs.ts";
@@ -38,6 +38,19 @@ describe("parseDigestInput", () => {
   });
 });
 
+describe("the routine line", () => {
+  test("totals the priced routines, names the dearest three and counts the rest; no priced routine, no line", () => {
+    expect(routinesLine([{ routine: "a", cost: 39.1 }, { routine: "b", cost: 20.2 }])).toBe("routines \u00b7 $59.30 (a $39.10, b $20.20)");
+    expect(routinesLine([{ routine: "a", cost: 1 }, { routine: "b", cost: 4 }, { routine: "c", cost: 2 }, { routine: "d", cost: 3 }, { routine: "e", cost: 0 }])).toBe("routines \u00b7 $10.00 (b $4.00, d $3.00, c $2.00, 1 more)");
+    expect(routinesLine([{ routine: "x", cost: 0 }])).toBeNull();
+    expect(routinesLine([])).toBeNull();
+  });
+  test("comes before autopilot's line in the summary", () => {
+    const body = digestPayload([total({})], { answered: 1, left: 0 }, [{ routine: "a", cost: 2 }]).body.split("\n");
+    expect(body.slice(-2)).toEqual(["routines \u00b7 $2.00 (a $2.00)", "autopilot \u00b7 answered 1"]);
+  });
+});
+
 describe("digestPayload", () => {
   test("headline sums cost and tokens; an agent with no price shows tokens only", () => {
     const p = digestPayload([total({}), total({ source: "claude", cost: 0.25, tokens: 900_000, requests: 1 }), total({ source: "agy", cost: null, tokens: 40_000 }), total({ source: "omp", available: false })]);
@@ -60,7 +73,7 @@ describe("Digest", () => {
   const make = (totals: AgentTotal[], start = AT_18 - 3_600_000) => {
     const sent: PushPayload[] = [];
     let now = start;
-    const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now, () => ({ answered: 2, left: 1 }));
+    const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now, () => ({ answered: 2, left: 1 }), () => []);
     return { d, sent, at: (t: number) => (now = t) };
   };
   const on = { enabled: true, time: "18:00", tz: "Asia/Singapore", budget: null };

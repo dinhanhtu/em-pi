@@ -4,7 +4,8 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CONFIG_DIR } from "./auth.ts";
 import { autopilotLog } from "./autopilot.ts";
-import { budgetPayload, defaultDigest, digestDue, digestPayload, hasActivity, localDay, overBudget, parseDigestInput, type AutopilotDay, type DigestSettings } from "./digest.ts";
+import { budgetPayload, defaultDigest, digestDue, digestPayload, hasActivity, localDay, overBudget, parseDigestInput, type AutopilotDay, type DigestSettings, type RoutineDay } from "./digest.ts";
+import { routineSpend } from "./routine-spend.ts";
 import { localMinutes, minutes } from "./push-prefs.ts";
 import type { PushPayload } from "./push.ts";
 import { buildSummary, type AgentTotal } from "./stats-summary.ts";
@@ -14,6 +15,15 @@ function autopilotDay(tz: string, now: number): AutopilotDay {
   const day = localDay(tz, now);
   const today = autopilotLog().recent(500).filter((e) => localDay(tz, e.at) === day);
   return { answered: today.filter((e) => e.action === "answered").length, left: today.filter((e) => e.action === "left").length };
+}
+
+/** What each routine's agents cost today; a stats database that cannot be read leaves the line out. */
+function routinesToday(): RoutineDay[] {
+  try {
+    return routineSpend("today");
+  } catch {
+    return [];
+  }
 }
 
 const BUDGET_CHECK_MS = 10 * 60_000; // each check refreshes omp's stats, so it is not done every minute
@@ -27,6 +37,7 @@ export class Digest {
     private readonly file = join(CONFIG_DIR, "digest.json"),
     private readonly now: () => number = Date.now,
     private readonly autopilotToday: (tz: string, now: number) => AutopilotDay = autopilotDay,
+    private readonly routines: () => RoutineDay[] = routinesToday,
   ) {}
 
   get(): DigestSettings {
@@ -56,7 +67,7 @@ export class Digest {
 
   /** Sends today's summary now, whatever the settings say; how many devices and app streams it reached. */
   async sendNow(): Promise<number> {
-    return this.deliver(digestPayload(await this.summary(), this.autopilotToday(this.get().tz, this.now())));
+    return this.deliver(digestPayload(await this.summary(), this.autopilotToday(this.get().tz, this.now()), this.routines()));
   }
 
   /** Called every minute: sends the summary once its time has come. A day with no agent activity sends nothing. */
@@ -67,7 +78,7 @@ export class Digest {
     this.save({ enabled: s.enabled, time: s.time, tz: s.tz, budget: s.budget }); // marks today as done before the slow part
     const totals = await this.summary().catch(() => null);
     if (!totals || !hasActivity(totals)) return false;
-    await this.deliver(digestPayload(totals, this.autopilotToday(s.tz, this.now())));
+    await this.deliver(digestPayload(totals, this.autopilotToday(s.tz, this.now()), this.routines()));
     return true;
   }
 

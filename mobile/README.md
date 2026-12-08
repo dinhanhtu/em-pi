@@ -1089,7 +1089,7 @@ The card shows the latest finished run's result as *Last result: …* under its 
 
 **Full context in a run's sessions.** A step session in *Steps → Show sessions* puts its step, status and context on one line; once the context is over 70% full a **Compact** button (amber) appears beside *Resume*. It continues the session in a new pane with full permissions and types `/compact` when it is idle (`CompactSession.tsx`).
 
-**What routines spend.** *Stats* has a *Routines* table under the per-agent totals: requests, cost and tokens each routine's agent sessions used in the chosen range, the dearest first (`GET /api/stats/routines`, `routine-spend.ts`). agy and Claude Code steps show tokens only, as *n/a* for cost where no price is logged.
+**What routines spend.** *Stats* has a *Routines* table under the per-agent totals: requests, cost and tokens each routine's agent sessions used in the chosen range, the dearest first (`GET /api/stats/routines`, `routine-spend.ts`). agy and Claude Code steps show tokens only, as *n/a* for cost where no price is logged. The daily summary adds a line for them too: *routines · $62 (koufu-daily-tasks $42, em-pi-features $20)*, the dearest three, before autopilot's line.
 
 ## How the dashboard is used
 

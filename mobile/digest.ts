@@ -57,16 +57,34 @@ export interface AutopilotDay {
   left: number;
 }
 
+/** One routine's cost today, for the summary's routine line. */
+export interface RoutineDay {
+  routine: string;
+  cost: number;
+}
+
+const MAX_ROUTINES = 3;
+
+/** "routines · $68 (koufu-daily-tasks $39, em-pi-features $20)"; a routine that records no price is left out, and so is the line when none cost anything. */
+export function routinesLine(rows: RoutineDay[]): string | null {
+  const priced = rows.filter((r) => r.cost > 0).sort((a, b) => b.cost - a.cost);
+  if (!priced.length) return null;
+  const total = priced.reduce((n, r) => n + r.cost, 0);
+  const shown = priced.slice(0, MAX_ROUTINES).map((r) => `${r.routine} ${money(r.cost)}`);
+  return `routines \u00b7 ${money(total)} (${shown.join(", ")}${priced.length > MAX_ROUTINES ? `, ${priced.length - MAX_ROUTINES} more` : ""})`;
+}
+
 const autopilotLine = (a: AutopilotDay): string => `autopilot · answered ${a.answered}${a.left ? `, left ${a.left} for you` : ""}`;
 
 /** The notification for today's totals. The headline cost leaves out an agent that records no price; the lines say which. */
-export function digestPayload(totals: AgentTotal[], autopilot: AutopilotDay | null = null): PushPayload {
+export function digestPayload(totals: AgentTotal[], autopilot: AutopilotDay | null = null, routines: RoutineDay[] = []): PushPayload {
   const active = totals.filter((t) => t.available && t.requests > 0);
   const cost = active.reduce((n, t) => n + (t.cost ?? 0), 0);
   const all = active.reduce((n, t) => n + t.tokens, 0);
+  const routineLine = routinesLine(routines);
   return {
     title: active.length ? `Today: ${money(cost)} · ${tokens(all)} tokens` : "Today: no agent activity",
-    body: [...active.map(line), ...(autopilot && autopilot.answered + autopilot.left > 0 ? [autopilotLine(autopilot)] : [])].join("\n"),
+    body: [...active.map(line), ...(routineLine ? [routineLine] : []), ...(autopilot && autopilot.answered + autopilot.left > 0 ? [autopilotLine(autopilot)] : [])].join("\n"),
     paneId: null,
     view: "stats",
     tag: "digest",
