@@ -255,3 +255,19 @@ export function skippedNote(r: RoutineRun): string | null {
   if (r.status !== "done" || r.steps.length === 0 || r.steps.some((s) => s.status !== "skipped")) return null;
   return "Finished, but every step was skipped: no `when` matched, so nothing ran. Check the conditions in the file, or use Fix with words.";
 }
+
+const runRank = (r: RoutineRun, now: number): number => {
+  if (r.status === "failed" || r.status === "waiting" || liveNote(r, now)?.tone === "stuck") return 0;
+  return r.status === "running" ? 1 : 2;
+};
+
+/** Puts failed, stuck and waiting routines at the top, then live running ones, then finished runs (newest first in each group). */
+export function sortRuns(runs: RoutineRun[], now = Date.now()): RoutineRun[] {
+  return [...runs].sort((a, b) => runRank(a, now) - runRank(b, now) || b.started.localeCompare(a.started));
+}
+
+/** Card accent for a routine run that needs the person: red for failed or stuck, amber for waiting. */
+export function runCardTone(r: RoutineRun, now = Date.now()): "" | "failed" | "attention" {
+  if (r.status === "failed" || liveNote(r, now)?.tone === "stuck") return "failed";
+  return r.status === "waiting" ? "attention" : "";
+}

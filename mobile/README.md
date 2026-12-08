@@ -1056,7 +1056,7 @@ app header (next to the pin); the tab title and app icon badge count waiting age
 
 **Answer from the notification.** A question with one choice among up to three options (Approve / Deny, OK, a short pick) puts those options on the notification as buttons; the tap posts the answer to the same endpoint as the Inbox and the notification is replaced by "Answered: Approve." or the server's reason. A multi-choice or longer question opens the Inbox.
 
-**Routines list.** Under the questions, the Inbox lists each routine's latest run, read from
+**Routines list.** Under the questions, the Inbox lists each routine's latest run (failed, stuck and waiting runs first with a red or amber border, then live running ones, then finished runs, newest first in each group), read from
 `$EM_ROUTINES_STATE/runs/<routine>/*.json`: "failed at scan · 12m ago" with the reason, "waiting for
 you at pick", or "done". *Retry* (failed runs only) and *Run now* (not while a run is live or waiting; the first tap turns it into "Run it?" and a second within 4 s runs it, so a stray tap starts nothing)
 start `em routine retry|run <routine>` in the background; set `EM_ROUTINE_BIN` to use another `em`.

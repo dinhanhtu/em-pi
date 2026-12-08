@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runLabel, runLine, scheduleLine, stepsCount, stopLabel } from "../routineLogic.ts";
+import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runCardTone, runLabel, runLine, scheduleLine, sortRuns, stepsCount, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
@@ -66,8 +66,9 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     setBusy(false);
   };
 
+  const tone = run ? runCardTone(run) : "";
   return (
-    <div className="card">
+    <div className={`card${tone ? ` ${tone}` : ""}`}>
       <div className="project">{name}</div>
       <div className="sub">{sub}</div>
       {note && <div className={`sub result-${note.tone}`}>{note.label}<ResultText routine={name} text={note.text} /></div>}
@@ -151,7 +152,7 @@ function BadFile({ b, onSaved }: { b: BadRoutineFile; onSaved: () => void }) {
 
 export function RoutineRuns({ runs, known, bad, listed, pick, choices, onChoices, onStarted }: { runs: RoutineRun[]; known: KnownRoutine[]; bad: BadRoutineFile[]; listed: boolean; pick: string | null; choices: Choices; onChoices: () => void; onStarted: () => void }) {
   const byName = (name: string) => known.find((k) => k.name === name) ?? null;
-  const shown = runs.filter((r) => inProject(pick, byName(r.routine)));
+  const shown = sortRuns(runs.filter((r) => inProject(pick, byName(r.routine))));
   const idle = neverRun(known, runs).filter((k) => inProject(pick, k));
   const [created, setCreated] = useState<string | null>(null);
   return (

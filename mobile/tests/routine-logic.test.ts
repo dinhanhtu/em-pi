@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runLabel, loopLine, nextLine, planRows, runLine, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, sortRuns, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote } from "../web/src/routineLogic.ts";
 import { namesLinks, resultParts } from "../web/src/resultLinks.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
@@ -347,5 +347,20 @@ describe("links in a result line", () => {
     expect(resultParts("abc1234 · CI: success", null)).toEqual([{ text: "abc1234 · CI: success" }]);
     expect(namesLinks("Nothing new")).toBe(false);
     expect(namesLinks("abc1234 x")).toBe(true);
+  });
+});
+
+describe("sorting routines by urgency", () => {
+  test("failed, stuck and waiting come first, then live running, then finished, newest first in each group", () => {
+    const stuck = run({ routine: "stuck", status: "running", live: false, current: { step: "work", since: "2026-12-07T08:00:00Z" }, started: "2026-12-07T08:00:00Z" });
+    const doneNew = run({ routine: "done-new", status: "done", started: "2026-12-07T09:10:00Z" });
+    const doneOld = run({ routine: "done-old", status: "abandoned", started: "2026-12-07T08:30:00Z" });
+    const failedOld = run({ routine: "failed-old", status: "failed", started: "2026-12-07T07:00:00Z" });
+    const waiting = run({ routine: "waiting", status: "waiting", started: "2026-12-07T09:05:00Z" });
+    const live = run({ routine: "live", status: "running", live: true, current: { step: "work", since: "2026-12-07T09:08:00Z" }, started: "2026-12-07T09:08:00Z" });
+    const input = [doneNew, failedOld, live, doneOld, stuck, waiting];
+    expect(sortRuns(input, NOW).map((r) => r.routine)).toEqual(["waiting", "stuck", "failed-old", "live", "done-new", "done-old"]);
+    expect(input[0]!.routine).toBe("done-new"); // does not mutate input
+    expect([runCardTone(failedOld, NOW), runCardTone(stuck, NOW), runCardTone(waiting, NOW), runCardTone(live, NOW), runCardTone(doneNew, NOW)]).toEqual(["failed", "failed", "attention", "", ""]);
   });
 });

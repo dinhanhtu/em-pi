@@ -7,6 +7,7 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .card { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; backdrop-filter: blur(10px); }
 .card[role="button"] { cursor: pointer; }
 .card.attention { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) inset; }
+.card.failed { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; }
 .row { display: flex; align-items: center; gap: 8px; }
 .row .grow { flex: 1; min-width: 0; }
 .project { font-weight: 650; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

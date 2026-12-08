@@ -1,6 +1,7 @@
 // What each text screen shows, as lines. Pure: the wording, order and numbers come from the phone's own logic, so the two never disagree.
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
+import { sortRuns } from "../web/src/routineLogic.ts";
 import { agoLabel, cardContext, compact, filterPanes, gitLabel, money, paneTitle, runLength, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { c, clip, pad, wrap } from "./term.ts";
@@ -52,7 +53,7 @@ export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, r
     const g = gates[i]!;
     out.push(mark(`${c.red("●")} ${c.bold(g.title)}  ${c.dim(`${g.routine} · ${agoLabel(Date.parse(g.created))}${expiresLabel(g) ? ` · ${expiresLabel(g)}` : ""}`)}`, i === sel, w));
   }
-  const live = runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting").slice(0, 5);
+  const live = sortRuns(runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting")).slice(0, 5);
   if (live.length) out.push("", c.bold("Routines"));
   for (const r of live) out.push(`${r.status === "failed" ? c.red("✗") : r.status === "running" ? c.yellow("●") : c.cyan("…")} ${r.routine} ${c.dim(`${r.status}${r.error ? `: ${r.error}` : ""}`)}`);
   return out;
