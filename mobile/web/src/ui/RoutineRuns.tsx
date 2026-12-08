@@ -11,6 +11,7 @@ import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepList } from "./StepList.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
+import { RoutineCost } from "./RoutineCost.tsx";
 import { StepSessions } from "./StepSessions.tsx";
 
 function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: string; run: RoutineRun | null; k: KnownRoutine | null; listed: boolean; onStarted: () => void }) {
@@ -78,6 +79,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {k?.description && <div className="sub">{k.description}</div>}
       {folder && <div className="sub">Project: <b>{projectName(folder)}</b> · {folder}</div>}
       {run && k && <div className="sub">{scheduleLine(k)}</div>}
+      <RoutineCost name={name} />
       {loopLine(k?.loop) && <div className="sub">{loopLine(k?.loop)}</div>}
       {paused ? <div className="sub">{holdLine(paused)}</div> : nextLine(k?.next) && <div className="sub">{nextLine(k?.next)}</div>}
       {!paused && k?.waiting && <div className="sub">{k.waiting}</div>}
