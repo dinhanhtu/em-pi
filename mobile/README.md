@@ -302,7 +302,9 @@ Spec: `specs/002-session-transcripts/`.
   reads as idle. omp's status line ticks (clock, elapsed time), so its screen never stops changing: for an omp
   the end of its session log decides instead (`omp-turn.ts`: a stopped assistant message is idle; a user message,
   a tool result or a tool call is working; a log untouched for 30 minutes falls back to the screen), and "quiet
-  for" counts from the last write to that log. This also applies to the pane list and the Stop button.
+  for" counts from the last write to that log. This also applies to the pane list and the Stop button. When another
+  agent pane needs you while this pane is open (the bottom bar is hidden here), an amber bar under the toolbar names it
+  (`otherWaitingNotice`) and jumps straight to that pane, or to the Panes list when several wait.
 - **Account and quota in the transcript.** A strip above a pane's transcript shows
   the agent, the account it is signed in with and that account's 5h and 7d
   remaining with when each resets (`GET /api/panes/:id/account`, the quota

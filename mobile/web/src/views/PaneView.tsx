@@ -3,10 +3,10 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { canApprove, MAX_BUMP, MIN_BUMP, plainScreen } from "../logic.ts";
+import { canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, plainScreen } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
-import type { Queued, Screen as ScreenData } from "../types.ts";
+import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { ShareButton } from "../ui/ShareButton.tsx";
 import { SelectBar } from "../ui/SelectBar.tsx";
@@ -26,7 +26,7 @@ import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
 import { SshPanel } from "../ui/SshPanel.tsx";
 
-export function PaneView({ id }: { id: string }) {
+export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | null }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
   const screen = usePoll<ScreenData>(`${base}/screen?lines=120&color=1`, 1500);
   const [message, setMessage] = useState<string | null>(null);
@@ -72,6 +72,7 @@ export function PaneView({ id }: { id: string }) {
   const [later, setLater] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
+  const otherWaiting = otherWaitingNotice(panes, id);
   const ghost = usePoll<{ ghost: string | null }>(data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
 
   return (
@@ -120,6 +121,13 @@ export function PaneView({ id }: { id: string }) {
         )}
       </div>
       {later && data?.interactive && <QueuePanel paneId={id} items={waiting} reload={queued.reload} />}
+      {otherWaiting && (
+        <a className="other-waiting" href={otherWaiting.href}>
+          <span className="dot" aria-hidden="true" />
+          <span className="other-waiting-text">{otherWaiting.label}</span>
+          <span className="other-waiting-go" aria-hidden="true">Open</span>
+        </a>
+      )}
       {data?.interactive && <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />}
       {reading ? (
         session.data ? <><PaneAccount paneId={id} /><TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>

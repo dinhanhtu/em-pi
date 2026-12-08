@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { panesPollMs } from "../web/src/logic.ts";
+import { otherWaitingNotice, panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
@@ -500,5 +500,18 @@ describe("panesPollMs", () => {
   test("every 5 s where the pane list is on screen, a slow poll behind every other screen", () => {
     expect(["panes", "share"].map(panesPollMs)).toEqual([5000, 5000]);
     expect(["pane", "terminal", "git", "session", "tasks", "stats", "inbox"].every((r) => panesPollMs(r) >= 15_000)).toBe(true);
+  });
+});
+
+describe("otherWaitingNotice", () => {
+  test("nothing when only this pane or shells wait, one other opens that pane, several open the list", () => {
+    const here = pane({ paneId: "%1", status: "attention", cwd: "/u/Develop/em" });
+    const shell = pane({ paneId: "%2", agent: null, status: "attention", cwd: "/u/Develop/sh" });
+    expect(otherWaitingNotice(null, "%1")).toBeNull();
+    expect(otherWaitingNotice([here, shell], "%1")).toBeNull();
+    const one = pane({ paneId: "%3", status: "attention", cwd: "/u/Develop/koufu-v1", name: "tests" });
+    expect(otherWaitingNotice([here, one, shell], "%1")).toEqual({ label: "tests needs you", href: "#/pane/%253" });
+    const two = pane({ paneId: "%4", status: "attention", cwd: "/u/Develop/web" });
+    expect(otherWaitingNotice([here, one, two], "%1")).toEqual({ label: "2 other panes need you", href: "#/panes" });
   });
 });

@@ -18,6 +18,15 @@ export function sortPanes(panes: Pane[]): Pane[] {
 /** What to call a pane: the name it was given, else its project folder. */
 export const paneTitle = (p: { name?: string | null; cwd: string }): string => p.name || projectOf(p.cwd);
 
+/** A one-tap banner shown inside one pane when other agent panes are waiting on you (since PaneView hides the bottom bar). */
+export function otherWaitingNotice(panes: Pane[] | null | undefined, currentPaneId: string): { label: string; href: string } | null {
+  if (!panes) return null;
+  const waiting = sortPanes(panes).filter((p) => p.paneId !== currentPaneId && p.agent !== null && p.status === "attention");
+  if (waiting.length === 0) return null;
+  if (waiting.length === 1) return { label: `${paneTitle(waiting[0]!)} needs you`, href: paneHash(waiting[0]!.paneId) };
+  return { label: `${waiting.length} other panes need you`, href: "#/panes" };
+}
+
 /**
  * How often the app-wide pane poll runs: every 5 s where the list is on screen (and the share target), else every 15 s, which is
  * enough for the "needs you" count on the tab bar. A pane's own view, terminal or transcript polls what it shows itself.
