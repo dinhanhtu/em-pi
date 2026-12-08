@@ -5,6 +5,7 @@ import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
 import { queuedLines } from "./queued.ts";
+import { routineSpendLines } from "./routine-spend.ts";
 import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
@@ -47,7 +48,7 @@ export function renderApp(app: App): string[] {
     if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"} · Tab switch · r refresh · A autopilot · q quit`;
   }
   else if (app.tab === "stats") {
-    lines = statsItems(app.stats, app.range, w);
+    lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
   } else {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions);

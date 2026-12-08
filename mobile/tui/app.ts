@@ -7,6 +7,7 @@ import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { laterKey, startLater, type Later } from "./later.ts";
 import { queuedMove } from "./queued.ts";
+import type { RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
 export type Mode =
@@ -44,6 +45,7 @@ export class App {
   runs: RoutineRun[] = [];
   sessions: SessionRow[] = [];
   stats: AgentTotal[] = [];
+  routineSpend: RoutineSpendRow[] = [];
   range: StatsRange = "7d";
   quota: Quota | null = null;
   autopilotUntil: number | null = null;
@@ -94,8 +96,8 @@ export class App {
 
   async loadStats(): Promise<void> {
     const range = this.range;
-    const r = await this.run(() => this.api.get<{ agents: AgentTotal[] }>(`/api/stats/summary?range=${range}`));
-    if (r && range === this.range) this.stats = r.agents;
+    const [r, routines] = await Promise.all([this.run(() => this.api.get<{ agents: AgentTotal[] }>(`/api/stats/summary?range=${range}`)), this.api.get<{ routines: RoutineSpendRow[] }>(`/api/stats/routines?range=${range}`).catch(() => null)]);
+    if (r && range === this.range) (this.stats = r.agents), (this.routineSpend = routines?.routines ?? []);
     this.redraw();
   }
 
@@ -283,7 +285,7 @@ export class App {
     else if (k === "down" || k === "j") this.sel[this.tab]++;
     else if (k === "enter") await this.open();
     else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined, this.tab === "stats" ? this.loadStats() : undefined]);
-    else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), await this.loadStats();
+    else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), (this.routineSpend = []), await this.loadStats();
     else if (k === "A") await this.autopilot();
     else if (k === "a" && this.tab === "panes") {
       this.showAll = !this.showAll;
