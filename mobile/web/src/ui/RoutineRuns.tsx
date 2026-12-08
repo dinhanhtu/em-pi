@@ -6,6 +6,7 @@ import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
 import { ResultText } from "./ResultText.tsx";
 import { RichText } from "./RichText.tsx";
+import { AgentSwitch } from "./AgentSwitch.tsx";
 import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { StepList } from "./StepList.tsx";
@@ -88,6 +89,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
         </details>
       )}
       {why && <RichText text={why} />}
+      {run && canRetry(run) && !gone && <AgentSwitch name={name} why={why} options={k?.options} onDone={onStarted} />}
       {run && (run.steps.length > 0 || (run.current && live?.tone === "live")) && (
         <details className="run-steps">
           <summary>Steps ({stepsCount(run.steps)}{live?.tone === "live" ? ", one running" : ""})</summary>
