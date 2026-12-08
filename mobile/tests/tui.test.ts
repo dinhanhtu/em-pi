@@ -249,6 +249,27 @@ describe("the app", () => {
     expect(calls).toHaveLength(4);
     expect(app.toast?.bad).toBe(true);
   });
+
+  test("↑↓, PgUp/PgDn and g/G scroll an open pane's captured screen while G returns to live tail", async () => {
+    const screen = Array.from({ length: 40 }, (_, i) => `row ${i + 1}`).join("\n");
+    const app = make({ "/api/panes": [pane({ paneId: "%1", name: "em-pi" })], "/api/gates": { gates: [] }, "/api/routines": { runs: [] }, "/api/panes/%251/screen": { lines: screen } });
+    await app.poll();
+    await press(app, "enter");
+    let text = renderApp(app).join("\n");
+    expect(text).toContain("row 40");
+    expect(text).not.toContain("row 1\n");
+    await press(app, "up");
+    text = renderApp(app).join("\n");
+    expect(text).toContain("scrolled");
+    expect(text).not.toContain("row 40");
+    await press(app, "g");
+    text = renderApp(app).join("\n");
+    expect(text).toContain("row 1");
+    await press(app, "G");
+    text = renderApp(app).join("\n");
+    expect(text).toContain("row 40");
+    expect(text).not.toContain("scrolled");
+  });
 });
 
 describe("the stats screen", () => {

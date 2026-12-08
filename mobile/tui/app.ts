@@ -5,14 +5,26 @@ import { activeMute, paneTitle } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
-import { RANGES, TABS, listedPanes, listedSessions, liveRuns, type Tab } from "./views.ts";
+import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
 export type Mode =
   | { k: "list" }
-  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null }
-  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number }
+  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; from: number; at?: number }
+  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "gate"; form: Form }
   | { k: "confirm"; text: string; run: () => Promise<void> };
+
+function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
+  const at = m.from >= 1e9 ? (m.at ?? fallbackBottom) : m.from;
+  if (k === "up" || k === "k") m.from = Math.max(0, at - 1);
+  else if (k === "down" || k === "j") m.from = at + 1;
+  else if (k === "pgup") m.from = Math.max(0, at - page);
+  else if (k === "pgdn") m.from = at + page;
+  else if (k === "g") m.from = 0;
+  else if (k === "G") m.from = Number.MAX_SAFE_INTEGER;
+  else return false;
+  return true;
+}
 
 export class App {
   tab: Tab = "panes";
@@ -110,7 +122,7 @@ export class App {
   private async open(): Promise<void> {
     if (this.tab === "panes") {
       const p = this.selectedPane();
-      if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null }), await this.peek();
+      if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
       if (g) this.mode = { k: "gate", form: openForm(g) };
@@ -280,15 +292,10 @@ export class App {
   }
 
   private async readKey(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
-    const page = Math.max(3, this.size().h - 6);
-    const at = Math.min(m.from, 1e9);
+    const view = Math.max(1, this.size().h - 5);
+    const page = Math.max(3, view - 1);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
-    else if (k === "up" || k === "k") m.from = Math.max(0, at - 1);
-    else if (k === "down" || k === "j") m.from += 1;
-    else if (k === "pgup") m.from = Math.max(0, at - page);
-    else if (k === "pgdn") m.from += page;
-    else if (k === "g") m.from = 0;
-    else if (k === "G") m.from = Number.MAX_SAFE_INTEGER;
+    else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
     else if (k === "o") await this.older();
   }
 
@@ -305,7 +312,10 @@ export class App {
       else if ([...k].length === 1) m.typing += k;
       return;
     }
+    const view = Math.max(1, this.size().h - 5);
+    const page = Math.max(3, view - 1);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
+    else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (k === "i") m.typing = "";
     else if (k === "r") await this.peek();
     else if (k === "e" || k === "x" || k === "y" || k === "n") {

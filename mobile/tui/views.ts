@@ -18,6 +18,14 @@ export const listedPanes = (panes: Pane[], showAll = false, query = ""): Pane[] 
 /** Sessions matching the search text, in the loaded order. */
 export const listedSessions = (rows: SessionRow[], query = ""): SessionRow[] => filterSessions(rows, "all", query);
 
+/** Window of lines starting at `from` (or pinned to the bottom when `from` exceeds `maxStart`). */
+export function scrollSlice(all: string[], from: number, view: number): { rows: string[]; start: number; from: number } {
+  const fit = Math.max(1, view);
+  const maxStart = Math.max(0, all.length - fit);
+  const start = Math.min(Math.max(0, from), maxStart);
+  return { rows: all.slice(start, start + fit), start, from: from >= maxStart ? Number.MAX_SAFE_INTEGER : start };
+}
+
 /** First index to show so that `sel` is on screen when `rows` lines fit and each item takes `each`. */
 export function windowStart(sel: number, count: number, rows: number, each: number): number {
   const fit = Math.max(1, Math.floor(rows / each));

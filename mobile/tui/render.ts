@@ -3,7 +3,7 @@
 import type { App } from "./app.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
-import { gateForm, headerLines, inboxItems, liveRuns, paneItems, sessionItems, statsItems, transcriptLines } from "./views.ts";
+import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
   const { w, h } = app.size();
@@ -14,14 +14,18 @@ export function renderApp(app: App): string[] {
   let lines: string[];
   let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
   if (m.k === "pane") {
-    lines = [c.bold(m.title), ...m.lines.slice(-(body - 2)).map((l) => clip(l, w))];
+    const win = scrollSlice(m.lines, m.from, body - (m.typing !== null ? 2 : 1));
+    m.from = win.from;
+    m.at = win.start;
+    const head = m.from < Number.MAX_SAFE_INTEGER ? `${c.bold(m.title)} ${c.dim("· scrolled (G bottom)")}` : c.bold(m.title);
+    lines = [head, ...win.rows.map((l) => clip(l, w))];
     if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
-    hint = m.typing !== null ? "Enter send · Esc cancel" : "i type · e Enter · x Esc · y/n · r refresh · q back";
+    hint = m.typing !== null ? "Enter send · Esc cancel" : "↑↓/PgUp scroll · i type · e Enter · x Esc · y/n · r refresh · q back";
   } else if (m.k === "read") {
-    const all = transcriptLines(m.entries, w);
-    const start = Math.min(m.from, Math.max(0, all.length - (body - 1)));
-    m.from = m.from >= all.length ? Number.MAX_SAFE_INTEGER : start;
-    lines = [c.bold(m.title), ...all.slice(start, start + body - 1)];
+    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = [c.bold(m.title), ...win.rows];
     hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""} · q back`;
   } else if (m.k === "gate") {
     lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
