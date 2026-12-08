@@ -9,8 +9,8 @@ interface Spend {
   tokens: number;
 }
 
-/** What each routine's agents spent in the range, so a routine that eats the day's budget shows by name. */
-export function RoutineSpend({ range }: { range: StatsRange }) {
+/** What each routine's agents spent in the range; tap a row to jump to that routine's sessions. */
+export function RoutineSpend({ range, onSelect }: { range: StatsRange; onSelect?: (routine: string) => void }) {
   const { data } = usePoll<{ range: StatsRange; routines: Spend[] }>(`/api/stats/routines?range=${range}`, 60000);
   const rows = data?.range === range ? data.routines : null;
   if (!rows?.length) return null;
@@ -23,12 +23,12 @@ export function RoutineSpend({ range }: { range: StatsRange }) {
         <span>Tokens</span>
       </div>
       {rows.map((r) => (
-        <div key={r.routine} className="agent-totals-row">
+        <button key={r.routine} className="agent-totals-row" title={`Show ${r.routine} sessions`} onClick={() => onSelect?.(r.routine)}>
           <span className="agent-totals-name">{r.routine}</span>
           <span>{compact(r.requests)}</span>
           <span>{r.cost > 0 ? money(r.cost) : "n/a"}</span>
           <span>{compact(r.tokens)}</span>
-        </div>
+        </button>
       ))}
     </section>
   );

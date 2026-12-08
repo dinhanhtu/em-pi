@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { usePoll, useStoredChoice } from "../hooks.ts";
+import { usePoll, useStoredChoice, useStoredFlag, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
+import { SESSION_FILTER_KEYS, validRoutinePick } from "../sessionFilter.ts";
 import { agoLabel, compact, filterSessions, money, sessionsLine, sizeLabel, summarizeSessions } from "../logic.ts";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
@@ -15,17 +16,20 @@ export function Sessions() {
   const list = usePoll<{ sessions: SessionRow[] }>(`/api/sessions?limit=${limit}`);
   const [agent, setAgent] = useStoredChoice("sessions-agent", AGENTS, "all");
   const [query, setQuery] = useState("");
-  const [onlyOpen, setOnlyOpen] = useState(false);
-  const [onlyRoutine, setOnlyRoutine] = useState(false);
-  const [which, setWhich] = useState<string | null>(null); // one routine's sessions, once the Routines chip is on
+  const [onlyOpen, setOnlyOpen] = useStoredFlag(SESSION_FILTER_KEYS.onlyOpen, false);
+  const [onlyRoutine, setOnlyRoutine] = useStoredFlag(SESSION_FILTER_KEYS.onlyRoutine, false);
+  const [rawWhich, setRawWhich] = useStoredText(SESSION_FILTER_KEYS.routine, "");
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
   const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 10000);
   const openBy = new Map((open.data?.sessions ?? []).map((o) => [o.id, o]));
   const rows = (list.data?.sessions ?? []).map((r) => ({ ...r, agent: r.agent ?? "omp" }));
-  const shown = filterSessions(rows, agent, query).filter((r) => !onlyOpen || openBy.has(r.id)).filter((r) => !onlyRoutine || (which ? r.routine === which : r.routine));
   const openCount = rows.filter((r) => openBy.has(r.id)).length;
   const routineCount = rows.filter((r) => r.routine).length;
   const routineNames = [...new Set(rows.flatMap((r) => (r.routine ? [r.routine] : [])))];
+  const effectiveOpen = onlyOpen && (!list.data || openCount > 0);
+  const effectiveRoutine = onlyRoutine && (!list.data || routineCount > 0);
+  const which = list.data ? validRoutinePick(rawWhich, routineNames) : (rawWhich || null);
+  const shown = filterSessions(rows, agent, query).filter((r) => !effectiveOpen || openBy.has(r.id)).filter((r) => !effectiveRoutine || (which ? r.routine === which : r.routine));
   const sum = summarizeSessions(shown);
   const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= limit);
   const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => r.agent === a).length);
@@ -40,13 +44,13 @@ export function Sessions() {
         {AGENTS.map((a) => (
           <button key={a} className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
         ))}
-        {openCount > 0 && <button className="chip-btn" aria-pressed={onlyOpen} onClick={() => setOnlyOpen(!onlyOpen)}>Open now · {openCount}</button>}
-        {routineCount > 0 && <button className="chip-btn" aria-pressed={onlyRoutine} onClick={() => (setOnlyRoutine(!onlyRoutine), setWhich(null))}>Routines · {routineCount}</button>}
+        {openCount > 0 && <button className="chip-btn" aria-pressed={effectiveOpen} onClick={() => setOnlyOpen(!effectiveOpen)}>Open now · {openCount}</button>}
+        {routineCount > 0 && <button className="chip-btn" aria-pressed={effectiveRoutine} onClick={() => (setOnlyRoutine(!effectiveRoutine), setRawWhich(""))}>Routines · {routineCount}</button>}
       </div>
-      {onlyRoutine && routineNames.length > 1 && (
+      {effectiveRoutine && routineNames.length > 1 && (
         <div className="toolbar chips" role="group" aria-label="Routine">
           {routineNames.map((n) => (
-            <button key={n} className="chip-btn" aria-pressed={which === n} onClick={() => setWhich(which === n ? null : n)}>{n} · {rows.filter((r) => r.routine === n).length}</button>
+            <button key={n} className="chip-btn" aria-pressed={which === n} onClick={() => setRawWhich(which === n ? "" : n)}>{n} · {rows.filter((r) => r.routine === n).length}</button>
           ))}
         </div>
       )}

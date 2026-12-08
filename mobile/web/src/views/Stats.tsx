@@ -1,5 +1,7 @@
 import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
+import { go } from "../router.ts";
+import { saveRoutineFilter } from "../sessionFilter.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { RoutineSpend } from "../ui/RoutineSpend.tsx";
@@ -99,7 +101,7 @@ export function Stats() {
         ))}
       </div>
       <AgentTotals range={range} selected={source} onSelect={setSource} />
-      <RoutineSpend range={range} />
+      <RoutineSpend range={range} onSelect={(routine) => { saveRoutineFilter(routine); go("#/sessions"); }} />
       <QuotaStrip />
       <SystemStrip />
       <div className="toolbar chips source-switch" role="group" aria-label="Usage source">
