@@ -7,6 +7,7 @@
 // POST /api/routines/draft {instruction, yaml?, name?, project?} -> {ok:true, id}: an omp writes (or changes) a routine from plain words, saving nothing;
 // GET /api/routines/models -> {ok:true, models:[names omp accepts on --model]} (routine-models.ts); a draft may carry {model}.
 // GET /api/routines/draft/:id -> {ok:true, state:"working"|"done"|"failed", yaml?, summary?, problem?, error?} (routine-draft.ts).
+// GET /api/routines/:name/runs -> {ok:true, runs:[the run plus usage:{input, output, cache, cost}|null]}: past runs; usage is what omp logged for the run's sessions while it ran (routine-usage.ts).
 // GET /api/routines/:name/output?key=<run key> -> {ok:true, steps:[{id, status, text, truncated}]}: what a run's steps printed (routine-output.ts).
 // GET /api/routines/:name/sessions?key=<run key> -> {ok:true, sessions:[{step, status, id, title, needsYou}]}: the agent sessions its steps started (routine-sessions.ts).
 // GET /api/routines/:name/git -> {ok:true, git:{branch, head, changed, ahead, behind, files:[{path, letter}], remote}|null}: where the routine's project stands in git, new files included (routine-git.ts).
@@ -26,6 +27,8 @@ import { addProject, projectChoices, removeProject } from "./routine-projects.ts
 import { checkRoutineFile, createRoutine, deleteRoutineFile, readRoutineFile, saveRoutineFile, type Done } from "./routine-files.ts";
 import { withPrevious } from "./routine-previous.ts";
 import { type Action, listRoutineRuns, routineHistory, startRoutine } from "./routine-runs.ts";
+import { runSessionIds, runUsage } from "./routine-usage.ts";
+import { refreshStats } from "./stats.ts";
 
 const reply = (r: Done<object>): Response => (r.ok ? Response.json(r) : Response.json({ ok: false, error: r.error }, { status: r.status }));
 
@@ -49,7 +52,9 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   const past = url.pathname.match(/^\/api\/routines\/([^/]+)\/runs$/);
   if (past && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    return Response.json({ ok: true, runs: routineHistory(decodeURIComponent(past[1]!)) });
+    const name = decodeURIComponent(past[1]!);
+    await refreshStats(1500); // at most once a minute; the runs are new, so their messages may not be in omp's stats yet
+    return Response.json({ ok: true, runs: routineHistory(name).map((r) => ({ ...r, usage: runUsage(runSessionIds(name, r.key), r.started, r.finished) })) });
   }
   if (past && req.method === "DELETE") {
     const denied = requireWrite(req, token);

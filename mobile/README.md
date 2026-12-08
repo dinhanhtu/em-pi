@@ -1081,6 +1081,8 @@ The card shows the latest finished run's result as *Last result: …* under its 
 
 **Out of quota.** A failed run whose error says the agent's quota or rate limit is the reason shows *Retry with omp / agy / claude* (the other choices of the routine's `agent` option, `routineAgents.ts`); a tap sets the option and retries. A routine with no `agent` option shows nothing. `em-pi-features` offers omp, agy and claude (`.em/agent.sh` runs `claude -p` with its own `claude_model` choice).
 
+**What a run cost.** *History* shows under each run *in 2.1M · out 80K · cache 45M · $1.42*: the tokens and dollars omp logged for the run's sessions between its start and end (a routine shares one session between runs, so the window is what makes it one run's). agy and claude do not log this, so `.em/agent.sh` adds a line per call to `~/.cache/em-pi/agent-usage.jsonl` (`EM_AGENT_USAGE`) that is summed in; agy has no price, so its runs show tokens only. `GET /api/routines/:name/runs` carries it as `usage` (`routine-usage.ts`).
+
 ## How the dashboard is used
 
 The page reports what it is used for to its own server only, so the next feature follows counts and not guesses.
