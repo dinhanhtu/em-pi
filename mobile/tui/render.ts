@@ -4,6 +4,7 @@ import type { App } from "./app.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
+import { queuedLines } from "./queued.ts";
 import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
@@ -22,7 +23,10 @@ export function renderApp(app: App): string[] {
     lines = [head, ...win.rows.map((l) => clip(l, w))];
     if (m.later) lines.push(`${c.cyan(laterPrompt(m.later))}${c.inverse(" ")}`);
     else if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
-    hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · l later · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
+    hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
+  } else if (m.k === "queued") {
+    lines = [`${c.bold(m.title)} ${c.dim("· waiting to be sent")}`, ...queuedLines(m.items, m.sel, w)];
+    hint = "↑↓ choose · x take back out · Esc back";
   } else if (m.k === "read") {
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
     m.from = win.from;

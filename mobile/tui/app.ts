@@ -2,15 +2,17 @@
 // is a call to the dashboard, and the next poll shows the result.
 
 import { activeMute, paneTitle } from "../web/src/logic.ts";
-import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, Pane, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { laterKey, startLater, type Later } from "./later.ts";
+import { queuedMove } from "./queued.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
 export type Mode =
   | { k: "list" }
   | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; from: number; at?: number }
+  | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "gate"; form: Form }
   | { k: "confirm"; text: string; run: () => Promise<void> };
@@ -241,6 +243,7 @@ export class App {
       return;
     }
     if (m.k === "pane") return this.paneKey(m, k);
+    if (m.k === "queued") return this.queuedKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
       if (k === "esc") {
@@ -323,11 +326,28 @@ export class App {
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (k === "i") m.typing = "";
     else if (k === "l") m.later = startLater();
+    else if (k === "Q") await this.showQueued(m);
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {
       await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
       await this.peek();
     }
+  }
+
+  private async showQueued(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const r = await this.run(() => this.api.get<{ items: Queued[] }>(`/api/queued?pane=${encodeURIComponent(m.id)}`));
+    if (r) this.mode = { k: "queued", id: m.id, title: m.title, items: r.items, sel: 0 };
+  }
+
+  /** What waits for this pane: ↑↓ choose, `x` takes one back out, Esc returns to the pane. */
+  private async queuedKey(m: Extract<Mode, { k: "queued" }>, k: string): Promise<void> {
+    if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
+    m.sel = queuedMove(m.sel, m.items.length, k);
+    const item = m.items[m.sel];
+    if (k !== "x" || !item) return;
+    if (await this.run(() => this.api.post(`/api/queued/${encodeURIComponent(item.id)}/cancel`, {}))) this.say("Taken back out.");
+    const r = await this.run(() => this.api.get<{ items: Queued[] }>(`/api/queued?pane=${encodeURIComponent(m.id)}`));
+    if (r) (m.items = r.items), (m.sel = Math.min(m.sel, Math.max(0, r.items.length - 1)));
   }
 
   /** The message for later, then its time: the server sends it once that has come and the agent is idle. */
