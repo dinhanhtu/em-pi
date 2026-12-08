@@ -4,6 +4,7 @@ import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
 import { activeMute, agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import { markdownLines } from "./markdown.ts";
 import { c, clip, pad, wrap } from "./term.ts";
 
 export const TABS = ["panes", "inbox", "sessions", "stats"] as const;
@@ -107,7 +108,7 @@ export function statsItems(agents: AgentTotal[], range: StatsRange, w: number): 
 }
 
 export function gateForm(g: GateItem, cursor: number, picked: Set<string>, typed: string, w: number): string[] {
-  const out = [c.bold(g.title), c.dim(`${g.routine} · ${g.step}`), "", ...wrap(g.body.replace(/[`*#]/g, ""), w - 2).slice(0, 14), ""];
+  const out = [c.bold(g.title), c.dim(`${g.routine} · ${g.step}`), "", ...markdownLines(g.body, w - 2).slice(0, 14), ""];
   if (g.input === "text") return [...out, `${c.cyan("›")} ${typed}${c.inverse(" ")}`, c.dim(`${[...typed.trim()].length} characters · Enter sends`)];
   g.options.forEach((o, i) => {
     const box = g.multi ? (picked.has(o.id) ? "[x]" : "[ ]") : picked.has(o.id) ? "(•)" : "( )";
@@ -123,8 +124,9 @@ export function transcriptLines(entries: Entry[], w: number): string[] {
   const out: string[] = [];
   for (const e of entries) {
     if (!e.text.trim() && e.kind !== "marker") continue;
-    const body = wrap(e.text.trim(), w - 2).slice(0, e.kind === "tool" || e.kind === "result" ? 2 : 60);
-    out.push(`${c.bold(WHO[e.kind])}${e.tool ? c.dim(` ${e.tool}`) : ""}`, ...body.map((l) => (e.kind === "tool" || e.kind === "result" ? c.dim(`  ${l}`) : `  ${l}`)), "");
+    const quiet = e.kind === "tool" || e.kind === "result";
+    const body = quiet ? wrap(e.text.trim(), w - 2).slice(0, 2) : (e.kind === "marker" ? wrap(e.text.trim(), w - 2) : markdownLines(e.text, w - 2)).slice(0, 60);
+    out.push(`${c.bold(WHO[e.kind])}${e.tool ? c.dim(` ${e.tool}`) : ""}`, ...body.map((l) => (quiet ? c.dim(`  ${l}`) : `  ${l}`)), "");
   }
   return out;
 }
