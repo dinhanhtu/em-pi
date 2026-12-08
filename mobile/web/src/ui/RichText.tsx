@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CopyButton } from "./CopyButton.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { fullText } from "./fullText.ts";
 import "./richText.css";
@@ -14,7 +15,10 @@ export function OutputText({ text }: { text: string }) {
   return (
     <>
       {raw ? <pre className="prompt" style={{ ...fullText, fontFamily: "ui-monospace, monospace", fontSize: 12 }}>{text}</pre> : <RichText text={text} />}
-      <button aria-pressed={raw} onClick={() => setRaw(!raw)} style={{ minHeight: 44 }}>{raw ? "Show formatted" : "Show raw"}</button>
+      <div className="actions">
+        <button aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? "Show formatted" : "Show raw"}</button>
+        <CopyButton text={() => text} onError={(m) => window.alert(m)} />
+      </div>
     </>
   );
 }

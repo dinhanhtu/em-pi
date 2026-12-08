@@ -22,12 +22,13 @@ const DiffLines = ({ diff }: { diff: string }) => (
 
 type PinState = { on: boolean; toggle: () => void };
 
-/** The Pin button of a tool call or result; it sits under the entry so a message's own foot is not needed. */
-const PinFoot = ({ e, pin }: { e: Entry; pin?: PinState }) =>
-  pin && e.at !== undefined ? (
+/** Shared footer for messages, opened tool results, and diffs: optional timestamp, Pin toggle, and Copy button. */
+const EntryFoot = ({ e, pin, copy, time }: { e: Entry; pin?: PinState; copy?: string; time?: string }) =>
+  time || copy !== undefined || (pin && e.at !== undefined) ? (
     <div className="msg-foot">
-      <span />
-      <button aria-pressed={pin.on} aria-label={pin.on ? "Unpin this entry" : "Pin this entry"} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>
+      {time ? <time>{time}</time> : <span />}
+      {pin && e.at !== undefined && <button aria-pressed={pin.on} aria-label={pin.on ? "Unpin this entry" : "Pin this entry"} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>}
+      {copy !== undefined && <CopyButton text={() => copy} onError={(m) => window.alert(m)} />}
     </div>
   ) : null;
 
@@ -40,7 +41,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       <details className={`msg tool diff${mark}`} open={hit}>
         <summary>{text}</summary>
         <DiffLines diff={e.diff} />
-        <PinFoot e={e} pin={pin} />
+        <EntryFoot e={e} pin={pin} copy={e.diff} />
       </details>
     );
   }
@@ -49,7 +50,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       <div className={`msg tool${mark}`}>
         {text}
         {e.images && <Images urls={e.images} />}
-        <PinFoot e={e} pin={pin} />
+        <EntryFoot e={e} pin={pin} />
       </div>
     );
   }
@@ -58,7 +59,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       <details className={`msg tool diff${mark}`} open={hit}>
         <summary>{text}</summary>
         <DiffLines diff={e.diff} />
-        <PinFoot e={e} pin={pin} />
+        <EntryFoot e={e} pin={pin} copy={e.diff} />
       </details>
     );
   }
@@ -68,7 +69,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
         <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
         {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>
-        <PinFoot e={e} pin={pin} />
+        <EntryFoot e={e} pin={pin} copy={e.text} />
       </details>
     );
   }
@@ -76,11 +77,12 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
     <div className={`msg ${e.kind}${mark}`}>
       {e.kind === "assistant" ? <Markdown text={text} /> : text}
       {e.images && <Images urls={e.images} />}
-      <div className="msg-foot">
-        <time>{stamp(e.ts)}</time>
-        {pin && e.at !== undefined && <button aria-pressed={pin.on} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>}
-        <CopyButton text={() => (e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text)} onError={(m) => window.alert(m)} />
-      </div>
+      <EntryFoot
+        e={e}
+        pin={pin}
+        time={stamp(e.ts)}
+        copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text}
+      />
     </div>
   );
 }
