@@ -21,11 +21,11 @@ export class AutopilotStore {
     } catch {
       // never set
     }
-    return (this.cache = { until: typeof s.until === "number" && Number.isFinite(s.until) ? s.until : null, ...(typeof s.since === "number" && { since: s.since }), commit: s.commit !== false, choices: s.choices !== false });
+    return (this.cache = { until: typeof s.until === "number" && Number.isFinite(s.until) ? s.until : null, ...(typeof s.since === "number" && { since: s.since }), commit: s.commit !== false, choices: s.choices !== false, skip: Array.isArray(s.skip) ? s.skip.filter((n): n is string => typeof n === "string") : [] });
   }
 
   /** `minutes` starts it for that long (0 ends it); the two switches change what it answers. */
-  set(patch: { minutes?: number; commit?: boolean; choices?: boolean }, now = Date.now()): AutopilotSettings {
+  set(patch: { minutes?: number; commit?: boolean; choices?: boolean; skip?: string[] }, now = Date.now()): AutopilotSettings {
     const cur = this.get();
     const until = patch.minutes === undefined ? cur.until : patch.minutes > 0 ? now + patch.minutes * 60_000 : null;
     this.cache = {
@@ -34,6 +34,7 @@ export class AutopilotStore {
       ...(until !== null && { since: cur.until !== null && cur.until > now && cur.since ? cur.since : now }),
       commit: patch.commit ?? cur.commit,
       choices: patch.choices ?? cur.choices,
+      skip: patch.skip ?? cur.skip,
     };
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.${process.pid}.tmp`;

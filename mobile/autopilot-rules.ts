@@ -11,6 +11,8 @@ export interface AutopilotSettings {
   commit: boolean;
   /** Take the recommended option; type "do the best" where a question needs typing. */
   choices: boolean;
+  /** Routines whose questions it never answers, however safe they look. */
+  skip: string[];
 }
 
 export interface Question {

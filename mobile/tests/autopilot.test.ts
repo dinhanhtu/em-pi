@@ -10,7 +10,7 @@ import { AutopilotWatch, HOURLY_CAP } from "../autopilot-watch.ts";
 process.env.EM_ROUTINE_TICK = "true"; // answering a gate asks the engine to tick; here that is a no-op command
 
 const NOW = 1_800_000_000_000;
-const ON: AutopilotSettings = { until: NOW + 3600_000, commit: true, choices: true };
+const ON: AutopilotSettings = { until: NOW + 3600_000, commit: true, choices: true, skip: [] };
 const q = (over: Partial<Question> = {}): Question => ({ title: "Which colour?", options: [{ id: "o1", label: "Red" }, { id: "o2", label: "Blue (Recommended)" }, { id: "other", label: "Something else (I will type it)" }], multi: false, min: 1, ...over });
 
 describe("what autopilot answers", () => {
@@ -110,6 +110,17 @@ describe("the watch", () => {
     expect(read("w1").status).toBe("answered");
   });
 
+  test("never answers a routine it was told to leave to you, and says why once", async () => {
+    const { watch, log, put, read } = setup({ skip: ["r"] });
+    put("s1");
+    put("s2", { routine: "other" });
+    await watch.check();
+    await watch.check();
+    expect(read("s1").status).toBe("open");
+    expect(read("s2").status).toBe("answered");
+    expect(log.recent().filter((e) => e.id === "s1")).toMatchObject([{ action: "left", why: "you told autopilot to leave r to you" }]);
+  });
+
   test("a gate already past its expiry is not answered", async () => {
     const { watch, put, read } = setup();
     put("x1", { expires: new Date(Date.now() - 1000).toISOString() });
@@ -124,6 +135,17 @@ describe("/api/autopilot", () => {
     const url = new URL("http://x/api/autopilot");
     return handleAutopilot(new Request(url.href, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) }), url, "tok", store, log);
   };
+
+  test("keeps the list of routines to leave alone, and refuses a list that is not names", async () => {
+    const { store, log } = mk();
+    const set = async (skip: unknown) => call(store, log, { skip });
+    expect(((await (await set(["a", "b"]))!.json()) as { settings: { skip: string[] } }).settings.skip).toEqual(["a", "b"]);
+    expect((await set("a"))!.status).toBe(400);
+    expect((await set([1]))!.status).toBe(400);
+    expect((await set([""]))!.status).toBe(400);
+    expect(store.get().skip).toEqual(["a", "b"]);
+    expect(((await (await call(store, log, { commit: false }))!.json()) as { settings: { skip: string[] } }).settings.skip).toEqual(["a", "b"]);
+  });
 
   test("turns on for a set time, changes the switches, and turns off", async () => {
     const { store, log } = mk();

@@ -115,8 +115,12 @@ export class AutopilotWatch {
       }
       if (!g || g.status !== "open" || (g.expires !== null && Date.parse(g.expires) <= this.now())) continue;
       this.seen.add(`g:${id}`);
-      const d = decide(questionOf(g), s);
       const entry = { source: "routine" as const, id, title: g.title };
+      if (s.skip.includes(g.routine)) {
+        this.note({ ...entry, action: "left", why: `you told autopilot to leave ${g.routine} to you` });
+        continue;
+      }
+      const d = decide(questionOf(g), s);
       if (d.kind === "leave") {
         this.note({ ...entry, action: "left", why: d.why });
         continue;
