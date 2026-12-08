@@ -11,6 +11,8 @@ const C = "33333333-3333-4333-8333-333333333333";
 let root = "";
 let state = "";
 let sessions = "";
+const D = "44444444-4444-4444-8444-444444444444";
+const saved = { claude: process.env.CLAUDE_DIR, ledger: process.env.EM_AGENT_USAGE, agy: process.env.AGY_DIR };
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "rs-"));
@@ -30,13 +32,32 @@ beforeAll(() => {
     },
   };
   writeFileSync(join(state, "runs", "daily", "2026-12-07.json"), JSON.stringify(run));
+  // A Claude Code step keeps the id the engine gave it; the real ~/.claude, ~/.gemini and usage ledger stay out of the way.
+  process.env.CLAUDE_DIR = join(root, "claude");
+  process.env.AGY_DIR = join(root, "agy");
+  process.env.EM_AGENT_USAGE = join(root, "ledger.jsonl");
+  mkdirSync(join(root, "claude", "projects", "-code-shop"), { recursive: true });
+  writeFileSync(join(root, "claude", "projects", "-code-shop", `${D}.jsonl`), `${JSON.stringify({ type: "user", message: { content: "Fix PKF-9 login" } })}\n`);
+  writeFileSync(join(state, "runs", "daily", "2026-12-08.json"), JSON.stringify({ routine: "daily", key: "2026-12-08", status: "done", manual: false, started: "2026-12-08T09:00:00+08:00", steps: { "fix#0/implement": { status: "done", started: "2026-12-08T09:10:00+08:00", session: D } } }));
   for (const [id, title] of [[A, "Fix PKF-1"], [B, "Fix PKF-2"]] as const) {
     writeFileSync(join(sessions, "-code-shop", `2026-12-07T01-00-00-000Z_${id}.jsonl`), `${JSON.stringify({ type: "session", id, cwd: "/code/shop", title })}\n`);
   }
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+  for (const [k, v] of [["CLAUDE_DIR", saved.claude], ["EM_AGENT_USAGE", saved.ledger], ["AGY_DIR", saved.agy]] as const) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+});
 
 describe("the agent sessions of a routine run", () => {
+  test("a step run by Claude Code is listed with its agent, and has no context figure to show", async () => {
+    const list = await runSessions("daily", "2026-12-08", state, sessions);
+    expect(list).toEqual([{ step: "fix#0/implement", status: "done", id: D, agent: "claude", title: "Fix PKF-9 login", context: null, needsYou: null }]);
+  });
+
+
   test("steps with a session file are listed in the order they began; a step with none, or an id that is no UUID, is left out", async () => {
     const list = await runSessions("daily", "2026-12-07", state, sessions);
     expect(list?.map((s) => [s.step, s.status, s.id, s.title])).toEqual([

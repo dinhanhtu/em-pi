@@ -4,7 +4,7 @@ import { contextLabel, contextPercent, contextTone } from "../logic.ts";
 import { CompactSession } from "./CompactSession.tsx";
 import { ResumeButton } from "./ResumeButton.tsx";
 
-interface RunSession { step: string; status: string; id: string; title: string; needsYou: string | null; context?: { tokens: number; window: number | null } | null }
+interface RunSession { step: string; status: string; id: string; agent?: "omp" | "claude" | "agy"; title: string; needsYou: string | null; context?: { tokens: number; window: number | null } | null }
 
 const tone = (c: { tokens: number; window: number | null }) => contextTone(contextPercent(c) ?? 0);
 
@@ -35,14 +35,14 @@ export function StepSessions({ routine, runKey }: { routine: string; runKey: str
         <div key={s.id} className="card">
           <div className="project">{s.title}</div>
           <div className="sub">
-            {s.step} · {s.status}
+            {s.step} · {s.status}{s.agent && s.agent !== "omp" ? ` · ${s.agent}` : ""}
             {s.context && <span className={`ctx ${tone(s.context)}`}> · Context {contextLabel(s.context)}</span>}
           </div>
           {s.needsYou && <div className="live-note stuck" role="status">Needs your OK: {s.needsYou}</div>}
           <div className="actions">
             <a className="chip-btn" href={`#/session/${encodeURIComponent(s.id)}`} style={{ minHeight: 44 }}>Open</a>
             <ResumeButton id={s.id} onError={setError} onAsk={() => {}} />
-            {s.context && tone(s.context) !== "ok" && <CompactSession id={s.id} onError={setError} />}
+            {s.context && s.agent !== "agy" && tone(s.context) !== "ok" && <CompactSession id={s.id} onError={setError} />}
           </div>
         </div>
       ))}

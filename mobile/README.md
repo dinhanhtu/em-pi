@@ -1085,6 +1085,8 @@ The card shows the latest finished run's result as *Last result: …* under its 
 
 **Routine sessions are named.** In *Sessions* (the phone and the text client) a session a routine started shows its routine in front: *[em-pi-features] CMPT: Update em-autocompact extension*. The link is the session id each step was given (omp's and Claude Code's own id), and for agy, which picks its own conversation id, the `conversation` field `.em/agent.sh` adds to the usage ledger (`routine-session-names.ts`). Older agy sessions are not named. A **Routines** chip beside *Open now* lists only those sessions.
 
+**Claude Code and agy steps in a run.** *Steps → Show sessions* lists a step's Claude Code session (the id the engine gave it) and its agy conversation (found through the usage ledger), each marked with its agent, so *Open* and *Resume* work for them too; they carry no context figure, and no *Compact* (`routine-other-sessions.ts`).
+
 **Full context in a run's sessions.** A step session in *Steps → Show sessions* puts its step, status and context on one line; once the context is over 70% full a **Compact** button (amber) appears beside *Resume*. It continues the session in a new pane with full permissions and types `/compact` when it is idle (`CompactSession.tsx`).
 
 **What routines spend.** *Stats* has a *Routines* table under the per-agent totals: requests, cost and tokens each routine's agent sessions used in the chosen range, the dearest first (`GET /api/stats/routines`, `routine-spend.ts`). agy and Claude Code steps show tokens only, as *n/a* for cost where no price is logged.

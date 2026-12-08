@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { routinesStateDir } from "./gates.ts";
 import { type PaneContext, contextOfFile } from "./pane-context.ts";
+import { otherSession } from "./routine-other-sessions.ts";
 import { NAME_RE } from "./routine-runs.ts";
 import { UUID_RE, allFiles, readHeader, sessionsDir } from "./sessions.ts";
 
@@ -18,6 +19,8 @@ export interface RunSession {
   /** The status of the last of those steps. */
   status: string;
   id: string;
+  /** Which agent ran the step; a Claude Code or agy session has no context figure or refused-command note. */
+  agent: "omp" | "claude" | "agy";
   title: string;
   /** How full the session's context is after its last reply; null before one, or just after a compaction. */
   context: PaneContext | null;
@@ -51,9 +54,10 @@ export async function runSessions(routine: string, key: string, dir = routinesSt
   if (wanted.length === 0) return [];
   const files = allFiles(sessions);
   const out: RunSession[] = [];
+  const byStep = new Map<string, RunSession>(); // by the id the engine gave the step, which agy does not keep
   for (const [path, s] of wanted) {
     const id = s.session as string;
-    const again = out.find((o) => o.id === id);
+    const again = byStep.get(id);
     // `session: project` gives every step one session: a card per step would read as many conversations.
     if (again) {
       again.step = `${again.step}, ${path}`.slice(0, 200);
@@ -61,9 +65,20 @@ export async function runSessions(routine: string, key: string, dir = routinesSt
       continue;
     }
     const file = files.find((f) => f.file.endsWith(`_${id}.jsonl`));
-    if (!file) continue;
+    const step = path.slice(0, 80);
+    const status = String(s.status ?? "");
+    if (!file) {
+      const other = otherSession(id);
+      if (!other) continue;
+      const row: RunSession = { step, status, id: other.id, agent: other.agent, title: other.title, context: null, needsYou: null };
+      byStep.set(id, row);
+      out.push(row);
+      continue;
+    }
     const info = await readHeader(file);
-    out.push({ step: path.slice(0, 80), status: String(s.status ?? ""), id, title: info && info.title !== "(untitled)" ? info.title : `(untitled) ${id.slice(0, 8)}`, context: contextOfFile(file.file, "omp", now), needsYou: lastBlocked(id, dir) });
+    const row: RunSession = { step, status, id, agent: "omp", title: info && info.title !== "(untitled)" ? info.title : `(untitled) ${id.slice(0, 8)}`, context: contextOfFile(file.file, "omp", now), needsYou: lastBlocked(id, dir) };
+    byStep.set(id, row);
+    out.push(row);
   }
   return out;
 }
