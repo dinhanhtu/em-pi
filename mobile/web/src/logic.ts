@@ -420,6 +420,16 @@ export function filterProjects(projects: Project[], query: string): Project[] {
 /** Who or what a pinned entry is, for the pin lists. */
 export const pinWho = (kind: Pin["kind"]): string => (kind === "user" ? "You" : kind === "assistant" ? "Agent" : kind === "tool" ? "Tool call" : "Tool result");
 
+/** Pinned messages whose project, session title, kind or snippet contain every typed word (any case). */
+export function filterPins(pins: Pin[], query: string): Pin[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return pins;
+  return pins.filter((p) => {
+    const text = `${p.project ?? ""} ${p.title ?? ""} ${pinWho(p.kind)} ${p.snippet}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
 /** What a pin lists for an entry: a tool result is led by the tool's name, as its summary line is. */
 export const pinSnippet = (e: Pick<Entry, "kind" | "text" | "tool">): string => (e.kind === "result" ? `${e.tool ?? "result"}: ${e.text}` : e.text);
 

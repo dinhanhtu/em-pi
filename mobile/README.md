@@ -564,7 +564,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   Tool calls and tool results can be pinned too (*Pin* under the call, or at the foot of an opened result): a
   result is listed as `tool: output…` and labelled *Tool result*; opening it expands the tool group around it.
 - **Pinned list** (the pin button at the top right of Panes, Sessions, Tasks and Stats): every pin across sessions,
-  most recently pinned first, each with its project and session title. `GET /api/pins?all=1`. Tapping one opens that
+  most recently pinned first, each with its project and session title. `GET /api/pins?all=1`. Once four or more exist,
+  a search box filters by project, session title, kind and snippet (`filterPins`). Tapping one opens that
   session at the message (`#/session/<id>/<position>/<message>`, back returns to the list); *Unpin* removes it.
 - **Answer an omp `ask` form** (a card above the keys, in an omp pane that has one open): omp's `ask` is an HTML form.
   When it is made of radio-button and checkbox groups, the pane shows each question with its options as tappable

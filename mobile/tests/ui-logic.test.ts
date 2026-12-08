@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { otherWaitingNotice, panesPollMs } from "../web/src/logic.ts";
+import { filterPins, otherWaitingNotice, panesPollMs } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
@@ -513,5 +513,18 @@ describe("otherWaitingNotice", () => {
     expect(otherWaitingNotice([here, one, shell], "%1")).toEqual({ label: "tests needs you", href: "#/pane/%253" });
     const two = pane({ paneId: "%4", status: "attention", cwd: "/u/Develop/web" });
     expect(otherWaitingNotice([here, one, two], "%1")).toEqual({ label: "2 other panes need you", href: "#/panes" });
+  });
+});
+
+describe("filterPins", () => {
+  test("every word matches across project, session title, kind label and snippet", () => {
+    const pins = [
+      { id: "1", session: "s1", at: 0, kind: "assistant" as const, snippet: "Fixed quota refresh", ts: "t", pinnedAt: 2, project: "em-pi", title: "Mobile fixes" },
+      { id: "2", session: "s2", at: 1, kind: "result" as const, snippet: "npm test passed", ts: "t", pinnedAt: 1, project: "koufu-v1", title: "Auth bug" },
+    ];
+    expect(filterPins(pins, "").map((p) => p.id)).toEqual(["1", "2"]);
+    expect(filterPins(pins, "EM-PI quota").map((p) => p.id)).toEqual(["1"]);
+    expect(filterPins(pins, "tool result auth").map((p) => p.id)).toEqual(["2"]);
+    expect(filterPins(pins, "nope")).toEqual([]);
   });
 });
