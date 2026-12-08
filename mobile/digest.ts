@@ -51,14 +51,22 @@ const line = (t: AgentTotal): string => [t.source, t.cost === null ? null : mone
 /** Whether any agent did anything today. */
 export const hasActivity = (totals: AgentTotal[]): boolean => totals.some((t) => t.available && t.requests > 0);
 
+/** What autopilot did today: answered, and left for you. */
+export interface AutopilotDay {
+  answered: number;
+  left: number;
+}
+
+const autopilotLine = (a: AutopilotDay): string => `autopilot · answered ${a.answered}${a.left ? `, left ${a.left} for you` : ""}`;
+
 /** The notification for today's totals. The headline cost leaves out an agent that records no price; the lines say which. */
-export function digestPayload(totals: AgentTotal[]): PushPayload {
+export function digestPayload(totals: AgentTotal[], autopilot: AutopilotDay | null = null): PushPayload {
   const active = totals.filter((t) => t.available && t.requests > 0);
   const cost = active.reduce((n, t) => n + (t.cost ?? 0), 0);
   const all = active.reduce((n, t) => n + t.tokens, 0);
   return {
     title: active.length ? `Today: ${money(cost)} · ${tokens(all)} tokens` : "Today: no agent activity",
-    body: active.map(line).join("\n"),
+    body: [...active.map(line), ...(autopilot && autopilot.answered + autopilot.left > 0 ? [autopilotLine(autopilot)] : [])].join("\n"),
     paneId: null,
     view: "stats",
     tag: "digest",

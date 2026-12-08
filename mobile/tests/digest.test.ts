@@ -45,6 +45,12 @@ describe("digestPayload", () => {
     expect(p.body.split("\n")).toEqual(["omp · $1.50 · 2.5M tokens · 3 requests", "claude · $0.25 · 900K tokens · 1 request", "agy · 40K tokens · 3 requests"]);
     expect([p.kind, p.paneId, p.tag, p.view]).toEqual(["digest", null, "digest", "stats"]);
   });
+  test("adds what autopilot did, and nothing when it did nothing", () => {
+    const t = [total({})];
+    expect(digestPayload(t, { answered: 3, left: 1 }).body.split("\n").at(-1)).toBe("autopilot · answered 3, left 1 for you");
+    expect(digestPayload(t, { answered: 2, left: 0 }).body.split("\n").at(-1)).toBe("autopilot · answered 2");
+    expect(digestPayload(t, { answered: 0, left: 0 }).body).toBe(digestPayload(t).body);
+  });
   test("says so when nothing ran", () => {
     expect(digestPayload([total({ requests: 0 })]).title).toBe("Today: no agent activity");
   });
@@ -54,7 +60,7 @@ describe("Digest", () => {
   const make = (totals: AgentTotal[], start = AT_18 - 3_600_000) => {
     const sent: PushPayload[] = [];
     let now = start;
-    const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now);
+    const d = new Digest(async (p) => (sent.push(p), 1), async () => totals, join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now, () => ({ answered: 2, left: 1 }));
     return { d, sent, at: (t: number) => (now = t) };
   };
   const on = { enabled: true, time: "18:00", tz: "Asia/Singapore", budget: null };
@@ -70,6 +76,14 @@ describe("Digest", () => {
     at(AT_18 + 86_400_000);
     expect(await d.tick()).toBe(true);
     expect(sent.length).toBe(2);
+  });
+  test("the summary, scheduled or on request, carries what autopilot did that day", async () => {
+    const { d, sent, at } = make([total({})]);
+    d.save(on);
+    at(AT_18);
+    await d.tick();
+    await d.sendNow();
+    expect(sent.map((p) => p.body.split("\n").at(-1))).toEqual(["autopilot · answered 2, left 1 for you", "autopilot · answered 2, left 1 for you"]);
   });
   test("turning it on after the time has passed starts tomorrow, not at once", async () => {
     const { d, sent, at } = make([total({})], AT_18 + 3_600_000);

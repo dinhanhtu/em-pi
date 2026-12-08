@@ -247,7 +247,7 @@ test notification always goes through. The Android app has no push (WebView): us
 
 **Daily summary.** *Devices* has a *Daily summary* section: switch it on, choose a time, and once a day the server sends
 one notification, "Today: $196.77 · 800M tokens", with a line per agent (cost, tokens, requests; agy has no price, so
-its cost is left out of the headline). The day and time are in the time zone of the browser that saved the setting; the
+its cost is left out of the headline) and, if autopilot answered or left anything that day, a last line *autopilot · answered 3, left 1 for you*. The day and time are in the time zone of the browser that saved the setting; the
 settings are server-wide, in `~/.config/em-pi/digest.json` (mode 600, `digest.ts`, `digest-service.ts`), and a day with
 no agent activity sends nothing. Turning it on after that day's time has passed starts tomorrow. *Send now* sends
 today's summary at once (`POST /api/digest/test`); `GET` / `POST /api/digest {enabled, time, tz}` read and save the
