@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { canApprove, cardContext, filterPanes, gitLabel, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
+import { activeMute, canApprove, cardContext, filterPanes, gitLabel, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { useStoredFlag } from "../hooks.ts";
 import { paneHash } from "../router.ts";
@@ -44,7 +44,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   const ctx = cardContext(pane.context);
   const [error, setError] = useState<string | null>(null);
   const pinned = pane.pinnedAt !== null;
-  const mutedUntil = pane.mutedUntil !== null && pane.mutedUntil > Date.now() ? pane.mutedUntil : null;
+  const mutedUntil = activeMute(pane.mutedUntil);
   const mute = async (minutes: number) => {
     setError(null);
     try {
@@ -109,7 +109,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
         {pane.agent && <button aria-pressed={pane.watching} onClick={() => void watch()} title="One notification when its current run ends, even if finished alerts are off or the pane is muted">{pane.watching ? "Watching" : "Notify when done"}</button>}
         {pane.agent && (mutedUntil !== null ? (
-          <button aria-pressed onClick={() => void mute(0)}>Unmute · until {new Date(mutedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</button>
+          <button aria-pressed onClick={() => void mute(0)}>{unmuteLabel(mutedUntil)}</button>
         ) : (
           <>
             <button onClick={() => void mute(60)} title="Hold back its finished and idle notifications">Mute 1h</button>

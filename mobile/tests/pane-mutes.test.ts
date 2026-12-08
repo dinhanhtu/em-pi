@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PaneMuteStore } from "../pane-mutes.ts";
+import { handlePaneMute } from "../pane-mute-routes.ts";
 import { Notifier } from "../notify.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "pmute-"));
@@ -50,5 +51,15 @@ describe("a muted pane's notifications", () => {
     await n.finish(ev);
     await n.finish({ ...ev, paneId: "%4" });
     expect(held).toEqual(["idle:%3"]);
+  });
+
+  test("the mute route rejects disallowed durations, bad pane ids and wrong tokens", async () => {
+    const call = async (pane: string, body: unknown, auth = "Bearer tok") => {
+      const url = new URL(`http://x/api/panes/${encodeURIComponent(pane)}/mute`);
+      return (await handlePaneMute(new Request(url.href, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) }), url, "tok"))!;
+    };
+    expect((await call("%3", { minutes: 15 })).status).toBe(400);
+    expect((await call("bad", { minutes: 60 })).status).toBe(400);
+    expect((await call("%3", { minutes: 60 }, "Bearer nope")).status).toBe(401);
   });
 });

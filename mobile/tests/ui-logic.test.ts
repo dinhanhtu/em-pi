@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterPins, otherWaitingNotice, panesPollMs } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, unmuteLabel } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
@@ -526,5 +526,15 @@ describe("filterPins", () => {
     expect(filterPins(pins, "EM-PI quota").map((p) => p.id)).toEqual(["1"]);
     expect(filterPins(pins, "tool result auth").map((p) => p.id)).toEqual(["2"]);
     expect(filterPins(pins, "nope")).toEqual([]);
+  });
+});
+
+describe("activeMute", () => {
+  test("returns the end timestamp only while it is still in the future", () => {
+    expect(activeMute(null, 1000)).toBeNull();
+    expect(activeMute(undefined, 1000)).toBeNull();
+    expect(activeMute(1000, 1000)).toBeNull();
+    expect(activeMute(1001, 1000)).toBe(1001);
+    expect(unmuteLabel(1001)).toStartWith("Unmute · until ");
   });
 });

@@ -559,3 +559,13 @@ export function alertRoute(a: Pick<AlertItem, "paneId" | "view">): string | null
 export function filterAlerts<T extends { held: boolean; muted?: boolean }>(alerts: T[], heldOnly: boolean): T[] {
   return heldOnly ? alerts.filter((a) => a.held || a.muted) : alerts;
 }
+
+/** End timestamp (ms) while a pane mute is still active, else null. */
+export function activeMute(mutedUntil: number | null | undefined, now = Date.now()): number | null {
+  return typeof mutedUntil === "number" && mutedUntil > now ? mutedUntil : null;
+}
+
+/** Label for an active pane mute button: "Unmute · until HH:MM". */
+export function unmuteLabel(mutedUntil: number): string {
+  return `Unmute · until ${new Date(mutedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+}

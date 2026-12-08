@@ -177,6 +177,8 @@ export interface Screen {
   label: string;
   /** When the pane was pinned to the top of the pane list, or null. */
   pinnedAt: number | null;
+  /** When the mute on its finished and idle notifications ends, or null. */
+  mutedUntil?: number | null;
   /** One notification is asked for when the current run ends. */
   watching: boolean;
 }

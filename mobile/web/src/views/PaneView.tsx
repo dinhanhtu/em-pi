@@ -3,7 +3,7 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, plainScreen } from "../logic.ts";
+import { activeMute, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, plainScreen, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
 import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
@@ -73,6 +73,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   const otherWaiting = otherWaitingNotice(panes, id);
+  const mutedUntil = activeMute(data?.mutedUntil);
+  const mute = (minutes: number) => void act(() => post(`${base}/mute`, { minutes }));
   const ghost = usePoll<{ ghost: string | null }>(data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
 
   return (
@@ -101,6 +103,14 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {more && (
           <div className="pane-more">
             {data && <button onClick={() => rename(data.name ?? "")}>{data.name ? "Rename" : "Name"}</button>}
+            {data?.agent && (mutedUntil !== null ? (
+              <button aria-pressed onClick={() => mute(0)}>{unmuteLabel(mutedUntil)}</button>
+            ) : (
+              <>
+                <button onClick={() => mute(60)} title="Hold back its finished and idle notifications">Mute 1h</button>
+                <button onClick={() => mute(480)} title="Hold back its finished and idle notifications">Mute 8h</button>
+              </>
+            ))}
             {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}
             {!reading && <ShareButton text={() => plainScreen(text)} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
             {!reading && <button aria-pressed={frozen !== null} onClick={() => setFrozen(frozen === null ? (data?.lines ?? "") : null)}>Select</button>}

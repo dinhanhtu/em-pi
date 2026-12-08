@@ -328,9 +328,9 @@ Spec: `specs/002-session-transcripts/`.
 - **Tasks offline.** The task list and a task's detail are saved by the service
   worker like sessions and pins, and shown with the "copy saved" note when the
   server cannot be reached. Changing a status or adding a note needs the server.
-- **Mute a pane's finished alerts.** *Mute 1h* and *Mute 8h* on a pane's card hold back its "finished" and "looks idle"
+- **Mute a pane's finished alerts.** *Mute 1h* and *Mute 8h* on a pane's card and in the pane view's *More* menu hold back its "finished" and "looks idle"
   notifications until the time shown (*Unmute* lifts it). A question or an approval still comes through, since that is an
-  agent waiting on you. `POST /api/panes/<id>/mute {minutes: 0|60|480}`, kept in `~/.config/em-pi/pane-mutes.json` and
+  agent waiting on you. `POST /api/panes/<id>/mute {minutes: 0|60|480}` (`GET /api/panes/:id/screen` returns `mutedUntil`), kept in `~/.config/em-pi/pane-mutes.json` and
   shared by every device; it always ends on its own, because pane ids start again from %0 when tmux restarts. What a mute holds back
   is still written to *Recent alerts*, marked "pane muted, not sent", so a muted pane that finished can be found there (it does not
   count towards the snooze badge).
