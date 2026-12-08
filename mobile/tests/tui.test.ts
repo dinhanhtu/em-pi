@@ -223,6 +223,32 @@ describe("the app", () => {
     await press(app, "q", "esc");
     expect(renderApp(app).join("\n")).toContain("Alpha task");
   });
+
+  test("m mutes or unmutes an agent pane (refusing shells) and w toggles notify-when-done", async () => {
+    calls.length = 0;
+    const p1 = pane({ paneId: "%1", name: "em-pi", mutedUntil: null, watching: false });
+    const shell = pane({ paneId: "%2", agent: null, command: "zsh", cwd: "/work/srv" });
+    const app = make({ "/api/panes": [p1, shell], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } });
+    await app.poll();
+    await press(app, "m", "w");
+    expect(calls).toEqual([
+      { path: "/api/panes/%251/mute", body: { minutes: 60 } },
+      { path: "/api/panes/%251/watch", body: { on: true } },
+    ]);
+    p1.mutedUntil = Date.now() + 3600_000;
+    p1.watching = true;
+    const text = renderApp(app).join("\n");
+    expect(text).toContain("watching");
+    expect(text).toContain("muted");
+    await press(app, "m", "w");
+    expect(calls.slice(2)).toEqual([
+      { path: "/api/panes/%251/mute", body: { minutes: 0 } },
+      { path: "/api/panes/%251/watch", body: { on: false } },
+    ]);
+    await press(app, "a", "down", "m");
+    expect(calls).toHaveLength(4);
+    expect(app.toast?.bad).toBe(true);
+  });
 });
 
 describe("the stats screen", () => {

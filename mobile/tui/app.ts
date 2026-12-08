@@ -1,7 +1,7 @@
 // The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
 // is a call to the dashboard, and the next poll shows the result.
 
-import { paneTitle } from "../web/src/logic.ts";
+import { activeMute, paneTitle } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
@@ -103,9 +103,13 @@ export class App {
     }
   }
 
+  private selectedPane(): Pane | undefined {
+    return listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
+  }
+
   private async open(): Promise<void> {
     if (this.tab === "panes") {
-      const p = listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
+      const p = this.selectedPane();
       if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null }), await this.peek();
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
@@ -157,11 +161,32 @@ export class App {
   }
 
   private async togglePin(): Promise<void> {
-    const p = listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
+    const p = this.selectedPane();
     if (!p) return;
     const pinned = p.pinnedAt === null;
     if (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(p.paneId)}/pin`, { pinned }))) {
       this.say(pinned ? `Pinned ${paneTitle(p)}.` : `Unpinned ${paneTitle(p)}.`);
+      await this.poll();
+    }
+  }
+
+  private async toggleMute(): Promise<void> {
+    const p = this.selectedPane();
+    if (!p) return;
+    if (!p.agent) return this.say("Mute works on agent panes only.", true);
+    const muted = activeMute(p.mutedUntil) !== null;
+    if (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(p.paneId)}/mute`, { minutes: muted ? 0 : 60 }))) {
+      this.say(muted ? `Unmuted ${paneTitle(p)}.` : `Muted ${paneTitle(p)} for 1h.`);
+      await this.poll();
+    }
+  }
+
+  private async toggleWatch(): Promise<void> {
+    const p = this.selectedPane();
+    if (!p) return;
+    const on = !p.watching;
+    if (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(p.paneId)}/watch`, { on }))) {
+      this.say(on ? `Watching ${paneTitle(p)}.` : `Stopped watching ${paneTitle(p)}.`);
       await this.poll();
     }
   }
@@ -245,6 +270,8 @@ export class App {
       this.showAll = !this.showAll;
       this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");
     } else if (k === "p" && this.tab === "panes") await this.togglePin();
+    else if (k === "m" && this.tab === "panes") await this.toggleMute();
+    else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();

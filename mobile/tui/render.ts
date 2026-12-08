@@ -29,7 +29,7 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "confirm") lines = [m.text];
   else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
-    hint = `↑↓ move · Enter open · p pin · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · Tab switch · q quit`;
+    hint = `↑↓ open · p pin · m mute · w watch · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · Tab · q quit`;
   }
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
