@@ -133,7 +133,7 @@ interface Props {
 }
 
 export function PaneList({ panes, error, reload }: Props) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useStoredFlag("em-pi.panes.showAll", false);
   const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
   const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);

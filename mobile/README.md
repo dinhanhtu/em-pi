@@ -916,7 +916,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
   "Do you want to proceed", permission wording) is *needs you*. An open omp `ask`
   form always reads *needs you*: the form is not in the captured screen, so the server
   looks for an `ask` in the session log that has no result yet. The bottom-bar
-  badge counts panes that need you. Toggle **All panes** to include shells.
+  badge counts panes that need you. Toggle **All panes** to include shells (kept on the phone).
 - **Composer predictions**: omp's ghost-text guess at your next message is part of a
   plain-text screen capture, so the pane list preview, the busy check and the question
   check ignore the composer (the lines between the last two rules). The pane view still
@@ -1011,7 +1011,7 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
     Built from the documented file layout and fixtures: no local session has sub-agents to check against.
 - **Stats**: the page opens with a per-agent totals table (requests, cost, tokens for the chosen
   range; `GET /api/stats/summary?range=`) with an **All** row adding the agents together (cost marked `*`
-  when an agent, agy, has no cost figure to add). Tap a row to open that agent's details below.
+  when an agent, agy, has no cost figure to add). Tap a row to open that agent's details below; the chosen range and agent stay remembered on the phone.
   agy shows `n/a` for cost. `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`
   returns one agent's full report. The *By model* and *By project* rows show requests, the token total and the output
   tokens (`requests · tokens · output`); for agy, whose headline is tokens already, requests and output.

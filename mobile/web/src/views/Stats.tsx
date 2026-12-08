@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
@@ -7,18 +6,21 @@ import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { UsageCard } from "../ui/UsageCard.tsx";
 
-const RANGES: { id: StatsRange; label: string }[] = [
+const RANGES = [
   { id: "today", label: "Today" },
   { id: "7d", label: "7 days" },
   { id: "30d", label: "30 days" },
   { id: "all", label: "All" },
-];
+] as const satisfies readonly { id: StatsRange; label: string }[];
 
-const SOURCES: { id: StatsSource; label: string }[] = [
+const SOURCES = [
   { id: "omp", label: "omp" },
   { id: "agy", label: "agy" },
   { id: "claude", label: "Claude" },
-];
+] as const satisfies readonly { id: StatsSource; label: string }[];
+
+const RANGE_IDS: readonly StatsRange[] = RANGES.map((r) => r.id);
+const SOURCE_IDS: readonly StatsSource[] = SOURCES.map((s) => s.id);
 
 const FOOT: Record<StatsSource, (ago: string) => string> = {
   omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
@@ -81,8 +83,8 @@ function Ranking({ title, rows, label, m }: { title: string; rows: StatsGroup[];
 }
 
 export function Stats() {
-  const [range, setRange] = useState<StatsRange>("7d");
-  const [source, setSource] = useState<StatsSource>("omp");
+  const [range, setRange] = useStoredChoice("stats-range", RANGE_IDS, "7d");
+  const [source, setSource] = useStoredChoice("stats-source", SOURCE_IDS, "omp");
   const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
   const shown = data?.range === range && data.source === source ? data : null;

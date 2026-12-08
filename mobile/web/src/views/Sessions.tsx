@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredChoice } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import { agoLabel, compact, filterSessions, money, sessionsLine, sizeLabel, summarizeSessions } from "../logic.ts";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
@@ -7,12 +7,13 @@ import { SubAgents } from "../ui/SubAgents.tsx";
 import type { OpenSession, SessionAgent, SessionRow } from "../types.ts";
 
 type Agent = "all" | SessionAgent;
+const AGENTS: readonly Agent[] = ["all", "omp", "agy", "claude"];
 const STEP = 100; // sessions loaded per agent, and how many more each "Load more" adds
 
 export function Sessions() {
   const [limit, setLimit] = useState(STEP);
   const list = usePoll<{ sessions: SessionRow[] }>(`/api/sessions?limit=${limit}`);
-  const [agent, setAgent] = useState<Agent>("all");
+  const [agent, setAgent] = useStoredChoice("sessions-agent", AGENTS, "all");
   const [query, setQuery] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(false);
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
@@ -32,7 +33,7 @@ export function Sessions() {
         <input type="search" value={query} placeholder="Search title, project, path" aria-label="Search sessions" onChange={(e) => setQuery(e.target.value)} />
       </div>
       <div className="toolbar chips">
-        {(["all", "omp", "agy", "claude"] as const).map((a) => (
+        {AGENTS.map((a) => (
           <button key={a} className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
         ))}
         {openCount > 0 && <button className="chip-btn" aria-pressed={onlyOpen} onClick={() => setOnlyOpen(!onlyOpen)}>Open now · {openCount}</button>}
