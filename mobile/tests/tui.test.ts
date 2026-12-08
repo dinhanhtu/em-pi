@@ -197,6 +197,32 @@ describe("the app", () => {
     await press(app, "p");
     expect(calls[1]).toEqual({ path: "/api/panes/%251/pin", body: { pinned: false } });
   });
+
+  test("/ filters panes and sessions, Enter keeps the filter to act on a hit, and Esc clears it", async () => {
+    const p1 = pane({ paneId: "%1", name: "alpha", cwd: "/work/a" });
+    const p2 = pane({ paneId: "%2", name: "beta", cwd: "/work/b" });
+    const rows = [{ id: "s1", agent: "omp", project: "a", cwd: "/work/a", title: "Alpha task", updated: Date.now(), size: 1 }, { id: "s2", agent: "agy", project: "b", cwd: "/work/b", title: "Beta task", updated: 1, size: 1 }];
+    const app = make({ "/api/panes": [p1, p2], "/api/gates": { gates: [] }, "/api/routines": { runs: [] }, "/api/sessions": { sessions: rows }, "/api/panes/%252/screen": { lines: "beta screen" }, "/api/sessions/s2": { entries: [], cursor: null } });
+    await app.poll();
+    await press(app, "/", "b", "e", "t", "a", "enter");
+    let text = renderApp(app).join("\n");
+    expect(text).toContain("beta");
+    expect(text).not.toContain("alpha");
+    expect(text).toContain("Filter: beta");
+    await press(app, "enter");
+    expect(app.mode).toMatchObject({ k: "pane", id: "%2" });
+    await press(app, "q", "esc");
+    expect(renderApp(app).join("\n")).toContain("alpha");
+
+    await press(app, "3", "/", "b", "e", "x", "backspace", "t", "enter");
+    text = renderApp(app).join("\n");
+    expect(text).toContain("Beta task");
+    expect(text).not.toContain("Alpha task");
+    await press(app, "enter");
+    expect(app.mode).toMatchObject({ k: "read", id: "s2" });
+    await press(app, "q", "esc");
+    expect(renderApp(app).join("\n")).toContain("Alpha task");
+  });
 });
 
 describe("the stats screen", () => {

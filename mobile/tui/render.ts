@@ -28,8 +28,8 @@ export function renderApp(app: App): string[] {
     hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
   } else if (m.k === "confirm") lines = [m.text];
   else if (app.tab === "panes") {
-    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll);
-    hint = `↑↓ move · Enter open · p pin · ${app.showAll ? "a agents" : "a all"} · Tab switch · r refresh · q quit`;
+    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
+    hint = `↑↓ move · Enter open · p pin · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · Tab switch · q quit`;
   }
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
@@ -40,10 +40,18 @@ export function renderApp(app: App): string[] {
     lines = statsItems(app.stats, app.range, w);
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
   } else {
-    lines = sessionItems(app.sessions, app.sel.sessions, body, w);
-    hint = "↑↓ move · Enter read · h hand over to the other agent · r refresh · q quit";
+    lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions);
+    hint = `↑↓ move · Enter read · h hand over · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
   }
-  const foot = app.toast ? (app.toast.bad ? c.red(app.toast.text) : c.green(app.toast.text)) : "";
+  const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
+  if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
+  const foot = m.k === "list" && app.filtering
+    ? `${c.cyan("/")}${activeFilter}${c.inverse(" ")}`
+    : app.toast
+      ? (app.toast.bad ? c.red(app.toast.text) : c.green(app.toast.text))
+      : activeFilter
+        ? c.dim(`Filter: ${activeFilter} (Esc clears)`)
+        : "";
   const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body)];
   while (out.length < h - 2) out.push("");
   // Nothing may be longer than the terminal is wide, or it wraps and pushes the header off the top.

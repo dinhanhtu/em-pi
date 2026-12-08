@@ -5,7 +5,7 @@ import { paneTitle } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
-import { RANGES, TABS, listedPanes, liveRuns, type Tab } from "./views.ts";
+import { RANGES, TABS, listedPanes, listedSessions, liveRuns, type Tab } from "./views.ts";
 
 export type Mode =
   | { k: "list" }
@@ -19,6 +19,8 @@ export class App {
   mode: Mode = { k: "list" };
   sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0 };
   showAll = false;
+  filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
+  filtering = false;
   panes: Pane[] = [];
   gates: GateItem[] = [];
   runs: RoutineRun[] = [];
@@ -103,7 +105,7 @@ export class App {
 
   private async open(): Promise<void> {
     if (this.tab === "panes") {
-      const p = listedPanes(this.panes, this.showAll)[this.sel.panes];
+      const p = listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
       if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null }), await this.peek();
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
@@ -126,7 +128,7 @@ export class App {
         };
       }
     } else {
-      const s = this.sessions[this.sel.sessions];
+      const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
       if (!s) return;
       const r = await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(`/api/sessions/${encodeURIComponent(s.id)}?limit=60`));
       if (r) this.mode = { k: "read", id: s.id, title: s.title || s.project, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER };
@@ -145,7 +147,7 @@ export class App {
   }
 
   private handover(): void {
-    const s = this.sessions[this.sel.sessions];
+    const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
     const to = s?.agent === "omp" ? "agy" : s?.agent === "agy" ? "omp" : null;
     if (!s || !to) return this.say("Only omp and agy sessions can be handed over.", true);
     this.mode = { k: "confirm", text: `Hand "${s.title || s.project}" over to ${to}? (y/n)`, run: async () => {
@@ -155,7 +157,7 @@ export class App {
   }
 
   private async togglePin(): Promise<void> {
-    const p = listedPanes(this.panes, this.showAll)[this.sel.panes];
+    const p = listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
     if (!p) return;
     const pinned = p.pinnedAt === null;
     if (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(p.paneId)}/pin`, { pinned }))) {
@@ -199,11 +201,40 @@ export class App {
     }
     if (m.k === "pane") return this.paneKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
+    if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
+      if (k === "esc") {
+        this.filter[this.tab] = "";
+        this.filtering = false;
+      } else if (k === "enter") this.filtering = false;
+      else if (k === "backspace") {
+        if (this.filter[this.tab] === "") this.filtering = false;
+        else {
+          this.filter[this.tab] = [...this.filter[this.tab]].slice(0, -1).join("");
+          this.sel[this.tab] = 0;
+        }
+      } else if ([...k].length === 1) {
+        this.filter[this.tab] += k;
+        this.sel[this.tab] = 0;
+      }
+      const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : listedSessions(this.sessions, this.filter.sessions).length;
+      this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
+      return;
+    }
+    this.filtering = false;
     if (k === "q") return void (this.quit = true);
+    if (k === "esc" && (this.tab === "panes" || this.tab === "sessions") && this.filter[this.tab] !== "") {
+      this.filter[this.tab] = "";
+      this.sel[this.tab] = 0;
+      return;
+    }
     const at = TABS.indexOf(this.tab);
     if (k === "tab" || k === "right" || k === "l") this.tab = TABS[(at + 1) % TABS.length]!;
     else if (k === "shift-tab" || k === "left" || k === "h" && this.tab !== "sessions") this.tab = TABS[(at + TABS.length - 1) % TABS.length]!;
     else if (k >= "1" && k <= String(TABS.length)) this.tab = TABS[Number(k) - 1]!;
+    else if (k === "/" && (this.tab === "panes" || this.tab === "sessions")) {
+      this.filtering = true;
+      return;
+    }
     else if (k === "up" || k === "k") this.sel[this.tab] = Math.max(0, this.sel[this.tab] - 1);
     else if (k === "down" || k === "j") this.sel[this.tab]++;
     else if (k === "enter") await this.open();
@@ -217,7 +248,7 @@ export class App {
     else if (k === "h" && this.tab === "sessions") this.handover();
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
-    const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? this.sessions.length : 0;
+    const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? listedSessions(this.sessions, this.filter.sessions).length : 0;
     this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
   }
 

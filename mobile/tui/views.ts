@@ -2,7 +2,7 @@
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
-import { agoLabel, cardContext, compact, filterPanes, gitLabel, money, paneTitle, runLength, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
+import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { c, clip, pad, wrap } from "./term.ts";
 
@@ -13,7 +13,10 @@ export type Tab = (typeof TABS)[number];
 const DOT = { attention: c.red("●"), working: c.yellow("●"), idle: c.green("●") } as const;
 
 /** The panes the filter shows, in the phone's order (pinned first, then needs-you, idle, working). */
-export const listedPanes = (panes: Pane[], showAll = false): Pane[] => sortPanes(filterPanes(panes, showAll));
+export const listedPanes = (panes: Pane[], showAll = false, query = ""): Pane[] => searchPanes(sortPanes(filterPanes(panes, showAll)), query);
+
+/** Sessions matching the search text, in the loaded order. */
+export const listedSessions = (rows: SessionRow[], query = ""): SessionRow[] => filterSessions(rows, "all", query);
 
 /** First index to show so that `sel` is on screen when `rows` lines fit and each item takes `each`. */
 export function windowStart(sel: number, count: number, rows: number, each: number): number {
@@ -32,9 +35,9 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
   return [pad(`${tabs}   ${c.dim(q)}`, w), autopilot ? c.yellow(pad(autopilot, w)) : c.dim("─".repeat(w))];
 }
 
-export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false): string[] {
-  const list = listedPanes(panes, showAll);
-  if (!list.length) return [c.dim(showAll ? "No tmux panes found." : "No agent panes running.")];
+export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = ""): string[] {
+  const list = listedPanes(panes, showAll, query);
+  if (!list.length) return [c.dim(query.trim() ? "No matching panes." : showAll ? "No tmux panes found." : "No agent panes running.")];
   const out: string[] = [];
   for (let i = windowStart(sel, list.length, rows, 2); i < list.length && out.length + 2 <= rows; i++) {
     const p = list[i]!;
@@ -70,11 +73,12 @@ export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, r
   return out;
 }
 
-export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number): string[] {
-  if (!rows.length) return [c.dim("No sessions.")];
+export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number, query = ""): string[] {
+  const shown = listedSessions(rows, query);
+  if (!shown.length) return [c.dim(query.trim() ? "No matching sessions." : "No sessions.")];
   const out: string[] = [];
-  for (let i = windowStart(sel, rows.length, avail, 1); i < rows.length && out.length < avail; i++) {
-    const s = rows[i]!;
+  for (let i = windowStart(sel, shown.length, avail, 1); i < shown.length && out.length < avail; i++) {
+    const s = shown[i]!;
     const cost = s.cost ? money(s.cost) : s.tokens ? `${compact(s.tokens)} tok` : "";
     out.push(mark(`${pad(s.agent, 6)} ${pad(s.project, 16)} ${pad(s.title || "(untitled)", Math.max(10, w - 52))} ${c.dim(`${agoLabel(s.updated)}  ${cost}`)}`, i === sel, w));
   }
