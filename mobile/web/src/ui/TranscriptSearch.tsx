@@ -68,7 +68,21 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
     void search(q, null, []);
   };
 
+  const clear = () => {
+    ++run.current;
+    setText("");
+    setQuery("");
+    setHits([]);
+    setCursor(null);
+    setSize(0);
+    setSearched(false);
+    setError(null);
+    setBusy(false);
+    input.current?.focus();
+  };
+
   const pct = searchedPercent(cursor, size);
+  const canClear = text !== "" || busy || searched || hits.length > 0 || error !== null;
   return (
     <div className="search-panel" hidden={!open} role="dialog" aria-label="Search this session or jump to a time">
       <div className="find-bar">
@@ -90,6 +104,12 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
       </div>
       <JumpTime id={id} open={open} onPick={onPick} />
       <div className="search-results">
+        {canClear && (
+          <div className="toolbar chips">
+            <button type="button" className="chip-btn" onClick={clear}>Clear</button>
+            {searched && !error && <span className="sub">{hits.length} match{hits.length === 1 ? "" : "es"}</span>}
+          </div>
+        )}
         {error && <div className="error" role="alert">{error}</div>}
         {hits.map((h) => (
           <button className="card search-hit" key={`${h.id}@${h.at}`} onClick={() => onPick(h, query)}>
