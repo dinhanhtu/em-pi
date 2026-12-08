@@ -17,13 +17,15 @@ export function Sessions() {
   const [query, setQuery] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [onlyRoutine, setOnlyRoutine] = useState(false);
+  const [which, setWhich] = useState<string | null>(null); // one routine's sessions, once the Routines chip is on
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
   const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 10000);
   const openBy = new Map((open.data?.sessions ?? []).map((o) => [o.id, o]));
   const rows = (list.data?.sessions ?? []).map((r) => ({ ...r, agent: r.agent ?? "omp" }));
-  const shown = filterSessions(rows, agent, query).filter((r) => !onlyOpen || openBy.has(r.id)).filter((r) => !onlyRoutine || r.routine);
+  const shown = filterSessions(rows, agent, query).filter((r) => !onlyOpen || openBy.has(r.id)).filter((r) => !onlyRoutine || (which ? r.routine === which : r.routine));
   const openCount = rows.filter((r) => openBy.has(r.id)).length;
   const routineCount = rows.filter((r) => r.routine).length;
+  const routineNames = [...new Set(rows.flatMap((r) => (r.routine ? [r.routine] : [])))];
   const sum = summarizeSessions(shown);
   const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= limit);
   const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => r.agent === a).length);
@@ -39,8 +41,15 @@ export function Sessions() {
           <button key={a} className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
         ))}
         {openCount > 0 && <button className="chip-btn" aria-pressed={onlyOpen} onClick={() => setOnlyOpen(!onlyOpen)}>Open now · {openCount}</button>}
-        {routineCount > 0 && <button className="chip-btn" aria-pressed={onlyRoutine} onClick={() => setOnlyRoutine(!onlyRoutine)}>Routines · {routineCount}</button>}
+        {routineCount > 0 && <button className="chip-btn" aria-pressed={onlyRoutine} onClick={() => (setOnlyRoutine(!onlyRoutine), setWhich(null))}>Routines · {routineCount}</button>}
       </div>
+      {onlyRoutine && routineNames.length > 1 && (
+        <div className="toolbar chips" role="group" aria-label="Routine">
+          {routineNames.map((n) => (
+            <button key={n} className="chip-btn" aria-pressed={which === n} onClick={() => setWhich(which === n ? null : n)}>{n} · {rows.filter((r) => r.routine === n).length}</button>
+          ))}
+        </div>
+      )}
       {list.data && shown.length > 0 && (
         <p className="sessions-sum">{sessionsLine(sum, capped ? limit : null)}</p>
       )}
