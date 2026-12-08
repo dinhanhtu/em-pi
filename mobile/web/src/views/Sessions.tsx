@@ -14,7 +14,7 @@ const STEP = 100; // sessions loaded per agent, and how many more each "Load mor
 export function Sessions() {
   const [limit, setLimit] = useState(STEP);
   const list = usePoll<{ sessions: SessionRow[] }>(`/api/sessions?limit=${limit}`);
-  const [agent, setAgent] = useStoredChoice("sessions-agent", AGENTS, "all");
+  const [agent, setAgent] = useStoredChoice(SESSION_FILTER_KEYS.agent, AGENTS, "all");
   const [query, setQuery] = useState("");
   const [onlyOpen, setOnlyOpen] = useStoredFlag(SESSION_FILTER_KEYS.onlyOpen, false);
   const [onlyRoutine, setOnlyRoutine] = useStoredFlag(SESSION_FILTER_KEYS.onlyRoutine, false);
@@ -33,6 +33,14 @@ export function Sessions() {
   const sum = summarizeSessions(shown);
   const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= limit);
   const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => r.agent === a).length);
+  const hasFilters = agent !== "all" || effectiveOpen || effectiveRoutine || query.trim() !== "";
+  const clearFilters = () => {
+    setQuery("");
+    setAgent("all");
+    setOnlyOpen(false);
+    setOnlyRoutine(false);
+    setRawWhich("");
+  };
 
   return (
     <>
@@ -46,6 +54,7 @@ export function Sessions() {
         ))}
         {openCount > 0 && <button className="chip-btn" aria-pressed={effectiveOpen} onClick={() => setOnlyOpen(!effectiveOpen)}>Open now · {openCount}</button>}
         {routineCount > 0 && <button className="chip-btn" aria-pressed={effectiveRoutine} onClick={() => (setOnlyRoutine(!effectiveRoutine), setRawWhich(""))}>Routines · {routineCount}</button>}
+        {hasFilters && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
       </div>
       {effectiveRoutine && routineNames.length > 1 && (
         <div className="toolbar chips" role="group" aria-label="Routine">

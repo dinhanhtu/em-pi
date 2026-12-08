@@ -20,9 +20,11 @@ describe("session routine filter state", () => {
     expect(validRoutinePick("", ["em-pi-features"])).toBeNull();
   });
 
-  test("saveRoutineFilter enables Routines filtering for that routine and clears Open now", () => {
+  test("saveRoutineFilter enables Routines filtering for that routine and resets Open now and agent", () => {
     localStorage.setItem(SESSION_FILTER_KEYS.onlyOpen, "1");
+    localStorage.setItem(SESSION_FILTER_KEYS.agent, "claude");
     saveRoutineFilter("koufu-daily-tasks");
+    expect(localStorage.getItem(SESSION_FILTER_KEYS.agent)).toBe("all");
     expect(localStorage.getItem(SESSION_FILTER_KEYS.onlyRoutine)).toBe("1");
     expect(localStorage.getItem(SESSION_FILTER_KEYS.routine)).toBe("koufu-daily-tasks");
     expect(localStorage.getItem(SESSION_FILTER_KEYS.onlyOpen)).toBe("0");
