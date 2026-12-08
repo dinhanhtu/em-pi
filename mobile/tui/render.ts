@@ -6,6 +6,7 @@ import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
 import { queuedLines } from "./queued.ts";
 import { routineSpendLines } from "./routine-spend.ts";
+import { routineNames } from "./routine-filter.ts";
 import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
@@ -61,8 +62,10 @@ export function renderApp(app: App): string[] {
     : app.toast
       ? (app.toast.bad ? c.red(app.toast.text) : c.green(app.toast.text))
       : activeFilter
-        ? c.dim(`Filter: ${activeFilter} (Esc clears)`)
-        : "";
+        ? c.dim(`Filter: ${activeFilter} (Esc clears · o next routine)`)
+        : m.k === "list" && app.tab === "sessions" && routineNames(app.sessions).length > 0
+          ? c.dim("o: one routine's sessions")
+          : "";
   const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body)];
   while (out.length < h - 2) out.push("");
   // Nothing may be longer than the terminal is wide, or it wraps and pushes the header off the top.

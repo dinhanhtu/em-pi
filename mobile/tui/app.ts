@@ -7,6 +7,7 @@ import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { laterKey, startLater, type Later } from "./later.ts";
 import { queuedMove } from "./queued.ts";
+import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import type { RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
@@ -294,6 +295,10 @@ export class App {
     else if (k === "m" && this.tab === "panes") await this.toggleMute();
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
+    else if (k === "o" && this.tab === "sessions") {
+      if (routineNames(this.sessions).length === 0) this.say("No routine has started a session here.");
+      else (this.filter.sessions = nextRoutineFilter(this.sessions, this.filter.sessions)), (this.sel.sessions = 0);
+    }
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
     const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? listedSessions(this.sessions, this.filter.sessions).length : 0;

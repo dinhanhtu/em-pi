@@ -1132,3 +1132,5 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
 **Later in the text client.** In an open pane `l` asks for a message, then when: Enter alone sends it when the agent is idle, `30m` or `2h` after that long, `09:30` at that time (tomorrow if it has passed). The server queues it as the phone's *Later* does, so it goes out with the terminal closed (`tui/later.ts`). `Q` lists what waits for the pane, each with when it goes out; `x` takes the chosen one back out and Esc returns to the pane (`tui/queued.ts`).
 
 **Routine spend in Stats.** The Stats screen lists what each routine's agents spent in the range under the per-agent table (requests, cost, tokens; `n/a` when the agent has no price), reloaded with `[` and `]` (`tui/routine-spend.ts`).
+
+**One routine's sessions in the text client.** On Sessions `o` narrows the list to the sessions of one routine, each press moves to the next routine and then back to all, as the phone's Routines chips do. It uses the `[routine-name]` at the start of those titles, so the filter line shows it and Esc clears it (`tui/routine-filter.ts`).
