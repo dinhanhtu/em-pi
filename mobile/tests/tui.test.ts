@@ -178,6 +178,25 @@ describe("the app", () => {
     await press(app, "enter", "y");
     expect(calls[1]).toEqual({ path: "/api/routines/sync/stop", body: undefined });
   });
+
+  test("p pins or unpins a pane, and a toggles shell panes on and off", async () => {
+    calls.length = 0;
+    const p1 = pane({ paneId: "%1", name: "em-pi", pinnedAt: null });
+    const shell = pane({ paneId: "%2", agent: null, command: "zsh", cwd: "/work/srv" });
+    const app = make({ "/api/panes": [p1, shell], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } });
+    await app.poll();
+    expect(renderApp(app).join("\n")).not.toContain("srv");
+    expect(renderApp(app)[19]).toContain("a all");
+    await press(app, "a");
+    expect(renderApp(app).join("\n")).toContain("srv");
+    expect(renderApp(app)[19]).toContain("a agents");
+    await press(app, "a", "p");
+    expect(calls[0]).toEqual({ path: "/api/panes/%251/pin", body: { pinned: true } });
+    p1.pinnedAt = 123;
+    expect(renderApp(app).join("\n")).toContain("★");
+    await press(app, "p");
+    expect(calls[1]).toEqual({ path: "/api/panes/%251/pin", body: { pinned: false } });
+  });
 });
 
 describe("the stats screen", () => {

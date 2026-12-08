@@ -1,6 +1,7 @@
 // The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
 // is a call to the dashboard, and the next poll shows the result.
 
+import { paneTitle } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
@@ -17,6 +18,7 @@ export class App {
   tab: Tab = "panes";
   mode: Mode = { k: "list" };
   sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0 };
+  showAll = false;
   panes: Pane[] = [];
   gates: GateItem[] = [];
   runs: RoutineRun[] = [];
@@ -101,7 +103,7 @@ export class App {
 
   private async open(): Promise<void> {
     if (this.tab === "panes") {
-      const p = listedPanes(this.panes)[this.sel.panes];
+      const p = listedPanes(this.panes, this.showAll)[this.sel.panes];
       if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null }), await this.peek();
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
@@ -152,6 +154,16 @@ export class App {
     } };
   }
 
+  private async togglePin(): Promise<void> {
+    const p = listedPanes(this.panes, this.showAll)[this.sel.panes];
+    if (!p) return;
+    const pinned = p.pinnedAt === null;
+    if (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(p.paneId)}/pin`, { pinned }))) {
+      this.say(pinned ? `Pinned ${paneTitle(p)}.` : `Unpinned ${paneTitle(p)}.`);
+      await this.poll();
+    }
+  }
+
   private async autopilot(): Promise<void> {
     const on = this.autopilotUntil === null;
     await this.run(() => this.api.post("/api/autopilot", { minutes: on ? 240 : 0 }));
@@ -198,10 +210,14 @@ export class App {
     else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined, this.tab === "stats" ? this.loadStats() : undefined]);
     else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), await this.loadStats();
     else if (k === "A") await this.autopilot();
+    else if (k === "a" && this.tab === "panes") {
+      this.showAll = !this.showAll;
+      this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");
+    } else if (k === "p" && this.tab === "panes") await this.togglePin();
     else if (k === "h" && this.tab === "sessions") this.handover();
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
-    const count = this.tab === "panes" ? listedPanes(this.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? this.sessions.length : 0;
+    const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? this.sessions.length : 0;
     this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
   }
 

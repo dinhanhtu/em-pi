@@ -12,8 +12,8 @@ export type Tab = (typeof TABS)[number];
 
 const DOT = { attention: c.red("●"), working: c.yellow("●"), idle: c.green("●") } as const;
 
-/** The panes the Agents filter shows, in the phone's order. */
-export const listedPanes = (panes: Pane[]): Pane[] => sortPanes(filterPanes(panes, false));
+/** The panes the filter shows, in the phone's order (pinned first, then needs-you, idle, working). */
+export const listedPanes = (panes: Pane[], showAll = false): Pane[] => sortPanes(filterPanes(panes, showAll));
 
 /** First index to show so that `sel` is on screen when `rows` lines fit and each item takes `each`. */
 export function windowStart(sel: number, count: number, rows: number, each: number): number {
@@ -32,15 +32,16 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
   return [pad(`${tabs}   ${c.dim(q)}`, w), autopilot ? c.yellow(pad(autopilot, w)) : c.dim("─".repeat(w))];
 }
 
-export function paneItems(panes: Pane[], sel: number, rows: number, w: number): string[] {
-  const list = listedPanes(panes);
-  if (!list.length) return [c.dim("No agent panes running.")];
+export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false): string[] {
+  const list = listedPanes(panes, showAll);
+  if (!list.length) return [c.dim(showAll ? "No tmux panes found." : "No agent panes running.")];
   const out: string[] = [];
   for (let i = windowStart(sel, list.length, rows, 2); i < list.length && out.length + 2 <= rows; i++) {
     const p = list[i]!;
     const ctx = cardContext(p.context)?.text;
+    const pin = p.pinnedAt !== null ? `${c.cyan("★")} ` : "";
     const facts = [p.agent ?? "shell", p.status, gitLabel(p.git), p.totals ? totalsLabel(p.totals) : "", p.totals ? tokenSplit(p.totals) : "", ctx, p.runStart ? `running ${runLength(p.runStart)}` : timeAgo(p.lastChange)].filter(Boolean).join(" · ");
-    out.push(mark(`${DOT[p.status]} ${c.bold(paneTitle(p))}  ${c.dim(facts)}`, i === sel, w));
+    out.push(mark(`${DOT[p.status]} ${pin}${c.bold(paneTitle(p))}  ${c.dim(facts)}`, i === sel, w));
     out.push(c.dim(`    ${(p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ")}`));
   }
   return out;

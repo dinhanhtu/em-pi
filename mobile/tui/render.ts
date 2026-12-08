@@ -27,7 +27,10 @@ export function renderApp(app: App): string[] {
     lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
     hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
   } else if (m.k === "confirm") lines = [m.text];
-  else if (app.tab === "panes") lines = paneItems(app.panes, app.sel.panes, body, w);
+  else if (app.tab === "panes") {
+    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll);
+    hint = `↑↓ move · Enter open · p pin · ${app.showAll ? "a agents" : "a all"} · Tab switch · r refresh · q quit`;
+  }
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
