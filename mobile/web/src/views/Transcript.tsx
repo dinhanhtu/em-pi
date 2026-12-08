@@ -7,7 +7,7 @@ import { ResumeButton } from "../ui/ResumeButton.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { TranscriptBody, type Page } from "../ui/TranscriptBody.tsx";
-import type { Jump, Pane } from "../types.ts";
+import type { Jump, OpenSession, Pane } from "../types.ts";
 
 type Shown = Pick<Page, "project" | "title" | "agent" | "parent">;
 
@@ -15,15 +15,19 @@ export function Transcript({ id, jump }: { id: string; jump?: Jump }) {
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [page, setPage] = useState<Shown | null>(null);
-  const panes = usePoll<Pane[]>(asking ? "/api/panes" : null);
+  const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 10000);
+  const openHere = open.data?.sessions.find((o) => o.id === id);
+  const panes = usePoll<Pane[]>(asking && !openHere ? "/api/panes" : null);
   // The same agent already running in this folder: resuming would start a second one beside it.
-  const running = page && asking ? panes.data?.find((p) => p.agent === (page.agent ?? "omp") && projectOf(p.cwd) === page.project) : undefined;
+  const running = page && asking && !openHere ? panes.data?.find((p) => p.agent === (page.agent ?? "omp") && projectOf(p.cwd) === page.project) : undefined;
   return (
     <div className="app">
       <header className="topbar">
         <button className="icon-btn" aria-label={jump && !jump.q ? "Back to pinned messages" : "Back to sessions"} onClick={() => go(jump && !jump.q ? "#/pins" : "#/sessions")}><BackIcon /></button>
         <h1>{page?.project ?? "Session"}<small>{page?.title}</small></h1>
-        {page && !page.parent && <ResumeButton id={id} onError={setResumeError} onAsk={setAsking} />}
+        {openHere
+          ? <button className="primary" title={`Open pane ${openHere.label}`} onClick={() => go(paneHash(openHere.paneId))}>Open pane</button>
+          : page && !page.parent && <ResumeButton id={id} onError={setResumeError} onAsk={setAsking} />}
       </header>
       {running && <div className="notice">{running.agent} is already running in this folder. <a href={paneHash(running.paneId)}>Open it</a>, or tap again to start another.</div>}
       {page && !page.parent && <HandoverBar id={id} agent={page.agent ?? "omp"} onError={setResumeError} />}
