@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { post } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useRecent } from "../hooks.ts";
 import { filterProjects } from "../logic.ts";
+import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
 import type { Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
@@ -11,16 +12,18 @@ const AGENTS = ["omp", "claude", "agy"] as const;
 /** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *term* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
   const list = usePoll<{ projects: Project[] }>("/api/projects");
+  const [recent, rememberProject] = useRecent(RECENT_PROJECTS_KEY);
   const [query, setQuery] = useState("");
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = useMemo(() => filterProjects(list.data?.projects ?? [], query), [list.data, query]);
+  const shown = useMemo(() => orderProjects(filterProjects(list.data?.projects ?? [], query), recent), [list.data, query, recent]);
 
   const open = async (p: Project, agent?: string, terminal = false) => {
     setOpening(p.name);
     setError(null);
     try {
       const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });
+      rememberProject(p.name);
       go(terminal ? terminalHash(r.paneId) : paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
     } catch (err) {
       setError((err as Error).message);
@@ -44,7 +47,7 @@ export function Projects() {
           autoCorrect="off"
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && shown.length === 1 && void open(shown[0]!)}
+          onKeyDown={(e) => e.key === "Enter" && shown.length === 1 && void open(shown[0]!.project)}
         />
         <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${list.data.projects.length}` : ""}</span>
       </div>
@@ -52,11 +55,11 @@ export function Projects() {
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {!list.data && !list.error && <div className="notice">Loading projects…</div>}
         {list.data && shown.length === 0 && <div className="notice">{query ? "No project matches." : "No project folders found."}</div>}
-        {shown.map((p) => (
+        {shown.map(({ project: p, recent: isRecent }) => (
           <div className="card project-row" key={p.name}>
             <button className="grow project-open" disabled={opening !== null} onClick={() => void open(p)}>
               <span className="project">{p.name}</span>
-              <span className="sub">{[p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
+              <span className="sub">{[isRecent ? "recent" : null, p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
             </button>
             {opening === p.name ? <span className="open-label">Opening…</span> : (
               <span className="project-agents">

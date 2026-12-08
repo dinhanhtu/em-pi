@@ -150,20 +150,21 @@ export function useRecent(key = RECENT_KEY): [string[], (text: string) => void, 
       return [];
     }
   });
+  const latest = useRef(list);
   const add = useCallback((text: string) => {
-    setList((old) => {
-      const next = pushRecent(old, text);
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    const next = pushRecent(latest.current, text);
+    latest.current = next;
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+    setList(next);
   }, [key]);
   const clear = useCallback(() => {
-    setList([]);
+    latest.current = [];
     try {
       localStorage.removeItem(key);
     } catch {}
+    setList([]);
   }, [key]);
   return [list, add, clear];
 }
