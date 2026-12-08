@@ -6,7 +6,7 @@ import { handleAlerts } from "../alert-routes.ts";
 import { AlertLog, KEEP_MS, MAX_ALERTS, recordMuted, recorded } from "../alert-log.ts";
 import type { PushPayload } from "../push.ts";
 import { SnoozeStore, snoozable } from "../snooze.ts";
-import { alertSub } from "../web/src/logic.ts";
+import { alertRoute, alertSub, filterAlerts } from "../web/src/logic.ts";
 import { heldSince } from "../web/src/alertsSeen.ts";
 import { parseHash } from "../web/src/hash.ts";
 
@@ -159,5 +159,24 @@ describe("alerts a pane mute held back", () => {
   });
   test("say so in the list's second line", () => {
     expect(alertSub({ kind: "idle", at: 0, held: false, muted: true }, 60_000)).toBe("looks idle \u00b7 1m ago \u00b7 pane muted, not sent");
+  });
+});
+
+describe("opening and filtering recent alerts", () => {
+  test("tapping opens the pane, Stats, or Inbox, and leaves plain notices non-interactive", () => {
+    expect(alertRoute({ paneId: "%12", view: null })).toBe("#/pane/%2512");
+    expect(alertRoute({ paneId: null, view: "stats" })).toBe("#/stats");
+    expect(alertRoute({ paneId: null, view: "inbox" })).toBe("#/inbox");
+    expect(alertRoute({ paneId: null, view: null })).toBeNull();
+  });
+
+  test("held filter keeps alerts stopped by a snooze or a pane's mute", () => {
+    const items = [
+      { id: "1", held: false, muted: false },
+      { id: "2", held: true, muted: false },
+      { id: "3", held: false, muted: true },
+    ];
+    expect(filterAlerts(items, false).map((a) => a.id)).toEqual(["1", "2", "3"]);
+    expect(filterAlerts(items, true).map((a) => a.id)).toEqual(["2", "3"]);
   });
 });

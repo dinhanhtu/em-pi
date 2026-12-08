@@ -370,7 +370,7 @@ Spec: `specs/002-session-transcripts/`.
   `POST /api/snooze {minutes: 0|60|240}`, kept in `~/.config/em-pi/snooze.json`.
 - **Recent alerts.** *Recent alerts* in the moon panel (the snooze button) opens the last 100 notifications of the past week,
   newest first: what each said, its kind, how long ago, and *held by snooze* (dashed) for one a snooze kept from being sent.
-  Tap one to open its pane (or Stats). Every notification that reaches the delivery step is recorded first, so this covers
+  Tap one to open its pane, Stats, or the Inbox. While any alert was held back by a snooze or a pane's mute, *All* / *Held* chips narrow the list to those missed alerts. Every notification that reaches the delivery step is recorded first, so this covers
   web push and the Android app alike, but not those a pane's mute or a device's own settings and quiet hours stop (the
   server cannot know those). *Clear* empties it. A number on the moon button (and in *Recent alerts (2 held)*) counts the held alerts you have not looked at since your last visit to the list, per device (kept in this browser): the others reached your phone when they happened. Kept in `~/.config/em-pi/alerts.json` (mode 600, since the texts quote agent
   output). `GET /api/alerts`, `POST /api/alerts/clear` (write token).

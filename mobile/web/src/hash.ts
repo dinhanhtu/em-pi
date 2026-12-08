@@ -24,6 +24,8 @@ export function parseHash(hash: string): Route {
   return { name: "panes" };
 }
 
+export const paneHash = (id: string): string => `#/pane/${encodeURIComponent(id)}`;
+
 /** A session opened at one message (a pin or a search hit): its position in the file, and the message to outline. */
 export const sessionHash = (id: string, at: number, hit: string, q?: string): string =>
   `#/session/${encodeURIComponent(id)}/${at}/${encodeURIComponent(hit)}${q ? `/${encodeURIComponent(q)}` : ""}`;

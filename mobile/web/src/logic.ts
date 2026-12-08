@@ -1,6 +1,7 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, QuotaProvider, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
+import { paneHash } from "./hash.ts";
+import type { AgentTotal, AlertItem, Pin, Project, SessionAgent, Entry, Pane, QuotaProvider, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, idle: 1, working: 2 };
 
@@ -525,4 +526,17 @@ const ALERT_KINDS: Record<string, string> = { needs: "needs you", finish: "finis
 /** "needs you · 12m ago", plus "held by snooze" or "pane muted, not sent" for an alert that was never sent. */
 export function alertSub(a: { kind: string | null; at: number; held: boolean; muted?: boolean }, now = Date.now()): string {
   return [a.kind ? (ALERT_KINDS[a.kind] ?? a.kind) : "alert", agoLabel(a.at, now), a.held ? "held by snooze" : a.muted ? "pane muted, not sent" : ""].filter(Boolean).join(" · ");
+}
+
+/** Where tapping an alert in Recent alerts opens: its pane, Stats, or Inbox. */
+export function alertRoute(a: Pick<AlertItem, "paneId" | "view">): string | null {
+  if (a.paneId) return paneHash(a.paneId);
+  if (a.view === "stats") return "#/stats";
+  if (a.view === "inbox") return "#/inbox";
+  return null;
+}
+
+/** Filters Recent alerts to only those held back by a snooze or a pane's mute when `heldOnly` is set. */
+export function filterAlerts<T extends { held: boolean; muted?: boolean }>(alerts: T[], heldOnly: boolean): T[] {
+  return heldOnly ? alerts.filter((a) => a.held || a.muted) : alerts;
 }

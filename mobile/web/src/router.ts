@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { parseHash } from "./hash.ts";
+import { paneHash, parseHash, sessionHash } from "./hash.ts";
 import type { Route } from "./types.ts";
 
-export { sessionHash } from "./hash.ts";
+export { paneHash, sessionHash };
 
 export const go = (path: string): void => {
   location.hash = path;
@@ -10,7 +10,6 @@ export const go = (path: string): void => {
 
 export const terminalHash = (id: string): string => `#/terminal/${encodeURIComponent(id)}`;
 export const gitHash = (id: string): string => `#/git/${encodeURIComponent(id)}`;
-export const paneHash = (id: string): string => `#/pane/${encodeURIComponent(id)}`;
 
 /** Notification links arrive as /?pane=%12 the daily summary opens /?view=stats, and the Android app opens /?share=1 after another app shared something: turn that into a hash route once. */
 export function adoptDeepLink(): void {
