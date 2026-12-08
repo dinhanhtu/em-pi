@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { isAuthed } from "./auth.ts";
 import { routineSessions } from "./routine-session-names.ts";
 import { ledgerPath } from "./routine-usage.ts";
+import { ttlCache } from "./ttl-cache.ts";
 import { isRange, openStats, refreshStats, sinceMs, statsAvailable, statsDbPath, type Range } from "./stats.ts";
 
 export interface RoutineSpend {
@@ -62,11 +63,14 @@ export function routineSpend(range: Range, sessions: Map<string, string> = routi
   return [...by.values()].sort((a, b) => b.cost - a.cost || b.tokens - a.tokens);
 }
 
+// Every routine card on the phone asks for today and the week, a minute apart: one scan answers them all.
+const spendOf = ttlCache<RoutineSpend[]>(30_000);
+
 export async function handleRoutineSpend(req: Request, url: URL, token: string | null): Promise<Response | null> {
   if (url.pathname !== "/api/stats/routines" || req.method !== "GET") return null;
   if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   const range = url.searchParams.get("range") ?? "7d";
   if (!isRange(range)) return Response.json({ ok: false, error: "range must be today, 7d, 30d or all" }, { status: 400 });
   await refreshStats(1500);
-  return Response.json({ ok: true, range, routines: routineSpend(range) });
+  return Response.json({ ok: true, range, routines: spendOf(range, () => routineSpend(range)) });
 }
