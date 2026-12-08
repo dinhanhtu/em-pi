@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { branchLine, gitSections } from "../web/src/git.ts";
+import { branchLine, filterGitFiles, gitSections } from "../web/src/git.ts";
 
 const f = (path: string, index: string, worktree: string, extra = {}) => ({ path, index, worktree, ...extra });
 
@@ -20,5 +20,17 @@ describe("git view", () => {
     expect(branchLine({ ...r, branch: null })).toBe("detached at abc");
     expect(branchLine({ ...r, branch: "main", head: null })).toBe("main");
     expect(branchLine({ ...r, branch: null, head: null })).toBe("no commits yet");
+  });
+
+  test("file filter matches path, rename origin and status words in any order", () => {
+    const files = [
+      f("mobile/web/src/views/Alerts.tsx", ".", "M"),
+      f("mobile/web/src/old.ts", "R", ".", { from: "mobile/web/src/prev.ts" }),
+      f("docs/notes.md", ".", "?", { untracked: true }),
+    ];
+    expect(filterGitFiles(files, "").length).toBe(3);
+    expect(filterGitFiles(files, "alerts modified").map((x) => x.path)).toEqual(["mobile/web/src/views/Alerts.tsx"]);
+    expect(filterGitFiles(files, "prev renamed").map((x) => x.path)).toEqual(["mobile/web/src/old.ts"]);
+    expect(filterGitFiles(files, "untracked md").map((x) => x.path)).toEqual(["docs/notes.md"]);
   });
 });

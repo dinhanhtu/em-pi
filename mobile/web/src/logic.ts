@@ -90,7 +90,7 @@ export function recentSubAgents(rows: SessionRow[], all: boolean, now = Date.now
 export const countRows = (rows: SessionRow[]): number => rows.reduce((n, r) => n + 1 + countRows(r.children ?? []), 0);
 
 /** Keeps items whose searchable text contains every whitespace-separated word of `query` (any case, any order). */
-function filterWords<T>(items: T[], query: string, textOf: (item: T) => string): T[] {
+export function filterWords<T>(items: T[], query: string, textOf: (item: T) => string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return words.length === 0 ? items : items.filter((item) => {
     const text = textOf(item).toLowerCase();

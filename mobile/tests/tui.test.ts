@@ -147,6 +147,26 @@ describe("the app", () => {
     expect(app.toast?.bad).toBe(true);
   });
 
+  test("R asks before resuming a session, warns if that agent already runs in the folder, and switches to Panes on y", async () => {
+    calls.length = 0;
+    const rows = [
+      { id: "s1", agent: "omp", project: "p", cwd: "/work/p", title: "Alpha", updated: Date.now(), size: 1 },
+      { id: "s2", agent: "claude", project: "q", cwd: "/work/q", title: "Beta", updated: 1, size: 1 },
+    ];
+    const running = pane({ paneId: "%4", agent: "claude", cwd: "/work/q" });
+    const app = make({ "/api/panes": [running], "/api/gates": { gates: [] }, "/api/routines": { runs: [] }, "/api/sessions": { sessions: rows } });
+    await app.poll();
+    await press(app, "3", "R", "n");
+    expect(calls).toEqual([]);
+    await press(app, "R", "y");
+    expect(calls).toEqual([{ path: "/api/sessions/s1/resume", body: {} }]);
+    expect(app.tab).toBe("panes");
+    await press(app, "3", "down", "R");
+    expect(app.mode).toMatchObject({ k: "confirm" });
+    expect((app.mode as { text: string }).text).toContain("already runs in %4");
+    await press(app, "n");
+  });
+
   test("autopilot is switched on for four hours and off again", async () => {
     calls.length = 0;
     const app = make({ "/api/panes": [], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } });

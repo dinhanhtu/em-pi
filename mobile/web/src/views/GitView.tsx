@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { branchLine, gitSections } from "../git.ts";
+import { branchLine, filterGitFiles, gitSections } from "../git.ts";
 import { usePoll } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
@@ -11,6 +11,8 @@ import { GitFiles } from "../ui/GitFiles.tsx";
 import { GitLog } from "../ui/GitLog.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
+const SEARCH_FROM = 8;
+
 /** The pane's project as git sees it: branch, what is staged, what is not, and the buttons to move files between. */
 export function GitView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/git`;
@@ -20,6 +22,7 @@ export function GitView({ id }: { id: string }) {
   const [picking, setPicking] = useState(false);
   const [history, setHistory] = useState(false);
   const [docs, setDocs] = useState(false);
+  const [query, setQuery] = useState("");
   const r = repo.data?.repo ?? null;
 
   const [note, setNote] = useState<string | null>(null);
@@ -55,7 +58,9 @@ export function GitView({ id }: { id: string }) {
     if (window.confirm(question)) void run({ action });
   };
 
-  const s = r ? gitSections(r.files) : null;
+  const filtering = query.trim() !== "";
+  const shownFiles = r ? filterGitFiles(r.files, query) : [];
+  const s = r ? gitSections(shownFiles) : null;
   return (
     <div className="pane">
       <header className="topbar">
@@ -81,12 +86,28 @@ export function GitView({ id }: { id: string }) {
           </div>
           {picking && <GitBranches base={base} busy={busy} onSwitch={switchTo} onCreate={(branch) => void run({ action: "create", branch }, () => setPicking(false))} />}
           {docs ? <GitDocs base={base} /> : history ? <GitLog base={base} /> : <>
+          {(r.files.length >= SEARCH_FROM || query !== "") && (
+            <div className="find-bar">
+              <input
+                type="search"
+                value={query}
+                placeholder="Filter changed files"
+                aria-label="Filter changed files"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {filtering && <span className="find-count" aria-live="polite">{shownFiles.length}/{r.files.length}</span>}
+            </div>
+          )}
           {!r.files.length && <div className="notice">Nothing to commit, working tree clean.</div>}
+          {r.files.length > 0 && filtering && shownFiles.length === 0 && <div className="notice">No changed file matches.</div>}
           <GitFiles title="Conflicts" files={s.conflicts} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} />
-          <GitFiles title="Staged" files={s.staged} side="index" base={base} busy={busy} actionLabel="Unstage" onAct={move("unstage")} onAll={() => void run({ action: "unstage-all" })} allLabel="Unstage all" />
-          {s.staged.length > 0 && <GitCommit staged={s.staged.length} busy={busy} onCommit={(message) => run({ action: "commit", message }, (done) => setNote(`Committed ${done.commit ?? ""}`.trim()))} />}
-          <GitFiles title="Changes" files={s.changes} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={() => void run({ action: "stage-all" })} allLabel="Stage all" />
-          <GitFiles title="Untracked" files={s.untracked} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={s.changes.length ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
+          <GitFiles title="Staged" files={s.staged} side="index" base={base} busy={busy} actionLabel="Unstage" onAct={move("unstage")} onAll={filtering ? undefined : () => void run({ action: "unstage-all" })} allLabel="Unstage all" />
+          {!filtering && s.staged.length > 0 && <GitCommit staged={s.staged.length} busy={busy} onCommit={(message) => run({ action: "commit", message }, (done) => setNote(`Committed ${done.commit ?? ""}`.trim()))} />}
+          <GitFiles title="Changes" files={s.changes} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={filtering ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
+          <GitFiles title="Untracked" files={s.untracked} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={filtering || s.changes.length ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
           </>}
         </div>
       )}

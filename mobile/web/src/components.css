@@ -384,9 +384,9 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .queue-when { display: grid; gap: 2px; margin-top: 8px; }
 .queue-when label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 36px; font-size: 14px; }
 .queue-when input[type="time"] { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
-.queue-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
-.queue-list li { display: flex; align-items: center; gap: 8px; }
-.queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.queue-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.queue-text { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-list small, .queue-note { color: var(--muted); font-size: 12px; }
 .git-log { display: flex; flex-direction: column; }
 .git-commit-row { border-bottom: 1px solid var(--border); }

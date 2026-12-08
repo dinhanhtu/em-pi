@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dueLabel, nextClock, RESET_MARGIN_MS, whenToAt } from "../web/src/queueTime.ts";
+import { dueLabel, editQueuedPrompt, nextClock, queuedSchedule, RESET_MARGIN_MS, whenToAt } from "../web/src/queueTime.ts";
 
 const now = new Date(2026, 11, 5, 10, 0, 0); // local 10:00
 
@@ -27,5 +27,19 @@ describe("queue times", () => {
     expect(dueLabel(t + 400, t)).toBe("when idle");
     expect(dueLabel(t + 3_600_000, t, t)).toMatch(/^at \d/);
     expect(dueLabel(t + 30 * 3_600_000, t, t)).toMatch(/^at [A-Za-z]+ /);
+  });
+
+  test("editing a queued item restores At HH:MM for future schedules and idle otherwise", () => {
+    const t = now.getTime();
+    expect(queuedSchedule(t + 400, t, t)).toEqual({ when: "idle" });
+    expect(queuedSchedule(t - 1000, t - 60_000, t)).toEqual({ when: "idle" });
+    expect(queuedSchedule(new Date(2026, 11, 5, 14, 5).getTime(), t, t)).toEqual({ when: "clock", hhmm: "14:05" });
+  });
+
+  test("editing only asks confirmation when a draft or attached pictures would be discarded", () => {
+    expect(editQueuedPrompt("", 0)).toBeNull();
+    expect(editQueuedPrompt("draft", 0)).toContain("replace what is in the box");
+    expect(editQueuedPrompt("", 2)).toContain("drop the 2 attached pictures");
+    expect(editQueuedPrompt("draft", 1)).toContain("replace what is in the box and drop the 1 attached picture");
   });
 });

@@ -5,6 +5,7 @@ import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
 import { queuedLines } from "./queued.ts";
+import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { routineNames } from "./routine-filter.ts";
 import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
@@ -26,6 +27,9 @@ export function renderApp(app: App): string[] {
     if (m.later) lines.push(`${c.cyan(laterPrompt(m.later))}${c.inverse(" ")}`);
     else if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
     hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
+  } else if (m.k === "agent") {
+    lines = switchLines(m);
+    hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
   } else if (m.k === "queued") {
     lines = [`${c.bold(m.title)} ${c.dim("· waiting to be sent")}`, ...queuedLines(m.items, m.sel, w)];
     hint = "↑↓ choose · x take back out · Esc back";
@@ -46,14 +50,14 @@ export function renderApp(app: App): string[] {
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"} · Tab switch · r refresh · A autopilot · q quit`;
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · Tab switch · r refresh · A autopilot · q quit`;
   }
   else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
   } else {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions);
-    hint = `↑↓ move · Enter read · h hand over · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
+    hint = `↑↓ read · h hand over · R resume · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
   }
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";

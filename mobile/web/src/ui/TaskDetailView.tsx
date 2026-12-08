@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { taskFacts } from "../logic.ts";
 import type { TaskDetail } from "../types.ts";
+import { CopyButton } from "./CopyButton.tsx";
 
 /** What the board knows about one task, and a box to add a note to it. */
 export function TaskDetailView({ project, id }: { project: string; id: string }) {
@@ -36,6 +37,11 @@ export function TaskDetailView({ project, id }: { project: string; id: string })
             {taskFacts(task).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
           <div className="task-notes">{task.notes ?? "No notes yet."}</div>
+          {task.notes && (
+            <div className="actions">
+              <CopyButton text={() => task.notes!} onError={setError} />
+            </div>
+          )}
         </>
       )}
       <div className="send-to">

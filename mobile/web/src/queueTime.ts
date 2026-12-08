@@ -31,3 +31,20 @@ export function dueLabel(notBefore: number, createdAt: number, now: number = Dat
   const day = at.toDateString() === new Date(now).toDateString() ? "" : `${at.toLocaleDateString([], { weekday: "short" })} `;
   return `${notBefore > now ? "at" : "was due"} ${day}${clock}`;
 }
+
+/** Form values to restore when editing a queued item: future timed items restore `At HH:MM`, idle ones keep `idle`. */
+export function queuedSchedule(notBefore: number, createdAt: number, now = Date.now()): { when: "idle" | "clock"; hhmm?: string } {
+  if (notBefore - createdAt < 1000 || notBefore <= now) return { when: "idle" };
+  const at = new Date(notBefore);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return { when: "clock", hhmm: `${pad(at.getHours())}:${pad(at.getMinutes())}` };
+}
+
+/** Confirmation text if editing a queued message replaces a draft or drops attached pictures; null when no confirm is needed. */
+export function editQueuedPrompt(draft: string, pictures: number): string | null {
+  const parts = [
+    draft.trim() ? "replace what is in the box" : "",
+    pictures > 0 ? `drop the ${pictures} attached picture${pictures === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  return parts.length ? `Editing this queued message will ${parts.join(" and ")}. Continue?` : null;
+}

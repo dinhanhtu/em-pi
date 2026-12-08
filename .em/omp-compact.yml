@@ -1,0 +1,3 @@
+# Used by the em-pi-features routine: omp compacts its conversation once the context passes 20% of the window.
+compaction:
+  thresholdPercent: 20

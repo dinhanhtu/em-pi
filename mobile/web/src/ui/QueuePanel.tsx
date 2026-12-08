@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { post, upload } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { resetLabel } from "../logic.ts";
-import { dueLabel, whenToAt, type When } from "../queueTime.ts";
+import { dueLabel, editQueuedPrompt, queuedSchedule, whenToAt, type When } from "../queueTime.ts";
 import type { PaneAccount, Queued } from "../types.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 
@@ -17,6 +17,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
   const [when, setWhen] = useState<"idle" | "in30" | "in60" | "clock" | `reset-${string}`>("idle");
   const [hhmm, setHhmm] = useState("09:00");
   const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const base = `/api/panes/${encodeURIComponent(paneId)}`;
   const pics = useAttachments(async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path);
   const account = usePoll<PaneAccount & { ok?: boolean }>(`/api/panes/${encodeURIComponent(paneId)}/account`, 60000);
@@ -48,13 +49,23 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
       pics.clear();
     }
   };
+  const edit = async (q: Queued) => {
+    const prompt = editQueuedPrompt(text, q.pictures ?? 0);
+    if (prompt && !window.confirm(prompt)) return;
+    if (!(await run(() => post(`/api/queued/${q.id}/cancel`)))) return;
+    const sched = queuedSchedule(q.notBefore, q.createdAt);
+    setText(q.text);
+    setWhen(sched.when);
+    if (sched.hhmm) setHhmm(sched.hhmm);
+    box.current?.focus();
+  };
 
   return (
     <section className="card queue" aria-label="Messages for later">
       <AttachmentStrip files={pics.files} uploading={pics.uploading} error={pics.error} drop={pics.drop} />
       <div className="queue-box">
         <AttachButton picker={pics.picker} attach={pics.attach} />
-        <textarea aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
+        <textarea ref={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="queue-when" role="radiogroup" aria-label="When to send">
         <label><input type="radio" name="when" checked={when === "idle"} onChange={() => setWhen("idle")} /> When the agent is idle</label>
@@ -79,6 +90,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
             <li key={q.id}>
               <span className="queue-text">{q.pictures ? `\u{1F4CE}${q.pictures} ` : ""}{q.text}</span>
               <small>{dueLabel(q.notBefore, q.createdAt)}</small>
+              <button onClick={() => void edit(q)}>Edit</button>
               <button onClick={() => void run(() => post(`/api/queued/${q.id}/cancel`))}>Cancel</button>
             </li>
           ))}

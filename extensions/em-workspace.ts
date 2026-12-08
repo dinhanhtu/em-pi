@@ -30,7 +30,6 @@ const OPTIONAL_DEPS = [
   "npm:@narumitw/pi-lsp",
   "npm:@danypops/pi-web-spider",
   "npm:pi-behavior-control",
-  "npm:agent-comms",
   "npm:@runkids/figlens",
 ];
 
@@ -137,8 +136,7 @@ function delay(ms: number): Promise<void> {
 /**
  * Poll `.em-sdd/.port` + a curl health probe until the background `em start`
  * answers (or give up), then reflect it in the statusline — same
- * `ui.setStatus(key, text)` mechanism em-agent-comms.ts uses for its own
- * "💬 <room> http://…" segment.
+ * `ui.setStatus(key, text)` mechanism.
  */
 async function pollEmDashboard(
   cwd: string,
@@ -213,8 +211,7 @@ export default function (pi: ExtensionAPI) {
     });
     emChild.unref();
 
-    // Reflect the background dashboard in the statusline (same mechanism
-    // em-agent-comms.ts uses for its own "💬 <room> http://…" segment):
+    // Reflect the background dashboard in the statusline:
     // show "starting" immediately, then the real URL once it answers.
     emStatusUi = ctx.ui;
     ctx.ui.setStatus("em", "⏳ em starting…");

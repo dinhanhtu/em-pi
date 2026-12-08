@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, inProject, liveNote, skippedNote, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, sortRuns, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, INBOX_ALL, inProject, liveNote, skippedNote, projectAttention, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, sortRuns, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote, validProjectPick } from "../web/src/routineLogic.ts";
 import { namesLinks, resultParts } from "../web/src/resultLinks.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
@@ -362,5 +362,29 @@ describe("sorting routines by urgency", () => {
     expect(sortRuns(input, NOW).map((r) => r.routine)).toEqual(["waiting", "stuck", "failed-old", "live", "done-new", "done-old"]);
     expect(input[0]!.routine).toBe("done-new"); // does not mutate input
     expect([runCardTone(failedOld, NOW), runCardTone(stuck, NOW), runCardTone(waiting, NOW), runCardTone(live, NOW), runCardTone(doneNew, NOW)]).toEqual(["failed", "failed", "attention", "", ""]);
+  });
+
+  test("project chip picks validate against current chips (including empty No-project folder) and count waiting items per project", () => {
+    const known = [
+      { name: "a", project: "/work/em-pi" },
+      { name: "b", project: "/work/koufu" },
+      { name: "c", project: null, cwd: null },
+    ];
+    const chips = projectChips(known);
+    expect(validProjectPick(INBOX_ALL, chips)).toBeNull();
+    expect(validProjectPick("", chips)).toBe("");
+    expect(validProjectPick("/work/em-pi", chips)).toBe("/work/em-pi");
+    expect(validProjectPick("/work/gone", chips)).toBeNull();
+
+    const gates = [{ routine: "a" }, { routine: "c" }];
+    const runs = [
+      run({ routine: "a", status: "failed" }),
+      run({ routine: "b", status: "done" }),
+      run({ routine: "c", status: "running", live: false, current: { step: "s", since: "2026-12-07T08:00:00Z" } }),
+    ];
+    expect(projectAttention(null, gates, runs, known, NOW)).toBe(4);
+    expect(projectAttention("/work/em-pi", gates, runs, known, NOW)).toBe(2);
+    expect(projectAttention("/work/koufu", gates, runs, known, NOW)).toBe(0);
+    expect(projectAttention("", gates, runs, known, NOW)).toBe(2);
   });
 });

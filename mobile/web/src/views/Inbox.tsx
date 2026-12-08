@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
-import { inProject, projectChips, projectName, projectOf } from "../routineLogic.ts";
+import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
 import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { RichText } from "../ui/RichText.tsx";
@@ -115,11 +115,13 @@ export function Inbox() {
   const runs = routines.data?.runs ?? [];
   const known = routines.data?.known ?? [];
   const bad = routines.data?.bad ?? [];
-  const [pick, setPick] = useState<string | null>(null);
+  const [rawPick, setRawPick] = useStoredText("em-pi.inbox.project", INBOX_ALL);
   const { choices, reload: reloadChoices } = useProjectChoices();
   const chips = projectChips(known);
+  const pick = validProjectPick(rawPick, chips);
   const mine = (g: GateItem) => inProject(pick, known.find((k) => k.name === g.routine));
-  const open = (list.data?.gates ?? []).filter((g) => g.status === "open" && mine(g));
+  const openAll = (list.data?.gates ?? []).filter((g) => g.status === "open");
+  const open = openAll.filter(mine);
   const done = (list.data?.gates ?? []).filter((g) => g.status !== "open" && mine(g));
 
   return (
@@ -137,9 +139,12 @@ export function Inbox() {
         )}
         {chips.length > 0 && (
           <div className="actions" role="group" aria-label="Project">
-            {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => (
-              <button key={c.folder ?? "all"} aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => setPick(c.folder)} style={{ minHeight: 44 }}>{c.name}</button>
-            ))}
+            {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => {
+              const count = projectAttention(c.folder, openAll, runs, known);
+              return (
+                <button key={c.folder ?? "all"} aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => setRawPick(c.folder ?? INBOX_ALL)} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` · ${count}` : ""}</button>
+              );
+            })}
           </div>
         )}
         {open.map((g) => (

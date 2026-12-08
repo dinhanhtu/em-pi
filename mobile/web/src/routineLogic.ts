@@ -167,15 +167,18 @@ export function holdLine(p: { until: string | null }): string {
 /** The file name of a path, for a notice that must fit a phone. */
 export const fileName = (path: string): string => path.split("/").pop() ?? path;
 
+const isFailedRun = (r: RoutineRun): boolean => r.status === "failed";
+const isStuckRun = (r: RoutineRun, now = Date.now()): boolean => liveNote(r, now)?.tone === "stuck";
+
 /** What the header's Inbox button counts: open questions plus routines whose latest run failed, both waiting on you. */
 export function inboxCount(questions: number, runs: RoutineRun[], refused = 0, now = Date.now()): number {
-  return questions + refused + runs.filter((r) => r.status === "failed" || liveNote(r, now)?.tone === "stuck").length;
+  return questions + refused + runs.filter((r) => isFailedRun(r) || isStuckRun(r, now)).length;
 }
 
 /** The button's screen-reader name, which says what the number is made of. A stuck run is one the card shows in red: nothing is running it. */
 export function inboxLabel(questions: number, runs: RoutineRun[], refused = 0, now = Date.now()): string {
-  const failed = runs.filter((r) => r.status === "failed").length;
-  const stuck = runs.filter((r) => liveNote(r, now)?.tone === "stuck").length;
+  const failed = runs.filter(isFailedRun).length;
+  const stuck = runs.filter((r) => isStuckRun(r, now)).length;
   const n = (c: number, one: string, many: string) => c > 0 && `${c} ${c === 1 ? one : many}`;
   const parts = [n(questions, "routine question waiting", "routine questions waiting"), n(failed, "failed routine", "failed routines"), n(stuck, "stuck routine", "stuck routines"), n(refused, "routine file em refuses", "routine files em refuses")].filter(Boolean);
   return parts.length ? `Inbox, ${parts.join(", ")}` : "Inbox";
@@ -217,6 +220,28 @@ export function projectChips(known: Pick<KnownRoutine, "project" | "cwd">[]): Pr
 
 /** Whether a routine shows under the chosen chip (null shows everything). */
 export const inProject = (pick: string | null, k: Pick<KnownRoutine, "project" | "cwd"> | null | undefined): boolean => pick === null || (projectOf(k) ?? "") === pick;
+
+/** Sentinel stored when the Inbox project filter is "All" (distinguished from `""`, which selects "No project"). */
+export const INBOX_ALL = "*";
+
+/** Resolves a stored Inbox project pick against current chips, falling back to `null` (All) if no chip matches. */
+export function validProjectPick(stored: string, chips: readonly ProjectChip[]): string | null {
+  return stored !== INBOX_ALL && chips.some((c) => c.folder === stored) ? stored : null;
+}
+
+/** Open questions plus failed/stuck routine runs belonging to `pick` (`null` sums every project). */
+export function projectAttention(
+  pick: string | null,
+  openGates: readonly { routine: string }[],
+  runs: readonly RoutineRun[],
+  known: readonly Pick<KnownRoutine, "name" | "project" | "cwd">[],
+  now = Date.now(),
+): number {
+  const of = (name: string) => known.find((k) => k.name === name);
+  const gates = openGates.filter((g) => inProject(pick, of(g.routine))).length;
+  const urgent = runs.filter((r) => (isFailedRun(r) || isStuckRun(r, now)) && inProject(pick, of(r.routine))).length;
+  return gates + urgent;
+}
 
 export interface LiveNote {
   text: string;

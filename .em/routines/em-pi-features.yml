@@ -1,0 +1,80 @@
+# Build the next em-pi features one at a time: build, report on the phone, wait for your approval, commit and push, then the next one.
+# Every step of every pass is one conversation of the chosen agent (omp, or agy), for omp a fork of the main em-pi session (.em/main-session) made on the first step, so
+# it keeps the main session's context and its pinned account. omp compacts it once the context passes 20% (.em/omp-compact.yml), and
+# em compacts it once more before each new pass.
+# Start it with Run now (or: em routine run em-pi-features). It asks on the phone before anything is committed or pushed.
+name: em-pi-features
+description: "Implement the next em-pi features one by one (build, report, wait for approval, commit and push), then repeat."
+session: project
+# No session_key: the agent option names the session family, so omp, agy and claude each keep their own conversation across passes.
+options:
+  agent:
+    label: Agent
+    choices: [omp, agy, claude]
+    default: omp
+  model:
+    label: Model (omp)
+    choices: [anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, anthropic/claude-sonnet-4-6]
+    default: anthropic/claude-sonnet-5-5
+  agy_model:
+    label: Model (agy)
+    choices: [gemini-4-hydrogen-high, gemini-4-hydrogen-xhigh, gemini-4-hydrogen-medium, gemini-4-hydrogen-low]
+    default: gemini-4-hydrogen-high
+  claude_model:
+    label: Model (claude)
+    choices: [sonnet, opus, haiku]
+    default: sonnet
+loop:
+  tasks: [next]
+  max: 10                              # features to build before it stops; each one waits for your approval first
+  compact:
+    run: [sh, .em/compact.sh, "{{ session }}"]
+    timeout: 10m
+steps:
+  - id: implement
+    timeout: 90m
+    run:
+      - sh
+      - .em/agent.sh
+      - >-
+        Pick the next small, useful feature of the em-pi mobile dashboard (docs/input/mobile-next-features.md lists what is built;
+        prefer what the person asked for in this conversation, else what the last rows left open) and build it, following AGENTS.md.
+        Do not commit or push. If the working tree holds uncommitted work you did not make, leave it alone and commit nothing of it.
+        If an earlier feature of this conversation was not approved, do not build on it: choose a different feature.
+  # The agent writes the report to a file and the step prints the file: omp's own output starts with lines an extension prints
+  # (the Agent Comms address), which would head the question on the phone.
+  - id: report
+    timeout: 10m
+    sh: >-
+      rm -f .em/last-report.md;
+      sh .em/agent.sh 'Write a report for a person reading on a phone into the file .em/last-report.md (replace it): plain words, at most 10 short lines,
+      no headings, tables or file lists. Say what you built and what changes for the person using the dashboard, which checks you ran after
+      your last edit and whether they passed, and anything you did not verify or that needs their decision. Then reply with the word done.'
+      >.em/last-report.log 2>&1 || { cat .em/last-report.log >&2; exit 1; };
+      cat .em/last-report.md
+  - id: approve
+    gate:
+      ask: approve
+      title: "em-pi feature ready: commit and push?"
+      body: "{{ steps.report.out }}"
+      timeout: 7d
+      on_timeout: fail
+  - id: commit
+    when: "{{ steps.approve.approved }}"
+    timeout: 30m
+    run:
+      - sh
+      - .em/agent.sh
+      - >-
+        The person approved. Commit only the files you changed for this feature (never anyone else's uncommitted files) with a
+        conventional message, push to origin main, wait for CI, and restart the dashboard service as AGENTS.md says. Run the commit
+        and the push as separate commands. Print two lines: the commit hash and the CI result.
+  - id: denied
+    when: "{{ not steps.approve.approved }}"
+    timeout: 10m
+    run:
+      - sh
+      - .em/agent.sh
+      - >-
+        The person did not approve that feature. Leave its files exactly as they are, do not commit or revert them, and remember not
+        to build on them. Print one line saying so.

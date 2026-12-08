@@ -1,11 +1,12 @@
 // The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
 // is a call to the dashboard, and the next poll shows the result.
 
-import { activeMute, paneTitle } from "../web/src/logic.ts";
-import type { AgentTotal, Entry, GateItem, Pane, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import { activeMute, paneTitle, projectOf } from "../web/src/logic.ts";
+import type { AgentTotal, Entry, GateItem, KnownRoutine, Pane, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { laterKey, startLater, type Later } from "./later.ts";
+import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { queuedMove } from "./queued.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import type { RoutineSpendRow } from "./routine-spend.ts";
@@ -14,6 +15,7 @@ import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, t
 export type Mode =
   | { k: "list" }
   | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; from: number; at?: number }
+  | ({ k: "agent" } & AgentSwitch)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "gate"; form: Form }
@@ -44,6 +46,7 @@ export class App {
   panes: Pane[] = [];
   gates: GateItem[] = [];
   runs: RoutineRun[] = [];
+  known: KnownRoutine[] = [];
   sessions: SessionRow[] = [];
   stats: AgentTotal[] = [];
   routineSpend: RoutineSpendRow[] = [];
@@ -77,13 +80,13 @@ export class App {
     const [panes, gates, runs, quota, ap] = await Promise.all([
       this.run(() => this.api.get<{ panes?: Pane[] } | Pane[]>("/api/panes")),
       this.run(() => this.api.get<{ gates: GateItem[] }>("/api/gates")),
-      this.run(() => this.api.get<{ runs: RoutineRun[] }>("/api/routines")),
+      this.run(() => this.api.get<{ runs: RoutineRun[]; known?: KnownRoutine[] }>("/api/routines")),
       this.run(() => this.api.get<Quota>("/api/quota")),
       this.run(() => this.api.get<{ active: boolean; settings: { until: number | null } }>("/api/autopilot")),
     ]);
     if (panes) this.panes = Array.isArray(panes) ? panes : (panes.panes ?? []);
     if (gates) this.gates = gates.gates.filter((g) => g.status === "open");
-    if (runs) this.runs = runs.runs;
+    if (runs) (this.runs = runs.runs), (this.known = runs.known ?? this.known);
     if (quota) this.quota = quota;
     if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
     this.redraw();
@@ -171,14 +174,33 @@ export class App {
     }
   }
 
+  private startPane(prompt: string, path: string, body: unknown, msg: (paneId: string) => string): void {
+    this.mode = {
+      k: "confirm",
+      text: prompt,
+      run: async () => {
+        const r = await this.run(() => this.api.post<{ paneId: string }>(path, body));
+        if (r) (this.tab = "panes"), this.say(msg(r.paneId)), await this.poll();
+      },
+    };
+  }
+
   private handover(): void {
     const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
     const to = s?.agent === "omp" ? "agy" : s?.agent === "agy" ? "omp" : null;
     if (!s || !to) return this.say("Only omp and agy sessions can be handed over.", true);
-    this.mode = { k: "confirm", text: `Hand "${s.title || s.project}" over to ${to}? (y/n)`, run: async () => {
-      const r = await this.run(() => this.api.post<{ paneId: string }>(`/api/sessions/${encodeURIComponent(s.id)}/handover`, { to }));
-      if (r) (this.tab = "panes"), this.say(`Started ${to} in pane ${r.paneId}.`), await this.poll();
-    } };
+    this.startPane(`Hand "${s.title || s.project}" over to ${to}? (y/n)`, `/api/sessions/${encodeURIComponent(s.id)}/handover`, { to }, (id) => `Started ${to} in pane ${id}.`);
+  }
+
+  private resume(): void {
+    const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
+    if (!s) return;
+    const running = this.panes.find((p) => p.agent === s.agent && projectOf(p.cwd) === s.project);
+    const label = s.title || s.project;
+    const prompt = running
+      ? `${s.agent} already runs in ${running.paneId}. Resume "${label}" in another pane? (y/n)`
+      : `Resume "${label}" in ${s.agent}? (y/n)`;
+    this.startPane(prompt, `/api/sessions/${encodeURIComponent(s.id)}/resume`, {}, (id) => `Resumed ${s.agent} in pane ${id}.`);
   }
 
   private async togglePin(): Promise<void> {
@@ -247,6 +269,7 @@ export class App {
     }
     if (m.k === "pane") return this.paneKey(m, k);
     if (m.k === "queued") return this.queuedKey(m, k);
+    if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
       if (k === "esc") {
@@ -295,6 +318,12 @@ export class App {
     else if (k === "m" && this.tab === "panes") await this.toggleMute();
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
+    else if (k === "R" && this.tab === "sessions") this.resume();
+    else if (k === "a" && this.tab === "inbox") {
+      const choice = switchFor(liveRuns(this.runs)[this.sel.inbox - this.gates.length], this.known);
+      if (choice) this.mode = { k: "agent", ...choice };
+      else this.say("That is not a run stopped by an agent's quota.", true);
+    }
     else if (k === "o" && this.tab === "sessions") {
       if (routineNames(this.sessions).length === 0) this.say("No routine has started a session here.");
       else (this.filter.sessions = nextRoutineFilter(this.sessions, this.filter.sessions)), (this.sel.sessions = 0);
@@ -339,6 +368,20 @@ export class App {
       await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
       await this.peek();
     }
+  }
+
+  /** The agents a quota-stopped routine offers: ↑↓ choose, Enter sets it and retries, Esc back. */
+  private async agentKey(m: Extract<Mode, { k: "agent" }>, k: string): Promise<void> {
+    if (k === "q" || k === "esc") return void (this.mode = { k: "list" });
+    m.sel = queuedMove(m.sel, m.others.length, k);
+    const agent = m.others[m.sel];
+    if (k !== "enter" || !agent) return;
+    const base = `/api/routines/${encodeURIComponent(m.routine)}`;
+    this.mode = { k: "list" };
+    if (await this.run(() => this.api.post(`${base}/option`, { key: "agent", value: agent }))) {
+      if (await this.run(() => this.api.post(`${base}/retry`, {}))) this.say(`Retrying ${m.routine} with ${agent}.`);
+    }
+    await this.poll();
   }
 
   private async showQueued(m: Extract<Mode, { k: "pane" }>): Promise<void> {
