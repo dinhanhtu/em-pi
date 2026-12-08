@@ -6,6 +6,7 @@ import { agyChildren, agyDir, agySessForCwd, type AgySession, findAgyConversatio
 import { agyOwnTokens, agyUsage } from "./agy-totals.ts";
 import { agyForward, agyPage, agySearch } from "./agy-history.ts";
 import { agyLineParser } from "./agy-transcript.ts";
+import { routineSessions, withRoutineName } from "./routine-session-names.ts";
 import { claudeChildren, claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { claudeUsage } from "./claude-usage.ts";
@@ -78,7 +79,8 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const agyMapped = agy.map((s) => withUsage(s, agyUse));
     const claudeUse = claude.length ? await claudeUsage() : new Map<string, SessionUsage>();
     const claudeMapped = claude.map((s) => withUsage(s, claudeUse));
-    const merged = [...ompMapped, ...agyMapped, ...claudeMapped].sort((a, b) => b.updated - a.updated);
+    const named = routineSessions();
+    const merged = [...ompMapped, ...agyMapped, ...claudeMapped].map((s) => withRoutineName(s, named)).sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
 
