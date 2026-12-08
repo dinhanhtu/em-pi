@@ -45,6 +45,9 @@ export function lastAnswerLine(messages: readonly MessageLike[]): string {
   return "";
 }
 
+/** A routine's headless step: em tells it the routine's name. The routine's own push says when it is done, so each step finishing adds noise only. */
+export const isRoutineStep = (env: Record<string, string | undefined> = process.env): boolean => !!env.EM_ROUTINE;
+
 export default function (pi: ExtensionAPI) {
   const base = process.env.MOBILE_DASHBOARD_URL ?? "http://127.0.0.1:4790";
 
@@ -52,6 +55,7 @@ export default function (pi: ExtensionAPI) {
     const token = loadToken();
     if (!token) return; // the dashboard refuses unauthenticated finish events anyway
     if ((ctx as { agent?: { kind?: string } }).agent?.kind === "sub") return;
+    if (isRoutineStep()) return;
     try {
       await fetch(`${base}/api/notify`, {
         method: "POST",

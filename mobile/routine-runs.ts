@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { detachedCommand } from "./detach.ts";
 import { withLive } from "./routine-live.ts";
 import { routinesStateDir } from "./gates.ts";
 
@@ -177,7 +178,8 @@ export function startRoutine(action: Action, name: string, hold?: string): Actio
   }
   if (action === "stop" && latest?.status !== "running" && latest?.status !== "waiting") return { ok: false, status: 409, error: "nothing is running" };
   try {
-    const child = spawn(process.env.EM_ROUTINE_BIN || "em", ["routine", action, name, ...(hold ? ["--for", hold] : [])], { detached: true, stdio: "ignore" });
+    const [bin, args] = detachedCommand(process.env.EM_ROUTINE_BIN || "em", ["routine", action, name, ...(hold ? ["--for", hold] : [])]);
+    const child = spawn(bin, args, { detached: true, stdio: "ignore" });
     child.on("error", () => {});
     child.unref();
     return { ok: true };

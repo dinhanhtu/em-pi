@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
+import { detachedCommand } from "./detach.ts";
 
 export interface GateOption {
   id: string;
@@ -159,7 +160,8 @@ export function tickRoutine(routine: string): void {
   try {
     const cmd = process.env.EM_ROUTINE_TICK ? process.env.EM_ROUTINE_TICK.split(/\s+/) : [process.env.EM_ROUTINE_BIN || "em", "routine", "tick"];
     const [bin, ...args] = [...cmd, routine];
-    spawn(bin!, args, { detached: true, stdio: "ignore" }).unref();
+    const [run, runArgs] = detachedCommand(bin!, args);
+    spawn(run, runArgs, { detached: true, stdio: "ignore" }).unref();
   } catch {
     // best-effort: ignore errors
   }
