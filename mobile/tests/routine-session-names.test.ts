@@ -30,7 +30,8 @@ describe("a routine's sessions in the Sessions list", () => {
 
   test("the title gets the routine in front once; any other session, or a row without a title, is left as it is", () => {
     const map = new Map([[OMP, "em-pi-features"]]);
-    expect(withRoutineName({ id: OMP, title: "CMPT: update", updated: 5 }, map)).toEqual({ id: OMP, title: "[em-pi-features] CMPT: update", updated: 5 });
+    const named: Record<string, unknown> = withRoutineName({ id: OMP, title: "CMPT: update", updated: 5 }, map);
+    expect(named).toEqual({ id: OMP, title: "[em-pi-features] CMPT: update", updated: 5, routine: "em-pi-features" });
     expect(withRoutineName({ id: OMP, title: "[em-pi-features] CMPT: update" }, map).title).toBe("[em-pi-features] CMPT: update");
     expect(withRoutineName({ id: "mine", title: "mine" }, map).title).toBe("mine");
     expect(withRoutineName({ id: OMP }, map)).toEqual({ id: OMP });

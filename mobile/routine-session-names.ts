@@ -52,5 +52,5 @@ export function routineSessions(dir = routinesStateDir(), ledger = ledgerPath(),
 export function withRoutineName<T extends object>(row: T, map: Map<string, string> = routineSessions()): T {
   const { id, title } = row as { id?: unknown; title?: unknown };
   const routine = typeof id === "string" ? map.get(id) : undefined;
-  return routine && typeof title === "string" && !title.startsWith(`[${routine}]`) ? { ...row, title: `[${routine}] ${title}` } : row;
+  return routine && typeof title === "string" && !title.startsWith(`[${routine}]`) ? { ...row, title: `[${routine}] ${title}`, routine } : row;
 }

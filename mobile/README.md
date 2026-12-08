@@ -1083,7 +1083,7 @@ The card shows the latest finished run's result as *Last result: …* under its 
 
 **What a run cost.** *History* shows under each run *in 2.1M · out 80K · cache 45M · $1.42*: the tokens and dollars omp logged for the run's sessions between its start and end (a routine shares one session between runs, so the window is what makes it one run's). agy and claude do not log this, so `.em/agent.sh` adds a line per call to `~/.cache/em-pi/agent-usage.jsonl` (`EM_AGENT_USAGE`) that is summed in; agy has no price, so its runs show tokens only. `GET /api/routines/:name/runs` carries it as `usage` (`routine-usage.ts`).
 
-**Routine sessions are named.** In *Sessions* (the phone and the text client) a session a routine started shows its routine in front: *[em-pi-features] CMPT: Update em-autocompact extension*. The link is the session id each step was given (omp's and Claude Code's own id), and for agy, which picks its own conversation id, the `conversation` field `.em/agent.sh` adds to the usage ledger (`routine-session-names.ts`). Older agy sessions are not named.
+**Routine sessions are named.** In *Sessions* (the phone and the text client) a session a routine started shows its routine in front: *[em-pi-features] CMPT: Update em-autocompact extension*. The link is the session id each step was given (omp's and Claude Code's own id), and for agy, which picks its own conversation id, the `conversation` field `.em/agent.sh` adds to the usage ledger (`routine-session-names.ts`). Older agy sessions are not named. A **Routines** chip beside *Open now* lists only those sessions.
 
 ## How the dashboard is used
 

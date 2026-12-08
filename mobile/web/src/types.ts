@@ -52,6 +52,7 @@ export interface SessionRow {
   project: string;
   cwd: string;
   title: string;
+  routine?: string; // the routine that started it, when one did
   updated: number;
   size: number;
   cost?: number; // USD, omp and Claude Code sessions; sub-agents of Claude Code and agy have an estimate
