@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { get } from "../api.ts";
 import { contextLabel, contextPercent, contextTone } from "../logic.ts";
+import { CompactSession } from "./CompactSession.tsx";
 import { ResumeButton } from "./ResumeButton.tsx";
 
 interface RunSession { step: string; status: string; id: string; title: string; needsYou: string | null; context?: { tokens: number; window: number | null } | null }
+
+const tone = (c: { tokens: number; window: number | null }) => contextTone(contextPercent(c) ?? 0);
 
 /** The agent sessions a run's steps started, fetched when asked for. A session can be read here, or resumed in a pane to answer what it was refused. */
 export function StepSessions({ routine, runKey }: { routine: string; runKey: string }) {
@@ -30,13 +33,16 @@ export function StepSessions({ routine, runKey }: { routine: string; runKey: str
       {list?.length === 0 && <div className="sub">No step left an agent session.</div>}
       {list?.map((s) => (
         <div key={s.id} className="card">
-          <div className="sub">{s.step} · {s.status}</div>
           <div className="project">{s.title}</div>
-          {s.context && <div className={`sub ctx ${contextTone(contextPercent(s.context) ?? 0)}`}>Context {contextLabel(s.context)}</div>}
+          <div className="sub">
+            {s.step} · {s.status}
+            {s.context && <span className={`ctx ${tone(s.context)}`}> · Context {contextLabel(s.context)}</span>}
+          </div>
           {s.needsYou && <div className="live-note stuck" role="status">Needs your OK: {s.needsYou}</div>}
           <div className="actions">
             <a className="chip-btn" href={`#/session/${encodeURIComponent(s.id)}`} style={{ minHeight: 44 }}>Open</a>
             <ResumeButton id={s.id} onError={setError} onAsk={() => {}} />
+            {s.context && tone(s.context) !== "ok" && <CompactSession id={s.id} onError={setError} />}
           </div>
         </div>
       ))}
