@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GateItem, Pane } from "../web/src/types.ts";
+import type { GateItem, Pane, RoutineRun } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
 import { answerOf, openForm, toggle } from "../tui/gate-form.ts";
@@ -155,6 +155,28 @@ describe("the app", () => {
     app.autopilotUntil = Date.now() + 1000;
     await press(app, "A");
     expect(calls[1]).toEqual({ path: "/api/autopilot", body: { minutes: 0 } });
+  });
+
+  test("the inbox badge counts failed and stuck routines, and Enter retries or stops after confirmation", async () => {
+    calls.length = 0;
+    const failed: RoutineRun = { routine: "nightly", key: "k1", status: "failed", manual: false, started: "2026-12-08T00:00:00Z", finished: "2026-12-08T00:01:00Z", error: "boom", steps: [] };
+    const running: RoutineRun = { routine: "sync", key: "k2", status: "running", manual: false, started: "2026-12-08T00:02:00Z", finished: null, error: null, steps: [], live: true, current: { step: "work", since: "2026-12-08T00:02:00Z" } };
+    const app = make({ "/api/panes": [], "/api/gates": { gates: [gate()] }, "/api/routines": { runs: [running, failed] } });
+    await app.poll();
+    expect(renderApp(app)[0]).toContain("2 Inbox (2)");
+    await press(app, "2", "down");
+    let lines = renderApp(app);
+    expect(lines).toHaveLength(20);
+    expect(lines.every((l) => visible(l) <= 80)).toBe(true);
+    expect(lines[19]).toContain("Enter retry");
+    await press(app, "enter", "n");
+    expect(calls).toEqual([]);
+    await press(app, "enter", "y");
+    expect(calls).toEqual([{ path: "/api/routines/nightly/retry", body: undefined }]);
+    await press(app, "down");
+    expect(renderApp(app)[19]).toContain("Enter stop");
+    await press(app, "enter", "y");
+    expect(calls[1]).toEqual({ path: "/api/routines/sync/stop", body: undefined });
   });
 });
 

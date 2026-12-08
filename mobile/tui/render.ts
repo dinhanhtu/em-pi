@@ -1,13 +1,14 @@
 // The text client's screens as lines, from the app's state.
 
 import type { App } from "./app.ts";
+import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
-import { gateForm, headerLines, inboxItems, paneItems, sessionItems, statsItems, transcriptLines } from "./views.ts";
+import { gateForm, headerLines, inboxItems, liveRuns, paneItems, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
   const { w, h } = app.size();
   const m = app.mode;
-  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: app.gates.length, sessions: 0, stats: 0 };
+  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0 };
   const ap = app.autopilotUntil ? `Autopilot on until ${new Date(app.autopilotUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} (A to turn off)` : null;
   const body = Math.max(3, h - 4);
   let lines: string[];
@@ -27,7 +28,11 @@ export function renderApp(app: App): string[] {
     hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
   } else if (m.k === "confirm") lines = [m.text];
   else if (app.tab === "panes") lines = paneItems(app.panes, app.sel.panes, body, w);
-  else if (app.tab === "inbox") lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
+  else if (app.tab === "inbox") {
+    lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
+    const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"} · Tab switch · r refresh · A autopilot · q quit`;
+  }
   else if (app.tab === "stats") {
     lines = statsItems(app.stats, app.range, w);
     hint = "[ ] change the range · r refresh · Tab switch · q quit";

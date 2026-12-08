@@ -4,7 +4,7 @@
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
-import { RANGES, TABS, listedPanes, type Tab } from "./views.ts";
+import { RANGES, TABS, listedPanes, liveRuns, type Tab } from "./views.ts";
 
 export type Mode =
   | { k: "list" }
@@ -106,6 +106,23 @@ export class App {
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
       if (g) this.mode = { k: "gate", form: openForm(g) };
+      else {
+        const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
+        if (!r) return;
+        const action = r.status === "failed" ? "retry" : "stop";
+        const verb = action === "retry" ? "Retry" : "Stop";
+        const done = action === "retry" ? "Retrying" : "Stopped";
+        this.mode = {
+          k: "confirm",
+          text: `${verb} routine "${r.routine}"? (y/n)`,
+          run: async () => {
+            if (await this.run(() => this.api.post(`/api/routines/${encodeURIComponent(r.routine)}/${action}`))) {
+              this.say(`${done} ${r.routine}.`);
+              await this.poll();
+            }
+          },
+        };
+      }
     } else {
       const s = this.sessions[this.sel.sessions];
       if (!s) return;
@@ -184,7 +201,7 @@ export class App {
     else if (k === "h" && this.tab === "sessions") this.handover();
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
-    const count = this.tab === "panes" ? listedPanes(this.panes).length : this.tab === "inbox" ? this.gates.length : this.tab === "sessions" ? this.sessions.length : 0;
+    const count = this.tab === "panes" ? listedPanes(this.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? this.sessions.length : 0;
     this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
   }
 

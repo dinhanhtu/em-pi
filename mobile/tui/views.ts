@@ -46,16 +46,26 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number): 
   return out;
 }
 
+/** Live, failed and waiting routines shown in the TUI Inbox, urgency first. */
+export const liveRuns = (runs: RoutineRun[]): RoutineRun[] =>
+  sortRuns(runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting")).slice(0, 5);
+
 export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, rows: number, w: number): string[] {
   const out: string[] = [];
+  const live = liveRuns(runs);
+  const gateRows = Math.max(1, rows - (live.length ? live.length + 2 : 0));
   if (!gates.length) out.push(c.dim("Nothing is waiting for you."));
-  for (let i = windowStart(sel, gates.length, Math.max(2, rows - 6), 1); i < gates.length && out.length < Math.max(2, rows - 6); i++) {
+  const gateSel = Math.min(sel, Math.max(0, gates.length - 1));
+  for (let i = windowStart(gateSel, gates.length, gateRows, 1); i < gates.length && out.length < gateRows; i++) {
     const g = gates[i]!;
     out.push(mark(`${c.red("●")} ${c.bold(g.title)}  ${c.dim(`${g.routine} · ${agoLabel(Date.parse(g.created))}${expiresLabel(g) ? ` · ${expiresLabel(g)}` : ""}`)}`, i === sel, w));
   }
-  const live = sortRuns(runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting")).slice(0, 5);
   if (live.length) out.push("", c.bold("Routines"));
-  for (const r of live) out.push(`${r.status === "failed" ? c.red("✗") : r.status === "running" ? c.yellow("●") : c.cyan("…")} ${r.routine} ${c.dim(`${r.status}${r.error ? `: ${r.error}` : ""}`)}`);
+  for (let i = 0; i < live.length; i++) {
+    const r = live[i]!;
+    const icon = r.status === "failed" ? c.red("✗") : r.status === "running" ? c.yellow("●") : c.cyan("…");
+    out.push(mark(`${icon} ${r.routine} ${c.dim(`${r.status}${r.error ? `: ${r.error}` : ""}`)}`, gates.length + i === sel, w));
+  }
   return out;
 }
 
