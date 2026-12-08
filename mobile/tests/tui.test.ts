@@ -127,8 +127,8 @@ describe("the app", () => {
     expect(app.mode).toMatchObject({ k: "pane", lines: ["hello", "world"] });
     await press(app, "z", "i", "h", "i", "enter");
     expect(calls).toEqual([{ path: "/api/panes/%251/send", body: { text: "hi" } }]);
-    await press(app, "y", "x", "e");
-    expect(calls.slice(1).map((c) => (c.body as { key: string }).key)).toEqual(["y", "Escape", "Enter"]);
+    await press(app, "y", "x", "e", "c", "t", "shift-tab");
+    expect(calls.slice(1).map((c) => (c.body as { key: string }).key)).toEqual(["y", "Escape", "Enter", "C-c", "Tab", "BTab"]);
     await press(app, "q");
     expect(app.mode.k).toBe("list");
   });

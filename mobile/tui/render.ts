@@ -20,7 +20,7 @@ export function renderApp(app: App): string[] {
     const head = m.from < Number.MAX_SAFE_INTEGER ? `${c.bold(m.title)} ${c.dim("· scrolled (G bottom)")}` : c.bold(m.title);
     lines = [head, ...win.rows.map((l) => clip(l, w))];
     if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
-    hint = m.typing !== null ? "Enter send · Esc cancel" : "↑↓/PgUp scroll · i type · e Enter · x Esc · y/n · r refresh · q back";
+    hint = m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
   } else if (m.k === "read") {
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
     m.from = win.from;

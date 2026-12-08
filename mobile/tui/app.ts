@@ -26,6 +26,9 @@ function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, pag
   return true;
 }
 
+// Named keys forwarded from an open TUI pane to `/api/panes/:id/key`.
+const PANE_KEYS: Record<string, string> = { e: "Enter", x: "Escape", c: "C-c", t: "Tab", tab: "Tab", "shift-tab": "BTab", y: "y", n: "n" };
+
 export class App {
   tab: Tab = "panes";
   mode: Mode = { k: "list" };
@@ -318,8 +321,8 @@ export class App {
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (k === "i") m.typing = "";
     else if (k === "r") await this.peek();
-    else if (k === "e" || k === "x" || k === "y" || k === "n") {
-      await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: k === "e" ? "Enter" : k === "x" ? "Escape" : k }));
+    else if (PANE_KEYS[k]) {
+      await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
       await this.peek();
     }
   }
