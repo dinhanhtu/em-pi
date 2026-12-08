@@ -1,6 +1,6 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
-import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
+import type { AgentTotal, Pin, Project, SessionAgent, Entry, Pane, QuotaProvider, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, idle: 1, working: 2 };
 
@@ -159,6 +159,21 @@ export function resetLabel(resetsAtSec: number, nowMs = Date.now()): string {
 export type QuotaTone = "ok" | "warn" | "bad";
 export const quotaTone = (remaining: number): QuotaTone => (remaining >= 40 ? "ok" : remaining >= 15 ? "warn" : "bad");
 
+/** One window's short text ("5h 12% (resets in 2h 10m)" when low, "5h 80%" when healthy) and tone. */
+export function quotaPart(w: { key: string; remaining: number; resetsAt?: number | null }, now = Date.now()): { key: string; text: string; tone: QuotaTone } {
+  const tone = quotaTone(w.remaining);
+  const pct = w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining);
+  const reset = tone !== "ok" && w.resetsAt ? ` (resets in ${resetLabel(w.resetsAt, now)})` : "";
+  return { key: w.key, text: `${w.key} ${pct}%${reset}`, tone };
+}
+
+/** One-line quota summary per provider: every window percentage, with amber/red tone and reset time where low. */
+export function quotaSummary(providers: QuotaProvider[], now = Date.now()): { id: string; label: string; windows: ReturnType<typeof quotaPart>[] }[] {
+  return providers
+    .filter((p) => p.windows.length > 0)
+    .map((p) => ({ id: p.id, label: p.label, windows: p.windows.map((w) => quotaPart(w, now)) }));
+}
+
 /** 1.2K / 3.4M / 5.6B for token and request counts. */
 export function compact(n: number): string {
   const units: [number, string][] = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
@@ -182,9 +197,8 @@ export function accountSummary(a: { agent: string; provider: string | null; acco
   const who = [a.agent, a.provider && a.provider !== a.agent ? a.provider : null, a.account].filter(Boolean).join(" \u00b7 ");
   // A window that is running low says when it refills, which is the reason to open the strip; a healthy one needs no date.
   const parts: { text: string; tone: QuotaTone }[] = a.windows.map((w) => {
-    const tone = quotaTone(w.remaining);
-    const reset = tone !== "ok" && w.resetsAt ? ` (resets in ${resetLabel(w.resetsAt, now)})` : "";
-    return { text: `${w.key} ${w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining)}%${reset}`, tone };
+    const p = quotaPart(w, now);
+    return { text: p.text, tone: p.tone };
   });
   if (parts.length === 0 && a.candidates?.length) parts.push({ text: "account not known", tone: "warn" });
   else if (parts.length === 0 && a.canDetect) parts.push({ text: "account not known", tone: "warn" });

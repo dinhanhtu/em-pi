@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { parseQuota, readQuota } from "../quota.ts";
-import { quotaTone, resetLabel } from "../web/src/logic.ts";
+import { quotaPart, quotaSummary, quotaTone, resetLabel } from "../web/src/logic.ts";
 
 const RAW = {
   fetched_at: 1000,
@@ -37,6 +37,30 @@ describe("quota display helpers", () => {
     expect(resetLabel(now / 1000 + 5 * 60, now)).toBe("5m");
     expect(resetLabel(now / 1000 + 3 * 86400 + 4 * 3600, now)).toBe("3d 4h");
     expect(resetLabel(now / 1000 - 10, now)).toBe("now");
+  });
+  test("quotaSummary keeps every window, and adds reset time and tone only where low", () => {
+    const now = 1_000_000_000_000;
+    const at = (m: number) => Math.floor(now / 1000) + m * 60;
+    expect(quotaPart({ key: "5h", remaining: 80, resetsAt: at(60) }, now)).toEqual({ key: "5h", text: "5h 80%", tone: "ok" });
+    expect(quotaPart({ key: "7d", remaining: 8.4, resetsAt: at(120) }, now)).toEqual({ key: "7d", text: "7d 8.4% (resets in 2h 0m)", tone: "bad" });
+    expect(
+      quotaSummary(
+        [
+          { id: "agy", label: "agy", windows: [{ key: "5h", remaining: 95, resetsAt: at(60) }, { key: "7d", remaining: 33, resetsAt: at(90) }] },
+          { id: "empty", label: "empty", windows: [] },
+        ],
+        now,
+      ),
+    ).toEqual([
+      {
+        id: "agy",
+        label: "agy",
+        windows: [
+          { key: "5h", text: "5h 95%", tone: "ok" },
+          { key: "7d", text: "7d 33% (resets in 1h 30m)", tone: "warn" },
+        ],
+      },
+    ]);
   });
 });
 
