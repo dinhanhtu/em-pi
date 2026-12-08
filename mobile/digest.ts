@@ -15,20 +15,29 @@ export interface DigestSettings {
   budget: number | null;
   /** The local day the warning last went out. */
   budgetDay: string | null;
+  /** Warn once a day for each routine whose own cost today passes this many dollars; null: no warning. */
+  routineBudget: number | null;
+  /** Routine -> the local day its warning last went out. */
+  routineWarned: Record<string, string>;
 }
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export const defaultDigest = (): DigestSettings => ({ enabled: false, time: "18:00", tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lastSent: null, budget: null, budgetDay: null });
+export const defaultDigest = (): DigestSettings => ({ enabled: false, time: "18:00", tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lastSent: null, budget: null, budgetDay: null, routineBudget: null, routineWarned: {} });
 
 /** The part of the settings a request may set, or null when it is not valid. */
-export function parseDigestInput(body: unknown): Pick<DigestSettings, "enabled" | "time" | "tz" | "budget"> | null {
+const validLimit = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 100_000;
+
+export function parseDigestInput(body: unknown): (Pick<DigestSettings, "enabled" | "time" | "tz" | "budget"> & { routineBudget?: number | null }) | null {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.enabled !== "boolean" || typeof b.time !== "string" || typeof b.tz !== "string") return null;
   if (!HHMM.test(b.time) || b.tz.length > 64 || !validZone(b.tz)) return null;
   const budget = b.budget ?? null;
-  if (budget !== null && (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0 || budget > 100_000)) return null;
-  return { enabled: b.enabled, time: b.time, tz: b.tz, budget: budget === null ? null : Math.round(budget * 100) / 100 };
+  if (budget !== null && !validLimit(budget)) return null;
+  const parsed = { enabled: b.enabled, time: b.time, tz: b.tz, budget: budget === null ? null : Math.round(budget * 100) / 100 };
+  if (b.routineBudget === undefined) return parsed; // an older client leaves the routine limit as it was
+  if (b.routineBudget !== null && !validLimit(b.routineBudget)) return null;
+  return { ...parsed, routineBudget: b.routineBudget === null ? null : Math.round(b.routineBudget * 100) / 100 };
 }
 
 /** The calendar day at `now` in `tz`, as YYYY-MM-DD. */
@@ -100,4 +109,15 @@ export const overBudget = (s: DigestSettings, totals: AgentTotal[], now: number)
 
 export function budgetPayload(totals: AgentTotal[], budget: number): PushPayload {
   return { title: `Over today's budget: ${money(costToday(totals))} of ${money(budget)}`, body: totals.filter((t) => t.available && t.requests > 0).map(line).join("\n"), paneId: null, view: "stats", tag: "budget", kind: "budget" };
+}
+
+/** The routines whose cost today passed the per-routine limit and have not been warned about today, dearest first. */
+export function routinesOverBudget(s: DigestSettings, rows: RoutineDay[], now: number): RoutineDay[] {
+  if (s.routineBudget === null) return [];
+  const day = localDay(s.tz, now);
+  return rows.filter((r) => r.cost >= s.routineBudget! && s.routineWarned[r.routine] !== day).sort((a, b) => b.cost - a.cost);
+}
+
+export function routineBudgetPayload(r: RoutineDay, budget: number): PushPayload {
+  return { title: `${r.routine} has spent ${money(r.cost)} today`, body: `Over the ${money(budget)} a day you set for one routine. Pause it from the Inbox if that is too much.`, paneId: null, view: "inbox", tag: `budget-${r.routine}`, kind: "budget" };
 }

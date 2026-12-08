@@ -263,6 +263,8 @@ calendar day. Changing the amount checks afresh, so lowering it below what you h
 Clearing the box turns it off. Per device it is the *Daily budget* checkbox (web) or the *Daily budget* channel
 (app, default importance). Tapping the warning opens Stats too.
 
+**One routine's budget.** *Warn when one routine's day passes $* does the same per routine: the first time a routine's own cost today (the *Routines* table in Stats) reaches the amount you get "koufu-daily-tasks has spent $42.10 today", once a day for each routine, and tapping it opens the Inbox. It uses the same *Daily budget* mute, is checked every 10 minutes, and changing the amount checks afresh. agy and Claude Code steps carry no price, so a routine of those never trips it.
+
 **Quota running low.** When any 5h or 7d quota in the cache falls to the warning level or less (10% by default; 5, 10, 20 or 30% in Notifications, one setting for
 every device, `GET`/`POST /api/quota/level`, kept in `~/.config/em-pi/quota-level.json`) you get one "Claude 5h quota low: 8%
 left" notification with when it resets. Each window warns once: it is remembered by its reset time in

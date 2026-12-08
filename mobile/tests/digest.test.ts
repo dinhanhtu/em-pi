@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { budgetPayload, digestDue, digestPayload, parseDigestInput, routinesLine, type DigestSettings } from "../digest.ts";
+import { budgetPayload, digestDue, digestPayload, parseDigestInput, routineBudgetPayload, routinesLine, routinesOverBudget, type DigestSettings } from "../digest.ts";
 import { Digest } from "../digest-service.ts";
 import { handleDigest } from "../digest-routes.ts";
 import { parsePrefs, wants } from "../push-prefs.ts";
@@ -12,7 +12,7 @@ import type { AgentTotal } from "../stats-summary.ts";
 const total = (over: Partial<AgentTotal>): AgentTotal => ({ source: "omp", available: true, requests: 3, cost: 1.5, tokens: 2_500_000, asOf: 1, ...over });
 // 2026-12-04 10:00 UTC is 18:00 in Singapore and still the 4th; 17:59 there is one minute earlier.
 const AT_18 = Date.parse("2026-12-04T10:00:00Z");
-const settings = (over: Partial<DigestSettings> = {}): DigestSettings => ({ enabled: true, time: "18:00", tz: "Asia/Singapore", lastSent: null, budget: null, budgetDay: null, ...over });
+const settings = (over: Partial<DigestSettings> = {}): DigestSettings => ({ enabled: true, time: "18:00", tz: "Asia/Singapore", lastSent: null, budget: null, budgetDay: null, routineBudget: null, routineWarned: {}, ...over });
 
 describe("digestDue", () => {
   test("goes out at the time in the chosen zone, once a day", () => {
@@ -35,6 +35,48 @@ describe("parseDigestInput", () => {
     expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC", budget: 49.999 })!.budget).toBe(50);
     for (const budget of [0, -5, "50", NaN, 1e9]) expect(parseDigestInput({ enabled: true, time: "07:05", tz: "UTC", budget })).toBeNull();
     for (const bad of [null, {}, { enabled: "yes", time: "07:05", tz: "UTC" }, { enabled: true, time: "7:05", tz: "UTC" }, { enabled: true, time: "24:00", tz: "UTC" }, { enabled: true, time: "07:05", tz: "Mars/Base" }]) expect(parseDigestInput(bad)).toBeNull();
+  });
+});
+
+describe("the per-routine budget", () => {
+  const on = (over: Partial<DigestSettings> = {}) => settings({ routineBudget: 20, ...over });
+  const rows = [{ routine: "a", cost: 25 }, { routine: "b", cost: 19.99 }, { routine: "c", cost: 40 }];
+  test("names the routines at or over the limit, dearest first; none when no limit is set", () => {
+    expect(routinesOverBudget(on(), rows, AT_18).map((r) => r.routine)).toEqual(["c", "a"]);
+    expect(routinesOverBudget(settings(), rows, AT_18)).toEqual([]);
+  });
+  test("a routine already warned about today is left out, and warned again on the next day", () => {
+    const warned = on({ routineWarned: { c: "2026-12-04" } });
+    expect(routinesOverBudget(warned, rows, AT_18).map((r) => r.routine)).toEqual(["a"]);
+    expect(routinesOverBudget(warned, rows, AT_18 + 86_400_000).map((r) => r.routine)).toEqual(["c", "a"]);
+  });
+  test("the warning names the routine and opens the Inbox", () => {
+    const p = routineBudgetPayload({ routine: "a", cost: 25 }, 20);
+    expect([p.title, p.kind, p.view, p.tag]).toEqual(["a has spent $25.00 today", "budget", "inbox", "budget-a"]);
+  });
+  test("the service warns once per routine per day, and afresh when the limit changes", async () => {
+    const sent: PushPayload[] = [];
+    let now = AT_18 - 3_600_000;
+    const day = [{ routine: "a", cost: 25 }, { routine: "b", cost: 5 }];
+    const d = new Digest(async (p) => (sent.push(p), 1), async () => [], join(mkdtempSync(join(tmpdir(), "digest-")), "digest.json"), () => now, () => ({ answered: 0, left: 0 }), () => day);
+    d.save({ enabled: false, time: "18:00", tz: "Asia/Singapore", budget: null, routineBudget: 20 });
+    await d.tick();
+    expect(sent.map((p) => p.title)).toEqual(["a has spent $25.00 today"]);
+    now += 11 * 60_000;
+    await d.tick();
+    expect(sent.length).toBe(1);
+    d.save({ enabled: false, time: "18:00", tz: "Asia/Singapore", budget: null, routineBudget: 10 });
+    await d.tick();
+    expect(sent.length).toBe(2);
+    d.save({ enabled: false, time: "18:00", tz: "Asia/Singapore", budget: null }); // an older client: the limit stays
+    expect(d.get().routineBudget).toBe(10);
+  });
+  test("a limit that is no positive number is refused, and a missing one leaves the setting out of the parse", () => {
+    const base = { enabled: true, time: "07:05", tz: "UTC" };
+    for (const routineBudget of [0, -1, "5", NaN]) expect(parseDigestInput({ ...base, routineBudget })).toBeNull();
+    expect(parseDigestInput({ ...base, routineBudget: 12.345 })!.routineBudget).toBe(12.35);
+    expect(parseDigestInput({ ...base, routineBudget: null })!.routineBudget).toBeNull();
+    expect("routineBudget" in parseDigestInput(base)!).toBe(false);
   });
 });
 
@@ -176,4 +218,4 @@ describe("routes and device preferences", () => {
     expect(parsePrefs({ ...base, digest: "no" })).toBeNull();
   });
 });
-const on0 = { enabled: true, time: "18:00", tz: "UTC", budget: null };
+const on0 = { enabled: true, time: "18:00", tz: "UTC", budget: null, routineBudget: null };
