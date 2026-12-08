@@ -3,6 +3,7 @@
 import type { App } from "./app.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
+import { laterPrompt } from "./later.ts";
 import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
@@ -14,13 +15,14 @@ export function renderApp(app: App): string[] {
   let lines: string[];
   let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
   if (m.k === "pane") {
-    const win = scrollSlice(m.lines, m.from, body - (m.typing !== null ? 2 : 1));
+    const win = scrollSlice(m.lines, m.from, body - (m.typing !== null || m.later ? 2 : 1));
     m.from = win.from;
     m.at = win.start;
     const head = m.from < Number.MAX_SAFE_INTEGER ? `${c.bold(m.title)} ${c.dim("· scrolled (G bottom)")}` : c.bold(m.title);
     lines = [head, ...win.rows.map((l) => clip(l, w))];
-    if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
-    hint = m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
+    if (m.later) lines.push(`${c.cyan(laterPrompt(m.later))}${c.inverse(" ")}`);
+    else if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
+    hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · l later · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
   } else if (m.k === "read") {
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
     m.from = win.from;

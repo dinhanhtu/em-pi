@@ -5,11 +5,12 @@ import { activeMute, paneTitle } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
+import { laterKey, startLater, type Later } from "./later.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
 export type Mode =
   | { k: "list" }
-  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; from: number; at?: number }
+  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; from: number; at?: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "gate"; form: Form }
   | { k: "confirm"; text: string; run: () => Promise<void> };
@@ -304,6 +305,7 @@ export class App {
 
   private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {
     const id = encodeURIComponent(m.id);
+    if (m.later) return this.laterKey(m, m.later, k);
     if (m.typing !== null) {
       if (k === "esc") m.typing = null;
       else if (k === "enter") {
@@ -320,10 +322,22 @@ export class App {
     if (k === "q" || k === "esc") this.mode = { k: "list" };
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (k === "i") m.typing = "";
+    else if (k === "l") m.later = startLater();
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {
       await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
       await this.peek();
     }
+  }
+
+  /** The message for later, then its time: the server sends it once that has come and the agent is idle. */
+  private async laterKey(m: Extract<Mode, { k: "pane" }>, later: Later, k: string): Promise<void> {
+    const step = laterKey(later, k);
+    if (step === "typing") return;
+    if (step === "bad") return this.say("Not a time: use 30m, 2h, 09:30 or Enter.", true);
+    m.later = undefined;
+    if (step === "cancel") return;
+    const queued = await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(m.id)}/queue`, { text: step.text, ...(step.at !== undefined && { at: step.at }) }));
+    if (queued) this.say(step.at === undefined ? "Queued: sent when the agent is idle." : `Queued for ${new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`);
   }
 }
