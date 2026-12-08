@@ -8,11 +8,14 @@ import type { AlertItem } from "../types.ts";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
+const SEARCH_FROM = 4;
+
 /** Every notification of the last week, newest first, including those a snooze or pane mute held back: tap one to open what it was about. */
 export function Alerts() {
   const list = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 15_000);
   const [error, setError] = useState<string | null>(null);
   const [heldOnly, setHeldOnly] = useState(false);
+  const [query, setQuery] = useState("");
 
   // Looking at the list is what clears the badge on the moon button.
   useEffect(() => {
@@ -30,7 +33,9 @@ export function Alerts() {
   };
   const alerts = list.data?.alerts ?? [];
   const heldCount = alerts.filter((a) => a.held || a.muted).length;
-  const shown = filterAlerts(alerts, heldOnly);
+  const shown = filterAlerts(alerts, heldOnly, query);
+  const filtering = query.trim() !== "";
+  const scopedTotal = heldOnly ? heldCount : alerts.length;
 
   return (
     <div className="app">
@@ -39,6 +44,21 @@ export function Alerts() {
         <h1>Recent alerts</h1>
         {alerts.length > 0 && <button onClick={() => void clear()}>Clear</button>}
       </header>
+      {(alerts.length >= SEARCH_FROM || query !== "") && (
+        <div className="find-bar">
+          <input
+            type="search"
+            value={query}
+            placeholder="Search recent alerts"
+            aria-label="Search recent alerts"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}
+        </div>
+      )}
       <main className="content">
         <OfflineNote />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
@@ -49,7 +69,7 @@ export function Alerts() {
           </div>
         )}
         {list.data && alerts.length === 0 && <div className="notice">No alerts in the last week.</div>}
-        {list.data && alerts.length > 0 && shown.length === 0 && <div className="notice">No held alerts.</div>}
+        {list.data && alerts.length > 0 && shown.length === 0 && <div className="notice">{filtering ? "No matching alerts." : "No held alerts."}</div>}
         {shown.map((a) => {
           const target = alertRoute(a);
           return (

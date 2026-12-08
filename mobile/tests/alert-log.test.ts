@@ -179,4 +179,16 @@ describe("opening and filtering recent alerts", () => {
     expect(filterAlerts(items, false).map((a) => a.id)).toEqual(["1", "2", "3"]);
     expect(filterAlerts(items, true).map((a) => a.id)).toEqual(["2", "3"]);
   });
+
+  test("search matches every word across kind, title, body and held note, combined with Held", () => {
+    const rich = [
+      { id: "1", kind: "gate", title: "Routine failed: nightly-ci", body: "Stopped at test", held: false, muted: false },
+      { id: "2", kind: "finish", title: "omp finished · em-pi", body: "All tests pass", held: true, muted: false },
+      { id: "3", kind: "finish", title: "omp finished · koufu", body: "Ready", held: false, muted: true },
+    ];
+    expect(filterAlerts(rich, false, "finished em-pi").map((a) => a.id)).toEqual(["2"]);
+    expect(filterAlerts(rich, false, "pane muted").map((a) => a.id)).toEqual(["3"]);
+    expect(filterAlerts(rich, true, "finished").map((a) => a.id)).toEqual(["2", "3"]);
+    expect(filterAlerts(rich, true, "nightly").map((a) => a.id)).toEqual([]);
+  });
 });

@@ -89,14 +89,18 @@ export function recentSubAgents(rows: SessionRow[], all: boolean, now = Date.now
 
 export const countRows = (rows: SessionRow[]): number => rows.reduce((n, r) => n + 1 + countRows(r.children ?? []), 0);
 
-/** The tasks whose project, feature, id, description or status contain every word typed (any case, any order). */
-export function filterTasks(tasks: Task[], query: string): Task[] {
+/** Keeps items whose searchable text contains every whitespace-separated word of `query` (any case, any order). */
+function filterWords<T>(items: T[], query: string, textOf: (item: T) => string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return tasks;
-  return tasks.filter((t) => {
-    const text = `${t.project ?? ""} ${t.feature_slug} ${t.task_id} ${t.description} ${t.status}`.toLowerCase();
+  return words.length === 0 ? items : items.filter((item) => {
+    const text = textOf(item).toLowerCase();
     return words.every((w) => text.includes(w));
   });
+}
+
+/** The tasks whose project, feature, id, description or status contain every word typed (any case, any order). */
+export function filterTasks(tasks: Task[], query: string): Task[] {
+  return filterWords(tasks, query, (t) => `${t.project ?? ""} ${t.feature_slug} ${t.task_id} ${t.description} ${t.status}`);
 }
 
 /** What to type into an agent to start on a task. */
@@ -413,8 +417,7 @@ export function searchedPercent(cursor: number | null, size: number): number | n
 
 /** Projects whose name contains every word of the query (any case); with no query, all of them. */
 export function filterProjects(projects: Project[], query: string): Project[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return projects.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+  return filterWords(projects, query, (p) => p.name);
 }
 
 /** Who or what a pinned entry is, for the pin lists. */
@@ -422,12 +425,7 @@ export const pinWho = (kind: Pin["kind"]): string => (kind === "user" ? "You" : 
 
 /** Pinned messages whose project, session title, kind or snippet contain every typed word (any case). */
 export function filterPins(pins: Pin[], query: string): Pin[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return pins;
-  return pins.filter((p) => {
-    const text = `${p.project ?? ""} ${p.title ?? ""} ${pinWho(p.kind)} ${p.snippet}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  return filterWords(pins, query, (p) => `${p.project ?? ""} ${p.title ?? ""} ${pinWho(p.kind)} ${p.snippet}`);
 }
 
 /** What a pin lists for an entry: a tool result is led by the tool's name, as its summary line is. */
@@ -555,9 +553,15 @@ export function alertRoute(a: Pick<AlertItem, "paneId" | "view">): string | null
   return null;
 }
 
-/** Filters Recent alerts to only those held back by a snooze or a pane's mute when `heldOnly` is set. */
-export function filterAlerts<T extends { held: boolean; muted?: boolean }>(alerts: T[], heldOnly: boolean): T[] {
-  return heldOnly ? alerts.filter((a) => a.held || a.muted) : alerts;
+/** Filters Recent alerts to held/muted alerts when `heldOnly` is set, and matches every typed word across kind, title, body and held note. */
+export function filterAlerts<T extends { held: boolean; muted?: boolean; kind?: string | null; title?: string; body?: string }>(alerts: T[], heldOnly: boolean, query = ""): T[] {
+  const scoped = heldOnly ? alerts.filter((a) => a.held || a.muted) : alerts;
+  return filterWords(scoped, query, (a) => [
+    a.kind ? (ALERT_KINDS[a.kind] ?? a.kind) : "alert",
+    a.title ?? "",
+    a.body ?? "",
+    a.held ? "held by snooze" : a.muted ? "pane muted" : "",
+  ].join(" "));
 }
 
 /** End timestamp (ms) while a pane mute is still active, else null. */
