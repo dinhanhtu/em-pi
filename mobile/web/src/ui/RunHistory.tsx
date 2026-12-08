@@ -4,7 +4,7 @@ import { failureText, resultTone, runLine } from "../routineLogic.ts";
 import { type RunUsage, usageLine } from "../runUsage.ts";
 import type { RoutineRun } from "../types.ts";
 import { ResultText } from "./ResultText.tsx";
-import { RichText } from "./RichText.tsx";
+import { OutputText } from "./RichText.tsx";
 import { StepList } from "./StepList.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 import { StepSessions } from "./StepSessions.tsx";
@@ -27,7 +27,7 @@ export function RunHistory({ routine }: { routine: string }) {
       {runs?.map((r) => (
         <details key={r.key} className="run-steps">
           <summary>{r.manual ? "manual · " : ""}{runLine(r)}{usageLine(r.usage) && <span className="sub" style={{ display: "block" }}>{usageLine(r.usage)}</span>}{r.result && <span className={`sub result-${resultTone(r.result)}`} style={{ display: "block" }}><ResultText routine={routine} text={r.result} /></span>}</summary>
-          {failureText(r) && <RichText text={failureText(r)!} />}
+          {failureText(r) && <OutputText text={failureText(r)!} />}
           <StepList steps={r.steps} />
           <StepOutputs routine={routine} runKey={r.key} />
           <StepSessions routine={routine} runKey={r.key} />
