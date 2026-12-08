@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { agentTargets, paneTitle, taskPrompt } from "../logic.ts";
+import { go, paneHash } from "../router.ts";
 import type { Pane, Task } from "../types.ts";
 import { TaskDetailView } from "./TaskDetailView.tsx";
 
@@ -13,13 +14,16 @@ function TaskActions({ task, project, onChanged }: { task: Task; project: string
   const targets = agentTargets(panes.data ?? [], project);
   const [pick, setPick] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const target = targets.find((p) => p.paneId === pick) ?? targets[0];
 
-  const run = async (what: string, action: () => Promise<unknown>) => {
+  const run = async (what: string, action: () => Promise<unknown>, openedPane: string | null = null) => {
     setNote(null);
+    setSentTo(null);
     try {
       await action();
       setNote(what);
+      setSentTo(openedPane);
     } catch (err) {
       setNote(`Failed: ${(err as Error).message}`);
     }
@@ -47,11 +51,18 @@ function TaskActions({ task, project, onChanged }: { task: Task; project: string
           </select>
           <button
             disabled={!target}
-            onClick={() => target && void run(`Sent to ${paneTitle(target)}.`, () => post(`/api/panes/${encodeURIComponent(target.paneId)}/send`, { text: taskPrompt(task, project) }))}
+            onClick={() => target && void run(`Sent to ${paneTitle(target)}.`, () => post(`/api/panes/${encodeURIComponent(target.paneId)}/send`, { text: taskPrompt(task, project) }), target.paneId)}
           >Send to agent</button>
         </div>
       )}
-      {note && <div className={note.startsWith("Failed") ? "error" : "notice"} role="status">{note}</div>}
+      {note && (sentTo ? (
+        <div className="task-sent" role="status">
+          <span>{note}</span>
+          <button className="chip-btn" onClick={() => go(paneHash(sentTo))}>Open pane</button>
+        </div>
+      ) : (
+        <div className={note.startsWith("Failed") ? "error" : "notice"} role="status">{note}</div>
+      ))}
     </div>
   );
 }

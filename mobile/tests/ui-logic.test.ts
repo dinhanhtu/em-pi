@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, unmuteLabel } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
@@ -536,5 +536,14 @@ describe("activeMute", () => {
     expect(activeMute(1000, 1000)).toBeNull();
     expect(activeMute(1001, 1000)).toBe(1001);
     expect(unmuteLabel(1001)).toStartWith("Unmute · until ");
+  });
+});
+
+describe("validChoice", () => {
+  test("keeps a stored choice only while it remains one of the allowed options", () => {
+    const allowed = ["todo", "in-progress", "done"] as const;
+    expect(validChoice("in-progress", allowed, "todo")).toBe("in-progress");
+    expect(validChoice("removed", allowed, "todo")).toBe("todo");
+    expect(validChoice(null, allowed, "todo")).toBe("todo");
   });
 });

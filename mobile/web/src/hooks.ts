@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get } from "./api.ts";
-import { packDraft, pushRecent, quietMiss, unpackDraft, unpackRecent } from "./logic.ts";
+import { packDraft, pushRecent, quietMiss, unpackDraft, unpackRecent, validChoice } from "./logic.ts";
 
 export interface Polled<T> {
   data: T | null;
@@ -107,6 +107,12 @@ export function useStoredText(key: string, initial: string): [string, (v: string
     } catch {}
   }, [key]);
   return [value, set];
+}
+
+/** A fixed-choice setting kept in this browser, falling back to `initial` if a stored value is no longer offered. */
+export function useStoredChoice<T extends string>(key: string, allowed: readonly T[], initial: T): [T, (v: T) => void] {
+  const [raw, setRaw] = useStoredText(key, initial);
+  return [validChoice(raw, allowed, initial), setRaw];
 }
 
 /** A message being written, kept on this phone under `key` so leaving the pane or closing the app does not lose it. */

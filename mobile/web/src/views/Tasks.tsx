@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePoll, useStoredText } from "../hooks.ts";
+import { usePoll, useStoredChoice, useStoredText } from "../hooks.ts";
 import { filterTasks } from "../logic.ts";
 import { go } from "../router.ts";
 import type { Task } from "../types.ts";
@@ -16,7 +16,7 @@ interface TaskList {
 }
 
 export function Tasks() {
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>("todo");
+  const [status, setStatus] = useStoredChoice("tasks-status", STATUSES, "todo");
   const [query, setQuery] = useState("");
   const [asked, setProject] = useStoredText("tasks-project", "");
   const list = usePoll<TaskList>(`/api/em/tasks?status=${status}&project=${encodeURIComponent(asked)}`);

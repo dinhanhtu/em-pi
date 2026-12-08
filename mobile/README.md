@@ -158,7 +158,7 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
 **agent view** opened with the pane card's *Open* button. Spec:
 `specs/001-remote-control-plane/`.
 
-- **Tasks** lists `em tasks --json --status <s>` (default `todo`), grouped by
+- **Tasks** lists `em tasks --json --status <s>` (default `todo`; the chosen status is kept on the phone), grouped by
   feature. It shells out to the CLI because the em HTTP server is not always
   running. `EM_BIN` (default `em`) overrides what it runs. A **Project** picker chooses the project: every folder under
   `~/Develop` (`EM_PI_PROJECTS_DIR`) that already has a task board (`.em-sdd/data/lifecycle.db`), em first, and
@@ -169,7 +169,7 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   (`POST /api/em/tasks/status {project, id, status}`, which runs `em update-task`; the project must be a listed one
   and the id plain letters, digits, `.`, `_` and `-`, so it cannot pass as an option). **Send to agent** types
   "Work on the <project> task <id>: <description>" into the chosen pane, listing agents in that task's project first,
-  then idle before working before needs-you.
+  then idle before working before needs-you, and offers an **Open pane** button beside the confirmation to jump straight to it.
   A tapped task also shows what the board has on it (phase, file, time spent against the by-hand estimate, tokens with
   "(estimate)" when they are one, who did it, last update) and its notes, with a box to **add a note**
   (`GET /api/em/tasks/detail?project=&id=`, `POST /api/em/tasks/note {project, id, note}`; up to 2000 characters, passed

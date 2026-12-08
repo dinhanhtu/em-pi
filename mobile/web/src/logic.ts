@@ -569,3 +569,8 @@ export function activeMute(mutedUntil: number | null | undefined, now = Date.now
 export function unmuteLabel(mutedUntil: number): string {
   return `Unmute · until ${new Date(mutedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
+
+/** Picks `raw` when it is one of `allowed`, otherwise falls back to `initial`. */
+export function validChoice<T extends string>(raw: string | null, allowed: readonly T[], initial: T): T {
+  return raw !== null && (allowed as readonly string[]).includes(raw) ? (raw as T) : initial;
+}
