@@ -78,13 +78,6 @@
         "--root",
         "."
       ]
-    },
-    "agent-comms": {
-      "command": "sh",
-      "args": [
-        "-c",
-        "node \"$HOME/.pi/agent/npm/node_modules/agent-comms/dist/bridges/mcp/run.js\""
-      ]
     }
   }
 }
