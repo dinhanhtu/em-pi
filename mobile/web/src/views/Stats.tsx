@@ -2,6 +2,7 @@ import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
+import { RoutineSpend } from "../ui/RoutineSpend.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { UsageCard } from "../ui/UsageCard.tsx";
@@ -98,6 +99,7 @@ export function Stats() {
         ))}
       </div>
       <AgentTotals range={range} selected={source} onSelect={setSource} />
+      <RoutineSpend range={range} />
       <QuotaStrip />
       <SystemStrip />
       <div className="toolbar chips source-switch" role="group" aria-label="Usage source">

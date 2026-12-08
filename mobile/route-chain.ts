@@ -32,6 +32,7 @@ import { handleSnippets } from "./snippet-routes.ts";
 import { handleTasks } from "./task-routes.ts";
 import { handleTime } from "./time-routes.ts";
 import { handleUsage } from "./usage-routes.ts";
+import { handleRoutineSpend } from "./routine-spend.ts";
 import { handleHandover } from "./handover-routes.ts";
 import { handleAutopilot } from "./autopilot-routes.ts";
 
@@ -39,6 +40,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
   return (
     (await handleTime(req, url, token)) ??
     (await handleUsage(req, url, token)) ??
+    (await handleRoutineSpend(req, url, token)) ??
     (await handleAutopilot(req, url, token)) ??
     (await handleSearch(req, url, token)) ??
     (await handleAccount(req, url, token)) ??
