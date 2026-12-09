@@ -4,14 +4,29 @@ import { ThemeIcon } from "./icons.tsx";
 type Theme = "auto" | "light" | "dark";
 const KEY = "em-pi-theme";
 const NEXT: Record<Theme, Theme> = { auto: "light", light: "dark", dark: "auto" };
+const THEME_COLOR = { dark: "#090d12", light: "#eaf0f2" } as const;
+
+let currentTheme: Theme = "auto";
+
+function syncThemeColor() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const effective = currentTheme === "auto"
+    ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+    : currentTheme;
+  meta.setAttribute("content", THEME_COLOR[effective]);
+}
 
 function apply(t: Theme) {
+  currentTheme = t;
   if (t === "auto") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.dataset.theme = t;
+  syncThemeColor();
 }
 
 export function initTheme(): void {
   apply((localStorage.getItem(KEY) as Theme | null) ?? "auto");
+  window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", syncThemeColor);
 }
 
 export function ThemeButton() {
