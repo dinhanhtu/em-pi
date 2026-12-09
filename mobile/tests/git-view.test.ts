@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { branchLine, filterGitFiles, gitSections } from "../web/src/git.ts";
+import { branchLine, filterBranches, filterGitFiles, gitSections } from "../web/src/git.ts";
 
 const f = (path: string, index: string, worktree: string, extra = {}) => ({ path, index, worktree, ...extra });
 
@@ -32,5 +32,16 @@ describe("git view", () => {
     expect(filterGitFiles(files, "alerts modified").map((x) => x.path)).toEqual(["mobile/web/src/views/Alerts.tsx"]);
     expect(filterGitFiles(files, "prev renamed").map((x) => x.path)).toEqual(["mobile/web/src/old.ts"]);
     expect(filterGitFiles(files, "untracked md").map((x) => x.path)).toEqual(["docs/notes.md"]);
+  });
+
+  test("branch filter matches name and upstream words in any order", () => {
+    const branches = [
+      { name: "main", current: true, upstream: "origin/main" },
+      { name: "fix/quota-alert", current: false, upstream: "fork/quota-alert" },
+      { name: "feat/mobile-search", current: false, upstream: null },
+    ];
+    expect(filterBranches(branches, "").length).toBe(3);
+    expect(filterBranches(branches, "quota fork").map((b) => b.name)).toEqual(["fix/quota-alert"]);
+    expect(filterBranches(branches, "MOBILE feat").map((b) => b.name)).toEqual(["feat/mobile-search"]);
   });
 });

@@ -710,7 +710,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   branch (ahead / behind its upstream), and the files as Conflicts, Staged, Changes and Untracked; a file edited after
   staging is on both sides, and once 8 or more files are changed a search box narrows the list by path or status (hiding *Stage all*, *Unstage all* and *Commit* while filtered). Tap a path for its diff (staged against HEAD, unstaged against the index, an untracked file as
   all added; cut at 60 KB); *Stage* / *Unstage* moves one file, *Stage all* / *Unstage all* the lot. *Branches* lists
-  local branches (newest first) to switch to, after a confirm, because the agent in that project will see its files
+  local branches (newest first, with a filter box once more than 8 exist) to switch to, after a confirm, because the agent in that project will see its files
   change; git itself refuses a switch over conflicting edits and its message is shown. A new branch name creates and
   switches from HEAD. Routes: `GET /api/panes/<id>/git`, `/git/branches`, `/git/diff?path=&staged=`, `POST /api/panes/<id>/git
   {action: stage | unstage | stage-all | unstage-all | commit | fetch | pull | push | switch | create}`. The browser never names a directory or runs git

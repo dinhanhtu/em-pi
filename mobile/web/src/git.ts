@@ -1,7 +1,7 @@
 // How the git view groups and names a status. Kept out of the components so it is unit-tested with bun.
 
 import { agoLabel, filterWords } from "./logic.ts";
-import type { GitFile } from "./types.ts";
+import type { GitBranch, GitFile } from "./types.ts";
 
 export interface GitSections {
   conflicts: GitFile[];
@@ -32,6 +32,11 @@ export const statusWord = (letter: string): string => WORDS[letter] ?? letter;
 /** Changed files whose path, previous name or status word contains every typed word (any case, any order). */
 export function filterGitFiles(files: GitFile[], query: string): GitFile[] {
   return filterWords(files, query, (f) => `${f.path} ${f.from ?? ""} ${statusWord(f.index)} ${statusWord(f.worktree)}`);
+}
+
+/** Branches whose name or upstream contains every typed word (any case, any order). */
+export function filterBranches(branches: GitBranch[], query: string): GitBranch[] {
+  return filterWords(branches, query, (b) => `${b.name} ${b.upstream ?? ""}`);
 }
 
 /** "main · 2 ahead, 1 behind of origin/main"; "feat · up to date" with an upstream; just the name without one. */
