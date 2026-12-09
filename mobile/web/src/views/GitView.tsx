@@ -97,6 +97,7 @@ export function GitView({ id }: { id: string }) {
                 autoCorrect="off"
                 spellCheck={false}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
               />
               {filtering && <span className="find-count" aria-live="polite">{shownFiles.length}/{r.files.length}</span>}
             </div>
@@ -105,7 +106,7 @@ export function GitView({ id }: { id: string }) {
           {r.files.length > 0 && filtering && shownFiles.length === 0 && <div className="notice">No changed file matches.</div>}
           <GitFiles title="Conflicts" files={s.conflicts} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} />
           <GitFiles title="Staged" files={s.staged} side="index" base={base} busy={busy} actionLabel="Unstage" onAct={move("unstage")} onAll={filtering ? undefined : () => void run({ action: "unstage-all" })} allLabel="Unstage all" />
-          {!filtering && s.staged.length > 0 && <GitCommit staged={s.staged.length} busy={busy} onCommit={(message) => run({ action: "commit", message }, (done) => setNote(`Committed ${done.commit ?? ""}`.trim()))} />}
+          {!filtering && s.staged.length > 0 && <GitCommit staged={s.staged.length} busy={busy} draftKey={`git-commit:${id}:${r.name}`} onCommit={(message) => run({ action: "commit", message }, (done) => setNote(`Committed ${done.commit ?? ""}`.trim()))} />}
           <GitFiles title="Changes" files={s.changes} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={filtering ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
           <GitFiles title="Untracked" files={s.untracked} side="worktree" base={base} busy={busy} actionLabel="Stage" onAct={move("stage")} onAll={filtering || s.changes.length ? undefined : () => void run({ action: "stage-all" })} allLabel="Stage all" />
           </>}

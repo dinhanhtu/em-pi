@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useDraft } from "../hooks.ts";
 
-/** The message for what is staged. The message stays until the commit went through, so a refused one (a hook, no identity) is not retyped. */
-export function GitCommit({ staged, busy, onCommit }: { staged: number; busy: boolean; onCommit: (message: string) => Promise<boolean> }) {
-  const [message, setMessage] = useState("");
+/** The message for what is staged. Kept as a draft on this device until the commit goes through, so switching to History/Docs or filtering never loses it. */
+export function GitCommit({ staged, busy, draftKey, onCommit }: { staged: number; busy: boolean; draftKey?: string; onCommit: (message: string) => Promise<boolean> }) {
+  const [message, setMessage] = useDraft(draftKey);
   const ready = staged > 0 && message.trim().length > 0;
   return (
     <form
