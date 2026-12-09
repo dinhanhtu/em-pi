@@ -68,4 +68,38 @@ describe("Q in an open pane", () => {
     await press(app, "esc");
     expect(app.mode).toMatchObject({ k: "pane", id: "%1" });
   });
+
+  test("e edits the chosen queued item by canceling it and prefilling Later with its text and clock schedule", async () => {
+    const future = Date.now() + 3_600_000;
+    const d = new Date(future);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const expectedHhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    waiting = [{ id: "q1", paneId: "%1", text: "fix bug", notBefore: future, createdAt: Date.now() - 10_000 }];
+    calls.length = 0;
+    const app = make();
+    await app.poll();
+    await press(app, "enter", "Q");
+    expect(renderApp(app).join("\n")).toContain("e edit");
+    await press(app, "e");
+    expect(calls[0]).toEqual({ path: "/api/queued/q1/cancel", body: {} });
+    expect(app.mode).toMatchObject({ k: "pane", id: "%1", later: { stage: "text", text: "fix bug", when: expectedHhmm } });
+    await press(app, "!", "enter", "enter");
+    expect(calls[1]).toEqual({ path: "/api/panes/%251/queue", body: { text: "fix bug!", at: expect.any(Number) } });
+  });
+
+  test("e confirms before dropping attached pictures and returns to the queued list when declined", async () => {
+    waiting = [item("p1", "check screenshot", 0, 2)];
+    calls.length = 0;
+    const app = make();
+    await app.poll();
+    await press(app, "enter", "Q", "e");
+    expect(app.mode).toMatchObject({ k: "confirm" });
+    expect(renderApp(app).join("\n")).toContain("2 attached pictures");
+    await press(app, "n");
+    expect(calls).toEqual([]);
+    expect(app.mode).toMatchObject({ k: "queued", items: [{ id: "p1" }] });
+    await press(app, "e", "y");
+    expect(calls).toEqual([{ path: "/api/queued/p1/cancel", body: {} }]);
+    expect(app.mode).toMatchObject({ k: "pane", id: "%1", later: { stage: "text", text: "check screenshot", when: "" } });
+  });
 });

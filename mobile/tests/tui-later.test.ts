@@ -37,6 +37,12 @@ describe("the Later prompt", () => {
     expect(laterKey(startLater(), "esc", NOW)).toBe("cancel");
   });
 
+  test("startLater can prefill message text and clock schedule for editing", () => {
+    const l = startLater("fix typo", "15:30");
+    expect(laterKey(l, "enter", NOW)).toBe("typing");
+    expect(laterKey(l, "enter", NOW)).toEqual({ text: "fix typo", at: new Date(2026, 11, 8, 15, 30).getTime() });
+  });
+
   test("a time that is not understood keeps the prompt open to be corrected", () => {
     const l = startLater();
     typeIn(l, "go");

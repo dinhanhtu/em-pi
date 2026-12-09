@@ -2,6 +2,7 @@
 // is a call to the dashboard, and the next poll shows the result.
 
 import { activeMute, paneTitle, projectOf } from "../web/src/logic.ts";
+import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, KnownRoutine, Pane, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
@@ -19,7 +20,7 @@ export type Mode =
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "gate"; form: Form }
-  | { k: "confirm"; text: string; run: () => Promise<void> };
+  | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
   const at = m.from >= 1e9 ? (m.at ?? fallbackBottom) : m.from;
@@ -250,7 +251,7 @@ export class App {
     if (k === "ctrl-c") return void (this.quit = true);
     this.toast = null;
     if (m.k === "confirm") {
-      this.mode = { k: "list" };
+      this.mode = m.back ?? { k: "list" };
       if (k === "y") await m.run();
       return;
     }
@@ -389,15 +390,27 @@ export class App {
     if (r) this.mode = { k: "queued", id: m.id, title: m.title, items: r.items, sel: 0 };
   }
 
-  /** What waits for this pane: ↑↓ choose, `x` takes one back out, Esc returns to the pane. */
+  /** What waits for this pane: ↑↓ choose, `e` edits in Later, `x` takes one back out, Esc returns to the pane. */
   private async queuedKey(m: Extract<Mode, { k: "queued" }>, k: string): Promise<void> {
     if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
     m.sel = queuedMove(m.sel, m.items.length, k);
     const item = m.items[m.sel];
+    if (k === "e" && item) {
+      const warn = editQueuedPrompt("", item.pictures ?? 0);
+      if (warn) return void (this.mode = { k: "confirm", text: `${warn} (y/n)`, back: m, run: () => this.editQueued(m, item) });
+      return this.editQueued(m, item);
+    }
     if (k !== "x" || !item) return;
     if (await this.run(() => this.api.post(`/api/queued/${encodeURIComponent(item.id)}/cancel`, {}))) this.say("Taken back out.");
     const r = await this.run(() => this.api.get<{ items: Queued[] }>(`/api/queued?pane=${encodeURIComponent(m.id)}`));
     if (r) (m.items = r.items), (m.sel = Math.min(m.sel, Math.max(0, r.items.length - 1)));
+  }
+
+  private async editQueued(m: Extract<Mode, { k: "queued" }>, item: Queued): Promise<void> {
+    if (!(await this.run(() => this.api.post(`/api/queued/${encodeURIComponent(item.id)}/cancel`, {})))) return;
+    const sched = queuedSchedule(item.notBefore, item.createdAt);
+    this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, later: startLater(item.text, sched.hhmm ?? ""), from: Number.MAX_SAFE_INTEGER };
+    await this.peek();
   }
 
   /** The message for later, then its time: the server sends it once that has come and the agent is idle. */

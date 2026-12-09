@@ -32,7 +32,7 @@ export function renderApp(app: App): string[] {
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
   } else if (m.k === "queued") {
     lines = [`${c.bold(m.title)} ${c.dim("· waiting to be sent")}`, ...queuedLines(m.items, m.sel, w)];
-    hint = "↑↓ choose · x take back out · Esc back";
+    hint = "↑↓ choose · e edit · x take back out · Esc back";
   } else if (m.k === "read") {
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
     m.from = win.from;

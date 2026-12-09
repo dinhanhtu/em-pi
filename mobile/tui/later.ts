@@ -10,7 +10,7 @@ export interface Later {
   when: string;
 }
 
-export const startLater = (): Later => ({ stage: "text", text: "", when: "" });
+export const startLater = (text = "", when = ""): Later => ({ stage: "text", text, when });
 
 const MAX_MINUTES = 8 * 24 * 60;
 
