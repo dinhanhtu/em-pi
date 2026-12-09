@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { Pane } from "../web/src/types.ts";
+import { RESET_MARGIN_MS } from "../web/src/queueTime.ts";
+import type { Pane, PaneAccount } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { laterKey, startLater, whenOf } from "../tui/later.ts";
+import { futureResets, laterKey, laterPrompt, startLater, whenOf } from "../tui/later.ts";
 import { renderApp } from "../tui/render.ts";
 
 const NOW = new Date(2026, 11, 8, 14, 0, 0).getTime();
@@ -52,14 +53,38 @@ describe("the Later prompt", () => {
     for (let i = 0; i < 4; i++) laterKey(l, "backspace", NOW);
     expect(laterKey(l, "enter", NOW)).toEqual({ text: "go", at: undefined });
   });
+
+  test("reset picks soonest or named quota-reset window with the safety margin", () => {
+    const at5h = Math.floor(NOW / 1000) + 3600;
+    const at7d = Math.floor(NOW / 1000) + 86400;
+    const resets = futureResets([{ key: "7d", remaining: 80, resetsAt: at7d }, { key: "5h", remaining: 10, resetsAt: at5h }], NOW);
+    expect(resets.map((r) => r.key)).toEqual(["5h", "7d"]);
+    expect(whenOf("reset", NOW, resets)).toBe(at5h * 1000 + RESET_MARGIN_MS);
+    expect(whenOf("r", NOW, resets)).toBe(at5h * 1000 + RESET_MARGIN_MS);
+    expect(whenOf("reset 7d", NOW, resets)).toBe(at7d * 1000 + RESET_MARGIN_MS);
+    expect(whenOf("7d reset", NOW, resets)).toBe(at7d * 1000 + RESET_MARGIN_MS);
+    expect(whenOf("reset 5h", NOW, resets)).toBe(at5h * 1000 + RESET_MARGIN_MS);
+    expect(whenOf("reset 24h", NOW, resets)).toBeNull();
+    expect(whenOf("reset", NOW, [])).toBeNull();
+    const l = startLater("go", "", resets);
+    laterKey(l, "enter", NOW);
+    expect(laterPrompt(l, NOW)).toContain("reset 5h/7d");
+  });
 });
 
 describe("Later in an open pane", () => {
   const calls: { path: string; body?: unknown }[] = [];
+  let account: Partial<PaneAccount> | null = null;
   const make = () => {
     const api = new Api("http://x", null);
-    const routes: Record<string, unknown> = { "/api/panes": [pane()], "/api/gates": { gates: [] }, "/api/routines": { runs: [] }, "/api/panes/%251/screen": { lines: "hello" } };
-    api.get = (async (path: string) => routes[path.split("?")[0]!] ?? { ok: true }) as typeof api.get;
+    const routes: Record<string, () => unknown> = {
+      "/api/panes": () => [pane()],
+      "/api/gates": () => ({ gates: [] }),
+      "/api/routines": () => ({ runs: [] }),
+      "/api/panes/%251/screen": () => ({ lines: "hello" }),
+      "/api/panes/%251/account": () => account ?? {},
+    };
+    api.get = (async (path: string) => routes[path.split("?")[0]!]?.() ?? { ok: true }) as typeof api.get;
     api.post = (async (path: string, body?: unknown) => (calls.push({ path, body }), { ok: true })) as typeof api.post;
     return new App(api, () => ({ w: 80, h: 20 }), () => {});
   };
@@ -95,5 +120,17 @@ describe("Later in an open pane", () => {
     expect(app.toast?.bad).toBe(true);
     expect(calls).toEqual([]);
     expect(app.mode).toMatchObject({ k: "pane", later: { stage: "when" } });
+  });
+
+  test("l loads the pane's future quota resets so reset 5h schedules one minute after reset", async () => {
+    const resetsAt = Math.floor(Date.now() / 1000) + 7200;
+    account = { windows: [{ key: "5h", remaining: 0, resetsAt }] };
+    calls.length = 0;
+    const app = make();
+    await app.poll();
+    await press(app, "enter", "l", "c", "o", "n", "t", "i", "n", "u", "e", "enter");
+    expect(renderApp(app).join("\n")).toContain("reset 5h");
+    await press(app, ..."reset 5h".split(""), "enter");
+    expect(calls).toEqual([{ path: "/api/panes/%251/queue", body: { text: "continue", at: resetsAt * 1000 + RESET_MARGIN_MS } }]);
   });
 });

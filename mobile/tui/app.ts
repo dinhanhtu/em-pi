@@ -3,10 +3,10 @@
 
 import { activeMute, paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, KnownRoutine, Pane, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, KnownRoutine, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
-import { laterKey, startLater, type Later } from "./later.ts";
+import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { queuedMove } from "./queued.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
@@ -362,7 +362,7 @@ export class App {
     if (k === "q" || k === "esc") this.mode = { k: "list" };
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (k === "i") m.typing = "";
-    else if (k === "l") m.later = startLater();
+    else if (k === "l") this.openLater(m);
     else if (k === "Q") await this.showQueued(m);
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {
@@ -409,15 +409,29 @@ export class App {
   private async editQueued(m: Extract<Mode, { k: "queued" }>, item: Queued): Promise<void> {
     if (!(await this.run(() => this.api.post(`/api/queued/${encodeURIComponent(item.id)}/cancel`, {})))) return;
     const sched = queuedSchedule(item.notBefore, item.createdAt);
-    this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, later: startLater(item.text, sched.hhmm ?? ""), from: Number.MAX_SAFE_INTEGER };
+    const next: Extract<Mode, { k: "pane" }> = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+    this.mode = next;
+    this.openLater(next, item.text, sched.hhmm ?? "");
     await this.peek();
+  }
+
+  private openLater(m: Extract<Mode, { k: "pane" }>, text = "", when = ""): void {
+    const later = startLater(text, when);
+    m.later = later;
+    void this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`).then((acc) => {
+      const resets = futureResets(acc?.windows);
+      if (resets.length > 0 && m.later === later) {
+        later.resets = resets;
+        this.redraw();
+      }
+    }, () => {});
   }
 
   /** The message for later, then its time: the server sends it once that has come and the agent is idle. */
   private async laterKey(m: Extract<Mode, { k: "pane" }>, later: Later, k: string): Promise<void> {
     const step = laterKey(later, k);
     if (step === "typing") return;
-    if (step === "bad") return this.say("Not a time: use 30m, 2h, 09:30 or Enter.", true);
+    if (step === "bad") return this.say(later.resets?.length ? "Not a time: use 30m, 2h, 09:30, reset 5h or Enter." : "Not a time: use 30m, 2h, 09:30 or Enter.", true);
     m.later = undefined;
     if (step === "cancel") return;
     const queued = await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(m.id)}/queue`, { text: step.text, ...(step.at !== undefined && { at: step.at }) }));
