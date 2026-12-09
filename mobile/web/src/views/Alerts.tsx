@@ -55,6 +55,7 @@ export function Alerts() {
             autoCorrect="off"
             spellCheck={false}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}
         </div>
@@ -62,10 +63,15 @@ export function Alerts() {
       <main className="content">
         <OfflineNote />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
-        {(heldCount > 0 || heldOnly) && (
+        {(heldCount > 0 || heldOnly || filtering) && (
           <div className="toolbar chips" role="group" aria-label="Filter alerts">
-            <button className="chip-btn" aria-pressed={!heldOnly} onClick={() => setHeldOnly(false)}>All · {alerts.length}</button>
-            <button className="chip-btn" aria-pressed={heldOnly} onClick={() => setHeldOnly(true)}>Held · {heldCount}</button>
+            {(heldCount > 0 || heldOnly) && (
+              <>
+                <button className="chip-btn" aria-pressed={!heldOnly} onClick={() => setHeldOnly(false)}>All · {alerts.length}</button>
+                <button className="chip-btn" aria-pressed={heldOnly} onClick={() => setHeldOnly(true)}>Held · {heldCount}</button>
+              </>
+            )}
+            {(heldOnly || filtering) && <button type="button" className="chip-btn" onClick={() => (setHeldOnly(false), setQuery(""))}>Clear filters</button>}
           </div>
         )}
         {list.data && alerts.length === 0 && <div className="notice">No alerts in the last week.</div>}
