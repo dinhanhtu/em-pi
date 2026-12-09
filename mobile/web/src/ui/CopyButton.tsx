@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { copyText } from "../clipboard.ts";
 
 /** Copies what `text()` returns; says so for a moment, or says why not. */
-export function CopyButton({ text, onError }: { text: () => string; onError: (message: string) => void }) {
+export function CopyButton({ text, onError, label = "Copy", className }: { text: () => string; onError: (message: string) => void; label?: string; className?: string }) {
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -16,5 +16,5 @@ export function CopyButton({ text, onError }: { text: () => string; onError: (me
       onError((err as Error).message);
     }
   };
-  return <button onClick={() => void copy()} aria-live="polite">{done ? "Copied" : "Copy"}</button>;
+  return <button type="button" className={className} onClick={() => void copy()} aria-live="polite">{done ? "Copied" : label}</button>;
 }

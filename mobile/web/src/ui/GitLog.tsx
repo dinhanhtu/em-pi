@@ -3,13 +3,14 @@ import { get } from "../api.ts";
 import { activeFilters, commitAge, logQuery, NO_FILTER, noMatch, statusWord, type LogFilter } from "../git.ts";
 import { usePoll } from "../hooks.ts";
 import type { GitCommit, GitCommitDetail } from "../types.ts";
+import { CopyButton } from "./CopyButton.tsx";
 import { GitDiff } from "./GitDiff.tsx";
 import { GitLogFilters } from "./GitLogFilters.tsx";
 
 const PAGE = 30;
 
-/** One commit opened: its message, the files it changed, and each file's change on tap. */
-function CommitFiles({ base, hash, onPath }: { base: string; hash: string; onPath: (path: string) => void }) {
+/** One commit opened: its message, copy actions, the files it changed, and each file's change on tap. */
+function CommitFiles({ base, hash, subject, onPath }: { base: string; hash: string; subject: string; onPath: (path: string) => void }) {
   const d = usePoll<{ commit: GitCommitDetail }>(`${base}/commit?hash=${hash}`);
   const [open, setOpen] = useState<string | null>(null);
   if (d.error) return <div className="error" role="alert">{d.error}</div>;
@@ -18,6 +19,10 @@ function CommitFiles({ base, hash, onPath }: { base: string; hash: string; onPat
   return (
     <div className="git-commit-open">
       {body && <p className="git-commit-body">{body}</p>}
+      <div className="actions">
+        <CopyButton className="chip-btn" text={() => hash} label="Copy hash" onError={(m) => window.alert(m)} />
+        {(subject || body) && <CopyButton className="chip-btn" text={() => (body ? `${subject}\n\n${body}` : subject)} label="Copy message" onError={(m) => window.alert(m)} />}
+      </div>
       {!files.length && <div className="notice">No file changes (an empty or merge commit).</div>}
       {files.map((f) => (
         <div key={`${f.status}${f.from ?? ""}${f.path}`} className="git-file">
@@ -103,7 +108,7 @@ export function GitLog({ base }: { base: string }) {
             <small>{c.short} · {c.author} · {commitAge(c.date)}</small>
             {c.refs.length > 0 && <span className="git-refs">{c.refs.map((r) => <em key={r}>{r}</em>)}</span>}
           </button>
-          {open === c.hash && <CommitFiles base={base} hash={c.hash} onPath={onlyPath} />}
+          {open === c.hash && <CommitFiles base={base} hash={c.hash} subject={c.subject} onPath={onlyPath} />}
         </div>
       ))}
       {loading && <div className="notice">Loading…</div>}

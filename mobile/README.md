@@ -720,7 +720,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   checkout of files from the phone.
   **History** (a button in the branch row, next to *Branches*; *Changes* goes back): the current branch's commits, newest
   first, 30 a page (*Older commits* loads the next). Each row has the subject, short hash, author, age (a date once past 30
-  days) and the branches and tags on it. Tap one for its full message and the files it changed (A/M/D/R/C/T); tap a file for
+  days) and the branches and tags on it. Tap one for its full message, *Copy hash* / *Copy message* buttons, and the files it changed (A/M/D/R/C/T); tap a file for
   its change in that commit, cut at 60 KB. A merge shows what it brought in, against its first parent. **Filters** (a button above the list, with a count of how many are set; *Clear* resets them): a **search** text, a **file or
   folder**, and a **From** and **To** day, all applied together after a short pause in typing. A commit matches the text when its
   message or its author's name or email contains it, in any case; the text is plain (no patterns, no options), up to 200
