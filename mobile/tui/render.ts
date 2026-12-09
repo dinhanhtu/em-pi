@@ -8,7 +8,7 @@ import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { routineNames } from "./routine-filter.ts";
-import { gateForm, headerLines, inboxItems, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
+import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
   const { w, h } = app.size();
@@ -37,8 +37,9 @@ export function renderApp(app: App): string[] {
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
     m.from = win.from;
     m.at = win.start;
-    lines = [c.bold(m.title), ...win.rows];
-    hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""} · q back`;
+    const openHere = app.openSessions.get(m.id);
+    lines = [openHere ? `${c.bold(m.title)} ${c.green(`· open ${openHere.label}`)}` : c.bold(m.title), ...win.rows];
+    hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · q back`;
   } else if (m.k === "gate") {
     lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
     hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
@@ -56,8 +57,10 @@ export function renderApp(app: App): string[] {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
   } else {
-    lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions);
-    hint = `↑↓ read · h hand over · R resume · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
+    lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions);
+    const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;
+    const openCur = cur ? app.openSessions.get(cur.id) : undefined;
+    hint = `↑↓ read${openCur ? " · p pane" : ""} · h hand over · R resume · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
   }
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";

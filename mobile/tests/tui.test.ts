@@ -290,6 +290,42 @@ describe("the app", () => {
     expect(text).toContain("row 40");
     expect(text).not.toContain("scrolled");
   });
+
+  test("open sessions show open badge and p jumps straight to the live pane from Sessions or transcript", async () => {
+    const p1 = pane({ paneId: "%1", name: "em-pi", cwd: "/work/em-pi" });
+    const rows = [
+      { id: "s1", agent: "omp", project: "em-pi", cwd: "/work/em-pi", title: "Live work", updated: Date.now(), size: 1 },
+      { id: "s2", agent: "omp", project: "em-pi", cwd: "/work/em-pi", title: "Old work", updated: 1, size: 1 },
+    ];
+    const app = make({
+      "/api/panes": [p1],
+      "/api/gates": { gates: [] },
+      "/api/routines": { runs: [] },
+      "/api/sessions": { sessions: rows },
+      "/api/sessions/open": { sessions: [{ id: "s1", paneId: "%1", label: "0:1.1" }] },
+      "/api/sessions/s1": { entries: [{ id: "1", kind: "user", text: "hi" }], cursor: null },
+      "/api/panes/%251/screen": { lines: "live pane output" },
+    });
+    await app.poll();
+    await press(app, "3");
+    let text = renderApp(app).join("\n");
+    expect(text).toContain("open 0:1.1");
+    expect(text).toContain("p pane");
+    await press(app, "enter");
+    expect(app.mode).toMatchObject({ k: "read", id: "s1" });
+    text = renderApp(app).join("\n");
+    expect(text).toContain("p open pane");
+    await press(app, "p");
+    expect(app.mode).toMatchObject({ k: "pane", id: "%1", title: "em-pi" });
+    expect(renderApp(app).join("\n")).toContain("live pane output");
+    await press(app, "q");
+    await press(app, "3", "p");
+    expect(app.mode).toMatchObject({ k: "pane", id: "%1" });
+    await press(app, "q");
+    await press(app, "3", "down", "p");
+    expect(app.toast?.bad).toBe(true);
+    expect(app.mode).toMatchObject({ k: "list" });
+  });
 });
 
 describe("the stats screen", () => {

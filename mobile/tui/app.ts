@@ -3,7 +3,7 @@
 
 import { activeMute, paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, KnownRoutine, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
@@ -49,6 +49,7 @@ export class App {
   runs: RoutineRun[] = [];
   known: KnownRoutine[] = [];
   sessions: SessionRow[] = [];
+  openSessions = new Map<string, OpenSession>();
   stats: AgentTotal[] = [];
   routineSpend: RoutineSpendRow[] = [];
   range: StatsRange = "7d";
@@ -94,8 +95,12 @@ export class App {
   }
 
   async loadSessions(): Promise<void> {
-    const r = await this.run(() => this.api.get<{ sessions: SessionRow[] }>("/api/sessions?limit=60"));
+    const [r, open] = await Promise.all([
+      this.run(() => this.api.get<{ sessions: SessionRow[] }>("/api/sessions?limit=60")),
+      this.api.get<{ sessions?: OpenSession[] }>("/api/sessions/open").catch(() => null),
+    ]);
     if (r) this.sessions = r.sessions;
+    if (open?.sessions) this.openSessions = new Map(open.sessions.map((o) => [o.id, o]));
     this.redraw();
   }
 
@@ -320,6 +325,10 @@ export class App {
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
+    else if (k === "p" && this.tab === "sessions") {
+      const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
+      if (s) await this.openSessionPane(s.id);
+    }
     else if (k === "a" && this.tab === "inbox") {
       const choice = switchFor(liveRuns(this.runs)[this.sel.inbox - this.gates.length], this.known);
       if (choice) this.mode = { k: "agent", ...choice };
@@ -340,7 +349,17 @@ export class App {
     const page = Math.max(3, view - 1);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
     else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
+    else if (k === "p") await this.openSessionPane(m.id);
     else if (k === "o") await this.older();
+  }
+
+  private async openSessionPane(sessionId: string): Promise<void> {
+    const open = this.openSessions.get(sessionId);
+    if (!open) return this.say("That session is not open in a pane.", true);
+    const pane = this.panes.find((p) => p.paneId === open.paneId);
+    const title = pane ? (pane.name ?? pane.cwd.split("/").pop() ?? pane.paneId) : open.label;
+    this.mode = { k: "pane", id: open.paneId, title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+    await this.peek();
   }
 
   private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {

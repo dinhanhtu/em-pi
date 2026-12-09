@@ -3,7 +3,7 @@
 import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
 import { activeMute, agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
-import type { AgentTotal, Entry, GateItem, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
 import { c, clip, pad, wrap } from "./term.ts";
 
@@ -84,14 +84,16 @@ export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, r
   return out;
 }
 
-export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number, query = ""): string[] {
+export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number, query = "", openBy?: ReadonlyMap<string, OpenSession>): string[] {
   const shown = listedSessions(rows, query);
   if (!shown.length) return [c.dim(query.trim() ? "No matching sessions." : "No sessions.")];
   const out: string[] = [];
   for (let i = windowStart(sel, shown.length, avail, 1); i < shown.length && out.length < avail; i++) {
     const s = shown[i]!;
+    const open = openBy?.get(s.id);
+    const badge = open ? `${c.green(`open ${open.label}`)} ` : "";
     const cost = s.cost ? money(s.cost) : s.tokens ? `${compact(s.tokens)} tok` : "";
-    out.push(mark(`${pad(s.agent, 6)} ${pad(s.project, 16)} ${pad(s.title || "(untitled)", Math.max(10, w - 52))} ${c.dim(`${agoLabel(s.updated)}  ${cost}`)}`, i === sel, w));
+    out.push(mark(`${pad(s.agent, 6)} ${pad(s.project, 16)} ${pad(s.title || "(untitled)", Math.max(10, w - (open ? 62 : 52)))} ${badge}${c.dim(`${agoLabel(s.updated)}  ${cost}`)}`, i === sel, w));
   }
   return out;
 }
