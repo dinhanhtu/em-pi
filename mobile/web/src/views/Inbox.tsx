@@ -6,7 +6,7 @@ import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../type
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
 import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
-import { RichText } from "../ui/RichText.tsx";
+import { OutputText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
@@ -56,7 +56,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
       <div className="project">{gate.title}</div>
       <div className="sub">{[gate.routine, project && projectName(project), asked, expiry].filter(Boolean).join(" · ")}</div>
       {isApprove && project && <GateGit routine={gate.routine} />}
-      {gate.body && <RichText text={gate.body} />}
+      {gate.body && <OutputText text={gate.body} />}
       {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
       {isTextGate(gate) ? (
