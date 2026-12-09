@@ -662,7 +662,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Find a pane.** Once the Panes list has four or more panes, a *Find a pane* box appears under the Agents / All panes chips. Every
   word typed has to match somewhere in the pane's name, project folder, path, tmux target, agent, status, your last prompt or the
   agent's last reply (case-insensitive, any order), so "koufu attention" finds the Koufu agent that is waiting for you. While it is
-  used it shows "2 of 9", and a search with no match says so. It filters the list you are looking at (Agents or All panes).
+  used it shows "2 of 9", Escape clears the box, **Clear filters** resets search and *Needs you*, and a search with no agent match offers *Show N shell panes* when hidden plain panes match. It filters the list you are looking at (Agents or All panes).
 - **Name a pane.** *Name* (then *Rename*) under *More* in a pane gives it a name of up to 40 characters, so two agents in one
   project can be told apart. The name replaces the project folder as the card's title, the pane header and the choice in the Share
   and task pickers; the folder moves to the card's small print. Empty clears it. Names live on the server

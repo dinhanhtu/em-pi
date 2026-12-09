@@ -140,6 +140,10 @@ export function PaneList({ panes, error, reload }: Props) {
   const listed = panes ? filterPanes(panes, showAll) : [];
   const waiting = listed.filter((p) => p.status === "attention").length;
   const visible = sortPanes(searchPanes(needsOnly ? listed.filter((p) => p.status === "attention") : listed, query));
+  const filtering = query.trim() !== "";
+  const filtered = needsOnly || filtering;
+  const hiddenShellHits = panes && !showAll && !needsOnly && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
+
   return (
     <>
       <QuotaStrip />
@@ -150,18 +154,28 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
           {(waiting > 0 || needsOnly) && <button className="chip-btn" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
           <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
+          {filtered && <button type="button" className="chip-btn" onClick={() => (setNeedsOnly(false), setQuery(""))}>Clear filters</button>}
         </div>
         <a className="chip-btn open-project" href="#/projects">+ Project</a>
       </div>
       {(listed.length >= SEARCH_FROM || query !== "") && (
         <div className="toolbar">
-          <input type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onChange={(e) => setQuery(e.target.value)} />
-          {query.trim() !== "" && <span className="sub" role="status">{visible.length} of {listed.length}</span>}
+          <input type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+          {filtering && <span className="sub" role="status">{visible.length} of {listed.length}</span>}
         </div>
       )}
       {error && <div className="error">Could not refresh: {error}</div>}
       {!panes && !error && <div className="notice">Loading panes…</div>}
-      {panes && visible.length === 0 && <div className="notice">{query.trim() !== "" ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : showAll ? "No tmux panes found." : "No agent panes running."}</div>}
+      {panes && visible.length === 0 && (
+        <div className="notice">
+          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : showAll ? "No tmux panes found." : "No agent panes running."}
+          {hiddenShellHits > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <button type="button" className="chip-btn" onClick={() => setShowAll(true)}>Show {hiddenShellHits} shell {hiddenShellHits === 1 ? "pane" : "panes"}</button>
+            </div>
+          )}
+        </div>
+      )}
       {byProject
         ? groupPanes(visible).map((g) => (
             <section key={g.key} className="pane-group" aria-label={g.title}>
