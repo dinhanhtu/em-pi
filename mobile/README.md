@@ -564,7 +564,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   `DELETE /api/pins?session=&id=` (the last two need the write token). Once a session has pins, **Pinned n**
   appears beside *Copy all*: it lists them in conversation order, tapping one opens the session at that message
   (the same forward read as *Top* and search, from the message's position in the session file, which every
-  transcript entry now carries as `at`) and outlines it; *Unpin* removes it. A pin is a position in the file, so it
+  transcript entry now carries as `at`) and outlines it; *Unpin* removes it, and once four or more are pinned
+  a search box narrows them (`filterPins`). A pin is a position in the file, so it
   stays valid while the file only grows.
   Tool calls and tool results can be pinned too (*Pin* under the call, or at the foot of an opened result): a
   result is listed as `tool: output…` and labelled *Tool result*; opening it expands the tool group around it.
