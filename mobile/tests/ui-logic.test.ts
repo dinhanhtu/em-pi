@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
@@ -525,6 +525,12 @@ describe("filterPins", () => {
     expect(filterPins(pins, "").map((p) => p.id)).toEqual(["1", "2"]);
     expect(filterPins(pins, "EM-PI quota").map((p) => p.id)).toEqual(["1"]);
     expect(filterPins(pins, "tool result auth").map((p) => p.id)).toEqual(["2"]);
+    expect(filterPins(pins, "", "em-pi").map((p) => p.id)).toEqual(["1"]);
+    expect(filterPins(pins, "quota", "koufu-v1")).toEqual([]);
+    expect(pinProjects([...pins, { id: "3", session: "s3", at: 2, kind: "user" as const, snippet: "hi", ts: "t", pinnedAt: 3, project: "em-pi" }])).toEqual([
+      { name: "em-pi", count: 2 },
+      { name: "koufu-v1", count: 1 },
+    ]);
     expect(filterPins(pins, "nope")).toEqual([]);
   });
 });

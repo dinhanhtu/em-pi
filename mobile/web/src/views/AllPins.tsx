@@ -1,4 +1,4 @@
-import { filterPins, pinWho } from "../logic.ts";
+import { filterPins, pinProjects, pinWho, validChoice } from "../logic.ts";
 import { useState } from "react";
 import { del } from "../api.ts";
 import { usePoll } from "../hooks.ts";
@@ -14,10 +14,15 @@ const SEARCH_FROM = 4;
 export function AllPins() {
   const list = usePoll<{ pins: Pin[] }>("/api/pins?all=1");
   const [query, setQuery] = useState("");
+  const [project, setProject] = useState("all");
   const [error, setError] = useState<string | null>(null);
   const pins = list.data?.pins ?? [];
-  const shown = filterPins(pins, query);
+  const projects = pinProjects(pins);
+  const picked = validChoice(project, ["all", ...projects.map((p) => p.name)], "all");
+  const shown = filterPins(pins, query, picked);
   const filtering = query.trim() !== "";
+  const filtered = filtering || picked !== "all";
+  const scopedTotal = picked === "all" ? pins.length : (projects.find((p) => p.name === picked)?.count ?? 0);
 
   const unpin = async (p: Pin) => {
     try {
@@ -45,13 +50,27 @@ export function AllPins() {
             autoCorrect="off"
             spellCheck={false}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
-          {filtering && <span className="find-count" aria-live="polite">{shown.length}/{pins.length}</span>}
+          {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}
         </div>
       )}
       <main className="content">
         <OfflineNote />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+        {(projects.length >= 2 || filtered) && (
+          <div className="toolbar chips" role="group" aria-label="Filter pinned messages">
+            {projects.length >= 2 && (
+              <>
+                <button className="chip-btn" aria-pressed={picked === "all"} onClick={() => setProject("all")}>All · {pins.length}</button>
+                {projects.map((p) => (
+                  <button key={p.name} className="chip-btn" aria-pressed={picked === p.name} onClick={() => setProject(p.name)}>{p.name} · {p.count}</button>
+                ))}
+              </>
+            )}
+            {filtered && <button type="button" className="chip-btn" onClick={() => (setProject("all"), setQuery(""))}>Clear filters</button>}
+          </div>
+        )}
         {list.data && pins.length === 0 && <div className="notice">Nothing pinned yet. Tap Pin under a message in a transcript.</div>}
         {pins.length > 0 && shown.length === 0 && <div className="notice">No pinned message matches.</div>}
         {shown.map((p) => (

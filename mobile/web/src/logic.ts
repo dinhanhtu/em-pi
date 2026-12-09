@@ -424,8 +424,16 @@ export function filterProjects(projects: Project[], query: string): Project[] {
 export const pinWho = (kind: Pin["kind"]): string => (kind === "user" ? "You" : kind === "assistant" ? "Agent" : kind === "tool" ? "Tool call" : "Tool result");
 
 /** Pinned messages whose project, session title, kind or snippet contain every typed word (any case). */
-export function filterPins(pins: Pin[], query: string): Pin[] {
-  return filterWords(pins, query, (p) => `${p.project ?? ""} ${p.title ?? ""} ${pinWho(p.kind)} ${p.snippet}`);
+/** Distinct projects represented in a list of pins (most recently pinned order preserved). */
+export function pinProjects(pins: readonly Pin[]): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const p of pins) if (p.project) counts.set(p.project, (counts.get(p.project) ?? 0) + 1);
+  return [...counts].map(([name, count]) => ({ name, count }));
+}
+
+export function filterPins(pins: Pin[], query: string, project = "all"): Pin[] {
+  const scoped = project === "all" ? pins : pins.filter((p) => p.project === project);
+  return filterWords(scoped, query, (p) => `${p.project ?? ""} ${p.title ?? ""} ${pinWho(p.kind)} ${p.snippet}`);
 }
 
 /** What a pin lists for an entry: a tool result is led by the tool's name, as its summary line is. */
