@@ -163,7 +163,7 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   running. `EM_BIN` (default `em`) overrides what it runs. A **Project** picker chooses the project: every folder under
   `~/Develop` (`EM_PI_PROJECTS_DIR`) that already has a task board (`.em-sdd/data/lifecycle.db`), em first, and
   **All projects**, which lists each project's tasks under its name. A project whose tasks cannot be read is named
-  above the list and the rest still show. The choice is kept on the phone. **Search tasks** filters the loaded list by project, feature, id, description and status (every word must match) and opens the features that match. `GET /api/em/tasks?status=&project=<folder>|all`
+  above the list and the rest still show. The choice is kept on the phone. **Search tasks** filters the loaded list by project, feature, id, description and status (every word must match, Escape clears it, and an empty search offers *Search all statuses*, *All projects*, and *Clear search*) and opens the features that match. `GET /api/em/tasks?status=&project=<folder>|all`
   accepts only a listed folder; anything else falls back to the first. (`EM_PROJECT_ROOT` is no longer read.)
   Tap a task for two actions. The status chips set it to `todo`, `in-progress`, `done`, `blocked` or `failed`
   (`POST /api/em/tasks/status {project, id, status}`, which runs `em update-task`; the project must be a listed one

@@ -60,12 +60,24 @@ export function Tasks() {
           autoCorrect="off"
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
         {filtering && list.data && <span className="select-hint">{shown.length} of {list.data.tasks.length}</span>}
       </div>
       {list.error && <div className="error">Could not load tasks: {list.error}</div>}
       {list.loading && !list.data && <div className="notice">Loading tasks…</div>}
-      {list.data && groups.size === 0 && <div className="notice">{filtering ? "No task matches." : "No tasks."}</div>}
+      {list.data && groups.size === 0 && (
+        <div className="notice">
+          {filtering ? `No ${status === "all" ? "" : `${status} `}task matches.` : "No tasks."}
+          {filtering && (
+            <div className="toolbar chips" style={{ justifyContent: "center", marginTop: 8, marginBottom: 0 }}>
+              {status !== "all" && <button type="button" className="chip-btn" onClick={() => setStatus("all")}>Search all statuses</button>}
+              {project !== "all" && projects.length > 1 && <button type="button" className="chip-btn" onClick={() => setProject("all")}>All projects</button>}
+              <button type="button" className="chip-btn" onClick={() => setQuery("")}>Clear search</button>
+            </div>
+          )}
+        </div>
+      )}
       {[...groups].map(([name, features]) => (
         <div key={name}>
           {name && <div className="section-label">{name}</div>}
