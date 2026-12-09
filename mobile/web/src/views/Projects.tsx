@@ -14,9 +14,14 @@ export function Projects() {
   const list = usePoll<{ projects: Project[] }>("/api/projects");
   const [recent, rememberProject] = useRecent(RECENT_PROJECTS_KEY);
   const [query, setQuery] = useState("");
+  const [openOnly, setOpenOnly] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = useMemo(() => orderProjects(filterProjects(list.data?.projects ?? [], query), recent), [list.data, query, recent]);
+  const all = list.data?.projects ?? [];
+  const openCount = all.filter((p) => p.open > 0).length;
+  const shown = useMemo(() => orderProjects(filterProjects(openOnly ? all.filter((p) => p.open > 0) : all, query), recent), [all, openOnly, query, recent]);
+  const filtering = query.trim() !== "";
+  const filtered = openOnly || filtering;
 
   const open = async (p: Project, agent?: string, terminal = false) => {
     setOpening(p.name);
@@ -47,14 +52,25 @@ export function Projects() {
           autoCorrect="off"
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && shown.length === 1 && void open(shown[0]!.project)}
+          onKeyDown={(e) => (e.key === "Escape" ? setQuery("") : e.key === "Enter" && shown.length === 1 && void open(shown[0]!.project))}
         />
-        <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${list.data.projects.length}` : ""}</span>
+        <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${openOnly ? openCount : all.length}` : ""}</span>
       </div>
       <main className="content">
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+        {(openCount > 0 || filtered) && (
+          <div className="toolbar chips" role="group" aria-label="Filter projects">
+            {(openCount > 0 || openOnly) && (
+              <>
+                <button className="chip-btn" aria-pressed={!openOnly} onClick={() => setOpenOnly(false)}>All · {all.length}</button>
+                <button className="chip-btn" aria-pressed={openOnly} onClick={() => setOpenOnly(true)}>Open now · {openCount}</button>
+              </>
+            )}
+            {filtered && <button type="button" className="chip-btn" onClick={() => (setOpenOnly(false), setQuery(""))}>Clear filters</button>}
+          </div>
+        )}
         {!list.data && !list.error && <div className="notice">Loading projects…</div>}
-        {list.data && shown.length === 0 && <div className="notice">{query ? "No project matches." : "No project folders found."}</div>}
+        {list.data && shown.length === 0 && <div className="notice">{filtered ? "No project matches." : "No project folders found."}</div>}
         {shown.map(({ project: p, recent: isRecent }) => (
           <div className="card project-row" key={p.name}>
             <button className="grow project-open" disabled={opening !== null} onClick={() => void open(p)}>

@@ -395,7 +395,10 @@ Spec: `specs/002-session-transcripts/`.
   a draft older than a week is dropped.
 - **Sessions tab.** The 60 newest files in `~/.omp/agent/sessions`
   (`OMP_SESSIONS_DIR` overrides), newest first, with project, title, time and
-  size. Tap one to read it: the last 40 messages load first and *Load earlier*
+  size. Searching shows a scoped `n/total` match count, clears on Escape, and
+  when no session matches under active filters offers one-tap widening buttons
+  (*All agents*, *Show closed too*, *All sessions*, *Clear search*) beside *Clear filters*.
+  Tap a session to read it: the last 40 messages load first and *Load earlier*
   pages back. Files reach 150 MB, so a page reads backward from a byte cursor
   in 1 MB chunks and never loads the whole file.
 - **Offline copies.** The service worker (`mobile/web/public/sw.js`, helpers in `sw-cache.js`) keeps the app files
@@ -691,7 +694,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   against, and agy writes no usage.
 - **Open a project with an agent.** Each row of *Open a project* has *omp*, *claude* and *agy* buttons beside its name: one tap
   opens the project in a new tmux window and starts that agent there, with the same command and full permissions as the pane's own
-  open-an-agent buttons, then shows the pane. Tapping the name still opens a plain shell. `POST /api/projects/open {name, agent?}`
+  open-an-agent buttons, then shows the pane. Tapping the name still opens a plain shell; when projects already have panes open, *All* / *Open now* chips narrow to active ones, *Clear filters* resets both, and Escape clears the search box. `POST /api/projects/open {name, agent?}`
   (write token): an agent other than `omp`, `claude` or `agy` is refused before anything is opened, so the body can never type
   anything else into a shell.
 - **Headless tmux.** Opening a project (or resuming a session) while no tmux server is running starts one first: `systemd-run

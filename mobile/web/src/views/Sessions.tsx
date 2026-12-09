@@ -29,11 +29,16 @@ export function Sessions() {
   const effectiveOpen = onlyOpen && (!list.data || openCount > 0);
   const effectiveRoutine = onlyRoutine && (!list.data || routineCount > 0);
   const which = list.data ? validRoutinePick(rawWhich, routineNames) : (rawWhich || null);
-  const shown = filterSessions(rows, agent, query).filter((r) => !effectiveOpen || openBy.has(r.id)).filter((r) => !effectiveRoutine || (which ? r.routine === which : r.routine));
+  const scoped = rows
+    .filter((r) => agent === "all" || r.agent === agent)
+    .filter((r) => !effectiveOpen || openBy.has(r.id))
+    .filter((r) => !effectiveRoutine || (which ? r.routine === which : r.routine));
+  const shown = filterSessions(scoped, "all", query);
+  const filtering = query.trim() !== "";
   const sum = summarizeSessions(shown);
   const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= limit);
   const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => r.agent === a).length);
-  const hasFilters = agent !== "all" || effectiveOpen || effectiveRoutine || query.trim() !== "";
+  const hasFilters = agent !== "all" || effectiveOpen || effectiveRoutine || filtering;
   const clearFilters = () => {
     setQuery("");
     setAgent("all");
@@ -46,7 +51,18 @@ export function Sessions() {
     <>
       <ContentSearch />
       <div className="toolbar">
-        <input type="search" value={query} placeholder="Search title, project, path" aria-label="Search sessions" onChange={(e) => setQuery(e.target.value)} />
+        <input
+          type="search"
+          value={query}
+          placeholder="Search title, project, path"
+          aria-label="Search sessions"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        />
+        {filtering && list.data && <span className="find-count" aria-live="polite">{shown.length}/{scoped.length}</span>}
       </div>
       <div className="toolbar chips">
         {AGENTS.map((a) => (
@@ -68,7 +84,21 @@ export function Sessions() {
       )}
       {list.error && <div className="error">Could not load sessions: {list.error}</div>}
       {list.loading && !list.data && <div className="notice">Loading sessions…</div>}
-      {list.data && shown.length === 0 && <div className="notice">No sessions match.</div>}
+      {list.data && shown.length === 0 && (
+        <div className="notice">
+          {rows.length === 0
+            ? "No sessions found."
+            : `No ${agent === "all" ? "" : `${agent} `}${effectiveRoutine ? (which ? `${which} ` : "routine ") : ""}${effectiveOpen ? "open " : ""}sessions match.`}
+          {hasFilters && rows.length > 0 && (
+            <div className="toolbar chips" style={{ justifyContent: "center", marginTop: 8, marginBottom: 0 }}>
+              {agent !== "all" && <button type="button" className="chip-btn" onClick={() => setAgent("all")}>All agents</button>}
+              {effectiveOpen && <button type="button" className="chip-btn" onClick={() => setOnlyOpen(false)}>Show closed too</button>}
+              {effectiveRoutine && <button type="button" className="chip-btn" onClick={() => (setOnlyRoutine(false), setRawWhich(""))}>All sessions</button>}
+              {filtering && <button type="button" className="chip-btn" onClick={() => setQuery("")}>Clear search</button>}
+            </div>
+          )}
+        </div>
+      )}
       {shown.map((s) => (
         <article className="card" key={s.id}>
           <a href={`#/session/${s.id}`} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
