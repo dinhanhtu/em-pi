@@ -28,28 +28,7 @@ Read `owasp-checklist.md` for the full OWASP Top 10 checklist — per-category b
    - Review database query construction
    - Examine file operations and path handling
 
-4. **Report Format**
-   ```markdown
-   # Security Scan Report
-
-   ## Summary
-   - Critical: X
-   - High: Y
-   - Medium: Z
-   - Low: W
-
-   ## Critical Issues
-   ### [OWASP Category] Issue Title
-   **File**: path/to/file.js:123
-   **Severity**: Critical
-   **Description**: Detailed explanation
-   **Proof of Concept**: Code example
-   **Remediation**: How to fix
-   
-   ## Recommendations
-   1. Immediate fixes needed
-   2. Best practices to implement
-   ```
+4. **Report Format** — see `references/report-format.md` §1 (markdown template: Summary counts, per-issue block with File/Severity/Description/PoC/Remediation, Recommendations list)
 
 5. **Severity Levels**
    - **Critical**: Direct path to exploitation (SQL injection, auth bypass)

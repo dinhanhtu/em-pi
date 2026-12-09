@@ -56,13 +56,7 @@ Estimate `Human FE` and `Human BE` independently per task. `Total Dev = FE + BE`
 
 Apply per-category rates from `saving-rates.md`. Do not use a flat 50%.
 
-```
-AI FE = Human FE × (1 − saving_rate)
-AI BE = Human BE × (1 − saving_rate)
-AI Self-Test total = Σ (self_test_overhead_d per task)   ← not scaled ×2.5
-AI Total (incl. self-test) = AI FE + AI BE + AI Self-Test total
-Effective AI saving % = 1 − (AI FE + AI BE + AI Self-Test) / (Human FE + Human BE)
-```
+see `references/formulas.md` §1 (AI FE/BE/Self-Test derivation formulas and effective saving % formula)
 
 For integration tasks: add +1.0 h-day / +0.55 AI-day overhead to BE. Set `integration: true` on the task row.
 
@@ -74,19 +68,7 @@ Read `sizing-heuristics.md` → "Dev self-test overhead" for per-complexity band
 
 Encode all judgment into `estimate.json` (see `references/estimate-json.md` for the full field table and default rates). Then:
 
-```bash
-# Print a minimal starting template
-em estimate example > my-project-estimate.json
-
-# Validate + show all computed figures (exits 2 on any error)
-em estimate calc my-project-estimate.json
-
-# Build XLSX + HTML to docs/backlog/srs/estimates/
-em estimate build my-project-estimate.json
-
-# Or specify output directory and formats
-em estimate build my-project-estimate.json --out-dir /tmp/estimates --formats xlsx,html
-```
+see `references/commands.md` §1 (em estimate example / calc / build commands with output-dir flag)
 
 The tool enforces:
 - All derived figures computed from formulas

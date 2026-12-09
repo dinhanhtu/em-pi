@@ -15,22 +15,7 @@ can be tested. Convert that half; leave the judgment in the skill.
 
 ## 1. Survey
 
-Rank skills by shell lines in fenced blocks, then read the top ones' blocks:
-
-```bash
-cd .claude/skills && python3 - <<'PY'
-import os,re,glob
-rows=[]
-for d in sorted(os.listdir('.')):
-    n=0
-    for f in glob.glob(d+'/**/*.md',recursive=True):
-        for m in re.finditer(r'```(?:bash|sh|shell)\n(.*?)```',open(f).read(),re.S):
-            n+=len([l for l in m.group(1).splitlines() if l.strip() and not l.strip().startswith('#')])
-    if n: rows.append((n,d))
-for n,d in sorted(rows,reverse=True)[:30]: print(n,d)
-PY
-em --help      # an `em` command may already do it: replace the recipe, write no code
-```
+Rank skills by shell lines in fenced blocks, then read the top ones' blocks (script + `em --help` check): `references/survey.md §1` (fields: per-skill shell-line count, top-30 ranking).
 
 Also grep skills for MCP tool names (`search_project`, `mcp_run`, `import_tasks`, `index_project`):
 `required_tools:` frontmatter lines are declarations, not call sites — leave them.

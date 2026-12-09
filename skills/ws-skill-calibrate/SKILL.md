@@ -26,14 +26,7 @@ em sim skills lint --json
 
 Parse the JSON output. Group findings by kind:
 
-| Kind | What it means | Action |
-|---|---|---|
-| `collision` | Two skills claim the same phrase | Step 2 |
-| `malformed_skill` | Missing description or too long | Fix the field, re-run |
-| `orphan_phrase` | Table row names a nonexistent skill | Remove the row or create the skill |
-| `phraseless_skill` | Skill has no trigger phrase | Add one to the description or table |
-| `invalid_exemption` | Exemption owners don't match actual claimants | Update the exemption |
-
+see `references/lint-kinds.md` §1 (kind → meaning → action lookup for all five finding types)
 If **zero error findings** → skip to Step 3 (routing).
 If **format_version error** → stop and report: the exemption file has an unsupported version.
 
@@ -41,15 +34,7 @@ If **format_version error** → stop and report: the exemption file has an unsup
 
 For each `collision` finding, present:
 
-```
-COLLISION: '<phrase>'
-  Owner A: <skill-name-A>
-    Description: "<description-A>"
-    Source: <file>:<line>
-  Owner B: <skill-name-B>
-    Description: "<description-B>"
-    Source: <file>:<line>
-```
+see `references/collision-display.md` §1 (per-collision block format to surface to user)
 
 Read `references/collision-resolution.md` for the three resolution options: §1 reassign weaker owner's description, §2 move phrase to instruction table only, §3 add reviewed exemption (with JSON template and maintenance warning).
 

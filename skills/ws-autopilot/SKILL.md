@@ -68,14 +68,7 @@ Otherwise just launch and return the run ID.
 
 ### 6. Report
 
-Show a summary table:
-
-```
-Feature                      | State   | Tasks
------------------------------|---------|------
-045-rust-playbook-execution  | running | 3 todo
-046-rust-knowledge-capsule   | queued  | 2 todo
-```
+Print a summary table (columns: Feature | State | Tasks) — see §1 in `references/report-format.md` for the exact format.
 
 ## Session isolation guarantee
 
@@ -83,30 +76,11 @@ Feature                      | State   | Tasks
 starts with a blank context — equivalent to opening a new terminal and typing the command fresh.
 No `/clear` is needed.
 
-**AI-runner policy (account safety).** Automating a subscription-logged-in CLI can breach the
-vendor's terms and get the account locked, so `em` enforces this in code (`rust-core/src/ai_policy.rs`):
-
-- Nothing runs unless `EM_ALLOW_AI_RUNNERS=1` is set in the environment. Without it the run fails at once.
-- Only API-key runners run: `claude` with `ANTHROPIC_API_KEY` (or a gateway token / `LITELLM_MASTER_KEY`),
-  `api-gateway`/`local`, `api-gemini`. `CLAUDE_CODE_OAUTH_TOKEN` is never forwarded.
-- `agy`, `opencode`, `codex`, `pi` and `gemini` are refused outright.
-
-Do not work around a refusal (a wrapper script, a different `AI_CLI_CMD`): tell the user.
+**AI-runner policy (account safety).** See §2 in `references/ai-runner-policy.md` for the full rules (env var, allowed runners, refused runners). Do not work around a refusal: tell the user.
 
 ## Subagent delegation
 
-Not every task needs a full `em orchestrate` session. Use `em subagent`
-for bounded, text-in/text-out work that needs no file access or multi-step reasoning:
-
-| Task type | Use |
-|-----------|-----|
-| Full feature implementation | `em orchestrate <slug>` (isolated subprocess) |
-| Native subagent with tool access | Claude `Agent` tool |
-| Lint/format fix, one-liner patch, code snippet | `em subagent --runner local "..."` |
-
-`em subagent` is fastest for cheap text tasks — no session startup overhead, uses
-the LLM gateway. It needs `EM_ALLOW_AI_RUNNERS=1` and refuses `--runner agy|opencode|codex`.
-The response is raw text; you apply it yourself.
+Not every task needs a full `em orchestrate` session. Use `em subagent` for bounded, text-in/text-out work. See §3 in `references/subagent-routing.md` for the routing table (feature impl / native subagent / lint patch). Needs `EM_ALLOW_AI_RUNNERS=1`, refuses `--runner agy|opencode|codex`; response is raw text — you apply it.
 
 ## Rules
 

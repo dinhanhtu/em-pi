@@ -36,15 +36,7 @@ Compare the plan against the C4 architecture model. Read `references/review-deta
 
 Read the spec's `## Non-Functional Requirements` section (added by `sdd-specify`). For each NFR:
 
-| NFR Category | Check |
-|---|---|
-| Performance / latency | Plan names the hot path; no unbounded queries |
-| Scalability | Plan identifies where load grows; any caching/pagination if needed |
-| Security | Auth boundary defined; no secrets in logs; input validated at entry |
-| Reliability / availability | Failure modes described; no single point of failure introduced |
-| Maintainability | No premature abstraction AND no spaghetti; complexity is documented |
-| Data integrity | Transactions/rollback considered for any write path |
-| Observability | Key operations emit a log line or metric |
+see `references/gates.md` §1 (NFR category checklist with per-category checks)
 
 Rate each as: **COVERED** / **PARTIAL** (plan mentions it but vaguely) / **MISSING** (not addressed).
 
@@ -90,18 +82,7 @@ Write `specs/{slug}/sa-review.md` — read `sa-review-template.md` for the full 
 
 ### Step 7 — Report
 
-```
-🏛️  SA REVIEW: {slug}
-   Status: PASS | PASS WITH WARNINGS | BLOCKED
-   Arch alignment: ✅/⚠️/❌  (violations: N)
-   NFR coverage:   COVERED:N  PARTIAL:N  MISSING:N
-   Coupling risks: N
-   ADR: ADR-NNN created | none warranted
-   Blocking issues: N
-   Warnings: N
-   Report: specs/{slug}/sa-review.md
-▶ Next: /sdd-tasks {slug}  (or fix blocking issues first)
-```
+see `references/gates.md` §2 (full SA review report format template)
 
 ## RULES
 

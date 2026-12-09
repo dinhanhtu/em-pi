@@ -116,15 +116,7 @@ Verdict: `[PASS]` → record "Security: PASS" in task notes, proceed. `[FAIL]` �
 
 1. Edit `specs/{slug}/tasks.md` — `[ ]` → `[x]` for this task
 2. `git add {changed-files} specs/{slug}/tasks.md` — no `git add -A`; never stage `.env`/secrets
-3. Commit (pre-authorized — do NOT use `--no-verify`; hooks must run):
-   ```
-   git commit -m "feat({slug}): <task-description>
-
-   Task: <task-id>
-   Lint: PASS
-   Tests: PASS (or N/A)
-   Security: PASS"
-   ```
+3. Commit using format in `references/commit-format.md` §1 (pre-authorized — do NOT use `--no-verify`; hooks must run)
 4. `git rev-parse --short HEAD` — capture hash
 5. `bash em update-task <task-id> --status done --time <minutes> --notes "<summary with commit hash, lint, test, Security: PASS>" --tokens <total> --implementer <claude|gemini|human> --model <model-id>`
 6. Move to next task in dependency order
@@ -146,13 +138,4 @@ Read `post-batch-review.md` for the full checklist (diff review, full security s
 
 ## Next steps (after all tasks complete)
 
-```
-/ws-review                   — correctness, consistency, scope, missing tests
-/ws-security                 — auth flows, injection chains, hardcoded secrets
-/ws-lint                     — formatting and static analysis
-/sdd-e2e {slug}              — Playwright acceptance tests (web-UI projects only)
-/sdd-behavior-audit {slug}   — gap check: behavior store vs implementation
-/sdd-audit {slug}            — AC coverage matrix per acceptance criterion
-/ws-harness-scan             — cassette coverage and harness health
-/ws-skill-calibrate          — fix trigger collisions and improve routing accuracy
-```
+see `references/next-steps.md` §1 (ws-review, ws-security, ws-lint, sdd-e2e, sdd-behavior-audit, sdd-audit, ws-harness-scan, ws-skill-calibrate)

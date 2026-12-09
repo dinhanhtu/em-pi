@@ -7,26 +7,7 @@ description: Use when creating a git commit — stages relevant files, writes a 
 
 ## Format
 
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
-```
-
-### Types
-| Type | Use for |
-|---|---|
-| `feat` | New feature |
-| `fix` | Bug fix |
-| `docs` | Documentation only |
-| `style` | Formatting, whitespace |
-| `refactor` | Neither fix nor feature |
-| `perf` | Performance improvement |
-| `test` | Tests |
-| `chore` | Build, deps, tooling |
-| `ci` | CI/CD configuration |
+→ `references/format-and-types.md §1` — template (`<type>(<scope>): <subject>\n\n<body>\n\n<footer>`) and full type table (feat/fix/docs/style/refactor/perf/test/chore/ci).
 
 ### Rules
 - Subject ≤ 50 chars; hard limit 72
@@ -59,21 +40,4 @@ Each commit does ONE thing. If `git diff --cached` spans multiple unrelated comp
 
 ## Examples
 
-```
-feat(task-implementer): add RAG search for blocked tasks
-
-When a task blocks due to missing spec info, search the knowledge
-base and retry with the additional context.
-
-Closes #42
-```
-
-```
-fix(taskboard): resolve stuck running button in batch modal
-
-Polling only checked specific states instead of != 'in-progress'.
-```
-
-```
-chore(deps): bump rust edition to 2024
-```
+→ `references/examples.md §2` — three verbatim examples: feat with Closes, fix with body, chore one-liner.

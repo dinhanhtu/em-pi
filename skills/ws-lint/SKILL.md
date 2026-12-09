@@ -14,28 +14,11 @@ em lint --verbose    # full tool output
 ```
 
 Output starts with exactly one of `[PASS]` or `[FAIL]` and exits 1 on `[FAIL]`. It is then grouped by
-language, each with its `fmt` and `lint` result:
-
-```
-### Rust [FAIL]
-- fmt: OK  (cargo fmt --all -- --check)
-- lint: FAIL  (cargo clippy --all -- -D warnings)
-    <first lines of tool output>
-```
+language, each with its `fmt` and `lint` result — see `references/output-and-languages.md` §1 (output block example).
 
 ## What it runs
 
-| Manifest | Format check | Lint |
-|---|---|---|
-| `Cargo.toml` | `cargo fmt --all -- --check` | `cargo clippy --all -- -D warnings` (`--no-default-features` on macOS) |
-| `package.json` | `npm run format:check` if that script exists, else `npx prettier --check .` | `npm run lint` if it exists, else `npx eslint .` |
-| `pyproject.toml` / `setup.py` | `ruff format --check .` (else `black --check .`) | `ruff check .` (else `flake8 .`) |
-| `go.mod` | `gofmt -l .` (any output = fail) | `golangci-lint run` |
-| `flake.nix` / `*.nix` | `nixfmt --check .` (else `alejandra --check .`) | `statix check .` |
-| `deno.json` | `deno fmt --check` | `deno lint` |
-
-Every detected language runs, format before lint, and a failure never stops later steps. A tool that
-is not installed prints `[SKIPPED] — tool not found: <tool>`; it does not fail the run.
+Every detected manifest triggers its own format-before-lint pair; a tool absent prints `[SKIPPED] — tool not found: <tool>` and does not fail the run — see `references/output-and-languages.md` §2 (per-language commands table).
 
 ## Rules
 

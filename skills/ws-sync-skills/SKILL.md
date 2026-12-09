@@ -20,21 +20,7 @@ the lint reports errors. Then rebuild the binary so the updated templates are em
 em sync-skills --pi /home/travis/Develop/em-pi/skills   # or: export EM_PI_SKILLS=… once
 ```
 
-Without `--pi` the last target is skipped. The command writes these targets in one pass:
-
-| Target | Format |
-|---|---|
-| `.claude/commands/` | direct copy of skills |
-| `.gemini/commands/` | direct copy (no `model:` — loads with any model) |
-| `.gemini/skills/<n>/SKILL.md` | `name:` + `tags:` only, no `model:`, no `required_tools:` |
-| `.opencode/commands/` | direct copy |
-| `.opencode/skills/<n>/SKILL.md` | `name:` prepended, rest preserved |
-| `.cursor/commands/` | direct copy |
-| `~/.gemini/skills/<n>/SKILL.md` | global Gemini skills (shared across projects) |
-| `~/.gemini/antigravity-cli/skills/<n>/SKILL.md` | global Antigravity (agy) skills |
-| `~/.config/opencode/skills/<n>/SKILL.md` | global OpenCode skills (shared across projects) |
-| `<--pi dir>/<n>/` | em-pi (`@em-ai/pi-skills`): same layout as `.gemini/skills/` |
-
+Without `--pi` the last target is skipped. See `references/targets-table.md` §1 for the full target table (columns: Target path, Format/frontmatter rules).
 Whole skill folders are copied, not just `SKILL.md`: projects run scripts from the em-pi copy
 (for example a husky hook calling a script under `em-pi/skills/<skill>/scripts/`), and a stale
 `scripts/` fails there. A file removed from a skill is removed from every mirror; skills that
@@ -61,17 +47,7 @@ Do not `git add -A` there: the repo may also show a modified submodule pointer a
 caches that are not part of this sync.
 
 ### Step 4 — Commit (em repo)
-
-Stage and commit the changed files in this repo:
-- `.claude/commands/`
-- `.gemini/commands/`
-- `.gemini/skills/`
-- `.opencode/commands/`
-- `.opencode/skills/`
-- `.cursor/commands/`
-- `rust-core/src/assets/templates/` (refreshed by the rebuild in Step 2)
-
-Note: `~/.gemini/skills/`, `~/.gemini/antigravity-cli/skills/`, and `~/.config/opencode/skills/` are global (home dir) — they are synced but not committed to this repo.
+Stage and commit the changed files in this repo — see `references/commit-files.md` §2 for the full list (7 dirs plus note on global home-dir targets not committed).
 
 ## Rules
 

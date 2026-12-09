@@ -91,10 +91,7 @@ SRS has no concentrated failure patterns.
 
 Read any appendix or section listing open questions, unresolved items, or decisions pending stakeholder confirmation.
 
-Format:
-```
-| # | Decision | What to assume if you implement now | Recommended default |
-```
+Format: see `references/output-formats.md` §1 (Open Decisions table columns).
 
 ### Step 7 — Write the File
 
@@ -108,19 +105,7 @@ The SHA-256 enables idempotency: if unchanged, report "brief is current" and exi
 
 Structure the document using the sections chosen in Step 3. No required order beyond:
 narrative context first, reference material (glossary) last.
-
-Report to user:
-```
-✅ Developer Context Brief → specs/<slug>/developer-brief.md
-
-  Domain:      <what kind of system this is>
-  Source:      <file(s)>, <language>
-  Sections:    <list of sections written>
-  Open items:  <N> decisions still unresolved (see §Open Decisions)
-
-Key insight: <one sentence — the single most important thing a developer must understand>
-▶ Next: /sdd-clarify <slug>
-```
+Report to user: see `references/output-formats.md` §2 (completion summary format).
 
 ## RULES
 

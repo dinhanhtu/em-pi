@@ -53,38 +53,12 @@ Then run these cross-checks and list any that fail:
 
 ## Step 3 — Probes
 
-For every `partial`, `claimed`, or gate-adjacent criterion write 1–2 interview probes. Draw from
-`jq .engineering_principles .em-sdd/rules.json` so the bar matches how this team reviews code:
-
-| JD area | Probe pattern | Strong answer must contain |
-|---|---|---|
-| SOLID / design | "Here is a handler that parses, queries and formats. What breaks at 10x and how do you split it?" (SOLID-S, CA-3) | one reason to change, thin handler, use case, port at the consumer |
-| Clean Architecture | "Where does the DB driver import live, and why can't the domain see it?" (CA-1, SOLID-D) | dependency rule, composition root, how it is tested without a DB |
-| Over-abstraction | "When did you refuse an interface/layer an agent proposed?" (proportionality) | named second implementation or test seam, or the deletion |
-| Microservices | "Walk the boundary you drew. Who owns the data? What fails when service B is slow?" (distributed_design) | context, data ownership, timeout/retry/idempotency, what they would change |
-| Monolith judgement | "When would you not split this?" | a real force list, not fashion |
-| Data | "Add a NOT NULL column to a 200M-row table with zero downtime." (data_modeling.safe_migrations) | expand/contract, batched backfill, CONCURRENTLY, rollback |
-| REST | "Design retry-safe `POST /payments`." (api_design.idempotency) | Idempotency-Key, replay result, error contract |
-| Testing | "A bug was fixed. Show me the test that proves it." (testing.bug_fix_requires_repro) | fails before / passes after, no mock echo, coverage as a floor |
-| AI-first | "Tell me about plausible-but-wrong agent code: how you caught it and which fundamental caught it." | a specific defect, the principle/test that caught it, what they changed in their guardrails |
-| Ownership | "A metric disagreed with your plan after release. What did you do?" (product_mindset.close_the_loop) | instrumentation, rollback or rewrite of own work |
-| Async | "Write the 5-line decision note you'd leave for a colleague who is asleep." | context, options, choice, reason, next step |
-
-Each probe lists the **follow-up that exposes a keyword-only answer** ("what did that cost you / what broke / what
-would you do differently").
+For every `partial`, `claimed`, or gate-adjacent criterion write 1–2 interview probes. See `references/probe-bank.md` §1 (JD area, probe pattern, strong answer must contain; sourced from `jq .engineering_principles .em-sdd/rules.json`).
+Each probe lists the **follow-up that exposes a keyword-only answer** ("what did that cost you / what broke / what would you do differently").
 
 ## Step 4 — Write the scorecard
 
-Save `docs/hiring/<role-slug>/<candidate-id>-screen.md` (use an id, not the name). Sections, in order:
-
-1. **Recommendation** — `advance | probe | decline (gate: G-n)` and the two facts that drive it.
-2. **Gates table** — id, requirement (JD words), verdict, evidence quote, where.
-3. **Core / Supporting / Nice-to-have table** — same columns, plus weight. Weighted score is shown **only** as
-   `met-weight / total-weight` per tier, never a single number that hides a failed gate.
-4. **Cross-check failures**.
-5. **Probes** — grouped by criterion, each with its follow-up.
-6. **Not visible on paper** — items to assess live.
-7. **Assumed** — every assumption as `Assumed: X — say otherwise and I change it`.
+Save `docs/hiring/<role-slug>/<candidate-id>-screen.md` (use an id, not the name). Follow the 7-section format in `references/scorecard-format.md` §2 (Recommendation, Gates table, Core/Supporting/Nice-to-have table, Cross-check failures, Probes, Not visible on paper, Assumed).
 
 Chat reply: the recommendation, the failed gates (if any), and the file path. Nothing else.
 

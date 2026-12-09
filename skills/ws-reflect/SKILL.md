@@ -17,15 +17,8 @@ Project slug:
 ## Step 2 — Extract learnings
 
 From the conversation history and changes above, identify **3–5 non-obvious findings** worth
-persisting across sessions. Use these types:
-
-| type        | When to use                                              |
-|-------------|----------------------------------------------------------|
-| `gotcha`    | Surprising behavior, env quirk, non-obvious constraint   |
-| `decision`  | Architectural/design choice made and the reason          |
-| `preference`| User expressed a preference for how things should work   |
-| `bug-fix`   | Root cause + fix that isn't obvious from the code alone  |
-| `architecture` | System boundary, data-flow, or module relationship    |
+persisting across sessions. Choose a type for each — see §1 (`references/memory-types-table.md`)
+for the full table (gotcha · decision · preference · bug-fix · architecture).
 
 **Skip** anything derivable from `git log`, the code, or CLAUDE.md. Skip ephemeral task
 context that won't matter next session. If nothing non-obvious was learned, say so explicitly —
@@ -37,38 +30,14 @@ do NOT manufacture memories.
 
 Memory dir: `/home/travis/.claude/projects/-home-travis-Develop-em/memory/`
 
-For each finding, write a new file (or update an existing one if the slug already exists):
-
-```
----
-name: <short-kebab-slug>
-description: <one-line summary — used to decide relevance in future conversations>
-metadata:
-  type: <feedback | project | user | reference>
----
-
-<finding body>
-For feedback/project types: lead with the rule/fact, then **Why:** line and **How to apply:** line.
-```
-
-Then add (or update) a pointer line in `MEMORY.md`:
-```
-- [Title](filename.md) — one-line hook (under 150 chars)
-```
-
-Keep MEMORY.md under 200 lines total. If it's getting long, consolidate stale entries.
+For each finding, write/update a file using the format in §2 (`references/memory-formats.md`,
+§2 "Local auto-memory file format"; fields: name, description, metadata.type, finding body).
+Then add/update a pointer line in `MEMORY.md` (§2 "MEMORY.md pointer line format"; keep under 200 lines).
 
 ### b) AI-hub shared memory (cross-agent — visible to Gemini too)
 
-Call `memory_add` for each finding:
-```
-memory_add({
-  content: "<finding — lead with the fact, include why it matters>",
-  project: "<basename of git root>",
-  type: "<gotcha|decision|preference|bug-fix|architecture>",
-  source: "claude"
-})
-```
+Call `memory_add` for each finding using the format in §2 (`references/memory-formats.md`,
+§2 "AI-hub shared memory call format"; fields: content, project, type, source).
 
 ## Step 4 — Report
 

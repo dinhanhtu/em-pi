@@ -96,26 +96,6 @@ For large documents: do `uc-list` first, confirm with the user, then expand each
 
 Read `references/review-checklist.md`. Extract the document text with python-docx (paragraphs + tables). Work through every checklist area.
 
-Report format per finding:
-```
-[Must-fix | Should-fix | Nice-to-have]
-Location: <section> → <use case> → <table>
-Problem:  <one sentence>
-Found:    "<quoted text>"
-Fix:      "<corrected form>"
-```
+see `references/review-finding-format.md` §1 (per-finding report block + closing verdict line)
 
-Close: one-line verdict + top 3 fixes. Offer corrected `.docx`.
-
-## SDD pipeline handoff
-
-The SRS is the upstream source for the SDD pipeline. Once the `.docx` is approved:
-
-| Next step | When | What it does with the SRS |
-|---|---|---|
-| `/sdd-intake <path-to-srs.docx>` | SRS is approved, ready to implement | Scores readiness dimensions, extracts every atomic requirement into `docs/input/requirements-inventory.json` (REQ-NNN entries with source citations) |
-| `/sdd-clarify <slug>` | After intake passes | Resolves remaining open decisions before spec authoring — paste the SRS as input |
-| `/sdd-specify <slug>` | After clarify passes | Reads the SRS use case flows, activity steps, and business rules to produce `spec.md` (user stories, FRs, ACs) |
-| `/sdd-trace-audit <slug>` | After implementation | Audits the full chain `REQ (SRS) → FR (spec.md) → TC → Task` — the SRS is the chain's root |
-
-The SRS `.docx` should live in `docs/input/` so `sdd-intake`, `sdd-clarify`, and `sdd-specify` can find it with `em doc map docs/input/<ticket>`.
+The SRS `.docx` should live in `docs/input/`. See `references/sdd-pipeline-handoff.md` §1 (command table: `/sdd-intake` → `/sdd-clarify` → `/sdd-specify` → `/sdd-trace-audit` with when/what columns).

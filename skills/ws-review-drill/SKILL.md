@@ -45,14 +45,8 @@ review prompts themselves are measured instead of trusted.
 
 ## Step 2 — Seal the key
 
-`$TMPDIR/em-drill-<id>/key.json`:
-
-```json
-{ "id": "drill-<yyyymmdd>-<n>", "source": "bug|pattern", "ref": "BUG-AIW-003 | SOLID-D | IP-002",
-  "defects": [ { "d": 1, "file": "src/x.rs", "lines": [40, 52], "claim": "<what is wrong, one sentence>",
-                 "fundamental": "<principle id / rule that exposes it>", "mechanical": false } ],
-  "decoys": [ { "file": "...", "lines": [..], "why_fine": "<looks odd but is correct>" } ] }
-```
+Write to `$TMPDIR/em-drill-<id>/key.json` — see §1 (`references/key-schema.md`) for the full JSON template
+(fields: `id`, `source`, `ref`, `defects[]` with `claim`+`fundamental`+`mechanical`, `decoys[]` with `why_fine`).
 
 Add 1–2 **decoys** (unusual but correct code) so recall cannot be won by flagging everything. Write the patch to
 `$TMPDIR/em-drill-<id>/change.patch` with a neutral message ("Refactor X to reduce duplication"), never naming the
@@ -67,22 +61,11 @@ defect or the bug.
 
 ## Step 4 — Score
 
-For each planted defect, compare against the reviewer's rows (a match is the same file, lines within ±3, and the
-same claim in substance):
-
-| outcome | meaning |
-|---|---|
-| `caught+kept` | in SWEEP and `must-fix`/`should-fix` in TRIAGE |
-| `caught+dropped` | in SWEEP but `dismissed`/`nit` in TRIAGE — the **filter** failed, not the sweep |
-| `missed` | not in the SWEEP — the **recall** failed |
-| `decoy-hit` | a decoy reported as must-fix without evidence — false positive |
-
-Also count `extra` findings: re-check each one against the code; a real one is `unplanted-valid` (report it, it is
-a genuine find, not a false positive), otherwise `false-positive`.
+For each planted defect, compare against the reviewer's rows — see §2 (`references/scoring-table.md`) for the
+outcome table (`caught+kept`, `caught+dropped`, `missed`, `decoy-hit`) and the `results.jsonl` line format.
 
 Report: `recall = caught / planted`, `kept = caught+kept / planted`, `false-positives`, and for every miss the
-`fundamental` that would have exposed it. Append one line to `.em-sdd/drills/results.jsonl`:
-`{ "id", "date", "mode", "source", "ref", "planted", "caught_kept", "caught_dropped", "missed", "false_positives" }`.
+`fundamental` that would have exposed it. Append one line to `.em-sdd/drills/results.jsonl` (§2 for field list).
 
 ## Step 5 — Close the loop
 

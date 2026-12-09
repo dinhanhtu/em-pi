@@ -27,15 +27,7 @@ Turns source files (quotation CSV/XLSX, requirements `.docx`, API spec PDFs) int
 
 Templates, doc types and the default brand are built into `em`; a `brand.json` beside the document (or one level up) overrides the brand.
 
-```bash
-DG="em docgen"
-$DG ingest <file>... --out docs/input/sources      # csv/xlsx/docx/pptx/pdf/md -> markdown + _sources.md index
-$DG init   <doc_type> docs/output --title "Koufu Mobile Ordering" [--version 1.0] [--author ...]
-$DG check  "docs/output/<doc>.md"                   # lint: front matter, placeholders, tables, images, numbering, Q-xxx
-$DG build  "docs/output/<doc>.md" [--formats docx,html] [--out DIR] [--no-render] [--keep]
-```
-
-Requirements: `pandoc` on `PATH`. Diagrams need Chrome/Chromium plus `mmdc`, `bunx` or `npx` (mermaid-cli is fetched on first use). `.pdf` ingest needs `pdftotext`. Set `PUPPETEER_EXECUTABLE_PATH` if Chrome is not on `PATH`. Offline or no Chrome: `--no-render` keeps html diagrams live (needs network when opened); docx always needs the renderer.
+see `references/commands.md` §1 (ingest / init / check / build commands and runtime requirements)
 
 ## Workflow
 
@@ -50,10 +42,7 @@ Requirements: `pandoc` on `PATH`. Diagrams need Chrome/Chromium plus `mmdc`, `bu
 
 ## What the build does
 
-- **docx**: pandoc with a generated reference document. A4, brand fonts and accent, numbered figure/table captions, table header fill and repeating header rows, column widths from content length, cover page (logo, title, subtitle, team, address, version/date/status), page header (logo + short title), page footer (title, version, company, Page X of Y), Word TOC field, optional page break before each level-1 heading, document properties.
-- **html**: one self-contained file. Sidebar index with scroll tracking, brand-coloured header, pre-rendered SVG diagrams with a full-size zoom overlay, tick-box review lines persisted in the browser, print stylesheet.
-- **logo**: PNG or JPEG from `brand.json` or front matter. Missing file is a warning, not an error.
-- **index tables**: `<!-- docgen:figures -->` and `<!-- docgen:tables -->` emit List of Figures and List of Tables; `<!-- docgen:toc -->` the contents.
+see `references/build-output.md` §1 (docx structure, html features, logo handling, index-table markers)
 
 ## Rules
 
