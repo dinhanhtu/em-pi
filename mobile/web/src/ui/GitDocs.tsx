@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
+import { filterWords } from "../logic.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { outline, resolveDocLink } from "../markdown.ts";
 import { Markdown } from "./Markdown.tsx";
+
+const SEARCH_FROM = 8;
 
 /** The project's Markdown files: pick one to read it as a page. */
 export function GitDocs({ base }: { base: string }) {
@@ -52,13 +55,30 @@ export function GitDocs({ base }: { base: string }) {
       </section>
     );
   }
-  const shown = (docs ?? []).filter((p) => p.toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = filterWords(docs ?? [], query, (p) => p);
+  const filtering = query.trim() !== "";
   return (
     <section className="git-section" aria-label="Markdown files">
       {error && <div className="error" role="alert">{error}</div>}
       {docs && docs.length === 0 && <div className="notice">No Markdown files in this project.</div>}
       {!docs && !error && <div className="notice">Looking for Markdown files…</div>}
-      {docs && docs.length > 8 && <input aria-label="Filter files" placeholder="Filter" value={query} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />}
+      {((docs && docs.length > SEARCH_FROM) || query !== "") && (
+        <div className="find-bar">
+          <input
+            type="search"
+            value={query}
+            placeholder="Filter files"
+            aria-label="Filter files"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          />
+          {filtering && docs && <span className="find-count" aria-live="polite">{shown.length}/{docs.length}</span>}
+        </div>
+      )}
+      {docs && docs.length > 0 && shown.length === 0 && <div className="notice">No file matches.</div>}
       {shown.map((p) => {
         const slash = p.lastIndexOf("/");
         return (
