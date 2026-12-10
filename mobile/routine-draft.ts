@@ -30,6 +30,8 @@ How a routine file works:
   http: {url, query, headers, body}, with items_at to pick a list out of the JSON answer
   gate: {ask: approve | ack | text, title, body, timeout: 3h, on_timeout: skip | fail} asks the person on their phone; or gate with items to pick from a list
   each: {items, max, steps: [...]} runs sub-steps once per item
+  foreach: {items, limit, worktree, steps} runs the sub-step list once per item in parallel (up to limit at a time), each in its own git worktree when worktree: true. Use for per-feature pipelines: items is the list of feature slugs, sub-steps use the {{ item }} template variable for the slug, gates inside sub-steps reach the phone with the item name in the title.
+  Available AI skills for run steps (use with omp -p): /sdd-specify <slug>, /sdd-plan <slug>, /sdd-tasks <slug>, /sdd-implement <slug>, /sdd-review <slug>, /sdd-test <slug>, /sdd-audit <slug>.
   Any step may also have when, timeout (like 30m), retries, on_error: stop | continue.
 - To have an AI agent do work in a step, use run: [omp, -p, "the instruction"] with a timeout of 30m or more.
 - Values: {{ steps.ID.items }}, {{ item.field }}, {{ env.NAME }}, {{ secret.NAME }}, {{ run.date }}.
