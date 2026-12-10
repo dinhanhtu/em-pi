@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
+import { optionsSummary } from "../routineLogic.ts";
 import type { RoutineOption } from "../types.ts";
 
 /** The choices a routine file declares (which model or agent its steps use). A step reads the value when it starts, so a pick applies to the next step, also a retry. */
@@ -18,7 +19,9 @@ export function RoutineOptions({ name, options, onChanged }: { name: string; opt
     setSaving(false);
   };
   return (
-    <>
+    // Closed: four selects took a screen above Plan, and they are changed rarely.
+    <details className="run-steps">
+      <summary>{optionsSummary(options)}</summary>
       {options.map((o) => (
         <label key={o.key} className="sub">
           {o.label}{" "}
@@ -28,6 +31,6 @@ export function RoutineOptions({ name, options, onChanged }: { name: string; opt
         </label>
       ))}
       {error && <div className="error" role="alert">{error}</div>}
-    </>
+    </details>
   );
 }

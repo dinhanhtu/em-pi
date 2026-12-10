@@ -388,3 +388,12 @@ describe("sorting routines by urgency", () => {
     expect(projectAttention("", gates, runs, known, NOW)).toBe(2);
   });
 });
+
+import { optionsSummary } from "../web/src/routineLogic.ts";
+describe("optionsSummary", () => {
+  const opt = (label: string, value: string, def = value) => ({ key: label, label, choices: [value, def], default: def, value });
+  test("names only what differs from the defaults, so the closed line says what the next step will use", () => {
+    expect(optionsSummary([opt("Agent", "omp"), opt("Model (omp)", "sonnet-5-5")])).toBe("Options (2) · all default");
+    expect(optionsSummary([opt("Agent", "claude", "omp"), opt("Model (omp)", "sonnet-5-5"), opt("Model (claude)", "opus", "sonnet")])).toBe("Options · Agent claude · Model (claude) opus");
+  });
+});

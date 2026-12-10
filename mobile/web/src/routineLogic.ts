@@ -1,7 +1,7 @@
 // Pure helpers for the routine cards in the Inbox: no DOM, unit-testable with bun.
 
 import { agoLabel } from "./logic.ts";
-import type { KnownRoutine, PlanStep, RoutineRun, RoutineStep } from "./types.ts";
+import type { KnownRoutine, PlanStep, RoutineOption, RoutineRun, RoutineStep } from "./types.ts";
 
 const WORD: Record<RoutineRun["status"], string> = {
   running: "running",
@@ -295,4 +295,10 @@ export function sortRuns(runs: RoutineRun[], now = Date.now()): RoutineRun[] {
 export function runCardTone(r: RoutineRun, now = Date.now()): "" | "failed" | "attention" {
   if (r.status === "failed" || liveNote(r, now)?.tone === "stuck") return "failed";
   return r.status === "waiting" ? "attention" : "";
+}
+
+/** What the closed Options line says: the choices that differ from the file's defaults, or that there are none. */
+export function optionsSummary(options: RoutineOption[]): string {
+  const changed = options.filter((o) => o.value !== o.default).map((o) => `${o.label} ${o.value}`);
+  return changed.length > 0 ? `Options · ${changed.join(" · ")}` : `Options (${options.length}) · all default`;
 }
