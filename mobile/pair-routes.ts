@@ -47,6 +47,12 @@ export async function handlePairing(req: Request, url: URL, token: string | null
     return json(200, { ok: true, url: `${publicBase(req, url, configDir)}/pair?code=${code}`, expiresIn });
   }
 
+  // A page on plain HTTP cannot take push, so it asks for the secure address to send the person to.
+  if (path === "/api/public-url" && req.method === "GET") {
+    if (!isAuthed(req, token)) return json(401, { ok: false, error: "unauthorized" });
+    return json(200, { ok: true, url: publicBase(req, url, configDir) });
+  }
+
   if (path === "/api/devices" && req.method === "GET") {
     if (!isAuthed(req, token)) return json(401, { ok: false, error: "unauthorized" });
     const mine = authedDevice(req)?.id;

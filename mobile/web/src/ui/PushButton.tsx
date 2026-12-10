@@ -2,8 +2,14 @@ import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { androidNotify } from "../android.ts";
 import { BellIcon } from "./icons.tsx";
+import { pushUnsupportedNote } from "../pushNote.ts";
 
 const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+const explainUnsupported = async (onMessage: (m: string | null) => void) => {
+  const url = window.isSecureContext ? null : await get<{ url: string }>("/api/public-url").then((r) => r.url, () => null);
+  onMessage(pushUnsupportedNote(window.isSecureContext, location.origin, url));
+};
 
 const keyBytes = (b64: string): Uint8Array<ArrayBuffer> => {
   const raw = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
@@ -36,7 +42,7 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
 
   if (!supported) {
     return (
-      <button className="icon-btn" aria-label="Notifications unsupported" onClick={() => onMessage("Push needs HTTPS; on iPhone or iPad add this page to the Home Screen first.")}>
+      <button className="icon-btn" aria-label="Notifications unsupported" onClick={() => void explainUnsupported(onMessage)}>
         <BellIcon on={false} />
       </button>
     );

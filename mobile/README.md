@@ -198,6 +198,7 @@ chmod 600 ~/.config/em-pi/mobile-token
 1. Open the dashboard over **HTTPS** (the Cloudflare tunnel URL; a service
    worker is refused on plain HTTP except `localhost`). On iPhone/iPad use
    *Share → Add to Home Screen* first and open it from the icon (iOS 16.4+).
+   On a plain-HTTP page the greyed-out bell names the HTTPS address to open instead when the server knows one.
 2. Tap **Notify: off**, allow notifications. The browser's subscription is
    stored in `~/.config/em-pi/push-subs.json`; the VAPID key pair is created on
    first start in `~/.config/em-pi/vapid.json` (both mode 0600).

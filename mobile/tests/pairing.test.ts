@@ -114,6 +114,12 @@ describe("the pairing routes", () => {
     expect((await call("POST", "/api/pair", { cookie })).status).toBe(200);
   });
 
+  test("the secure address for a page on plain HTTP needs a sign-in", async () => {
+    expect((await call("GET", "/api/public-url")).status).toBe(401);
+    const got = (await (await call("GET", "/api/public-url", { ...owner, host: "dash.test", "x-forwarded-proto": "https" })).json()) as { url: string };
+    expect(got.url).toBe("https://dash.test");
+  });
+
   test("the device list and revoking need a sign-in; unknown ids are reported", async () => {
     expect((await call("GET", "/api/devices")).status).toBe(401);
     expect((await call("DELETE", "/api/devices/abc123")).status).toBe(401);
