@@ -32,6 +32,9 @@ const WORST: FlowState[] = ["failed", "running", "waiting", "retry", "done", "sk
 /** A step has something it may have printed once the run began it; one it never reached, or a plain plan, has not. */
 export const hasOutput = (s: FlowState): boolean => s === "running" || s === "done" || s === "failed" || s === "waiting" || s === "retry";
 
+/** The agent sessions that ran a step: a session names its steps as `fix#0/implement`, or `implement, report` when a routine shares one session between steps. */
+export const sessionsFor = <T extends { step: string }>(ids: string[], sessions: T[]): T[] => sessions.filter((s) => s.step.split(", ").some((p) => ids.includes(p)));
+
 /** What the run recorded for a plan step: its own entry, or for a loop body step one entry per pass (`fix#0/review`, `fix#1/review`, …). */
 function recorded(run: RoutineRun, id: string, parent?: string): RoutineStep[] {
   if (!parent) return run.steps.filter((x) => x.id === id);

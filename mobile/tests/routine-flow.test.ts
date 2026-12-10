@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flowNodes, hasOutput, timelineBars } from "../web/src/routineFlow.ts";
+import { flowNodes, hasOutput, sessionsFor, timelineBars } from "../web/src/routineFlow.ts";
 import type { PlanStep, RoutineRun } from "../web/src/types.ts";
 
 const plan: PlanStep[] = [
@@ -76,4 +76,12 @@ describe("the plan as a timeline", () => {
     expect(timelineBars(flowNodes(plan, r), r)[0]!.width).toBe(1.5);
     expect(timelineBars(flowNodes(plan, run({ status: "running" })), run({ status: "running" }), at(1))).toEqual([]);
   });
+});
+
+test("a step finds the sessions that ran it, one per pass of a loop, or the one a routine shares between steps", () => {
+  const all = [{ step: "each#0/one", id: "a" }, { step: "each#1/one", id: "b" }, { step: "scan, post", id: "c" }, { step: "each#0/two", id: "d" }];
+  expect(sessionsFor(["each#0/one", "each#1/one"], all).map((s) => s.id)).toEqual(["a", "b"]);
+  expect(sessionsFor(["post"], all).map((s) => s.id)).toEqual(["c"]);
+  expect(sessionsFor(["pos"], all)).toEqual([]);
+  expect(sessionsFor([], all)).toEqual([]);
 });
