@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, INBOX_ALL, inProject, liveNote, skippedNote, projectAttention, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, sortRuns, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote, validProjectPick } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, INBOX_ALL, inProject, liveNote, skippedNote, projectAttention, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, saveRetryLabel, sortRuns, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote, validProjectPick } from "../web/src/routineLogic.ts";
 import { namesLinks, resultParts } from "../web/src/resultLinks.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
@@ -98,6 +98,11 @@ describe("the Inbox button", () => {
 test("Run now asks before it runs", () => {
   expect(runLabel(false)).toBe("Run now");
   expect(runLabel(true)).toBe("Run it?");
+});
+
+test("a failed run's editor says whether the retry saves first", () => {
+  expect(saveRetryLabel(true)).toBe("Save and retry");
+  expect(saveRetryLabel(false)).toBe("Close and retry");
 });
 
 test("the tab title counts what needs you, and is plain when nothing does", () => {

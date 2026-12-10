@@ -130,7 +130,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
           {(!run || canRun(run)) && <button disabled={busy} aria-pressed={asking === "run"} onClick={() => (asking === "run" ? void start("run") : setAsking("run"))} style={{ minHeight: 44 }}>{runLabel(asking === "run")}</button>}
         </div>
       )}
-      {editing && k?.file && <RoutineEditor file={k.file} hint={hint} onClose={() => (setEditing(false), setHint(undefined))} onSaved={onStarted} />}
+      {editing && k?.file && <RoutineEditor file={k.file} hint={hint} onClose={() => (setEditing(false), setHint(undefined))} onSaved={onStarted} onRetry={run && canRetry(run) ? () => void start("retry") : undefined} />}
       {!gone && <div className="actions">
         {k?.file && !editing && <button disabled={busy} onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit</button>}
         {k?.file && !editing && run && fixRequest(run) && <button disabled={busy} onClick={() => (setHint(fixRequest(run) ?? undefined), setEditing(true))} style={{ minHeight: 44 }}>Fix with words</button>}

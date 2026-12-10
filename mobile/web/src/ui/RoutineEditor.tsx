@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { del, get, post, put } from "../api.ts";
-import { projectName, routineSlug } from "../routineLogic.ts";
+import { projectName, routineSlug, saveRetryLabel } from "../routineLogic.ts";
 import { AskAgent } from "./AskAgent.tsx";
 import type { Choices } from "./ProjectFolders.tsx";
 import { RoutineForm } from "./RoutineForm.tsx";
 
 /** The text of one routine file. Saving asks `em` to read it first; a refusal is shown here and nothing changes. */
-export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; hint?: string; onClose: () => void; onSaved: () => void }) {
+export function RoutineEditor({ file, hint, onClose, onSaved, onRetry }: { file: string; hint?: string; onClose: () => void; onSaved: () => void; onRetry?: () => void }) {
   const [text, setText] = useState<string | null>(null);
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,8 +53,8 @@ export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; 
     }
   };
 
-  const save = async () => {
-    if (text === null) return;
+  const save = async (): Promise<boolean> => {
+    if (text === null) return false;
     setBusy(true);
     setError(null);
     setSummary(null);
@@ -62,11 +62,20 @@ export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; 
       await put("/api/routine-file", { file, yaml: text });
       setSaved(text);
       onSaved();
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  // A refused save stays open with its error: retrying a run on a file `em` would not read changes nothing.
+  const saveAndRetry = async () => {
+    if (!onRetry || (text !== saved && !(await save()))) return;
+    onClose();
+    onRetry();
   };
 
   return (
@@ -95,6 +104,7 @@ export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; 
       <div className="actions">
         <button disabled={busy || text === null} onClick={() => void check()} style={{ minHeight: 44 }}>Check</button>
         <button className="primary" disabled={busy || text === null || text === saved} onClick={() => void save()} style={{ minHeight: 44 }}>{busy ? "Checking…" : text === saved && text !== null ? "Saved" : "Save"}</button>
+        {onRetry && <button data-track="Save and retry" disabled={busy || text === null} onClick={() => void saveAndRetry()} style={{ minHeight: 44 }}>{saveRetryLabel(text !== saved)}</button>}
         <button disabled={busy} onClick={onClose} style={{ minHeight: 44 }}>Close</button>
         <button disabled={busy} aria-pressed={asking} onClick={() => (asking ? void remove() : setAsking(true))} style={{ minHeight: 44 }}>{asking ? "Remove it?" : "Remove"}</button>
       </div>

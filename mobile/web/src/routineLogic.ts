@@ -190,6 +190,9 @@ export const runLabel = (asking: boolean): string => (asking ? "Run it?" : "Run 
 /** The Stop button: ending a run kills its running command, so it asks first like Run now. */
 export const stopLabel = (asking: boolean): string => (asking ? "Stop it?" : "Stop run");
 
+/** The editor's button for a failed run: a saved file only needs the retry, an edited one is saved first. */
+export const saveRetryLabel = (unsaved: boolean): string => (unsaved ? "Save and retry" : "Close and retry");
+
 /** The tab title: how many agents and routines need you, if any. */
 export const tabTitle = (needsYou: number): string => (needsYou > 0 ? `(${needsYou}) em-pi` : "em-pi");
 
