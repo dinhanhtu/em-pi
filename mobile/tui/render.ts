@@ -1,6 +1,7 @@
 // The text client's screens as lines, from the app's state.
 
 import type { App } from "./app.ts";
+import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
@@ -57,7 +58,9 @@ export function renderApp(app: App): string[] {
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · Tab switch · r refresh · A autopilot · q quit`;
+    const ok = okAllHint(app.gates);
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow${ok} · Tab switch · r refresh · A autopilot · q quit`;
+    else if (ok) hint = `↑↓ move · Enter open${ok} · Tab switch · r refresh · A autopilot · q quit`;
   }
   else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];

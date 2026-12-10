@@ -6,6 +6,7 @@ import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
+import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
@@ -354,6 +355,11 @@ export class App {
       const choice = switchFor(liveRuns(this.runs)[this.sel.inbox - this.gates.length], this.known);
       if (choice) this.mode = { k: "agent", ...choice };
       else this.say("That is not a run stopped by an agent's quota.", true);
+    }
+    else if (k === "O" && this.tab === "inbox") {
+      const r = await okAll(this.gates, (path, body) => this.api.post(path, body));
+      this.say(r.text, r.bad);
+      await this.poll();
     }
     else if (k === "f" && this.tab === "inbox") {
       const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
