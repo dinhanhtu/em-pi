@@ -1,14 +1,14 @@
 #!/bin/sh
-# Runs one omp prompt in the routine's single session. The first call forks the main project session (the one named in
-# .em/main-session), so the routine starts with its context and its pinned account; every later call resumes the fork. The live
-# main session is never written to: two omp processes appending to one session file would damage it.
-# With the option agent=agy it runs agy instead: agy picks its own conversation id, so the first call keeps it in
-# .em/agy-conversation-<session> and every later call resumes it (it starts from the repo and AGENTS.md, not the main session).
+# Runs one agent prompt in the session of the current pass (the routine has `session: run`: every step of a pass shares one session, the
+# next pass starts a new one). The tasks do not need each other's context, so a pass starts empty with a short handoff (recent commits,
+# files still uncommitted, the last report) instead of carrying or compacting a long conversation. omp also loads no skills: the list alone
+# was about 12k tokens on every turn. With the option agent=agy it runs agy: it picks its own conversation id, so the first call keeps it in
+# .em/agy-conversation-<session> and later calls of the pass resume it.
 # usage: sh .em/agent.sh "prompt"   (env from em: EM_STEP_SESSION, EM_OPT_AGENT, EM_OPT_MODEL, EM_OPT_AGY_MODEL, EM_OPT_CLAUDE_MODEL)
 set -eu
 # The dashboard service and the timer have no ~/.local/bin and ~/.npm-packages/bin on PATH, where agy and claude live.
 PATH="$HOME/.local/bin:$HOME/.npm-packages/bin:$PATH"
-id="${EM_STEP_SESSION:?no session id: the routine needs session: project}"
+id="${EM_STEP_SESSION:?no session id: the routine needs session: run}"
 # omp logs its own usage; agy and claude do not, so each call adds one line (tokens, dollars) the dashboard sums into the run's History.
 ledger="${EM_AGENT_USAGE:-$HOME/.cache/em-pi/agent-usage.jsonl}"
 note() { mkdir -p "$(dirname "$ledger")"; printf '%s' "$2" | jq -c --arg s "$id" --arg a "$1" --argjson at "$(($(date +%s) * 1000))" "$3" >> "$ledger" || true; }
@@ -34,10 +34,18 @@ if [ "${EM_OPT_AGENT:-omp}" = agy ]; then
   [ "$(printf '%s' "$out" | jq -r '.status')" = SUCCESS ]
   exit
 fi
-main="$(tr -d ' \n' < .em/main-session)"
 dir="${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}/sessions"
-# The file is the truth, not em's "initialized" flag: a first step that failed before omp wrote anything leaves the flag set.
+# The file is the truth, not em's "exists" flag: a first step that failed before omp wrote anything leaves the flag set.
 if [ -n "$(find "$dir" -name "*_${id}.jsonl" -print -quit 2>/dev/null)" ]; then
-  exec omp --resume "$id" --model "$EM_OPT_MODEL" --config .em/omp-compact.yml -p "$1"
+  exec omp --resume "$id" --model "$EM_OPT_MODEL" --no-skills --config .em/omp-compact.yml -p "$1"
 fi
-exec omp --fork "$main" --session-id "$id" --model "$EM_OPT_MODEL" --config .em/omp-compact.yml -p "$1"
+handoff="You start a fresh conversation for this pass: nothing is carried over, so read AGENTS.md first.
+Recent commits:
+$(git log --oneline -8)
+Files uncommitted right now (an unapproved feature of an earlier pass, or another agent's work: leave them alone and do not build on them):
+$(git status --short | grep -v ' \.em/last-report' || echo none)
+Report of the previous pass (a line starting NOT APPROVED means the person refused that feature):
+$(cat .em/last-report.md 2>/dev/null || echo none)
+"
+exec omp --session-id "$id" --model "$EM_OPT_MODEL" --no-skills --config .em/omp-compact.yml -p "$handoff
+$1"

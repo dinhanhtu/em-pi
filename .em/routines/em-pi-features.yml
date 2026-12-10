@@ -1,12 +1,11 @@
 # Build the next em-pi features one at a time: build, report on the phone, wait for your approval, commit and push, then the next one.
-# Every step of every pass is one conversation of the chosen agent (omp, or agy), for omp a fork of the main em-pi session (.em/main-session) made on the first step, so
-# it keeps the main session's context and its pinned account. omp compacts it once the context passes 120k tokens (.em/omp-compact.yml), and
-# em compacts it once more before each new pass.
+# Every pass is one conversation of the chosen agent (session: run): the steps of a pass share it, the next pass starts empty with a short
+# handoff made by .em/agent.sh (recent commits, uncommitted files, the last report), because the features do not depend on each other.
+# omp loads no skills and compacts within a pass once the context passes 120k tokens (.em/omp-compact.yml).
 # Start it with Run now (or: em routine run em-pi-features). It asks on the phone before anything is committed or pushed.
 name: em-pi-features
 description: "Implement the next em-pi features one by one (build, report, wait for approval, commit and push), then repeat."
-session: project
-# No session_key: the agent option names the session family, so omp, agy and claude each keep their own conversation across passes.
+session: run
 options:
   agent:
     label: Agent
@@ -27,9 +26,6 @@ options:
 loop:
   tasks: [next]
   max: 10                              # features to build before it stops; each one waits for your approval first
-  compact:
-    run: [sh, .em/compact.sh, "{{ session }}"]
-    timeout: 10m
 steps:
   - id: implement
     timeout: 90m
@@ -38,9 +34,9 @@ steps:
       - .em/agent.sh
       - >-
         Pick the next small, useful feature of the em-pi mobile dashboard (docs/input/mobile-next-features.md lists what is built;
-        prefer what the person asked for in this conversation, else what the last rows left open) and build it, following AGENTS.md.
+        prefer what the person asked for in the last report or the handoff, else what the last rows left open) and build it, following AGENTS.md.
         Do not commit or push. If the working tree holds uncommitted work you did not make, leave it alone and commit nothing of it.
-        If an earlier feature of this conversation was not approved, do not build on it: choose a different feature.
+        If the handoff shows an earlier feature that was not approved, do not build on it: choose a different feature.
   # The agent writes the report to a file and the step prints the file: omp's own output starts with lines an extension prints
   # (the Agent Comms address), which would head the question on the phone.
   - id: report
@@ -76,5 +72,6 @@ steps:
       - sh
       - .em/agent.sh
       - >-
-        The person did not approve that feature. Leave its files exactly as they are, do not commit or revert them, and remember not
-        to build on them. Print one line saying so.
+        The person did not approve that feature. Leave its files exactly as they are, do not commit or revert them. Append one line to
+        .em/last-report.md that starts with NOT APPROVED and names the feature, because the next pass starts without this conversation
+        and reads that file. Print one line saying so.
