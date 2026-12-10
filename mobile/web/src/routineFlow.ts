@@ -1,4 +1,5 @@
-import type { PlanStep, RoutineRun } from "./types.ts";
+import { spanLabel } from "./routineLogic.ts";
+import type { PlanStep, RoutineRun, RoutineStep } from "./types.ts";
 
 export type FlowState = "plan" | "todo" | "running" | "done" | "failed" | "waiting" | "retry" | "skipped" | "";
 
@@ -6,12 +7,14 @@ export interface FlowNode {
   key: string;
   id: string;
   kind: string;
-  /** Limits worth a glance: "30m · 2 retries · carries on". */
+  /** Limits and results worth a glance: "30m · 2 retries · 3 items · took 4m". */
   facts: string;
   what: string;
   depth: number;
   /** Why a failed step failed. */
   error?: string;
+  /** The ids the run recorded for it: one, or one per pass of a loop body step. */
+  ids: string[];
   /** "plan" with no run to colour it; "" for a loop body step the run did not list on its own. */
   state: FlowState;
 }
@@ -20,15 +23,39 @@ export const FLOW_MARK: Record<FlowState, string> = { plan: "○", todo: "○", 
 
 const STATE_OF: Record<string, FlowState> = { done: "done", ok: "done", failed: "failed", skipped: "skipped", retry: "retry", waiting: "waiting", running: "running", pending: "running" };
 
-/** A step the run began has something it may have printed; one it never reached, or a plain plan, has not. */
+/** Worst first: a loop body step that failed on one pass is failed, whatever the other passes did. */
+const WORST: FlowState[] = ["failed", "running", "waiting", "retry", "done", "skipped"];
+
+/** A step has something it may have printed once the run began it; one it never reached, or a plain plan, has not. */
 export const hasOutput = (s: FlowState): boolean => s === "running" || s === "done" || s === "failed" || s === "waiting" || s === "retry";
 
-/** The plan as a chain of nodes, coloured by a run when given: what ran, what is running now, what failed, and what the run never reached. A loop's body follows it, one level in. */
-export function flowNodes(plan: PlanStep[] | undefined, run?: RoutineRun | null, running?: string, depth = 0): FlowNode[] {
+/** What the run recorded for a plan step: its own entry, or for a loop body step one entry per pass (`fix#0/review`, `fix#1/review`, …). */
+function recorded(run: RoutineRun, id: string, parent?: string): RoutineStep[] {
+  if (!parent) return run.steps.filter((x) => x.id === id);
+  const tail = `/${id}`;
+  return run.steps.filter((x) => x.id.startsWith(`${parent}#`) && x.id.endsWith(tail) && /^\d+$/.test(x.id.slice(parent.length + 1, x.id.length - tail.length)));
+}
+
+/** The plan as a chain of nodes, coloured by a run when given: what ran, what is running now, what failed, and what the run never reached. A loop's body follows it, one level in, summed over its passes. */
+export function flowNodes(plan: PlanStep[] | undefined, run?: RoutineRun | null, running?: string, depth = 0, parent?: string): FlowNode[] {
   return (plan ?? []).flatMap((s, i) => {
-    const entry = run?.steps.find((x) => x.id === s.id);
-    const state: FlowState = !run ? "plan" : running === s.id ? "running" : entry ? (STATE_OF[entry.status] ?? "") : depth === 0 ? "todo" : "";
-    const facts = [s.timeout, s.retries ? `${s.retries} ${s.retries === 1 ? "retry" : "retries"}` : "", s.on_error ? "carries on" : "", entry?.items !== undefined ? `${entry.items} ${entry.items === 1 ? "item" : "items"}` : ""].filter(Boolean).join(" · ");
-    return [{ key: `${depth}:${i}:${s.id}`, id: s.id, kind: s.kind, facts, what: s.what, depth, state, ...(state === "failed" && entry?.error ? { error: entry.error } : {}) }, ...flowNodes(s.steps, run, running, depth + 1)];
+    const entries = run ? recorded(run, s.id, parent) : [];
+    const states = entries.map((e) => STATE_OF[e.status] ?? "");
+    const worst = WORST.find((w) => states.includes(w)) ?? "";
+    // The engine names the running command `fix/implement` for a body step, or just `scan`.
+    const live = running !== undefined && (running === s.id || (parent !== undefined && running === `${parent}/${s.id}`));
+    const state: FlowState = !run ? "plan" : live ? "running" : entries.length ? worst : depth === 0 ? "todo" : "";
+    const items = entries.length === 1 ? entries[0]!.items : undefined;
+    const took = entries.reduce((sum, e) => sum + (e.took ?? 0), 0);
+    const facts = [
+      s.timeout,
+      s.retries ? `${s.retries} ${s.retries === 1 ? "retry" : "retries"}` : "",
+      s.on_error ? "carries on" : "",
+      items !== undefined ? `${items} ${items === 1 ? "item" : "items"}` : "",
+      parent && entries.length > 1 ? `${entries.length} passes` : "",
+      took >= 5_000 ? `took ${spanLabel(took)}` : "",
+    ].filter(Boolean).join(" · ");
+    const failed = entries.find((e) => (STATE_OF[e.status] ?? "") === "failed" && e.error);
+    return [{ key: `${depth}:${i}:${s.id}`, id: s.id, kind: s.kind, facts, what: s.what, depth, state, ids: entries.map((e) => e.id), ...(state === "failed" && failed?.error ? { error: failed.error } : {}) }, ...flowNodes(s.steps, run, running, depth + 1, s.id)];
   });
 }

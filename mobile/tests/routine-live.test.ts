@@ -61,3 +61,12 @@ describe("isStuck", () => {
     expect(isStuck(run({ status: "done" }), NOW)).toBe(false);
   });
 });
+
+test("a step that ended carries how long it ran", () => {
+  const run = parseRun(JSON.stringify({ routine: "r", key: "k", status: "done", started: "x", steps: {
+    a: { status: "done", started: "2026-12-10T14:05:00+08:00", ended: "2026-12-10T14:06:30+08:00" },
+    b: { status: "pending", started: "2026-12-10T14:06:30+08:00" },
+    c: { status: "done", started: "garbage", ended: "2026-12-10T14:06:30+08:00" },
+  } }))!;
+  expect(run.steps.map((s) => (s as { took?: number }).took)).toEqual([90_000, undefined, undefined]);
+});

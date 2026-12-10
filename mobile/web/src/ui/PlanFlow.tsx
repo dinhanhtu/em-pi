@@ -12,9 +12,9 @@ export function PlanFlow({ plan, run, running }: { plan: KnownRoutine["plan"]; r
   const [error, setError] = useState<string | null>(null);
 
   // Fetched on every opening: a step still running prints more.
-  const toggle = async (id: string) => {
-    if (open === id || !run) return setOpen(null);
-    setOpen(id);
+  const toggle = async (key: string) => {
+    if (open === key || !run) return setOpen(null);
+    setOpen(key);
     setError(null);
     try {
       setPrinted((await get<{ steps: StepOutput[] }>(`/api/routines/${encodeURIComponent(run.routine)}/output?key=${encodeURIComponent(run.key)}`)).steps);
@@ -26,7 +26,7 @@ export function PlanFlow({ plan, run, running }: { plan: KnownRoutine["plan"]; r
   return (
     <ol className="flow">
       {flowNodes(plan, run, running).map((n) => {
-        const out = open === n.id ? printed?.find((s) => s.id === n.id) : undefined;
+        const outs = open === n.key ? (printed ?? []).filter((s) => n.ids.includes(s.id)) : [];
         return (
           <li key={n.key} className={`flow-node ${n.state || "none"}`} style={{ marginInlineStart: n.depth * 16 }}>
             <span className="flow-mark" aria-hidden="true">{FLOW_MARK[n.state]}</span>
@@ -35,9 +35,9 @@ export function PlanFlow({ plan, run, running }: { plan: KnownRoutine["plan"]; r
               {n.facts && <div className="sub">{n.facts}</div>}
               {n.what && <div className="flow-what">{n.what}</div>}
               {n.error && <div className="error">{n.error}</div>}
-              {hasOutput(n.state) && <button className="flow-out" aria-expanded={open === n.id} onClick={() => void toggle(n.id)}>{open === n.id ? "Hide output" : "Output"}</button>}
-              {open === n.id && error && <div className="error" role="alert">{error}</div>}
-              {open === n.id && !error && printed && (out ? <OutputText text={out.text} /> : <div className="sub">This step printed nothing.</div>)}
+              {hasOutput(n.state) && <button className="flow-out" aria-expanded={open === n.key} onClick={() => void toggle(n.key)}>{open === n.key ? "Hide output" : "Output"}</button>}
+              {open === n.key && error && <div className="error" role="alert">{error}</div>}
+              {open === n.key && !error && printed && (outs.length === 0 ? <div className="sub">This step printed nothing.</div> : outs.map((o) => <div key={o.id}>{outs.length > 1 && <div className="sub">{o.id}</div>}<OutputText text={o.text} /></div>))}
             </div>
           </li>
         );

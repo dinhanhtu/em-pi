@@ -29,7 +29,7 @@ export function tookLabel(r: Pick<RoutineRun, "started" | "finished">): string {
   return ms >= 5_000 ? spanLabel(ms) : "";
 }
 
-const spanLabel = (ms: number): string => {
+export const spanLabel = (ms: number): string => {
   const m = Math.floor(ms / 60_000);
   if (m < 1) return `${Math.round(ms / 1000)}s`;
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;

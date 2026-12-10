@@ -425,6 +425,8 @@ export interface RoutineStep {
   retryAt?: string;
   /** For a step waiting for the person: when it began waiting. */
   since?: string;
+  /** How long it ran, in ms, once it ended. */
+  took?: number;
 }
 
 export interface RoutineRun {

@@ -21,8 +21,9 @@ describe("the plan as a flow", () => {
   });
 
   test("a failed run colours what ran, what failed, and what it never reached", () => {
-    const r = run({ status: "failed", steps: [{ id: "scan", status: "done" }, { id: "each", status: "failed", items: 3 }, { id: "one", status: "ok" }] });
+    const r = run({ status: "failed", steps: [{ id: "scan", status: "done" }, { id: "each", status: "failed", items: 3 }, { id: "each#0/one", status: "ok", took: 90_000 }, { id: "each#1/one", status: "ok", took: 30_000 }] });
     expect(states(flowNodes(plan, r))).toEqual(["scan:done", "each:failed", "one:done", "two:", "ask:todo", "post:todo"]);
+    expect(flowNodes(plan, r)[2]).toMatchObject({ facts: "2 passes · took 2m", ids: ["each#0/one", "each#1/one"] });
     expect(flowNodes(plan, r)[1]!.facts).toBe("30m · 3 items");
     expect(flowNodes(plan, run({ steps: [{ id: "scan", status: "failed", error: "exit 1" }] }))[0]!.error).toBe("exit 1");
     expect(flowNodes(plan, r)[0]!.error).toBeUndefined();
@@ -32,6 +33,14 @@ describe("the plan as a flow", () => {
     const r = run({ status: "running", steps: [{ id: "scan", status: "skipped" }, { id: "each", status: "retry" }, { id: "ask", status: "waiting" }, { id: "post", status: "pending" }] });
     expect(states(flowNodes(plan, r, "ask"))).toEqual(["scan:skipped", "each:retry", "one:", "two:", "ask:running", "post:running"]);
     expect(states(flowNodes(plan, r)).slice(4)).toEqual(["ask:waiting", "post:running"]);
+  });
+
+  test("a loop body step sums its passes: one failed pass makes it failed, and the running command names it", () => {
+    const passes = run({ status: "running", steps: [{ id: "each#0/one", status: "done" }, { id: "each#1/one", status: "failed", error: "exit 2" }, { id: "each#10/two", status: "done" }, { id: "other#0/one", status: "failed" }, { id: "each#x/one", status: "failed" }] });
+    const ns = flowNodes(plan, passes);
+    expect(ns[2]).toMatchObject({ id: "one", state: "failed", error: "exit 2" });
+    expect(ns[3]).toMatchObject({ id: "two", state: "done", ids: ["each#10/two"] });
+    expect(states(flowNodes(plan, run({ status: "running", steps: [] }), "each/two"))).toEqual(["scan:todo", "each:todo", "one:", "two:running", "ask:todo", "post:todo"]);
   });
 
   test("no plan, no nodes", () => {
