@@ -3,7 +3,7 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { activeMute, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, plainScreen, unmuteLabel } from "../logic.ts";
+import { activeMute, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, plainScreen, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
 import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
@@ -76,6 +76,21 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const mutedUntil = activeMute(data?.mutedUntil);
   const mute = (minutes: number) => void act(() => post(`${base}/mute`, { minutes }));
   const ghost = usePoll<{ ghost: string | null }>(data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
+
+  if (paneGone(screen.error)) {
+    return (
+      <div className="pane">
+        <header className="topbar">
+          <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+          <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
+        </header>
+        <div className="notice" role="alert">
+          This pane has closed: its agent or terminal ended, or tmux restarted.
+          <div className="actions" style={{ justifyContent: "center" }}><button className="primary" onClick={() => go("#/panes")} style={{ minHeight: 44 }}>Back to panes</button></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pane">

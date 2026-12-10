@@ -927,6 +927,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 
 **No answer from the dashboard.** A request that gets no reply (no signal, a restart in progress) used to show the browser's own text, *Failed to fetch* (*Load failed* on iPhone). It now says *The dashboard can't be reached. Check the connection and try again.* (`send` in `send.ts`, used by every call in `api.ts`). A view that is already showing data still keeps the first missed refresh off the screen.
 
+**A pane that closed.** When the pane you have open ends (its agent exits, or tmux restarts), the view now says *This pane has closed: its agent or terminal ended, or tmux restarted.* with a *Back to panes* button, instead of a red banner above buttons and a message box that can only fail (`paneGone` in `logic.ts`, matched on the server's *Pane no longer exists.*). A pane that merely could not be reached keeps the normal view.
+
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,

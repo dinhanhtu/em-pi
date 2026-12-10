@@ -470,6 +470,11 @@ export function totalsNote(costMissing: boolean): string {
   return `Tokens include cached ones.${costMissing ? " * leaves out agents with no cost figure (agy is quota-based)." : ""}`;
 }
 
+/** Whether a pane's screen error says the pane is gone (the server's words in mobile/screen.ts): the view then offers the way back instead of tools that can only fail. */
+export function paneGone(error: string | null | undefined): boolean {
+  return error === "Pane no longer exists.";
+}
+
 /** What to tell the reader when the server answered with something that is not JSON, or (status 0) did not answer at all: the browser's own text for that ("Failed to fetch", "Load failed") says nothing a person can act on. */
 export function badReply(status: number): string {
   if (status === 0) return "The dashboard can't be reached. Check the connection and try again.";
