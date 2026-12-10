@@ -139,6 +139,13 @@ describe("what the page names", () => {
     expect([r.hit("a", 700), r.hit("b", 800), r.hit("a", 900), r.hit("a", 2500), r.hit("a", 2600)]).toEqual([false, false, false, false, false]);
   });
 
+  test("taps on different controls that share a name are not a rage tap, three on one element are", () => {
+    const [a, b, c] = [{}, {}, {}];
+    const r = new RageTaps();
+    expect([r.hit(a, 0), r.hit(b, 100), r.hit(c, 200), r.hit(a, 300), r.hit(b, 400)]).toEqual([false, false, false, false, false]);
+    expect([r.hit(a, 3000), r.hit(a, 3100), r.hit(a, 3200)]).toEqual([false, false, true]);
+  });
+
   test("a click in a text box or menu is not a tap, a checkbox or radio is", () => {
     expect([isFieldTap("textarea", ""), isFieldTap("select", ""), isFieldTap("input", "text"), isFieldTap("input", "")]).toEqual([true, true, true, true]);
     expect([isFieldTap("input", "checkbox"), isFieldTap("input", "radio"), isFieldTap("span", "")]).toEqual([false, false, false]);

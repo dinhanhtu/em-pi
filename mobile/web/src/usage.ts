@@ -87,7 +87,7 @@ export function startUsage(): void {
         cls: el.classList[0] ?? "",
       });
       track("tap", label);
-      if (rage.hit(label, Date.now())) track("rage", label);
+      if (rage.hit(el, Date.now())) track("rage", label);
     },
     true,
   );

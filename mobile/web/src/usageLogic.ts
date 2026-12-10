@@ -49,12 +49,13 @@ const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact) 409|GET \
 export const worthReporting = (status: number, url: string, method = "GET"): boolean =>
   status >= 400 && status !== 401 && !url.startsWith("/api/usage") && !EXPECTED.test(apiLabel(method, url, status));
 
-/** Three hits on one control within a second: it looks like the tap did nothing. */
+/** Three hits on one control within a second: it looks like the tap did nothing.
+ *  Controls that share a name (every saved message is "Saved message up") are told apart by `key`, so tapping through several is not a rage tap. */
 export class RageTaps {
-  private hits: { label: string; at: number }[] = [];
+  private hits: { key: unknown; at: number }[] = [];
 
-  hit(label: string, now: number): boolean {
-    this.hits = [...this.hits.filter((h) => now - h.at < 1000 && h.label === label), { label, at: now }];
+  hit(key: unknown, now: number): boolean {
+    this.hits = [...this.hits.filter((h) => now - h.at < 1000 && h.key === key), { key, at: now }];
     if (this.hits.length < 3) return false;
     this.hits = [];
     return true;
