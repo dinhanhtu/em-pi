@@ -15,6 +15,9 @@ export interface FlowNode {
   error?: string;
   /** The ids the run recorded for it: one, or one per pass of a loop body step. */
   ids: string[];
+  /** The earliest start (ms since the epoch) and the latest end of what the run recorded for it, when known; an end is missing while it still runs. */
+  began?: number;
+  ended?: number;
   /** "plan" with no run to colour it; "" for a loop body step the run did not list on its own. */
   state: FlowState;
 }
@@ -55,7 +58,35 @@ export function flowNodes(plan: PlanStep[] | undefined, run?: RoutineRun | null,
       parent && entries.length > 1 ? `${entries.length} passes` : "",
       took >= 5_000 ? `took ${spanLabel(took)}` : "",
     ].filter(Boolean).join(" · ");
+    const began = entries.reduce<number | undefined>((m, e) => (e.began === undefined ? m : Math.min(m ?? e.began, e.began)), undefined);
+    const ended = entries.length > 0 && entries.every((e) => e.began !== undefined && e.took !== undefined) ? Math.max(...entries.map((e) => e.began! + e.took!)) : undefined;
     const failed = entries.find((e) => (STATE_OF[e.status] ?? "") === "failed" && e.error);
-    return [{ key: `${depth}:${i}:${s.id}`, id: s.id, kind: s.kind, facts, what: s.what, depth, state, ids: entries.map((e) => e.id), ...(state === "failed" && failed?.error ? { error: failed.error } : {}) }, ...flowNodes(s.steps, run, running, depth + 1, s.id)];
+    return [{ key: `${depth}:${i}:${s.id}`, id: s.id, kind: s.kind, facts, what: s.what, depth, state, ids: entries.map((e) => e.id), ...(began !== undefined ? { began } : {}), ...(ended !== undefined ? { ended } : {}), ...(state === "failed" && failed?.error ? { error: failed.error } : {}) }, ...flowNodes(s.steps, run, running, depth + 1, s.id)];
+  });
+}
+
+export interface Bar {
+  key: string;
+  id: string;
+  depth: number;
+  state: FlowState;
+  /** Percent of the run's span where the bar starts, and how wide it is (never invisible). */
+  left: number;
+  width: number;
+  /** "4m" from first start to last end; empty for a step with no end yet. */
+  label: string;
+}
+
+/** The steps that began, as bars along the run's own time: where the minutes went, and what overlapped nothing. A step still running reaches to `now`, or to where the run ended. */
+export function timelineBars(nodes: FlowNode[], run: RoutineRun, now = Date.now()): Bar[] {
+  const start = Date.parse(run.started);
+  const end = Math.max(run.finished ? Date.parse(run.finished) : now, ...nodes.map((n) => n.ended ?? 0));
+  const span = Math.max(1_000, end - start);
+  if (!Number.isFinite(start)) return [];
+  return nodes.flatMap((n): Bar[] => {
+    if (n.began === undefined) return [];
+    const stop = n.ended ?? end;
+    const left = Math.min(99, Math.max(0, ((n.began - start) / span) * 100));
+    return [{ key: n.key, id: n.id, depth: n.depth, state: n.state, left, width: Math.min(100 - left, Math.max(1.5, ((stop - n.began) / span) * 100)), label: n.ended === undefined ? "" : spanLabel(n.ended - n.began) }];
   });
 }

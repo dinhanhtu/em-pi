@@ -94,7 +94,7 @@ export function parseRun(raw: string): RoutineRun | null {
       .filter(([, s]) => typeof s?.status === "string")
       .sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b))
       .slice(0, MAX_STEPS)
-      .map(([id, s]) => ({ id: id.slice(0, 80), status: s.status as string, ...(Array.isArray(s.items) ? { items: s.items.length } : {}), ...(cap(s.error) ? { error: cap(s.error) } : {}), ...(s.status === "retry" && typeof s.not_before === "string" ? { retryAt: s.not_before.slice(0, 40) } : {}), ...(s.status === "waiting" && typeof s.started === "string" ? { since: s.started.slice(0, 40) } : {}), ...(tookMs(s) !== undefined ? { took: tookMs(s) } : {}) }));
+      .map(([id, s]) => ({ id: id.slice(0, 80), status: s.status as string, ...(Array.isArray(s.items) ? { items: s.items.length } : {}), ...(cap(s.error) ? { error: cap(s.error) } : {}), ...(s.status === "retry" && typeof s.not_before === "string" ? { retryAt: s.not_before.slice(0, 40) } : {}), ...(s.status === "waiting" && typeof s.started === "string" ? { since: s.started.slice(0, 40) } : {}), ...(Number.isFinite(Date.parse(String(s.started))) ? { began: Date.parse(String(s.started)) } : {}), ...(tookMs(s) !== undefined ? { took: tookMs(s) } : {}) }));
     const result = o.status === "done" ? resultOf((o.steps ?? {}) as Record<string, Record<string, unknown>>) : undefined;
     return {
       routine: o.routine.slice(0, 80),

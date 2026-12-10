@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flowNodes, hasOutput } from "../web/src/routineFlow.ts";
+import { flowNodes, hasOutput, timelineBars } from "../web/src/routineFlow.ts";
 import type { PlanStep, RoutineRun } from "../web/src/types.ts";
 
 const plan: PlanStep[] = [
@@ -51,4 +51,29 @@ describe("the plan as a flow", () => {
 test("only a step the run began can show output", () => {
   expect(["plan", "todo", "skipped", ""].some((s) => hasOutput(s as never))).toBe(false);
   expect(["running", "done", "failed", "waiting", "retry"].every((s) => hasOutput(s as never))).toBe(true);
+});
+
+describe("the plan as a timeline", () => {
+  const t0 = Date.parse("2026-12-10T10:00:00Z");
+  const at = (min: number) => t0 + min * 60_000;
+
+  test("bars sit on the run's own time; a step that has not ended reaches to now; steps that never began have none", () => {
+    const r = run({ status: "running", started: "2026-12-10T10:00:00Z", steps: [
+      { id: "scan", status: "done", began: at(0), took: 60_000 },
+      { id: "each#0/one", status: "done", began: at(2), took: 120_000 },
+      { id: "each#1/one", status: "done", began: at(6), took: 120_000 },
+      { id: "ask", status: "pending", began: at(8) },
+    ] });
+    const bars = timelineBars(flowNodes(plan, r), r, at(10));
+    expect(bars.map((b) => `${b.id}:${b.label}`)).toEqual(["scan:1m", "one:6m", "ask:"]);
+    expect(bars[0]).toMatchObject({ left: 0, width: 10 });
+    expect(bars[1]).toMatchObject({ left: 20, width: 60 });
+    expect(bars[2]).toMatchObject({ left: 80, width: 20 });
+  });
+
+  test("an instant step stays visible, and a run with nothing started has no bars", () => {
+    const r = run({ status: "done", started: "2026-12-10T10:00:00Z", finished: "2026-12-10T10:10:00Z", steps: [{ id: "scan", status: "done", began: at(5), took: 100 }] });
+    expect(timelineBars(flowNodes(plan, r), r)[0]!.width).toBe(1.5);
+    expect(timelineBars(flowNodes(plan, run({ status: "running" })), run({ status: "running" }), at(1))).toEqual([]);
+  });
 });

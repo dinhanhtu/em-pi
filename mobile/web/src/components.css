@@ -458,6 +458,14 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .flow-node.todo, .flow-node.skipped { color: var(--muted); }
 .flow-out { min-height: 44px; margin-top: 4px; padding: 0 14px; font-size: 14px; }
 .flow-body { min-width: 0; flex: 1; }
+.timeline { list-style: none; margin: 0 0 8px; padding: 0; }
+.timeline li { padding: 4px 0; overflow-wrap: anywhere; }
+.tl-track { position: relative; height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--border) 50%, transparent); }
+.tl-bar { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--muted); }
+.tl-bar.done { background: var(--ok); }
+.tl-bar.running { background: var(--accent-text); }
+.tl-bar.failed { background: var(--bad); }
+.tl-bar.waiting, .tl-bar.retry { background: var(--warn); }
 .flow-kind { font: 12px ui-monospace, monospace; color: var(--muted); }
 .flow-state { color: var(--muted); }
 .flow-what { font: 13px ui-monospace, monospace; color: var(--muted); }
