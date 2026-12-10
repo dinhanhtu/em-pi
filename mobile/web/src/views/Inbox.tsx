@@ -4,8 +4,9 @@ import { usePoll, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
-import { answeredText, answerLabel, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
+import { ackGates, answeredText, answerLabel, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
+import { AckAll } from "../ui/AckAll.tsx";
 import { OutputText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
 import { GateText } from "../ui/GateText.tsx";
@@ -149,6 +150,7 @@ export function Inbox() {
             })}
           </div>
         )}
+        <AckAll gates={ackGates(open)} onDone={list.reload} />
         {open.map((g) => (
           <GateCard key={g.id} gate={g} project={projectOf(known.find((k) => k.name === g.routine))} onAnswered={list.reload} />
         ))}

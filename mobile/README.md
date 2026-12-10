@@ -931,6 +931,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
 
+**OK all.** When two or more open Inbox questions only offer *OK*, a button above them says *OK all N* and answers them one after another. It stops at the first one the server refuses and shows why, so the rest stay on the list for you to read (`AckAll`, `ackGates` and `answerEach`). A question with other options never counts.
+
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,

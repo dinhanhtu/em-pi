@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { answerLabel, askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
+import { ackGates, answerEach, answerLabel, askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
 import { parseHash } from "../web/src/hash.ts";
 import type { GateItem } from "../web/src/types.ts";
 
@@ -131,5 +131,35 @@ describe("answerLabel", () => {
     expect(answerLabel("OK", "ok", "ok")).toBe("Sending…");
     expect(answerLabel("Deny", "deny", "approve")).toBe("Deny");
     expect(answerLabel("OK", "ok", null)).toBe("OK");
+  });
+});
+
+describe("ackGates", () => {
+  const ok = [{ id: "ok", label: "OK" }];
+  const ack = { options: ok, multi: false };
+  test("keeps only open questions that ask for an OK", () => {
+    const gates = [
+      makeGate({ id: "a", ...ack }),
+      makeGate({ id: "b", ...ack, status: "answered" }),
+      makeGate({ id: "c" }),
+      makeGate({ id: "d", options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }] }),
+    ];
+    expect(ackGates(gates).map((g) => g.id)).toEqual(["a"]);
+  });
+});
+
+describe("answerEach", () => {
+  test("stops at the first refusal and says why, leaving the rest unsent", async () => {
+    const sent: string[] = [];
+    const why = await answerEach(["a", "b", "c"], async (id) => {
+      if (id === "b") throw new Error("already answered");
+      sent.push(id);
+    });
+    expect(why).toBe("already answered");
+    expect(sent).toEqual(["a"]);
+  });
+
+  test("returns null when every answer went through", async () => {
+    expect(await answerEach(["a", "b"], async () => {})).toBeNull();
   });
 });

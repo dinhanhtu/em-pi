@@ -80,3 +80,18 @@ export function answeredText(gate: GateItem): string {
   if (typeof a.text === "string") return a.text.length > 60 ? `${a.text.slice(0, 60)}…` : a.text;
   return a.selected.join(", ") || gate.status;
 }
+
+/** The open questions that only ask for an OK. Two or more of them get one button, because the usage log shows people tapping OK a card at a time. */
+export const ackGates = (gates: GateItem[]): GateItem[] => gates.filter((g) => g.status === "open" && isAckGate(g));
+
+/** Answers one at a time and stops at the first refusal, so what is left stays on screen with its reason; returns that reason, or null when all went through. */
+export async function answerEach(ids: string[], send: (id: string) => Promise<unknown>): Promise<string | null> {
+  for (const id of ids) {
+    try {
+      await send(id);
+    } catch (err) {
+      return (err as Error).message;
+    }
+  }
+  return null;
+}
