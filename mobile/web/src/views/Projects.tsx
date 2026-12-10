@@ -62,8 +62,8 @@ export function Projects() {
           <div className="toolbar chips" role="group" aria-label="Filter projects">
             {(openCount > 0 || openOnly) && (
               <>
-                <button className="chip-btn" aria-pressed={!openOnly} onClick={() => setOpenOnly(false)}>All · {all.length}</button>
-                <button className="chip-btn" aria-pressed={openOnly} onClick={() => setOpenOnly(true)}>Open now · {openCount}</button>
+                <button className="chip-btn" data-track="All projects filter" aria-pressed={!openOnly} onClick={() => setOpenOnly(false)}>All · {all.length}</button>
+                <button className="chip-btn" data-track="Open now filter" aria-pressed={openOnly} onClick={() => setOpenOnly(true)}>Open now · {openCount}</button>
               </>
             )}
             {filtered && <button type="button" className="chip-btn" onClick={() => (setOpenOnly(false), setQuery(""))}>Clear filters</button>}

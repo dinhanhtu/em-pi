@@ -97,7 +97,7 @@ export function Stats() {
     <>
       <div className="toolbar chips" role="group" aria-label="Time range">
         {RANGES.map((r) => (
-          <button key={r.id} className="chip-btn" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
+          <button key={r.id} data-track="Stats range" className="chip-btn" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
         ))}
       </div>
       <AgentTotals range={range} selected={source} onSelect={setSource} />
@@ -106,7 +106,7 @@ export function Stats() {
       <SystemStrip />
       <div className="toolbar chips source-switch" role="group" aria-label="Usage source">
         {SOURCES.map((x) => (
-          <button key={x.id} className="chip-btn" aria-pressed={source === x.id} onClick={() => setSource(x.id)}>{x.label}</button>
+          <button key={x.id} data-track="Stats source" className="chip-btn" aria-pressed={source === x.id} onClick={() => setSource(x.id)}>{x.label}</button>
         ))}
       </div>
       {error && <div className="error">Could not load stats: {error}</div>}

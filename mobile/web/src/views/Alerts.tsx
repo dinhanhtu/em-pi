@@ -67,8 +67,8 @@ export function Alerts() {
           <div className="toolbar chips" role="group" aria-label="Filter alerts">
             {(heldCount > 0 || heldOnly) && (
               <>
-                <button className="chip-btn" aria-pressed={!heldOnly} onClick={() => setHeldOnly(false)}>All · {alerts.length}</button>
-                <button className="chip-btn" aria-pressed={heldOnly} onClick={() => setHeldOnly(true)}>Held · {heldCount}</button>
+                <button className="chip-btn" data-track="All alerts filter" aria-pressed={!heldOnly} onClick={() => setHeldOnly(false)}>All · {alerts.length}</button>
+                <button className="chip-btn" data-track="Held alerts filter" aria-pressed={heldOnly} onClick={() => setHeldOnly(true)}>Held · {heldCount}</button>
               </>
             )}
             {(heldOnly || filtering) && <button type="button" className="chip-btn" onClick={() => (setHeldOnly(false), setQuery(""))}>Clear filters</button>}

@@ -62,9 +62,9 @@ export function AllPins() {
           <div className="toolbar chips" role="group" aria-label="Filter pinned messages">
             {projects.length >= 2 && (
               <>
-                <button className="chip-btn" aria-pressed={picked === "all"} onClick={() => setProject("all")}>All · {pins.length}</button>
+                <button className="chip-btn" data-track="All pins filter" aria-pressed={picked === "all"} onClick={() => setProject("all")}>All · {pins.length}</button>
                 {projects.map((p) => (
-                  <button key={p.name} className="chip-btn" aria-pressed={picked === p.name} onClick={() => setProject(p.name)}>{p.name} · {p.count}</button>
+                  <button key={p.name} data-track="Project filter" className="chip-btn" aria-pressed={picked === p.name} onClick={() => setProject(p.name)}>{p.name} · {p.count}</button>
                 ))}
               </>
             )}

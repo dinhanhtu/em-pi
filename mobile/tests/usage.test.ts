@@ -99,6 +99,7 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, text: " Approve  " })).toBe("Approve");
     expect(tapLabel({ ...base, text: "Fix the login bug in the koufu backend now", cls: "row" })).toBe("button.row");
     expect(tapLabel({ ...base, tag: "a" })).toBe("a");
+    expect(tapLabel({ ...base, tag: "a", text: "+ Project", cls: "chip-btn" })).toBe("+ Project");
   });
 
   test("data in a label never reaches the log: a message, a file name, a pane name or a counter", () => {

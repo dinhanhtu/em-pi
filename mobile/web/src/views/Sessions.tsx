@@ -66,16 +66,16 @@ export function Sessions() {
       </div>
       <div className="toolbar chips">
         {AGENTS.map((a) => (
-          <button key={a} className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
+          <button key={a} data-track="Agent filter" className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
         ))}
-        {openCount > 0 && <button className="chip-btn" aria-pressed={effectiveOpen} onClick={() => setOnlyOpen(!effectiveOpen)}>Open now · {openCount}</button>}
-        {routineCount > 0 && <button className="chip-btn" aria-pressed={effectiveRoutine} onClick={() => (setOnlyRoutine(!effectiveRoutine), setRawWhich(""))}>Routines · {routineCount}</button>}
+        {openCount > 0 && <button className="chip-btn" data-track="Open now filter" aria-pressed={effectiveOpen} onClick={() => setOnlyOpen(!effectiveOpen)}>Open now · {openCount}</button>}
+        {routineCount > 0 && <button className="chip-btn" data-track="Routines filter" aria-pressed={effectiveRoutine} onClick={() => (setOnlyRoutine(!effectiveRoutine), setRawWhich(""))}>Routines · {routineCount}</button>}
         {hasFilters && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
       </div>
       {effectiveRoutine && routineNames.length > 1 && (
         <div className="toolbar chips" role="group" aria-label="Routine">
           {routineNames.map((n) => (
-            <button key={n} className="chip-btn" aria-pressed={which === n} onClick={() => setRawWhich(which === n ? "" : n)}>{n} · {rows.filter((r) => r.routine === n).length}</button>
+            <button key={n} data-track="Routine filter" className="chip-btn" aria-pressed={which === n} onClick={() => setRawWhich(which === n ? "" : n)}>{n} · {rows.filter((r) => r.routine === n).length}</button>
           ))}
         </div>
       )}
