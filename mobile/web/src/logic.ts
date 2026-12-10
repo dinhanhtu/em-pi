@@ -470,8 +470,9 @@ export function totalsNote(costMissing: boolean): string {
   return `Tokens include cached ones.${costMissing ? " * leaves out agents with no cost figure (agy is quota-based)." : ""}`;
 }
 
-/** What to tell the reader when the server answered with something that is not JSON. */
+/** What to tell the reader when the server answered with something that is not JSON, or (status 0) did not answer at all: the browser's own text for that ("Failed to fetch", "Load failed") says nothing a person can act on. */
 export function badReply(status: number): string {
+  if (status === 0) return "The dashboard can't be reached. Check the connection and try again.";
   if (status === 401 || status === 403) return "Signed out. Reload the page to sign in again.";
   if (status >= 502 && status <= 504) return `The dashboard can't be reached (${status}). Try again in a moment.`;
   if (status >= 200 && status < 300) return "The server sent a page instead of data. Reload the app to update it.";

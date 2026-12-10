@@ -440,6 +440,7 @@ describe("quietMiss", () => {
 
 describe("badReply", () => {
   test("names the cause instead of a JSON parse error", () => {
+    expect(badReply(0)).toBe("The dashboard can't be reached. Check the connection and try again.");
     expect(badReply(502)).toContain("can't be reached (502)");
     expect(badReply(504)).toContain("(504)");
     expect(badReply(401)).toContain("Signed out");

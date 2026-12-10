@@ -1,4 +1,5 @@
 import { badReply } from "./logic.ts";
+import { send } from "./send.ts";
 import { savedTime, setOffline } from "./offline.ts";
 import { reportRequest } from "./usage.ts";
 
@@ -9,7 +10,7 @@ async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: s
 }
 
 export async function get<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await send(url);
   setOffline(savedTime(res.headers));
   reportRequest("GET", url, res.status);
   if (res.status === 401) {
@@ -22,7 +23,7 @@ export async function get<T>(url: string): Promise<T> {
 }
 
 export async function post<T = { ok: boolean }>(url: string, data?: unknown): Promise<T> {
-  const res = await fetch(url, {
+  const res = await send(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
@@ -35,7 +36,7 @@ export async function post<T = { ok: boolean }>(url: string, data?: unknown): Pr
 
 /** Sends one file as the raw request body; the server tells the format from its bytes. */
 export async function upload<T>(url: string, file: Blob): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": file.type || "application/octet-stream" }, body: file });
+  const res = await send(url, { method: "POST", headers: { "content-type": file.type || "application/octet-stream" }, body: file });
   if (res.status === 401) {
     location.reload();
     throw new Error("unauthorized");
@@ -46,14 +47,14 @@ export async function upload<T>(url: string, file: Blob): Promise<T> {
 }
 
 export async function del<T = { ok: boolean }>(url: string): Promise<T> {
-  const res = await fetch(url, { method: "DELETE" });
+  const res = await send(url, { method: "DELETE" });
   const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
 }
 
 export async function put<T = { ok: boolean }>(url: string, data: unknown): Promise<T> {
-  const res = await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  const res = await send(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
   const body = await readBody<T>(res);
   if (body.ok === false) throw new Error(body.error ?? "Request failed");
   return body;
