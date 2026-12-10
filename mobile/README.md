@@ -394,6 +394,7 @@ Spec: `specs/002-session-transcripts/`.
 - **Drafts.** What is typed in a pane's message box is kept on the phone and put
   back when the pane is opened again; sending or emptying the box clears it, and
   a draft older than a week is dropped.
+- **Back after send.** *More* in a pane has *Back after send* (off by default, remembered on the phone). When on, the pane view returns to the list once a message went through or an approval or an agent's question was answered; a failed send or answer stays on the pane with its error.
 - **Sessions tab.** The 60 newest files in `~/.omp/agent/sessions`
   (`OMP_SESSIONS_DIR` overrides), newest first, with project, title, time and
   size. Searching shows a scoped `n/total` match count, clears on Escape, and

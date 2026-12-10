@@ -67,9 +67,9 @@ function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone
 }
 
 /** The open ask form of an omp pane, when there is one. Forms that need typing are left to the terminal. */
-export function AskPanel({ paneId }: { paneId: string }) {
+export function AskPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: () => void }) {
   const open = usePoll<{ ask: AskInfo | null }>(`/api/panes/${encodeURIComponent(paneId)}/ask`, 3000);
   const ask = open.data?.ask;
   if (!ask) return null;
-  return ask.supported ? <AskForm key={ask.id} paneId={paneId} ask={ask} onDone={open.reload} /> : <section className="ask-panel"><p className="ask-note">The agent is asking something that needs typing: answer it in the terminal.</p></section>;
+  return ask.supported ? <AskForm key={ask.id} paneId={paneId} ask={ask} onDone={() => { open.reload(); onAnswered?.(); }} /> : <section className="ask-panel"><p className="ask-note">The agent is asking something that needs typing: answer it in the terminal.</p></section>;
 }

@@ -64,6 +64,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
+  const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
   // An agent pane opens on its transcript (the reader's last choice is remembered). The pane's current session is followed
   // so a new session replaces the old one; an agent with no session to read (Codex, Gemini...) shows its screen instead.
   const [transcript, setTranscript] = useStoredFlag("pane-transcript", true);
@@ -118,7 +119,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         </div>
         {more && (
           <div className="pane-more">
-            {data && <button aria-pressed={backAfterSend} title="After a message is sent, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
+            {data && <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
             {data && <button onClick={() => rename(data.name ?? "")}>{data.name ? "Rename" : "Name"}</button>}
             {data?.agent && (mutedUntil !== null ? (
               <button aria-pressed onClick={() => mute(0)}>{unmuteLabel(mutedUntil)}</button>
@@ -168,10 +169,10 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {data?.agent && !reading && <PaneImages paneId={id} />}
       {data?.interactive ? (
         <>
-          {canApprove(data.agent) && <ApprovalPanel paneId={id} />}
-          {data.agent === "omp" && <AskPanel paneId={id} />}
+          {canApprove(data.agent) && <ApprovalPanel paneId={id} onAnswered={leave} />}
+          {data.agent === "omp" && <AskPanel paneId={id} onAnswered={leave} />}
           {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
-          <Composer draftKey={`draft:${id}:${data.project}`} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { if ((await act(() => post(`${base}/send`, { text }))) !== undefined && backAfterSend) go("#/panes"); }} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
+          <Composer draftKey={`draft:${id}:${data.project}`} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
         data && (data.launch ? (
