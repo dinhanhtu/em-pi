@@ -21,7 +21,7 @@ export function RoutineOptions({ name, options, onChanged }: { name: string; opt
   return (
     // Closed: four selects took a screen above Plan, and they are changed rarely.
     <details className="run-steps">
-      <summary>{optionsSummary(options)}</summary>
+      <summary data-track="Options">{optionsSummary(options)}</summary>
       {options.map((o) => (
         <label key={o.key} className="sub">
           {o.label}{" "}

@@ -76,7 +76,7 @@ export function RoutineEditor({ file, hint, onClose, onSaved }: { file: string; 
       {text !== null && <RoutineForm text={text} onText={(t) => (setText(t), setSummary(null))} />}
       {text !== null && (
         <details className="routine-raw">
-          <summary>The file text (for editing by hand)</summary>
+          <summary data-track="File text">The file text (for editing by hand)</summary>
           <textarea
             aria-label="Routine file"
             className="routine-text"

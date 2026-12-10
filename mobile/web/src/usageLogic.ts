@@ -41,8 +41,13 @@ export function apiLabel(method: string, url: string, status: number): string {
   return `${method.toUpperCase()} ${path} ${status}`;
 }
 
-/** Whether a failed request says something about the app (a lapsed sign-in and the usage report itself do not). */
-export const worthReporting = (status: number, url: string): boolean => status >= 400 && status !== 401 && !url.startsWith("/api/usage");
+// Answers the page asks for and handles itself: an agent that is busy ("try again when it is idle", which whenIdle waits out
+// with a retry every few seconds) and a pane with no session to read (it shows its screen instead). Logged, they were 157 of 256 failures.
+const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact) 409|GET \/api\/panes\/[^/]+\/session 404)$/;
+
+/** Whether a failed request says something about the app (a lapsed sign-in, the usage report itself and the expected refusals above do not). */
+export const worthReporting = (status: number, url: string, method = "GET"): boolean =>
+  status >= 400 && status !== 401 && !url.startsWith("/api/usage") && !EXPECTED.test(apiLabel(method, url, status));
 
 /** Three hits on one control within a second: it looks like the tap did nothing. */
 export class RageTaps {

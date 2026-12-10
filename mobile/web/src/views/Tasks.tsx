@@ -83,7 +83,7 @@ export function Tasks() {
           {name && <div className="section-label">{name}</div>}
           {[...features].map(([feature, tasks]) => (
             <details className="feature" key={`${feature}${filtering}`} open={filtering}>
-              <summary>{feature} <span className="chip">{tasks.length}</span></summary>
+              <summary data-track="Task feature">{feature} <span className="chip">{tasks.length}</span></summary>
               {tasks.map((t) => <TaskRow key={t.task_id} task={t} project={t.project ?? list.data?.project ?? ""} onChanged={list.reload} />)}
             </details>
           ))}

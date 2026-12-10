@@ -124,6 +124,15 @@ describe("what the page names", () => {
     expect(worthReporting(500, "/api/usage")).toBe(false);
   });
 
+  test("a busy agent's 409 and a pane with no session's 404 are answers the page handles, not failures", () => {
+    expect(worthReporting(409, "/api/panes/%251/detect-account", "POST")).toBe(false);
+    expect(worthReporting(409, "/api/panes/%251/compact", "POST")).toBe(false);
+    expect(worthReporting(404, "/api/panes/%251/session", "GET")).toBe(false);
+    expect(worthReporting(409, "/api/routines/em-pi-features/stop", "POST")).toBe(true);
+    expect(worthReporting(404, "/api/panes/%251/screen", "GET")).toBe(true);
+    expect(worthReporting(502, "/api/panes/%251/session", "GET")).toBe(true);
+  });
+
   test("three hits on one control within a second is a rage tap", () => {
     const r = new RageTaps();
     expect([r.hit("a", 0), r.hit("a", 300), r.hit("a", 600)]).toEqual([false, false, true]);

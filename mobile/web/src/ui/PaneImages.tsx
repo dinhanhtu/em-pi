@@ -13,7 +13,7 @@ export function PaneImages({ paneId }: { paneId: string }) {
   if (urls.length === 0) return null;
   return (
     <details className="pane-images">
-      <summary>Recent images · {urls.length}</summary>
+      <summary data-track="Recent images">Recent images · {urls.length}</summary>
       <div className="pane-images-strip">
         {urls.map((u) => (
           <a key={u} href={u} target="_blank" rel="noreferrer" aria-label="Open image full size">

@@ -92,7 +92,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {k?.options && k.options.length > 0 && !gone && <RoutineOptions name={name} options={k.options} onChanged={onStarted} />}
       {plan.length > 0 && (
         <details className="run-steps">
-          <summary>Plan ({plan.length} {plan.length === 1 ? "step" : "steps"})</summary>
+          <summary data-track="Plan">Plan ({plan.length} {plan.length === 1 ? "step" : "steps"})</summary>
           <div className="actions" role="group" aria-label="Plan view">
             <button aria-pressed={shown === "list"} onClick={() => setView("list")} style={{ minHeight: 44 }}>List</button>
             <button aria-pressed={shown === "flow"} onClick={() => setView("flow")} style={{ minHeight: 44 }}>Flow</button>
@@ -106,7 +106,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {run && canRetry(run) && !gone && <AgentSwitch name={name} why={why} options={k?.options} onDone={onStarted} />}
       {run && (run.steps.length > 0 || (run.current && live?.tone === "live")) && (
         <details className="run-steps">
-          <summary>Steps ({stepsCount(run.steps)}{live?.tone === "live" ? ", one running" : ""})</summary>
+          <summary data-track="Steps">Steps ({stepsCount(run.steps)}{live?.tone === "live" ? ", one running" : ""})</summary>
           <StepList steps={run.steps} running={run.current && live?.tone === "live" ? run.current.step : undefined} />
           <StepOutputs routine={run.routine} runKey={run.key} />
           <StepSessions routine={run.routine} runKey={run.key} />

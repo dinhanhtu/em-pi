@@ -19,7 +19,7 @@ export function GateGit({ routine }: { routine: string }) {
   if (git.files.length === 0) return <div className="sub">Project now: {label}</div>;
   return (
     <details className="sub">
-      <summary style={{ minHeight: 44, display: "flex", alignItems: "center" }}>Project now: {label}</summary>
+      <summary data-track="Project now" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>Project now: {label}</summary>
       {git.files.map((f) => (
         <div key={f.path}>
           <div className="git-file-row">

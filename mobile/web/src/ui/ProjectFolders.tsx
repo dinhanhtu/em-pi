@@ -44,7 +44,7 @@ export function ProjectFolders({ choices, onChanged }: { choices: Choices; onCha
 
   return (
     <details className="run-steps">
-      <summary>Project folders ({choices.projects.length + (choices.current ? 1 : 0)})</summary>
+      <summary data-track="Project folders">Project folders ({choices.projects.length + (choices.current ? 1 : 0)})</summary>
       <div className="sub">A routine in a folder's <code>.em/routines</code> runs its commands there. Add the folder to see its routines here.</div>
       {choices.current && <div className="sub"><b>{projectName(choices.current)}</b> · {choices.current} · always read (the folder em runs in)</div>}
       {choices.projects.map((p) => (

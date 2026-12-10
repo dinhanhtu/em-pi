@@ -41,7 +41,7 @@ export function track(k: Kind, l: string, ms?: number): void {
 
 /** Called by the request helpers on an answer; only the failures that mean something are kept. */
 export function reportRequest(method: string, url: string, status: number): void {
-  if (worthReporting(status, url)) track("apifail", apiLabel(method, url, status));
+  if (worthReporting(status, url, method)) track("apifail", apiLabel(method, url, status));
 }
 
 export function startUsage(): void {

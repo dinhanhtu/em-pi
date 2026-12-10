@@ -28,7 +28,7 @@ export function RunHistory({ routine, plan }: { routine: string; plan?: KnownRou
       {runs?.length === 0 && <div className="sub">No runs yet.</div>}
       {runs?.map((r) => (
         <details key={r.key} className="run-steps">
-          <summary>{r.manual ? "manual · " : ""}{runLine(r)}{usageLine(r.usage) && <span className="sub" style={{ display: "block" }}>{usageLine(r.usage)}</span>}{r.result && <span className={`sub result-${resultTone(r.result)}`} style={{ display: "block" }}><ResultText routine={routine} text={r.result} /></span>}</summary>
+          <summary data-track="History run">{r.manual ? "manual · " : ""}{runLine(r)}{usageLine(r.usage) && <span className="sub" style={{ display: "block" }}>{usageLine(r.usage)}</span>}{r.result && <span className={`sub result-${resultTone(r.result)}`} style={{ display: "block" }}><ResultText routine={routine} text={r.result} /></span>}</summary>
           {failureText(r) && <OutputText text={failureText(r)!} />}
           <StepList steps={r.steps} />
           {plan && plan.length > 0 && <><details className="run-steps"><summary>Flow</summary><PlanFlow plan={plan} run={r} /></details><details className="run-steps"><summary>Time</summary><PlanTimeline plan={plan} run={r} /></details></>}

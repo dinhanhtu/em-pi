@@ -36,7 +36,7 @@ export function SubAgents({ rows, open = false }: { rows: SessionRow[]; open?: b
   if (open) return <div className="subagents">{body}</div>;
   return (
     <details className="subagents">
-      <summary>{n ? `${n} sub-agent${n === 1 ? "" : "s"}` : `No sub-agents in ${RECENT_DAYS} days`}</summary>
+      <summary data-track="Sub-agents">{n ? `${n} sub-agent${n === 1 ? "" : "s"}` : `No sub-agents in ${RECENT_DAYS} days`}</summary>
       {body}
     </details>
   );

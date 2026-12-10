@@ -39,7 +39,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   if (e.kind === "tool" && e.diff) {
     return (
       <details className={`msg tool diff${mark}`} open={hit}>
-        <summary>{text}</summary>
+        <summary data-track="Edit diff">{text}</summary>
         <DiffLines diff={e.diff} />
         <EntryFoot e={e} pin={pin} copy={e.diff} />
       </details>
@@ -57,7 +57,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   if (e.kind === "result" && e.diff) {
     return (
       <details className={`msg tool diff${mark}`} open={hit}>
-        <summary>{text}</summary>
+        <summary data-track="Edit diff">{text}</summary>
         <DiffLines diff={e.diff} />
         <EntryFoot e={e} pin={pin} copy={e.diff} />
       </details>
@@ -66,7 +66,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   if (e.kind === "result") {
     return (
       <details className={`result${mark}`} open={!!e.images || hit}>
-        <summary>{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
+        <summary data-track="Tool result">{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
         {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>
         <EntryFoot e={e} pin={pin} copy={e.text} />
@@ -92,7 +92,7 @@ export function ToolGroup({ entries, hitId, pinOf }: { entries: Entry[]; hitId?:
   const names = [...new Set(calls.map((e) => e.tool ?? e.text.split(":")[0]))].slice(0, 4).join(", ");
   return (
     <details className="tools" open={entries.some((e) => e.id === hitId)}>
-      <summary>{calls.length || entries.length} tool call{(calls.length || entries.length) === 1 ? "" : "s"}{names && ` · ${names}`}</summary>
+      <summary data-track="Tool calls">{calls.length || entries.length} tool call{(calls.length || entries.length) === 1 ? "" : "s"}{names && ` · ${names}`}</summary>
       {entries.map((e) => <Bubble key={e.id} e={e} hit={e.id === hitId} pin={pinOf?.(e)} />)}
     </details>
   );
