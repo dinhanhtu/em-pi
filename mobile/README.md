@@ -923,6 +923,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 
 **Inbox spacing.** The *Routines* label under the project chips gets a 10 px gap above it (`.actions + .section-label`); it used to touch the chips.
 
+**Tokens include cached ones.** The note under the Stats totals table now always says so (`totalsNote`): omp showed 4.8B tokens next to 24.9K requests, with nothing to say why. The cost footnote (*\* leaves out agents with no cost figure*) follows it only when a figure is missing.
+
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { totalsNote, tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -552,4 +552,9 @@ describe("validChoice", () => {
     expect(validChoice("removed", allowed, "todo")).toBe("todo");
     expect(validChoice(null, allowed, "todo")).toBe("todo");
   });
+});
+
+test("totalsNote always says tokens include cached ones and adds the cost footnote only when a figure is missing", () => {
+  expect(totalsNote(false)).toBe("Tokens include cached ones.");
+  expect(totalsNote(true)).toBe("Tokens include cached ones. * leaves out agents with no cost figure (agy is quota-based).");
 });

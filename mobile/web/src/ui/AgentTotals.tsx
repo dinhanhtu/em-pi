@@ -1,5 +1,5 @@
 import { usePoll } from "../hooks.ts";
-import { compact, money, sumTotals, totalsSummary } from "../logic.ts";
+import { compact, money, sumTotals, totalsNote, totalsSummary } from "../logic.ts";
 import { ChevronIcon } from "./icons.tsx";
 import type { AgentTotal, StatsRange, StatsSource } from "../types.ts";
 
@@ -41,7 +41,7 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
           <span>{compact(all.tokens)}</span>
         </div>
       )}
-      {all.costMissing && <div className="agent-totals-note">* leaves out agents with no cost figure (agy is quota-based).</div>}
+      <div className="agent-totals-note">{totalsNote(all.costMissing)}</div>
     </section>
   );
 }

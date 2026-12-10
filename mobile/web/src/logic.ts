@@ -465,6 +465,11 @@ export function totalsSummary(agents: AgentTotal[]): string {
   return `${all.requests === 1 ? "1 request" : `${compact(all.requests)} requests`} · ${money(all.cost)}${all.costMissing ? "*" : ""} · ${compact(all.tokens)} tokens`;
 }
 
+/** The note under the totals table: tokens count cached ones, so the figure reads in the billions next to a few thousand requests. */
+export function totalsNote(costMissing: boolean): string {
+  return `Tokens include cached ones.${costMissing ? " * leaves out agents with no cost figure (agy is quota-based)." : ""}`;
+}
+
 /** What to tell the reader when the server answered with something that is not JSON. */
 export function badReply(status: number): string {
   if (status === 401 || status === 403) return "Signed out. Reload the page to sign in again.";
