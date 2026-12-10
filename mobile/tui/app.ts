@@ -6,6 +6,7 @@ import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
+import { flowLines } from "./flow.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { queuedMove } from "./queued.ts";
@@ -19,6 +20,7 @@ export type Mode =
   | ({ k: "agent" } & AgentSwitch)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
+  | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "gate"; form: Form }
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
@@ -295,6 +297,7 @@ export class App {
     if (m.k === "queued") return this.queuedKey(m, k);
     if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
+    if (m.k === "flow") return this.flowKey(m, k);
     if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
       if (k === "esc") {
         this.filter[this.tab] = "";
@@ -352,6 +355,11 @@ export class App {
       if (choice) this.mode = { k: "agent", ...choice };
       else this.say("That is not a run stopped by an agent's quota.", true);
     }
+    else if (k === "f" && this.tab === "inbox") {
+      const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
+      if (r) this.mode = { k: "flow", routine: r.routine, from: 0 };
+      else this.say("Pick a routine row first.", true);
+    }
     else if (k === "o" && this.tab === "sessions") {
       if (routineNames(this.sessions).length === 0) this.say("No routine has started a session here.");
       else (this.filter.sessions = nextRoutineFilter(this.sessions, this.filter.sessions)), (this.sel.sessions = 0);
@@ -369,6 +377,17 @@ export class App {
     else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
     else if (k === "p") await this.openSessionPane(m.id);
     else if (k === "o") await this.older();
+  }
+
+  /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, Esc back. */
+  private flowKey(m: Extract<Mode, { k: "flow" }>, k: string): void {
+    const view = Math.max(1, this.size().h - 5);
+    if (k === "q" || k === "esc") this.mode = { k: "list" };
+    else scrollKey(m, Math.max(0, this.flowText(m.routine).length - view), Math.max(3, view - 1), k);
+  }
+
+  flowText(routine: string): string[] {
+    return flowLines(routine, this.known.find((r) => r.name === routine)?.plan, this.runs.find((r) => r.routine === routine), this.size().w);
   }
 
   private async openSessionPane(sessionId: string): Promise<void> {

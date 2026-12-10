@@ -40,6 +40,12 @@ export function renderApp(app: App): string[] {
     const openHere = app.openSessions.get(m.id);
     lines = [openHere ? `${c.bold(m.title)} ${c.green(`· open ${openHere.label}`)}` : c.bold(m.title), ...win.rows];
     hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · q back`;
+  } else if (m.k === "flow") {
+    const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = win.rows;
+    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · q back";
   } else if (m.k === "gate") {
     lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
     hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
@@ -51,7 +57,7 @@ export function renderApp(app: App): string[] {
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · Tab switch · r refresh · A autopilot · q quit`;
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · Tab switch · r refresh · A autopilot · q quit`;
   }
   else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
