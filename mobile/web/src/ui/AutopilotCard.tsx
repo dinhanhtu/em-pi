@@ -35,7 +35,7 @@ export function AutopilotCard() {
   return (
     <section className="card" aria-label="Autopilot">
       {/* Off is the usual state, and its options alone filled a phone's screen above the questions waiting for you. */}
-      <button className="autopilot-sum" aria-expanded={open} onClick={() => setAsked(!open)}>
+      <button className="autopilot-sum" data-track="Autopilot" aria-expanded={open} onClick={() => setAsked(!open)}>
         <span className="autopilot-text">
           <span className="autopilot-title">Autopilot {active && s.until ? `· on until ${new Date(s.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "· off"}</span>
           {!open && !active && <span className="autopilot-hint">{log.length > 0 ? `${log.length} in its log · tap to turn it on for a while` : "Tap to turn it on for a while"}</span>}

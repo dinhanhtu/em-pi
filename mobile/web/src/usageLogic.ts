@@ -60,3 +60,19 @@ export class RageTaps {
     return true;
   }
 }
+
+/** A click on a text box or menu is typing or choosing, not a tap on a control; a checkbox or radio still is one. */
+export const isFieldTap = (tag: string, type: string): boolean =>
+  tag === "textarea" || tag === "select" || (tag === "input" && type !== "checkbox" && type !== "radio");
+
+/** A tap on a label's text makes the browser click its checkbox too, so one tap would be logged twice: the second click on one label within this window is that echo. */
+const ECHO_MS = 100;
+export class LabelEcho {
+  private last: { el: unknown; at: number } | null = null;
+
+  isEcho(el: unknown, now: number): boolean {
+    const echo = this.last !== null && this.last.el === el && now - this.last.at < ECHO_MS;
+    this.last = echo ? null : { el, at: now };
+    return echo;
+  }
+}

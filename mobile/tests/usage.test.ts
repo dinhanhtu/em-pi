@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleUsage } from "../usage-routes.ts";
 import { UsageLog, cleanEvents } from "../usage.ts";
-import { RageTaps, apiLabel, screenName, tapLabel, worthReporting } from "../web/src/usageLogic.ts";
+import { LabelEcho, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "../web/src/usageLogic.ts";
 
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -137,5 +137,17 @@ describe("what the page names", () => {
     const r = new RageTaps();
     expect([r.hit("a", 0), r.hit("a", 300), r.hit("a", 600)]).toEqual([false, false, true]);
     expect([r.hit("a", 700), r.hit("b", 800), r.hit("a", 900), r.hit("a", 2500), r.hit("a", 2600)]).toEqual([false, false, false, false, false]);
+  });
+
+  test("a click in a text box or menu is not a tap, a checkbox or radio is", () => {
+    expect([isFieldTap("textarea", ""), isFieldTap("select", ""), isFieldTap("input", "text"), isFieldTap("input", "")]).toEqual([true, true, true, true]);
+    expect([isFieldTap("input", "checkbox"), isFieldTap("input", "radio"), isFieldTap("span", "")]).toEqual([false, false, false]);
+  });
+
+  test("the click a label forwards to its checkbox is the same tap, a later tap is not", () => {
+    const label = {};
+    const e = new LabelEcho();
+    expect([e.isEcho(label, 1000), e.isEcho(label, 1002)]).toEqual([false, true]);
+    expect([e.isEcho(label, 1500), e.isEcho({}, 1501), e.isEcho(label, 1503)]).toEqual([false, false, false]);
   });
 });

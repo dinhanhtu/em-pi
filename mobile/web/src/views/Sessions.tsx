@@ -101,7 +101,7 @@ export function Sessions() {
       )}
       {shown.map((s) => (
         <article className="card" key={s.id}>
-          <a href={`#/session/${s.id}`} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+          <a data-track="Open session" href={`#/session/${s.id}`} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
             <div className="row">
               <div className="project grow">{s.project}</div>
               {openBy.has(s.id) && <span className="chip open"><span className="dot" />open now</span>}

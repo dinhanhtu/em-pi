@@ -23,7 +23,7 @@ export function RoutineOptions({ name, options, onChanged }: { name: string; opt
     <details className="run-steps">
       <summary data-track="Options">{optionsSummary(options)}</summary>
       {options.map((o) => (
-        <label key={o.key} className="sub">
+        <label key={o.key} data-track="Routine option" className="sub">
           {o.label}{" "}
           <select aria-label={`${o.label} for ${name}`} value={o.value} disabled={saving} onChange={(e) => void pick(o.key, e.target.value)} style={{ minHeight: 44 }}>
             {o.choices.map((c) => <option key={c} value={c}>{c}{c === o.default ? " (default)" : ""}</option>)}

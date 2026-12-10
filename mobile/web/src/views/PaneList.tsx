@@ -83,7 +83,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   };
   return (
     <article className={`card ${pane.status === "attention" ? "attention" : ""} ${pinned ? "pinned" : ""}`}>
-      <a className="card-link" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+      <a className="card-link" data-track="Open pane" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
         <div className="row">
           <div className="grow">
             <div className="project">{paneTitle(pane)}</div>
@@ -152,7 +152,7 @@ export function PaneList({ panes, error, reload }: Props) {
         <div className="chips">
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
           <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
-          {(waiting > 0 || needsOnly) && <button className="chip-btn" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
+          {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
           <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
           {filtered && <button type="button" className="chip-btn" onClick={() => (setNeedsOnly(false), setQuery(""))}>Clear filters</button>}
         </div>

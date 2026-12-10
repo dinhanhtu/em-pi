@@ -66,7 +66,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
       ) : (isApprove || isAck) ? (
         <div className="actions">
           {gate.options.map((o) => (
-            <button key={o.id} disabled={busy} onClick={() => { setSent(o.id); void submit([o.id]); }} style={{ minHeight: 44 }}>
+            <button key={o.id} data-track="Answer" disabled={busy} onClick={() => { setSent(o.id); void submit([o.id]); }} style={{ minHeight: 44 }}>
               {answerLabel(o.label, o.id, sent)}
             </button>
           ))}
@@ -75,7 +75,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
         <>
           <div style={{ marginTop: 10 }}>
             {gate.options.map((o) => (
-              <label key={o.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, minHeight: 44, padding: "4px 0" }}>
+              <label key={o.id} data-track="Question option" style={{ display: "flex", alignItems: "flex-start", gap: 10, minHeight: 44, padding: "4px 0" }}>
                 <input
                   type={gate.multi ? "checkbox" : "radio"}
                   name={`gate-${gate.id}`}
@@ -144,7 +144,7 @@ export function Inbox() {
             {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => {
               const count = projectAttention(c.folder, openAll, runs, known);
               return (
-                <button key={c.folder ?? "all"} aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => setRawPick(c.folder ?? INBOX_ALL)} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` · ${count}` : ""}</button>
+                <button key={c.folder ?? "all"} data-track="Project filter" aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => setRawPick(c.folder ?? INBOX_ALL)} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` · ${count}` : ""}</button>
               );
             })}
           </div>

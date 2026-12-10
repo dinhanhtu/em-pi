@@ -1128,6 +1128,7 @@ dead), `error` (a script error, first 80 characters) and `apifail` (a request an
 ranked summary (screens with visits and time, taps, rage taps, errors, failed requests); the end of *Stats* shows it.
 The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns it off on the server. An agent improving
 the app can read the same file or the summary.
+A click in a text box, text area or menu is not logged, and a tap on a label's text counts once.
 
 ### Questions from a routine's agent
 

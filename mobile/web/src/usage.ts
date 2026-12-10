@@ -1,7 +1,7 @@
 // Reports what the dashboard is used for to its own server (see mobile/usage.ts); nothing goes anywhere else. A switch on the
 // Stats screen turns it off for this browser.
 
-import { RageTaps, apiLabel, screenName, tapLabel, worthReporting } from "./usageLogic.ts";
+import { LabelEcho, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "./usageLogic.ts";
 
 const OFF_KEY = "emPiNoUsage";
 const FLUSH_AT = 20;
@@ -70,11 +70,14 @@ export function startUsage(): void {
     } else shownAt = Date.now();
   });
   addEventListener("pagehide", flush);
+  const echo = new LabelEcho();
   document.addEventListener(
     "click",
     (e) => {
-      const el = (e.target as Element | null)?.closest?.("button, a, summary, [role=button], [role=tab], label");
-      if (!el || el.closest("input, textarea")) return;
+      const target = e.target as Element | null;
+      const el = target?.closest?.("button, a, summary, [role=button], [role=tab], label");
+      if (!el || !target || isFieldTap(target.tagName.toLowerCase(), target.getAttribute("type") ?? "")) return;
+      if (el.tagName === "LABEL" && echo.isEcho(el, Date.now())) return;
       const label = tapLabel({
         tag: el.tagName.toLowerCase(),
         aria: el.getAttribute("aria-label"),
