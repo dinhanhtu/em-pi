@@ -11,7 +11,7 @@ import { StepList } from "./StepList.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 import { StepSessions } from "./StepSessions.tsx";
 
-/** The last few runs of a routine, loaded when opened; each one opens to its steps and what they printed, and, when the routine's plan is known, to the plan as a flow coloured by how that run went. */
+/** The last few runs of a routine, loaded when opened; the newest is already open (most History taps were followed by opening it); each one opens to its steps and what they printed, and, when the routine's plan is known, to the plan as a flow coloured by how that run went. */
 export function RunHistory({ routine, plan }: { routine: string; plan?: KnownRoutine["plan"] }) {
   const [runs, setRuns] = useState<(RoutineRun & { usage?: RunUsage | null })[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,8 +26,8 @@ export function RunHistory({ routine, plan }: { routine: string; plan?: KnownRou
       <summary>History</summary>
       {error && <div className="error" role="alert">{error}</div>}
       {runs?.length === 0 && <div className="sub">No runs yet.</div>}
-      {runs?.map((r) => (
-        <details key={r.key} className="run-steps">
+      {runs?.map((r, i) => (
+        <details key={r.key} className="run-steps" open={i === 0}>
           <summary data-track="History run">{r.manual ? "manual · " : ""}{runLine(r)}{usageLine(r.usage) && <span className="sub" style={{ display: "block" }}>{usageLine(r.usage)}</span>}{r.result && <span className={`sub result-${resultTone(r.result)}`} style={{ display: "block" }}><ResultText routine={routine} text={r.result} /></span>}</summary>
           {failureText(r) && <OutputText text={failureText(r)!} />}
           <StepList steps={r.steps} />
