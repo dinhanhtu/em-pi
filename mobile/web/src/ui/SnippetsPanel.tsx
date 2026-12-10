@@ -78,11 +78,11 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
           ) : (
             <div className="card snip-row" key={s.id}>
               <span className="snip-text">{s.text}{s.project && <small className="snip-scope">only in {s.project}</small>}</span>
-              <button aria-label={`Move "${s.text.slice(0, 40)}" to the top`} disabled={i === 0} onClick={() => void onMove(s.id, "top").catch(() => {})}>⤒</button>
-              <button aria-label={`Move "${s.text.slice(0, 40)}" up`} disabled={i === 0} onClick={() => void onMove(s.id, -1).catch(() => {})}>↑</button>
-              <button aria-label={`Move "${s.text.slice(0, 40)}" down`} disabled={i === list.length - 1} onClick={() => void onMove(s.id, 1).catch(() => {})}>↓</button>
-              <button aria-label={`Edit "${s.text.slice(0, 40)}"`} onClick={() => setEditing({ id: s.id, text: s.text, scoped: s.project === undefined ? (project ? false : undefined) : s.project === project ? true : undefined })}>Edit</button>
-              <button className="danger" aria-label={`Remove "${s.text.slice(0, 40)}"`} onClick={() => void remove(s)}>Remove</button>
+              <button data-track="Saved message to top" aria-label={`Move "${s.text.slice(0, 40)}" to the top`} disabled={i === 0} onClick={() => void onMove(s.id, "top").catch(() => {})}>⤒</button>
+              <button data-track="Saved message up" aria-label={`Move "${s.text.slice(0, 40)}" up`} disabled={i === 0} onClick={() => void onMove(s.id, -1).catch(() => {})}>↑</button>
+              <button data-track="Saved message down" aria-label={`Move "${s.text.slice(0, 40)}" down`} disabled={i === list.length - 1} onClick={() => void onMove(s.id, 1).catch(() => {})}>↓</button>
+              <button data-track="Saved message edit" aria-label={`Edit "${s.text.slice(0, 40)}"`} onClick={() => setEditing({ id: s.id, text: s.text, scoped: s.project === undefined ? (project ? false : undefined) : s.project === project ? true : undefined })}>Edit</button>
+              <button className="danger" data-track="Saved message remove" aria-label={`Remove "${s.text.slice(0, 40)}"`} onClick={() => void remove(s)}>Remove</button>
             </div>
           ),
         )}

@@ -64,14 +64,14 @@ export function SnippetBar({ onUse, onSend, project, recent = [] }: { onUse: (te
       <div className="snippets" role="toolbar" aria-label="Saved messages">
         {recent.length > 0 && <button className="chip-btn snippet-edit" aria-pressed={showRecent} aria-label="Messages sent lately" onClick={() => setShowRecent(!showRecent)}>{"\u21ba"} Recent</button>}
         {list?.filter((s) => !s.project || s.project === project).map((s) => (
-          <button key={s.id} className="chip-btn" title={s.text} onClick={() => void use(s)}>{s.text}</button>
+          <button key={s.id} className="chip-btn" data-track="Saved message" title={s.text} onClick={() => void use(s)}>{s.text}</button>
         ))}
         <button className="chip-btn snippet-edit" aria-label="Add or edit saved messages" onClick={() => setManaging(true)}>{list?.length ? "Edit" : "+ Add"}</button>
       </div>
       {showRecent && (
         <div className="recent-list" role="list" aria-label="Messages sent lately">
           {recent.slice(0, 8).map((t) => (
-            <button key={t} role="listitem" className="chip-btn" onClick={() => { onUse(t); setShowRecent(false); }}>{t}</button>
+            <button key={t} role="listitem" className="chip-btn" data-track="Recent message" onClick={() => { onUse(t); setShowRecent(false); }}>{t}</button>
           ))}
         </div>
       )}
