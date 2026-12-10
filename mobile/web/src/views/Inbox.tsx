@@ -4,7 +4,7 @@ import { usePoll, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
-import { answeredText, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
+import { answeredText, answerLabel, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { OutputText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
@@ -17,6 +17,7 @@ import { BackIcon } from "../ui/icons.tsx";
 function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: string | null; onAnswered: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const expiry = expiresLabel(gate);
   const asked = askedLabel(gate);
@@ -44,6 +45,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
+      setSent(null);
     }
   };
 
@@ -64,8 +66,8 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
       ) : (isApprove || isAck) ? (
         <div className="actions">
           {gate.options.map((o) => (
-            <button key={o.id} disabled={busy} onClick={() => void submit([o.id])} style={{ minHeight: 44 }}>
-              {o.label}
+            <button key={o.id} disabled={busy} onClick={() => { setSent(o.id); void submit([o.id]); }} style={{ minHeight: 44 }}>
+              {answerLabel(o.label, o.id, sent)}
             </button>
           ))}
         </div>

@@ -16,6 +16,9 @@ export function submitLabel(selected: Set<string>): string {
   return selected.size > 0 ? `Send ${selected.size} selected` : "Submit";
 }
 
+/** An answer button's text: it says "Sending…" once tapped, so a slow answer does not read as a tap that did nothing. */
+export const answerLabel = (label: string, id: string, sent: string | null): string => (sent === id ? "Sending…" : label);
+
 /** Human-readable "expires in 3h 12m" or "expired" label; null when no expiry. */
 export function expiresLabel(gate: GateItem, now = Date.now()): string | null {
   if (!gate.expires) return null;

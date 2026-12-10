@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
+import { answerLabel, askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
 import { parseHash } from "../web/src/hash.ts";
 import type { GateItem } from "../web/src/types.ts";
 
@@ -123,5 +123,13 @@ describe("hash parsing for inbox", () => {
 
   test("alerts route still works", () => {
     expect(parseHash("#/alerts")).toEqual({ name: "alerts" });
+  });
+});
+
+describe("answerLabel", () => {
+  test("only the tapped button says Sending…", () => {
+    expect(answerLabel("OK", "ok", "ok")).toBe("Sending…");
+    expect(answerLabel("Deny", "deny", "approve")).toBe("Deny");
+    expect(answerLabel("OK", "ok", null)).toBe("OK");
   });
 });

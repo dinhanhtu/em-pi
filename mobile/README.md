@@ -929,6 +929,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 
 **A pane that closed.** When the pane you have open ends (its agent exits, or tmux restarts), the view now says *This pane has closed: its agent or terminal ended, or tmux restarted.* with a *Back to panes* button, instead of a red banner above buttons and a message box that can only fail (`paneGone` in `logic.ts`, matched on the server's *Pane no longer exists.*). A pane that merely could not be reached keeps the normal view.
 
+**Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
+
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,
