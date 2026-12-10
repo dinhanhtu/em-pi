@@ -6,6 +6,7 @@ import type { KnownRoutine, RoutineRun } from "../types.ts";
 import { ResultText } from "./ResultText.tsx";
 import { OutputText } from "./RichText.tsx";
 import { PlanFlow } from "./PlanFlow.tsx";
+import { PlanTimeline } from "./PlanTimeline.tsx";
 import { StepList } from "./StepList.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 import { StepSessions } from "./StepSessions.tsx";
@@ -30,7 +31,7 @@ export function RunHistory({ routine, plan }: { routine: string; plan?: KnownRou
           <summary>{r.manual ? "manual · " : ""}{runLine(r)}{usageLine(r.usage) && <span className="sub" style={{ display: "block" }}>{usageLine(r.usage)}</span>}{r.result && <span className={`sub result-${resultTone(r.result)}`} style={{ display: "block" }}><ResultText routine={routine} text={r.result} /></span>}</summary>
           {failureText(r) && <OutputText text={failureText(r)!} />}
           <StepList steps={r.steps} />
-          {plan && plan.length > 0 && <details className="run-steps"><summary>Flow</summary><PlanFlow plan={plan} run={r} /></details>}
+          {plan && plan.length > 0 && <><details className="run-steps"><summary>Flow</summary><PlanFlow plan={plan} run={r} /></details><details className="run-steps"><summary>Time</summary><PlanTimeline plan={plan} run={r} /></details></>}
           <StepOutputs routine={routine} runKey={r.key} />
           <StepSessions routine={routine} runKey={r.key} />
         </details>
