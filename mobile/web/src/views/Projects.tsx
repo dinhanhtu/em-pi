@@ -79,8 +79,8 @@ export function Projects() {
             </button>
             {opening === p.name ? <span className="open-label">Opening…</span> : (
               <span className="project-agents">
-                <button disabled={opening !== null} aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
-                {AGENTS.map((a) => <button key={a} disabled={opening !== null} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
+                <button disabled={opening !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
+                {AGENTS.map((a) => <button key={a} disabled={opening !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
               </span>
             )}
           </div>

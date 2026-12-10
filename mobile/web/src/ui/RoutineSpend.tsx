@@ -23,7 +23,7 @@ export function RoutineSpend({ range, onSelect }: { range: StatsRange; onSelect?
         <span>Tokens</span>
       </div>
       {rows.map((r) => (
-        <button key={r.routine} className="agent-totals-row" title={`Show ${r.routine} sessions`} onClick={() => onSelect?.(r.routine)}>
+        <button key={r.routine} className="agent-totals-row" data-track="Show a routine's sessions" title={`Show ${r.routine} sessions`} onClick={() => onSelect?.(r.routine)}>
           <span className="agent-totals-name">{r.routine}</span>
           <span>{compact(r.requests)}</span>
           <span>{r.cost > 0 ? money(r.cost) : "n/a"}</span>

@@ -116,6 +116,11 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, track: "Approve: done" })).toBe("Approve: done");
   });
 
+  test("a fixed name wins over a label or title that carries a project, routine or pane name", () => {
+    expect(tapLabel({ ...base, track: "Open project and start omp", aria: "Open koufu-v1 and start omp", text: "omp" })).toBe("Open project and start omp");
+    expect(tapLabel({ ...base, track: "Show a routine's sessions", title: "Show em-pi-features sessions", cls: "agent-totals-row" })).toBe("Show a routine's sessions");
+  });
+
   test("screens and requests are named without ids", () => {
     expect(screenName("#/pane/%251")).toBe("pane");
     expect(screenName("")).toBe("panes");

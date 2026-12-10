@@ -31,7 +31,7 @@ function CommitFiles({ base, hash, subject, onPath }: { base: string; hash: stri
             <button className="git-path" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}>
               {f.from ? `${f.from} → ${f.path}` : f.path}
             </button>
-            <button onClick={() => onPath(f.path)} aria-label={`Only commits that changed ${f.path}`}>History</button>
+            <button onClick={() => onPath(f.path)} data-track="Only commits that changed a file" aria-label={`Only commits that changed ${f.path}`}>History</button>
           </div>
           {open === f.path && <GitDiff url={`${base}/commit?hash=${hash}&path=${encodeURIComponent(f.path)}`} path={f.path} />}
         </div>

@@ -26,7 +26,7 @@ export function Transcript({ id, jump }: { id: string; jump?: Jump }) {
         <button className="icon-btn" aria-label={jump && !jump.q ? "Back to pinned messages" : "Back to sessions"} onClick={() => go(jump && !jump.q ? "#/pins" : "#/sessions")}><BackIcon /></button>
         <h1>{page?.project ?? "Session"}<small>{page?.title}</small></h1>
         {openHere
-          ? <button className="primary" title={`Open pane ${openHere.label}`} onClick={() => go(paneHash(openHere.paneId))}>Open pane</button>
+          ? <button className="primary" data-track="Open pane" title={`Open pane ${openHere.label}`} onClick={() => go(paneHash(openHere.paneId))}>Open pane</button>
           : page && !page.parent && <ResumeButton id={id} onError={setResumeError} onAsk={setAsking} />}
       </header>
       {running && <div className="notice">{running.agent} is already running in this folder. <a href={paneHash(running.paneId)}>Open it</a>, or tap again to start another.</div>}
