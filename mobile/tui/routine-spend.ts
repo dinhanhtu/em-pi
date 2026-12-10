@@ -10,6 +10,13 @@ export interface RoutineSpendRow {
   tokens: number;
 }
 
+/** "today $41.94 · 7d $78.65" for a routine's Inbox row; agy and Claude Code steps carry no price, so a routine of those shows tokens. Empty until the 7-day spend has loaded, and for a routine that has not run. */
+export function spendLabel(today: RoutineSpendRow | undefined, week: RoutineSpendRow | undefined): string {
+  if (!week) return "";
+  const show = (s: RoutineSpendRow | undefined) => (s ? (s.cost > 0 ? money(s.cost) : `${compact(s.tokens)} tokens`) : "$0.00");
+  return `today ${show(today)} · 7d ${show(week)}`;
+}
+
 /** A heading and one row per routine, most expensive first as the server sorts them; nothing at all when no routine spent anything. */
 export function routineSpendLines(rows: RoutineSpendRow[], w: number): string[] {
   if (rows.length === 0) return [];

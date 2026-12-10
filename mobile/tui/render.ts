@@ -49,7 +49,7 @@ export function renderApp(app: App): string[] {
     hint = `↑↓ open · p pin · m mute · w watch · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · Tab · q quit`;
   }
   else if (app.tab === "inbox") {
-    lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w);
+    lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
     if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · Tab switch · r refresh · A autopilot · q quit`;
   }

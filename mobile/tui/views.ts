@@ -65,7 +65,7 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
 export const liveRuns = (runs: RoutineRun[]): RoutineRun[] =>
   sortRuns(runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting")).slice(0, 5);
 
-export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, rows: number, w: number): string[] {
+export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, rows: number, w: number, spend: (routine: string) => string = () => ""): string[] {
   const out: string[] = [];
   const live = liveRuns(runs);
   const gateRows = Math.max(1, rows - (live.length ? live.length + 2 : 0));
@@ -79,7 +79,8 @@ export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, r
   for (let i = 0; i < live.length; i++) {
     const r = live[i]!;
     const icon = r.status === "failed" ? c.red("✗") : r.status === "running" ? c.yellow("●") : c.cyan("…");
-    out.push(mark(`${icon} ${r.routine} ${c.dim(`${r.status}${r.error ? `: ${r.error}` : ""}`)}`, gates.length + i === sel, w));
+    const spent = spend(r.routine);
+    out.push(mark(`${icon} ${r.routine} ${c.dim(`${r.status}${r.error ? `: ${r.error}` : ""}${spent ? ` · ${spent}` : ""}`)}`, gates.length + i === sel, w));
   }
   return out;
 }

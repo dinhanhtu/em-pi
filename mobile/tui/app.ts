@@ -10,7 +10,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { queuedMove } from "./queued.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
-import type { RoutineSpendRow } from "./routine-spend.ts";
+import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
 export type Mode =
@@ -52,6 +52,8 @@ export class App {
   openSessions = new Map<string, OpenSession>();
   stats: AgentTotal[] = [];
   routineSpend: RoutineSpendRow[] = [];
+  private spend: { today: Map<string, RoutineSpendRow>; week: Map<string, RoutineSpendRow> } = { today: new Map(), week: new Map() };
+  private spendAt = 0;
   range: StatsRange = "7d";
   quota: Quota | null = null;
   autopilotUntil: number | null = null;
@@ -91,6 +93,22 @@ export class App {
     if (runs) (this.runs = runs.runs), (this.known = runs.known ?? this.known);
     if (quota) this.quota = quota;
     if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
+    void this.loadSpend();
+    this.redraw();
+  }
+
+  spendLabel(routine: string): string {
+    return spendLabel(this.spend.today.get(routine), this.spend.week.get(routine));
+  }
+
+  /** Once a minute, off the poll's path: the server's first answer after a restart is slow, and the Inbox is usable without it. */
+  private async loadSpend(): Promise<void> {
+    if (Date.now() - this.spendAt < 60_000) return;
+    this.spendAt = Date.now();
+    const get = (range: string) => this.api.get<{ routines?: RoutineSpendRow[] }>(`/api/stats/routines?range=${range}`).then((r) => new Map((r.routines ?? []).map((x) => [x.routine, x])), () => undefined);
+    const [today, week] = await Promise.all([get("today"), get("7d")]);
+    if (!today || !week) return;
+    this.spend = { today, week };
     this.redraw();
   }
 
