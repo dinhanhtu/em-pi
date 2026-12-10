@@ -109,7 +109,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       )}
       {listed && k && !k.file && <div className="sub">Editing needs a newer `em` on the computer (run `just build` in the em folder).</div>}
       {gone && <div className="sub">em lists no routine by this name, so no check advances it: its file was removed, or it lives in a project folder that is not under Project folders (add the folder back there).</div>}
-      {run && <RunHistory routine={name} />}
+      {run && <RunHistory routine={name} plan={k?.plan} />}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
         {run && canStop(run) && <button disabled={busy} aria-pressed={asking === "stop"} onClick={() => (asking === "stop" ? void start("stop") : setAsking("stop"))} style={{ minHeight: 44 }}>{stopLabel(asking === "stop")}</button>}

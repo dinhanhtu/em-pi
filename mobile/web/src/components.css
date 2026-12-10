@@ -456,6 +456,8 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .flow-node.failed .flow-mark { border-color: var(--bad); color: var(--bad); }
 .flow-node.waiting .flow-mark, .flow-node.retry .flow-mark { border-color: var(--warn); color: var(--warn); }
 .flow-node.todo, .flow-node.skipped { color: var(--muted); }
+.flow-out { min-height: 44px; margin-top: 4px; padding: 0 14px; font-size: 14px; }
+.flow-body { min-width: 0; flex: 1; }
 .flow-kind { font: 12px ui-monospace, monospace; color: var(--muted); }
 .flow-state { color: var(--muted); }
 .flow-what { font: 13px ui-monospace, monospace; color: var(--muted); }

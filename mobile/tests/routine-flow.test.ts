@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flowNodes } from "../web/src/routineFlow.ts";
+import { flowNodes, hasOutput } from "../web/src/routineFlow.ts";
 import type { PlanStep, RoutineRun } from "../web/src/types.ts";
 
 const plan: PlanStep[] = [
@@ -24,6 +24,8 @@ describe("the plan as a flow", () => {
     const r = run({ status: "failed", steps: [{ id: "scan", status: "done" }, { id: "each", status: "failed", items: 3 }, { id: "one", status: "ok" }] });
     expect(states(flowNodes(plan, r))).toEqual(["scan:done", "each:failed", "one:done", "two:", "ask:todo", "post:todo"]);
     expect(flowNodes(plan, r)[1]!.facts).toBe("30m · 3 items");
+    expect(flowNodes(plan, run({ steps: [{ id: "scan", status: "failed", error: "exit 1" }] }))[0]!.error).toBe("exit 1");
+    expect(flowNodes(plan, r)[0]!.error).toBeUndefined();
   });
 
   test("the running step wins over its recorded status; skipped, waiting and retry keep their own", () => {
@@ -35,4 +37,9 @@ describe("the plan as a flow", () => {
   test("no plan, no nodes", () => {
     expect(flowNodes(undefined, run({}))).toEqual([]);
   });
+});
+
+test("only a step the run began can show output", () => {
+  expect(["plan", "todo", "skipped", ""].some((s) => hasOutput(s as never))).toBe(false);
+  expect(["running", "done", "failed", "waiting", "retry"].every((s) => hasOutput(s as never))).toBe(true);
 });

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { get } from "../api.ts";
 import { OutputText } from "./RichText.tsx";
 
-interface StepOutput { id: string; status: string; text: string; truncated: boolean }
+export interface StepOutput { id: string; status: string; text: string; truncated: boolean }
 
 /** What a run's steps printed, fetched when asked for: the polled list carries no output. */
 export function StepOutputs({ routine, runKey }: { routine: string; runKey: string }) {
