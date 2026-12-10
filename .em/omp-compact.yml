@@ -1,3 +1,4 @@
-# Used by the em-pi-features routine: omp compacts its conversation once the context passes 20% of the window.
+# Used by the em-pi-features routine: omp compacts its conversation once the context passes 120k tokens. A count, not a percent:
+# the window is 1M here, so 20% was 200k, and each turn re-reads the whole context from the cache.
 compaction:
-  thresholdPercent: 20
+  thresholdTokens: 120000

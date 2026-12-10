@@ -51,6 +51,17 @@ describe("what a routine run cost", () => {
     expect(runUsage([B], new Date(T).toISOString(), new Date(T + 600_000).toISOString(), join(tmpdir(), "no-stats.db"), Date.now(), ledger)).toEqual({ input: 600, output: 20, cache: 200, cost: 0.4 });
   });
 
+  test("agy reports its conversation's totals on every call, so each call counts only what it added; a total that drops starts over", () => {
+    const ledger = join(mkdtempSync(join(tmpdir(), "ru-agy-")), "agent-usage.jsonl");
+    const row = (at: number, conversation: string, input: number, output: number) => JSON.stringify({ at, session: B, conversation, agent: "agy", input, output, cache: input * 10, cost: 0 });
+    writeFileSync(ledger, [row(T + 1000, "c1", 1000, 100), row(T + 2000, "c1", 1500, 160), row(T + 3000, "c1", 1600, 170), row(T + 4000, "c2", 40, 4)].join("\n"));
+    const all = runUsage([B], new Date(T).toISOString(), new Date(T + 600_000).toISOString(), join(tmpdir(), "no-stats.db"), Date.now(), ledger);
+    expect(all).toEqual({ input: 1640, output: 174, cache: 16400, cost: 0 });
+    // a window that starts after the first call still gets only the later calls' own share
+    const later = runUsage([B], new Date(T + 1500).toISOString(), new Date(T + 600_000).toISOString(), join(tmpdir(), "no-stats.db"), Date.now(), ledger);
+    expect(later?.input).toBe(640);
+  });
+
   test("a run still going counts up to now", () => {
     expect(runUsage([A], new Date(T).toISOString(), null, stats(), T + 90_000, none)?.cost).toBe(1.5);
   });

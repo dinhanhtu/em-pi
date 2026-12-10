@@ -2,10 +2,9 @@
 // sessions spent in the range, most expensive first. omp's own stats database gives the messages of every session a routine's steps
 // used (sub-agents included); agy and Claude Code steps add the calls their routine script put in the ledger (routine-usage.ts).
 
-import { readFileSync } from "node:fs";
 import { isAuthed } from "./auth.ts";
 import { routineSessions } from "./routine-session-names.ts";
-import { ledgerPath } from "./routine-usage.ts";
+import { ledgerCalls, ledgerPath } from "./routine-usage.ts";
 import { ttlCache } from "./ttl-cache.ts";
 import { isRange, openStats, refreshStats, sinceMs, statsAvailable, statsDbPath, type Range } from "./stats.ts";
 
@@ -43,22 +42,9 @@ export function routineSpend(range: Range, sessions: Map<string, string> = routi
       // a stats database being rewritten: leave omp out this time
     }
   }
-  let text = "";
-  try {
-    text = readFileSync(ledger, "utf8");
-  } catch {
-    // no agy or Claude Code step has logged yet
-  }
-  for (const line of text.split("\n")) {
-    try {
-      const e = JSON.parse(line) as { at?: unknown; session?: unknown; input?: unknown; output?: unknown; cache?: unknown; cost?: unknown };
-      const routine = typeof e.session === "string" ? sessions.get(e.session) : undefined;
-      if (!routine || typeof e.at !== "number" || e.at < since || e.at === 0) continue;
-      const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-      add(routine, 1, num(e.cost), num(e.input) + num(e.output) + num(e.cache));
-    } catch {
-      // a half-written last line
-    }
+  for (const c of ledgerCalls(ledger)) {
+    const routine = sessions.get(c.session);
+    if (routine && c.at >= since && c.at !== 0) add(routine, 1, c.cost, c.input + c.output + c.cache);
   }
   return [...by.values()].sort((a, b) => b.cost - a.cost || b.tokens - a.tokens);
 }

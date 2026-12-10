@@ -35,29 +35,52 @@ export function runSessionIds(routine: string, key: string, dir = routinesStateD
 
 export const ledgerPath = (): string => process.env.EM_AGENT_USAGE ?? join(homedir(), ".cache", "em-pi", "agent-usage.jsonl");
 
-/** The calls of agy or claude the run's sessions made inside the window, from the ledger the routine script keeps. */
-function ledgerUsage(ids: string[], from: number, to: number, file: string): RunUsage | null {
+export interface LedgerCall extends RunUsage {
+  at: number;
+  session: string;
+}
+
+const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+/** The calls agy and claude steps logged, one each. agy reports the whole conversation's totals so far on every call, so a line that
+ * names its conversation is turned into what that call added; summing the raw lines counted each early token once per later call. */
+export function ledgerCalls(file: string): LedgerCall[] {
   let text = "";
   try {
     text = readFileSync(file, "utf8");
   } catch {
-    return null;
+    return [];
   }
-  const sum: RunUsage = { input: 0, output: 0, cache: 0, cost: 0 };
-  let n = 0;
+  const seen = new Map<string, RunUsage>();
+  const calls: LedgerCall[] = [];
   for (const line of text.split("\n")) {
     try {
-      const e = JSON.parse(line) as { at?: unknown; session?: unknown; input?: unknown; output?: unknown; cache?: unknown; cost?: unknown };
-      if (typeof e.at !== "number" || e.at < from || e.at > to || typeof e.session !== "string" || !ids.includes(e.session)) continue;
-      const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-      sum.input += num(e.input);
-      sum.output += num(e.output);
-      sum.cache += num(e.cache);
-      sum.cost += num(e.cost);
-      n++;
+      const e = JSON.parse(line) as { at?: unknown; session?: unknown; conversation?: unknown; input?: unknown; output?: unknown; cache?: unknown; cost?: unknown };
+      if (typeof e.at !== "number" || typeof e.session !== "string") continue;
+      const now: RunUsage = { input: num(e.input), output: num(e.output), cache: num(e.cache), cost: num(e.cost) };
+      const before = typeof e.conversation === "string" ? seen.get(e.conversation) : undefined;
+      if (typeof e.conversation === "string") seen.set(e.conversation, now);
+      // A total that went down is a new conversation under the same id: its numbers are all new.
+      const since = (k: keyof RunUsage): number => (before && now[k] >= before[k] ? now[k] - before[k] : now[k]);
+      calls.push({ at: e.at, session: e.session, input: since("input"), output: since("output"), cache: since("cache"), cost: since("cost") });
     } catch {
       // a half-written last line
     }
+  }
+  return calls;
+}
+
+/** The calls of agy or claude the run's sessions made inside the window, from the ledger the routine script keeps. */
+function ledgerUsage(ids: string[], from: number, to: number, file: string): RunUsage | null {
+  const sum: RunUsage = { input: 0, output: 0, cache: 0, cost: 0 };
+  let n = 0;
+  for (const c of ledgerCalls(file)) {
+    if (c.at < from || c.at > to || !ids.includes(c.session)) continue;
+    sum.input += c.input;
+    sum.output += c.output;
+    sum.cache += c.cache;
+    sum.cost += c.cost;
+    n++;
   }
   return n > 0 ? sum : null;
 }

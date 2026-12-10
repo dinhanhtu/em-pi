@@ -1,6 +1,6 @@
 # Build the next em-pi features one at a time: build, report on the phone, wait for your approval, commit and push, then the next one.
 # Every step of every pass is one conversation of the chosen agent (omp, or agy), for omp a fork of the main em-pi session (.em/main-session) made on the first step, so
-# it keeps the main session's context and its pinned account. omp compacts it once the context passes 20% (.em/omp-compact.yml), and
+# it keeps the main session's context and its pinned account. omp compacts it once the context passes 120k tokens (.em/omp-compact.yml), and
 # em compacts it once more before each new pass.
 # Start it with Run now (or: em routine run em-pi-features). It asks on the phone before anything is committed or pushed.
 name: em-pi-features
