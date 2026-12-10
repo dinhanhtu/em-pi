@@ -11,7 +11,7 @@ import { NAME_RE } from "./routine-runs.ts";
 import { UUID_RE, allFiles, readHeader, sessionsDir } from "./sessions.ts";
 
 const KEY_RE = /^[A-Za-z0-9._@#:-]{1,80}$/;
-const MAX = 40;
+const MAX = 120;
 
 export interface RunSession {
   /** The steps that ran in it, in order ("fix#0/implement"; "implement, report, commit" when a routine shares one session between steps). */

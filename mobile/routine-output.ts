@@ -35,7 +35,7 @@ export function runOutput(routine: string, key: string, dir = routinesStateDir()
     return Object.entries(o.steps ?? {})
       .filter(([, s]) => typeof s?.status === "string")
       .sort(([a, x], [b, y]) => String(x.started ?? "~").localeCompare(String(y.started ?? "~")) || a.localeCompare(b))
-      .slice(0, 40)
+      .slice(0, 120)
       .flatMap(([id, s]) => {
         const text = shown(s);
         return text ? [{ id: id.slice(0, 80), status: s.status as string, text: text.slice(-MAX_OUTPUT_CHARS), truncated: text.length > MAX_OUTPUT_CHARS }] : [];

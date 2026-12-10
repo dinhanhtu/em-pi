@@ -70,3 +70,11 @@ test("a step that ended carries how long it ran", () => {
   } }))!;
   expect(run.steps.map((s) => (s as { took?: number }).took)).toEqual([90_000, undefined, undefined]);
 });
+
+test("a loop of many passes keeps every step, so the steps after it are not shown as never reached", () => {
+  const steps = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`fix#${i}/commit`, { status: "done", started: `2026-12-10T14:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}+08:00` }]));
+  steps.push = { status: "done", started: "2026-12-10T15:00:00+08:00" };
+  const run = parseRun(JSON.stringify({ routine: "r", key: "k", status: "done", started: "x", steps }))!;
+  expect(run.steps.length).toBe(101);
+  expect(run.steps.at(-1)!.id).toBe("push");
+});

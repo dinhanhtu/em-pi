@@ -45,7 +45,7 @@ export interface RoutineRun {
 
 export const NAME_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const STATUSES = new Set<string>(["running", "waiting", "done", "failed", "abandoned"]);
-const MAX_ROUTINES = 30, MAX_STEPS = 40, CAP = 400;
+const MAX_ROUTINES = 30, MAX_STEPS = 120, CAP = 400;
 
 const runsDir = () => join(routinesStateDir(), "runs");
 /** How long a step ran, when it has both times. */
