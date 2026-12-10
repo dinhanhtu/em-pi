@@ -19,8 +19,8 @@ const SHORT = 24;
 const scrub = (label: string): string =>
   label.split(":")[0]!.split(/\s+/).filter((w) => !/[/\\@]|\w\.\w|^\.\w/.test(w)).join(" ").trim();
 
-/** Only plain words and counts read as a label; a pane name, path or number-first counter is data and falls through to tag and class. */
-const LABEL_TEXT = /^[A-Za-z][A-Za-z0-9 ']*$/;
+/** Only plain words and counts read as a label, with a trailing ? or … for a confirm or a busy state ("Run it?", "Sending…"); a pane name, path or number-first counter is data and falls through to tag and class. */
+const LABEL_TEXT = /^[A-Za-z][A-Za-z0-9 ']*[?…]?$/;
 
 /** A button's name: its own label if it has one, else its text when it reads as a label, else its tag and class. */
 export function tapLabel(t: Tapped): string {

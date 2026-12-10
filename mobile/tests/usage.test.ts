@@ -109,6 +109,9 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, text: "omp · 83", cls: "card-link", tag: "a" })).toBe("a.card-link");
     expect(tapLabel({ ...base, text: "11 sub-agents", cls: "row" })).toBe("button.row");
     expect(tapLabel({ ...base, text: "Pause 1 day" })).toBe("Pause 1 day");
+    expect(tapLabel({ ...base, text: "Run it?" })).toBe("Run it?");
+    expect(tapLabel({ ...base, text: "Sending…" })).toBe("Sending…");
+    expect(tapLabel({ ...base, text: "Why? what?", cls: "row" })).toBe("button.row");
     expect(tapLabel({ ...base, track: "Approve: done" })).toBe("Approve: done");
   });
 
