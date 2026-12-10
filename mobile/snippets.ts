@@ -91,13 +91,14 @@ export class SnippetStore {
     return s;
   }
 
-  /** Moves one place up (-1) or down (1); false when there is no such snippet or it is already at that end. */
-  move(id: string, by: -1 | 1): boolean {
+  /** Moves one place up (-1) or down (1), or to the top; false when there is no such snippet or it is already at that end. */
+  move(id: string, by: -1 | 1 | "top"): boolean {
     const rows = this.load();
     const i = rows.findIndex((r) => r.id === id);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= rows.length) return false;
-    [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+    const j = by === "top" ? 0 : i + by;
+    if (i < 0 || j < 0 || j >= rows.length || i === j) return false;
+    if (by === "top") rows.unshift(...rows.splice(i, 1));
+    else [rows[i], rows[j]] = [rows[j]!, rows[i]!];
     this.save();
     return true;
   }

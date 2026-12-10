@@ -762,9 +762,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   sends a tapped message straight away instead. They are kept on the server in `~/.config/em-pi/snippets.json`
   (mode 600, at most 50 of up to 2 000 characters), so every device has the same ones; the starter list is written only
   the first time, and removing them all leaves it empty. `GET /api/snippets`, `POST /api/snippets {text, project?}`,
-  `PUT /api/snippets/<id> {text, project?}`, `DELETE /api/snippets/<id>` and `POST /api/snippets/move {id, by: -1|1}` (all
+  `PUT /api/snippets/<id> {text, project?}`, `DELETE /api/snippets/<id>` and `POST /api/snippets/move {id, by: -1|1|"top"}` (all
   but the first need the write token). The text goes to whichever agent the pane runs, so "this project" means that
-  pane's project. In the editor, **↑ / ↓** move a message up or down the list (the chips follow that order), and
+  pane's project. In the editor, **↑ / ↓** move a message up or down the list and **⤒** sends it to the top (the chips follow that order), and
   *Only in <project>* keeps a message for the pane's project (the folder name of the agent's working directory): its chip
   then shows only in that project's panes, and the editor lists it as "only in <project>". Without the box it shows
   everywhere; `project: null` on a `PUT` makes it global again.

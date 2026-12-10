@@ -1,5 +1,5 @@
 // GET /api/snippets lists them; POST adds {text, project?}; PUT /api/snippets/<id> changes {text, project?} (project null: all
-// projects); DELETE /api/snippets/<id> removes one; POST /api/snippets/move {id, by: -1 | 1} moves one place.
+// projects); DELETE /api/snippets/<id> removes one; POST /api/snippets/move {id, by: -1 | 1 | "top"} moves one place or to the top.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_SNIPPETS, MAX_TEXT, parseProject, parseText, snippets } from "./snippets.ts";
@@ -18,7 +18,7 @@ export async function handleSnippets(req: Request, url: URL, token: string | nul
     const denied = requireWrite(req, token);
     if (denied) return denied;
     const { id: target, by } = ((await req.json().catch(() => null)) ?? {}) as { id?: unknown; by?: unknown };
-    if (typeof target !== "string" || (by !== -1 && by !== 1)) return fail(400, "Give an id and by: -1 or 1.");
+    if (typeof target !== "string" || (by !== -1 && by !== 1 && by !== "top")) return fail(400, 'Give an id and by: -1, 1 or "top".');
     return snippets().move(target, by) ? Response.json({ ok: true, snippets: snippets().list() }) : fail(409, "It cannot move that way.");
   }
   const ok = id ? req.method === "PUT" || req.method === "DELETE" : req.method === "POST";

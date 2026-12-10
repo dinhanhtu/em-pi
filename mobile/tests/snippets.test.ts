@@ -73,6 +73,17 @@ describe("SnippetStore", () => {
     expect(new SnippetStore(file).list().slice(0, 3).map((s) => s.id)).toEqual([b!, a!, c!]);
   });
 
+  test("move to the top keeps the others in order, refuses the first one, and survives a restart", () => {
+    const topFile = join(dir, `top-${Math.random()}.json`);
+    const store = new SnippetStore(topFile);
+    const ids = store.list().map((s) => s.id);
+    const last = ids.at(-1)!;
+    expect(store.move(last, "top")).toBe(true);
+    expect(store.move(last, "top")).toBe(false);
+    expect(store.move("nope", "top")).toBe(false);
+    expect(new SnippetStore(topFile).list().map((s) => s.id)).toEqual([last, ...ids.slice(0, -1)]);
+  });
+
   test("a snippet can be kept for one project: set, kept on a text-only edit, cleared with null", () => {
     const store = new SnippetStore(file);
     const mine = store.add("run koufu tests", "koufu-v1")!;
@@ -118,6 +129,11 @@ describe("the snippet routes", () => {
     expect((await call("POST", "/api/snippets/move", { id: second!.id, by: -1 })).status).toBe(409);
     expect((await call("POST", "/api/snippets/move", { id: second!.id, by: 2 })).status).toBe(400);
     expect((await call("POST", "/api/snippets/move", { id: second!.id, by: 1 }, "t", false)).status).toBe(401);
+    const third = (await list())[2]!;
+    expect((await call("POST", "/api/snippets/move", { id: third.id, by: "top" })).status).toBe(200);
+    expect((await list())[0]!.id).toBe(third.id);
+    expect((await call("POST", "/api/snippets/move", { id: third.id, by: "top" })).status).toBe(409);
+    expect((await call("POST", "/api/snippets/move", { id: third.id, by: "bottom" })).status).toBe(400);
     const added = (await (await call("POST", "/api/snippets", { text: "only here", project: "em-pi" })).json()) as { snippet: { id: string; project?: string } };
     expect(added.snippet.project).toBe("em-pi");
     await call("PUT", `/api/snippets/${added.snippet.id}`, { text: "everywhere", project: null });
