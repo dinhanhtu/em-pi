@@ -1,0 +1,19 @@
+Personal Use License
+
+Copyright (c) 2026 Travis. All rights reserved.
+
+Permission is granted to any individual to use, copy and modify this software
+for personal, non-commercial purposes only.
+
+Not permitted without the copyright holder's prior written permission:
+  - selling, licensing or sublicensing the software or any copy of it;
+  - using it in, or to provide, a commercial product or service;
+  - using it for the benefit of a company or other organisation in the course
+    of its business;
+  - redistributing it, in whole or in part, other than with this notice intact.
+
+This software is provided "as is", without warranty of any kind. The authors
+are not liable for any claim or damage arising from its use.
+
+Third-party components (npm dependencies and the like) remain under their own
+licenses, which this notice does not change.

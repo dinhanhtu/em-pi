@@ -505,4 +505,4 @@ See `pipeline.json` for the full stage graph and `AGENTS.md` for role constraint
 
 ## License
 
-MIT
+Personal, non-commercial use only. See [LICENSE](LICENSE). Dependencies keep their own licenses.

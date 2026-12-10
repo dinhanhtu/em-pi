@@ -12,7 +12,7 @@
     "pipeline",
     "multi-agent"
   ],
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "files": [
     "skills",
