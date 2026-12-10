@@ -1,7 +1,7 @@
 # Build the next em-pi features one at a time: build, report on the phone, wait for your approval, commit and push, then the next one.
 # Every pass is one conversation of the chosen agent (session: run): the steps of a pass share it, the next pass starts empty with a short
 # handoff made by .em/agent.sh (recent commits, uncommitted files, the last report), because the features do not depend on each other.
-# omp loads no skills and compacts within a pass once the context passes 120k tokens (.em/omp-compact.yml).
+# omp loads no skills and compacts within a pass once the context passes 80k tokens (.em/omp-compact.yml).
 # Start it with Run now (or: em routine run em-pi-features). It asks on the phone before anything is committed or pushed.
 name: em-pi-features
 description: "Implement the next em-pi features one by one (build, report, wait for approval, commit and push), then repeat."
