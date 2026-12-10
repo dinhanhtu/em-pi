@@ -447,6 +447,18 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .run-steps ul { margin: 0 0 8px; padding-inline-start: 20px; overflow-wrap: anywhere; }
 .run-steps li { padding: 2px 0; }
 .run-steps li.error { padding: 2px 0; font-size: inherit; }
+.flow { list-style: none; margin: 0 0 8px; padding: 0; }
+.flow-node { display: flex; gap: 10px; padding: 6px 0; position: relative; overflow-wrap: anywhere; }
+.flow-node:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 9px; top: 28px; bottom: -6px; width: 2px; background: var(--border); }
+.flow-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; font-size: 12px; line-height: 1; }
+.flow-node.done .flow-mark { border-color: var(--ok); color: var(--ok); }
+.flow-node.running .flow-mark { border-color: var(--accent-text); color: var(--accent-text); }
+.flow-node.failed .flow-mark { border-color: var(--bad); color: var(--bad); }
+.flow-node.waiting .flow-mark, .flow-node.retry .flow-mark { border-color: var(--warn); color: var(--warn); }
+.flow-node.todo, .flow-node.skipped { color: var(--muted); }
+.flow-kind { font: 12px ui-monospace, monospace; color: var(--muted); }
+.flow-state { color: var(--muted); }
+.flow-what { font: 13px ui-monospace, monospace; color: var(--muted); }
 
 .md-file { max-width: 100%; margin: 4px 0; }
 .md-file .md-doc { text-decoration: underline; }

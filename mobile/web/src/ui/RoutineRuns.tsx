@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
+import { useStoredChoice } from "../hooks.ts";
 import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runCardTone, runLabel, runLine, scheduleLine, sortRuns, stepsCount, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
@@ -9,6 +10,7 @@ import { OutputText } from "./RichText.tsx";
 import { AgentSwitch } from "./AgentSwitch.tsx";
 import { RoutineOptions } from "./RoutineOptions.tsx";
 import { RunHistory } from "./RunHistory.tsx";
+import { PlanFlow } from "./PlanFlow.tsx";
 import { StepList } from "./StepList.tsx";
 import { StepOutputs } from "./StepOutputs.tsx";
 import { RoutineCost } from "./RoutineCost.tsx";
@@ -20,6 +22,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const note = run ? resultNote(run) : null;
   const paused = k?.paused ?? null;
   const plan = planRows(k?.plan);
+  const [view, setView] = useStoredChoice("em-pi-plan-view", ["list", "flow"] as const, "list");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"run" | "stop" | "clear" | null>(null);
@@ -87,7 +90,11 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {plan.length > 0 && (
         <details className="run-steps">
           <summary>Plan ({plan.length} {plan.length === 1 ? "step" : "steps"})</summary>
-          <ul>{plan.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          <div className="actions" role="group" aria-label="Plan view">
+            <button aria-pressed={view === "list"} onClick={() => setView("list")} style={{ minHeight: 44 }}>List</button>
+            <button aria-pressed={view === "flow"} onClick={() => setView("flow")} style={{ minHeight: 44 }}>Flow</button>
+          </div>
+          {view === "flow" ? <PlanFlow plan={k?.plan} run={run} running={run?.current && live?.tone === "live" ? run.current.step : undefined} /> : <ul>{plan.map((p, i) => <li key={i}>{p}</li>)}</ul>}
         </details>
       )}
       {why && <OutputText text={why} />}
