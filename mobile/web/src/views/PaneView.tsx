@@ -28,7 +28,9 @@ import { SshPanel } from "../ui/SshPanel.tsx";
 
 export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | null }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
-  const screen = usePoll<ScreenData>(`${base}/screen?lines=120&color=1`, 1500);
+  const [closed, setClosed] = useState(false); // once the pane is gone every poll would only 404 again, and each 404 reached the usage log
+  const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
+  if (!closed && paneGone(screen.error)) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const data = screen.data;
   // While selecting, the screen is a snapshot: a refresh would replace the text and drop the selection.
@@ -69,7 +71,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   // so a new session replaces the old one; an agent with no session to read (Codex, Gemini...) shows its screen instead.
   const [transcript, setTranscript] = useStoredFlag("pane-transcript", true);
   const wantsReading = !!data?.agent && transcript;
-  const session = usePoll<{ id: string }>(wantsReading ? `${base}/session` : null, 5000);
+  const session = usePoll<{ id: string }>(wantsReading && !closed ? `${base}/session` : null, 5000);
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
@@ -77,7 +79,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const otherWaiting = otherWaitingNotice(panes, id);
   const mutedUntil = activeMute(data?.mutedUntil);
   const mute = (minutes: number) => void act(() => post(`${base}/mute`, { minutes }));
-  const ghost = usePoll<{ ghost: string | null }>(data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
+  const ghost = usePoll<{ ghost: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
 
   if (paneGone(screen.error)) {
     return (

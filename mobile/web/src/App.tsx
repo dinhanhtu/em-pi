@@ -66,7 +66,7 @@ export function App() {
     return () => navigator.serviceWorker?.removeEventListener("message", on);
   }, []);
 
-  if (route.name === "pane") return <PaneView id={route.id} panes={panes.data} />;
+  if (route.name === "pane") return <PaneView key={route.id} id={route.id} panes={panes.data} />; // a fresh view per pane, so one pane's "closed" never carries to the next
   if (route.name === "terminal") return <TerminalView id={route.id} />;
   if (route.name === "git") return <GitView id={route.id} />;
   if (route.name === "session") return <Transcript id={route.id} jump={route.jump} />;
