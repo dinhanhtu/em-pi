@@ -36,7 +36,7 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
     <div className="transcript-bar">
       <div className="bar-row">
         {more ? (
-          <button className="bar-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button className="bar-summary" data-track="Session totals" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="bar-text">
               <span className="bar-total">{label}</span>
               {io && <span className="bar-subs">{io}</span>}
