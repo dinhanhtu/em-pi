@@ -19,6 +19,7 @@ import { TermKeys } from "../ui/TermKeys.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
+import { PaneName } from "../ui/PaneName.tsx";
 import { BackIcon, PinIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
@@ -47,10 +48,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     } catch (err) {
       setMessage((err as Error).message);
     }
-  };
-  const rename = (current: string) => {
-    const next = window.prompt("Name for this pane (up to 40 characters; empty to clear)", current);
-    if (next !== null && next.trim() !== current) void act(() => post(`${base}/name`, { name: next }));
   };
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
@@ -122,7 +119,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {more && (
           <div className="pane-more">
             {data && <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
-            {data && <button onClick={() => rename(data.name ?? "")}>{data.name ? "Rename" : "Name"}</button>}
+            {data && <PaneName name={data.name ?? ""} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />}
             {data?.agent && (mutedUntil !== null ? (
               <button aria-pressed onClick={() => mute(0)}>{unmuteLabel(mutedUntil)}</button>
             ) : (

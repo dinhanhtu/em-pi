@@ -184,6 +184,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-tools-scroll > button, .pane-tools-row > button { flex: none; }
 .pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
 .pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
+.pane-more .name-box { flex: 1 1 100%; }
 .ssh-panel { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .ssh-panel[open] { flex: 1 1 100%; }
 .ssh-panel .sub { white-space: normal; }
