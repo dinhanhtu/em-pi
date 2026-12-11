@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launchHost } from "../agents.ts";
-import { LAUNCH_AGENTS, isLaunchAgent, openAgent } from "../launch.ts";
+import { LAUNCH_AGENTS, isLaunchAgent, isModelName, launchCommand, openAgent } from "../launch.ts";
 import { handleApi } from "../routes.ts";
 
 const hasTmux = Bun.which("tmux") !== null;
@@ -61,6 +61,14 @@ describe("where an agent can be started", () => {
     expect(LAUNCH_AGENTS.agy).toContain("--dangerously-skip-permissions");
     for (const bad of ["rm -rf /", "omp; id", "", undefined, 3, "__proto__"]) expect(isLaunchAgent(bad)).toBe(false);
   });
+
+  test("a chosen model is one shell-safe word, passed as --model", () => {
+    expect(launchCommand("omp", "alibaba-token-plan/qwen4-max")).toBe("omp --approval-mode=yolo --model alibaba-token-plan/qwen4-max");
+    expect(launchCommand("claude", "opus")).toBe("claude --dangerously-skip-permissions --model opus");
+    expect(launchCommand("agy")).toBe(LAUNCH_AGENTS.agy);
+    for (const ok of ["sonnet", "gemini-4-hydrogen-high", "anthropic/claude-opus-5-5", "qwen3.8-max", "model:x@y+z"]) expect(isModelName(ok)).toBe(true);
+    for (const bad of ["omp; id", "a b", "--model", "", "x`id`", "$(id)", undefined, 3]) expect(isModelName(bad)).toBe(false);
+  });
 });
 
 describe.skipIf(!hasTmux)("open an agent in a pane", () => {
@@ -92,6 +100,7 @@ describe.skipIf(!hasTmux)("open an agent in a pane", () => {
     const ctx = { token: "t" } as Parameters<typeof handleApi>[2];
     const call = (body: unknown, auth = "Bearer t") => handleApi(new Request(`http://x/api/panes/${encodeURIComponent(busyPane)}/open`, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) }), new URL(`http://x/api/panes/${encodeURIComponent(busyPane)}/open`), ctx);
     expect((await call({ agent: "rm" }))!.status).toBe(400);
+    expect((await call({ agent: "omp", model: "omp; rm -rf /" }))!.status).toBe(400);
     expect((await call({ agent: "omp" }, "Bearer wrong"))!.status).toBeGreaterThanOrEqual(401);
   });
 });

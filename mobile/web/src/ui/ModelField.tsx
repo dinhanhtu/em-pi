@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from "react";
+import { get } from "../api.ts";
+import { modelMatches, modelProviders, providerOf } from "../modelLogic.ts";
+
+// omp's model list is long and slow to build: ask once per page, whichever box asks first.
+let cached: string[] | null = null;
+let inflight: Promise<void> | null = null;
+function askOmp(onModels: (m: string[]) => void): void {
+  if (cached) return;
+  inflight ??= get<{ models: string[] }>("/api/routines/models")
+    .then((r) => { cached = r.models; }, () => {})
+    .finally(() => { inflight = null; });
+  void inflight.then(() => { if (cached) onModels(cached); });
+}
+
+/** A model name (`provider/name`), free text: the list only saves typing. Tapping a row fills it; the chips jump to a provider. */
+export function ModelField({ value, onChange, label, placeholder, disabled, hint }: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  placeholder: string;
+  disabled?: boolean;
+  hint?: string;
+}) {
+  const [models, setModels] = useState<string[] | null>(cached);
+  const [open, setOpen] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+  const load = () => {
+    if (models !== null) return;
+    askOmp((m) => alive.current && setModels(m));
+  };
+  return (
+    <>
+      <label className="field">
+        <span>{label}</span>
+        <input aria-label={label} placeholder={placeholder} value={value} disabled={disabled} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ width: "100%", boxSizing: "border-box", minHeight: 44, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg)", color: "inherit", padding: "0 12px", font: "inherit", fontSize: 15 }} onFocus={() => { load(); setOpen(true); }} onBlur={() => setTimeout(() => { if (alive.current) setOpen(false); }, 120)} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      {/* omp lists hundreds of models: a datalist is unreadable on a phone, so the matches for what is typed are rows, with a chip per provider. */}
+      {open && models !== null && models.length > 0 && (
+        <div className="model-pick">
+          <div className="chips">
+            {modelProviders(models).map((p) => (
+              <button key={p} type="button" className="chip chip-btn" aria-pressed={providerOf(value) === p} onPointerDown={(e) => e.preventDefault()} onClick={() => onChange(`${p}/`)}>{p}</button>
+            ))}
+          </div>
+          <div className="model-list" role="listbox" aria-label="Models that match">
+            {modelMatches(models, value).map((m) => (
+              <button key={m} type="button" role="option" aria-selected={m === value} className="model-row" onPointerDown={(e) => e.preventDefault()} onClick={() => { onChange(m); setOpen(false); }}>
+                <span className="model-provider">{providerOf(m)}</span>
+                <span className="model-name">{providerOf(m) ? m.slice(providerOf(m).length + 1) : m}</span>
+              </button>
+            ))}
+            {modelMatches(models, value, 1).length === 0 && <div className="sub pad">No model matches. Any name omp takes works: type it.</div>}
+          </div>
+        </div>
+      )}
+      {hint && <p className="sub" style={{ whiteSpace: "normal" }}>{hint}</p>}
+    </>
+  );
+}

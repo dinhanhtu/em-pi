@@ -183,7 +183,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 <Composer shell draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} />
               </>
             )}
-            <OpenAgent where={data.launch} onOpen={(agent) => act(() => post(`${base}/open`, { agent }))} />
+            <OpenAgent where={data.launch} onOpen={(agent, model) => act(() => post(`${base}/open`, { agent, model: model ?? undefined }))} />
           </>
         ) : <div className="readonly">This pane is not running an agent: view only.</div>)
       )}

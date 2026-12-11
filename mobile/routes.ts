@@ -99,8 +99,11 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     if (post && action === "open") {
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
-      const agent = (await readJson(req)).agent;
-      return isLaunchAgent(agent) ? result(await openAgent(paneId, agent)) : fail(400, "agent must be omp, agy or claude.");
+      const body = await readJson(req);
+      const agent = body.agent;
+      if (!isLaunchAgent(agent)) return fail(400, "agent must be omp, agy or claude.");
+      const model = typeof body.model === "string" && body.model.trim() ? body.model.trim() : null;
+      return result(await openAgent(paneId, agent, model));
     }
     if (post && (action === "send" || action === "key")) {
       const denied = requireWrite(req, ctx.token);
