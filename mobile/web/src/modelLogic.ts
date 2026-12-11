@@ -2,6 +2,9 @@
 // match what is typed. The list is asked of omp once (routine-models.ts), so the suggestions include every plan the
 // person has, Alibaba's Token Plan (qwen, glm, deepseek) among them.
 
+/** omp's provider id for the Alibaba Token Plan, on stats, sessions and panes alike. */
+export const ALIBABA = "alibaba-token-plan";
+
 /** "alibaba-token-plan/qwen4-max" reads "alibaba-token-plan"; a bare name like "opus" has no provider. */
 export function providerOf(selector: string): string {
   const i = selector.indexOf("/");

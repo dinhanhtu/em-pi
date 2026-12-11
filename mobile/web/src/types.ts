@@ -23,7 +23,7 @@ export interface Pane {
   lastReply?: string | null;
   totals?: { cost: number | null; tokens: number; input?: number; output?: number } | null; // session total for the agent in this pane; input and output only where the agent logs them (omp)
   /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
-  context?: { tokens: number; window: number | null; model: string | null; last?: { input: number; output: number; cache: number } } | null;
+  context?: { tokens: number; window: number | null; model: string | null; provider?: string | null; last?: { input: number; output: number; cache: number } } | null;
   /** The next message the agent itself suggests in its empty input box (omp, Claude Code), when it is idle. */
   ghost?: string | null;
   preview: string;
@@ -62,6 +62,7 @@ export interface SessionRow {
   input?: number; // uncached prompt tokens, counting what it spawned
   output?: number;
   model?: string; // the one it ran on itself
+  provider?: string; // omp: who serves that model (e.g. alibaba-token-plan)
   agentName?: string; // sub-agents: what it was spawned as
   children?: SessionRow[]; // sub-agents under this one, each with its own nested
 }
@@ -240,7 +241,8 @@ export interface Quota {
 
 export type StatsRange = "today" | "7d" | "30d" | "all";
 export type SessionAgent = "omp" | "agy" | "claude";
-export type StatsSource = SessionAgent;
+/** The Alibaba Token Plan is a slice of omp (its provider), reported beside the agents rather than summed with them. */
+export type StatsSource = SessionAgent | "alibaba";
 
 export interface StatsTotals {
   requests: number;

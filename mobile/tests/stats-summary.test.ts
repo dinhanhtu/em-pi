@@ -30,6 +30,7 @@ test("one entry per agent: agy has no price, Claude carries its recorded cost, a
 
 test("source names are checked, not trusted", () => {
   expect(isSource("claude")).toBe(true);
+  expect(isSource("alibaba")).toBe(true);
   expect(isSource("../etc")).toBe(false);
   expect(isSource(undefined)).toBe(false);
 });

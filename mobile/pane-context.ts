@@ -19,6 +19,8 @@ export interface PaneContext {
   /** The model's window, when known. */
   window: number | null;
   model: string | null;
+  /** Who serves that model (omp's provider id, e.g. alibaba-token-plan); null where the log does not say (Claude Code). */
+  provider: string | null;
   /** What the last reply itself used: fresh input, output, and cache read + written. */
   last: LastUsage;
 }
@@ -52,7 +54,7 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
  * The prompt size and model of the last assistant reply in `tail` (JSONL), or null when there is none or the context was
  * compacted after it (the next reply has not measured the new size yet).
  */
-export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: number; model: string | null; last: LastUsage } | null {
+export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: number; model: string | null; provider: string | null; last: LastUsage } | null {
   const lines = tail.split("\n");
   let current: string | null = null;
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -61,7 +63,7 @@ export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: numb
     const marker = line.includes('"compaction"') || line.includes("compact_boundary");
     const switched = line.startsWith('{"type":"model_change"');
     if (!marker && !switched && !line.includes('"usage"')) continue;
-    let o: { type?: string; subtype?: string; isSidechain?: boolean; message?: { role?: string; model?: string; usage?: Record<string, unknown> } };
+    let o: { type?: string; subtype?: string; isSidechain?: boolean; message?: { role?: string; model?: string; provider?: string; usage?: Record<string, unknown> } };
     try {
       o = JSON.parse(line);
     } catch {
@@ -80,7 +82,11 @@ export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: numb
       ? { input: num(u.input), output: num(u.output), cache: num(u.cacheRead) + num(u.cacheWrite) }
       : { input: num(u.input_tokens), output: num(u.output_tokens), cache: num(u.cache_read_input_tokens) + num(u.cache_creation_input_tokens) };
     const tokens = last.input + last.cache;
-    if (tokens > 0) return { tokens, model: current ?? o.message.model ?? null, last };
+    if (tokens > 0) {
+      // A switch is logged as "provider/model"; a reply names its provider on its own.
+      const provider = current !== null ? (current.includes("/") ? current.slice(0, current.indexOf("/")) : null) : (o.message.provider ?? null);
+      return { tokens, model: current ?? o.message.model ?? null, provider, last };
+    }
   }
   return null;
 }
@@ -122,7 +128,7 @@ export function contextOfFile(file: string, agent: "omp" | "claude", now = Date.
   let value: PaneContext | null = null;
   try {
     const found = contextIn(readTail(file), agent);
-    if (found) value = { tokens: found.tokens, window: agent === "omp" && found.model ? (contextWindows().get(modelKey(found.model)) ?? null) : null, model: found.model, last: found.last };
+    if (found) value = { tokens: found.tokens, window: agent === "omp" && found.model ? (contextWindows().get(modelKey(found.model)) ?? null) : null, model: found.model, provider: found.provider, last: found.last };
   } catch {
     value = null; // a log that cannot be read (gone, rotated) has no context to show
   }

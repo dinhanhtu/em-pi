@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildReport, isRange, sinceMs } from "../stats.ts";
+import { ALIBABA, buildReport, isRange, sinceMs } from "../stats.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "stats-"));
 const file = join(dir, "stats.db");
@@ -58,5 +58,31 @@ describe("range helpers", () => {
   });
   test("sinceMs for today is local midnight", () => {
     expect(sinceMs("today", NOW)).toBe(new Date(2026, 11, 3).getTime());
+  });
+});
+
+describe("buildReport for one provider", () => {
+  const f = join(dir, "providers.db");
+  const d = new Database(f);
+  d.run(`CREATE TABLE messages (id INTEGER PRIMARY KEY, folder TEXT, model TEXT, provider TEXT, timestamp INTEGER, duration INTEGER, ttft INTEGER, stop_reason TEXT,
+    input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, cost_total REAL)`);
+  const put = d.prepare("INSERT INTO messages (folder, model, provider, timestamp, duration, ttft, stop_reason, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_total) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+  put.run("-Develop-em", "sonnet", "anthropic", NOW - 1000, 1000, 100, "stop", 10, 10, 0, 0, 2);
+  put.run("-Develop-em", "qwen3.8-max", "alibaba-token-plan", NOW - 2000, 1000, 100, "stop", 100, 50, 850, 0, 0);
+  put.run("-Develop-em-pi", "deepseek-v4.1-flash", "alibaba-token-plan", NOW - 3000, 1000, 100, "stop", 1, 1, 0, 0, 0);
+  d.close();
+
+  test("only that provider's rows count, and the report says it is Alibaba's", () => {
+    const r = buildReport("all", f, NOW, ALIBABA);
+    expect(r.source).toBe("alibaba");
+    expect(r.overall.requests).toBe(2);
+    expect(r.overall.cost).toBe(0);
+    expect(r.byModel.map((g) => g.name)).toEqual(["qwen3.8-max", "deepseek-v4.1-flash"]);
+    expect(r.byFolder.map((g) => g.name)).toEqual(["-Develop-em", "-Develop-em-pi"]);
+  });
+  test("without a provider every row counts, Alibaba's included", () => {
+    const r = buildReport("all", f, NOW);
+    expect(r.source).toBe("omp");
+    expect(r.overall.requests).toBe(3);
   });
 });

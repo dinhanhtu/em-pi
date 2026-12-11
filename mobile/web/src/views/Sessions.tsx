@@ -3,12 +3,15 @@ import { usePoll, useStoredChoice, useStoredFlag, useStoredText } from "../hooks
 import { go, paneHash } from "../router.ts";
 import { SESSION_FILTER_KEYS, validRoutinePick } from "../sessionFilter.ts";
 import { agoLabel, compact, filterSessions, money, sessionsLine, sizeLabel, summarizeSessions } from "../logic.ts";
+import { ALIBABA } from "../modelLogic.ts";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
 import type { OpenSession, SessionAgent, SessionRow } from "../types.ts";
 
-type Agent = "all" | SessionAgent;
-const AGENTS: readonly Agent[] = ["all", "omp", "agy", "claude"];
+// "alibaba" is the omp sessions whose model comes from the Alibaba Token Plan, so it overlaps the omp chip.
+type Agent = "all" | SessionAgent | "alibaba";
+const AGENTS: readonly Agent[] = ["all", "omp", "agy", "claude", "alibaba"];
+const isAgent = (r: SessionRow, a: Agent): boolean => (a === "alibaba" ? r.provider === ALIBABA : r.agent === a);
 const STEP = 100; // sessions loaded per agent, and how many more each "Load more" adds
 
 export function Sessions() {
@@ -30,14 +33,14 @@ export function Sessions() {
   const effectiveRoutine = onlyRoutine && (!list.data || routineCount > 0);
   const which = list.data ? validRoutinePick(rawWhich, routineNames) : (rawWhich || null);
   const scoped = rows
-    .filter((r) => agent === "all" || r.agent === agent)
+    .filter((r) => agent === "all" || isAgent(r, agent))
     .filter((r) => !effectiveOpen || openBy.has(r.id))
     .filter((r) => !effectiveRoutine || (which ? r.routine === which : r.routine));
   const shown = filterSessions(scoped, "all", query);
   const filtering = query.trim() !== "";
   const sum = summarizeSessions(shown);
   const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= limit);
-  const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => r.agent === a).length);
+  const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => isAgent(r, a)).length);
   const hasFilters = agent !== "all" || effectiveOpen || effectiveRoutine || filtering;
   const clearFilters = () => {
     setQuery("");
@@ -105,6 +108,7 @@ export function Sessions() {
             <div className="row">
               <div className="project grow">{s.project}</div>
               {openBy.has(s.id) && <span className="chip open"><span className="dot" />open now</span>}
+              {s.provider === ALIBABA && <span className="chip agent">alibaba</span>}
               <span className="chip agent">{s.agent}</span>
             </div>
             <div className="prompt">{s.title}</div>

@@ -20,6 +20,7 @@ const SOURCES = [
   { id: "omp", label: "omp" },
   { id: "agy", label: "agy" },
   { id: "claude", label: "Claude" },
+  { id: "alibaba", label: "Alibaba" },
 ] as const satisfies readonly { id: StatsSource; label: string }[];
 
 const RANGE_IDS: readonly StatsRange[] = RANGES.map((r) => r.id);
@@ -28,6 +29,7 @@ const SOURCE_IDS: readonly StatsSource[] = SOURCES.map((s) => s.id);
 const FOOT: Record<StatsSource, (ago: string) => string> = {
   omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
   agy: (ago) => `Decoded from agy conversation logs, newest request ${ago}. Token counts are approximate.`,
+  alibaba: (ago) => `The part of omp's data served by the Alibaba Token Plan, newest request ${ago}. A flat monthly plan has no per-token price, so figures are tokens; the plan's credits are in the quota strip.`,
   claude: (ago) => `From Claude Code session logs, newest request ${ago}. Cost is each session's recorded total spread over its requests; output tokens are under-reported by the logs. Only sessions still on disk count.`,
 };
 
@@ -91,7 +93,7 @@ export function Stats() {
   const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
   const shown = data?.range === range && data.source === source ? data : null;
-  const m = source === "agy" ? TOKENS : COST;
+  const m = source === "agy" || source === "alibaba" ? TOKENS : COST;
 
   return (
     <>
@@ -130,7 +132,7 @@ export function Stats() {
           </div>
           {shown.series.length > 1 && <Bars series={shown.series} m={m} />}
           <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} />
-          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" ? folderLabel : (n) => n} m={m} />
+          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} />
           {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}

@@ -36,4 +36,8 @@ describe("searchPanes", () => {
   test("a pane with no agent, prompt or reply still has its folder to be found by", () => {
     expect(ids(searchPanes(panes, "notes"))).toEqual(["%4"]);
   });
+  test("typing the Alibaba provider finds the panes running on it", () => {
+    const withModel = [...panes, pane({ paneId: "%5", context: { tokens: 10, window: null, model: "qwen3.8-max", provider: "alibaba-token-plan" } })];
+    expect(ids(searchPanes(withModel, "alibaba"))).toEqual(["%5"]);
+  });
 });

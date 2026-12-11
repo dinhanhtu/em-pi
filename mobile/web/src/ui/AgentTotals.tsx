@@ -3,7 +3,7 @@ import { compact, money, sumTotals, totalsNote, totalsSummary } from "../logic.t
 import { ChevronIcon } from "./icons.tsx";
 import type { AgentTotal, StatsRange, StatsSource } from "../types.ts";
 
-const NAMES: Record<StatsSource, string> = { omp: "omp", agy: "agy", claude: "Claude" };
+const NAMES: Record<StatsSource, string> = { omp: "omp", agy: "agy", claude: "Claude", alibaba: "\u21b3 Alibaba" };
 
 interface Props {
   range: StatsRange;
@@ -13,7 +13,7 @@ interface Props {
 
 /** Requests, cost and tokens per agent for the chosen range; tap a row to open its details below. */
 export function AgentTotals({ range, selected, onSelect }: Props) {
-  const { data } = usePoll<{ range: StatsRange; agents: AgentTotal[] }>(`/api/stats/summary?range=${range}`, 60000);
+  const { data } = usePoll<{ range: StatsRange; agents: AgentTotal[]; alibaba: AgentTotal | null }>(`/api/stats/summary?range=${range}`, 60000);
   const agents = data?.range === range ? data.agents : null;
   if (!agents) return null;
   const all = sumTotals(agents);
@@ -33,6 +33,15 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
           <span>{a.available ? compact(a.tokens) : "–"}</span>
         </button>
       ))}
+      {data?.alibaba && (
+        // A slice of omp's row, so it stays out of the "All" sum below.
+        <button className="agent-totals-row slice" aria-pressed={selected === undefined ? undefined : selected === "alibaba"} onClick={() => onSelect("alibaba")}>
+          <span className="agent-totals-name">{NAMES.alibaba}</span>
+          <span>{compact(data.alibaba.requests)}</span>
+          <span>plan</span>
+          <span>{compact(data.alibaba.tokens)}</span>
+        </button>
+      )}
       {agents.filter((a) => a.available).length > 1 && (
         <div className="agent-totals-row total">
           <span className="agent-totals-name">All</span>

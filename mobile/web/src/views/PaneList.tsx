@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { activeMute, canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { useStoredFlag } from "../hooks.ts";
+import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -94,6 +95,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
             {pane.context?.last && <div className="sub">{lastSplit(pane.context.last)}</div>}
             {ctx && <div className="sub"><span className={`ctx ${ctx.tone}`}>{ctx.text}</span></div>}
           </div>
+          {pane.context?.provider === ALIBABA && <span className="chip agent">alibaba</span>}
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
           {pane.agent && <StatusChip status={pane.status} />}
         </div>
@@ -137,13 +139,16 @@ export function PaneList({ panes, error, reload }: Props) {
   const [showAll, setShowAll] = useStoredFlag("em-pi.panes.showAll", false);
   const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
+  const [alibabaOnly, setAlibabaOnly] = useState(false);
   const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);
   const listed = panes ? filterPanes(panes, showAll) : [];
   const waiting = listed.filter((p) => p.status === "attention").length;
-  const visible = sortPanes(searchPanes(needsOnly ? listed.filter((p) => p.status === "attention") : listed, query));
+  const onAlibaba = listed.filter((p) => p.context?.provider === ALIBABA).length;
+  const narrowed = listed.filter((p) => (!needsOnly || p.status === "attention") && (!alibabaOnly || p.context?.provider === ALIBABA));
+  const visible = sortPanes(searchPanes(narrowed, query));
   const filtering = query.trim() !== "";
-  const filtered = needsOnly || filtering;
-  const hiddenShellHits = panes && !showAll && !needsOnly && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
+  const filtered = needsOnly || alibabaOnly || filtering;
+  const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
 
   return (
     <>
@@ -154,8 +159,9 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
           <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
           {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
+          {(onAlibaba > 0 || alibabaOnly) && <button className="chip-btn" data-track="Alibaba panes" aria-pressed={alibabaOnly} onClick={() => setAlibabaOnly(!alibabaOnly)} title="Panes whose model comes from the Alibaba Token Plan">Alibaba · {onAlibaba}</button>}
           <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
-          {filtered && <button type="button" className="chip-btn" onClick={() => (setNeedsOnly(false), setQuery(""))}>Clear filters</button>}
+          {filtered && <button type="button" className="chip-btn" onClick={() => (setNeedsOnly(false), setAlibabaOnly(false), setQuery(""))}>Clear filters</button>}
         </div>
         <a className="chip-btn open-project" href="#/projects">+ Project</a>
       </div>
@@ -169,7 +175,7 @@ export function PaneList({ panes, error, reload }: Props) {
       {!panes && !error && <div className="notice">Loading panes…</div>}
       {panes && visible.length === 0 && (
         <div className="notice">
-          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : showAll ? "No tmux panes found." : "No agent panes running."}
+          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : alibabaOnly ? "No pane is on the Alibaba Token Plan." : showAll ? "No tmux panes found." : "No agent panes running."}
           {hiddenShellHits > 0 && (
             <div style={{ marginTop: 8 }}>
               <button type="button" className="chip-btn" data-track="Show shell panes" onClick={() => setShowAll(true)}>Show {hiddenShellHits} shell {hiddenShellHits === 1 ? "pane" : "panes"}</button>

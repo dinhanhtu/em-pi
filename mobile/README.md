@@ -655,6 +655,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   the status line to Qwen3.8 Max and the window from 200K to 1M at once; the strip follows within 10 s, and the context row
   already reports the *new* model's window before the next reply, because the model is read from the log's `model_change` line
   rather than the last reply. agy panes are refused (its slash command is not verified).
+- **Alibaba Token Plan on Stats, Sessions and Panes.** Alibaba is omp's provider `alibaba-token-plan`, a flat monthly plan, so it is a
+  slice of omp, not a fourth agent. *Stats* has an *Alibaba* tab (omp's database filtered to that provider, in tokens since the plan has no
+  per-token price) and a "↳ Alibaba" row under the agents that the *All* total leaves out, so nothing counts twice. *Sessions* has an
+  *Alibaba · N* chip and an `alibaba` tag on each session whose model it serves (`provider` on the row, from the stats database).
+  *Panes* has the same chip and tag, read from the pane's log (`context.provider`), and the search box finds them by "alibaba".
+  The *omp* chips and tab still include these sessions and panes.
 - **Ask omp which account.** An omp that never published its account (started before the `tmux-account` extension was installed)
   shows a *Ask omp which account* button in the pane's account strip. It types `/session pin active` into the pane: omp answers
   "Pinned <account> to this session for <provider>", and the strip then shows that account with its quota, matched to the quota

@@ -42,3 +42,14 @@ test("a stats database from before omp recorded models still gives totals", () =
 test("a missing stats database gives no totals instead of an error", () => {
   expect(sessionTotals(join(dir, "none.db"), 1_000_000).size).toBe(0);
 });
+
+test("a session names the provider of its model, so the phone can single out the Alibaba Token Plan", () => {
+  const f = join(dir, "prov.db");
+  const p = new Database(f);
+  p.run("CREATE TABLE messages (session_file TEXT, model TEXT, provider TEXT, cost_total REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)");
+  for (const [file, model, provider] of [["/s/p/a.jsonl", "qwen3.8-max", "alibaba-token-plan"], ["/s/p/a.jsonl", "qwen3.8-max", "alibaba-token-plan"], ["/s/p/b.jsonl", "sonnet", "anthropic"]] as const) p.run("INSERT INTO messages VALUES (?, ?, ?, 0, 1, 1, 0, 0)", [file, model, provider]);
+  p.close();
+  const totals = sessionTotals(f, 1);
+  expect(totalsOfSession(totals, "/s/p/a.jsonl")).toMatchObject({ model: "qwen3.8-max", provider: "alibaba-token-plan" });
+  expect(totalsOfSession(totals, "/s/p/b.jsonl").provider).toBe("anthropic");
+});

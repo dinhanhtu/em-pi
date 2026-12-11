@@ -53,7 +53,7 @@ export function searchPanes(panes: Pane[], query: string): Pane[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return panes;
   return panes.filter((p) => {
-    const text = `${p.name ?? ""} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""}`.toLowerCase();
+    const text = `${p.name ?? ""} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.context?.provider ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }

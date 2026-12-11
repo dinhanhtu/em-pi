@@ -6,7 +6,7 @@ import type { FinishEvent, Notifier } from "./notify.ts";
 import { readBattery, readCpu, readDisk, readMemory } from "./system.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import { isRange } from "./stats.ts";
-import { buildSummary, isSource, reportFor } from "./stats-summary.ts";
+import { buildAlibaba, buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { clearScreen } from "./clear.ts";
@@ -126,9 +126,9 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
     const range = url.searchParams.get("range") ?? "7d";
     if (!isRange(range)) return fail(400, "range must be today, 7d, 30d or all");
-    if (path === "/api/stats/summary") return Response.json({ ok: true, range, agents: await buildSummary(range) });
+    if (path === "/api/stats/summary") return Response.json({ ok: true, range, agents: await buildSummary(range), alibaba: await buildAlibaba(range) });
     const source = url.searchParams.get("source") ?? "omp";
-    if (!isSource(source)) return fail(400, "source must be omp, agy or claude");
+    if (!isSource(source)) return fail(400, "source must be omp, agy, claude or alibaba");
     try {
       const report = await reportFor(source, range);
       return report ? Response.json({ ok: true, ...report }) : fail(404, "No omp stats database yet: run `omp stats` once.");

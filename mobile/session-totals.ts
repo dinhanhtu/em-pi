@@ -12,6 +12,7 @@ export interface Totals {
   input: number;
   output: number;
   model?: string; // the session's own, not its sub-agents'
+  provider?: string; // that model's provider (omp's id, e.g. alibaba-token-plan)
 }
 let cached: { at: number; file: string; totals: Map<string, Totals> } | null = null;
 
@@ -29,14 +30,15 @@ export function sessionTotals(file = statsDbPath(), now = Date.now()): Map<strin
         }
       }
       try {
-        // The model most of the session's own messages ran on.
-        const best = new Map<string, { model: string; n: number }>();
-        for (const m of db.query("SELECT session_file AS f, model, count(*) AS n FROM messages GROUP BY session_file, model").all() as { f: string; model: string; n: number }[]) {
-          if (m.model && m.n > (best.get(m.f)?.n ?? 0)) best.set(m.f, { model: m.model, n: m.n });
+        // The model most of the session's own messages ran on, and who serves it.
+        const hasProvider = (db.query("PRAGMA table_info(messages)").all() as { name: string }[]).some((c) => c.name === "provider");
+        const best = new Map<string, { model: string; provider: string; n: number }>();
+        for (const m of db.query(`SELECT session_file AS f, model, ${hasProvider ? "provider" : "'' AS provider"}, count(*) AS n FROM messages GROUP BY session_file, model${hasProvider ? ", provider" : ""}`).all() as { f: string; model: string; provider: string; n: number }[]) {
+          if (m.model && m.n > (best.get(m.f)?.n ?? 0)) best.set(m.f, { model: m.model, provider: m.provider, n: m.n });
         }
-        for (const [f, { model }] of best) {
+        for (const [f, { model, provider }] of best) {
           const own = totals.get(f.replace(/\.jsonl$/, ""));
-          if (own) own.model = model;
+          if (own) Object.assign(own, { model, ...(provider ? { provider } : {}) });
         }
       } catch {
         // A database from before omp recorded models: no model, the rest stands.

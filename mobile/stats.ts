@@ -24,8 +24,11 @@ export interface Totals {
 export interface Group extends Totals {
   name: string;
 }
+/** omp's provider id for the Alibaba Token Plan; its requests are a slice of omp's, priced by a flat monthly plan. */
+export const ALIBABA = "alibaba-token-plan";
+
 export interface StatsReport {
-  source: "omp" | "agy" | "claude";
+  source: "omp" | "agy" | "claude" | "alibaba";
   range: Range;
   asOf: number | null; // newest request, unix ms
   overall: Totals & { cacheRate: number; avgTtftMs: number | null; tokensPerSecond: number | null };
@@ -57,23 +60,26 @@ export function openStats(file: string): Database {
   return conn;
 }
 
-export function buildReport(range: Range, file = statsDbPath(), now = Date.now()): StatsReport {
+/** `provider` narrows the report to one omp provider; without it every provider counts. */
+export function buildReport(range: Range, file = statsDbPath(), now = Date.now(), provider: string | null = null): StatsReport {
   const conn = openStats(file);
   const since = sinceMs(range, now);
+  // The provider column is only touched when asked for, so a stats database without it still serves the unfiltered report.
+  const here = provider === null ? "timestamp >= ?1 AND ?2 IS NULL" : "timestamp >= ?1 AND provider = ?2";
   const group = (col: "model" | "folder"): Group[] =>
-    conn.query(`SELECT ${col} AS name, ${SUMS} FROM messages WHERE timestamp >= ?1 GROUP BY ${col} ORDER BY cost DESC, requests DESC LIMIT 8`).all(since) as Group[];
-  const totals = conn.query(`SELECT ${SUMS}, max(timestamp) AS asOf FROM messages WHERE timestamp >= ?1`).get(since) as Totals & { asOf: number | null };
+    conn.query(`SELECT ${col} AS name, ${SUMS} FROM messages WHERE ${here} GROUP BY ${col} ORDER BY cost DESC, sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens) DESC LIMIT 8`).all(since, provider) as Group[];
+  const totals = conn.query(`SELECT ${SUMS}, max(timestamp) AS asOf FROM messages WHERE ${here}`).get(since, provider) as Totals & { asOf: number | null };
   const speed = conn
-    .query(`SELECT avg(CASE WHEN ttft > 0 THEN ttft END) AS ttft, sum(output_tokens) * 1000.0 / nullif(sum(duration), 0) AS tps FROM messages WHERE timestamp >= ?1 AND duration > 0 AND output_tokens > 0`)
-    .get(since) as { ttft: number | null; tps: number | null };
+    .query(`SELECT avg(CASE WHEN ttft > 0 THEN ttft END) AS ttft, sum(output_tokens) * 1000.0 / nullif(sum(duration), 0) AS tps FROM messages WHERE ${here} AND duration > 0 AND output_tokens > 0`)
+    .get(since, provider) as { ttft: number | null; tps: number | null };
   // Today is hourly, longer ranges daily; both in the server's local time.
   const bucket = range === "today" ? "%H:00" : "%m-%d";
   const series = conn
-    .query(`SELECT strftime('${bucket}', timestamp / 1000, 'unixepoch', 'localtime') AS label, count(*) AS requests, coalesce(sum(cost_total), 0) AS cost, coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens FROM messages WHERE timestamp >= ?1 GROUP BY label ORDER BY min(timestamp)`)
-    .all(since) as StatsReport["series"];
+    .query(`SELECT strftime('${bucket}', timestamp / 1000, 'unixepoch', 'localtime') AS label, count(*) AS requests, coalesce(sum(cost_total), 0) AS cost, coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens FROM messages WHERE ${here} GROUP BY label ORDER BY min(timestamp)`)
+    .all(since, provider) as StatsReport["series"];
   const cacheBase = totals.input + totals.cacheRead;
   return {
-    source: "omp",
+    source: provider === ALIBABA ? "alibaba" : "omp",
     range,
     asOf: totals.asOf,
     overall: { ...totals, cacheRate: cacheBase > 0 ? totals.cacheRead / cacheBase : 0, avgTtftMs: speed.ttft, tokensPerSecond: speed.tps },
