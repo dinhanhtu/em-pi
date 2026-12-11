@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { paneGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { paneGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -453,6 +453,13 @@ describe("badReply", () => {
     expect(badReply(401)).toContain("Signed out");
     expect(badReply(200)).toContain("Reload the app");
     expect(badReply(500)).toBe("The server sent an unexpected reply (500).");
+  });
+});
+
+describe("openFailNote", () => {
+  test("tmux's refusal reads in plain words, other refusals pass through", () => {
+    expect(openFailNote("tmux could not open it: no server running on /tmp/tmux-1000/default")).toBe("The workstation's terminal would not open a window. Try again in a moment, or open the project at the computer.");
+    expect(openFailNote("No such project folder.")).toBe("No such project folder.");
   });
 });
 

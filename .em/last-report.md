@@ -8,3 +8,13 @@ refuses the stop, its reason shows in red instead of a silent ok. Checks
 after my last edit, all passed: typecheck, the routine tests (66), the web
 build, and a browser drive where the note appeared and cleared. Not tried on
 a phone; nothing committed, as the tree holds another agent's work.
+Opening a project from the phone used to fail silently where you tapped: the
+reason sat in a line at the top of the list, off-screen unless your row was
+near the top, so a failed open looked like a tap that never arrived. Now the
+tapped row keeps the reason under its buttons in plain words - a terminal
+refusal reads "The workstation's terminal would not open a window. Try again
+in a moment, or open the project at the computer." - until your next attempt.
+Checks after my last edit, all passed: typecheck, the 78 logic tests (two new),
+the web build, and a browser drive where the note appeared on the tapped row,
+cleared on retry and moved when another row failed. Not tried on a phone; the
+running dashboard needs a restart to serve it. Nothing needs your decision.

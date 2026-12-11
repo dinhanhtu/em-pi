@@ -487,6 +487,12 @@ export function badReply(status: number): string {
   return `The server sent an unexpected reply (${status}).`;
 }
 
+/** What a project row says when the open failed: tmux's own words ("tmux could not open it: no server running on /tmp/tmux-1000/default") name a tool the phone never sees, and the list's error line is off-screen when the tapped row is not. Other refusals already read plain. */
+export function openFailNote(error: string): string {
+  if (error.startsWith("tmux could not open it")) return "The workstation's terminal would not open a window. Try again in a moment, or open the project at the computer.";
+  return error;
+}
+
 /** Whether a failed poll is kept off the screen: the first miss of a refresh, on a view that already has data, when the server only could not be reached (a restart after each deploy takes a few seconds). A real error, a second miss, or a view with nothing to show yet is always shown. */
 export function quietMiss(err: unknown, misses: number, hadData: boolean): boolean {
   const unreachable = err instanceof TypeError || (err as { blip?: boolean } | null)?.blip === true;

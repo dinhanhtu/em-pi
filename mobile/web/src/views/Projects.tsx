@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useRecent } from "../hooks.ts";
-import { filterProjects } from "../logic.ts";
+import { filterProjects, openFailNote } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
 import type { Project } from "../types.ts";
@@ -16,7 +16,7 @@ export function Projects() {
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ name: string; note: string } | null>(null);
   const all = list.data?.projects ?? [];
   const openCount = all.filter((p) => p.open > 0).length;
   const shown = useMemo(() => orderProjects(filterProjects(openOnly ? all.filter((p) => p.open > 0) : all, query), recent), [all, openOnly, query, recent]);
@@ -25,13 +25,13 @@ export function Projects() {
 
   const open = async (p: Project, agent?: string, terminal = false) => {
     setOpening(p.name);
-    setError(null);
+    setFailed(null);
     try {
       const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });
       rememberProject(p.name);
       go(terminal ? terminalHash(r.paneId) : paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
     } catch (err) {
-      setError((err as Error).message);
+      setFailed({ name: p.name, note: openFailNote((err as Error).message) });
       setOpening(null);
     }
   };
@@ -57,7 +57,7 @@ export function Projects() {
         <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${openOnly ? openCount : all.length}` : ""}</span>
       </div>
       <main className="content">
-        {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+        {list.error && <div className="error" role="alert">{list.error}</div>}
         {(openCount > 0 || filtered) && (
           <div className="toolbar chips" role="group" aria-label="Filter projects">
             {(openCount > 0 || openOnly) && (
@@ -83,6 +83,7 @@ export function Projects() {
                 {AGENTS.map((a) => <button key={a} disabled={opening !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
               </span>
             )}
+            {failed?.name === p.name && <span className="open-failed" role="alert">{failed.note}</span>}
           </div>
         ))}
       </main>
