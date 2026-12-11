@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { post } from "../api.ts";
+import { get, post } from "../api.ts";
 import { usePoll, useRecent } from "../hooks.ts";
-import { filterProjects, openFailNote } from "../logic.ts";
+import { filterProjects, mayStillRun, openBlipNote, openFailNote, openRan } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
 import type { Project } from "../types.ts";
@@ -16,6 +16,7 @@ export function Projects() {
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ name: string; note: string } | null>(null);
   const all = list.data?.projects ?? [];
   const openCount = all.filter((p) => p.open > 0).length;
@@ -26,13 +27,23 @@ export function Projects() {
   const open = async (p: Project, agent?: string, terminal = false) => {
     setOpening(p.name);
     setFailed(null);
+    const before = p.open;
     try {
       const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });
       rememberProject(p.name);
       go(terminal ? terminalHash(r.paneId) : paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
     } catch (err) {
-      setFailed({ name: p.name, note: openFailNote((err as Error).message) });
       setOpening(null);
+      if (!mayStillRun(err)) {
+        setFailed({ name: p.name, note: openFailNote((err as Error).message) });
+        return;
+      }
+      // The reply never arrived but the window may still be opening: watch the live count before crying failed,
+      // so an impatient retry cannot open a second window the first tap already made.
+      setChecking(p.name);
+      const opened = await openRan(p.name, before, () => get<{ projects: Project[] }>("/api/projects"), (ms) => new Promise<void>((r) => setTimeout(r, ms)));
+      setChecking(null);
+      setFailed({ name: p.name, note: openBlipNote(opened) });
     }
   };
 
@@ -73,14 +84,14 @@ export function Projects() {
         {list.data && shown.length === 0 && <div className="notice">{filtered ? "No project matches." : "No project folders found."}</div>}
         {shown.map(({ project: p, recent: isRecent }) => (
           <div className="card project-row" key={p.name}>
-            <button className="grow project-open" disabled={opening !== null} onClick={() => void open(p)}>
+            <button className="grow project-open" disabled={opening !== null || checking !== null} onClick={() => void open(p)}>
               <span className="project">{p.name}</span>
               <span className="sub">{[isRecent ? "recent" : null, p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
             </button>
-            {opening === p.name ? <span className="open-label">Opening…</span> : (
+            {opening === p.name ? <span className="open-label">Opening…</span> : checking === p.name ? <span className="open-label">Checking…</span> : (
               <span className="project-agents">
-                <button disabled={opening !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
-                {AGENTS.map((a) => <button key={a} disabled={opening !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
+                <button disabled={opening !== null || checking !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
+                {AGENTS.map((a) => <button key={a} disabled={opening !== null || checking !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
               </span>
             )}
             {failed?.name === p.name && <span className="open-failed" role="alert">{failed.note}</span>}

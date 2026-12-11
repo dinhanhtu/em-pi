@@ -493,10 +493,44 @@ export function openFailNote(error: string): string {
   return error;
 }
 
+/** Whether a failed request is one the server may still be finishing: no answer at all, or a proxy timeout (502-504). A call that does something on the workstation (opening a project) can have done it even though its reply never arrived, so the caller checks before calling it failed or repeating it. */
+export function mayStillRun(err: unknown): boolean {
+  return err instanceof TypeError || (err as { blip?: boolean } | null)?.blip === true;
+}
+
 /** Whether a failed poll is kept off the screen: the first miss of a refresh, on a view that already has data, when the server only could not be reached (a restart after each deploy takes a few seconds). A real error, a second miss, or a view with nothing to show yet is always shown. */
 export function quietMiss(err: unknown, misses: number, hadData: boolean): boolean {
-  const unreachable = err instanceof TypeError || (err as { blip?: boolean } | null)?.blip === true;
-  return unreachable && hadData && misses === 1;
+  return mayStillRun(err) && hadData && misses === 1;
+}
+
+/** What a project row says about an open whose reply never arrived: the window may still be opening, so the row re-checks the live list instead of crying failed or letting an impatient retry open a second window. true = it did open, false = a reachable server says it did not, null = the dashboard stayed unreachable so nothing can be concluded. */
+export function openBlipNote(opened: boolean | null): string {
+  if (opened === true) return "It opened on the workstation — it is in Panes now.";
+  if (opened === false) return "It did not open. Try again.";
+  return "The dashboard can't be reached. Try again in a moment.";
+}
+
+/** After an open's reply never arrived, watch the project's live open count: it going up means the window did open on the workstation even though the reply did not arrive. `list` reads the project list, `wait` paces the tries; null when every try missed, so nothing can be concluded. */
+export async function openRan(
+  name: string,
+  before: number,
+  list: () => Promise<{ projects: { name: string; open: number }[] }>,
+  wait: (ms: number) => Promise<void>,
+  tries = 5,
+  waitMs = 1200,
+): Promise<boolean | null> {
+  let reached = false;
+  for (let i = 0; i < tries; i++) {
+    await wait(waitMs);
+    try {
+      const { projects } = await list();
+      reached = true;
+      if ((projects.find((q) => q.name === name)?.open ?? 0) > before) return true;
+    } catch {
+      // a miss here is itself a blip or a real error; keep waiting, the window may land any second
+    }
+  }
+  return reached ? false : null;
 }
 
 /** The label and value rows a task's detail shows; what the board has no value for is left out. */

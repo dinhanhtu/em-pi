@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { paneGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote } from "../web/src/logic.ts";
+import { paneGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -460,6 +460,59 @@ describe("openFailNote", () => {
   test("tmux's refusal reads in plain words, other refusals pass through", () => {
     expect(openFailNote("tmux could not open it: no server running on /tmp/tmux-1000/default")).toBe("The workstation's terminal would not open a window. Try again in a moment, or open the project at the computer.");
     expect(openFailNote("No such project folder.")).toBe("No such project folder.");
+  });
+});
+
+describe("mayStillRun", () => {
+  test("a proxy timeout or no answer at all may still be running, an error the server really sent is not", () => {
+    expect(mayStillRun(Object.assign(new Error(badReply(502)), { blip: true }))).toBe(true);
+    expect(mayStillRun(Object.assign(new Error(badReply(504)), { blip: true }))).toBe(true);
+    expect(mayStillRun(new TypeError("Failed to fetch"))).toBe(true);
+    expect(mayStillRun(new Error("No such project folder."))).toBe(false);
+    expect(mayStillRun(Object.assign(new Error(badReply(500)), { blip: false }))).toBe(false);
+  });
+});
+
+describe("openBlipNote", () => {
+  test("says what the re-check found: it opened, it did not, or nothing could be concluded", () => {
+    expect(openBlipNote(true)).toBe("It opened on the workstation — it is in Panes now.");
+    expect(openBlipNote(false)).toBe("It did not open. Try again.");
+    expect(openBlipNote(null)).toBe("The dashboard can't be reached. Try again in a moment.");
+  });
+});
+
+describe("openRan", () => {
+  const nowait = async () => {};
+  const listOf = (open: number) => async () => ({ projects: [{ name: "demo", open }] });
+
+  test("the open count going up means the window opened even though the reply never arrived", async () => {
+    let reads = 0;
+    const opened = await openRan("demo", 1, async () => {
+      reads++;
+      return { projects: [{ name: "demo", open: reads > 2 ? 2 : 1 }] };
+    }, nowait, 4, 1);
+    expect(opened).toBe(true);
+    expect(reads).toBe(3); // stops as soon as the count moves, not after every try
+  });
+
+  test("a reachable server whose count never moves means it did not open", async () => {
+    expect(await openRan("demo", 1, listOf(1), nowait, 3, 1)).toBe(false);
+  });
+
+  test("every try missing means nothing can be concluded", async () => {
+    expect(await openRan("demo", 1, async () => {
+      throw Object.assign(new Error(badReply(502)), { blip: true });
+    }, nowait, 3, 1)).toBeNull();
+  });
+
+  test("a miss then a reachable answer still concludes from the count", async () => {
+    let reads = 0;
+    const opened = await openRan("demo", 0, async () => {
+      reads++;
+      if (reads === 1) throw new TypeError("Failed to fetch");
+      return { projects: [{ name: "demo", open: 0 }] };
+    }, nowait, 3, 1);
+    expect(opened).toBe(false);
   });
 });
 
