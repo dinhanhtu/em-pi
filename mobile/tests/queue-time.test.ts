@@ -1,7 +1,29 @@
 import { describe, expect, test } from "bun:test";
-import { dueLabel, editQueuedPrompt, nextClock, queuedSchedule, RESET_MARGIN_MS, whenToAt } from "../web/src/queueTime.ts";
+import { dueLabel, editQueuedPrompt, MAX_FILE_AHEAD_MS, nextClock, queuedSchedule, RESET_MARGIN_MS, resetOfferable, whenToAt } from "../web/src/queueTime.ts";
 
 const now = new Date(2026, 11, 5, 10, 0, 0); // local 10:00
+
+describe("reset offerable", () => {
+  const t = now.getTime();
+  const day = 86_400_000;
+  test("without pictures every future reset is offerable", () => {
+    expect(resetOfferable((t + 7 * day) / 1000, false, t)).toBe(true);
+  });
+  test("with pictures a reset inside five days is offerable, one farther is not", () => {
+    expect(resetOfferable((t + 2 * day) / 1000, true, t)).toBe(true);
+    expect(resetOfferable((t + 5 * day - 2 * RESET_MARGIN_MS) / 1000, true, t)).toBe(true);
+    expect(resetOfferable((t + 5 * day) / 1000, true, t)).toBe(false);
+    expect(resetOfferable((t + 6 * day) / 1000, true, t)).toBe(false);
+  });
+  test("the horizon matches what the server refuses once the reset margin is added", () => {
+    const resetsAtSec = (t + 5 * day - RESET_MARGIN_MS) / 1000;
+    expect(resetOfferable(resetsAtSec, true, t)).toBe(true);
+    expect(whenToAt({ kind: "reset", resetsAtSec }, t)).toBeLessThanOrEqual(t + MAX_FILE_AHEAD_MS);
+    const farther = (t + 5 * day) / 1000;
+    expect(resetOfferable(farther, true, t)).toBe(false);
+    expect(whenToAt({ kind: "reset", resetsAtSec: farther }, t)).toBeGreaterThan(t + MAX_FILE_AHEAD_MS);
+  });
+});
 
 describe("queue times", () => {
   test("a clock time is today when it is still ahead, tomorrow when it has passed or is right now", () => {

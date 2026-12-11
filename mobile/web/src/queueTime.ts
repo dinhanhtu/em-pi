@@ -3,6 +3,14 @@
 /** A quota that resets gets this long to actually be usable before the message is sent. */
 export const RESET_MARGIN_MS = 60_000;
 
+/** Uploads are kept a week; a message with pictures may wait this long plus the day it can go stale. The server refuses more. */
+export const MAX_FILE_AHEAD_MS = 5 * 86_400_000;
+
+/** Whether a quota reset may be picked as the send time: with pictures attached, one farther than the pictures' horizon is refused. */
+export function resetOfferable(resetsAtSec: number, pictures: boolean, now: number = Date.now()): boolean {
+  return !pictures || resetsAtSec * 1000 + RESET_MARGIN_MS <= now + MAX_FILE_AHEAD_MS;
+}
+
 /** The next time the clock reads `hhmm` (local), today if that is still ahead, else tomorrow; null for a value that is not HH:MM. */
 export function nextClock(hhmm: string, now: Date = new Date()): number | null {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm);

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { post, upload } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { resetLabel } from "../logic.ts";
-import { dueLabel, editQueuedPrompt, queuedSchedule, whenToAt, type When } from "../queueTime.ts";
+import { dueLabel, editQueuedPrompt, queuedSchedule, resetOfferable, whenToAt, type When } from "../queueTime.ts";
 import type { PaneAccount, Queued } from "../types.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 
@@ -22,11 +22,14 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
   const pics = useAttachments(async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path);
   const account = usePoll<PaneAccount & { ok?: boolean }>(`/api/panes/${encodeURIComponent(paneId)}/account`, 60000);
   const resets = (account.data?.windows ?? []).filter((w) => w.resetsAt && w.resetsAt * 1000 > Date.now());
+  const pictures = pics.files.length > 0;
+  const offered = resets.filter((w) => resetOfferable(w.resetsAt!, pictures));
+  const picked = when.startsWith("reset-") && !offered.some((w) => `reset-${w.resetsAt}` === when) ? "idle" : when;
 
   const choice = (): When => {
-    if (when === "in30" || when === "in60") return { kind: "in", minutes: when === "in30" ? 30 : 60 };
-    if (when === "clock") return { kind: "clock", hhmm };
-    if (when.startsWith("reset-")) return { kind: "reset", resetsAtSec: Number(when.slice(6)) };
+    if (picked === "in30" || picked === "in60") return { kind: "in", minutes: picked === "in30" ? 30 : 60 };
+    if (picked === "clock") return { kind: "clock", hhmm };
+    if (picked.startsWith("reset-")) return { kind: "reset", resetsAtSec: Number(picked.slice(6)) };
     return { kind: "idle" };
   };
   const run = async (fn: () => Promise<unknown>) => {
@@ -68,19 +71,20 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
         <textarea ref={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="queue-when" role="radiogroup" aria-label="When to send">
-        <label><input type="radio" name="when" checked={when === "idle"} onChange={() => setWhen("idle")} /> When the agent is idle</label>
-        <label><input type="radio" name="when" checked={when === "in30"} onChange={() => setWhen("in30")} /> In 30 minutes</label>
-        <label><input type="radio" name="when" checked={when === "in60"} onChange={() => setWhen("in60")} /> In 1 hour</label>
+        <label><input type="radio" name="when" checked={picked === "idle"} onChange={() => setWhen("idle")} /> When the agent is idle</label>
+        <label><input type="radio" name="when" checked={picked === "in30"} onChange={() => setWhen("in30")} /> In 30 minutes</label>
+        <label><input type="radio" name="when" checked={picked === "in60"} onChange={() => setWhen("in60")} /> In 1 hour</label>
         <label>
-          <input type="radio" name="when" checked={when === "clock"} onChange={() => setWhen("clock")} /> At{" "}
+          <input type="radio" name="when" checked={picked === "clock"} onChange={() => setWhen("clock")} /> At{" "}
           <input type="time" aria-label="Time to send" value={hhmm} onChange={(e) => e.target.value && (setHhmm(e.target.value), setWhen("clock"))} />
         </label>
-        {resets.map((w) => (
+        {offered.map((w) => (
           <label key={w.key}>
-            <input type="radio" name="when" checked={when === `reset-${w.resetsAt}`} onChange={() => setWhen(`reset-${w.resetsAt}`)} /> When the {w.key} quota resets ({clock(w.resetsAt! * 1000)}, in {resetLabel(w.resetsAt!)})
+            <input type="radio" name="when" checked={picked === `reset-${w.resetsAt}`} onChange={() => setWhen(`reset-${w.resetsAt}`)} /> When the {w.key} quota resets ({clock(w.resetsAt! * 1000)}, in {resetLabel(w.resetsAt!)})
           </label>
         ))}
       </div>
+      {pictures && offered.length < resets.length && <div className="queue-note">With pictures a message can wait at most 5 days, so a farther reset is not offered.</div>}
       <div className="actions"><button disabled={(!text.trim() && pics.files.length === 0) || pics.uploading > 0} onClick={() => void add()}>Queue message</button></div>
       <div className="queue-note">Sent once the agent has been idle for a few seconds: never over a question.</div>
       {error && <div className="error" role="alert">{error}</div>}

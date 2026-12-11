@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { paneKey } from "./pane-pins.ts";
-import { MAX_AHEAD_MS, MAX_FILES, MAX_FILE_AHEAD_MS, MAX_QUEUED, lineOf, queue, type QueueStore } from "./queued.ts";
+import { MAX_FILE_AHEAD_MS } from "./web/src/queueTime.ts";
+import { MAX_AHEAD_MS, MAX_FILES, MAX_QUEUED, lineOf, queue, type QueueStore } from "./queued.ts";
 import { resolve } from "./screen.ts";
 import { isUploadPath, uploadExists } from "./uploads.ts";
 

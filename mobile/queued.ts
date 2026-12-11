@@ -10,8 +10,6 @@ import { CONFIG_DIR } from "./auth.ts";
 export const MAX_QUEUED = 20;
 export const MAX_AHEAD_MS = 8 * 86_400_000;
 export const MAX_FILES = 4;
-/** Uploads are kept a week; a message with pictures may wait this long plus the day it can go stale. */
-export const MAX_FILE_AHEAD_MS = 5 * 86_400_000;
 /** A message still waiting this long after its time (the agent never went idle) is dropped, with a notification. */
 export const STALE_MS = 24 * 3_600_000;
 
