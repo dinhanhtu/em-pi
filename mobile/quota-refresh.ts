@@ -4,6 +4,7 @@
 // server only starts it. Never more than one run at a time, and one try a minute.
 
 import { $ } from "bun";
+import { alibabaQuota } from "./alibaba-quota.ts";
 import { QUOTA_CACHE, readQuota, type QuotaSnapshot } from "./quota.ts";
 
 const DEFAULT_MAX_AGE_S = 90;
@@ -39,7 +40,7 @@ export function quotaReader(deps: Deps = {}): (file?: string) => Promise<QuotaSn
   const { now = Date.now, run = runScript, waitMs = WAIT_MS, maxAgeS = DEFAULT_MAX_AGE_S } = deps;
   let inflight: Promise<void> | null = null;
   let lastTry = -Infinity;
-  return async (file = QUOTA_CACHE) => {
+  const snapshot = async (file: string): Promise<QuotaSnapshot> => {
     const snap = readQuota(file);
     if (snap.fetchedAt !== null && now() / 1000 - snap.fetchedAt <= maxAgeS) return snap;
     if (!inflight && now() - lastTry >= RETRY_MS) {
@@ -53,6 +54,13 @@ export function quotaReader(deps: Deps = {}): (file?: string) => Promise<QuotaSn
     }
     return readQuota(file);
   };
+  return async (file = QUOTA_CACHE) => withAlibaba(await snapshot(file));
+}
+
+/** The strip also carries the Alibaba Token Plan, which the status-bar cache does not hold. */
+async function withAlibaba(snap: QuotaSnapshot): Promise<QuotaSnapshot> {
+  const alibaba = await alibabaQuota();
+  return alibaba ? { ...snap, providers: [...snap.providers, alibaba] } : snap;
 }
 
 export const freshQuota = quotaReader();

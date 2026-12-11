@@ -174,11 +174,11 @@ export type QuotaTone = "ok" | "warn" | "bad";
 export const quotaTone = (remaining: number): QuotaTone => (remaining >= 40 ? "ok" : remaining >= 15 ? "warn" : "bad");
 
 /** One window's short text ("5h 12% (resets in 2h 10m)" when low, "5h 80%" when healthy) and tone. */
-export function quotaPart(w: { key: string; remaining: number; resetsAt?: number | null }, now = Date.now()): { key: string; text: string; tone: QuotaTone } {
+export function quotaPart(w: { key: string; label?: string; remaining: number; resetsAt?: number | null }, now = Date.now()): { key: string; text: string; tone: QuotaTone } {
   const tone = quotaTone(w.remaining);
   const pct = w.remaining < 10 ? w.remaining.toFixed(1) : Math.round(w.remaining);
   const reset = tone !== "ok" && w.resetsAt ? ` (resets in ${resetLabel(w.resetsAt, now)})` : "";
-  return { key: w.key, text: `${w.key} ${pct}%${reset}`, tone };
+  return { key: w.key, text: `${w.label ?? w.key} ${pct}%${reset}`, tone };
 }
 
 /** One-line quota summary per provider: every window percentage, with amber/red tone and reset time where low. */

@@ -220,7 +220,9 @@ export interface AlertItem {
 }
 
 export interface QuotaWindow {
-  key: "5h" | "7d";
+  /** "month" is the Alibaba Token Plan's credits; `label` then names the window. */
+  key: "5h" | "7d" | "month";
+  label?: string;
   remaining: number;
   resetsAt: number | null;
 }

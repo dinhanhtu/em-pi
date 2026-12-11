@@ -8,6 +8,7 @@ import { CONFIG_DIR } from "./auth.ts";
 import type { PushPayload } from "./push.ts";
 import { DEFAULT_LEVEL, readLevel } from "./quota-level.ts";
 import { quotaReader } from "./quota-refresh.ts";
+import type { QuotaWindow } from "./quota.ts";
 import type { QuotaSnapshot } from "./quota.ts";
 
 const ROLLED_S = 30 * 60; // a reset time this much later is a new window, not the same one read again
@@ -18,7 +19,7 @@ export type Seen = Record<string, number>;
 export interface LowWindow {
   key: string;
   label: string;
-  window: "5h" | "7d";
+  window: QuotaWindow["key"];
   remaining: number;
   resetsAt: number | null;
 }

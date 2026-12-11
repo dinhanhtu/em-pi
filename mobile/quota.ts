@@ -7,7 +7,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 export interface QuotaWindow {
-  key: "5h" | "7d";
+  /** "month" is the Alibaba Token Plan's credits; `label` then names the window ("credits"). */
+  key: "5h" | "7d" | "month";
+  label?: string;
   remaining: number; // percent left, 0-100
   resetsAt: number | null; // unix seconds
 }

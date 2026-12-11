@@ -7,9 +7,10 @@ export function Meter({ w }: { w: QuotaWindow }) {
   const pct = Math.round(w.remaining);
   const shown = w.remaining < 10 ? w.remaining.toFixed(1) : String(pct);
   const reset = w.resetsAt ? ` · resets in ${resetLabel(w.resetsAt)}` : "";
+  const name = w.label ?? w.key;
   return (
-    <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${w.key} ${pct}% left${reset}`}>
-      <span className="meter-key">{w.key}</span>
+    <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${name} ${pct}% left${reset}`}>
+      <span className="meter-key">{name}</span>
       <span className="meter-track"><span className={`meter-fill ${quotaTone(w.remaining)}`} style={{ width: `${Math.max(2, pct)}%` }} /></span>
       <span className="meter-pct">{shown}%</span>
       {w.resetsAt && <span className="meter-reset">resets in {resetLabel(w.resetsAt)}</span>}

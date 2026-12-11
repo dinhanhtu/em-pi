@@ -28,6 +28,9 @@ loop:
   max: 10                              # features to build before it stops; each one waits for your approval first
 steps:
   - id: implement
+    # names the pass's session for .em/agent.sh ($EM_STEP_SESSION); writing it here also tells the engine this step uses it
+    env:
+      EM_STEP_SESSION: "{{ session }}"
     timeout: 90m
     run:
       - sh
@@ -40,6 +43,9 @@ steps:
   # The agent writes the report to a file and the step prints the file: omp's own output starts with lines an extension prints
   # (the Agent Comms address), which would head the question on the phone.
   - id: report
+    # names the pass's session for .em/agent.sh ($EM_STEP_SESSION); writing it here also tells the engine this step uses it
+    env:
+      EM_STEP_SESSION: "{{ session }}"
     timeout: 10m
     sh: >-
       rm -f .em/last-report.md;
@@ -56,6 +62,9 @@ steps:
       timeout: 7d
       on_timeout: fail
   - id: commit
+    # names the pass's session for .em/agent.sh ($EM_STEP_SESSION); writing it here also tells the engine this step uses it
+    env:
+      EM_STEP_SESSION: "{{ session }}"
     when: "{{ steps.approve.approved }}"
     timeout: 30m
     run:
@@ -66,6 +75,9 @@ steps:
         conventional message, push to origin main, wait for CI, and restart the dashboard service as AGENTS.md says. Run the commit
         and the push as separate commands. Print two lines: the commit hash and the CI result.
   - id: denied
+    # names the pass's session for .em/agent.sh ($EM_STEP_SESSION); writing it here also tells the engine this step uses it
+    env:
+      EM_STEP_SESSION: "{{ session }}"
     when: "{{ not steps.approve.approved }}"
     timeout: 10m
     run:
