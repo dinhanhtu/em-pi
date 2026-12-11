@@ -29,7 +29,7 @@ export function SubAgents({ rows, open = false }: { rows: SessionRow[]; open?: b
   const body = (
     <>
       <Rows rows={shown} depth={0} />
-      {hidden > 0 && <button className="chip-btn" style={{ width: "100%", minHeight: 44 }} onClick={() => setAll(true)}>Show {hidden} older</button>}
+      {hidden > 0 && <button className="chip-btn" data-track="Show older sub-agents" style={{ width: "100%", minHeight: 44 }} onClick={() => setAll(true)}>Show {hidden} older</button>}
     </>
   );
   // Already under a heading that counts them (the transcript bar): no second one.

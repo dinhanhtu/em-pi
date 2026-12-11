@@ -171,7 +171,7 @@ export function PaneList({ panes, error, reload }: Props) {
           {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : showAll ? "No tmux panes found." : "No agent panes running."}
           {hiddenShellHits > 0 && (
             <div style={{ marginTop: 8 }}>
-              <button type="button" className="chip-btn" onClick={() => setShowAll(true)}>Show {hiddenShellHits} shell {hiddenShellHits === 1 ? "pane" : "panes"}</button>
+              <button type="button" className="chip-btn" data-track="Show shell panes" onClick={() => setShowAll(true)}>Show {hiddenShellHits} shell {hiddenShellHits === 1 ? "pane" : "panes"}</button>
             </div>
           )}
         </div>

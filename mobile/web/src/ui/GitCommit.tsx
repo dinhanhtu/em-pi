@@ -13,7 +13,7 @@ export function GitCommit({ staged, busy, draftKey, onCommit }: { staged: number
       }}
     >
       <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} placeholder="Commit message" aria-label="Commit message" spellCheck />
-      <button type="submit" className="primary" disabled={busy || !ready}>{busy ? "Working…" : `Commit ${staged} ${staged === 1 ? "file" : "files"}`}</button>
+      <button type="submit" className="primary" data-track="Commit" disabled={busy || !ready}>{busy ? "Working…" : `Commit ${staged} ${staged === 1 ? "file" : "files"}`}</button>
     </form>
   );
 }

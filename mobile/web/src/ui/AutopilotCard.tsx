@@ -70,7 +70,7 @@ export function AutopilotCard() {
               <div className="rank-sub">{e.action === "answered" ? `Autopilot answered: ${e.answer ?? ""} (${e.why})` : `Left for you: ${e.why}`}</div>
             </div>
           ))}
-          {log.length > LOG_SHOWN && <button onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${log.length}`}</button>}
+          {log.length > LOG_SHOWN && <button data-track="Autopilot log more or fewer" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${log.length}`}</button>}
         </div>
       )}
       </>}
