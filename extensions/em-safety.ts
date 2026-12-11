@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { decide, isExecTool, runDcgChecked } from "./guard-dcg.ts";
 import { NOBODY_TO_ASK, recordBlocked } from "./guard-unattended.ts";
+import { tmuxIsolationBlock } from "./guard-tmux.ts";
 import { askToAllow, describeCall } from "./routine-gate.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
@@ -38,6 +39,8 @@ export default function emSafety(pi: ExtensionAPI): void {
     if (event.toolName !== "bash" && !isExecTool(event.toolName)) return;
     const cmd = String((event.input as { command?: unknown } | undefined)?.command ?? "");
     if (!cmd) return;
+    const scratch = tmuxIsolationBlock(cmd);
+    if (scratch) return { block: true, reason: scratch };
 
     const result = await runDcgChecked(cmd, ctx.cwd ?? process.cwd(), DCG_BIN);
     if (result === "missing" && !warnedMissing) {
