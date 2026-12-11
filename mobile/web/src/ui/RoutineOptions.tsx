@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
+import { useStoredFlag } from "../hooks.ts";
 import { optionsSummary } from "../routineLogic.ts";
 import type { RoutineOption } from "../types.ts";
 
@@ -7,6 +8,7 @@ import type { RoutineOption } from "../types.ts";
 export function RoutineOptions({ name, options, onChanged }: { name: string; options: RoutineOption[]; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useStoredFlag(`em-pi.inbox.${name}.options`, false);
   const pick = async (key: string, value: string) => {
     setSaving(true);
     setError(null);
@@ -19,8 +21,8 @@ export function RoutineOptions({ name, options, onChanged }: { name: string; opt
     setSaving(false);
   };
   return (
-    // Closed: four selects took a screen above Plan, and they are changed rarely.
-    <details className="run-steps">
+    // Closed by default: four selects took a screen above Plan, and they are changed rarely; a routine left open stays open.
+    <details className="run-steps" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary data-track="Options">{optionsSummary(options)}</summary>
       {options.map((o) => (
         <label key={o.key} data-track="Routine option" className="sub">

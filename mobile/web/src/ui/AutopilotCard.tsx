@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredText } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
 import { ChevronIcon } from "./icons.tsx";
 
@@ -16,7 +16,9 @@ export function AutopilotCard() {
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const routines = usePoll<{ known?: { name: string }[] }>("/api/routines", 30_000);
-  const [asked, setAsked] = useState<boolean | null>(null); // until tapped, open while it is on and closed while it is off
+  // Until tapped, open while it is on and closed while it is off; after a tap the last choice is kept on the phone.
+  const [askedRaw, setAskedRaw] = useStoredText("em-pi.inbox.autopilot-open", "");
+  const asked = askedRaw === "" ? null : askedRaw === "1";
   if (!data) return null;
   const { settings: s, active, log } = data;
   const open = asked ?? active;
@@ -35,7 +37,7 @@ export function AutopilotCard() {
   return (
     <section className="card" aria-label="Autopilot">
       {/* Off is the usual state, and its options alone filled a phone's screen above the questions waiting for you. */}
-      <button className="autopilot-sum" data-track="Autopilot" aria-expanded={open} onClick={() => setAsked(!open)}>
+      <button className="autopilot-sum" data-track="Autopilot" aria-expanded={open} onClick={() => setAskedRaw(open ? "0" : "1")}>
         <span className="autopilot-text">
           <span className="autopilot-title">Autopilot {active && s.until ? `· on until ${new Date(s.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "· off"}</span>
           {!open && !active && <span className="autopilot-hint">{log.length > 0 ? `${log.length} in its log · tap to turn it on for a while` : "Tap to turn it on for a while"}</span>}

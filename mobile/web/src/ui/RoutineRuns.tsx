@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
-import { useStoredChoice } from "../hooks.ts";
+import { useStoredChoice, useStoredFlag } from "../hooks.ts";
 import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runCardTone, runLabel, runLine, scheduleLine, sortRuns, stepsCount, stopLabel } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
@@ -23,7 +23,10 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const note = run ? resultNote(run) : null;
   const paused = k?.paused ?? null;
   const plan = planRows(k?.plan);
-  const [view, setView] = useStoredChoice("em-pi-plan-view", ["list", "flow", "time"] as const, "list");
+  // Per routine: one routine's run is watched as a timeline while another's plan is read as a list.
+  const [view, setView] = useStoredChoice(`em-pi.inbox.${name}.plan-view`, ["list", "flow", "time"] as const, "list");
+  const [planOpen, setPlanOpen] = useStoredFlag(`em-pi.inbox.${name}.plan`, false);
+  const [stepsOpen, setStepsOpen] = useStoredFlag(`em-pi.inbox.${name}.steps`, false);
   // The Time view needs a run to draw.
   const shown = view === "time" && !run ? "list" : view;
   const [busy, setBusy] = useState(false);
@@ -91,7 +94,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {!paused && k?.waiting && <div className="sub">{k.waiting}</div>}
       {k?.options && k.options.length > 0 && !gone && <RoutineOptions name={name} options={k.options} onChanged={onStarted} />}
       {plan.length > 0 && (
-        <details className="run-steps">
+        <details className="run-steps" open={planOpen} onToggle={(e) => setPlanOpen(e.currentTarget.open)}>
           <summary data-track="Plan">Plan ({plan.length} {plan.length === 1 ? "step" : "steps"})</summary>
           <div className="actions" role="group" aria-label="Plan view">
             <button aria-pressed={shown === "list"} onClick={() => setView("list")} style={{ minHeight: 44 }}>List</button>
@@ -105,7 +108,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {why && <OutputText text={why} />}
       {run && canRetry(run) && !gone && <AgentSwitch name={name} why={why} options={k?.options} onDone={onStarted} />}
       {run && (run.steps.length > 0 || (run.current && live?.tone === "live")) && (
-        <details className="run-steps">
+        <details className="run-steps" open={stepsOpen} onToggle={(e) => setStepsOpen(e.currentTarget.open)}>
           <summary data-track="Steps">Steps ({stepsCount(run.steps)}{live?.tone === "live" ? ", one running" : ""})</summary>
           <StepList steps={run.steps} running={run.current && live?.tone === "live" ? run.current.step : undefined} />
           <StepOutputs routine={run.routine} runKey={run.key} />
