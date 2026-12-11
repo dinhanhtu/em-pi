@@ -12,7 +12,7 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const TOKEN = "tok";
 const bin = join(tmp, "fake-em");
 const calls = join(tmp, "calls.txt");
-writeFileSync(bin, `#!/bin/sh\necho "$@" >> ${calls}\n`);
+writeFileSync(bin, `#!/bin/sh\necho "$@" >> ${calls}\nif [ "$2" = "stop" ]; then echo "jira: stopping run k2"; fi\n`);
 chmodSync(bin, 0o755);
 
 const run = (o: Record<string, unknown>) => ({ routine: "r", key: "2026-12-07", manual: false, started: "2026-12-07T09:00:00+08:00", status: "done", steps: {}, ...o });
@@ -135,6 +135,25 @@ describe("starting from the phone", () => {
     expect((await started()).trim()).toBe("routine run jira");
     const noAuth = await handleRoutines(new Request("http://x/api/routines/jira/run", { method: "POST" }), new URL("http://x/api/routines/jira/run"), TOKEN);
     expect(noAuth!.status).toBe(401);
+  });
+});
+
+describe("the stop's answer", () => {
+  test("a stop carries em's line so the phone can show what the stop did", async () => {
+    put("jira", "k", { status: "running" }, Date.now() / 1000 + 10);
+    const res = await (await call("POST", "/api/routines/jira/stop"))!.json();
+    expect(res).toEqual({ ok: true, note: "jira: stopping run k2" });
+  });
+
+  test("an em that refuses the stop answers with its reason, not a silent ok", async () => {
+    const bad = join(tmp, "fake-em-refuses");
+    writeFileSync(bad, "#!/bin/sh\necho \"no run in progress\" >&2\nexit 1\n");
+    chmodSync(bad, 0o755);
+    process.env.EM_ROUTINE_BIN = bad;
+    put("jira", "k", { status: "running" }, Date.now() / 1000 + 10);
+    const res = await call("POST", "/api/routines/jira/stop");
+    expect(res!.status).toBe(500);
+    expect(await res!.json()).toEqual({ ok: false, error: "no run in progress" });
   });
 });
 

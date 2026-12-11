@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, INBOX_ALL, inProject, liveNote, skippedNote, projectAttention, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, saveRetryLabel, sortRuns, stopLabel, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote, validProjectPick } from "../web/src/routineLogic.ts";
+import { canRetry, canRun, canStop, failureText, badFileRequest, fixRequest, INBOX_ALL, inProject, liveNote, skippedNote, projectAttention, projectChips, projectName, projectOf, routineSlug, inboxCount, inboxLabel, runCardTone, runLabel, loopLine, nextLine, planRows, runLine, saveRetryLabel, sortRuns, stopLabel, stopNoteText, clockOf, stepGroups, stepsCount, tookLabel, tabTitle, resultTone, resultNote, validProjectPick } from "../web/src/routineLogic.ts";
 import { namesLinks, resultParts } from "../web/src/resultLinks.ts";
 import type { RoutineRun } from "../web/src/types.ts";
 
@@ -115,6 +115,12 @@ test("only a live run can be stopped, and the button asks first", () => {
   expect((["done", "failed", "abandoned"] as const).map((status) => canStop(run({ status })))).toEqual([false, false, false]);
   expect(stopLabel(false)).toBe("Stop run");
   expect(stopLabel(true)).toBe("Stop it?");
+});
+
+test("the stop's answer is said in phone words, and an unknown line passes through", () => {
+  expect(stopNoteText("jira: stopping run k2")).toBe("Stop sent: em asked the check working on this run to kill its step. This line clears when the run ends; if it stays, em is not answering the stop.");
+  expect(stopNoteText("jira: stopped run k2")).toBe("Stopped: em closed the run.");
+  expect(stopNoteText("jira: something else")).toBe("jira: something else");
 });
 
 test("the next run reads as today, tomorrow or a weekday, and is silent when unknown or far off", () => {

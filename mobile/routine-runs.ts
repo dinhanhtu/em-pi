@@ -1,7 +1,7 @@
 // The latest run of each `em routine`, read from its state files, and the two actions a phone may start:
 // run now and retry. The engine owns the state; this only reads it and spawns `em routine <action> <name>`.
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { detachedCommand } from "./detach.ts";
@@ -171,10 +171,15 @@ export function routineHistory(name: string, limit = 10): RoutineRun[] {
 export type Action = "run" | "retry" | "stop" | "pause" | "resume";
 /** How long a phone may pause for; none means until resumed. */
 export const HOLDS = new Set(["12h", "1d", "7d"]);
-export type ActionResult = { ok: true } | { ok: false; status: number; error: string };
+export type ActionResult = { ok: true; note?: string } | { ok: false; status: number; error: string };
 
-/** Starts `em routine run|retry|stop <name>` detached. A run in progress, a retry of a run that did not fail, or a stop with nothing running is refused. */
-export function startRoutine(action: Action, name: string, hold?: string): ActionResult {
+/**
+ * Starts `em routine run|retry|pause|resume <name>` detached. A run in progress, a retry of a run that did not fail, or a stop
+ * with nothing running is refused. A stop runs to completion instead and carries em's one-line answer: em either closes the run
+ * at once or only asks the tick working on it to kill its step, and without em saying which, a stop that has not landed yet
+ * looks exactly like a stop that never arrived.
+ */
+export async function startRoutine(action: Action, name: string, hold?: string): Promise<ActionResult> {
   if (!NAME_RE.test(name)) return { ok: false, status: 400, error: "bad routine name" };
   if (hold !== undefined && (action !== "pause" || !HOLDS.has(hold))) return { ok: false, status: 400, error: "bad pause length" };
   const latest = listRoutineRuns().find((r) => r.routine === name);
@@ -183,6 +188,7 @@ export function startRoutine(action: Action, name: string, hold?: string): Actio
     return { ok: false, status: 409, error: "a run is already in progress" };
   }
   if (action === "stop" && latest?.status !== "running" && latest?.status !== "waiting") return { ok: false, status: 409, error: "nothing is running" };
+  if (action === "stop") return stopRoutine(name);
   try {
     const [bin, args] = detachedCommand(process.env.EM_ROUTINE_BIN || "em", ["routine", action, name, ...(hold ? ["--for", hold] : [])]);
     const child = spawn(bin, args, { detached: true, stdio: "ignore" });
@@ -192,4 +198,42 @@ export function startRoutine(action: Action, name: string, hold?: string): Actio
   } catch (err) {
     return { ok: false, status: 500, error: (err as Error).message };
   }
+}
+const STOP_WAIT_MS = 10_000;
+
+/** Runs `em routine stop <name>` to completion and returns em's answer line; an em that refuses or never answers becomes an error, not a silent ok. */
+function stopRoutine(name: string): Promise<ActionResult> {
+  const [bin, args] = detachedCommand(process.env.EM_ROUTINE_BIN || "em", ["routine", "stop", name]);
+  const { promise, resolve } = Promise.withResolvers<ActionResult>();
+  let child: ChildProcess;
+  try {
+    child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+  } catch (err) {
+    resolve({ ok: false, status: 500, error: (err as Error).message });
+    return promise;
+  }
+  let out = "";
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill("SIGKILL");
+  }, STOP_WAIT_MS);
+  child.stdout?.on("data", (d) => {
+    out += d.toString();
+  });
+  child.stderr?.on("data", (d) => {
+    out += d.toString();
+  });
+  child.on("error", (err) => {
+    clearTimeout(timer);
+    resolve({ ok: false, status: 500, error: err.message });
+  });
+  child.on("close", (code) => {
+    clearTimeout(timer);
+    const line = out.split("\n").map((l) => l.trim()).find((l) => l) ?? "";
+    if (timedOut) resolve({ ok: false, status: 504, error: `em routine stop did not answer in ${STOP_WAIT_MS / 1000} s` });
+    else if (code === 0) resolve({ ok: true, note: line || "em gave no answer" });
+    else resolve({ ok: false, status: 500, error: line || `em routine stop exited ${code}` });
+  });
+  return promise;
 }

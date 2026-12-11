@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
 import { useStoredChoice, useStoredFlag } from "../hooks.ts";
-import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runCardTone, runLabel, runLine, scheduleLine, sortRuns, stepsCount, stopLabel } from "../routineLogic.ts";
+import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runCardTone, runLabel, runLine, scheduleLine, sortRuns, stepsCount, stopLabel, stopNoteText } from "../routineLogic.ts";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
@@ -34,6 +34,8 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const [asking, setAsking] = useState<"run" | "stop" | "clear" | null>(null);
   const [editing, setEditing] = useState(false);
   const [hint, setHint] = useState<string | undefined>(undefined);
+  // em's answer to a stop, kept until the run's status actually changes: a stop that only asked the tick can take a while to land.
+  const [stopNote, setStopNote] = useState<{ text: string; status: string } | null>(null);
   const why = run ? failureText(run) : null;
   const live = run ? liveNote(run) : null;
   const skipped = run ? skippedNote(run) : null;
@@ -51,8 +53,10 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     setBusy(true);
     setAsking(null);
     setError(null);
+    setStopNote(null);
     try {
-      await post(`/api/routines/${encodeURIComponent(name)}/${action}`, hold ? { hold } : {});
+      const res = await post<{ ok: boolean; note?: string }>(`/api/routines/${encodeURIComponent(name)}/${action}`, hold ? { hold } : {});
+      if (action === "stop" && res.note) setStopNote({ text: stopNoteText(res.note), status: run?.status ?? "" });
       // The engine takes a moment to write its first step; look again after it has.
       setTimeout(() => {
         onStarted();
@@ -68,6 +72,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
     setBusy(true);
     setAsking(null);
     setError(null);
+    setStopNote(null);
     try {
       await del(`/api/routines/${encodeURIComponent(name)}/runs`);
       onStarted();
@@ -84,6 +89,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       <div className="sub">{sub}</div>
       {note && <div className={`sub result-${note.tone}`}>{note.label}<ResultText routine={name} text={note.text} /></div>}
       {live && <div className={`live-note ${live.tone}${live.slow ? " slow" : ""}`} role="status">{live.text}</div>}
+      {stopNote && run && run.status === stopNote.status && <div className="live-note idle" role="status">{stopNote.text}</div>}
       {skipped && <div className="live-note idle" role="status">{skipped}</div>}
       {k?.description && <div className="sub">{k.description}</div>}
       {folder && <div className="sub">Project: <b>{projectName(folder)}</b> · {folder}</div>}

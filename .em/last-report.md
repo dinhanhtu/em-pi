@@ -1,10 +1,10 @@
-The Inbox now remembers which sections you left open: Plan, Steps, History,
-Options and the Autopilot card keep their state on your phone, per routine, so
-rereading a run no longer means tapping every section back open; a History left
-open loads its rows at once, and the Autopilot card keeps your last tap.
-The plan view (List, Flow, Time) is remembered per routine, so one routine can
-be a timeline while another stays a list.
-Checks after my last edit, all passed: full typecheck (three app parts), the
-web build, and a headless-browser drive where open sections stayed open over a
-reload and closed ones stayed closed. Not tried on a real phone.
-Nothing committed; the tree holds another agent's unfinished work a restart would serve too.
+Stop run on a routine card now tells you what the stop actually did: before,
+the tap answered with silence, so a stop that had not landed looked like one
+that never arrived and you tapped again. Now the card shows em's answer in
+plain words — "Stop sent: em asked the check working on this run to kill its
+step" (lands when that step ends, can take a while) or "Stopped: em closed
+the run." It stays until the run's status really changes, then clears; if em
+refuses the stop, its reason shows in red instead of a silent ok. Checks
+after my last edit, all passed: typecheck, the routine tests (66), the web
+build, and a browser drive where the note appeared and cleared. Not tried on
+a phone; nothing committed, as the tree holds another agent's work.

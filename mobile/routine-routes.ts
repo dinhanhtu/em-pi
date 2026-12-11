@@ -1,5 +1,6 @@
 // GET  /api/routines                    -> {ok:true, runs:[latest run per routine], known:[routines defined], bad:[files that failed to load]}
-// POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background)
+// POST /api/routines/:name/run|retry|stop|pause|resume {hold?:"12h"|"1d"|"7d"} -> {ok:true} (starts `em routine ...` in the background;
+//   stop waits for em and adds `note`, em's own line: it says whether the run closed at once or the tick was only asked to end it)
 // POST /api/routines/:name/option {key, value} -> {ok:true}: picks one of the choices the routine file declares (routine-option.ts).
 // GET /api/routine-file?file=<path from the list> -> {ok:true, yaml}; PUT /api/routine-file {file, yaml}: validates with `em`, then saves;
 // POST /api/routines/new {name, yaml, project?} -> {ok:true, file}: a new routine from text em accepts, in the personal folder or a project's.
@@ -134,9 +135,9 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
     if (denied) return denied;
     const body = m[2] === "pause" ? await req.json().catch(() => null) as { hold?: unknown } | null : null;
     const hold = typeof body?.hold === "string" ? body.hold : undefined;
-    const r = startRoutine(m[2] as Action, decodeURIComponent(m[1]!), hold);
+    const r = await startRoutine(m[2] as Action, decodeURIComponent(m[1]!), hold);
     if (r.ok) forgetKnownRoutines(); // the card should show the change on its next look, not after the cache runs out
-    return r.ok ? Response.json({ ok: true }) : Response.json({ ok: false, error: r.error }, { status: r.status });
+    return r.ok ? Response.json(r.note ? { ok: true, note: r.note } : { ok: true }) : Response.json({ ok: false, error: r.error }, { status: r.status });
   }
   return null;
 }

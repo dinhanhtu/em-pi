@@ -190,6 +190,16 @@ export const runLabel = (asking: boolean): string => (asking ? "Run it?" : "Run 
 /** The Stop button: ending a run kills its running command, so it asks first like Run now. */
 export const stopLabel = (asking: boolean): string => (asking ? "Stop it?" : "Stop run");
 
+/**
+ * em's one-line answer to a stop, in phone words. A stop that only asks the tick working on the run can take a while to land,
+ * and a phone that hears nothing after the tap retaps: the line stays until the run's status actually changes.
+ */
+export function stopNoteText(line: string): string {
+  if (line.includes("stopping run")) return "Stop sent: em asked the check working on this run to kill its step. This line clears when the run ends; if it stays, em is not answering the stop.";
+  if (line.includes("stopped run")) return "Stopped: em closed the run.";
+  return line;
+}
+
 /** The editor's button for a failed run: a saved file only needs the retry, an edited one is saved first. */
 export const saveRetryLabel = (unsaved: boolean): string => (unsaved ? "Save and retry" : "Close and retry");
 
