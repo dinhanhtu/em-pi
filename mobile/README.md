@@ -325,6 +325,7 @@ Spec: `specs/002-session-transcripts/`.
   catalogue (`~/.omp/agent/models.db`); Claude Code's depends on the plan and variant and is not in its log, so a Claude pane
   shows the token count alone. Green below 70%, amber to 90%, red above. Right after a compaction it is hidden until the next
   reply measures the new size. agy panes have none. `GET /api/panes/:id/account` carries it as `context: {tokens, window, model}`.
+  The pane card also shows *latest in 2 · out 900 · cache 168K* under the running total: what that last reply itself used (fresh input, output, cache read + written; omp and Claude Code), in `context.last`.
 - **Rules on the Wrap screen.** With Wrap on, a row made only of box-drawing
   lines (Claude Code's border around its input box is as wide as the terminal) is
   cut to the columns that fit the phone, so it stays one line. Colours are kept;

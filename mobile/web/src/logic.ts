@@ -253,6 +253,9 @@ export function tokenSplit(t: { tokens: number; input?: number; output?: number 
   return [`in ${compact(t.input ?? 0)}`, `out ${compact(t.output ?? 0)}`, ...(cache > 0 ? [`cache ${compact(cache)}`] : [])].join(" \u00b7 ");
 }
 
+/** What the last reply used, beside the running total: "latest in 2 · out 900 · cache 168K". */
+export const lastSplit = (l: { input: number; output: number; cache: number }): string => `latest in ${compact(l.input)} \u00b7 out ${compact(l.output)} \u00b7 cache ${compact(l.cache)}`;
+
 /** "own 4.1M + sub-agents 54.8M" for a session that spawned sub-agents, else "". */
 export const splitLabel = (t: { own?: number; subagents?: number }): string =>
   t.subagents ? `own ${compact(t.own ?? 0)} + sub-agents ${compact(t.subagents)}` : "";

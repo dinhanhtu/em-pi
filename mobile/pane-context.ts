@@ -19,6 +19,14 @@ export interface PaneContext {
   /** The model's window, when known. */
   window: number | null;
   model: string | null;
+  /** What the last reply itself used: fresh input, output, and cache read + written. */
+  last: LastUsage;
+}
+
+export interface LastUsage {
+  input: number;
+  output: number;
+  cache: number;
 }
 
 const TAIL_BYTES = 1024 * 1024;
@@ -44,7 +52,7 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
  * The prompt size and model of the last assistant reply in `tail` (JSONL), or null when there is none or the context was
  * compacted after it (the next reply has not measured the new size yet).
  */
-export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: number; model: string | null } | null {
+export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: number; model: string | null; last: LastUsage } | null {
   const lines = tail.split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i]!;
@@ -60,8 +68,11 @@ export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: numb
     if (o.type === "compaction" || o.subtype === "compact_boundary") return null;
     const u = o.message?.usage;
     if (o.message?.role !== "assistant" || !u || o.isSidechain) continue;
-    const tokens = agent === "omp" ? num(u.input) + num(u.cacheRead) + num(u.cacheWrite) : num(u.input_tokens) + num(u.cache_read_input_tokens) + num(u.cache_creation_input_tokens);
-    if (tokens > 0) return { tokens, model: o.message.model ?? null };
+    const last: LastUsage = agent === "omp"
+      ? { input: num(u.input), output: num(u.output), cache: num(u.cacheRead) + num(u.cacheWrite) }
+      : { input: num(u.input_tokens), output: num(u.output_tokens), cache: num(u.cache_read_input_tokens) + num(u.cache_creation_input_tokens) };
+    const tokens = last.input + last.cache;
+    if (tokens > 0) return { tokens, model: o.message.model ?? null, last };
   }
   return null;
 }
@@ -103,7 +114,7 @@ export function contextOfFile(file: string, agent: "omp" | "claude", now = Date.
   let value: PaneContext | null = null;
   try {
     const found = contextIn(readTail(file), agent);
-    if (found) value = { tokens: found.tokens, window: agent === "omp" && found.model ? (contextWindows().get(modelKey(found.model)) ?? null) : null, model: found.model };
+    if (found) value = { tokens: found.tokens, window: agent === "omp" && found.model ? (contextWindows().get(modelKey(found.model)) ?? null) : null, model: found.model, last: found.last };
   } catch {
     value = null; // a log that cannot be read (gone, rotated) has no context to show
   }

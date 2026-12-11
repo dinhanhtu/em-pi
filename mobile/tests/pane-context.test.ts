@@ -16,7 +16,7 @@ const user = { type: "message", message: { role: "user", content: "hi" } };
 describe("context of the last reply", () => {
   test("omp: prompt size is uncached + cache read + cache written, output not counted, from the last reply", () => {
     const tail = jl(ompReply(1, 100, 10), user, ompReply(2, 167119, 893), user);
-    expect(contextIn(tail, "omp")).toEqual({ tokens: 168014, model: "claude-sonnet-5" });
+    expect(contextIn(tail, "omp")).toEqual({ tokens: 168014, model: "claude-sonnet-5", last: { input: 2, output: 900, cache: 168012 } });
   });
 
   test("a reply with no usage (aborted) falls back to the one before it", () => {
@@ -36,7 +36,7 @@ describe("context of the last reply", () => {
 
   test("Claude Code: input + cache read + cache creation, skipping a side chain, and its compact boundary resets", () => {
     const reply = (i: number, r: number, c: number, side = false) => ({ type: "assistant", isSidechain: side, message: { role: "assistant", model: "claude-opus-5-5", usage: { input_tokens: i, cache_read_input_tokens: r, cache_creation_input_tokens: c, output_tokens: 4 } } });
-    expect(contextIn(jl(reply(2, 11273, 35652), reply(9, 999999, 0, true)), "claude")).toEqual({ tokens: 46927, model: "claude-opus-5-5" });
+    expect(contextIn(jl(reply(2, 11273, 35652), reply(9, 999999, 0, true)), "claude")).toEqual({ tokens: 46927, model: "claude-opus-5-5", last: { input: 2, output: 4, cache: 46925 } });
     expect(contextIn(jl(reply(1, 1, 1), { type: "system", subtype: "compact_boundary" }), "claude")).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe("context from a log file", () => {
   test("a log that is gone or holds no reply has no context, and says nothing about the window it cannot know", () => {
     expect(contextOfFile(join(dir, "missing.jsonl"), "omp", 1)).toBeNull();
     expect(contextOfFile(log("noreply.jsonl", user), "omp", 1)).toBeNull();
-    expect(contextOfFile(log("claude.jsonl", { type: "assistant", message: { role: "assistant", model: "claude-opus-5-5", usage: { input_tokens: 7, cache_read_input_tokens: 3 } } }), "claude", 1)).toEqual({ tokens: 10, window: null, model: "claude-opus-5-5" });
+    expect(contextOfFile(log("claude.jsonl", { type: "assistant", message: { role: "assistant", model: "claude-opus-5-5", usage: { input_tokens: 7, cache_read_input_tokens: 3 } } }), "claude", 1)).toEqual({ tokens: 10, window: null, model: "claude-opus-5-5", last: { input: 7, output: 0, cache: 3 } });
   });
 });
 

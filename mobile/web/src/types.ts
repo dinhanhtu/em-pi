@@ -23,7 +23,7 @@ export interface Pane {
   lastReply?: string | null;
   totals?: { cost: number | null; tokens: number; input?: number; output?: number } | null; // session total for the agent in this pane; input and output only where the agent logs them (omp)
   /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
-  context?: { tokens: number; window: number | null; model: string | null } | null;
+  context?: { tokens: number; window: number | null; model: string | null; last?: { input: number; output: number; cache: number } } | null;
   /** The next message the agent itself suggests in its empty input box (omp, Claude Code), when it is idle. */
   ghost?: string | null;
   preview: string;

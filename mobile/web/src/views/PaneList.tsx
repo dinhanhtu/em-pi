@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { activeMute, canApprove, cardContext, filterPanes, gitLabel, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
+import { activeMute, canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { useStoredFlag } from "../hooks.ts";
 import { paneHash } from "../router.ts";
@@ -91,6 +91,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
             {gitLabel(pane.git) && <div className="sub">{gitLabel(pane.git)}</div>}
             {pane.totals && <div className="sub">{totalsLabel(pane.totals)}</div>}
             {pane.totals && tokenSplit(pane.totals) && <div className="sub">{tokenSplit(pane.totals)}</div>}
+            {pane.context?.last && <div className="sub">{lastSplit(pane.context.last)}</div>}
             {ctx && <div className="sub"><span className={`ctx ${ctx.tone}`}>{ctx.text}</span></div>}
           </div>
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}

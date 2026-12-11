@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { paneGone, totalsNote, tokenSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
+import { paneGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -197,6 +197,13 @@ describe("totalsLabel", () => {
     expect(totalsLabel({ cost: 148.6, tokens: 570_272_020 })).toBe("$149 · 570M tokens");
     expect(totalsLabel({ cost: null, tokens: 52_104_993 })).toBe("52.1M tokens");
     expect(totalsLabel({ cost: 0, tokens: 900 })).toBe("900 tokens");
+  });
+});
+
+describe("lastSplit", () => {
+  test("names the last reply's fresh input, output and cache", () => {
+    expect(lastSplit({ input: 2, output: 900, cache: 168_012 })).toBe("latest in 2 · out 900 · cache 168K");
+    expect(lastSplit({ input: 0, output: 0, cache: 0 })).toBe("latest in 0 · out 0 · cache 0");
   });
 });
 
