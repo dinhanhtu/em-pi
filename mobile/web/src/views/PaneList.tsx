@@ -7,6 +7,7 @@ import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
+import { BulkModel } from "../ui/BulkModel.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { PinIcon } from "../ui/icons.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
@@ -149,6 +150,8 @@ export function PaneList({ panes, error, reload }: Props) {
   const filtering = query.trim() !== "";
   const filtered = needsOnly || alibabaOnly || filtering;
   const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
+  // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
+  const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
 
   return (
     <>
@@ -161,6 +164,7 @@ export function PaneList({ panes, error, reload }: Props) {
           {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
           {(onAlibaba > 0 || alibabaOnly) && <button className="chip-btn" data-track="Alibaba panes" aria-pressed={alibabaOnly} onClick={() => setAlibabaOnly(!alibabaOnly)} title="Panes whose model comes from the Alibaba Token Plan">Alibaba · {onAlibaba}</button>}
           <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
+          {modelTargets.length > 0 && <BulkModel panes={modelTargets} onDone={reload} />}
           {filtered && <button type="button" className="chip-btn" onClick={() => (setNeedsOnly(false), setAlibabaOnly(false), setQuery(""))}>Clear filters</button>}
         </div>
         <a className="chip-btn open-project" href="#/projects">+ Project</a>
