@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextOfFile, contextWindows, contextIn, readTail } from "../pane-context.ts";
-import { accountSummary, cardContext, contextLabel, contextPercent, contextTone, systemParts } from "../web/src/logic.ts";
+import { accountSummary, cardContext, contextLabel, contextPercent, contextTone, shortModel, systemParts } from "../web/src/logic.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "empi-ctx-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -12,6 +12,14 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const jl = (...o: object[]) => o.map((x) => JSON.stringify(x)).join("\n");
 const ompReply = (input: number, cacheRead: number, cacheWrite: number, model = "claude-sonnet-5") => ({ type: "message", message: { role: "assistant", model, usage: { input, output: 900, cacheRead, cacheWrite } } });
 const user = { type: "message", message: { role: "user", content: "hi" } };
+
+describe("model names", () => {
+  test("the phone shows a model without its provider", () => {
+    expect(shortModel("anthropic/claude-sonnet-5-5")).toBe("sonnet-5-5");
+    expect(shortModel("alibaba-token-plan/qwen3.8-max")).toBe("qwen3.8-max");
+    expect(shortModel("sonnet")).toBe("sonnet");
+  });
+});
 
 describe("context of the last reply", () => {
   test("omp: prompt size is uncached + cache read + cache written, output not counted, from the last reply", () => {
@@ -27,6 +35,16 @@ describe("context of the last reply", () => {
   test("a compaction after the last reply means the size is not known yet; one before it does not matter", () => {
     expect(contextIn(jl(ompReply(1, 9000, 0), { type: "compaction", summary: "s" }, user), "omp")).toBeNull();
     expect(contextIn(jl({ type: "compaction" }, ompReply(1, 700, 0)), "omp")?.tokens).toBe(701);
+  });
+
+  test("the model the pane switched to after its last reply is the one shown", () => {
+    const tail = jl(ompReply(1, 700, 0), { type: "model_change", model: "alibaba-token-plan/qwen3.8-max" }, user);
+    expect(contextIn(tail, "omp")?.model).toBe("alibaba-token-plan/qwen3.8-max");
+    // Two switches: the newest (nearest the end) wins, not the one the last reply used.
+    const twice = jl(ompReply(1, 700, 0, "anthropic/claude-haiku-4-5"), { type: "model_change", model: "anthropic/claude-opus-5-5" }, user, { type: "model_change", model: "alibaba-token-plan/qwen3.8-max" });
+    expect(contextIn(twice, "omp")?.model).toBe("alibaba-token-plan/qwen3.8-max");
+    // No switch in the window: the reply's own model.
+    expect(contextIn(jl(ompReply(1, 700, 0, "anthropic/claude-sonnet-5-5")), "omp")?.model).toBe("anthropic/claude-sonnet-5-5");
   });
 
   test("a message that merely mentions compaction is not one", () => {

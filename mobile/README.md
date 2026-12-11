@@ -649,6 +649,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   since its window is not known here) offers *Compact context*. It asks first, then types `/compact` into the pane
   (`POST /api/panes/:id/compact`). A pane that is working or waiting for you is refused (409), as is one that is not omp or
   Claude Code: the line would otherwise be queued behind the run or answer a question.
+- **Which model, and changing it.** The quota line starts with the model's short name (`sonnet-5-5`, `qwen3.8-max`), and under
+  the meter a *Model: …* button opens the same picker as the routine box. It types `/model <name>` into an idle omp or Claude
+  Code pane (`POST /api/panes/:id/model`, one shell-safe word). Verified with omp: `/model alibaba-token-plan/qwen3.8-max` moved
+  the status line to Qwen3.8 Max and the window from 200K to 1M at once; the strip follows within 10 s, and the context row
+  already reports the *new* model's window before the next reply, because the model is read from the log's `model_change` line
+  rather than the last reply. agy panes are refused (its slash command is not verified).
 - **Ask omp which account.** An omp that never published its account (started before the `tmux-account` extension was installed)
   shows a *Ask omp which account* button in the pane's account strip. It types `/session pin active` into the pane: omp answers
   "Pinned <account> to this session for <provider>", and the strip then shows that account with its quota, matched to the quota

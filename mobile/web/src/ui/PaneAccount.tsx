@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { whenIdle } from "../idleRetry.ts";
-import { accountSummary, contextLabel, contextPercent, contextTone, timeAgo, UNKNOWN_WINDOW_WARN } from "../logic.ts";
+import { accountSummary, contextLabel, contextPercent, contextTone, shortModel, timeAgo, UNKNOWN_WINDOW_WARN } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
+import { ModelField } from "./ModelField.tsx";
 import { Meter } from "./QuotaStrip.tsx";
 
 /**
@@ -18,6 +19,9 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [compacting, setCompacting] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [wanted, setWanted] = useState("");
+  const [setting, setSetting] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [open, setOpen] = useStoredFlag("pane-account-open", false); // closed: two lines, so the transcript gets the screen
   const stop = useRef(false);
@@ -34,6 +38,21 @@ export function PaneAccount({ paneId }: { paneId: string }) {
       setAskError((err as Error).message);
     } finally {
       setCompacting(false);
+    }
+  };
+  const changeModel = async () => {
+    setSetting(true);
+    setAskError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(paneId)}/model`, { model: wanted.trim() });
+      setModelOpen(false);
+      // The account's provider moves at once (omp's log), but the model name is read from the log at most every 10 s.
+      setTimeout(reload, 2000);
+      setTimeout(reload, 12000);
+    } catch (err) {
+      setAskError((err as Error).message);
+    } finally {
+      setSetting(false);
     }
   };
   const ask = async () => {
@@ -58,6 +77,8 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   const sum = accountSummary(data);
   const shown = data.windows.length > 0 || !!data.candidates?.length;
   const ctx = data.context;
+  // The model comes first on the quota line: which plan this run is spending on is the thing worth knowing at a glance.
+  if (ctx?.model) sum.parts.unshift({ text: shortModel(ctx.model), tone: "ok" });
   const ctxPct = ctx ? contextPercent(ctx) : null;
   // Claude's window is unknown here, so it is offered by size: an agent past 200K tokens is slow and costly.
   const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= UNKNOWN_WINDOW_WARN);
@@ -92,6 +113,19 @@ export function PaneAccount({ paneId }: { paneId: string }) {
           )}
         </div>
       )}
+      {(data.agent === "omp" || data.agent === "claude") && (modelOpen ? (
+        <div className="pane-model">
+          <ModelField label="Model for this pane" placeholder="its model now" value={wanted} onChange={setWanted} disabled={setting} hint="Typed as /model <name>: omp takes a listed name, claude takes sonnet, opus or haiku." />
+          <div className="actions">
+            <button className="primary" disabled={setting || !wanted.trim()} onClick={() => void changeModel()}>{setting ? "Changing…" : "Change model"}</button>
+            <button disabled={setting} onClick={() => setModelOpen(false)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <button className="pane-account-ask" onClick={() => { setWanted(ctx?.model ?? ""); setModelOpen(true); }} title="Types /model <name> in this pane. Only when the agent is idle.">
+          {ctx?.model ? `Model: ${shortModel(ctx.model)}` : "Change model"}
+        </button>
+      ))}
       {canCompact && (
         <button className="pane-account-ask" disabled={compacting} onClick={() => void compact()} title="Types /compact in this pane. Only when the agent is idle.">
           {compacting ? "Compacting…" : "Compact context"}

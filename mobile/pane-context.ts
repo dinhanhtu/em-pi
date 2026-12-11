@@ -54,11 +54,13 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
  */
 export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: number; model: string | null; last: LastUsage } | null {
   const lines = tail.split("\n");
+  let current: string | null = null;
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i]!;
     // Prefilter on text, so the long tool-result lines are never parsed.
     const marker = line.includes('"compaction"') || line.includes("compact_boundary");
-    if (!marker && !line.includes('"usage"')) continue;
+    const switched = line.startsWith('{"type":"model_change"');
+    if (!marker && !switched && !line.includes('"usage"')) continue;
     let o: { type?: string; subtype?: string; isSidechain?: boolean; message?: { role?: string; model?: string; usage?: Record<string, unknown> } };
     try {
       o = JSON.parse(line);
@@ -66,13 +68,19 @@ export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: numb
       continue;
     }
     if (o.type === "compaction" || o.subtype === "compact_boundary") return null;
+    if (switched) {
+      // Scanning backwards: the first switch met is the newest, so it names the model the pane runs now, before its next reply.
+      const m = (o as { model?: unknown }).model;
+      if (typeof m === "string" && m && current === null) current = m;
+      continue;
+    }
     const u = o.message?.usage;
     if (o.message?.role !== "assistant" || !u || o.isSidechain) continue;
     const last: LastUsage = agent === "omp"
       ? { input: num(u.input), output: num(u.output), cache: num(u.cacheRead) + num(u.cacheWrite) }
       : { input: num(u.input_tokens), output: num(u.output_tokens), cache: num(u.cache_read_input_tokens) + num(u.cache_creation_input_tokens) };
     const tokens = last.input + last.cache;
-    if (tokens > 0) return { tokens, model: o.message.model ?? null, last };
+    if (tokens > 0) return { tokens, model: current ?? o.message.model ?? null, last };
   }
   return null;
 }

@@ -5,6 +5,7 @@ import type { Digest } from "./digest-service.ts";
 import { handleDigest } from "./digest-routes.ts";
 import { handleAccount } from "./account-routes.ts";
 import { handleCompact } from "./compact.ts";
+import { handlePaneModel } from "./pane-model.ts";
 import { handleAlerts } from "./alert-routes.ts";
 import { handleGates } from "./gate-routes.ts";
 import { handleRoutines } from "./routine-routes.ts";
@@ -45,6 +46,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleSearch(req, url, token)) ??
     (await handleAccount(req, url, token)) ??
     (await handleCompact(req, url, token)) ??
+    (await handlePaneModel(req, url, token)) ??
     (await handleResume(req, url, token)) ??
     (await handleHandover(req, url, token)) ??
     (await handleQuotaLevel(req, url, token)) ??
