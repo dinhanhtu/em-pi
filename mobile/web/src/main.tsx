@@ -5,6 +5,7 @@ import { androidNotify } from "./android.ts";
 import { adoptDeepLink } from "./router.ts";
 import { startUsage } from "./usage.ts";
 import { initTheme } from "./ui/ThemeButton.tsx";
+import { NewBuild } from "./ui/NewBuild.tsx";
 import "./base.css";
 import "./components.css";
 
@@ -17,5 +18,6 @@ startUsage();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <NewBuild />
   </StrictMode>,
 );

@@ -412,6 +412,11 @@ Spec: `specs/002-session-transcripts/`.
   panes, searches, exports, images, tasks, Git, Stats and every write. At most 120 saved responses, none older than
   14 days, and a 401 (revoked or expired device) wipes them. They live in this browser's Cache Storage, so anyone who
   can unlock the phone can read them. Every browser registers the worker now, push or not.
+- **New version.** A page left open keeps running the app it loaded, so a rebuild did not reach a phone that never
+  reloaded. Every 5 minutes and whenever the app comes back to the front, the page asks the server for its start page
+  and compares the main script it names with its own. A different one shows a bar at the top, "A new version is
+  ready" with *Reload* and *Not now* (hidden until a still newer build). Nothing shows offline, on a dev server or when
+  the server answers anything but the app.
 - **Attaching a picture.** A picture the browser cannot decode or scale is uploaded as picked (the server checks the
   format from its bytes and answers "Only PNG, JPEG, GIF or WebP images."). A picker that returns no file, or any
   failure, shows a line naming the file, its type and size and the reason instead of nothing.
