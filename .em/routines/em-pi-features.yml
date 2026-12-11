@@ -13,7 +13,7 @@ options:
     default: omp
   model:
     label: Model (omp)
-    choices: [anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, anthropic/claude-sonnet-4-6]
+    choices: [anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, anthropic/claude-sonnet-4-6, alibaba-token-plan/qwen4-max, alibaba-token-plan/qwen3.8-max, alibaba-token-plan/qwen3.8-flash]
     default: anthropic/claude-sonnet-5-5
   agy_model:
     label: Model (agy)

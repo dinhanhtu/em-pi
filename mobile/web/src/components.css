@@ -496,4 +496,14 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .result-bad { color: var(--bad); }
 .new-build { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--border-strong); font-size: 13px; }
 .new-build button { min-height: 44px; padding: 0 14px; }
+
+/* The model box: hundreds of omp models, so what matches the typed text is rows (44 px, tappable) and each provider a chip. */
+.model-pick { margin: 2px 0 10px; }
+.model-list { display: flex; flex-direction: column; max-height: 246px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; margin-top: 6px; }
+.model-row { display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 0 12px; background: transparent; border: 0; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; width: 100%; }
+.model-row:last-of-type { border-bottom: 0; }
+.model-row[aria-selected="true"] { background: var(--surface-2); }
+.model-provider { color: var(--muted); font-size: 12px; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-list .pad { padding: 10px 12px; }
 .new-build span { flex-basis: 100%; text-align: center; }
