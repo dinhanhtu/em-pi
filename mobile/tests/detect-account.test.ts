@@ -48,6 +48,19 @@ describe("askPin", () => {
   test("no answer, then or before, is a timeout", async () => {
     expect(await askPin(io(["> ", "> "]))).toMatchObject({ ok: false, status: 504 });
   });
+  const REFUSED = [" Cannot pin an account while the", " session is streaming."].join("\n");
+  test("omp refusing the command while it streams is busy, not a timeout", async () => {
+    expect(await askPin(io(["> ", `> \n${REFUSED}`]))).toMatchObject({ ok: false, status: 409 });
+  });
+  test("a refusal already in the scrollback is not a new refusal, so a silent screen still times out", async () => {
+    expect(await askPin(io([REFUSED, REFUSED]))).toMatchObject({ ok: false, status: 504 });
+  });
+  test("a second refusal after an old one is busy again", async () => {
+    expect(await askPin(io([REFUSED, `${REFUSED}\n${REFUSED}`]))).toMatchObject({ ok: false, status: 409 });
+  });
+  test("a real answer still wins when an old refusal is on the screen", async () => {
+    expect(await askPin(io([REFUSED, `${REFUSED}\n${PINNED("a@x.io")}`]))).toMatchObject({ ok: true, account: "a@x.io" });
+  });
   test("the same account pinned again is a new answer, because there are two of them now", async () => {
     const one = PINNED("a@x.io");
     expect(await askPin(io([one, `${one}\n${one}`]))).toMatchObject({ ok: true, account: "a@x.io" });

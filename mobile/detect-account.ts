@@ -41,8 +41,24 @@ export function pinReplies(screen: string): Reply[] {
   return out.sort((a, b) => a.at - b.at).map((o) => o.reply);
 }
 
+/**
+ * omp's refusal of the command while it streams: "Cannot pin an account while the session is streaming." The idle gate can
+ * read a quiet long tool call as idle, so the command can reach a streaming omp, which refuses it instead of answering:
+ * that is a busy pane (409, which the phone's button already waits out and re-asks), not a deaf one (504). Counted on the
+ * flattened screen, like the answers, because omp wraps the sentence on a narrow pane; and only a refusal that was not
+ * there before counts, because an old one stays in the scrollback.
+ */
+export const pinRefusals = (screen: string): number => {
+  const flat = screen.split("\n").map((l) => l.trim()).join(" ");
+  return flat.match(/Cannot pin an account while the session is streaming/g)?.length ?? 0;
+};
+
 const same = (a: Reply | undefined, b: Reply | undefined) => a?.provider === b?.provider && a?.account === b?.account;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const sleep = (ms: number): Promise<void> => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, ms);
+  return promise;
+};
 
 export interface Io {
   capture: () => Promise<string>;
@@ -53,11 +69,15 @@ export interface Io {
 
 /** Sends the command and waits (up to ~4 s) for omp's answer to show on the screen. */
 export async function askPin(io: Io): Promise<({ ok: true } & Detected) | Failure> {
-  const before = pinReplies(await io.capture());
+  const screen0 = await io.capture();
+  const before = pinReplies(screen0);
+  const refused = pinRefusals(screen0);
   if (!(await io.send())) return { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };
   for (let i = 0; i < 14; i++) {
     await io.wait(300);
-    const after = pinReplies(await io.capture());
+    const screen = await io.capture();
+    if (pinRefusals(screen) > refused) return { ok: false, error: "omp is streaming an answer: it will say its account when it finishes.", status: 409 };
+    const after = pinReplies(screen);
     // A reply is new when there are more of them than before, or the last one is not the one that was last.
     if (after.length > before.length || (after.length > 0 && !same(after.at(-1), before.at(-1)))) return { ok: true, ...after.at(-1)!, at: io.now() };
   }
