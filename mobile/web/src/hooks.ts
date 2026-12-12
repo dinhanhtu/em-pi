@@ -147,6 +147,9 @@ export function useScrollPlace(key: string): RefObject<HTMLElement | null> {
     const el = box.current;
     if (!el) return;
     const saved = placeOf(key);
+    // A place you came back to is a place you are still using: stamp it again, so a visit that ends without a
+    // single scroll still hands the next visit the same place.
+    if (saved > 0) rememberPlace(key, saved);
     let chasing = saved > 0;
     let frame = 0;
     let since = Date.now();
@@ -162,8 +165,9 @@ export function useScrollPlace(key: string): RefObject<HTMLElement | null> {
       // list's position, and that is not where this list was left.
       const want = landing(saved, el.scrollHeight, el.clientHeight);
       el.scrollTop = want;
-      // A list whose rows have not all arrived is too short for the place; keep pulling until it holds it.
-      if (want >= saved || el.scrollTop >= saved) chasing = false;
+      // A list whose rows have not all arrived is too short for the place; keep pulling until it holds it, until
+      // the wait runs out — a list that stayed shorter than the place (rows gone since) is left at its bottom.
+      if (want >= saved || el.scrollTop >= saved || Date.now() - since > PLACE_CHASE_MS) chasing = false;
       else frame = requestAnimationFrame(step);
     };
     el.addEventListener("scroll", onScroll, { passive: true });

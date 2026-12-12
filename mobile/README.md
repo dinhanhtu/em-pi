@@ -975,10 +975,13 @@ end who wants a page up without leaving the bottom.
 
 **Lists keep the place you left them at.** Opening a pane, a session or an alert unmounts the list it came from, and
 coming back started it at the top: the usage log's walk (open a pane, read it, go back, take the next one) paid that
-on every step. Each list now holds the place it was left at for this visit to the app (`scrollMemory.ts`,
-`useScrollPlace` in `hooks.ts`), so going back lands where you were, and a fresh start of the app begins at the top
-again. Rows that have not all arrived yet are chased for up to 1.5 s, since a short list cannot hold the place; a
-wheel or touch during that chase is yours, not the app's, and stops it. A place past the end of a list that has
+on every step. Each list now holds the place it was left at (`scrollMemory.ts`, `useScrollPlace` in `hooks.ts`), so
+going back lands where you were — and the places are kept in the browser for half an hour, so a phone that killed
+the app between two panes comes back to the same place, while a morning's first start opens at the top again.
+Restoring a place counts as still using it: a visit that ends without a single scroll hands the next one the same
+place. Rows that have not all arrived yet are chased for up to 1.5 s, since a short list cannot hold the place — a
+list that stayed shorter than the place is left at its bottom when the wait runs out; a wheel or touch during that
+chase is yours, not the app's, and stops it. A place past the end of a list that has
 since shrunk (a pane closed while you read it) lands at its bottom instead (`landing`). Panes, Sessions, Tasks and
 Stats share the one scroll box in `App.tsx`; Inbox, Projects, Alerts and Pinned use the same hook on their own box.
 
