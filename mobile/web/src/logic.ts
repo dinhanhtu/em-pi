@@ -390,6 +390,18 @@ export function scrollEnds(scrollTop: number, scrollHeight: number, clientHeight
   return { atTop: scrollTop < edge, atBottom: scrollHeight - scrollTop - clientHeight < edge };
 }
 
+/** The older page to read on its own when the reader reaches the top of a transcript, or null when nothing should load:
+ * older messages have to exist, the reader has to be scrolled up (not text that fits the screen, where the top is the
+ * bottom too), and nothing may be loading, being selected, or gone. */
+export function olderOnTop(
+  ends: { atTop: boolean; atBottom: boolean },
+  state: { cursor: number | null; busy: boolean; selecting: boolean; gone: boolean },
+): number | null {
+  if (!ends.atTop || ends.atBottom) return null;
+  if (state.busy || state.selecting || state.gone) return null;
+  return state.cursor;
+}
+
 /** Seconds left as m:ss, for a pairing code's countdown. */
 export function countdownLabel(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));

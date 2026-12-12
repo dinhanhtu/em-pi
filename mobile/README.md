@@ -401,8 +401,8 @@ Spec: `specs/002-session-transcripts/`.
   size. Searching shows a scoped `n/total` match count, clears on Escape, and
   when no session matches under active filters offers one-tap widening buttons
   (*All agents*, *Show closed too*, *All sessions*, *Clear search*) beside *Clear filters*.
-  Tap a session to read it: the last 40 messages load first and *Load earlier*
-  pages back. Files reach 150 MB, so a page reads backward from a byte cursor
+  Tap a session to read it: the last 40 messages load first, and *Load earlier* or a scroll
+  to the top of what is loaded pages back. Files reach 150 MB, so a page reads backward from a byte cursor
   in 1 MB chunks and never loads the whole file.
 - **Offline copies.** The service worker (`mobile/web/public/sw.js`, helpers in `sw-cache.js`) keeps the app files
   and the history you have opened (the sessions list, a session's pages, pins) so the app opens and those screens
@@ -535,7 +535,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
   updates. Search, Copy and Share work on the paused text meanwhile.
 - **Top** in the transcript (next to *Select*): goes to the true first message of the session. A long session
-  is read from its end in pages, so older messages sit behind *Load earlier*; when there are some, *Top* is
+  is read from its end in pages, so older messages sit behind *Load earlier* (or arrive on their own once you
+  scroll to the top of the loaded text); when there are some, *Top* is
   there even before you scroll, and it fetches the oldest page directly (`GET /api/sessions/:id?after=0`, the
   oldest messages first, read from the start of the file, so a session of hundreds of MB opens at once) and
   shows it from its first line. A *Load later* button then reads on towards the present (`after=<next>`), and
@@ -957,6 +958,15 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 **A transcript whose session is gone.** A pane's live transcript reads its session every 4 s; when the session file itself disappears (cleaned up, deleted), those reads answered 404 forever — 59 of them in one day — while the messages on screen silently froze. A 404 now ends the asking (`sessionGone` in `logic.ts`, matched on the response status the api layer attaches to a refused read), and the transcript says *This session is no longer there — these are its last messages.* under what it still shows. A blip (no signal, a restart) keeps polling, and a pane whose agent starts a new session is followed there as before.
 
 **The Images strip stops asking too.** The pane view reads that same gone session file for the strip of received images, every 15 s, and those reads answered 404 forever while the pictures on screen silently went stale — JL's transcript fix did not reach this second reader. `usePoll` now takes a *gone* test (the strip passes `sessionGone`): a read that answers it ends the loop instead of re-arming, the strip keeps the pictures it fetched and says *This session is no longer there — these are its last pictures.* A blip keeps polling, a refresh gives one more try, and a pane whose agent starts a new session is followed there as before.
+
+**Reading a long transcript back.** A session's transcript shows its last 40 messages, and reaching further back cost one
+tap of *Load earlier* per page: the tap log has a reader who wanted ten pages, tapping ten times (about 40 s of reading
+between taps). Scrolling to the top of what is loaded now pulls the next older page by itself (`olderOnTop` in
+`mobile/web/src/logic.ts`, used by `TranscriptBody`'s `onScroll`), and the view stays on the message you were reading as
+the older page lands above it — a back-read is one continuous scroll. It keeps its hands off while a page is still
+loading, while text is selected, on a session whose file is gone, and when the loaded text fits the screen without
+scrolling (there the top is the bottom too, so it would page forever). *Load earlier* stays for a reader at the newest
+end who wants a page up without leaving the bottom.
 
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
 

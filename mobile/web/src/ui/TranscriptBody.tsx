@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { canHighlight } from "../highlight.ts";
-import { groupEntries, mergeLatest, scrollEnds, sessionGone } from "../logic.ts";
+import { groupEntries, mergeLatest, olderOnTop, scrollEnds, sessionGone } from "../logic.ts";
 import type { Entry, Hit, Jump, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
@@ -151,6 +151,10 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
     pinned.current = ends.atBottom;
     setAway(!ends.atBottom);
     setDown(!ends.atTop);
+    // Reaching the top of what is loaded reads on backwards by itself: a long session is scrolled through, not tapped
+    // page by page (*Load earlier* stays for a reader who never reaches the top, e.g. a live pane).
+    const older = olderOnTop(ends, { cursor: page?.cursor ?? null, busy, selecting, gone });
+    if (older !== null) void load(older, "older");
   };
   // Older messages not loaded: go to the session's real first message, not just the oldest one loaded.
   const top = () => (page?.cursor != null ? void load(0, "start") : void (box.current!.scrollTop = 0));

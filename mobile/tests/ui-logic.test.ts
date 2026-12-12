@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { paneGone, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
+import { paneGone, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -304,6 +304,28 @@ describe("scrollEnds", () => {
   });
   test("text that fits without scrolling is at both ends", () => {
     expect(scrollEnds(0, 300, 400)).toEqual({ atTop: true, atBottom: true });
+  });
+});
+
+describe("olderOnTop", () => {
+  const open = { cursor: 12345, busy: false, selecting: false, gone: false };
+  test("reaching the top of a scrolled transcript reads the next older page", () => {
+    expect(olderOnTop({ atTop: true, atBottom: false }, open)).toBe(12345);
+  });
+  test("nothing loads while the reader is away from the top", () => {
+    expect(olderOnTop({ atTop: false, atBottom: false }, open)).toBeNull();
+    expect(olderOnTop({ atTop: false, atBottom: true }, open)).toBeNull();
+  });
+  test("text that fits without scrolling does not pull page after page", () => {
+    expect(olderOnTop({ atTop: true, atBottom: true }, open)).toBeNull();
+  });
+  test("no page when nothing older is left", () => {
+    expect(olderOnTop({ atTop: true, atBottom: false }, { ...open, cursor: null })).toBeNull();
+  });
+  test("a page already loading, a selection, or a gone session stops it", () => {
+    expect(olderOnTop({ atTop: true, atBottom: false }, { ...open, busy: true })).toBeNull();
+    expect(olderOnTop({ atTop: true, atBottom: false }, { ...open, selecting: true })).toBeNull();
+    expect(olderOnTop({ atTop: true, atBottom: false }, { ...open, gone: true })).toBeNull();
   });
 });
 
