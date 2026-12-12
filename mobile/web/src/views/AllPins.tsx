@@ -1,7 +1,7 @@
 import { filterPins, pinProjects, pinWho, validChoice } from "../logic.ts";
 import { useState } from "react";
 import { del } from "../api.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useScrollPlace } from "../hooks.ts";
 import { go, sessionHash } from "../router.ts";
 import type { Pin } from "../types.ts";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
@@ -12,6 +12,7 @@ const SEARCH_FROM = 4;
 
 /** Every pinned message across sessions, most recently pinned first: tap one to open its session at that message. */
 export function AllPins() {
+  const place = useScrollPlace("pins");
   const list = usePoll<{ pins: Pin[] }>("/api/pins?all=1");
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("all");
@@ -55,7 +56,7 @@ export function AllPins() {
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}
         </div>
       )}
-      <main className="content">
+      <main className="content" ref={place}>
         <OfflineNote />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {(projects.length >= 2 || filtered) && (

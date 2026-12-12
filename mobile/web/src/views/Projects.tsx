@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { get, post } from "../api.ts";
-import { usePoll, useRecent } from "../hooks.ts";
+import { usePoll, useRecent, useScrollPlace } from "../hooks.ts";
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openRan } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
@@ -11,6 +11,7 @@ const AGENTS = ["omp", "claude", "agy"] as const;
 
 /** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *term* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
+  const place = useScrollPlace("projects");
   const list = usePoll<{ projects: Project[] }>("/api/projects");
   const [recent, rememberProject] = useRecent(RECENT_PROJECTS_KEY);
   const [query, setQuery] = useState("");
@@ -67,7 +68,7 @@ export function Projects() {
         />
         <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${openOnly ? openCount : all.length}` : ""}</span>
       </div>
-      <main className="content">
+      <main className="content" ref={place}>
         {list.error && <div className="error" role="alert">{list.error}</div>}
         {(openCount > 0 || filtered) && (
           <div className="toolbar chips" role="group" aria-label="Filter projects">

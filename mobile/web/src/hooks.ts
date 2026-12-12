@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { get } from "./api.ts";
 import { HOLD_AFTER_MS, HOLD_EVERY_MS } from "./keys.ts";
 import { packDraft, pushRecent, quietMiss, unpackDraft, unpackRecent, validChoice } from "./logic.ts";
+import { landing, placeOf, rememberPlace } from "./scrollMemory.ts";
 
 export interface Polled<T> {
   data: T | null;
@@ -126,6 +127,58 @@ export function useStoredText(key: string, initial: string): [string, (v: string
 export function useStoredChoice<T extends string>(key: string, allowed: readonly T[], initial: T): [T, (v: T) => void] {
   const [raw, setRaw] = useStoredText(key, initial);
   return [validChoice(raw, allowed, initial), setRaw];
+}
+
+/** How long coming back waits for a list to grow into the place it was left at (a list that loads its rows
+ * after the first paint is short for a moment, and the place is only there once the rows are). */
+const PLACE_CHASE_MS = 1500;
+
+/** Keeps your place in a scrollable list: the returned ref goes on the element that scrolls, `key` names the list.
+ * Scrolling is remembered; coming back pulls the list down to that place again and keeps pulling while its rows
+ * arrive, until the place is reached, the wait runs out, or the person touches or wheels the list themselves —
+ * their scroll always wins over a place. A list nobody scrolled starts at the top, even when the browser is still
+ * holding another list's position in the same element. */
+export function useScrollPlace(key: string): RefObject<HTMLElement | null> {
+  const box = useRef<HTMLElement | null>(null);
+  // A scroll event belongs to the list showing now; the effect only catches up with a new key after the paint.
+  const held = useRef(key);
+  held.current = key;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const saved = placeOf(key);
+    let chasing = saved > 0;
+    let frame = 0;
+    let since = Date.now();
+    const onScroll = () => {
+      if (!chasing) rememberPlace(held.current, el.scrollTop);
+    };
+    const takeOver = () => {
+      chasing = false;
+    };
+    const step = () => {
+      if (!chasing) return;
+      // Set the place, not "the further of the two": the reused element may still be holding another, longer
+      // list's position, and that is not where this list was left.
+      const want = landing(saved, el.scrollHeight, el.clientHeight);
+      el.scrollTop = want;
+      // A list whose rows have not all arrived is too short for the place; keep pulling until it holds it.
+      if (want >= saved || el.scrollTop >= saved) chasing = false;
+      else frame = requestAnimationFrame(step);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", takeOver, { passive: true });
+    el.addEventListener("touchstart", takeOver, { passive: true });
+    if (chasing) step();
+    else el.scrollTop = 0;
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", takeOver);
+      el.removeEventListener("touchstart", takeOver);
+      cancelAnimationFrame(frame);
+    };
+  }, [key]);
+  return box;
 }
 
 /** A message being written, kept on this phone under `key` so leaving the pane or closing the app does not lose it. */

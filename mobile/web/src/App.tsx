@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
-import { usePoll } from "./hooks.ts";
+import { usePoll, useScrollPlace } from "./hooks.ts";
 import { panesPollMs } from "./logic.ts";
 import { inboxCount, inboxLabel, tabTitle } from "./routineLogic.ts";
 import { useRoute, go, paneHash } from "./router.ts";
@@ -32,6 +32,7 @@ const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "S
 
 export function App() {
   const route = useRoute();
+  const place = useScrollPlace(route.name); // Panes, Sessions, Tasks and Stats each keep the place you left them at
   const panes = usePoll<Pane[]>("/api/panes", panesPollMs(route.name));
   const [note, setNote] = useState<string | null>(null);
   const snooze = usePoll<{ until: number | null }>("/api/snooze", 120_000); // changed from this device, which reloads it
@@ -94,7 +95,7 @@ export function App() {
         <PushButton onMessage={setNote} />
         <ThemeButton />
       </header>
-      <main className="content">
+      <main className="content" ref={place}>
         <OfflineNote />
         <SnoozeBar until={snooze.data?.until ?? null} open={snoozeOpen} reload={snooze.reload} held={held} />
         <AutopilotBanner />

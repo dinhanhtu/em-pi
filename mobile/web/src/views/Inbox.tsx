@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { usePoll, useStoredText } from "../hooks.ts";
+import { usePoll, useScrollPlace, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
@@ -118,6 +118,7 @@ function AnsweredCard({ gate }: { gate: GateItem }) {
 }
 
 export function Inbox() {
+  const place = useScrollPlace("inbox");
   const list = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
   const routines = usePoll<{ runs: RoutineRun[]; known?: KnownRoutine[]; bad?: BadRoutineFile[]; listed?: boolean }>("/api/routines", 10_000);
   const runs = routines.data?.runs ?? [];
@@ -138,7 +139,7 @@ export function Inbox() {
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>Inbox</h1>
       </header>
-      <main className="content">
+      <main className="content" ref={place}>
         <OfflineNote />
         <AutopilotCard />
         {list.error && <div className="error" role="alert">{list.error}</div>}

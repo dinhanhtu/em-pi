@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { markSeen } from "../alertsSeen.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useScrollPlace } from "../hooks.ts";
 import { alertRoute, alertSub, filterAlerts } from "../logic.ts";
 import { go } from "../router.ts";
 import type { AlertItem } from "../types.ts";
@@ -13,6 +13,7 @@ const SEARCH_FROM = 4;
 
 /** Every notification of the last week, newest first, including those a snooze or pane mute held back: tap one to open what it was about. */
 export function Alerts() {
+  const place = useScrollPlace("alerts");
   const list = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 15_000);
   const [error, setError] = useState<string | null>(null);
   const [heldOnly, setHeldOnly] = useState(false);
@@ -62,7 +63,7 @@ export function Alerts() {
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}
         </div>
       )}
-      <main className="content">
+      <main className="content" ref={place}>
         <OfflineNote />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {(heldCount > 0 || heldOnly || filtering) && (

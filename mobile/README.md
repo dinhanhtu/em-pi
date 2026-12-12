@@ -973,6 +973,15 @@ loading, while text is selected, on a session whose file is gone, and when the l
 scrolling (there the top is the bottom too, so it would page forever). *Load earlier* stays for a reader at the newest
 end who wants a page up without leaving the bottom.
 
+**Lists keep the place you left them at.** Opening a pane, a session or an alert unmounts the list it came from, and
+coming back started it at the top: the usage log's walk (open a pane, read it, go back, take the next one) paid that
+on every step. Each list now holds the place it was left at for this visit to the app (`scrollMemory.ts`,
+`useScrollPlace` in `hooks.ts`), so going back lands where you were, and a fresh start of the app begins at the top
+again. Rows that have not all arrived yet are chased for up to 1.5 s, since a short list cannot hold the place; a
+wheel or touch during that chase is yours, not the app's, and stops it. A place past the end of a list that has
+since shrunk (a pane closed while you read it) lands at its bottom instead (`landing`). Panes, Sessions, Tasks and
+Stats share the one scroll box in `App.tsx`; Inbox, Projects, Alerts and Pinned use the same hook on their own box.
+
 **The PC panel waits instead of showing its error.** *This PC* embeds the pcnode sidecar through the `/pcnode/` proxy. While the sidecar is down the proxy answers a JSON 502, and the frame used to render that text as the panel with nothing recovering on its own. The view now asks with a small fetch first: a down panel shows *The PC sidecar is not running. Start pcnode and try again.* (the proxy's own words, or *The dashboard can't be reached…* when the dashboard itself is what failed) with a *Retry* button, and re-asks every 4 s while the page is open, so the panel appears by itself once pcnode starts. The frame is only mounted when the panel answers with a page. While the frame is open the same 4 s keeps a heartbeat on the sidecar's cheap `/health` route: a refused ask is confirmed with the page check, so a blip leaves the frame alone, but a sidecar that dies mid-visit is replaced by the same notice — and returns by itself once pcnode answers again. An older sidecar without `/health` keeps the full page check as its heartbeat. (`pcPanelNote` and `pcHealthAnswer` in `logic.ts`.)
 
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
