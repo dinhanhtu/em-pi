@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pcPanelNote, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pcHealthAnswer, pcPanelNote, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -493,6 +493,21 @@ describe("pcPanelNote", () => {
     expect(pcPanelNote(500, null)).toContain("isn't answering (500)");
     expect(pcPanelNote(500, null)).toContain("Start pcnode");
     expect(pcPanelNote(401, "unauthorized")).toContain("Signed out"); // the raw word is not what to do about it
+  });
+});
+
+describe("pcHealthAnswer", () => {
+  test("an answering sidecar keeps the frame; a refusal sends the page check to say why", () => {
+    expect(pcHealthAnswer(200)).toBe("ok"); // the sidecar answers "ok"
+    expect(pcHealthAnswer(302)).toBe("ok"); // a redirect the browser followed to a page
+    expect(pcHealthAnswer(502)).toBe("ask"); // the proxy could not reach the sidecar
+    expect(pcHealthAnswer(401)).toBe("ask"); // signed out: the page check carries those words
+    expect(pcHealthAnswer(null)).toBe("ask"); // the dashboard itself did not answer
+  });
+  test("an older pcnode without a health route makes the page check the heartbeat", () => {
+    expect(pcHealthAnswer(404)).toBe("none");
+    expect(pcHealthAnswer(405)).toBe("none");
+    expect(pcHealthAnswer(501)).toBe("none");
   });
 });
 

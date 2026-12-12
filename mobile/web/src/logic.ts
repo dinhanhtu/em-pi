@@ -671,3 +671,14 @@ export function pcPanelNote(status: number | null, message: string | null): stri
   if (message) return message;
   return `The PC panel isn't answering (${status}). Start pcnode on the PC and try again.`;
 }
+
+/** What the cheap `/health` ask says while the panel's frame is already mounted: `ok` the sidecar answers and the
+ * frame stays; `ask` it refused or did not answer, which the page check must confirm — only the page check's
+ * answer carries the notice's words, so a blip leaves the frame alone; `none` this pcnode has no health route
+ * (an older sidecar), so the page check itself becomes the heartbeat. */
+export function pcHealthAnswer(status: number | null): "ok" | "ask" | "none" {
+  if (status === null) return "ask"; // the dashboard did not answer — the page check has the words for that
+  if (status >= 200 && status < 400) return "ok";
+  if (status === 404 || status === 405 || status === 501) return "none";
+  return "ask";
+}

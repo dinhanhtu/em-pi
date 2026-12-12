@@ -1,20 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { go } from "../router.ts";
-import { pcPanelNote } from "../logic.ts";
+import { pcHealthAnswer, pcPanelNote } from "../logic.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
-/** How often a down panel re-asks, so the panel appears on its own once pcnode starts. */
+/** How often the panel asks: while it is down, so it appears on its own once pcnode starts; while it is up, a
+ * cheap `/health` ask that catches the sidecar dying mid-visit. */
 const PROBE_MS = 4000;
+
+/** The liveness ask of a mounted frame: pcnode answers `/health` with a word, no page work behind it. */
+async function askHealth(): Promise<"ok" | "ask" | "none"> {
+  try {
+    const res = await fetch("/pcnode/health", { cache: "no-store" });
+    return pcHealthAnswer(res.status);
+  } catch {
+    return pcHealthAnswer(null); // the dashboard itself did not answer
+  }
+}
 
 /** The PC's own peripherals page — screen glance, volume, brightness, display off, mic and camera clips — served by the pcnode sidecar and embedded whole.
  * The frame is mounted only while the panel answers: when the sidecar is down the proxy returns a JSON 502, and the phone
  * would show that raw text inside the frame and recover from nothing on its own. So a small fetch asks first, a down
- * panel gets a notice with its reason and re-asks every few seconds, and the frame appears by itself when pcnode starts. */
+ * panel gets a notice with its reason and re-asks every few seconds, and the frame appears by itself when pcnode starts.
+ * While the frame is open the same few seconds keep a heartbeat on the sidecar's cheap `/health`, so a sidecar that
+ * dies mid-visit is caught the same way: the page check confirms it and the notice replaces the frame. */
 export function PcNode() {
   // Remounting the iframe is the reload: the panel re-reads its state and takes a fresh screen shot.
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState<string | null | undefined>(undefined); // undefined: the first check has not answered yet
   const alive = useRef(true);
+  const healthless = useRef(false); // an older pcnode answers no /health: the page check alone keeps the beat
   useEffect(() => () => { alive.current = false; }, []);
   const probe = useCallback(async () => {
     let status: number | null = null;
@@ -30,8 +44,20 @@ export function PcNode() {
   }, []);
   useEffect(() => { void probe(); }, [probe, attempt]);
   useEffect(() => {
-    if (!note) return; // up (or not yet checked): nothing to retry — the first check runs on its own
-    const t = setInterval(() => { if (document.visibilityState === "visible") void probe(); }, PROBE_MS);
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (note === null && !healthless.current) {
+        // The frame is up: a refused liveness ask never takes it on its own — the page check says why, so a
+        // blip keeps the frame and a real death replaces it with the notice.
+        void askHealth().then((state) => {
+          if (!alive.current) return;
+          if (state === "none") healthless.current = true; // an older pcnode: the page check is the heartbeat now
+          if (state !== "ok") void probe();
+        });
+        return;
+      }
+      void probe(); // down (or not yet checked): re-ask the page so the panel returns on its own
+    }, PROBE_MS);
     return () => clearInterval(t);
   }, [note, probe]);
   return (
