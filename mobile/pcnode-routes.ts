@@ -17,6 +17,10 @@ const BASE_HEADERS: Record<string, true> = {
   "transfer-encoding": true,
   authorization: true,
   cookie: true,
+  // Ask the sidecar for an unencoded body: Bun decodes the fetch response but
+  // keeps its content-encoding header, and the dashboard then compresses the
+  // decoded bytes again — a browser would brotli-decode plain HTML and hang.
+  "accept-encoding": true,
 };
 
 function upstreamBase(): string {
@@ -47,6 +51,9 @@ export async function handlePcnode(req: Request, url: URL, token: string | null)
     return Response.json({ ok: false, error: "The PC sidecar is not running. Start pcnode and try again." }, { status: 502 });
   }
   const out = new Headers(upstream.headers);
+  out.delete("content-encoding");
+  out.delete("content-length");
+  out.delete("transfer-encoding");
   const loc = out.get("location");
   if (loc?.startsWith("/")) out.set("location", "/pcnode" + loc);
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });

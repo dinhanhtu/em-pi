@@ -201,6 +201,7 @@ export type Route =
   | { name: "tasks" }
   | { name: "stats" }
   | { name: "devices" }
+  | { name: "pc" }
   | { name: "projects" }
   | { name: "pins" }
   | { name: "alerts" }

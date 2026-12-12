@@ -106,3 +106,22 @@ test("a POST body is forwarded with its content type", async () => {
   expect(seenType).toBe("application/json");
   expect(seenBody).toContain("50");
 });
+
+test("encoding headers never cross the proxy twice", async () => {
+  let sawAcceptEncoding: string | null = "unset";
+  globalThis.fetch = (async (_u: unknown, init?: { headers?: Headers }) => {
+    sawAcceptEncoding = init?.headers?.get("accept-encoding") ?? null;
+    return new Response("<html>panel</html>", {
+      headers: { "content-type": "text/html", "content-encoding": "br", "content-length": "999" },
+    });
+  }) as unknown as typeof fetch;
+  const res = await handlePcnode(
+    dash("/pcnode/", { headers: { authorization: "Bearer dtok", "accept-encoding": "gzip, br" } }),
+    new URL("http://dash/pcnode/"),
+    "dtok",
+  );
+  expect(await res?.text()).toBe("<html>panel</html>");
+  expect(res?.headers.get("content-encoding")).toBeNull();
+  expect(res?.headers.get("content-length")).toBeNull();
+  expect(sawAcceptEncoding).toBeNull();
+});
