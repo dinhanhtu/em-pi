@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ackGates, answerEach, answerLabel, askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
+import { ackGates, answerEach, answerError, answerLabel, askedLabel, expiresLabel, isAckGate, isApproveGate, selectionValid, submitLabel } from "../web/src/gateLogic.ts";
 import { parseHash } from "../web/src/hash.ts";
 import type { GateItem } from "../web/src/types.ts";
 
@@ -18,6 +18,17 @@ const makeGate = (overrides: Partial<GateItem> = {}): GateItem => ({
   status: "open",
   answer: null,
   ...overrides,
+});
+
+describe("answerError", () => {
+  test("expired and not open say the question is gone", () => {
+    expect(answerError("expired")).toEqual({ text: "This question expired before your answer reached it.", gone: true });
+    expect(answerError("not open")).toEqual({ text: "This question was already answered or withdrawn.", gone: true });
+  });
+
+  test("anything else passes through untouched", () => {
+    expect(answerError("at least 1 required")).toEqual({ text: "at least 1 required", gone: false });
+  });
 });
 
 describe("selectionValid", () => {

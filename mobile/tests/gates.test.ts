@@ -144,6 +144,17 @@ describe("listGates", () => {
     expect(g?.options[0]?.label).toHaveLength(200);
     expect(g?.options[0]?.detail).toHaveLength(400);
   });
+
+  test("an open gate past its expiry lists as expired; one before it stays open", () => {
+    const dir = makeDir();
+    writeGate(dir, "old", { expires: new Date(Date.now() - 60_000).toISOString() });
+    writeGate(dir, "fresh", { expires: new Date(Date.now() + 60_000).toISOString() });
+    writeGate(dir, "forever");
+    const list = listGates(dir);
+    expect(list.find((g) => g.id === "old")?.status).toBe("expired");
+    expect(list.find((g) => g.id === "fresh")?.status).toBe("open");
+    expect(list.find((g) => g.id === "forever")?.status).toBe("open");
+  });
 });
 
 describe("answerGate", () => {

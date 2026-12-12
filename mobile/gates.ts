@@ -129,9 +129,17 @@ export function capGate(g: GateFile): ClientGate {
   };
 }
 
+/** An open gate past its expiry is dead even before the engine's next tick rewrites it: readers must agree with `answerGate`, which refuses it. */
+export function asLive(g: GateFile, now = new Date()): GateFile {
+  if (g.status !== "open" || !g.expires) return g;
+  const exp = new Date(g.expires);
+  return !Number.isNaN(exp.getTime()) && now >= exp ? { ...g, status: "expired" } : g;
+}
+
 /** All valid gates from `dir`: open ones newest-created first, then 10 most-recent non-open ones. */
 export function listGates(dir = gatesDir()): ClientGate[] {
   if (!existsSync(dir)) return [];
+  const now = new Date();
   const gates: ClientGate[] = [];
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".json")) continue;
@@ -145,7 +153,7 @@ export function listGates(dir = gatesDir()): ClientGate[] {
     }
     const g = parseGateFile(raw, id);
     if (!g) continue;
-    gates.push(capGate(g));
+    gates.push(capGate(asLive(g, now)));
   }
   const open = gates.filter((g) => g.status === "open").sort((a, b) => b.created.localeCompare(a.created));
   const done = gates

@@ -28,3 +28,10 @@ can't be reached. While it checks, the row's buttons stay off, so no double
 window. Checks after my last edit, all passed: 84 logic tests (6 new),
 typecheck, the web build, and a headless-browser drive of both outcomes.
 Not tried on a phone; the running dashboard needs a restart. Nothing to decide.
+A question can die while you read it: the engine expires it past its deadline or answers it itself, but the phone kept offering it with live Approve and Send buttons, so taps went to a question already gone.
+Now a question past its deadline shows as expired in the Inbox the moment it is read, and a card whose answer was refused because the question is gone drops its buttons, choices or text box.
+In their place it keeps one line: This question expired before your answer reached it, or This question was already answered or withdrawn, so there is nothing left to re-tap.
+The Acknowledge-all summary speaks the same words when one of the questions it answers has died.
+Checks after my last edit, all passed: the gate tests (84 across six files, with new cases for the expiry and the wording), the type check of all three projects, the web build, and a headless-browser drive of both refusals against a stub server that refuses: each card lost its controls to the one line and kept its title.
+Not tried on a real phone, and the running dashboard needs a restart before the change shows.
+Nothing needs your decision; nothing was committed.

@@ -4,7 +4,7 @@ import { usePoll, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
-import { ackGates, answeredText, answerLabel, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
+import { ackGates, answeredText, answerLabel, answerError, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { AckAll } from "../ui/AckAll.tsx";
 import { OutputText } from "../ui/RichText.tsx";
@@ -20,6 +20,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   const expiry = expiresLabel(gate);
   const asked = askedLabel(gate);
 
@@ -44,7 +45,9 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
       await post(`/api/gates/${encodeURIComponent(gate.id)}/answer`, { selected: ids });
       onAnswered();
     } catch (err) {
-      setError((err as Error).message);
+      const refusal = answerError((err as Error).message);
+      setError(refusal.text);
+      setGone(refusal.gone);
       setBusy(false);
       setSent(null);
     }
@@ -60,9 +63,11 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
       <div className="sub">{[gate.routine, project && projectName(project), asked, expiry].filter(Boolean).join(" · ")}</div>
       {isApprove && project && <GateGit routine={gate.routine} />}
       {gate.body && <OutputText text={gate.body} />}
-      {error && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
+      {error && !gone && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
-      {isTextGate(gate) ? (
+      {gone ? (
+        <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>
+      ) : isTextGate(gate) ? (
         <GateText gate={gate} onAnswered={onAnswered} />
       ) : (isApprove || isAck) ? (
         <div className="actions">

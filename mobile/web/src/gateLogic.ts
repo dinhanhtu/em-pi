@@ -73,6 +73,13 @@ export function textHint(gate: GateItem, text: string): string {
   return `${least}${typedLength(text)} of ${textMax(gate)}`;
 }
 
+/** A refusal in phone words: the two refusals that mean the question is gone say so and stop the buttons; anything else passes through. */
+export function answerError(message: string): { text: string; gone: boolean } {
+  if (message === "expired") return { text: "This question expired before your answer reached it.", gone: true };
+  if (message === "not open") return { text: "This question was already answered or withdrawn.", gone: true };
+  return { text: message, gone: false };
+}
+
 /** What an answered question shows: the choices, or the start of what was typed. */
 export function answeredText(gate: GateItem): string {
   const a = gate.answer;

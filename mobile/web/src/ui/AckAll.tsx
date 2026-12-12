@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { post } from "../api.ts";
-import { answerEach } from "../gateLogic.ts";
+import { answerEach, answerError } from "../gateLogic.ts";
 import type { GateItem } from "../types.ts";
 
 /** One button for several open questions that only need an OK. */
@@ -13,7 +13,7 @@ export function AckAll({ gates, onDone }: { gates: GateItem[]; onDone: () => voi
     setBusy(true);
     setError(null);
     const failed = await answerEach(gates.map((g) => g.id), (id) => post(`/api/gates/${encodeURIComponent(id)}/answer`, { selected: ["ok"] }));
-    setError(failed);
+    setError(failed === null ? null : answerError(failed).text);
     setBusy(false);
     onDone();
   };

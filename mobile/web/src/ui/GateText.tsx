@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { post } from "../api.ts";
-import { textHint, textMax, textValid } from "../gateLogic.ts";
+import { answerError, textHint, textMax, textValid } from "../gateLogic.ts";
 import type { GateItem } from "../types.ts";
 
 /** A question answered by typing: a labelled box with its limits written under it, sent as one answer. */
@@ -8,6 +8,7 @@ export function GateText({ gate, onAnswered }: { gate: GateItem; onAnswered: () 
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   const field = useId();
   const hint = useId();
 
@@ -20,10 +21,14 @@ export function GateText({ gate, onAnswered }: { gate: GateItem; onAnswered: () 
       await post(`/api/gates/${encodeURIComponent(gate.id)}/answer`, { text });
       onAnswered();
     } catch (err) {
-      setError((err as Error).message);
+      const refusal = answerError((err as Error).message);
+      setError(refusal.text);
+      setGone(refusal.gone);
       setBusy(false);
     }
   };
+
+  if (gone) return <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>;
 
   return (
     <form onSubmit={(e) => void submit(e)} style={{ marginTop: 10 }}>
