@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { isAllowedKey } from "../agents.ts";
-import { withMods } from "../web/src/keys.ts";
+import { repeatsOnHold, withMods } from "../web/src/keys.ts";
 
 const none = { ctrl: false, alt: false };
 
@@ -23,4 +23,10 @@ test("every key the buttons can build is one the server accepts", () => {
   for (const k of ["r", "Z"]) for (const m of mods.slice(0, 2)) expect(isAllowedKey(withMods(k, m))).toBe(true);
   expect(isAllowedKey(withMods("7", mods[1]!))).toBe(true);
   expect(withMods("7", mods[0]!)).toBe("7"); // Ctrl does not fit a digit, so nothing is sent for it
+});
+
+test("movement keys repeat on a hold; keys that say something to the agent send once", () => {
+  for (const k of ["Left", "Right", "Up", "Down", "BSpace", "DC", "PageUp", "PageDown"]) expect(repeatsOnHold(k)).toBe(true);
+  // Enter, y, n and ^C held would flood the agent with answers; Home and End already land where they land.
+  for (const k of ["Escape", "Enter", "Tab", "BTab", "Home", "End", "C-c", "y", "n", "[", "]", "7", "r", "constructor", "toString"]) expect(repeatsOnHold(k)).toBe(false);
 });

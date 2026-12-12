@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { get } from "./api.ts";
+import { HOLD_AFTER_MS, HOLD_EVERY_MS } from "./keys.ts";
 import { packDraft, pushRecent, quietMiss, unpackDraft, unpackRecent, validChoice } from "./logic.ts";
 
 export interface Polled<T> {
@@ -179,4 +180,42 @@ export function useRecent(key = RECENT_KEY): [string[], (text: string) => void, 
     setList([]);
   }, [key]);
   return [list, add, clear];
+}
+
+/** Pointer and click props that make a button keep sending `key` while it is held, like a held keyboard key.
+ * A tap is unchanged (one send on release); holding past HOLD_AFTER_MS starts one send every HOLD_EVERY_MS,
+ * and those repeats stand in for the send the release click would make. Letting go, sliding off, or the
+ * browser taking the gesture (a scroll) stops the repeat. */
+export function useKeyHold(send: (key: string) => void) {
+  const sending = useRef(send);
+  sending.current = send;
+  const held = useRef<{ after?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval>; repeated: boolean }>({ repeated: false });
+  const stop = () => {
+    clearTimeout(held.current.after);
+    clearInterval(held.current.every);
+    held.current.after = held.current.every = undefined;
+  };
+  useEffect(stop, []);
+  return (key: string) => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0) return;
+      stop();
+      held.current.repeated = false;
+      held.current.after = setTimeout(() => {
+        held.current.repeated = true;
+        sending.current(key);
+        held.current.every = setInterval(() => sending.current(key), HOLD_EVERY_MS);
+      }, HOLD_AFTER_MS);
+    },
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    onClick: () => {
+      if (held.current.repeated) {
+        held.current.repeated = false;
+        return;
+      }
+      sending.current(key);
+    },
+  });
 }

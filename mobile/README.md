@@ -296,6 +296,9 @@ Spec: `specs/002-session-transcripts/`.
   to go further.
 - **Quick keys** are one scrolling row (Esc, Enter, arrows, Tab, ^C, y, n,
   Ctrl, Alt, brackets, backspace, then the extra keys behind the dots button).
+  Hold an arrow, backspace, the Del or a page key and it keeps sending, as on a keyboard: repeats start after
+  half a second of holding, one every 0.12 s, and stop when you let go or slide off. A tap is unchanged, and
+  keys that answer the agent (Enter, y, n, ^C) never repeat.
 - **Recent.** The first chip above the message box lists the last messages sent
   from this phone (20 kept, 8 shown, any pane). A tap puts one in the box; it is
   not sent until you press Send.

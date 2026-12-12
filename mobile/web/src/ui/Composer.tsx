@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useDraft, useRecent, useStoredFlag } from "../hooks.ts";
+import { useDraft, useKeyHold, useRecent, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
-import { NO_MODS, withMods, type Mods } from "../keys.ts";
+import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
@@ -51,14 +51,20 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
     setMore(on);
     if (on) requestAnimationFrame(() => row.current?.scrollTo({ left: row.current.scrollWidth, behavior: "smooth" }));
   };
+  // Movement keys keep sending while held; a tap still sends once, with the modifiers armed at press time.
+  const hold = useKeyHold(onKey);
+  const press = (key: string) => {
+    const resolved = withMods(key, mods);
+    return repeatsOnHold(key) ? hold(resolved) : { onClick: () => onKey(resolved) };
+  };
   return (
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys">
-      {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
+      {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
-      {AFTER_MODS.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(withMods(key, mods))}>{label}</button>)}
+      {AFTER_MODS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       <button aria-pressed={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
-      {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} onClick={() => onKey(key)}>{label}</button>)}
+      {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
     </div>
   );
 }
