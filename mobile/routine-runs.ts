@@ -2,10 +2,10 @@
 // run now and retry. The engine owns the state; this only reads it and spawns `em routine <action> <name>`.
 
 import { type ChildProcess, spawn } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { detachedCommand } from "./detach.ts";
-import { withLive } from "./routine-live.ts";
+import { lockHeld, stopRequestPath, withLive } from "./routine-live.ts";
 import { routinesStateDir } from "./gates.ts";
 
 export type RunStatus = "running" | "waiting" | "done" | "failed" | "abandoned";
@@ -189,9 +189,14 @@ export async function startRoutine(action: Action, name: string, hold?: string):
   }
   if (action === "stop" && latest?.status !== "running" && latest?.status !== "waiting") return { ok: false, status: 409, error: "nothing is running" };
   if (action === "stop") return stopRoutine(name);
+  const bin = process.env.EM_ROUTINE_BIN || "em";
+  // Detached spawns fail silently, so a rebuild in progress would swallow the tap: say the action never started instead.
+  if (!(bin.includes("/") ? existsSync(bin) : Bun.which(bin) !== null)) {
+    return { ok: false, status: 500, error: `em's binary cannot run right now (${bin}); the ${action} never started` };
+  }
   try {
-    const [bin, args] = detachedCommand(process.env.EM_ROUTINE_BIN || "em", ["routine", action, name, ...(hold ? ["--for", hold] : [])]);
-    const child = spawn(bin, args, { detached: true, stdio: "ignore" });
+    const [cmd, args] = detachedCommand(bin, ["routine", action, name, ...(hold ? ["--for", hold] : [])]);
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
     child.on("error", () => {});
     child.unref();
     return { ok: true };
@@ -201,15 +206,18 @@ export async function startRoutine(action: Action, name: string, hold?: string):
 }
 const STOP_WAIT_MS = 10_000;
 
-/** Runs `em routine stop <name>` to completion and returns em's answer line; an em that refuses or never answers becomes an error, not a silent ok. */
+/** Runs `em routine stop <name>` to completion and returns em's answer line; an em that refuses or never answers becomes an error, not a silent ok. An em whose binary cannot run at all is answered without a spawn (emWithoutBinary). */
 function stopRoutine(name: string): Promise<ActionResult> {
-  const [bin, args] = detachedCommand(process.env.EM_ROUTINE_BIN || "em", ["routine", "stop", name]);
+  const bin = process.env.EM_ROUTINE_BIN || "em";
+  const runnable = bin.includes("/") ? existsSync(bin) : Bun.which(bin) !== null;
+  if (!runnable) return Promise.resolve(emWithoutBinary(name, `no executable at ${bin}`));
+  const [cmd, args] = detachedCommand(bin, ["routine", "stop", name]);
   const { promise, resolve } = Promise.withResolvers<ActionResult>();
   let child: ChildProcess;
   try {
-    child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
   } catch (err) {
-    resolve({ ok: false, status: 500, error: (err as Error).message });
+    resolve(emWithoutBinary(name, (err as Error).message));
     return promise;
   }
   let out = "";
@@ -226,14 +234,34 @@ function stopRoutine(name: string): Promise<ActionResult> {
   });
   child.on("error", (err) => {
     clearTimeout(timer);
-    resolve({ ok: false, status: 500, error: err.message });
+    resolve(emWithoutBinary(name, err.message));
   });
   child.on("close", (code) => {
     clearTimeout(timer);
     const line = out.split("\n").map((l) => l.trim()).find((l) => l) ?? "";
     if (timedOut) resolve({ ok: false, status: 504, error: `em routine stop did not answer in ${STOP_WAIT_MS / 1000} s` });
     else if (code === 0) resolve({ ok: true, note: line || "em gave no answer" });
-    else resolve({ ok: false, status: 500, error: line || `em routine stop exited ${code}` });
+    // em always says why it refused; silence means it never ran (a rebuild replaced the binary under the spawn).
+    else if (!line) resolve(emWithoutBinary(name, `em routine stop exited ${code} without answering`));
+    else resolve({ ok: false, status: 500, error: line });
   });
   return promise;
+}
+
+/**
+ * em itself could not run — a cargo rebuild leaves its binary gone for minutes, and every stop tap then failed with a spawn
+ * error while the run carried on. The tick working on the run is still alive (a deleted file does not kill a process) and polls
+ * the engine's stop-request file, the same one `em routine stop` writes, so ask it directly. With no tick there is nothing to
+ * ask: say that stop waits for em instead of showing a spawn error.
+ */
+function emWithoutBinary(name: string, why: string): ActionResult {
+  if (!lockHeld(name)) return { ok: false, status: 500, error: `em could not run (${why}); nothing is advancing this run, so stop waits for em's binary to be back` };
+  const stopFile = stopRequestPath(name);
+  try {
+    mkdirSync(dirname(stopFile), { recursive: true }); // the engine's write_private creates it too; a state dir with no stop yet has none
+    writeFileSync(stopFile, "1", { mode: 0o600 });
+  } catch (err) {
+    return { ok: false, status: 500, error: (err as Error).message };
+  }
+  return { ok: true, note: `${name}: asked the running tick to stop (em's binary could not run)` };
 }

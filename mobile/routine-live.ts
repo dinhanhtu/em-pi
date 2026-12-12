@@ -10,7 +10,10 @@ import type { RoutineRun } from "./routine-runs.ts";
 const STALE_MS = 6 * 3600_000; // the engine treats an older lock as dead too
 
 /** The engine's file-name rule for routine names (state.rs `file_part`). */
-const filePart = (s: string): string => s.replace(/[^A-Za-z0-9\-_@.]/g, "_");
+export const filePart = (s: string): string => s.replace(/[^A-Za-z0-9\-_@.]/g, "_");
+
+/** The engine's stop-request file (state.rs `request_stop`): a live tick polls it between steps and inside a running command, and clears it when a tick next starts. */
+export const stopRequestPath = (routine: string): string => join(routinesStateDir(), "stops", filePart(routine));
 
 export function lockHeld(routine: string, now = Date.now()): boolean {
   const path = join(routinesStateDir(), "locks", `${filePart(routine)}.lock`);
