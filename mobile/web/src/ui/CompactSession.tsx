@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { whenIdle } from "../idleRetry.ts";
 import { go, paneHash } from "../router.ts";
+import { useAsk } from "./AskBox.tsx";
 
 /** For a session whose context is filling up: continues it in a pane, then has it summarise itself (`/compact`) once it is idle, and opens the pane. */
 export function CompactSession({ id, onError }: { id: string; onError: (message: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const stop = useRef(false);
+  const { ask, node } = useAsk();
   useEffect(() => () => void (stop.current = true), []);
-
   const press = async () => {
-    if (!window.confirm("Compact this session's context? It is continued in a new pane with full permissions, then summarises the conversation to free space.")) return;
+    if (!(await ask("Compact this session's context? It is continued in a new pane with full permissions, then summarises the conversation to free space.", "compact this session"))) return;
     setBusy(true);
     onError(null);
     try {
@@ -25,8 +26,11 @@ export function CompactSession({ id, onError }: { id: string; onError: (message:
   };
 
   return (
-    <button className="chip-btn warn" disabled={busy} onClick={() => void press()} title="Resumes the session in a pane and types /compact into it.">
-      {busy ? "Compacting…" : "Compact"}
-    </button>
+    <>
+      <button className="chip-btn warn" disabled={busy} onClick={() => void press()} title="Resumes the session in a pane and types /compact into it.">
+        {busy ? "Compacting…" : "Compact"}
+      </button>
+      {node}
+    </>
   );
 }

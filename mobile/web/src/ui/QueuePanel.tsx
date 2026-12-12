@@ -5,6 +5,7 @@ import { resetLabel } from "../logic.ts";
 import { dueLabel, editQueuedPrompt, queuedSchedule, resetOfferable, whenToAt, type When } from "../queueTime.ts";
 import type { PaneAccount, Queued } from "../types.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { useAsk } from "./AskBox.tsx";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -52,9 +53,10 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
       pics.clear();
     }
   };
+  const { ask, node } = useAsk();
   const edit = async (q: Queued) => {
     const prompt = editQueuedPrompt(text, q.pictures ?? 0);
-    if (prompt && !window.confirm(prompt)) return;
+    if (prompt && !(await ask(prompt, "keep editing the queued message"))) return;
     if (!(await run(() => post(`/api/queued/${q.id}/cancel`)))) return;
     const sched = queuedSchedule(q.notBefore, q.createdAt);
     setText(q.text);
@@ -100,6 +102,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
           ))}
         </ul>
       )}
+      {node}
     </section>
   );
 }

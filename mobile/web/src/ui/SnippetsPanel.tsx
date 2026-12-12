@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Snippet } from "../types.ts";
+import { useAsk } from "./AskBox.tsx";
 
 interface Props {
   list: Snippet[];
@@ -17,6 +18,7 @@ interface Props {
 /** Add, change, reorder and remove the saved messages. Each change is saved on the server at once, so every device has the same ones. */
 export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, onEdit, onMove, onRemove, onClose }: Props) {
   const [adding, setAdding] = useState("");
+  const { ask, node } = useAsk();
   const [addScoped, setAddScoped] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string; scoped: boolean | undefined } | null>(null);
 
@@ -34,7 +36,7 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
     } catch {}
   };
   const remove = async (s: Snippet) => {
-    if (window.confirm(`Remove "${s.text.slice(0, 60)}"?`)) await onRemove(s.id).catch(() => {});
+    if (await ask(`Remove "${s.text.slice(0, 60)}"?`, "remove the snippet")) await onRemove(s.id).catch(() => {});
   };
 
   return (
@@ -87,6 +89,7 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
           ),
         )}
       </div>
+      {node}
     </div>
   );
 }

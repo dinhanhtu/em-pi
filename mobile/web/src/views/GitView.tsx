@@ -9,6 +9,7 @@ import { GitBranches } from "../ui/GitBranches.tsx";
 import { GitDocs } from "../ui/GitDocs.tsx";
 import { GitFiles } from "../ui/GitFiles.tsx";
 import { GitLog } from "../ui/GitLog.tsx";
+import { useAsk } from "../ui/AskBox.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
 const SEARCH_FROM = 8;
@@ -26,6 +27,7 @@ export function GitView({ id }: { id: string }) {
   const r = repo.data?.repo ?? null;
 
   const [note, setNote] = useState<string | null>(null);
+  const { ask, node } = useAsk();
 
   /** Sends one action; true when git did it. */
   const run = async (body: object, done?: (r: { commit?: string }) => void): Promise<boolean> => {
@@ -47,15 +49,15 @@ export function GitView({ id }: { id: string }) {
   };
   const move = (action: "stage" | "unstage") => (path: string) => void run({ action, paths: [path] });
   // A switch rewrites the files an agent in this project is reading and editing.
-  const switchTo = (branch: string) => {
-    if (window.confirm(`Switch to ${branch}? An agent working in this project will see its files change.`)) void run({ action: "switch", branch }, () => setPicking(false));
+  const switchTo = async (branch: string) => {
+    if (await ask(`Switch to ${branch}? An agent working in this project will see its files change.`, "switch the branch")) void run({ action: "switch", branch }, () => setPicking(false));
   };
 
-  const sync = (action: "push" | "pull") => {
+  const sync = async (action: "push" | "pull") => {
     if (!r) return;
     // Both change something outside this phone: a pull rewrites files an agent may be reading, a push publishes commits.
     const question = action === "pull" ? `Pull ${r.upstream ?? "the upstream"} into ${r.branch}? An agent working in this project will see its files change.` : `Push ${r.branch} to ${r.upstream ?? "origin"}?`;
-    if (window.confirm(question)) void run({ action });
+    if (await ask(question, action === "pull" ? "pull the branch" : "push the branch")) void run({ action });
   };
 
   const filtering = query.trim() !== "";
@@ -112,6 +114,7 @@ export function GitView({ id }: { id: string }) {
           </>}
         </div>
       )}
+      {node}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
 import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
+import { useAsk } from "../ui/AskBox.tsx";
 import { ShareButton } from "../ui/ShareButton.tsx";
 import { SelectBar } from "../ui/SelectBar.tsx";
 import { FindBar } from "../ui/FindBar.tsx";
@@ -33,6 +34,11 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
   if (!closed && paneGone(screen.error)) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
+  const { ask, node } = useAsk();
+  const clearScreen = async () => {
+    if (!(await ask("Clear the screen? This also erases this pane's scrollback.", "clear the screen"))) return;
+    void act(() => post(`${base}/clear`, {}));
+  };
   const data = screen.data;
   // While selecting, the screen is a snapshot: a refresh would replace the text and drop the selection.
   const [frozen, setFrozen] = useState<string | null>(null);
@@ -140,7 +146,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
               </span>
             )}
             {!reading && (data?.agent || data?.launch === "shell") && (
-              <button onClick={() => window.confirm("Clear the screen? This also erases this pane's scrollback.") && void act(() => post(`${base}/clear`, {}))}>Clear</button>
+              <button onClick={() => void clearScreen()}>Clear</button>
             )}
             {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
             <SshPanel paneId={id} />
@@ -186,6 +192,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           </>
         ) : <div className="readonly">This pane is not running an agent: view only.</div>)
       )}
+      {node}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { usePoll } from "../hooks.ts";
 import { alertRoute, alertSub, filterAlerts } from "../logic.ts";
 import { go } from "../router.ts";
 import type { AlertItem } from "../types.ts";
+import { useAsk } from "../ui/AskBox.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
@@ -16,6 +17,7 @@ export function Alerts() {
   const [error, setError] = useState<string | null>(null);
   const [heldOnly, setHeldOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const { ask, node } = useAsk();
 
   // Looking at the list is what clears the badge on the moon button.
   useEffect(() => {
@@ -23,7 +25,7 @@ export function Alerts() {
   }, [list.data]);
 
   const clear = async () => {
-    if (!window.confirm("Clear the list of recent alerts?")) return;
+    if (!(await ask("Clear the list of recent alerts?", "clear the alert list"))) return;
     try {
       await post("/api/alerts/clear");
       list.reload();
@@ -86,6 +88,7 @@ export function Alerts() {
           );
         })}
       </main>
+      {node}
     </div>
   );
 }

@@ -510,3 +510,10 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .model-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-list .pad { padding: 10px 12px; }
 .new-build span { flex-basis: 100%; text-align: center; }
+
+/* A question the page asks in its own box, where window.confirm would show nothing (the phone app's WebView). */
+.ask-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.45); }
+.ask-box { width: min(100%, 22rem); padding: 16px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-card); }
+.ask-box p { margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
+.ask-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.ask-actions button { min-height: 44px; min-width: 64px; }

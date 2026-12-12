@@ -1,4 +1,5 @@
 import { go } from "../router.ts";
+import { useAsk } from "./AskBox.tsx";
 
 type Action = "new" | "resume" | "restart" | "close";
 
@@ -9,10 +10,19 @@ const ASK: Record<Action, (agent: string) => string> = {
   close: (a) => `Close ${a}? It is stopped.`,
 };
 
+/** The fixed name of each action, for the ask box's label and the usage log. */
+const ACT: Record<Action, string> = {
+  new: "start a new session",
+  resume: "resume the last session",
+  restart: "restart the agent",
+  close: "close the agent",
+};
+
 /** Replace the agent in this pane with a new or the last session, restart it, or close it. Each ends the running agent, so each asks first. */
 export function AgentControls({ agent, onAct }: { agent: string; onAct: (path: Action) => Promise<{ paneClosed?: boolean } | undefined> }) {
+  const { ask, node } = useAsk();
   const run = async (path: Action) => {
-    if (!window.confirm(ASK[path](agent))) return;
+    if (!(await ask(ASK[path](agent), ACT[path]))) return;
     const done = await onAct(path);
     if (done?.paneClosed) go("#/panes");
   };
@@ -25,6 +35,7 @@ export function AgentControls({ agent, onAct }: { agent: string; onAct: (path: A
         <button onClick={() => void run("restart")}>Restart</button>
         <button className="danger" onClick={() => void run("close")}>Close</button>
       </div>
+      {node}
     </details>
   );
 }

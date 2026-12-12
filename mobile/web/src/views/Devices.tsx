@@ -7,6 +7,7 @@ import { AndroidNotify } from "../ui/AndroidNotify.tsx";
 import { DigestSettings } from "../ui/DigestSettings.tsx";
 import { NotifyPrefs } from "../ui/NotifyPrefs.tsx";
 import { PairQr } from "../ui/PairQr.tsx";
+import { useAsk } from "../ui/AskBox.tsx";
 import { useState } from "react";
 
 interface Device {
@@ -21,10 +22,11 @@ interface Device {
 export function Devices() {
   const list = usePoll<{ devices: Device[] }>("/api/devices");
   const [error, setError] = useState<string | null>(null);
+  const { ask, node } = useAsk();
 
   const revoke = async (d: Device) => {
-    const ask = d.current ? `Revoke ${d.name}? That is this device: it is signed out.` : `Revoke ${d.name}? It is signed out.`;
-    if (!window.confirm(ask)) return;
+    const question = d.current ? `Revoke ${d.name}? That is this device: it is signed out.` : `Revoke ${d.name}? It is signed out.`;
+    if (!(await ask(question, "revoke the device"))) return;
     try {
       await del(`/api/devices/${d.id}`);
       list.reload();
@@ -58,6 +60,7 @@ export function Devices() {
           </div>
         ))}
       </main>
+      {node}
     </div>
   );
 }
