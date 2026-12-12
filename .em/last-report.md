@@ -33,5 +33,10 @@ Now a question past its deadline shows as expired in the Inbox the moment it is 
 In their place it keeps one line: This question expired before your answer reached it, or This question was already answered or withdrawn, so there is nothing left to re-tap.
 The Acknowledge-all summary speaks the same words when one of the questions it answers has died.
 Checks after my last edit, all passed: the gate tests (84 across six files, with new cases for the expiry and the wording), the type check of all three projects, the web build, and a headless-browser drive of both refusals against a stub server that refuses: each card lost its controls to the one line and kept its title.
+A routine's History now remembers how you left it: which runs you had open, and their Flow and Time sections, stay that way on your phone between visits.
+A run you never touched still opens by itself when it is the newest, so today's run shows its steps without a tap.
+Reading an older run again no longer costs a tap per run and per section; closing the newest run stays closed.
+Nothing else on the dashboard changes, and nothing moves between phones: each phone keeps its own memory.
+Checks after my last edit, all passed: a headless-browser drive of the Inbox against a stub server (open runs and Flow survived a reload, a History left open loaded its runs at once, no page errors), the type check of all three projects, and the web build.
 Not tried on a real phone, and the running dashboard needs a restart before the change shows.
 Nothing needs your decision; nothing was committed.
