@@ -6,19 +6,25 @@ export interface Polled<T> {
   data: T | null;
   error: string | null;
   loading: boolean;
+  /** The poll stopped asking: one read answered the `gone` test, so the thing asked for is gone for good. */
+  stopped: boolean;
   reload: () => void;
 }
 
-/** Fetches `url` now and every `ms` while the page is visible; keeps the last good data on error. ms=0 fetches once. */
-export function usePoll<T>(url: string | null, ms = 0): Polled<T> {
+/** Fetches `url` now and every `ms` while the page is visible; keeps the last good data on error. ms=0 fetches once.
+ * `gone`, when given, is asked about every failed read: a read that answers it means the thing asked for is gone for
+ * good, so the loop stops asking (`stopped` goes true) instead of re-arming; a refresh gives one more try. */
+export function usePoll<T>(url: string | null, ms = 0, gone?: (err: unknown) => boolean): Polled<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(url !== null);
+  const [stopped, setStopped] = useState(false);
   const [tick, setTick] = useState(0);
   const alive = useRef(true);
 
   useEffect(() => {
     alive.current = true;
+    setStopped(false);
     if (url === null) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let misses = 0;
@@ -34,6 +40,12 @@ export function usePoll<T>(url: string | null, ms = 0): Polled<T> {
             setError(null);
           }
         } catch (err) {
+          // Polls don't ask the dead: the answer says this is gone for good, so the loop ends and the reader
+          // keeps showing what it has. A blip (no signal, a restart) is not gone and keeps polling.
+          if (gone?.(err)) {
+            if (alive.current) { setStopped(true); setLoading(false); }
+            return;
+          }
           misses++;
           if (alive.current && !(ms > 0 && quietMiss(err, misses, had))) setError((err as Error).message);
         }
@@ -50,7 +62,7 @@ export function usePoll<T>(url: string | null, ms = 0): Polled<T> {
   }, [url, ms, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { data, error, loading, reload };
+  return { data, error, loading, stopped, reload };
 }
 
 /** A true/false setting kept in this browser. */
