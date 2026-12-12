@@ -18,7 +18,7 @@ export async function get<T>(url: string): Promise<T> {
     throw new Error("unauthorized");
   }
   const body = await readBody<T>(res);
-  if (body.ok === false) throw new Error(body.error ?? "Request failed");
+  if (body.ok === false) throw Object.assign(new Error(body.error ?? "Request failed"), { status: res.status });
   return body;
 }
 
@@ -30,7 +30,7 @@ export async function post<T = { ok: boolean }>(url: string, data?: unknown): Pr
   });
   reportRequest("POST", url, res.status);
   const body = await readBody<T>(res);
-  if (body.ok === false) throw new Error(body.error ?? "Request failed");
+  if (body.ok === false) throw Object.assign(new Error(body.error ?? "Request failed"), { status: res.status });
   return body;
 }
 

@@ -478,6 +478,9 @@ export function paneGone(error: string | null | undefined): boolean {
   return error === "Pane no longer exists.";
 }
 
+/** Whether a failed transcript read says the session file itself is gone (its 404). A blip or an unreachable dashboard says the phone blinked: the next read may still work, so only the 404 stops the asking. */
+export const sessionGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;
+
 /** What to tell the reader when the server answered with something that is not JSON, or (status 0) did not answer at all: the browser's own text for that ("Failed to fetch", "Load failed") says nothing a person can act on. */
 export function badReply(status: number): string {
   if (status === 0) return "The dashboard can't be reached. Check the connection and try again.";

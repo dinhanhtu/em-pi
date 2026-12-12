@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { canHighlight } from "../highlight.ts";
-import { groupEntries, mergeLatest, scrollEnds } from "../logic.ts";
+import { groupEntries, mergeLatest, scrollEnds, sessionGone } from "../logic.ts";
 import type { Entry, Hit, Jump, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
@@ -44,6 +44,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   const [matchQuery, setMatchQuery] = useState<string | null>(null); // the word a search result was opened for: marked in every loaded message
   const [selecting, setSelecting] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false); // the session file is no longer there: live reading stops asking for it
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const restore = useRef<number | null>(null); // scrollHeight before older messages were added
@@ -91,6 +92,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
       }
       onPageRef.current?.(next);
     } catch (err) {
+      if (sessionGone(err)) setGone(true);
       if (mode !== "merge") setError((err as Error).message);
     } finally {
       inflight.current = false;
@@ -101,6 +103,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   useEffect(() => {
     current.current = id;
     inflight.current = false;
+    setGone(false);
     setEntries([]);
     setLater(null);
     setHitId(null);
@@ -117,10 +120,10 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   }, [load, id]);
 
   useEffect(() => {
-    if (!live || selecting || later !== null) return; // the newest messages would replace the first ones
+    if (!live || selecting || later !== null || gone) return; // the newest messages would replace the first ones; a gone session never answers again
     const t = setInterval(() => document.visibilityState === "visible" && void load(null, "merge"), 4000);
     return () => clearInterval(t);
-  }, [live, selecting, later, load]);
+  }, [live, selecting, later, gone, load]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -165,7 +168,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
     window.getSelection()?.removeAllRanges();
     setPickError(null);
     setSelecting(false);
-    if (live && later === null) void load(null, "merge"); // catch up on what came meanwhile
+    if (live && later === null && !gone) void load(null, "merge"); // catch up on what came meanwhile
   };
   const { pins, pinOf, unpin } = usePins(id, { project: page?.project, title: page?.title });
   const found = useMatches(box, entries, matchQuery);
@@ -208,6 +211,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
         {entries.length > 0 && !selecting && <CopyAll key={id} id={id}>{pins.length > 0 && <button className="chip-btn" onClick={() => setShowPins(true)}>Pinned {pins.length}</button>}</CopyAll>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
         {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} pinOf={pinOf} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} pin={pinOf(b.entry)} />))}
+        {gone && entries.length > 0 && <div className="notice">This session is no longer there — these are its last messages.</div>}
         {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}
         {busy && entries.length === 0 && <div className="notice">Loading…</div>}
