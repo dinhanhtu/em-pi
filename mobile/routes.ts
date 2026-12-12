@@ -1,6 +1,6 @@
 // HTTP routes added for the remote control plane (contracts EPI-RCP-CT-001 and EPI-STR-CT-001).
 
-import { MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
+import { decodePaneId, MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
 import { readBattery, readCpu, readDisk, readMemory } from "./system.ts";
@@ -59,8 +59,8 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|bottom|top|scroll|clear)$/);
   if (pane) {
     const [, rawId, action] = pane;
-    const paneId = decodeURIComponent(rawId!);
-    if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
+    const paneId = decodePaneId(rawId!);
+    if (!paneId) return fail(400, "Bad pane id.");
     if (action === "screen" && req.method === "GET") {
       if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
       return result(await getScreen(paneId, Number(url.searchParams.get("lines") ?? 60), url.searchParams.get("color") === "1"));

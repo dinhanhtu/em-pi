@@ -490,6 +490,9 @@ export function paneGone(error: string | null | undefined): boolean {
   return error === "Pane no longer exists.";
 }
 
+/** Whether a pane's screen error says the link's pane address is not one this dashboard uses (an older link, or a shared one whose % encoding was flattened): no pane can ever answer it, so like a closed pane the view stops asking. */
+export const badPaneId = (error: string | null | undefined): boolean => error === "Bad pane id.";
+
 /** Whether a failed transcript read says the session file itself is gone (its 404). A blip or an unreachable dashboard says the phone blinked: the next read may still work, so only the 404 stops the asking. */
 export const sessionGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;
 

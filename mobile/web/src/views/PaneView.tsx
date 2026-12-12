@@ -3,7 +3,7 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { activeMute, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, plainScreen, unmuteLabel } from "../logic.ts";
+import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, plainScreen, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
 import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
@@ -30,9 +30,9 @@ import { SshPanel } from "../ui/SshPanel.tsx";
 
 export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | null }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
-  const [closed, setClosed] = useState(false); // once the pane is gone every poll would only 404 again, and each 404 reached the usage log
+  const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
-  if (!closed && paneGone(screen.error)) setClosed(true);
+  if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const { ask, node } = useAsk();
   const clearScreen = async () => {
@@ -84,7 +84,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const mute = (minutes: number) => void act(() => post(`${base}/mute`, { minutes }));
   const ghost = usePoll<{ ghost: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
 
-  if (paneGone(screen.error)) {
+  if (paneGone(screen.error) || badPaneId(screen.error)) {
     return (
       <div className="pane">
         <header className="topbar">
@@ -92,7 +92,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
         </header>
         <div className="notice" role="alert">
-          This pane has closed: its agent or terminal ended, or tmux restarted.
+          {badPaneId(screen.error) ? "This link's pane address is not one this dashboard uses, so no pane can answer it. Pick the pane from the list." : "This pane has closed: its agent or terminal ended, or tmux restarted."}
           <div className="actions" style={{ justifyContent: "center" }}><button className="primary" onClick={() => go("#/panes")} style={{ minHeight: 44 }}>Back to panes</button></div>
         </div>
       </div>

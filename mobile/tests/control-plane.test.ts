@@ -201,6 +201,16 @@ describe("routes", () => {
     expect((await call(post("/api/panes/%251/key", { key: "q" }, auth), c))?.status).toBe(400);
   });
 
+  test("a flattened link's raw percent escape reads as a bad id, not a crash", async () => {
+    const c = ctx("t");
+    // "%99" is no valid escape (decodeURIComponent throws), "%12" decodes to a control byte.
+    for (const raw of ["%99", "%zz", "%12"]) {
+      const r = await call(req(`/api/panes/${raw}/screen`, { headers: auth }), c);
+      expect(r?.status).toBe(400);
+      expect(await r?.json()).toEqual({ ok: false, error: "Bad pane id." });
+    }
+  });
+
   test("finish events through a proxy are refused, direct ones are accepted", async () => {
     const c = ctx("t");
     expect((await call(post("/api/notify", { agent: "omp" }, { ...auth, "cf-connecting-ip": "1.1.1.1" }), c))?.status).toBe(403);

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
-import { paneGone, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
+import { parseHash } from "../web/src/hash.ts";
+import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -653,6 +654,19 @@ test("paneGone is true only for the server's closed-pane error, not for a failed
   expect(paneGone("Pane no longer exists.")).toBe(true);
   expect(paneGone("The dashboard can't be reached. Check the connection and try again.")).toBe(false);
   expect(paneGone(null)).toBe(false);
+});
+
+test("badPaneId is true only for the server's rejected-address error, not for a closed pane or a blip", () => {
+  expect(badPaneId("Bad pane id.")).toBe(true);
+  expect(badPaneId("Pane no longer exists.")).toBe(false);
+  expect(badPaneId("The server sent an unexpected reply (500).")).toBe(false);
+  expect(badPaneId(null)).toBe(false);
+});
+
+test("parseHash survives a flattened link's invalid escape instead of throwing", () => {
+  expect(parseHash("#/pane/%99")).toEqual({ name: "pane", id: "%99" }); // kept raw: the pane view reports it
+  expect(parseHash("#/pane/%250")).toEqual({ name: "pane", id: "%0" }); // a real link still decodes
+  expect(parseHash("#/session/s/42/%99")).toEqual({ name: "session", id: "s", jump: { at: 42, hit: "%99" } });
 });
 
 test("sessionGone is true only for a read the server answered with 404, not for a blip or a failed request", () => {

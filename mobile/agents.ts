@@ -60,3 +60,14 @@ export const isAllowedKey = (key: unknown): key is string => keyBytes(key) !== n
 
 export const MAX_LINE_CHARS = 4000;
 export const PANE_ID_RE = /^%\d+$/;
+// A link a chat app flattened can arrive with a raw, half-decoded escape: "%12" decodes to a control
+// byte, "%99" is no escape at all. Route both as a bad id instead of throwing URIError out of the handler.
+export function decodePaneId(raw: string): string | null {
+  let id: string;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  return PANE_ID_RE.test(id) ? id : null;
+}
