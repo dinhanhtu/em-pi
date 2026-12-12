@@ -14,4 +14,13 @@ A tap is unchanged, and Enter, y, n and ^C still send once however long you hold
 Checks after my last edit, all passed: typecheck, the web build, the full mobile suite (1294 tests), and a live browser drive: one tap sent one key, a one-second hold sent five, a held y sent one, sliding off stopped the repeats.
 Not verified on a real phone.
 Nothing is committed; my files sit beside the other agents' uncommitted work.
+Built: the This PC panel now says when the PC sidecar is down, and heals itself.
+Before, a down sidecar printed its raw error text inside the panel and stayed that way until you left and came back.
+Now the panel first asks quietly; if the sidecar is down you read "The PC sidecar is not running. Start pcnode and try again." with a Retry button.
+While that notice is up it re-asks every 4 seconds, so the panel appears on its own the moment pcnode starts.
+If the dashboard itself is unreachable it says so instead, and a signed-out phone says to reload.
+Once the panel is up it stops asking in the background; Reload still re-checks and refreshes it.
+Checks after my last edit, all passed: typecheck, the web build, the full mobile suite (1301 tests).
+Also drove it in a browser: down showed the notice, the panel appeared by itself when the sidecar came up, and a die/reload/heal cycle worked.
+Not verified on a real phone. Nothing committed; my files sit beside the other agents' uncommitted work.
 Say "commit and push" if you want it in.

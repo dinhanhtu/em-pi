@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pcPanelNote, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -476,6 +476,23 @@ describe("badReply", () => {
     expect(badReply(401)).toContain("Signed out");
     expect(badReply(200)).toContain("Reload the app");
     expect(badReply(500)).toBe("The server sent an unexpected reply (500).");
+  });
+});
+
+describe("pcPanelNote", () => {
+  test("a page answer shows the panel; a refusal says why in the server's own words", () => {
+    expect(pcPanelNote(200, null)).toBeNull(); // the sidecar answered with its page
+    expect(pcPanelNote(302, null)).toBeNull(); // a redirect the browser followed to a page
+    expect(pcPanelNote(502, "The PC sidecar is not running. Start pcnode and try again.")).toBe("The PC sidecar is not running. Start pcnode and try again.");
+    expect(pcPanelNote(403, "No access token configured; write actions are disabled.")).toBe("No access token configured; write actions are disabled.");
+  });
+  test("a probe that never reached the dashboard is the connection, not pcnode", () => {
+    expect(pcPanelNote(null, null)).toBe("The dashboard can't be reached. Check the connection and try again.");
+  });
+  test("a refusal with no readable reason falls back to generic words", () => {
+    expect(pcPanelNote(500, null)).toContain("isn't answering (500)");
+    expect(pcPanelNote(500, null)).toContain("Start pcnode");
+    expect(pcPanelNote(401, "unauthorized")).toContain("Signed out"); // the raw word is not what to do about it
   });
 });
 

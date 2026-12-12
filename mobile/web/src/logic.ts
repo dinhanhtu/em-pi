@@ -658,3 +658,16 @@ export function unmuteLabel(mutedUntil: number): string {
 export function validChoice<T extends string>(raw: string | null, allowed: readonly T[], initial: T): T {
   return raw !== null && (allowed as readonly string[]).includes(raw) ? (raw as T) : initial;
 }
+
+/** What the PC panel shows when its probe does not answer with a page. A probe that never reached the dashboard
+ * (`status` null, the fetch threw) is the connection; a refused proxy or sidecar carries its own reason in
+ * `message` (the proxy says *"The PC sidecar is not running. Start pcnode and try again."*), which beats any guess
+ * the phone could make. A reachable answer that is not a page (a sign-out, an unexpected code) falls back to the
+ * generic words. `null` means the panel answered with a page, so the frame should be shown. */
+export function pcPanelNote(status: number | null, message: string | null): string | null {
+  if (status === null) return badReply(0);
+  if (status >= 200 && status < 400) return null;
+  if (status === 401) return badReply(401); // the body says only "unauthorized", which is not what to do about it
+  if (message) return message;
+  return `The PC panel isn't answering (${status}). Start pcnode on the PC and try again.`;
+}
