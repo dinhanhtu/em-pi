@@ -3,7 +3,7 @@ import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
 import { panelHealthAnswer, panelPageOf, piAutoRefreshDue, piPanelNote } from "../logic.ts";
 import { useStoredFlag } from "../hooks.ts";
-import { panelPage, rememberPanelPage } from "../panelPages.ts";
+import { panelPlace, rememberPanelPlace } from "../panelPages.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
 /** How often the panel asks: while it is down, so it appears by itself once the Pi boots or the network heals;
@@ -52,9 +52,9 @@ async function askHealth(): Promise<"ok" | "ask" | "none"> {
  * notice and self-heals once the Pi answers again. A Pi that answers no `/health` falls back to the page check as
  * the heartbeat.
  *
- * The panel also stays on the page you were reading: the framed page reports its own address (same-origin behind the
- * proxy), so the page you left it at is what a return, a Reload or a down-and-heal brings back, and a page the Pi no
- * longer serves comes back at its top instead of reading as a dead panel.
+ * The panel also stays where you were reading: the framed page reports its own address (same-origin behind the
+ * proxy), so the page you left it at — and how far down you had scrolled on it — is what a return, a Reload or a
+ * down-and-heal brings back, and a page the Pi no longer serves comes back at its top instead of reading as dead.
  *
  * And it keeps itself fresh while you watch: the Pi's page refreshes the parts it marks live, but a static listing
  * (a Browse folder, the Library) sits at whatever it loaded, so a frame whose own markup has not moved for a minute
@@ -66,15 +66,47 @@ export function PiDash() {
   const [note, setNote] = useState<string | null | undefined>(undefined); // undefined: the first check has not answered yet
   const alive = useRef(true);
   const healthless = useRef(false); // a Pi that answers no /health: the page check alone keeps the beat
-  const where = useRef<string>(panelPage("pi") ?? PI_TOP); // the page the panel stands at, followed as the frame moves
+  const where = useRef<string>(panelPlace("pi")?.page ?? PI_TOP); // the page the panel stands at, followed as the frame moves
   const [at, setAt] = useState<string>(where.current); // what the frame is mounted at; it does not follow in-frame taps
   const [auto, setAuto] = useStoredFlag("pi-auto-refresh", true); // the panel re-reads a page that sits still
   const frame = useRef<HTMLIFrameElement | null>(null);
   const lastTouch = useRef(0); // a gesture inside the frame: the reader is using the page
   const lastChange = useRef(Date.now()); // the frame's own markup moved (its live regions refreshed)
-  const savedScroll = useRef<number | null>(null); // the place a re-read should take back
+  const savedScroll = useRef<{ page: string; y: number } | null>(null); // the place a re-read should take back
   const watching = useRef<MutationObserver | null>(null);
   const noteTouch = useCallback(() => { lastTouch.current = Date.now(); }, []);
+  /** Keep the spot the frame stands at, so a phone that closes the app or dies mid-read comes back to it. The
+   * panel's top is where every visit starts anyway, so a place is only kept for a page worth returning to. */
+  const savePlace = useCallback(() => {
+    if (where.current === PI_TOP) return;
+    try {
+      const y = frame.current?.contentWindow?.scrollY;
+      if (typeof y === "number") rememberPanelPlace("pi", where.current, y);
+    } catch {
+      /* the frame left this origin: there is no readable place */
+    }
+  }, []);
+  const lastSave = useRef(0);
+  const dueSave = useRef(0);
+  const noteScroll = useCallback(() => {
+    const write = () => {
+      dueSave.current = 0;
+      lastSave.current = Date.now();
+      savePlace();
+    };
+    const wait = lastSave.current + 500 - Date.now();
+    if (wait <= 0) write();
+    // one write per half a second: a flick costs one, and the rest it lands on is kept too
+    else if (!dueSave.current) dueSave.current = window.setTimeout(write, wait);
+  }, [savePlace]);
+  useEffect(() => {
+    const leave = () => savePlace(); // a reload or an app close saves the spot while the frame is still readable
+    window.addEventListener("beforeunload", leave);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      if (dueSave.current) window.clearTimeout(dueSave.current);
+    };
+  }, [savePlace]);
   useEffect(() => () => {
     alive.current = false;
     watching.current?.disconnect();
@@ -87,7 +119,7 @@ export function PiDash() {
       const top = await askPage(PI_TOP);
       if (!alive.current) return;
       if (top.status !== null && top.status >= 200 && top.status < 400) {
-        rememberPanelPage("pi", null);
+        rememberPanelPlace("pi", null);
         where.current = PI_TOP;
         setAt(PI_TOP);
       }
@@ -113,19 +145,24 @@ export function PiDash() {
     }
     if (!/^https?:/i.test(href)) return; // the blank document shown before the panel's own page arrives
     const page = panelPageOf(href);
-    rememberPanelPage("pi", page);
+    // A re-read of the page you stand on keeps the spot you had read to; a move to another page starts at its top.
+    rememberPanelPlace("pi", page, page !== null && page === where.current ? panelPlace("pi")?.y ?? 0 : 0);
     where.current = page ?? PI_TOP;
     const el = event.currentTarget;
     const win = el.contentWindow;
     if (win) {
-      // noteTouch is stable, so re-loads onto the same window add the listener once.
+      // noteTouch and noteScroll are stable, so re-loads onto the same window add each listener once.
       for (const type of TOUCH_TYPES) win.addEventListener(type, noteTouch, true);
+      win.addEventListener("scroll", noteScroll, { passive: true });
     }
     const place = savedScroll.current;
     savedScroll.current = null;
-    if (place !== null) {
+    // a frame that remounted on its own (a death that healed) has no pending place in memory: the kept one says it
+    const kept = panelPlace("pi");
+    const back = place ?? (kept && kept.page === (page ?? PI_TOP) && kept.y > 0 ? kept : null);
+    if (back !== null && back.page === (page ?? PI_TOP)) {
       try {
-        win?.scrollTo(0, place);
+        win?.scrollTo(0, back.y);
       } catch {
         /* the frame left this origin between the save and the restore */
       }
@@ -140,7 +177,7 @@ export function PiDash() {
     } catch {
       watching.current = null; // a frame that left this origin cannot be watched
     }
-  }, [noteTouch]);
+  }, [noteTouch, noteScroll]);
   useEffect(() => {
     const t = setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -162,7 +199,7 @@ export function PiDash() {
   const remount = useCallback(() => {
     try {
       const y = frame.current?.contentWindow?.scrollY;
-      savedScroll.current = typeof y === "number" && y > 0 ? y : null;
+      savedScroll.current = typeof y === "number" && y > 0 ? { page: where.current, y } : null;
     } catch {
       savedScroll.current = null; // a frame that left this origin has no readable place
     }

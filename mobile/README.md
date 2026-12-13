@@ -1026,10 +1026,13 @@ the page check, a blip keeps the frame, and a real death shows the notice and se
 at the bottom of the screen and an iframe reports no safe-area inset of its own, so `.pi-frame-wrap` reserves the app's
 `--safe-bottom` around it.
 Because the frame is same-origin behind the proxy it also reports its own address, so the page you left it at —
-*Wi-Fi*, or one folder of *Browse* with its query — is what a return, a *Reload* or a down-and-heal brings back. It is
-kept for a week (`panelPageOf` in `logic.ts`, `panelPages.ts`); the panel's internal reads (`/pi/frag/…`) and its
-commands (`/pi/act/…`, which would run again) are never kept, and a kept page the Pi has stopped serving opens the
-panel at its top instead of reading as a dead one.
+*Wi-Fi*, or one folder of *Browse* with its query — and how far down you had scrolled on it are what a return, a
+*Reload* or a down-and-heal brings back. It is kept for a week (`panelPageOf` in `logic.ts`, `panelPages.ts`); the
+panel's internal reads (`/pi/frag/…`) and its commands (`/pi/act/…`, which would run again) are never kept, and a
+kept page the Pi has stopped serving opens the panel at its top instead of reading as a dead one. The spot rides the
+same kept line: scrolling the frame writes it, one write per half a second at most, so a phone that closes the app
+without warning comes back to the same place, while a move to another page starts at its top again and the panel's
+own top has no place to keep.
 
 While you watch, the panel also keeps itself fresh: the Pi's page refreshes the parts it marks live, but a *Browse*
 folder or a *Library* listing is static markup, and a poller that silently stops freezes even the live numbers. So a
