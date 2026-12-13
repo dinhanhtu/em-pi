@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { go } from "../router.ts";
-import { pcHealthAnswer, pcPanelNote } from "../logic.ts";
+import { pcPanelNote, panelHealthAnswer } from "../logic.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
 /** How often the panel asks: while it is down, so it appears on its own once pcnode starts; while it is up, a
@@ -11,9 +11,10 @@ const PROBE_MS = 4000;
 async function askHealth(): Promise<"ok" | "ask" | "none"> {
   try {
     const res = await fetch("/pcnode/health", { cache: "no-store" });
-    return pcHealthAnswer(res.status);
+    return panelHealthAnswer(res.status);
   } catch {
-    return pcHealthAnswer(null); // the dashboard itself did not answer
+    return panelHealthAnswer(null); // the dashboard itself did not answer
+
   }
 }
 

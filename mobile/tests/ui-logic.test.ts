@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, pcHealthAnswer, pcPanelNote, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, pcPanelNote, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -496,18 +496,18 @@ describe("pcPanelNote", () => {
   });
 });
 
-describe("pcHealthAnswer", () => {
+describe("panelHealthAnswer", () => {
   test("an answering sidecar keeps the frame; a refusal sends the page check to say why", () => {
-    expect(pcHealthAnswer(200)).toBe("ok"); // the sidecar answers "ok"
-    expect(pcHealthAnswer(302)).toBe("ok"); // a redirect the browser followed to a page
-    expect(pcHealthAnswer(502)).toBe("ask"); // the proxy could not reach the sidecar
-    expect(pcHealthAnswer(401)).toBe("ask"); // signed out: the page check carries those words
-    expect(pcHealthAnswer(null)).toBe("ask"); // the dashboard itself did not answer
+    expect(panelHealthAnswer(200)).toBe("ok"); // the sidecar answers "ok"
+    expect(panelHealthAnswer(302)).toBe("ok"); // a redirect the browser followed to a page
+    expect(panelHealthAnswer(502)).toBe("ask"); // the proxy could not reach the sidecar
+    expect(panelHealthAnswer(401)).toBe("ask"); // signed out: the page check carries those words
+    expect(panelHealthAnswer(null)).toBe("ask"); // the dashboard itself did not answer
   });
   test("an older pcnode without a health route makes the page check the heartbeat", () => {
-    expect(pcHealthAnswer(404)).toBe("none");
-    expect(pcHealthAnswer(405)).toBe("none");
-    expect(pcHealthAnswer(501)).toBe("none");
+    expect(panelHealthAnswer(404)).toBe("none");
+    expect(panelHealthAnswer(405)).toBe("none");
+    expect(panelHealthAnswer(501)).toBe("none");
   });
 });
 

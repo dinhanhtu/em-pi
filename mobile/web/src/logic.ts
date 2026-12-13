@@ -684,11 +684,12 @@ export function piPanelNote(status: number | null, message: string | null): stri
   return `The Pi panel isn't answering (${status}). Retry in a moment.`;
 }
 
-/** What the cheap `/health` ask says while the panel's frame is already mounted: `ok` the sidecar answers and the
+/** What a panel's cheap `/health` ask says while its frame is already mounted: `ok` the upstream answers and the
  * frame stays; `ask` it refused or did not answer, which the page check must confirm — only the page check's
- * answer carries the notice's words, so a blip leaves the frame alone; `none` this pcnode has no health route
- * (an older sidecar), so the page check itself becomes the heartbeat. */
-export function pcHealthAnswer(status: number | null): "ok" | "ask" | "none" {
+ * answer carries the notice's words, so a blip leaves the frame alone; `none` this upstream has no health route
+ * (an older pcnode, the Pi as it stands today), so the page check itself becomes the heartbeat. */
+export function panelHealthAnswer(status: number | null): "ok" | "ask" | "none" {
+
   if (status === null) return "ask"; // the dashboard did not answer — the page check has the words for that
   if (status >= 200 && status < 400) return "ok";
   if (status === 404 || status === 405 || status === 501) return "none";
