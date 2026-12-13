@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { paneHash, parseHash, sessionHash } from "./hash.ts";
+import { landingTab } from "./tabMemory.ts";
 import type { Route } from "./types.ts";
 
 export { paneHash, sessionHash };
@@ -11,7 +12,8 @@ export const go = (path: string): void => {
 export const terminalHash = (id: string): string => `#/terminal/${encodeURIComponent(id)}`;
 export const gitHash = (id: string): string => `#/git/${encodeURIComponent(id)}`;
 
-/** Notification links arrive as /?pane=%12 the daily summary opens /?view=stats, and the Android app opens /?share=1 after another app shared something: turn that into a hash route once. */
+/** Notification links arrive as /?pane=%12 the daily summary opens /?view=stats, and the Android app opens /?share=1 after another app shared something: turn that into a hash route once.
+ * With no link and no hash — the app opened fresh — land on the tab you last stood on instead of Panes. */
 export function adoptDeepLink(): void {
   const params = new URLSearchParams(location.search);
   const pane = params.get("pane");
@@ -19,6 +21,10 @@ export function adoptDeepLink(): void {
   else if (params.get("share")) history.replaceState(null, "", "/#/share");
   else if (params.get("view") === "stats") history.replaceState(null, "", "/#/stats");
   else if (params.get("view") === "inbox") history.replaceState(null, "", "/#/inbox");
+  else if (!location.hash) {
+    const tab = landingTab();
+    if (tab && tab !== "panes") history.replaceState(null, "", `/#/${tab}`); // Panes is where an empty hash already goes
+  }
 }
 
 export function useRoute(): Route {

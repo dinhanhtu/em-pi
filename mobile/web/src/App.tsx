@@ -3,6 +3,7 @@ import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll, useScrollPlace } from "./hooks.ts";
 import { panesPollMs } from "./logic.ts";
 import { inboxCount, inboxLabel, tabTitle } from "./routineLogic.ts";
+import { rememberTab } from "./tabMemory.ts";
 import { useRoute, go, paneHash } from "./router.ts";
 import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
@@ -57,6 +58,11 @@ export function App() {
     if (needsYou > 0) void navigator.setAppBadge?.(needsYou).catch(() => {});
     else void navigator.clearAppBadge?.().catch(() => {});
   }, [needsYou]);
+
+  useEffect(() => {
+    // A fresh opening of the app lands here, so the tab you last stood on is the one you get back.
+    rememberTab(route.name);
+  }, [route.name]);
 
   useEffect(() => {
     // A notification tap focuses an already-open window instead of loading a new one.

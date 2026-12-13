@@ -995,6 +995,14 @@ newest or at the oldest page reached instead. Reaching the bottom (or *Latest*, 
 the next visit opens at the newest again. Tool-group rows count: a message inside a collapsed group lands on its
 group (`data-mid` on every bubble root in `Bubbles.tsx`).
 
+**A fresh opening lands on the tab you left it at.** The app always opened at Panes, so a phone that lives in Tasks or
+Stats paid a tap on every reopening. The tab you last stood on is kept for a week (`tabMemory.ts`, its own localStorage
+line beside the reading places and the panel pages). Deep views — a pane, a session, the Pi, the PC — are detours, not
+tabs, so they never become the landing spot. A hash that is already there (a reload, a bookmark, a notification tap)
+keeps its own page, a link like `/?view=stats` wins over the kept tab, and a kept tab that is not one of the four (old
+storage, a hand-edited line) opens Panes as if nothing was kept (`adoptDeepLink` in `router.ts`; `rememberTab` in
+`App.tsx`).
+
 **The PC panel waits instead of showing its error.** *This PC* embeds the pcnode sidecar through the `/pcnode/` proxy. While the sidecar is down the proxy answers a JSON 502, and the frame used to render that text as the panel with nothing recovering on its own. The view now asks with a small fetch first: a down panel shows *The PC sidecar is not running. Start pcnode and try again.* (the proxy's own words, or *The dashboard can't be reached…* when the dashboard itself is what failed) with a *Retry* button, and re-asks every 4 s while the page is open, so the panel appears by itself once pcnode starts. The frame is only mounted when the panel answers with a page. While the frame is open the same 4 s keeps a heartbeat on the sidecar's cheap `/health` route: a refused ask is confirmed with the page check, so a blip leaves the frame alone, but a sidecar that dies mid-visit is replaced by the same notice — and returns by itself once pcnode answers again. An older sidecar without `/health` keeps the full page check as its heartbeat. (`pcPanelNote` and `panelHealthAnswer` in `logic.ts`.)
 
 **The Pi panel proxies the Pi's own dashboard.** *Pi* shows the Raspberry Pi's dashboard inside the app — player,
