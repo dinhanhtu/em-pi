@@ -672,6 +672,18 @@ export function pcPanelNote(status: number | null, message: string | null): stri
   return `The PC panel isn't answering (${status}). Start pcnode on the PC and try again.`;
 }
 
+/** What the Pi panel shows when its probe does not answer with a page. The Pi is proxied through this app (`/pi/`),
+ * so a panel that is down is the PC's connection to the Pi, not the phone's: `status` null means the dashboard
+ * itself did not answer, a 502 is the proxy saying the Pi is unreachable (its own words, which name the Pi), and
+ * an unconfigured server is a 503. `null` means the panel answered with a page, so the frame should be shown. */
+export function piPanelNote(status: number | null, message: string | null): string | null {
+  if (status === null) return badReply(0);
+  if (status >= 200 && status < 400) return null;
+  if (status === 401) return badReply(401); // the body says only "unauthorized", which is not what to do about it
+  if (message) return message;
+  return `The Pi panel isn't answering (${status}). Retry in a moment.`;
+}
+
 /** What the cheap `/health` ask says while the panel's frame is already mounted: `ok` the sidecar answers and the
  * frame stays; `ask` it refused or did not answer, which the page check must confirm — only the page check's
  * answer carries the notice's words, so a blip leaves the frame alone; `none` this pcnode has no health route

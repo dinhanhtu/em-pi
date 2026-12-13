@@ -987,6 +987,21 @@ Stats share the one scroll box in `App.tsx`; Inbox, Projects, Alerts and Pinned 
 
 **The PC panel waits instead of showing its error.** *This PC* embeds the pcnode sidecar through the `/pcnode/` proxy. While the sidecar is down the proxy answers a JSON 502, and the frame used to render that text as the panel with nothing recovering on its own. The view now asks with a small fetch first: a down panel shows *The PC sidecar is not running. Start pcnode and try again.* (the proxy's own words, or *The dashboard can't be reached…* when the dashboard itself is what failed) with a *Retry* button, and re-asks every 4 s while the page is open, so the panel appears by itself once pcnode starts. The frame is only mounted when the panel answers with a page. While the frame is open the same 4 s keeps a heartbeat on the sidecar's cheap `/health` route: a refused ask is confirmed with the page check, so a blip leaves the frame alone, but a sidecar that dies mid-visit is replaced by the same notice — and returns by itself once pcnode answers again. An older sidecar without `/health` keeps the full page check as its heartbeat. (`pcPanelNote` and `pcHealthAnswer` in `logic.ts`.)
 
+**The Pi panel proxies the Pi's own dashboard.** *Pi* shows the Raspberry Pi's dashboard inside the app — player,
+library, browse, Bluetooth, Wi-Fi, system — from `/pi/*` (`pi-routes.ts`), a proxy to the Pi rather than a frame at the
+Pi's own address. The Pi's own name is tailnet-only (`tailscale serve`), so a phone away from home reaches em-pi
+through its tunnel and nothing else, and a cross-origin frame would give the page no way to say why it is blank. Behind
+the proxy the panel needs no Tailscale, no LAN route and no second password: only the session the app already has.
+`EM_PI_URL` — an `EnvironmentFile=` drop-in beside the mobile unit — names the Pi's origin as the *PC* reaches it (the
+tailnet address, `http://100.89.17.83:8080`, because the Pi may be on any Wi-Fi and the PC cannot resolve `.local` or
+ts.net names). The Pi serves its pages at its own root and every URL it emits is root-absolute, so the proxy moves
+`href`, `src`, `action` and `data-live` values, upstream `Location` headers and the manifest's `start_url`/`scope`/icon
+paths under `/pi/`; the poller's fetch URL comes from `data-live`, so it follows for free. While the Pi is unreachable
+the proxy answers a JSON 502 and the panel shows its words with a *Retry*, re-asking every 5 s so it appears by itself
+once the Pi boots; the frame is only mounted while the panel answers with a page. The framed page keeps its own tab bar
+at the bottom of the screen and an iframe reports no safe-area inset of its own, so `.pi-frame-wrap` reserves the app's
+`--safe-bottom` around it.
+
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
 
 **OK all.** When two or more open Inbox questions only offer *OK*, a button above them says *OK all N* and answers them one after another. It stops at the first one the server refuses and shows why, so the rest stay on the list for you to read (`AckAll`, `ackGates` and `answerEach`). A question with other options never counts.

@@ -8,7 +8,7 @@ import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
-import { MonitorIcon, MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
+import { MonitorIcon, MoonIcon, PhoneIcon, PiIcon, PinIcon } from "./ui/icons.tsx";
 import { SnoozeBar } from "./ui/SnoozeBar.tsx";
 import { AutopilotBanner } from "./ui/AutopilotBanner.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
@@ -20,6 +20,7 @@ import { Devices } from "./views/Devices.tsx";
 import { ShareTarget } from "./views/ShareTarget.tsx";
 import { Projects } from "./views/Projects.tsx";
 import { PcNode } from "./views/PcNode.tsx";
+import { PiDash } from "./views/PiDash.tsx";
 import { Sessions } from "./views/Sessions.tsx";
 import { Stats } from "./views/Stats.tsx";
 import { Tasks } from "./views/Tasks.tsx";
@@ -74,6 +75,7 @@ export function App() {
   if (route.name === "session") return <Transcript id={route.id} jump={route.jump} />;
   if (route.name === "devices") return <Devices />;
   if (route.name === "pc") return <PcNode />;
+  if (route.name === "pi") return <PiDash />;
   if (route.name === "projects") return <Projects />;
   if (route.name === "pins") return <AllPins />;
   if (route.name === "alerts") return <Alerts />;
@@ -87,6 +89,7 @@ export function App() {
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
         <button className="icon-btn" data-track="Inbox" aria-label={inboxLabel(openGates, routines.data?.runs ?? [], refused)} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
         <button className="icon-btn" data-track="This PC" aria-label="This PC: screen, volume, display" title="This PC" onClick={() => go("#/pc")}><MonitorIcon /></button>
+        <button className="icon-btn" data-track="Pi" aria-label="Pi: player, library, Wi-Fi" title="Pi" onClick={() => go("#/pi")}><PiIcon /></button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
           <MoonIcon />

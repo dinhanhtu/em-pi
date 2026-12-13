@@ -209,6 +209,9 @@ public final class MainActivity extends Activity {
     private final class Client extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            // A subframe is a panel inside our own page - the Pi panel frames the Pi's own origin - not the app
+            // leaving it. Sending it to the browser would leave a blank frame in a page that stays ours.
+            if (!request.isForMainFrame()) return false;
             if (originOf(request.getUrl()).equals(server())) return false;
             // The page is only ours on the paired server: everything else opens in the browser.
             startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));

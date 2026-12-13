@@ -14,7 +14,10 @@ needs no camera permission and has no camera code. Needs Google Play services.
 4. Revoking the device in **Devices** makes the dashboard answer 401: the app forgets the server and shows the
    pairing screen again.
 
-The WebView may only show the paired server; links to other sites open in the browser. The picture button in the
+The WebView may only show the paired server; links to other sites open in the browser. Subframes are the exception
+(`shouldOverrideUrlLoading` lets `!isForMainFrame()` through): a panel inside our own page — the *Pi* panel frames the
+Pi's own origin — is not the app leaving it, and sending it to the browser would leave a blank frame in a page that
+stays ours. The picture button in the
 composer opens the phone's file picker: the page's own request first, then the system document picker, and a message
 when the phone has no app that can pick a picture. A picker that closes OK with no file in it (some phones' galleries
 do) hands over to the next picker by itself; when none returns a file, a toast shows what came back. A pick that
