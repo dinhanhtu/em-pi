@@ -1015,6 +1015,11 @@ the page check, a blip keeps the frame, and a real death shows the notice and se
 (`piPanelNote` and `panelHealthAnswer` in `logic.ts`). The framed page keeps its own tab bar
 at the bottom of the screen and an iframe reports no safe-area inset of its own, so `.pi-frame-wrap` reserves the app's
 `--safe-bottom` around it.
+Because the frame is same-origin behind the proxy it also reports its own address, so the page you left it at —
+*Wi-Fi*, or one folder of *Browse* with its query — is what a return, a *Reload* or a down-and-heal brings back. It is
+kept for a week (`panelPageOf` in `logic.ts`, `panelPages.ts`); the panel's internal reads (`/pi/frag/…`) and its
+commands (`/pi/act/…`, which would run again) are never kept, and a kept page the Pi has stopped serving opens the
+panel at its top instead of reading as a dead one.
 
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
 

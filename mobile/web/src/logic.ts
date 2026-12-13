@@ -695,3 +695,27 @@ export function panelHealthAnswer(status: number | null): "ok" | "ask" | "none" 
   if (status === 404 || status === 405 || status === 501) return "none";
   return "ask";
 }
+
+/** The panel page the frame stands at, from the address it reports (`href`): a page under the panel's own prefix
+ * (`/pi`), kept with its query because a page can be one folder of many (`/pi/browse?path=Rock`). `null` when there
+ * is no page to come back to — the panel's own top (which is where an empty visit starts anyway), one of the panel's
+ * internal reads (`/pi/frag/…`, polled by its live regions), a command that would run again if reopened
+ * (`/pi/act/…`), a bare file (`/pi/style.css`), or an address outside the panel at all. */
+export function panelPageOf(href: string, prefix = "/pi"): string | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null; // about:blank and friends read as nothing
+  const root = prefix.replace(/\/+$/, "");
+  const path = url.pathname;
+  if (path !== root && !path.startsWith(`${root}/`)) return null;
+  const page = path.slice(root.length).replace(/^\/+/, "");
+  if (!page) return null; // the panel's top: coming back there is the default, not a kept place
+  const [first = ""] = page.split("/");
+  if (first === "frag" || first === "act") return null; // an internal read, or a command that would run again
+  if (first.includes(".")) return null; // a stylesheet, a manifest, an icon: not a page
+  return `${root}/${page}${url.search}`;
+}
