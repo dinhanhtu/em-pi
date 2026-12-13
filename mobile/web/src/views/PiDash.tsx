@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
-import { panelHealthAnswer, panelPageOf, piPanelNote } from "../logic.ts";
+import { panelHealthAnswer, panelPageOf, piAutoRefreshDue, piPanelNote } from "../logic.ts";
+import { useStoredFlag } from "../hooks.ts";
 import { panelPage, rememberPanelPage } from "../panelPages.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
@@ -11,6 +12,8 @@ const PROBE_MS = 5000;
 
 /** The panel's own top — the player page — which is also where a visit starts when nothing was left. */
 const PI_TOP = "/pi/";
+/** Gestures inside the frame that say the reader is using the page, not just watching it. */
+const TOUCH_TYPES = ["pointerdown", "touchstart", "keydown", "wheel"];
 
 /** The page ask behind the panel: the status of `at` and the proxy's own words when it refused. */
 async function askPage(at: string): Promise<{ status: number | null; message: string | null }> {
@@ -51,7 +54,12 @@ async function askHealth(): Promise<"ok" | "ask" | "none"> {
  *
  * The panel also stays on the page you were reading: the framed page reports its own address (same-origin behind the
  * proxy), so the page you left it at is what a return, a Reload or a down-and-heal brings back, and a page the Pi no
- * longer serves comes back at its top instead of reading as a dead panel. */
+ * longer serves comes back at its top instead of reading as a dead panel.
+ *
+ * And it keeps itself fresh while you watch: the Pi's page refreshes the parts it marks live, but a static listing
+ * (a Browse folder, the Library) sits at whatever it loaded, so a frame whose own markup has not moved for a minute
+ * is re-read — at its scroll place — unless the reader touched inside it moments ago. A page that is updating itself
+ * is never reloaded, and an *Auto* chip by *Reload* turns the whole thing off on that phone. */
 export function PiDash() {
   // Remounting the iframe is the reload: the Pi's page re-reads its state from the top.
   const [attempt, setAttempt] = useState(0);
@@ -60,7 +68,17 @@ export function PiDash() {
   const healthless = useRef(false); // a Pi that answers no /health: the page check alone keeps the beat
   const where = useRef<string>(panelPage("pi") ?? PI_TOP); // the page the panel stands at, followed as the frame moves
   const [at, setAt] = useState<string>(where.current); // what the frame is mounted at; it does not follow in-frame taps
-  useEffect(() => () => { alive.current = false; }, []);
+  const [auto, setAuto] = useStoredFlag("pi-auto-refresh", true); // the panel re-reads a page that sits still
+  const frame = useRef<HTMLIFrameElement | null>(null);
+  const lastTouch = useRef(0); // a gesture inside the frame: the reader is using the page
+  const lastChange = useRef(Date.now()); // the frame's own markup moved (its live regions refreshed)
+  const savedScroll = useRef<number | null>(null); // the place a re-read should take back
+  const watching = useRef<MutationObserver | null>(null);
+  const noteTouch = useCallback(() => { lastTouch.current = Date.now(); }, []);
+  useEffect(() => () => {
+    alive.current = false;
+    watching.current?.disconnect();
+  }, []);
   const check = useCallback(async (target: string) => {
     const asked = await askPage(target);
     if (!alive.current) return;
@@ -76,11 +94,15 @@ export function PiDash() {
       setNote(piPanelNote(top.status, top.message));
       return;
     }
-    // A panel that answers again is mounted where it stood, not where the visit first opened.
-    if (asked.status !== null && asked.status >= 200 && asked.status < 400) setAt(target);
+    // A panel that answers again is mounted where it stood, not where the visit first opened. A frame that is
+    // already up stands on that page — writing its src again would reload it out from under the reader, which is
+    // what a heartbeat on a followed page must never do.
+    if (asked.status !== null && asked.status >= 200 && asked.status < 400 && !frame.current) setAt(target);
     setNote(piPanelNote(asked.status, asked.message));
   }, []);
   useEffect(() => { void check(where.current); }, [check, attempt]);
+  // A frame that has just appeared gets its full minute before the auto-re-read, even if it stood down for longer.
+  useEffect(() => { if (note === null) lastChange.current = Date.now(); }, [note]);
   /** The frame moved (a tab in its own bar, a link): keep the page it stands on, so coming back lands here. */
   const keepPage = useCallback((event: SyntheticEvent<HTMLIFrameElement>) => {
     let href: string;
@@ -93,7 +115,32 @@ export function PiDash() {
     const page = panelPageOf(href);
     rememberPanelPage("pi", page);
     where.current = page ?? PI_TOP;
-  }, []);
+    const el = event.currentTarget;
+    const win = el.contentWindow;
+    if (win) {
+      // noteTouch is stable, so re-loads onto the same window add the listener once.
+      for (const type of TOUCH_TYPES) win.addEventListener(type, noteTouch, true);
+    }
+    const place = savedScroll.current;
+    savedScroll.current = null;
+    if (place !== null) {
+      try {
+        win?.scrollTo(0, place);
+      } catch {
+        /* the frame left this origin between the save and the restore */
+      }
+    }
+    // Watch the page refresh itself: while its live regions keep moving markup, the panel needs no re-read.
+    watching.current?.disconnect();
+    lastChange.current = Date.now();
+    try {
+      const mo = new MutationObserver(() => { lastChange.current = Date.now(); });
+      if (el.contentDocument) mo.observe(el.contentDocument, { childList: true, characterData: true, attributes: true, subtree: true });
+      watching.current = mo;
+    } catch {
+      watching.current = null; // a frame that left this origin cannot be watched
+    }
+  }, [noteTouch]);
   useEffect(() => {
     const t = setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -111,16 +158,30 @@ export function PiDash() {
     }, PROBE_MS);
     return () => clearInterval(t);
   }, [note, check]);
-  // Reload and Retry both re-read the page you are on, not the panel's top.
+  // Reload, Retry and the auto-re-read all re-read the page you are on, not the panel's top, and land where it stood.
   const remount = useCallback(() => {
+    try {
+      const y = frame.current?.contentWindow?.scrollY;
+      savedScroll.current = typeof y === "number" && y > 0 ? y : null;
+    } catch {
+      savedScroll.current = null; // a frame that left this origin has no readable place
+    }
     setAt(where.current);
     setAttempt((n) => n + 1);
   }, []);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!piAutoRefreshDue({ auto, up: note === null, visible: document.visibilityState === "visible", now: Date.now(), lastTouch: lastTouch.current, lastChange: lastChange.current })) return;
+      remount();
+    }, PROBE_MS);
+    return () => clearInterval(t);
+  }, [auto, note, remount]);
   return (
     <div className="pane">
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" data-track="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Pi<small>player, library, Wi-Fi</small></h1>
+        <button className="chip-btn" data-track="Toggle Pi auto refresh" aria-pressed={auto} title={auto ? "The panel re-reads a page that sits still, once a minute while you watch. Tap to stop." : "Tap to let the panel re-read a page that sits still, once a minute while you watch."} onClick={() => setAuto(!auto)}>Auto</button>
         <button data-track="Reload the Pi panel" onClick={remount}>Reload</button>
       </header>
       {note ? (
@@ -134,7 +195,7 @@ export function PiDash() {
         <div className="notice">Checking the Pi panel…</div>
       ) : (
         <div className="pi-frame-wrap">
-          <iframe key={attempt} className="pc-frame" src={at} title="Raspberry Pi dashboard" onLoad={keepPage} />
+          <iframe ref={frame} key={attempt} className="pc-frame" src={at} title="Raspberry Pi dashboard" onLoad={keepPage} />
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, pcPanelNote, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, pcPanelNote, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -508,6 +508,26 @@ describe("panelHealthAnswer", () => {
     expect(panelHealthAnswer(404)).toBe("none");
     expect(panelHealthAnswer(405)).toBe("none");
     expect(panelHealthAnswer(501)).toBe("none");
+  });
+});
+
+describe("piAutoRefreshDue", () => {
+  const open = { auto: true, up: true, visible: true, now: 1_000_000, lastTouch: 0, lastChange: 0 };
+  test("a page that sits still is re-read once its minute is up", () => {
+    expect(piAutoRefreshDue({ ...open, lastChange: open.now - PI_AUTO_MS })).toBe(true);
+    expect(piAutoRefreshDue({ ...open, lastChange: open.now - PI_AUTO_MS + 1 })).toBe(false);
+  });
+  test("a page refreshing itself is left alone", () => {
+    expect(piAutoRefreshDue({ ...open, lastChange: open.now - 5_000 })).toBe(false);
+  });
+  test("a reader using the frame holds the re-read back, then it resumes", () => {
+    expect(piAutoRefreshDue({ ...open, lastTouch: open.now - PI_TOUCH_HOLD_MS + 1 })).toBe(false);
+    expect(piAutoRefreshDue({ ...open, lastTouch: open.now - PI_TOUCH_HOLD_MS })).toBe(true);
+  });
+  test("off, down or in the background never re-reads", () => {
+    expect(piAutoRefreshDue({ ...open, auto: false })).toBe(false);
+    expect(piAutoRefreshDue({ ...open, up: false })).toBe(false);
+    expect(piAutoRefreshDue({ ...open, visible: false })).toBe(false);
   });
 });
 

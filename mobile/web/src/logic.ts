@@ -696,6 +696,30 @@ export function panelHealthAnswer(status: number | null): "ok" | "ask" | "none" 
   return "ask";
 }
 
+/** How long the open Pi panel may sit without re-reading its page. The Pi's own page keeps the parts it marks live
+ * fresh by itself, so this only ever fires for a page that cannot refresh itself — a static listing, or a poller
+ * that has gone quiet. */
+export const PI_AUTO_MS = 60_000;
+/** How long a touch inside the frame holds the auto-reload back: a scroll, a slider or a half-typed form is the
+ * reader using the page, and pulling it out from under them is the one thing a refresh may not do. */
+export const PI_TOUCH_HOLD_MS = 20_000;
+
+/** Whether the open Pi panel should re-read its page now: only while it is up, the app is in the foreground, the
+ * reader has not touched inside the frame for `PI_TOUCH_HOLD_MS`, and the page has not refreshed itself (moved its
+ * own markup) for `PI_AUTO_MS`. */
+export function piAutoRefreshDue(o: {
+  auto: boolean;
+  up: boolean;
+  visible: boolean;
+  now: number;
+  lastTouch: number;
+  lastChange: number;
+}): boolean {
+  if (!o.auto || !o.up || !o.visible) return false;
+  if (o.now - o.lastTouch < PI_TOUCH_HOLD_MS) return false;
+  return o.now - o.lastChange >= PI_AUTO_MS;
+}
+
 /** The panel page the frame stands at, from the address it reports (`href`): a page under the panel's own prefix
  * (`/pi`), kept with its query because a page can be one folder of many (`/pi/browse?path=Rock`). `null` when there
  * is no page to come back to — the panel's own top (which is where an empty visit starts anyway), one of the panel's
