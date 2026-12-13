@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, panelRetryHint, pcPanelNote, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -532,6 +532,26 @@ describe("panelRetryHint", () => {
     const idle = at(50_000, 46_000);
     expect(idle.label).toBe("Retry");
     expect(idle.busy).toBe(false);
+  });
+});
+
+describe("panelReloadHint", () => {
+  const at = (startedAt: number, now: number) => panelReloadHint({ startedAt, now });
+  test("a Reload tap holds the button until the frame reports, and takes no further tap", () => {
+    const busy = at(46_000, 46_100);
+    expect(busy.label).toBe("Reloading…");
+    expect(busy.busy).toBe(true); // the button is disabled while the reload stands
+  });
+  test("an idle button reads Reload and takes the tap", () => {
+    const idle = at(0, 46_000);
+    expect(idle.label).toBe("Reload");
+    expect(idle.busy).toBe(false);
+  });
+  test("a reload whose frame never reports lets go when its window passes", () => {
+    expect(at(40_000, 40_000 + PANEL_RELOAD_SETTLE_MS - 1).busy).toBe(true);
+    const settled = at(40_000, 40_000 + PANEL_RELOAD_SETTLE_MS);
+    expect(settled.busy).toBe(false); // the boundary releases, never a stuck button
+    expect(settled.label).toBe("Reload");
   });
 });
 

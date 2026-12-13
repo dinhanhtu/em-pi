@@ -709,6 +709,19 @@ export function panelRetryHint(o: { asking: boolean; nextAsk: number; now: numbe
   return { label: "Retry", busy: false, hint: `Re-checking ${when} — it comes back by itself.` };
 }
 
+/** How long a panel's *Reload* button holds a tap while the reloaded frame has not reported its page: a healthy
+ * frame answers in under a second, and a panel that stays silent is caught by the panel's own down check well
+ * before this window ends. */
+export const PANEL_RELOAD_SETTLE_MS = 8_000;
+
+/** What a panel's *Reload* button says and takes: a tap puts it to work — *Reloading…*, and no further tap counts —
+ * until the new frame reports its page or the settle window passes without one, so rage taps cannot stack reloads
+ * and blank the panel over and over. */
+export function panelReloadHint(o: { startedAt: number; now: number }): { label: string; busy: boolean } {
+  if (o.startedAt <= 0 || o.now - o.startedAt >= PANEL_RELOAD_SETTLE_MS) return { label: "Reload", busy: false };
+  return { label: "Reloading…", busy: true };
+}
+
 /** How long the open Pi panel may sit without re-reading its page. The Pi's own page keeps the parts it marks live
  * fresh by itself, so this only ever fires for a page that cannot refresh itself — a static listing, or a poller
  * that has gone quiet. */

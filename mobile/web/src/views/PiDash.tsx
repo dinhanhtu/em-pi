@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
-import { panelHealthAnswer, panelPageOf, panelRetryHint, piAutoRefreshDue, piPanelNote } from "../logic.ts";
+import { PANEL_RELOAD_SETTLE_MS, panelHealthAnswer, panelPageOf, panelReloadHint, panelRetryHint, piAutoRefreshDue, piPanelNote } from "../logic.ts";
 import { useStoredFlag } from "../hooks.ts";
 import { panelPlace, rememberPanelPlace } from "../panelPages.ts";
 import { BackIcon } from "../ui/icons.tsx";
@@ -63,12 +63,15 @@ async function askHealth(): Promise<"ok" | "ask" | "none"> {
  *
  * While the notice stands it also shows its work: a tap reads *Checking…* until the ask answers, the line under it
  * counts down to the panel's next ask of its own, and returning to the page re-asks at once — the panel was already
- * retrying every few seconds, and 27 Retry taps in one evening said nobody could tell. */
+ * retrying every few seconds, and 27 Retry taps in one evening said nobody could tell. The header's *Reload* shows
+ * its work the same way: a tap reads *Reloading…* and takes no further tap until the new frame reports its page,
+ * so a burst of taps cannot stack reloads and blank the panel over and over. */
 export function PiDash() {
   // Remounting the iframe is the reload: the Pi's page re-reads its state from the top.
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState<string | null | undefined>(undefined); // undefined: the first check has not answered yet
   const [asking, setAsking] = useState(false); // an ask is in flight: the Retry button shows it and takes no tap
+  const [reloadAt, setReloadAt] = useState(0); // a Reload tap put the button to work at this moment; 0: idle
   const nextAsk = useRef(0); // when the panel will re-ask by itself; the down notice counts down to it
   const [, setTick] = useState(0); // one re-render a second while down, to move that count
   const alive = useRef(true);
@@ -150,6 +153,7 @@ export function PiDash() {
   useEffect(() => { if (note === null) lastChange.current = Date.now(); }, [note]);
   /** The frame moved (a tab in its own bar, a link): keep the page it stands on, so coming back lands here. */
   const keepPage = useCallback((event: SyntheticEvent<HTMLIFrameElement>) => {
+    setReloadAt(0); // the frame reported its page: the reload is done, and the button may take the next tap
     let href: string;
     try {
       href = event.currentTarget.contentWindow?.location.href ?? "";
@@ -223,6 +227,12 @@ export function PiDash() {
       document.removeEventListener("visibilitychange", back);
     };
   }, [note, check]);
+  // A reload whose frame never reports — a frame hung on a Pi that is going down — lets go of the button on its own.
+  useEffect(() => {
+    if (!reloadAt) return;
+    const t = setTimeout(() => setReloadAt(0), PANEL_RELOAD_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [reloadAt]);
   // Reload, Retry and the auto-re-read all re-read the page you are on, not the panel's top, and land where it stood.
   const remount = useCallback(() => {
     try {
@@ -242,13 +252,18 @@ export function PiDash() {
     return () => clearInterval(t);
   }, [auto, note, remount]);
   const retry = panelRetryHint({ asking, nextAsk: nextAsk.current, now: Date.now() });
+  const reload = panelReloadHint({ startedAt: reloadAt, now: Date.now() });
   return (
     <div className="pane">
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" data-track="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Pi<small>player, library, Wi-Fi</small></h1>
         <button className="chip-btn" data-track="Toggle Pi auto refresh" aria-pressed={auto} title={auto ? "The panel re-reads a page that sits still, once a minute while you watch. Tap to stop." : "Tap to let the panel re-read a page that sits still, once a minute while you watch."} onClick={() => setAuto(!auto)}>Auto</button>
-        <button data-track="Reload the Pi panel" onClick={remount}>Reload</button>
+        <button data-track="Reload the Pi panel" disabled={reload.busy} onClick={() => {
+          if (reload.busy) return; // a reload is already standing: further taps would only blank the frame again
+          setReloadAt(Date.now());
+          remount();
+        }}>{reload.label}</button>
       </header>
       {note ? (
         <div className="notice" role="alert">

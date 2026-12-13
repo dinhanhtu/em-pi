@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
-import { pcPanelNote, panelHealthAnswer, panelRetryHint } from "../logic.ts";
+import { pcPanelNote, PANEL_RELOAD_SETTLE_MS, panelHealthAnswer, panelReloadHint, panelRetryHint } from "../logic.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
 /** How often the panel asks: while it is down, so it appears on its own once pcnode starts; while it is up, a
@@ -27,12 +27,15 @@ async function askHealth(): Promise<"ok" | "ask" | "none"> {
  * dies mid-visit is caught the same way: the page check confirms it and the notice replaces the frame.
  *
  * While the notice stands it shows its work like the Pi panel does: the tap reads *Checking…* until the ask answers,
- * the line under it counts down to the panel's next ask of its own, and returning to the page re-asks at once. */
+ * the line under it counts down to the panel's next ask of its own, and returning to the page re-asks at once. The
+ * header's *Reload* holds a tap the same way the Pi panel's does: *Reloading…* until the new frame reports its page,
+ * so a burst of taps cannot stack reloads and blank the panel over and over. */
 export function PcNode() {
   // Remounting the iframe is the reload: the panel re-reads its state and takes a fresh screen shot.
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState<string | null | undefined>(undefined); // undefined: the first check has not answered yet
   const [asking, setAsking] = useState(false); // an ask is in flight: the Retry button shows it and takes no tap
+  const [reloadAt, setReloadAt] = useState(0); // a Reload tap put the button to work at this moment; 0: idle
   const nextAsk = useRef(0); // when the panel will re-ask by itself; the down notice counts down to it
   const [, setTick] = useState(0); // one re-render a second while down, to move that count
   const alive = useRef(true);
@@ -86,13 +89,24 @@ export function PcNode() {
       document.removeEventListener("visibilitychange", back);
     };
   }, [note, probe]);
+  // A reload whose frame never reports — a frame hung on a pcnode that is going down — lets go of the button on its own.
+  useEffect(() => {
+    if (!reloadAt) return;
+    const t = setTimeout(() => setReloadAt(0), PANEL_RELOAD_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [reloadAt]);
   const retry = panelRetryHint({ asking, nextAsk: nextAsk.current, now: Date.now() });
+  const reload = panelReloadHint({ startedAt: reloadAt, now: Date.now() });
   return (
     <div className="pane">
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" data-track="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>This PC<small>screen, sound, display</small></h1>
-        <button data-track="Reload the PC panel" onClick={() => setAttempt((n) => n + 1)}>Reload</button>
+        <button data-track="Reload the PC panel" disabled={reload.busy} onClick={() => {
+          if (reload.busy) return; // a reload is already standing: further taps would only blank the frame again
+          setReloadAt(Date.now());
+          setAttempt((n) => n + 1);
+        }}>{reload.label}</button>
       </header>
       {note ? (
         <div className="notice" role="alert">
@@ -106,7 +120,7 @@ export function PcNode() {
         <div className="notice">Checking the PC panel…</div>
       ) : (
         <div className="terminal-wrap">
-          <iframe key={attempt} className="pc-frame" src="/pcnode/" title="PC peripherals panel" />
+          <iframe key={attempt} className="pc-frame" src="/pcnode/" title="PC peripherals panel" onLoad={() => setReloadAt(0)} />
         </div>
       )}
     </div>
