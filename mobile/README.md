@@ -985,6 +985,16 @@ chase is yours, not the app's, and stops it. A place past the end of a list that
 since shrunk (a pane closed while you read it) lands at its bottom instead (`landing`). Panes, Sessions, Tasks and
 Stats share the one scroll box in `App.tsx`; Inbox, Projects, Alerts and Pinned use the same hook on their own box.
 
+**A transcript reopens where you left reading.** Lists hold a scroll position; a transcript's place is a *message*,
+since a back-read changes the height above it and a pixel count lands on the wrong text. Each transcript remembers the
+message at the top of the view and how far below the top its first line sat (`spotOf`/`rememberSpot` in
+`scrollMemory.ts`, kept beside the list places for the same half hour). Coming back, the view holds at the newest
+message while the transcript pages itself upwards — up to 12 older pages — until that message shows, then puts it
+exactly where it was; a message gone with a rewritten session, or further back than the chase goes, starts at the
+newest or at the oldest page reached instead. Reaching the bottom (or *Latest*, or a search jump) forgets the spot, so
+the next visit opens at the newest again. Tool-group rows count: a message inside a collapsed group lands on its
+group (`data-mid` on every bubble root in `Bubbles.tsx`).
+
 **The PC panel waits instead of showing its error.** *This PC* embeds the pcnode sidecar through the `/pcnode/` proxy. While the sidecar is down the proxy answers a JSON 502, and the frame used to render that text as the panel with nothing recovering on its own. The view now asks with a small fetch first: a down panel shows *The PC sidecar is not running. Start pcnode and try again.* (the proxy's own words, or *The dashboard can't be reached…* when the dashboard itself is what failed) with a *Retry* button, and re-asks every 4 s while the page is open, so the panel appears by itself once pcnode starts. The frame is only mounted when the panel answers with a page. While the frame is open the same 4 s keeps a heartbeat on the sidecar's cheap `/health` route: a refused ask is confirmed with the page check, so a blip leaves the frame alone, but a sidecar that dies mid-visit is replaced by the same notice — and returns by itself once pcnode answers again. An older sidecar without `/health` keeps the full page check as its heartbeat. (`pcPanelNote` and `pcHealthAnswer` in `logic.ts`.)
 
 **The Pi panel proxies the Pi's own dashboard.** *Pi* shows the Raspberry Pi's dashboard inside the app — player,

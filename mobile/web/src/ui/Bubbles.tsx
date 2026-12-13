@@ -35,10 +35,10 @@ const EntryFoot = ({ e, pin, copy, time }: { e: Entry; pin?: PinState; copy?: st
 export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?: PinState }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
-  if (e.kind === "marker") return <div className="marker">— {e.text} —</div>;
+  if (e.kind === "marker") return <div className="marker" data-mid={e.id}>— {e.text} —</div>;
   if (e.kind === "tool" && e.diff) {
     return (
-      <details className={`msg tool diff${mark}`} open={hit}>
+      <details className={`msg tool diff${mark}`} data-mid={e.id} open={hit}>
         <summary data-track="Edit diff">{text}</summary>
         <DiffLines diff={e.diff} />
         <EntryFoot e={e} pin={pin} copy={e.diff} />
@@ -47,7 +47,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   }
   if (e.kind === "tool") {
     return (
-      <div className={`msg tool${mark}`}>
+      <div className={`msg tool${mark}`} data-mid={e.id}>
         {text}
         {e.images && <Images urls={e.images} />}
         <EntryFoot e={e} pin={pin} />
@@ -56,7 +56,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   }
   if (e.kind === "result" && e.diff) {
     return (
-      <details className={`msg tool diff${mark}`} open={hit}>
+      <details className={`msg tool diff${mark}`} data-mid={e.id} open={hit}>
         <summary data-track="Edit diff">{text}</summary>
         <DiffLines diff={e.diff} />
         <EntryFoot e={e} pin={pin} copy={e.diff} />
@@ -65,7 +65,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   }
   if (e.kind === "result") {
     return (
-      <details className={`result${mark}`} open={!!e.images || hit}>
+      <details className={`result${mark}`} data-mid={e.id} open={!!e.images || hit}>
         <summary data-track="Tool result">{e.tool ?? "result"}{e.text.startsWith("error:") ? " (error)" : ""}</summary>
         {e.images && <Images urls={e.images} />}
         <pre>{text}</pre>
@@ -74,7 +74,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
     );
   }
   return (
-    <div className={`msg ${e.kind}${mark}`}>
+    <div className={`msg ${e.kind}${mark}`} data-mid={e.id}>
       {e.kind === "assistant" ? <Markdown text={text} /> : text}
       {e.images && <Images urls={e.images} />}
       <EntryFoot

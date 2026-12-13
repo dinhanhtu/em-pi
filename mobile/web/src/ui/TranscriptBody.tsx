@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { get } from "../api.ts";
 import { canHighlight } from "../highlight.ts";
 import { groupEntries, mergeLatest, olderOnTop, scrollEnds, sessionGone } from "../logic.ts";
+import { forgetSpot, rememberSpot, spotOf, type Spot } from "../scrollMemory.ts";
 import type { Entry, Hit, Jump, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
 import { CopyAll } from "./CopyAll.tsx";
@@ -28,6 +29,36 @@ export interface Page {
 
 type Mode = "replace" | "older" | "merge" | "start" | "later";
 
+/** How many older pages a return to a reading spot may pull before giving up on finding the message. */
+const SEEK_PAGES = 12;
+
+/** The message the top of the view is showing, and how far below the top its first line sits (negative: the
+ * message runs off the top of the screen). Blocks without a message id — the copy row, *Load earlier* — are
+ * not a place to come back to. */
+function anchorOf(el: HTMLElement): Spot | null {
+  const top = el.getBoundingClientRect().top;
+  for (const child of Array.from(el.children)) {
+    const r = child.getBoundingClientRect();
+    if (r.bottom <= top + 1) continue; // scrolled past entirely
+    const mid = child.getAttribute("data-mid") ?? child.querySelector("[data-mid]")?.getAttribute("data-mid") ?? null;
+    if (!mid) continue;
+    return { id: mid, offset: Math.round(r.top - top) };
+  }
+  return null;
+}
+
+/** Scroll so the message `id` sits `offset` pixels below the top of the view. A message inside a collapsed tool
+ * group lands on the group. False when the message is not in the loaded text. */
+function placeSpot(el: HTMLElement, want: Spot): boolean {
+  let node: Element | null = null;
+  for (const n of Array.from(el.querySelectorAll("[data-mid]"))) if (n.getAttribute("data-mid") === want.id) { node = n; break; }
+  if (!node) return false;
+  let block: HTMLElement = node as HTMLElement;
+  while (block.parentElement && block.parentElement !== el) block = block.parentElement;
+  el.scrollTop += block.getBoundingClientRect().top - el.getBoundingClientRect().top - want.offset;
+  return true;
+}
+
 /** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open. */
 export function TranscriptBody({ id, live = false, jump, onPage }: { id: string; live?: boolean; jump?: Jump; onPage?: (p: Page) => void }) {
   const [page, setPage] = useState<Page | null>(null);
@@ -51,6 +82,8 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   const toTop = useRef(false); // the first messages were just loaded: show them from their first line
   const inflight = useRef(false);
   const autoLoads = useRef(0);
+  const seek = useRef<Spot | null>(null); // reopened where it was left reading: that message, until it shows again
+  const seekLoads = useRef(0);
   const current = useRef(id); // the session shown now: a slow reply for the previous one is dropped
   const jumpRef = useRef(jump); // opened at a message: the first load starts there
   jumpRef.current = jump;
@@ -61,6 +94,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   const load = useCallback(async (at: number | null, mode: Mode) => {
     if (inflight.current) return;
     inflight.current = true;
+    if (mode === "start") seek.current = null; // a jump to a search hit or the session's start is where the reader wants to be
     if (mode !== "merge") {
       setBusy(true);
       setError(null);
@@ -86,7 +120,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
       } else {
         setPage(next);
         if (mode === "replace") setLater(null);
-        if (mode === "replace") pinned.current = true;
+        if (mode === "replace") pinned.current = seek.current === null; // a return to a spot must not jump to the end
         else if (!pinned.current) restore.current = box.current?.scrollHeight ?? 0; // a reader at the end stays there
         setEntries((old) => (mode === "replace" ? next.entries : [...next.entries, ...old]));
       }
@@ -116,7 +150,11 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
       setHitId(to.hit);
       if (to.q && canHighlight()) setMatchQuery(to.q);
       void load(to.at, "start");
-    } else void load(null, "replace");
+    } else {
+      seek.current = spotOf(id); // where this transcript was left being read, while that is still fresh
+      seekLoads.current = 0;
+      void load(null, "replace");
+    }
   }, [load, id]);
 
   useEffect(() => {
@@ -137,6 +175,28 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
     } else if (pinned.current) el.scrollTop = el.scrollHeight;
   }, [entries]);
 
+  // A transcript reopened where it was left being read: page back until that message shows, then put it where it
+  // was. The `older` load holds the view still while each page lands above it.
+  useLayoutEffect(() => {
+    const want = seek.current;
+    if (!want || busy || entries.length === 0) return;
+    if (entries.some((e) => e.id === want.id)) {
+      seek.current = null;
+      const el = box.current;
+      if (el && !placeSpot(el, want)) pinned.current = true; // the block vanished between render and here
+    } else if (page?.cursor != null && seekLoads.current < SEEK_PAGES) {
+      seekLoads.current++;
+      void load(page.cursor, "older");
+    } else if (page?.cursor == null) {
+      seek.current = null; // the whole session is loaded and the message is not in it: start at the newest again
+      pinned.current = true;
+      const el = box.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    } else {
+      seek.current = null; // too far back to chase: stay at the oldest page reached
+    }
+  }, [busy, entries, page, load]);
+
   // A newest page made only of tool calls shows nothing readable: page back a few times to reach real messages.
   useEffect(() => {
     const messages = entries.filter((e) => e.kind === "user" || e.kind === "assistant").length;
@@ -151,6 +211,14 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
     pinned.current = ends.atBottom;
     setAway(!ends.atBottom);
     setDown(!ends.atTop);
+    // Where the reading stopped is remembered for the next visit; a reader at the newest message asks for nothing.
+    if (!seek.current && !selecting) {
+      if (ends.atBottom) forgetSpot(id);
+      else {
+        const a = anchorOf(el);
+        if (a) rememberSpot(id, a);
+      }
+    }
     // Reaching the top of what is loaded reads on backwards by itself: a long session is scrolled through, not tapped
     // page by page (*Load earlier* stays for a reader who never reaches the top, e.g. a live pane).
     const older = olderOnTop(ends, { cursor: page?.cursor ?? null, busy, selecting, gone });
@@ -188,6 +256,8 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   const latest = () => {
     setHitId(null);
     setMatchQuery(null);
+    seek.current = null;
+    forgetSpot(id);
     pinned.current = true;
     autoLoads.current = 0;
     void load(null, "replace");
