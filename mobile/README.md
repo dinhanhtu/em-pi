@@ -1040,6 +1040,8 @@ frame whose own markup has not moved for a minute is re-read — at its scroll p
 foreground and no one touched inside the frame for 20 s; a page that is updating itself is never reloaded. An *Auto*
 chip by *Reload* turns this off on that phone, on by default (`piAutoRefreshDue` in `logic.ts`).
 
+**A down panel shows its retrying.** Both panels re-ask their page every few seconds while the down notice stands, but nothing said so: the tap log caught 27 *Retry* taps in one evening, a burst of six within four seconds against a notice that was already checking. A tap now turns the button into *Checking…* until the ask answers (and takes no further taps while it runs), the line under it counts down the panel's next ask of its own — *Re-checking in 4s — it comes back by itself.* — and returning to the page re-asks at once instead of waiting out the interval (`panelRetryHint` in `logic.ts`).
+
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
 
 **OK all.** When two or more open Inbox questions only offer *OK*, a button above them says *OK all N* and answers them one after another. It stops at the first one the server refuses and shows why, so the rest stay on the list for you to read (`AckAll`, `ackGates` and `answerEach`). A question with other options never counts.

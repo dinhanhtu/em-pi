@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, pcPanelNote, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, panelRetryHint, pcPanelNote, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -508,6 +508,30 @@ describe("panelHealthAnswer", () => {
     expect(panelHealthAnswer(404)).toBe("none");
     expect(panelHealthAnswer(405)).toBe("none");
     expect(panelHealthAnswer(501)).toBe("none");
+  });
+});
+
+describe("panelRetryHint", () => {
+  const at = (nextAsk: number, now: number, asking = false) => panelRetryHint({ asking, nextAsk, now });
+  test("an ask in flight reads as work, not a dead button, and takes no tap", () => {
+    const busy = at(50_000, 46_000, true);
+    expect(busy.label).toBe("Checking…");
+    expect(busy.busy).toBe(true); // the button is disabled until the ask answers
+    expect(busy.hint).toBeNull(); // no countdown while the check itself is running
+  });
+  test("between asks the notice names when the panel re-checks by itself", () => {
+    expect(at(50_000, 45_800).hint).toBe("Re-checking in 5s — it comes back by itself."); // a whole second rounds up
+    expect(at(50_000, 46_000).hint).toBe("Re-checking in 4s — it comes back by itself.");
+    expect(at(50_000, 49_100).hint).toBe("Re-checking in 1s — it comes back by itself.");
+  });
+  test("a next ask that is due reads as any second, never a negative count", () => {
+    expect(at(50_000, 50_000).hint).toBe("Re-checking any second — it comes back by itself.");
+    expect(at(50_000, 53_000).hint).toBe("Re-checking any second — it comes back by itself."); // a throttled tick that ran late
+  });
+  test("the button stays Retry while the panel waits", () => {
+    const idle = at(50_000, 46_000);
+    expect(idle.label).toBe("Retry");
+    expect(idle.busy).toBe(false);
   });
 });
 

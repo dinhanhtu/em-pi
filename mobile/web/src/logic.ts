@@ -696,6 +696,19 @@ export function panelHealthAnswer(status: number | null): "ok" | "ask" | "none" 
   return "ask";
 }
 
+/** What the Retry button and the line under it say while a panel stands down. The panel re-asks the page every few
+ * seconds by itself, but a silent loop reads as a dead button: the tap log caught 6 *Retry* taps in 4 seconds and a
+ * rage-flagged burst against a notice that was already checking. So a tap shows its work (`asking` — the button
+ * reads *Checking…* and takes no more taps until the ask answers), and between asks the countdown names the next
+ * one, so the reader sees the panel will come back without being poked. `nextAsk` is when the panel will ask again
+ * on its own; a manual Retry moves it. */
+export function panelRetryHint(o: { asking: boolean; nextAsk: number; now: number }): { label: string; busy: boolean; hint: string | null } {
+  if (o.asking) return { label: "Checking…", busy: true, hint: null };
+  const secs = Math.ceil((o.nextAsk - o.now) / 1000);
+  const when = secs >= 1 ? `in ${secs}s` : "any second";
+  return { label: "Retry", busy: false, hint: `Re-checking ${when} — it comes back by itself.` };
+}
+
 /** How long the open Pi panel may sit without re-reading its page. The Pi's own page keeps the parts it marks live
  * fresh by itself, so this only ever fires for a page that cannot refresh itself — a static listing, or a poller
  * that has gone quiet. */

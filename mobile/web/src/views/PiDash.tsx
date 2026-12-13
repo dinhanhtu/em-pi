@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
-import { panelHealthAnswer, panelPageOf, piAutoRefreshDue, piPanelNote } from "../logic.ts";
+import { panelHealthAnswer, panelPageOf, panelRetryHint, piAutoRefreshDue, piPanelNote } from "../logic.ts";
 import { useStoredFlag } from "../hooks.ts";
 import { panelPlace, rememberPanelPlace } from "../panelPages.ts";
 import { BackIcon } from "../ui/icons.tsx";
@@ -59,11 +59,18 @@ async function askHealth(): Promise<"ok" | "ask" | "none"> {
  * And it keeps itself fresh while you watch: the Pi's page refreshes the parts it marks live, but a static listing
  * (a Browse folder, the Library) sits at whatever it loaded, so a frame whose own markup has not moved for a minute
  * is re-read — at its scroll place — unless the reader touched inside it moments ago. A page that is updating itself
- * is never reloaded, and an *Auto* chip by *Reload* turns the whole thing off on that phone. */
+ * is never reloaded, and an *Auto* chip by *Reload* turns the whole thing off on that phone.
+ *
+ * While the notice stands it also shows its work: a tap reads *Checking…* until the ask answers, the line under it
+ * counts down to the panel's next ask of its own, and returning to the page re-asks at once — the panel was already
+ * retrying every few seconds, and 27 Retry taps in one evening said nobody could tell. */
 export function PiDash() {
   // Remounting the iframe is the reload: the Pi's page re-reads its state from the top.
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState<string | null | undefined>(undefined); // undefined: the first check has not answered yet
+  const [asking, setAsking] = useState(false); // an ask is in flight: the Retry button shows it and takes no tap
+  const nextAsk = useRef(0); // when the panel will re-ask by itself; the down notice counts down to it
+  const [, setTick] = useState(0); // one re-render a second while down, to move that count
   const alive = useRef(true);
   const healthless = useRef(false); // a Pi that answers no /health: the page check alone keeps the beat
   const where = useRef<string>(panelPlace("pi")?.page ?? PI_TOP); // the page the panel stands at, followed as the frame moves
@@ -112,25 +119,31 @@ export function PiDash() {
     watching.current?.disconnect();
   }, []);
   const check = useCallback(async (target: string) => {
-    const asked = await askPage(target);
-    if (!alive.current) return;
-    if (asked.status === 404 && target !== PI_TOP) {
-      // A kept page the Pi no longer serves is not a dead panel: ask its top, and open there when that answers.
-      const top = await askPage(PI_TOP);
+    nextAsk.current = Date.now() + PROBE_MS; // whatever happens next, this is when the panel will ask again
+    setAsking(true);
+    try {
+      const asked = await askPage(target);
       if (!alive.current) return;
-      if (top.status !== null && top.status >= 200 && top.status < 400) {
-        rememberPanelPlace("pi", null);
-        where.current = PI_TOP;
-        setAt(PI_TOP);
+      if (asked.status === 404 && target !== PI_TOP) {
+        // A kept page the Pi no longer serves is not a dead panel: ask its top, and open there when that answers.
+        const top = await askPage(PI_TOP);
+        if (!alive.current) return;
+        if (top.status !== null && top.status >= 200 && top.status < 400) {
+          rememberPanelPlace("pi", null);
+          where.current = PI_TOP;
+          setAt(PI_TOP);
+        }
+        setNote(piPanelNote(top.status, top.message));
+        return;
       }
-      setNote(piPanelNote(top.status, top.message));
-      return;
+      // A panel that answers again is mounted where it stood, not where the visit first opened. A frame that is
+      // already up stands on that page — writing its src again would reload it out from under the reader, which is
+      // what a heartbeat on a followed page must never do.
+      if (asked.status !== null && asked.status >= 200 && asked.status < 400 && !frame.current) setAt(target);
+      setNote(piPanelNote(asked.status, asked.message));
+    } finally {
+      if (alive.current) setAsking(false);
     }
-    // A panel that answers again is mounted where it stood, not where the visit first opened. A frame that is
-    // already up stands on that page — writing its src again would reload it out from under the reader, which is
-    // what a heartbeat on a followed page must never do.
-    if (asked.status !== null && asked.status >= 200 && asked.status < 400 && !frame.current) setAt(target);
-    setNote(piPanelNote(asked.status, asked.message));
   }, []);
   useEffect(() => { void check(where.current); }, [check, attempt]);
   // A frame that has just appeared gets its full minute before the auto-re-read, even if it stood down for longer.
@@ -194,6 +207,21 @@ export function PiDash() {
       void check(where.current); // down (or not yet checked): re-ask the page so the panel returns on its own
     }, PROBE_MS);
     return () => clearInterval(t);
+    // attempt is a dep so a Retry re-phases the panel's own asking with the countdown the tap just moved
+  }, [note, attempt, check]);
+  // While the notice stands, the countdown moves once a second, and coming back to the page asks at once instead of
+  // waiting out the interval: a panel left down in another app re-checks the moment it is looked at again.
+  useEffect(() => {
+    if (typeof note !== "string") return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    const back = () => {
+      if (document.visibilityState === "visible") void check(where.current);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [note, check]);
   // Reload, Retry and the auto-re-read all re-read the page you are on, not the panel's top, and land where it stood.
   const remount = useCallback(() => {
@@ -213,6 +241,7 @@ export function PiDash() {
     }, PROBE_MS);
     return () => clearInterval(t);
   }, [auto, note, remount]);
+  const retry = panelRetryHint({ asking, nextAsk: nextAsk.current, now: Date.now() });
   return (
     <div className="pane">
       <header className="topbar">
@@ -225,8 +254,9 @@ export function PiDash() {
         <div className="notice" role="alert">
           {note}
           <div className="actions" style={{ justifyContent: "center" }}>
-            <button className="primary" style={{ minHeight: 44 }} data-track="Retry the Pi panel" onClick={remount}>Retry</button>
+            <button className="primary" style={{ minHeight: 44 }} disabled={retry.busy} data-track="Retry the Pi panel" onClick={remount}>{retry.label}</button>
           </div>
+          {retry.hint && <div className="retry-hint">{retry.hint}</div>}
         </div>
       ) : note === undefined ? (
         <div className="notice">Checking the Pi panel…</div>
