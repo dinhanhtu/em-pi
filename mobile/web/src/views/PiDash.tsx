@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { go } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import { panelHealthAnswer, panelPageOf, piPanelNote } from "../logic.ts";
 import { panelPage, rememberPanelPage } from "../panelPages.ts";
 import { BackIcon } from "../ui/icons.tsx";
@@ -118,7 +119,7 @@ export function PiDash() {
   return (
     <div className="pane">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" data-track="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" data-track="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Pi<small>player, library, Wi-Fi</small></h1>
         <button data-track="Reload the Pi panel" onClick={remount}>Reload</button>
       </header>

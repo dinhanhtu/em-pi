@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { go } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import { pcPanelNote, panelHealthAnswer } from "../logic.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
@@ -64,7 +65,7 @@ export function PcNode() {
   return (
     <div className="pane">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" data-track="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" data-track="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>This PC<small>screen, sound, display</small></h1>
         <button data-track="Reload the PC panel" onClick={() => setAttempt((n) => n + 1)}>Reload</button>
       </header>

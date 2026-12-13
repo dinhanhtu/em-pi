@@ -2,6 +2,7 @@ import { del } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
 import { go } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import { BackIcon } from "../ui/icons.tsx";
 import { AndroidNotify } from "../ui/AndroidNotify.tsx";
 import { DigestSettings } from "../ui/DigestSettings.tsx";
@@ -38,7 +39,7 @@ export function Devices() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Devices</h1>
       </header>
       <main className="content">

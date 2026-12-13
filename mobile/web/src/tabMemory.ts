@@ -2,7 +2,8 @@
 // reopens where you left reading, and the Pi panel comes back on its last page — but the app itself always opened
 // at Panes, so a phone that lives in Tasks or Stats paid a tap on every reopening. The tab of the bottom bar that
 // was last shown is kept for a week, and a fresh open lands there. A detour (a pane, a session, a panel) is not a
-// tab and does not replace it; a deep link, a bookmark or a reload names its own page and always wins.
+// tab and does not replace it; a deep link, a bookmark or a reload names its own page and always wins. The same kept
+// tab is where a detour's *Back* returns, so a panel opened over Tasks closes back over Tasks instead of Panes.
 
 import type { Route } from "./types.ts";
 
@@ -52,4 +53,11 @@ export function landingTab(): NavTab | null {
   } catch {
     return null;
   }
+}
+
+/** Where a detour's *Back* returns. The app lands on the tab you last stood on, and a panel, an inbox or a list
+ * opened from that tab should close back over it too — not always Panes. With no kept tab (a fresh device, a stale
+ * line) that is Panes, as it has always been. */
+export function backTabHash(): string {
+  return `#/${landingTab() ?? "panes"}`;
 }

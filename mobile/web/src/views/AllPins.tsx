@@ -3,6 +3,7 @@ import { useState } from "react";
 import { del } from "../api.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
 import { go, sessionHash } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import type { Pin } from "../types.ts";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -37,7 +38,7 @@ export function AllPins() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Pinned</h1>
       </header>
       {(pins.length >= SEARCH_FROM || query !== "") && (

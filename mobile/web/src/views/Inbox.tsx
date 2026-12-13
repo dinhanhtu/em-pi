@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useScrollPlace, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
 import { ackGates, answeredText, answerLabel, answerError, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
@@ -136,7 +137,7 @@ export function Inbox() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Inbox</h1>
       </header>
       <main className="content" ref={place}>

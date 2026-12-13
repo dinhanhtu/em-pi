@@ -4,6 +4,7 @@ import { usePoll, useRecent, useScrollPlace } from "../hooks.ts";
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openRan } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import type { Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
@@ -51,7 +52,7 @@ export function Projects() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Open a project</h1>
       </header>
       <div className="find-bar">

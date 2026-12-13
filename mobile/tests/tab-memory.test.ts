@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { landingTab, NAV_TABS, rememberTab, storedTab, TAB_FRESH_MS, TAB_KEY } from "../web/src/tabMemory.ts";
+import { backTabHash, landingTab, NAV_TABS, rememberTab, storedTab, TAB_FRESH_MS, TAB_KEY } from "../web/src/tabMemory.ts";
 
 /** A browser storage this test can watch, optionally pre-filled. */
 function stubStorage(initial: Record<string, string> = {}): Map<string, string> {
@@ -73,6 +73,26 @@ describe("tab landing memory", () => {
     }
     expect(storedTab(JSON.stringify({ at: now, tab: 42 }), now)).toBeNull();
     expect(storedTab(JSON.stringify(["tasks"]), now)).toBeNull();
+  });
+
+  test("a detour's Back returns to the tab you came from", () => {
+    stubStorage();
+    rememberTab("tasks");
+    expect(backTabHash()).toBe("#/tasks");
+    rememberTab("stats");
+    expect(backTabHash()).toBe("#/stats");
+    rememberTab("pi"); // a detour keeps the tab, and Back with it
+    expect(backTabHash()).toBe("#/stats");
+  });
+
+  test("with nothing kept, Back still means Panes", () => {
+    stubStorage();
+    expect(backTabHash()).toBe("#/panes");
+    const now = Date.now();
+    stubStorage({ [TAB_KEY]: JSON.stringify({ at: now - TAB_FRESH_MS - 1000, tab: "tasks" }) });
+    expect(backTabHash()).toBe("#/panes"); // a week-old line opens Panes, as it does on a fresh opening
+    stubStorage({ [TAB_KEY]: "not json" });
+    expect(backTabHash()).toBe("#/panes");
   });
 
   test("the line lands under its own key, alone", () => {

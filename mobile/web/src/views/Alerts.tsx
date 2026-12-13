@@ -4,6 +4,7 @@ import { markSeen } from "../alertsSeen.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
 import { alertRoute, alertSub, filterAlerts } from "../logic.ts";
 import { go } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import type { AlertItem } from "../types.ts";
 import { useAsk } from "../ui/AskBox.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
@@ -43,7 +44,7 @@ export function Alerts() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
+        <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Recent alerts</h1>
         {alerts.length > 0 && <button onClick={() => void clear()}>Clear</button>}
       </header>
