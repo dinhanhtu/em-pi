@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -572,6 +572,14 @@ describe("piAutoRefreshDue", () => {
     expect(piAutoRefreshDue({ ...open, auto: false })).toBe(false);
     expect(piAutoRefreshDue({ ...open, up: false })).toBe(false);
     expect(piAutoRefreshDue({ ...open, visible: false })).toBe(false);
+  });
+});
+
+describe("piAutoLabel", () => {
+  test("the chip's words name the state it stands in", () => {
+    expect(piAutoLabel(true)).toBe("Auto on");
+    expect(piAutoLabel(false)).toBe("Auto off");
+    expect(piAutoLabel(true)).not.toBe(piAutoLabel(false)); // one tap must change what the chip says, not only its fill
   });
 });
 

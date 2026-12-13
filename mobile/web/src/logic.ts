@@ -746,6 +746,13 @@ export function piAutoRefreshDue(o: {
   return o.now - o.lastChange >= PI_AUTO_MS;
 }
 
+/** What the Pi panel's *Auto* chip is worded: the words name the state the chip stands in, so one tap reads as one
+ * change. A fill alone left both states looking alike, and the panel's first two hours logged four presses in two
+ * minutes — two within the same second — against a chip that never moved its words. */
+export function piAutoLabel(auto: boolean): string {
+  return auto ? "Auto on" : "Auto off";
+}
+
 /** The panel page the frame stands at, from the address it reports (`href`): a page under the panel's own prefix
  * (`/pi`), kept with its query because a page can be one folder of many (`/pi/browse?path=Rock`). `null` when there
  * is no page to come back to — the panel's own top (which is where an empty visit starts anyway), one of the panel's
