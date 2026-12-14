@@ -782,7 +782,13 @@ export function panelPageOf(href: string, prefix = "/pi"): string | null {
   const [first = ""] = page.split("/");
   if (first === "frag" || first === "act") return null; // an internal read, or a command that would run again
   if (first.includes(".")) return null; // a stylesheet, a manifest, an icon: not a page
-  return `${root}/${page}${url.search}`;
+  // `ok`/`err` are the host's one-shot flash, good for exactly the page load that carried it (its own refresh-safe
+  // redirect target): kept verbatim they resurrect a resolved error on every future visit, so they never ride along.
+  const query = new URLSearchParams(url.search);
+  query.delete("ok");
+  query.delete("err");
+  const search = query.toString();
+  return `${root}/${page}${search ? `?${search}` : ""}`;
 }
 
 /** The info string's first word and the body of a code fence segment (the odd parts of a split on ```). */

@@ -28,6 +28,12 @@ describe("panelPageOf", () => {
     expect(panelPageOf("https://dash.example/pcnode/health", "/pcnode")).toBe("/pcnode/health");
     expect(panelPageOf("https://dash.example/pi/wifi", "/pcnode")).toBeNull();
   });
+  test("the host's one-shot ok/err flash never rides along as a kept place", () => {
+    expect(panelPageOf("https://dash.example/pi/bluetooth?err=unknown%20bluetooth%20action")).toBe("/pi/bluetooth");
+    expect(panelPageOf("https://dash.example/pi/player?ok=1")).toBe("/pi/player");
+    // a real query next to the flash survives; only ok/err are stripped
+    expect(panelPageOf("https://dash.example/pi/browse?path=Rock&err=boom")).toBe("/pi/browse?path=Rock");
+  });
 });
 
 describe("storedPanelPlaces", () => {
