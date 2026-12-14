@@ -123,6 +123,11 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, track: "Open a doc", text: "docs/input/secret-plan.md", cls: "doc-row" })).toBe("Open a doc");
     expect(tapLabel({ ...base, track: "Open a commit", text: "fix koufu payroll export", cls: "git-commit-head" })).toBe("Open a commit");
     expect(tapLabel({ ...base, track: "Answer option", tag: "label", text: "Drop the customers table", cls: "ask-opt" })).toBe("Answer option");
+    // A button led by an arrow or ending in a count, or a document's own heading, is not plain words: unnamed it is only "button".
+    expect(tapLabel({ ...base, text: "‹ Files" })).toBe("button");
+    expect(tapLabel({ ...base, text: "Pull ↓2" })).toBe("button");
+    expect(tapLabel({ ...base, track: "Pull", text: "Pull ↓2" })).toBe("Pull");
+    expect(tapLabel({ ...base, track: "Jump to a heading", text: "Payroll export notes" })).toBe("Jump to a heading");
   });
 
   test("screens and requests are named without ids", () => {

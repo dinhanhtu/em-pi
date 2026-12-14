@@ -34,7 +34,7 @@ export function GitDocs({ base }: { base: string }) {
     return (
       <section className="git-section" aria-label={open}>
         <div className="git-section-head">
-          <button onClick={() => (setOpen(null), setError(null))}>‹ Files</button>
+          <button data-track="Back to the docs list" onClick={() => (setOpen(null), setError(null))}>‹ Files</button>
           <h2 className="doc-path">{open}</h2>
         </div>
         {error && <div className="error" role="alert">{error}</div>}
@@ -44,7 +44,7 @@ export function GitDocs({ base }: { base: string }) {
             {heads.length >= 4 && (
               <details className="md-toc">
                 <summary>Contents</summary>
-                {heads.map((h) => <button key={h.slug} style={{ paddingLeft: (h.level - 1) * 14 }} onClick={() => jump(h.slug)}>{h.text}</button>)}
+                {heads.map((h) => <button key={h.slug} data-track="Jump to a heading" style={{ paddingLeft: (h.level - 1) * 14 }} onClick={() => jump(h.slug)}>{h.text}</button>)}
               </details>
             )}
             <Markdown text={doc.text} files={{ resolve: (h) => resolveDocLink(open, h, docs ?? []), open: (p, a) => (a && p !== open ? (pending.current = a, setOpen(p)) : p === open ? jump(a) : setOpen(p)), jump }} />

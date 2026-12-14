@@ -87,8 +87,8 @@ export function GitView({ id }: { id: string }) {
           </div>
           <div className="git-sync">
             <button disabled={busy} onClick={() => void run({ action: "fetch" })}>Fetch</button>
-            <button disabled={busy || !r.branch} onClick={() => sync("pull")}>Pull{r.behind ? ` ↓${r.behind}` : ""}</button>
-            <button disabled={busy || !r.branch} onClick={() => sync("push")}>Push{r.ahead ? ` ↑${r.ahead}` : ""}</button>
+            <button data-track="Pull" disabled={busy || !r.branch} onClick={() => sync("pull")}>Pull{r.behind ? ` ↓${r.behind}` : ""}</button>
+            <button data-track="Push" disabled={busy || !r.branch} onClick={() => sync("push")}>Push{r.ahead ? ` ↑${r.ahead}` : ""}</button>
           </div>
           {picking && <GitBranches base={base} busy={busy} onSwitch={switchTo} onCreate={(branch) => void run({ action: "create", branch }, () => setPicking(false))} />}
           {docs ? <GitDocs base={base} /> : history ? <GitLog base={base} /> : <>
