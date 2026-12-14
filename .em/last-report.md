@@ -1,9 +1,8 @@
-The Pi panel's Auto chip now says which way it left the panel.
-Before it always read "Auto" and only changed colour, so you could not tell
-whether auto re-reading was on or off; you tapped it four times in two minutes.
-Now it reads "Auto on" or "Auto off", so one tap shows one change.
-Built after the last pass's reload-button work; nothing committed.
-Checks after my last edit, all passed: typecheck, web build, full mobile
-test suite (1379 tests, 1 new), and a headless-browser run against a fake
-Pi: the words flip with the tap, and off really stops the minute re-read.
-Not verified on a real phone. Say "commit and push" if you want it in.
+Mermaid diagrams and the header fix are pushed to main.
+An agent's closed mermaid fence now draws as a picture instead of a wall of code; a wide one keeps its size and scrolls.
+All eight header buttons fit a phone again, and the quota line shows one number per provider, worst first.
+Checks after my last edit: typecheck clean, web build fine, 1410 mobile tests pass.
+Measured in headless Chromium at 393 and 360px wide; not run on a real phone.
+Two features are built but not pushed: rex panes, and sending an issue list to another project's agent.
+Both are wired through the uncommitted pty pane backend that was already in the tree, so they go with it, not before.
+Your call: commit that backend too and they ship, or rebuild them on tmux only.
