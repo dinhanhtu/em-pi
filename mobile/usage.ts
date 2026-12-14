@@ -48,6 +48,8 @@ export interface Ranked {
   last: number;
   /** Visible seconds, for screens. */
   seconds?: number;
+  /** Visits to a screen that ended within QUICK_MS: a screen opened by a slip, or one that did not show what was wanted. */
+  quick?: number;
 }
 
 export interface UsageSummary {
@@ -63,6 +65,8 @@ export interface UsageSummary {
 }
 
 const TOP = 15;
+/** Under this a visit is a glance or a slip, not a read: hopping through panes makes most of them, so a share is only a hint. */
+export const QUICK_MS = 3000;
 
 export class UsageLog {
   constructor(
@@ -116,7 +120,11 @@ export class UsageLog {
       return [...by.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, TOP);
     };
     const views = rank("view");
-    for (const v of views) v.seconds = Math.round(mine.filter((e) => e.k === "dwell" && e.l === v.label).reduce((n, e) => n + (e.ms ?? 0), 0) / 1000);
+    for (const v of views) {
+      const stays = mine.filter((e) => e.k === "dwell" && e.l === v.label);
+      v.seconds = Math.round(stays.reduce((n, e) => n + (e.ms ?? 0), 0) / 1000);
+      v.quick = stays.filter((e) => (e.ms ?? 0) < QUICK_MS).length;
+    }
     return { days, events: mine.length, since: mine.reduce<number | null>((m, e) => (m === null || e.t < m ? e.t : m), null), views, taps: rank("tap"), rage: rank("rage"), errors: rank("error"), apifail: rank("apifail") };
   }
 }

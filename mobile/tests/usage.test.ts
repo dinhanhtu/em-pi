@@ -36,7 +36,7 @@ describe("UsageLog", () => {
       { k: "tap", l: "Approve", t: NOW - 100 }, { k: "tap", l: "Approve", t: NOW - 90 }, { k: "tap", l: "Old", t: NOW - 3 * DAY },
     ], NOW));
     const s = log.summary(1);
-    expect(s.views).toEqual([{ label: "inbox", count: 2, last: NOW - 500, seconds: 45 }, { label: "stats", count: 1, last: NOW - 400, seconds: 0 }]);
+    expect(s.views).toEqual([{ label: "inbox", count: 2, last: NOW - 500, seconds: 45, quick: 0 }, { label: "stats", count: 1, last: NOW - 400, seconds: 0, quick: 0 }]);
     expect(s.taps).toEqual([{ label: "Approve", count: 2, last: NOW - 90 }]);
     expect(log.summary(7).taps.map((t) => t.label)).toEqual(["Approve", "Old"]);
   });
@@ -102,6 +102,18 @@ describe("a ranked row's second line", () => {
   test("says how long ago it last happened, after any screen time", () => {
     expect(usageRowSub({ last: NOW - 2 * DAY }, "", mins, NOW)).toBe("last 2d ago");
     expect(usageRowSub({ last: NOW - 10, seconds: 45 }, "open", mins, NOW)).toBe("45 s open · last just now");
+  });
+  test("counts the visits that ended within 3 s, and says nothing when there were none", () => {
+    expect(usageRowSub({ last: NOW - 10, seconds: 45, quick: 4 }, "open", mins, NOW)).toBe("45 s open · 4 left within 3 s · last just now");
+    expect(usageRowSub({ last: NOW - 10, seconds: 45, quick: 0 }, "open", mins, NOW)).toBe("45 s open · last just now");
+  });
+  test("a screen's quick visits are its dwells under 3 s; 3 s itself is a read", () => {
+    const log = new UsageLog(file(), () => NOW);
+    log.append(cleanEvents([
+      { k: "view", l: "pi", t: NOW - 900 }, { k: "dwell", l: "pi", ms: 2999, t: NOW - 800 }, { k: "dwell", l: "pi", ms: 3000, t: NOW - 700 },
+      { k: "dwell", l: "pi", ms: 800, t: NOW - 600 }, { k: "dwell", l: "other", ms: 100, t: NOW - 500 },
+    ], NOW));
+    expect(log.summary(1).views).toEqual([{ label: "pi", count: 1, last: NOW - 900, seconds: 7, quick: 2 }]);
   });
 });
 
