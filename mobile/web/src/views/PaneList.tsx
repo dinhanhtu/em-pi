@@ -158,7 +158,7 @@ export function PaneList({ panes, error, reload }: Props) {
 
   return (
     <>
-      <QuotaStrip />
+      <QuotaStrip screen="panes" />
       <SystemStrip />
       {inProcess && (
         <section className="notice" aria-label="Panes run in this dashboard">

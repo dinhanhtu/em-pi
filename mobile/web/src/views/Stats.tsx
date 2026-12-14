@@ -104,7 +104,7 @@ export function Stats() {
       </div>
       <AgentTotals range={range} selected={source} onSelect={setSource} />
       <RoutineSpend range={range} onSelect={(routine) => { saveRoutineFilter(routine); go("#/sessions"); }} />
-      <QuotaStrip />
+      <QuotaStrip screen="stats" />
       <SystemStrip />
       <div className="toolbar chips source-switch" role="group" aria-label="Usage source">
         {SOURCES.map((x) => (
