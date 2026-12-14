@@ -448,8 +448,9 @@ Spec: `specs/002-session-transcripts/`.
     past the 60-newest cut.
 - **Transcript button** in a pane's view swaps the terminal for that pane's own session, in the same
   view, so the quick keys and the composer stay under it; the same button then reads **Screen**.
-  An agent pane opens on its transcript, and the last choice is remembered on that phone; an agent with no session to
-  read (Codex, Gemini and others) shows its screen instead.
+  An agent pane always opens on its transcript: **Screen** is a peek that ends when you leave the pane or step to
+  another (the phone's log showed it tapped and tapped back about equally, before leaving, so the next pane opened on
+  the screen it had been left on); an agent with no session to read (Codex, Gemini and others) shows its screen instead.
   The transcript's chrome is one slim row: the session's cost and tokens (tap it for the own / sub-agents split and the
   sub-agents) on the left, then *first message*, *search* and *select* buttons. They used to float over the text, and
   the totals and sub-agents took three rows. In the Android app the page no longer adds the status bar's height a second

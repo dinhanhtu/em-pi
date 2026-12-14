@@ -6,6 +6,7 @@ import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, plainScreen, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
+import { flipPeek, readsTranscript } from "../peek.ts";
 import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
@@ -72,9 +73,10 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
   const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
-  // An agent pane opens on its transcript (the reader's last choice is remembered). The pane's current session is followed
-  // so a new session replaces the old one; an agent with no session to read (Codex, Gemini...) shows its screen instead.
-  const [transcript, setTranscript] = useStoredFlag("pane-transcript", true);
+  // An agent pane opens on its transcript; Screen is a peek that ends on leaving the pane (see peek.ts). The pane's current
+  // session is followed so a new session replaces the old one; an agent with no session to read (Codex, Gemini...) shows its screen instead.
+  const [peeking, setPeeking] = useState<string | null>(null);
+  const transcript = readsTranscript(peeking, id);
   const wantsReading = !!data?.agent && transcript;
   const session = usePoll<{ id: string }>(wantsReading && !closed ? `${base}/session` : null, 5000);
   const reading = wantsReading && !(session.error && !session.data);
@@ -109,7 +111,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {data && (
           <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
         )}
-        {data?.agent && <button onClick={() => setTranscript(!transcript)}>{transcript ? "Screen" : "Transcript"}</button>}
+        {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
