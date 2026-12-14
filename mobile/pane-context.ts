@@ -3,9 +3,10 @@
 // log, so a Claude pane reports tokens only.
 
 import { Database } from "bun:sqlite";
-import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { agyDir, transcriptPath } from "./agy-sessions.ts";
 import { claudeSessForCwd, findClaudeSession, listClaudeSessions } from "./claude-sessions.ts";
 import type { OmpTarget } from "./detect.ts";
 import { modelKey } from "./model-rates.ts";
@@ -136,14 +137,116 @@ export function contextOfFile(file: string, agent: "omp" | "claude", now = Date.
   return value;
 }
 
+// --- agy -------------------------------------------------------------------
+// agy keeps its context accounting in memory, but its statusLine hook can be pointed at a recorder
+// (~/.local/bin/agy-context-recorder) that appends one line per render to a ledger. That ledger is the
+// primary signal; the transcript fallback below needs no recorder installed.
+
+/** A ledger line older than this belongs to a session that has stopped rendering; its fill is not the pane's. */
+export const LEDGER_FRESH_MS = 120_000;
+
+/** Where the agy statusLine recorder appends its per-render lines (same shape as routine-usage's ledgerPath). */
+export const agyContextPath = (): string => process.env.EM_AGY_CONTEXT ?? join(homedir(), ".cache", "em-pi", "agy-context.jsonl");
+
+interface AgyLedgerLine {
+  ts?: number;
+  workspace?: string;
+  model?: string | null;
+  window?: number | null;
+  total_input?: number;
+  total_output?: number;
+}
+
+/**
+ * The newest ledger line for `workspace`, if it is fresh: agy's own view of its context fill.
+ * Read at most every MEMO_MS per ledger+workspace, like the session-log reads above.
+ */
+export function agyContextForWorkspace(workspace: string, now = Date.now()): PaneContext | null {
+  const path = agyContextPath();
+  const key = `agy:${path}:${workspace}`;
+  const hit = fileMemo.get(key);
+  if (hit && now - hit.at < MEMO_MS) return hit.value;
+  let value: PaneContext | null = null;
+  try {
+    const lines = readTail(path).split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i]!.trim();
+      if (!line) continue;
+      let o: AgyLedgerLine;
+      try {
+        o = JSON.parse(line);
+      } catch {
+        continue; // a malformed line is skipped, not fatal
+      }
+      if (typeof o !== "object" || o === null || o.workspace !== workspace) continue;
+      if (typeof o.ts !== "number" || o.ts < now - LEDGER_FRESH_MS) break; // newest match decides; appends are ordered
+      const input = num(o.total_input);
+      const output = num(o.total_output);
+      value = {
+        tokens: input + output,
+        window: num(o.window) > 0 ? num(o.window) : 1_048_576, // Gemini's window when the payload has none
+        model: o.model ?? null,
+        provider: null,
+        last: { input, output, cache: 0 },
+      };
+      break;
+    }
+  } catch {
+    value = null; // no ledger file (recorder not installed) simply means nothing to show
+  }
+  fileMemo.set(key, { at: now, value });
+  return value;
+}
+
+/**
+ * Fallback with no DB and no recorder: the last PLANNER_RESPONSE of the conversation this workspace opened last
+ * (cache/last_conversations.json is a flat workspace -> uuid map). presence/<uuid>.lock must exist to prove a
+ * session ran for it; note that agy never removes that lock, so it is stale-by-design — an existence check only,
+ * never a liveness signal. Freshness then rides on MEMO_MS like every other read here.
+ */
+export function transcriptFill(workspace: string): PaneContext | null {
+  const root = agyDir();
+  try {
+    const map = JSON.parse(readFileSync(join(root, "cache", "last_conversations.json"), "utf8")) as Record<string, unknown>;
+    const id = map[workspace];
+    if (typeof id !== "string" || !existsSync(join(root, "presence", `${id}.lock`))) return null;
+    const lines = readTail(transcriptPath(root, id)).split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      let o: { type?: string; model?: unknown; input_tokens?: number; output_tokens?: number; cache_read_tokens?: number };
+      try {
+        o = JSON.parse(lines[i]!);
+      } catch {
+        continue;
+      }
+      if (o?.type !== "PLANNER_RESPONSE") continue;
+      const input = num(o.input_tokens);
+      const cache = num(o.cache_read_tokens);
+      const tokens = input + cache;
+      if (tokens <= 0) return null;
+      return { tokens, window: 1_048_576, model: typeof o.model === "string" ? o.model : null, provider: null, last: { input, output: num(o.output_tokens), cache } };
+    }
+    return null;
+  } catch {
+    return null; // no agy dir, no map, no transcript
+  }
+}
+
 async function logFor(pane: PaneInfo, target: OmpTarget | undefined, agent: "omp" | "claude"): Promise<string | null> {
   if (agent === "omp") return target ? ((await sessionForPane(pane, target))?.file ?? null) : null;
   const s = claudeSessForCwd(listClaudeSessions(200), await agentCwdForPane(pane, "claude"));
   return s ? (findClaudeSession(s.id)?.file ?? null) : null;
 }
 
-/** The pane's context fill, or null for an agent without one here (agy), no session yet, or a just-compacted context. */
+/** The pane's context fill, or null for an agent without one here, no session yet, or a just-compacted context. */
 export async function paneContext(pane: PaneInfo, target: OmpTarget | undefined, agent: string, now = Date.now()): Promise<PaneContext | null> {
+  if (agent === "agy") {
+    try {
+      const cwd = await agentCwdForPane(pane, "agy");
+      return cwd ? (agyContextForWorkspace(cwd, now) ?? transcriptFill(cwd)) : null;
+    } catch {
+      return null;
+    }
+  }
   if (agent !== "omp" && agent !== "claude") return null;
   try {
     const file = await logFor(pane, target, agent);
