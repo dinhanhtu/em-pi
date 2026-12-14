@@ -1,6 +1,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
+import { takePicked } from "../picked.ts";
 import { PaperclipIcon } from "./icons.tsx";
 
 export interface Attached {
@@ -15,10 +16,10 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
-  const attach = async (picked: ArrayLike<File> | null) => {
+  const attach = async (picked: ArrayLike<File>) => {
     setError(null);
     // A picker that closes without a file sends nothing; say so rather than doing nothing.
-    if (!picked || picked.length === 0) {
+    if (picked.length === 0) {
       setError("The picker gave no file. Try again, or pick from Gallery or Files.");
       return;
     }
@@ -35,7 +36,6 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
         setUploading((n) => n - 1);
       }
     }
-    if (picker.current) picker.current.value = "";
   };
   const drop = (f: Attached) => {
     URL.revokeObjectURL(f.preview);
@@ -64,10 +64,10 @@ export function AttachmentStrip({ files, uploading, error, drop }: { files: Atta
   );
 }
 
-export function AttachButton({ picker, attach }: { picker: RefObject<HTMLInputElement | null>; attach: (picked: ArrayLike<File> | null) => Promise<void> }) {
+export function AttachButton({ picker, attach }: { picker: RefObject<HTMLInputElement | null>; attach: (picked: ArrayLike<File>) => Promise<void> }) {
   return (
     <>
-      <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
+      <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(takePicked(e.target))} />
       <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>
     </>
   );
