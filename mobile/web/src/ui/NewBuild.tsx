@@ -4,6 +4,9 @@ import { screenName } from "../usageLogic.ts";
 
 const CHECK_MS = 300_000;
 
+/** Whether any text box on the page has something in it: a reload would drop what is only in the page. */
+const boxHoldsText = (): boolean => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("textarea, input[type=text], input[type=search], input:not([type])")].some((b) => b.value !== "");
+
 /** Offers a reload once the server serves a newer build than the one this page loaded. */
 export function NewBuild() {
   const [served, setServed] = useState<string | null>(null);
@@ -17,8 +20,8 @@ export function NewBuild() {
         const res = await fetch("/index.html", { cache: "no-store" });
         const next = res.ok ? bundleOf(await res.text()) : null;
         const fresh = isNewBuild(running, next);
-        // Every restart of the dashboard cost a tap on the banner (39 in three days); coming back to the list is a free moment to take it.
-        if (fresh && ev?.type === "visibilitychange" && reloadsQuietly(screenName(location.hash), document.activeElement?.tagName ?? "")) return location.reload();
+        // Every restart of the dashboard cost a tap on the banner (39 in three days); coming back to the list or a pane is a free moment to take it.
+        if (fresh && ev?.type === "visibilitychange" && reloadsQuietly(screenName(location.hash), document.activeElement?.tagName ?? "", boxHoldsText())) return location.reload();
         setServed(fresh ? next : null);
       } catch {}
     };

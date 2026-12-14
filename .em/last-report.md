@@ -5,5 +5,13 @@ After my last edit: the mobile tests passed (1438, 0 failed) and the web typeche
 The mobile typecheck has one error in pi-dash.test.ts, from the uncommitted pane-walk work, not from my change.
 I added no automated test because the web has no component-test setup, and I did not try it on a phone.
 Nothing is committed or pushed.
+The usage log showed no new problem, so I built one small thing.
+A pane page now takes a new build by itself when you come back to the app, so there is no "new version" banner to tap.
+It reloads only when no box is focused and no box holds text, so a half-written message or search is never lost.
+The transcript, terminal, Pi and inbox screens still show the banner.
+Why: 7 of 13 reload taps today came from a pane.
+Checks after my last edit: web typecheck clean, build-logic tests 9 pass, web build ok.
+The mobile typecheck still fails on one error in pi-dash.test.ts, which I did not touch. ESLint did not run, since it needs a config migration.
+I did not try the reload in a browser or on a phone. The web part needs a rebuild and a phone reload. Nothing is committed or pushed.
 Your call: commit the pane-walk, pty-pane and rex work, or rebuild it on tmux only?
 Your call: add a circuit breaker for the koufu-daily-tasks routine, which keeps failing on Jira (HTTP 530)?

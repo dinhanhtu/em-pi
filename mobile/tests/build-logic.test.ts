@@ -26,13 +26,16 @@ describe("isNewBuild", () => {
 });
 
 describe("reloadsQuietly", () => {
-  test("the pane list with nothing focused reloads by itself", () => {
-    expect(reloadsQuietly("panes", "BODY")).toBe(true);
+  test("the pane list and a pane with nothing focused or typed reload by themselves", () => {
+    for (const screen of ["panes", "pane"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(true);
   });
-  test("a pane, a transcript or any other screen keeps its banner", () => {
-    for (const screen of ["pane", "session", "terminal", "pi", "inbox"]) expect(reloadsQuietly(screen, "BODY")).toBe(false);
+  test("a transcript, a terminal or any other screen keeps its banner", () => {
+    for (const screen of ["session", "terminal", "pi", "inbox", "git"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(false);
   });
   test("a box being typed in is never reloaded away", () => {
-    for (const tag of ["input", "TEXTAREA", "select"]) expect(reloadsQuietly("panes", tag)).toBe(false);
+    for (const tag of ["input", "TEXTAREA", "select"]) for (const screen of ["panes", "pane"]) expect(reloadsQuietly(screen, tag, false)).toBe(false);
+  });
+  test("a box holding text keeps the banner even when it is not focused", () => {
+    expect(reloadsQuietly("pane", "BODY", true)).toBe(false);
   });
 });
