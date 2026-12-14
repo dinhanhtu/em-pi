@@ -42,3 +42,13 @@ Checks after my last edit, all passed: web typecheck, and the build-logic tests 
 I could not lint: eslint has no config here.
 The new frame check has no test, and I did not try it in a browser or on a phone.
 The dashboard needs a web rebuild and restart to show it. Nothing is committed.
+The usage log showed no open problem: errors and failed requests were old or already fixed.
+So I built a small feature: Docs in a pane's Git view now reopens the file you were reading.
+Before, going to Changes or History, or leaving the screen, sent you back to the file list.
+Now the open file is kept per project for 30 minutes, up to 20 projects.
+The back button in Docs (‹ Files) closes it for good. Your place inside the file is not kept.
+Checks after my last edit: the new doc-memory tests and the Git tab tests pass (11 of 11), and the web type check is clean.
+Not checked: a browser or phone run, lint, the server type check, and the web build.
+The dashboard needs a web rebuild and a restart before you see it.
+Nothing was committed. Someone else's uncommitted pane-walk and rex work is still in the tree, untouched.
+Nothing needs your decision.

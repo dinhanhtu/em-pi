@@ -3,6 +3,7 @@ import { get } from "../api.ts";
 import { filterWords } from "../logic.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { outline, resolveDocLink } from "../markdown.ts";
+import { recallDoc, rememberDoc } from "../docMemory.ts";
 import { Markdown } from "./Markdown.tsx";
 
 const SEARCH_FROM = 8;
@@ -10,7 +11,8 @@ const SEARCH_FROM = 8;
 /** The project's Markdown files: pick one to read it as a page. */
 export function GitDocs({ base }: { base: string }) {
   const [docs, setDocs] = useState<string[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpenRaw] = useState<string | null>(() => recallDoc(base));
+  const setOpen = (path: string | null) => (setOpenRaw(path), rememberDoc(base, path));
   const [doc, setDoc] = useState<{ text: string; truncated: boolean } | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
