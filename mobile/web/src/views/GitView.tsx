@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { post } from "../api.ts";
 import { branchLine, filterGitFiles, gitSections } from "../git.ts";
-import { usePoll } from "../hooks.ts";
+import { GIT_TAB_KEY, parseGitTab, toggleGitTab } from "../gitTab.ts";
+import { usePoll, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
 import { GitCommit } from "../ui/GitCommit.tsx";
@@ -21,8 +22,11 @@ export function GitView({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [history, setHistory] = useState(false);
-  const [docs, setDocs] = useState(false);
+  // The usage log showed History tapped on almost every visit (184 taps for 31 Git views in a week), so the tab is remembered.
+  const [storedTab, setStoredTab] = useStoredText(GIT_TAB_KEY, "changes");
+  const tab = parseGitTab(storedTab);
+  const history = tab === "history";
+  const docs = tab === "docs";
   const [query, setQuery] = useState("");
   const r = repo.data?.repo ?? null;
 
@@ -77,8 +81,8 @@ export function GitView({ id }: { id: string }) {
         <div className="git-body">
           <div className="git-branch-bar">
             <strong>{branchLine(r)}</strong>
-            <button aria-expanded={history} onClick={() => (setHistory(!history), setDocs(false))}>{history ? "Changes" : "History"}</button>
-            <button aria-expanded={docs} onClick={() => (setDocs(!docs), setHistory(false))}>{docs ? "Changes" : "Docs"}</button>
+            <button aria-expanded={history} onClick={() => setStoredTab(toggleGitTab(tab, "history"))}>{history ? "Changes" : "History"}</button>
+            <button aria-expanded={docs} onClick={() => setStoredTab(toggleGitTab(tab, "docs"))}>{docs ? "Changes" : "Docs"}</button>
             <button aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Branches"}</button>
           </div>
           <div className="git-sync">
