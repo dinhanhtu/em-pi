@@ -159,7 +159,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       </div>
       {later && data?.interactive && <QueuePanel paneId={id} items={waiting} reload={queued.reload} />}
       {otherWaiting && (
-        <a className="other-waiting" href={otherWaiting.href}>
+        <a className="other-waiting" href={otherWaiting.href} data-track="Open the pane that is waiting">
           <span className="dot" aria-hidden="true" />
           <span className="other-waiting-text">{otherWaiting.label}</span>
           <span className="other-waiting-go" aria-hidden="true">Open</span>
