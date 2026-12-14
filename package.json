@@ -109,6 +109,7 @@
   },
   "keywords_extra_note": "Install optional peers: pi install npm:pi-subagents -g && pi install npm:pi-crew -g && pi install npm:@oh-my-pi/snapcompact -g && pi install npm:@oh-my-pi/pi-mnemopi -g && pi install npm:pi-hashline-edit-pro -g && pi install npm:@narumitw/pi-lsp -g && pi install npm:@danypops/pi-web-spider -g && pi install npm:pi-behavior-control -g && omp plugin install @runkids/figlens && omp install github:travisdinh/omp-designer",
   "dependencies": {
+    "@xterm/headless": "^6.0.0",
     "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
