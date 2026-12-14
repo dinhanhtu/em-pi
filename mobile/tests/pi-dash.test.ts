@@ -80,6 +80,25 @@ test("root-absolute attributes move under the prefix, and nothing else does", ()
   expect(out).toContain(`href="/pi/kept"`); // already prefixed once, not twice
 });
 
+test("the wasm client's import and its runtime fetches land back in the proxy", async () => {
+  const out = rewriteHtml(`<html><head><title>x</title></head><body><script type="module">import init from "/dx/ab12/pi-dash.js";init("/dx/ab12/pi-dash_bg.wasm")</script></body></html>`);
+  expect(out).toContain(`from "/pi/dx/ab12/pi-dash.js"`);
+  expect(out).toContain(`init("/pi/dx/ab12/pi-dash_bg.wasm")`);
+  // The shim leads the head, before any module can run, and is not rewritten itself.
+  expect(out.indexOf("window.fetch=")).toBeGreaterThan(out.indexOf("<head>"));
+  expect(out.indexOf("window.fetch=")).toBeLessThan(out.indexOf(`type="module"`));
+  // Run the shim against a fake window: it moves a root-absolute request and leaves the rest.
+  const shim = out.match(/<script>(\(function\(\)\{var P=[\s\S]*?)<\/script>/)![1];
+  const seen: string[] = [];
+  const win = { fetch: (i: unknown) => (seen.push(String(i)), Promise.resolve(new Response("ok"))) };
+  new Function("window", "location", "URL", "Request", shim)(win, { href: "http://app.example/pi/system", origin: "http://app.example" }, URL, Request);
+  await win.fetch("/api/panel_audio");
+  await win.fetch("/pi/act/audio/delay");
+  await win.fetch("http://other.example/x");
+  await win.fetch("http://app.example/act/audio/mute?x=1");
+  expect(seen).toEqual(["/pi/api/panel_audio", "/pi/act/audio/delay", "http://other.example/x", "/pi/act/audio/mute?x=1"]);
+});
+
 test("a redirect to the Pi's root stays inside the panel", () => {
   expect(rewriteLocation("/")).toBe("/pi/");
   expect(rewriteLocation("/library")).toBe("/pi/library");

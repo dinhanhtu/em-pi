@@ -8,7 +8,8 @@
 // The Pi serves its pages at its own root and every URL it emits is root-absolute (`href="/library"`,
 // `data-live="/frag/now"`, `src="/art?…"`), so HTML attribute values and upstream redirects gain the prefix here; the
 // manifest is the one JSON body that names paths. The stylesheet, the artwork and the poller are passed through
-// untouched — the poller's own fetch URL comes from `data-live`, which the rewrite already moved.
+// untouched — the poller's own fetch URL comes from `data-live`, which the rewrite already moved. The client bundle's
+// import path moves the same way and a small `fetch` shim, injected first in the head, moves its runtime requests.
 //
 // With EM_PI_URL unset the whole family is absent and the panel says the Pi is not configured.
 
@@ -52,8 +53,20 @@ export function upstreamPath(pathname: string): string {
  * already carry it and protocol-relative `//host` URLs are left alone. */
 const ABSOLUTE_ATTR = /(\s(?:href|src|action|data-live)\s*=\s*)(["'])\/(?!\/|pi\/)/gi;
 
+/** The dashboard's client is a wasm bundle imported from an inline module (`import init from "/dx/<hash>/pi-dash.js"`),
+ * and a script body is not an attribute: the import path moves under the prefix by its own rule. */
+const MODULE_IMPORT = /(["'])\/dx\//g;
+
+/** After the bundle starts, it reaches the Pi with `fetch` on root-absolute paths - its server functions, its action
+ * posts, its fragment polls - none of which carry an attribute the rewrite above could move. This shim, running before
+ * any of that, moves a same-origin root-absolute request under the prefix. It leaves other hosts and `/pi/...` alone. It also names
+ * the prefix for the client's router (`window.__pi_dash_base`), which has to strip it from the address to find a page. */
+const FETCH_SHIM = `<script>(function(){var P="${PREFIX}",f=window.fetch;window.__pi_dash_base=P;function m(u){try{var a=new URL(u,location.href);if(a.origin===location.origin&&a.pathname.indexOf(P+"/")!==0&&a.pathname!==P)return P+a.pathname+a.search+a.hash}catch(e){}return null}window.fetch=function(i,o){var u=typeof i==="string"?i:i instanceof URL?i.href:i&&i.url,n=u&&m(u);if(n)i=typeof i==="string"||i instanceof URL?n:new Request(n,i);return f.call(this,i,o)}})()</script>`;
+
 export function rewriteHtml(html: string): string {
-  return html.replace(ABSOLUTE_ATTR, `$1$2${PREFIX}/`);
+  const moved = html.replace(ABSOLUTE_ATTR, `$1$2${PREFIX}/`).replace(MODULE_IMPORT, `$1${PREFIX}/dx/`);
+  // A page with no <head> is not one the Pi emits, but the shim must still lead it.
+  return /<head[^>]*>/i.test(moved) ? moved.replace(/<head[^>]*>/i, (head) => `${head}${FETCH_SHIM}`) : FETCH_SHIM + moved;
 }
 
 /** A redirect to one of the Pi's own root paths has to come back through the prefix, or the frame leaves the panel. */
@@ -67,6 +80,40 @@ export function rewriteManifest(json: string): string {
   return json.replace(/("(?:start_url|scope|src)"\s*:\s*")\/(?!\/|pi\/)/g, `$1${PREFIX}/`);
 }
 
+/** The client bundle lives under `/dx/<content hash>/`: the same bytes forever, 3.4 MB of wasm that the Pi serves
+ * over a slow link (measured at about 30 s). It is fetched from the Pi once, kept here, and sent gzipped with a
+ * year-long cache lifetime, so only the first load after a deploy waits for the Pi. */
+const bundle = new Map<string, Promise<{ body: Uint8Array<ArrayBuffer>; type: string; zipped?: Uint8Array<ArrayBuffer> } | null>>();
+
+function isBundle(pathname: string): boolean {
+  return /^\/pi\/dx\/[0-9a-f]+\//.test(pathname);
+}
+
+function fetchBundle(base: string, pathname: string, headers: Headers) {
+  let held = bundle.get(pathname);
+  if (!held) {
+    held = (async () => {
+      try {
+        const got = await fetch(base + upstreamPath(pathname), { headers });
+        if (!got.ok) return null;
+        return { body: new Uint8Array(await got.arrayBuffer()), type: got.headers.get("content-type") ?? "application/octet-stream" };
+      } catch {
+        return null;
+      }
+    })();
+    bundle.set(pathname, held);
+    // A failed fetch is not remembered: the next request asks the Pi again.
+    void held.then((value) => value || bundle.delete(pathname));
+  }
+  return held;
+}
+
+/** The bundle a page names is started on its way before the browser asks, so the wait overlaps the page load. */
+function warmBundle(base: string, html: string): void {
+  const wasm = html.match(/\/pi\/dx\/[0-9a-f]+\/[\w.-]+\.wasm/)?.[0];
+  if (wasm && !bundle.has(wasm)) void fetchBundle(base, wasm, new Headers());
+}
+
 export async function handlePiDash(req: Request, url: URL, token: string | null): Promise<Response | null> {
   const base = upstreamBase();
   if (!base) return null;
@@ -76,6 +123,15 @@ export async function handlePiDash(req: Request, url: URL, token: string | null)
   if (url.pathname === PREFIX) return Response.redirect(`${url.origin}${PREFIX}/`, 301);
   const headers = new Headers();
   for (const [key, value] of req.headers) if (!BASE_HEADERS[key.toLowerCase()]) headers.set(key, value);
+  if (req.method === "GET" && isBundle(url.pathname)) {
+    const got = await fetchBundle(base, url.pathname, headers);
+    if (!got) return Response.json({ ok: false, error: UNREACHABLE }, { status: 502 });
+    const out = new Headers({ "content-type": got.type, "cache-control": "public, max-age=31536000, immutable" });
+    const squeeze = /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "") && /wasm|javascript/.test(got.type);
+    if (squeeze) out.set("content-encoding", "gzip");
+    if (squeeze) got.zipped ??= Bun.gzipSync(got.body);
+    return new Response(squeeze ? got.zipped : got.body, { headers: out });
+  }
   let upstream: Response;
   try {
     upstream = await fetch(base + upstreamPath(url.pathname) + url.search, {
@@ -97,5 +153,7 @@ export async function handlePiDash(req: Request, url: URL, token: string | null)
   const type = out.get("content-type") ?? "";
   const rewrite = type.includes("text/html") ? rewriteHtml : type.includes("manifest") ? rewriteManifest : null;
   if (!rewrite) return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
-  return new Response(rewrite(await upstream.text()), { status: upstream.status, statusText: upstream.statusText, headers: out });
+  const text = rewrite(await upstream.text());
+  if (type.includes("text/html")) warmBundle(base, text);
+  return new Response(text, { status: upstream.status, statusText: upstream.statusText, headers: out });
 }
