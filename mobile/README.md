@@ -870,7 +870,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   an agent, and saves it as `~/.cache/em-pi/uploads/<time>-<random>.<ext>` (`MOBILE_UPLOAD_DIR` to move
   it; mode 0600 in a 0700 directory), deleting files older than a week on the next upload. An agent
   that asks before reading outside its project (Claude Code without full permissions) will ask: answer
-  with the quick keys.
+  with the quick keys. If the paperclip opens no picker (no window blur, page hide, cancel or change within
+  1.5 s) the box says so and offers *Reload the app*, since the browser may be holding the old picker open.
 - **Session menu** (`POST /api/panes/:id/new|resume|restart|close`, write token): a pane with an agent
   gets a Session menu, each action asking first. *New session* and *Resume last* stop the agent and
   start it again in the same pane and directory: resume adds `--continue` (omp, claude and agy all

@@ -69,7 +69,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
     <section className="card queue" aria-label="Messages for later">
       <AttachmentStrip files={pics.files} uploading={pics.uploading} error={pics.error} drop={pics.drop} />
       <div className="queue-box">
-        <AttachButton picker={pics.picker} attach={pics.attach} />
+        <AttachButton picker={pics.picker} open={pics.open} attach={pics.attach} />
         <textarea ref={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="queue-when" role="radiogroup" aria-label="When to send">

@@ -1,6 +1,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
+import { PICKER_SILENT, watchPicker } from "../pickerWatch.ts";
 import { takePicked } from "../picked.ts";
 import { PaperclipIcon } from "./icons.tsx";
 
@@ -37,6 +38,13 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
       }
     }
   };
+  const open = () => {
+    const input = picker.current;
+    if (!input) return;
+    setError(null);
+    watchPicker({ win: window, doc: document, input }, 1500, () => setError(PICKER_SILENT));
+    input.click();
+  };
   const drop = (f: Attached) => {
     URL.revokeObjectURL(f.preview);
     setFiles((old) => old.filter((x) => x !== f));
@@ -45,7 +53,7 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
     files.forEach((f) => URL.revokeObjectURL(f.preview));
     setFiles([]);
   };
-  return { files, uploading, error, setError, picker, attach, drop, clear };
+  return { files, uploading, error, setError, picker, open, attach, drop, clear };
 }
 
 export function AttachmentStrip({ files, uploading, error, drop }: { files: Attached[]; uploading: number; error: string | null; drop: (f: Attached) => void }) {
@@ -60,15 +68,16 @@ export function AttachmentStrip({ files, uploading, error, drop }: { files: Atta
       ))}
       {uploading > 0 && <span className="attachment-note">Uploading…</span>}
       {error && <span className="attachment-note error" role="alert">{error}</span>}
+      {error === PICKER_SILENT && <button type="button" onClick={() => location.reload()}>Reload the app</button>}
     </div>
   );
 }
 
-export function AttachButton({ picker, attach }: { picker: RefObject<HTMLInputElement | null>; attach: (picked: ArrayLike<File>) => Promise<void> }) {
+export function AttachButton({ picker, open, attach }: { picker: RefObject<HTMLInputElement | null>; open: () => void; attach: (picked: ArrayLike<File>) => Promise<void> }) {
   return (
     <>
       <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(takePicked(e.target))} />
-      <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={() => picker.current?.click()}><PaperclipIcon /></button>
+      <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={open}><PaperclipIcon /></button>
     </>
   );
 }
