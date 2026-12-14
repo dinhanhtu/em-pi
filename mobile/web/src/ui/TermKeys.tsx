@@ -21,7 +21,7 @@ export function TermKeys({ paneId }: { paneId: string }) {
     <div className="term-keys" onMouseDown={(e) => e.preventDefault()}>
       {error && <div className="error" role="alert">{error}</div>}
       <QuickKeys mods={mods} onMods={setMods} onKey={(key) => send({ key })} />
-      <div className="keys" role="toolbar" aria-label="Shell keys">
+      <div className="keys" role="toolbar" aria-label="Shell keys" data-keyboard>
         {CTRL.map(([label, key]) => <button key={key} aria-label={`Control ${key.slice(2).toUpperCase()}`} onClick={() => void send({ key })}>{label}</button>)}
         {SYMBOLS.map((s) => <button key={s} aria-label={`Type ${s}`} onClick={() => void send({ text: s })}>{s}</button>)}
         {FKEYS.map((k) => <button key={k} onClick={() => void send({ key: k })}>{k}</button>)}

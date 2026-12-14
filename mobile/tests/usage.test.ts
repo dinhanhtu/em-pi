@@ -149,6 +149,12 @@ describe("what the page names", () => {
     expect([r.hit("a", 700), r.hit("b", 800), r.hit("a", 900), r.hit("a", 2500), r.hit("a", 2600)]).toEqual([false, false, false, false, false]);
   });
 
+  test("a run of one key on a keyboard row is typing, not a rage tap, and does not count towards one", () => {
+    const r = new RageTaps();
+    expect([r.hit("Down", 0, true), r.hit("Down", 200, true), r.hit("Down", 400, true), r.hit("Down", 600, true)]).toEqual([false, false, false, false]);
+    expect([r.hit("Down", 700), r.hit("Down", 800)]).toEqual([false, false]);
+  });
+
   test("taps on different controls that share a name are not a rage tap, three on one element are", () => {
     const [a, b, c] = [{}, {}, {}];
     const r = new RageTaps();

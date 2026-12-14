@@ -54,7 +54,9 @@ export const worthReporting = (status: number, url: string, method = "GET"): boo
 export class RageTaps {
   private hits: { key: unknown; at: number }[] = [];
 
-  hit(key: unknown, now: number): boolean {
+  /** On a keyboard row (`typing`) a run of the same key is how a menu is walked or text deleted, so it never counts. */
+  hit(key: unknown, now: number, typing = false): boolean {
+    if (typing) return false;
     this.hits = [...this.hits.filter((h) => now - h.at < 1000 && h.key === key), { key, at: now }];
     if (this.hits.length < 3) return false;
     this.hits = [];

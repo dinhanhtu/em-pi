@@ -58,7 +58,7 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
     return repeatsOnHold(key) ? hold(resolved) : { onClick: () => onKey(resolved) };
   };
   return (
-    <div ref={row} className="keys" role="toolbar" aria-label="Quick keys">
+    <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
       {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
