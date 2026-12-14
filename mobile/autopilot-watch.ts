@@ -131,7 +131,7 @@ export class AutopilotWatch {
         continue;
       }
       this.note({ ...entry, action: "answered", answer: d.kind === "text" ? d.text : d.labels.join(", "), why: d.why });
-      tickRoutine(g.routine);
+      tickRoutine(g);
     }
   }
 }

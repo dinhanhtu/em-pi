@@ -163,8 +163,11 @@ export function listGates(dir = gatesDir()): ClientGate[] {
   return [...open, ...done];
 }
 
-/** Best-effort: spawns `em routine tick <routine>` detached (the `em` of EM_ROUTINE_BIN, like every other routine call; EM_ROUTINE_TICK replaces the whole command); ignores errors, never waits. */
-export function tickRoutine(routine: string): void {
+/** Best-effort, after an answer: spawns `em routine tick <routine>` detached so the run waiting on it carries on (the `em` of EM_ROUTINE_BIN, like every other routine call; EM_ROUTINE_TICK replaces the whole command); skips notices of ended runs, ignores errors, never waits. */
+export function tickRoutine({ routine, step }: { routine: string; step: string }): void {
+  // The engine posts these when a run has already ended; no run waits on the OK, so a tick would only start the next run at once.
+  // A routine failing on every run then reposted its notice seconds after each OK (25 in two minutes on 2026-12-14).
+  if (step === "failed" || step === "circuit-breaker") return;
   try {
     const cmd = process.env.EM_ROUTINE_TICK ? process.env.EM_ROUTINE_TICK.split(/\s+/) : [process.env.EM_ROUTINE_BIN || "em", "routine", "tick"];
     const [bin, ...args] = [...cmd, routine];

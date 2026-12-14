@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleGates } from "../gate-routes.ts";
@@ -133,6 +133,37 @@ describe("POST /api/gates/:id/answer", () => {
     } finally {
       if (orig === undefined) delete process.env.EM_ROUTINES_STATE;
       else process.env.EM_ROUTINES_STATE = orig;
+    }
+  });
+
+  // Regression: OK on a "stopped" notice ticked the routine, which started a new run that failed and posted the next notice at once.
+  test("wakes the routine for a question its run waits on, not for the notice of a run that already stopped", async () => {
+    const dir = mkdtempSync(join(tmp, "r"));
+    const gates = join(dir, "gates");
+    writeGate(gates, "stopped", { routine: "after-failed", step: "failed", options: [{ id: "ok", label: "OK" }] });
+    writeGate(gates, "breaker", { routine: "after-breaker", step: "circuit-breaker", options: [{ id: "ok", label: "OK" }] });
+    writeGate(gates, "waiting", { routine: "after-question" });
+    const log = join(dir, "ticks.log");
+    const tick = join(dir, "tick.sh");
+    writeFileSync(tick, `#!/bin/sh\necho "$1" >> ${log}\n`);
+    chmodSync(tick, 0o755);
+    const orig = { state: process.env.EM_ROUTINES_STATE, tick: process.env.EM_ROUTINE_TICK };
+    process.env.EM_ROUTINES_STATE = dir;
+    process.env.EM_ROUTINE_TICK = tick;
+    const answer = (id: string, selected: string) =>
+      handleGates(req("POST", `/api/gates/${id}/answer`, `Bearer ${TOKEN}`, { selected: [selected] }), new URL(`http://x/api/gates/${id}/answer`), TOKEN);
+    try {
+      expect((await answer("stopped", "ok"))?.status).toBe(200);
+      expect((await answer("breaker", "ok"))?.status).toBe(200);
+      expect((await answer("waiting", "opt-a"))?.status).toBe(200);
+      // The tick is a detached real process the route never awaits, so there is no signal but its line; the last answer's line marks that every earlier spawn has had its turn.
+      for (let i = 0; i < 100 && !(existsSync(log) && readFileSync(log, "utf8").includes("after-question")); i++) await Bun.sleep(20);
+      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["after-question"]);
+    } finally {
+      for (const [k, v] of [["EM_ROUTINES_STATE", orig.state], ["EM_ROUTINE_TICK", orig.tick]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
     }
   });
 });

@@ -30,7 +30,7 @@ export async function handleGates(req: Request, url: URL, token: string | null):
     if (!result.ok) return Response.json({ ok: false, error: result.error }, { status: result.status });
 
     // best-effort: let the routine engine know an answer arrived
-    tickRoutine(result.gate.routine);
+    tickRoutine(result.gate);
     return Response.json({ ok: true, gate: result.gate });
   }
 
