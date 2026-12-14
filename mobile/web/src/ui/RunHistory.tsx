@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { useStoredFlag } from "../hooks.ts";
 import { breakNote, failureText, resultTone, runLine, type Schedule } from "../routineLogic.ts";
+import { inheritedPick, type RunPart, rememberPick } from "../runPick.ts";
 import { type RunUsage, usageLine } from "../runUsage.ts";
 import type { KnownRoutine, RoutineRun } from "../types.ts";
 import { ResultText } from "./ResultText.tsx";
@@ -43,15 +44,17 @@ function RunRow({ routine, plan, r, first, sched }: { routine: string; plan?: Kn
   const key = `em-pi.inbox.${routine}.run.${r.key}`;
   const brk = sched ? breakNote(r, sched) : null;
   const [open, setOpen] = useStoredFlag(`${key}.open`, first);
-  const [flow, setFlow] = useStoredFlag(`${key}.flow`, false);
-  const [time, setTime] = useStoredFlag(`${key}.time`, false);
+  const [flow, setFlow] = useStoredFlag(`${key}.flow`, inheritedPick(routine, "flow"));
+  const [time, setTime] = useStoredFlag(`${key}.time`, inheritedPick(routine, "time"));
+  // A details element also fires toggle when it mounts already open; only a change from what the row holds is a tap.
+  const pick = (part: RunPart, was: boolean, now: boolean, set: (v: boolean) => void) => { if (now !== was) (set(now), rememberPick(routine, part, now)); };
   return (
     <details className="run-steps" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary data-track="History run">{r.manual ? "manual · " : ""}{runLine(r)}{usageLine(r.usage) && <span className="sub" style={{ display: "block" }}>{usageLine(r.usage)}</span>}{r.result && <span className={`sub result-${resultTone(r.result)}`} style={{ display: "block" }}><ResultText routine={routine} text={r.result} /></span>}</summary>
       {brk && <div className="live-note idle" role="status">{brk} Nothing to do until then; Stop run ends it.</div>}
       {failureText(r) && <OutputText text={failureText(r)!} />}
       <StepList steps={r.steps} />
-      {plan && plan.length > 0 && <><details className="run-steps" open={flow} onToggle={(e) => setFlow(e.currentTarget.open)}><summary>Flow</summary><PlanFlow plan={plan} run={r} /></details><details className="run-steps" open={time} onToggle={(e) => setTime(e.currentTarget.open)}><summary>Time</summary><PlanTimeline plan={plan} run={r} /></details></>}
+      {plan && plan.length > 0 && <><details className="run-steps" open={flow} onToggle={(e) => pick("flow", flow, e.currentTarget.open, setFlow)}><summary>Flow</summary><PlanFlow plan={plan} run={r} /></details><details className="run-steps" open={time} onToggle={(e) => pick("time", time, e.currentTarget.open, setTime)}><summary>Time</summary><PlanTimeline plan={plan} run={r} /></details></>}
       <StepOutputs routine={routine} runKey={r.key} />
       <StepSessions routine={routine} runKey={r.key} />
     </details>
