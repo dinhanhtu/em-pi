@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bundleOf, isNewBuild, reloadsQuietly } from "../web/src/buildLogic.ts";
+import { bundleOf, isNewBuild, reloadsOnMove, reloadsQuietly } from "../web/src/buildLogic.ts";
 
 const page = (name: string) => `<head><script type="module" crossorigin src="/assets/${name}"></script><link rel="stylesheet" href="/assets/index-AAA.css"></head>`;
 
@@ -37,5 +37,22 @@ describe("reloadsQuietly", () => {
   });
   test("a box holding text keeps the banner even when it is not focused", () => {
     expect(reloadsQuietly("pane", "BODY", true)).toBe(false);
+  });
+});
+
+describe("reloadsOnMove", () => {
+  test("an offered build is taken on moving to the pane list or a pane", () => {
+    for (const screen of ["panes", "pane"]) expect(reloadsOnMove("/assets/index-B.js", null, screen, "A", false)).toBe(true);
+  });
+  test("nothing is offered, or the person said Not now to this build: no reload", () => {
+    expect(reloadsOnMove(null, null, "pane", "A", false)).toBe(false);
+    expect(reloadsOnMove("/assets/index-B.js", "/assets/index-B.js", "pane", "A", false)).toBe(false);
+  });
+  test("a newer build than the one declined is taken again", () => {
+    expect(reloadsOnMove("/assets/index-C.js", "/assets/index-B.js", "panes", "A", false)).toBe(true);
+  });
+  test("a screen that loses state or a box holding text keeps the banner", () => {
+    expect(reloadsOnMove("/assets/index-B.js", null, "session", "A", false)).toBe(false);
+    expect(reloadsOnMove("/assets/index-B.js", null, "pane", "A", true)).toBe(false);
   });
 });

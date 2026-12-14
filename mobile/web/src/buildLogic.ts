@@ -16,3 +16,10 @@ export const isNewBuild = (running: string | null, served: string | null): boole
  */
 export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
   (screen === "panes" || screen === "pane") && !boxHoldsText && !["INPUT", "TEXTAREA", "SELECT"].includes(focusedTag.toUpperCase());
+
+/**
+ * A build the banner already offered is taken when the person moves to a quiet screen (a tap on a pane or the list is a natural
+ * break, and a reload keeps the place: the hash, the scroll and each draft live in the URL or on the phone). "Not now" is honoured.
+ */
+export const reloadsOnMove = (offered: string | null, declined: string | null, screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
+  offered !== null && offered !== declined && reloadsQuietly(screen, focusedTag, boxHoldsText);

@@ -15,3 +15,12 @@ The mobile typecheck still fails on one error in pi-dash.test.ts, which I did no
 I did not try the reload in a browser or on a phone. The web part needs a rebuild and a phone reload. Nothing is committed or pushed.
 Your call: commit the pane-walk, pty-pane and rex work, or rebuild it on tmux only?
 Your call: add a circuit breaker for the koufu-daily-tasks routine, which keeps failing on Jira (HTTP 530)?
+The dashboard now takes a new build by itself when you move to the pane list or a pane after the "new version" banner went unanswered.
+You no longer need to tap Reload there. It never reloads with text in a box, and "Not now" is still honoured.
+Why: 34 of the last 7 days' 49 Reload taps came from the pane list or a pane. The usage log showed no other current problem.
+After my last edit: the web typecheck is clean, the 13 build-logic tests pass, and the web build works.
+I did not try it in a browser or on a phone, and I did not rerun the mobile typecheck, which has one old error in pi-dash.test.ts.
+The dashboard needs a restart and a reload to show it. Nothing is committed or pushed.
+I added no row to the features doc, because it holds the earlier uncommitted work.
+Your call: commit the pane-walk and rex work, or rebuild it on tmux only?
+Your call: should koufu-daily-tasks pause itself after some failures in a row?

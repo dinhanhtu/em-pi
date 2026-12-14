@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { bundleOf, isNewBuild, reloadsQuietly } from "../buildLogic.ts";
+import { bundleOf, isNewBuild, reloadsOnMove, reloadsQuietly } from "../buildLogic.ts";
 import { screenName } from "../usageLogic.ts";
 
 const CHECK_MS = 300_000;
@@ -33,6 +33,15 @@ export function NewBuild() {
       document.removeEventListener("visibilitychange", check);
     };
   }, []);
+  // The banner stood unanswered and the person moved on: the next list or pane takes the new build, so the tap was never needed.
+  useEffect(() => {
+    if (!served) return;
+    const moved = () => {
+      if (reloadsOnMove(served, later, screenName(location.hash), document.activeElement?.tagName ?? "", boxHoldsText())) location.reload();
+    };
+    addEventListener("hashchange", moved);
+    return () => removeEventListener("hashchange", moved);
+  }, [served, later]);
   if (!served || later === served) return null;
   return (
     <div className="new-build" role="status">
