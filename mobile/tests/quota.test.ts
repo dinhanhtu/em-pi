@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { parseQuota, readQuota } from "../quota.ts";
-import { quotaPart, quotaSummary, quotaTone, resetLabel } from "../web/src/logic.ts";
+import { quotaPart, quotaTone, quotaWorst, resetLabel } from "../web/src/logic.ts";
 
 const RAW = {
   fetched_at: 1000,
@@ -38,30 +38,27 @@ describe("quota display helpers", () => {
     expect(resetLabel(now / 1000 + 3 * 86400 + 4 * 3600, now)).toBe("3d 4h");
     expect(resetLabel(now / 1000 - 10, now)).toBe("now");
   });
-  test("quotaSummary keeps every window, and adds reset time and tone only where low", () => {
+  test("quotaPart adds the reset time and tone only where low", () => {
     const now = 1_000_000_000_000;
     const at = (m: number) => Math.floor(now / 1000) + m * 60;
     expect(quotaPart({ key: "5h", remaining: 80, resetsAt: at(60) }, now)).toEqual({ key: "5h", text: "5h 80%", tone: "ok" });
     expect(quotaPart({ key: "7d", remaining: 8.4, resetsAt: at(120) }, now)).toEqual({ key: "7d", text: "7d 8.4% (resets in 2h 0m)", tone: "bad" });
+  });
+  test("quotaWorst shows each provider's tightest window, the one that decides whether work is blocked", () => {
     expect(
-      quotaSummary(
-        [
-          { id: "agy", label: "agy", windows: [{ key: "5h", remaining: 95, resetsAt: at(60) }, { key: "7d", remaining: 33, resetsAt: at(90) }] },
-          { id: "empty", label: "empty", windows: [] },
-        ],
-        now,
-      ),
+      quotaWorst([
+        { id: "alibaba", label: "Alibaba", windows: [{ key: "month", label: "Monthly Credits", remaining: 43, resetsAt: null }] },
+        { id: "claude", label: "Claude", windows: [{ key: "5h", remaining: 100, resetsAt: null }, { key: "7d", remaining: 0, resetsAt: null }] },
+        { id: "empty", label: "empty", windows: [] },
+        { id: "agy", label: "agy", windows: [{ key: "5h", remaining: 32, resetsAt: null }, { key: "7d", remaining: 81, resetsAt: null }] },
+      ]),
     ).toEqual([
-      {
-        id: "agy",
-        label: "agy",
-        windows: [
-          { key: "5h", text: "5h 95%", tone: "ok" },
-          { key: "7d", text: "7d 33% (resets in 1h 30m)", tone: "warn" },
-        ],
-      },
+      { id: "claude", label: "Claude", text: "7d 0.0%", tone: "bad" },
+      { id: "agy", label: "agy", text: "5h 32%", tone: "warn" },
+      { id: "alibaba", label: "Alibaba", text: "43%", tone: "ok" },
     ]);
   });
+
 });
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

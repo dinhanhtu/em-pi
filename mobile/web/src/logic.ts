@@ -181,12 +181,20 @@ export function quotaPart(w: { key: string; label?: string; remaining: number; r
   return { key: w.key, text: `${w.label ?? w.key} ${pct}%${reset}`, tone };
 }
 
-/** One-line quota summary per provider: every window percentage, with amber/red tone and reset time where low. */
-export function quotaSummary(providers: QuotaProvider[], now = Date.now()): { id: string; label: string; windows: ReturnType<typeof quotaPart>[] }[] {
-  return providers
-    .filter((p) => p.windows.length > 0)
-    .map((p) => ({ id: p.id, label: p.label, windows: p.windows.map((w) => quotaPart(w, now)) }));
+/** The tightest window per provider, for the collapsed quota line ("agy 5h 32%"): one short fact each, a blocked provider before a healthy one so a cut line loses the least; every window and reset time is a tap away. */
+export function quotaWorst(providers: QuotaProvider[]): { id: string; label: string; text: string; tone: QuotaTone }[] {
+const rank: Record<QuotaTone, number> = { bad: 0, warn: 1, ok: 2 };
+return providers
+.filter((p) => p.windows.length > 0)
+.map((p) => {
+const w = p.windows.reduce((a, b) => (b.remaining < a.remaining ? b : a));
+const pct = w.remaining < 10 ? w.remaining.toFixed(1) : String(Math.round(w.remaining));
+const name = p.windows.length > 1 ? `${w.label ?? w.key} ` : "";
+return { id: p.id, label: p.label, text: `${name}${pct}%`, tone: quotaTone(w.remaining) };
+})
+.sort((a, b) => rank[a.tone] - rank[b.tone]);
 }
+
 
 /** 1.2K / 3.4M / 5.6B for token and request counts. */
 export function compact(n: number): string {

@@ -1,5 +1,5 @@
 import { usePoll, useStoredFlag } from "../hooks.ts";
-import { quotaSummary, quotaTone, resetLabel, timeAgo } from "../logic.ts";
+import { quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
 import type { Quota, QuotaWindow } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 
@@ -23,7 +23,7 @@ export function QuotaStrip() {
   const { data } = usePoll<Quota>("/api/quota", 30000);
   const [open, setOpen] = useStoredFlag("em-pi.quota.open", false);
   if (!data || data.providers.length === 0) return null;
-  const rows = quotaSummary(data.providers);
+  const rows = quotaWorst(data.providers);
   if (rows.length === 0) return null;
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   return (
@@ -35,13 +35,9 @@ export function QuotaStrip() {
             <span key={p.id}>
               {i > 0 && " \u00b7 "}
               <span className="quota-sum-name">{p.label}</span>{" "}
-              {p.windows.map((w, j) => (
-                <span key={w.key}>
-                  {j > 0 && " "}
-                  <span className={w.tone === "ok" ? "" : w.tone}>{w.text}</span>
-                </span>
-              ))}
+              <span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span>
             </span>
+
           ))}
         </span>
         <ChevronIcon up={open} />
