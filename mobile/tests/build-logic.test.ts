@@ -26,11 +26,11 @@ describe("isNewBuild", () => {
 });
 
 describe("reloadsQuietly", () => {
-  test("the pane list and a pane with nothing focused or typed reload by themselves", () => {
-    for (const screen of ["panes", "pane"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(true);
+  test("the quiet screens with nothing focused or typed reload by themselves", () => {
+    for (const screen of ["panes", "pane", "pi", "stats", "tasks", "projects", "inbox"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(true);
   });
   test("a transcript, a terminal or any other screen keeps its banner", () => {
-    for (const screen of ["session", "terminal", "pi", "inbox", "git"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(false);
+    for (const screen of ["session", "terminal", "pc", "git", "share"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(false);
   });
   test("a box being typed in is never reloaded away", () => {
     for (const tag of ["input", "TEXTAREA", "select"]) for (const screen of ["panes", "pane"]) expect(reloadsQuietly(screen, tag, false)).toBe(false);
@@ -41,8 +41,8 @@ describe("reloadsQuietly", () => {
 });
 
 describe("reloadsOnMove", () => {
-  test("an offered build is taken on moving to the pane list or a pane", () => {
-    for (const screen of ["panes", "pane"]) expect(reloadsOnMove("/assets/index-B.js", null, screen, "A", false)).toBe(true);
+  test("an offered build is taken on moving to a quiet screen", () => {
+    for (const screen of ["panes", "pane", "stats"]) expect(reloadsOnMove("/assets/index-B.js", null, screen, "A", false)).toBe(true);
   });
   test("nothing is offered, or the person said Not now to this build: no reload", () => {
     expect(reloadsOnMove(null, null, "pane", "A", false)).toBe(false);

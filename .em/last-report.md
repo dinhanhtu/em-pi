@@ -32,3 +32,13 @@ The dashboard needs a rebuild and a reload to show it. Nothing is committed.
 I left the other uncommitted work alone: the pane-walk and rex files.
 Your call: commit the pane-walk and rex work, or rebuild it on tmux only?
 Your call: should koufu-daily-tasks pause itself after some failures in a row?
+I checked the week's usage log first: no open problem stands out, so I built a small feature instead.
+The "A new version is ready" banner no longer needs a tap on the Pi panel, Stats, Tasks, Projects and the inbox.
+When you come back to the app on one of those screens, the new build loads by itself.
+It was tapped 13 times in two days on the Pi panel alone, once per dashboard restart.
+It never reloads while a text box holds text, including boxes inside the Pi panel, so a half-typed Wi-Fi password is safe.
+Transcript, terminal, Git, This PC and share still show the banner.
+Checks after my last edit, all passed: web typecheck, and the build-logic tests (13 of 13).
+I could not lint: eslint has no config here.
+The new frame check has no test, and I did not try it in a browser or on a phone.
+The dashboard needs a web rebuild and restart to show it. Nothing is committed.

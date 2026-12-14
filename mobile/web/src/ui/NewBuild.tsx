@@ -4,8 +4,12 @@ import { screenName } from "../usageLogic.ts";
 
 const CHECK_MS = 300_000;
 
-/** Whether any text box on the page has something in it: a reload would drop what is only in the page. */
-const boxHoldsText = (): boolean => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("textarea, input[type=text], input[type=search], input:not([type])")].some((b) => b.value !== "");
+const BOXES = "textarea, input[type=text], input[type=search], input[type=password], input:not([type])";
+
+/** Whether any text box on the page, or in a same-origin frame (the Pi panel's own forms), has something in it: a reload would drop what is only in the page. */
+const boxHoldsText = (): boolean =>
+  [document, ...[...document.querySelectorAll("iframe")].flatMap((f) => { try { return f.contentDocument ? [f.contentDocument] : []; } catch { return []; } })]
+    .some((d) => [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(BOXES)].some((b) => b.value !== ""));
 
 /** Offers a reload once the server serves a newer build than the one this page loaded. */
 export function NewBuild() {

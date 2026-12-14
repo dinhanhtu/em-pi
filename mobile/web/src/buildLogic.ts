@@ -9,16 +9,20 @@ export const bundleOf = (html: string): string | null => BUNDLE.exec(html)?.[0] 
 /** Only two known, different bundles count: a dev server or a page that names none never asks for a reload. */
 export const isNewBuild = (running: string | null, served: string | null): boolean => running !== null && served !== null && running !== served;
 
-/**
- * A new build is taken without asking only where a reload loses nothing: the pane list or a pane on return to the app, with no
- * box being typed in and none holding text (a pane keeps its composer draft, but a half-written queue message or a search
- * lives only in its box). 3 of the 6 reloads tapped on a pane since the list started doing this were a pane page's banner.
- */
-export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
-  (screen === "panes" || screen === "pane") && !boxHoldsText && !["INPUT", "TEXTAREA", "SELECT"].includes(focusedTag.toUpperCase());
+/** Screens where a reload loses nothing: the choices live in the URL, on the phone or on the server, and the Pi panel keeps the page and place it stood at (`panelPlace`). */
+const QUIET_SCREENS = new Set(["panes", "pane", "pi", "stats", "tasks", "projects", "inbox"]);
 
 /**
- * A build the banner already offered is taken when the person moves to a quiet screen (a tap on a pane or the list is a natural
+ * A new build is taken without asking only where a reload loses nothing, on return to the app, with no box being typed in and
+ * none holding text (a pane keeps its composer draft, but a half-written queue message or a search lives only in its box).
+ * Rows LQ and LX took the list and a pane; the banner was still tapped 13 times in two days on the Pi panel, 4 on Stats,
+ * and on Tasks and Projects, after each dashboard restart.
+ */
+export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
+  QUIET_SCREENS.has(screen) && !boxHoldsText && !["INPUT", "TEXTAREA", "SELECT"].includes(focusedTag.toUpperCase());
+
+/**
+ * A build the banner already offered is taken when the person moves to a quiet screen (a tap on one of those screens is a natural
  * break, and a reload keeps the place: the hash, the scroll and each draft live in the URL or on the phone). "Not now" is honoured.
  */
 export const reloadsOnMove = (offered: string | null, declined: string | null, screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
