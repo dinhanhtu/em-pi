@@ -776,3 +776,14 @@ export function panelPageOf(href: string, prefix = "/pi"): string | null {
   if (first.includes(".")) return null; // a stylesheet, a manifest, an icon: not a page
   return `${root}/${page}${url.search}`;
 }
+
+/** The info string's first word and the body of a code fence segment (the odd parts of a split on ```). */
+export function fenceLang(seg: string): { lang: string; code: string } {
+  const nl = seg.indexOf("\n");
+  if (nl < 0) return { lang: seg.trim().toLowerCase(), code: "" };
+  const [lang = ""] = seg.slice(0, nl).trim().split(/\s+/);
+  return { lang: lang.toLowerCase(), code: seg.slice(nl + 1) };
+}
+
+/** Fences whose language the app draws as a picture instead of text. */
+export const isDiagramLang = (lang: string): boolean => lang === "mermaid";

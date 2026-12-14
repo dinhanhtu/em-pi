@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { type Align, type Block, anchorOf, outline, parseBlocks } from "../markdown.ts";
+import { fenceLang, isDiagramLang } from "../logic.ts";
+import { Mermaid } from "./Mermaid.tsx";
 
 // A small subset on purpose: fenced code, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
@@ -58,16 +60,17 @@ export function Markdown({ text, files }: { text: string; files?: FileLinks }) {
   // Odd-numbered segments of a split on ``` are code blocks (an unclosed fence counts as code).
   // Headings get anchors only in a file view: replies share one page, so their ids would repeat.
   const heads = files ? outline(text) : [];
+  const segs = text.split("```");
   let n = 0;
   return (
     <>
-      {text.split("```").map((seg, i) =>
-        i % 2 === 1 ? (
-          <pre className="code" key={i}>{seg.replace(/^[^\n]*\n/, "")}</pre>
-        ) : (
-          parseBlocks(seg).map((b, j) => block(b, `${i}-${j}`, files, b.kind === "heading" ? heads[n++]?.slug : undefined))
-        ),
-      )}
+      {segs.map((seg, i) => {
+        if (i % 2 !== 1) return parseBlocks(seg).map((b, j) => block(b, `${i}-${j}`, files, b.kind === "heading" ? heads[n++]?.slug : undefined));
+        // an open fence (the last segment, still streaming) stays code until its closing ``` lands
+        const { lang, code } = fenceLang(seg);
+        if (isDiagramLang(lang) && i < segs.length - 1) return <Mermaid key={i} code={code} />;
+        return <pre className="code" key={i}>{code}</pre>;
+      })}
     </>
   );
 }

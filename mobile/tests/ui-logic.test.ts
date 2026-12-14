@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { activeMute, fenceLang, filterPins, isDiagramLang, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -778,4 +778,23 @@ test("sessionGone is true only for a read the server answered with 404, not for 
   expect(sessionGone(Object.assign(new Error("bad gateway"), { status: 502 }))).toBe(false);
   expect(sessionGone(new Error("The dashboard can't be reached. Check the connection and try again."))).toBe(false);
   expect(sessionGone(undefined)).toBe(false);
+});
+
+describe("fenceLang", () => {
+  test("a mermaid fence names the picture and keeps its body", () => {
+    expect(fenceLang("mermaid\ngraph TD\n  A --> B")).toEqual({ lang: "mermaid", code: "graph TD\n  A --> B" });
+  });
+  test("case and extra info-string words do not hide the language", () => {
+    expect(fenceLang("Mermaid title\nx").lang).toBe("mermaid");
+    expect(fenceLang("ts\nlet a = 1").lang).toBe("ts");
+  });
+  test("a fence line with no body yet reads as empty code, not a crash", () => {
+    expect(fenceLang("mermaid")).toEqual({ lang: "mermaid", code: "" });
+    expect(fenceLang("\ncode only").lang).toBe("");
+  });
+  test("only mermaid draws as a picture today", () => {
+    expect(isDiagramLang("mermaid")).toBe(true);
+    expect(isDiagramLang("dot")).toBe(false);
+    expect(isDiagramLang("")).toBe(false);
+  });
 });

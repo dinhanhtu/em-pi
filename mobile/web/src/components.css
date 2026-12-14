@@ -84,6 +84,9 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .msg .md-table th { background: var(--surface-2); font-weight: 600; }
 .msg a { color: var(--accent-text); overflow-wrap: anywhere; }
 .msg pre.code { margin: 6px 0; padding: 8px 10px; background: var(--screen-bg); color: var(--screen-fg); border-radius: 8px; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; overflow: hidden; }
+.diagram { margin: 6px 0; padding: 10px; background: var(--screen-bg); border-radius: 8px; overflow: auto; max-width: 100%; }
+/* the renderer sizes the svg to the drawing, so a wide diagram keeps readable text and scrolls sideways */
+.diagram svg { display: block; }
 
 .quota { margin: 0 0 10px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: grid; backdrop-filter: var(--glass-blur); box-shadow: var(--shadow-card), var(--glass-highlight); }
 .quota-body { display: grid; gap: 6px; padding-bottom: 8px; }
