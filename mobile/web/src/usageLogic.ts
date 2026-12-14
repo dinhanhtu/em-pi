@@ -1,6 +1,7 @@
 // Naming what the person did, without ever reading what they typed or what an agent printed: pure so bun can test it.
 
 import { parseHash } from "./hash.ts";
+import { agoLabel } from "./logic.ts";
 
 export interface Tapped {
   tag: string;
@@ -92,3 +93,7 @@ export class LabelEcho {
     return echo;
   }
 }
+
+/** The line under a ranked row: screen time if it has any, and when it last happened, which tells a problem fixed days ago (the log still counts it for a week) from one still going. */
+export const usageRowSub = (r: { last: number; seconds?: number }, unit: string, mins: (s: number) => string, now = Date.now()): string =>
+  [r.seconds === undefined ? "" : `${mins(r.seconds)} ${unit}`.trim(), `last ${agoLabel(r.last, now)}`].filter(Boolean).join(" · ");

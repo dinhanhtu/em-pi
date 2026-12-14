@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleUsage } from "../usage-routes.ts";
 import { UsageLog, cleanEvents } from "../usage.ts";
-import { LabelEcho, Outage, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "../web/src/usageLogic.ts";
+import { LabelEcho, Outage, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, usageRowSub, worthReporting } from "../web/src/usageLogic.ts";
 
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -36,9 +36,15 @@ describe("UsageLog", () => {
       { k: "tap", l: "Approve", t: NOW - 100 }, { k: "tap", l: "Approve", t: NOW - 90 }, { k: "tap", l: "Old", t: NOW - 3 * DAY },
     ], NOW));
     const s = log.summary(1);
-    expect(s.views).toEqual([{ label: "inbox", count: 2, seconds: 45 }, { label: "stats", count: 1, seconds: 0 }]);
-    expect(s.taps).toEqual([{ label: "Approve", count: 2 }]);
+    expect(s.views).toEqual([{ label: "inbox", count: 2, last: NOW - 500, seconds: 45 }, { label: "stats", count: 1, last: NOW - 400, seconds: 0 }]);
+    expect(s.taps).toEqual([{ label: "Approve", count: 2, last: NOW - 90 }]);
     expect(log.summary(7).taps.map((t) => t.label)).toEqual(["Approve", "Old"]);
+  });
+
+  test("a problem's last time is its newest event, wherever the log put it", () => {
+    const f = file();
+    writeFileSync(f, [{ t: NOW - 3 * DAY, k: "apifail", l: "GET /x 404" }, { t: NOW - 2 * DAY, k: "apifail", l: "GET /x 404" }, { t: NOW - 5 * DAY, k: "apifail", l: "GET /x 404" }].map((e) => JSON.stringify(e)).join("\n") + "\n");
+    expect(new UsageLog(f, () => NOW).summary(7).apifail).toEqual([{ label: "GET /x 404", count: 3, last: NOW - 2 * DAY }]);
   });
 
   test("past the size limit the log rolls over and the summary still reads both files", () => {
@@ -53,7 +59,7 @@ describe("UsageLog", () => {
   test("a half-written line does not hide the rest", () => {
     const f = file();
     writeFileSync(f, JSON.stringify({ t: NOW, k: "tap", l: "ok" }) + '\n{"t":1,"k":"ta');
-    expect(new UsageLog(f, () => NOW).summary(1).taps).toEqual([{ label: "ok", count: 1 }]);
+    expect(new UsageLog(f, () => NOW).summary(1).taps).toEqual([{ label: "ok", count: 1, last: NOW }]);
   });
 
   test("recording off writes nothing", () => {
@@ -80,7 +86,7 @@ describe("/api/usage", () => {
     expect(await res!.json()).toEqual({ ok: true, saved: 1 });
     const got = (await (await handleUsage(new Request("http://x/api/usage?days=3", { headers: { authorization: "Bearer tok" } }), new URL("http://x/api/usage?days=3"), "tok", log))!.json()) as { summary: { days: number; taps: unknown[] } };
     expect(got.summary.days).toBe(3);
-    expect(got.summary.taps).toEqual([{ label: "Approve", count: 1 }]);
+    expect(got.summary.taps).toEqual([{ label: "Approve", count: 1, last: expect.any(Number) }]);
   });
 
   test("refuses a body that is not events, and one too large", async () => {
@@ -88,6 +94,14 @@ describe("/api/usage", () => {
     expect((await handleUsage(post("nope"), url, "tok", log))!.status).toBe(400);
     expect((await handleUsage(post(JSON.stringify({ events: "x" })), url, "tok", log))!.status).toBe(400);
     expect((await handleUsage(post(" ".repeat(40_000)), url, "tok", log))!.status).toBe(413);
+  });
+});
+
+describe("a ranked row's second line", () => {
+  const mins = (s: number): string => `${s} s`;
+  test("says how long ago it last happened, after any screen time", () => {
+    expect(usageRowSub({ last: NOW - 2 * DAY }, "", mins, NOW)).toBe("last 2d ago");
+    expect(usageRowSub({ last: NOW - 10, seconds: 45 }, "open", mins, NOW)).toBe("45 s open · last just now");
   });
 });
 

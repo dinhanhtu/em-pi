@@ -44,6 +44,8 @@ export function cleanEvents(raw: unknown, now: number): UsageEvent[] {
 export interface Ranked {
   label: string;
   count: number;
+  /** When it last happened, unix ms: a count of problems fixed days ago reads the same as one that is still going. */
+  last: number;
   /** Visible seconds, for screens. */
   seconds?: number;
 }
@@ -106,8 +108,9 @@ export class UsageLog {
       const by = new Map<string, Ranked>();
       for (const e of mine) {
         if (e.k !== kind) continue;
-        const r = by.get(e.l) ?? { label: e.l, count: 0 };
+        const r = by.get(e.l) ?? { label: e.l, count: 0, last: e.t };
         r.count++;
+        if (e.t > r.last) r.last = e.t;
         by.set(e.l, r);
       }
       return [...by.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, TOP);

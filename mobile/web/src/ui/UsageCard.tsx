@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
+import { usageRowSub } from "../usageLogic.ts";
 import { setUsageOn, usageOn } from "../usage.ts";
 
-interface Ranked { label: string; count: number; seconds?: number }
+interface Ranked { label: string; count: number; last: number; seconds?: number }
 interface Report {
   enabled: boolean;
   summary: { days: number; events: number; since: number | null; views: Ranked[]; taps: Ranked[]; rage: Ranked[]; errors: Ranked[]; apifail: Ranked[] };
@@ -22,7 +23,7 @@ function Rows({ title, rows, unit }: { title: string; rows: Ranked[]; unit: stri
             <span className="rank-name">{r.label}</span>
             <span className="rank-cost">{r.count}×</span>
           </div>
-          {r.seconds !== undefined && <div className="rank-sub">{mins(r.seconds)} {unit}</div>}
+          <div className="rank-sub">{usageRowSub(r, unit, mins)}</div>
         </div>
       ))}
     </section>

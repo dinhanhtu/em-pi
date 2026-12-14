@@ -1264,7 +1264,8 @@ it), `tap` (a button or link, named by its aria-label, `title` or `data-track`, 
 dead), `error` (a script error, first 80 characters) and `apifail` (a request answered 4xx or 5xx other than 401, as
 `GET /api/panes/:id/screen 500`; the tunnel's own 502-504 page while the dashboard restarts is logged once per outage as
 `Dashboard unreachable 502`, not once per poll). Typed text, agent output and ids are never sent, and a button's name drops whatever follows a colon and any word that is a path or file name, so a suggested message or a changed file does not reach the log; text that is not plain words (a pane name, a counter) is logged as its tag and class. `GET /api/usage?days=7` returns the
-ranked summary (screens with visits and time, taps, rage taps, errors, failed requests); the end of *Stats* shows it.
+ranked summary (screens with visits and time, taps, rage taps, errors, failed requests), each row with `last`, when it last
+happened, so a problem fixed days ago is not mistaken for one still going; the end of *Stats* shows it as *last 2d ago*.
 The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns it off on the server. An agent improving
 the app can read the same file or the summary.
 A click in a text box, text area or menu is not logged, and a tap on a label's text counts once.
