@@ -123,6 +123,7 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, track: "Open a doc", text: "docs/input/secret-plan.md", cls: "doc-row" })).toBe("Open a doc");
     expect(tapLabel({ ...base, track: "Open a commit", text: "fix koufu payroll export", cls: "git-commit-head" })).toBe("Open a commit");
     expect(tapLabel({ ...base, track: "Answer option", tag: "label", text: "Drop the customers table", cls: "ask-opt" })).toBe("Answer option");
+    expect(tapLabel({ ...base, track: "Open a project", text: "koufu-v1 recent · git", cls: "grow project-open" })).toBe("Open a project");
     // A button led by an arrow or ending in a count, or a document's own heading, is not plain words: unnamed it is only "button".
     expect(tapLabel({ ...base, text: "‹ Files" })).toBe("button");
     expect(tapLabel({ ...base, text: "Pull ↓2" })).toBe("button");
