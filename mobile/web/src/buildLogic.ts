@@ -8,3 +8,7 @@ export const bundleOf = (html: string): string | null => BUNDLE.exec(html)?.[0] 
 
 /** Only two known, different bundles count: a dev server or a page that names none never asks for a reload. */
 export const isNewBuild = (running: string | null, served: string | null): boolean => running !== null && served !== null && running !== served;
+
+/** A new build is taken without asking only where a reload loses nothing: the pane list on return to the app, with no box being typed in. */
+export const reloadsQuietly = (screen: string, focusedTag: string): boolean =>
+  screen === "panes" && !["INPUT", "TEXTAREA", "SELECT"].includes(focusedTag.toUpperCase());

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { bundleOf, isNewBuild } from "../buildLogic.ts";
+import { bundleOf, isNewBuild, reloadsQuietly } from "../buildLogic.ts";
+import { screenName } from "../usageLogic.ts";
 
 const CHECK_MS = 300_000;
 
@@ -10,12 +11,15 @@ export function NewBuild() {
   useEffect(() => {
     const running = bundleOf(document.head.innerHTML);
     if (!running) return;
-    const check = async () => {
+    const check = async (ev?: Event) => {
       if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch("/index.html", { cache: "no-store" });
         const next = res.ok ? bundleOf(await res.text()) : null;
-        setServed(isNewBuild(running, next) ? next : null);
+        const fresh = isNewBuild(running, next);
+        // Every restart of the dashboard cost a tap on the banner (39 in three days); coming back to the list is a free moment to take it.
+        if (fresh && ev?.type === "visibilitychange" && reloadsQuietly(screenName(location.hash), document.activeElement?.tagName ?? "")) return location.reload();
+        setServed(fresh ? next : null);
       } catch {}
     };
     void check();
