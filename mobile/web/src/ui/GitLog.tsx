@@ -103,7 +103,7 @@ export function GitLog({ base }: { base: string }) {
       {activeFilters(filter) > 0 && !loading && commits.length > 0 && <small className="git-log-count" role="status">{commits.length}{more ? "+" : ""} matching{capped ? " (the first 1000 of each kind)" : ""}</small>}
       {commits.map((c) => (
         <div key={c.hash} className="git-commit-row">
-          <button className="git-commit-head" aria-expanded={open === c.hash} onClick={() => setOpen(open === c.hash ? null : c.hash)}>
+          <button className="git-commit-head" data-track="Open a commit" aria-expanded={open === c.hash} onClick={() => setOpen(open === c.hash ? null : c.hash)}>
             <span className="git-commit-subject">{c.subject || "(no message)"}</span>
             <small>{c.short} · {c.author} · {commitAge(c.date)}</small>
             {c.refs.length > 0 && <span className="git-refs">{c.refs.map((r) => <em key={r}>{r}</em>)}</span>}

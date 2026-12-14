@@ -119,6 +119,10 @@ describe("what the page names", () => {
   test("a fixed name wins over a label or title that carries a project, routine or pane name", () => {
     expect(tapLabel({ ...base, track: "Open project and start omp", aria: "Open koufu-v1 and start omp", text: "omp" })).toBe("Open project and start omp");
     expect(tapLabel({ ...base, track: "Show a routine's sessions", title: "Show em-pi-features sessions", cls: "agent-totals-row" })).toBe("Show a routine's sessions");
+    // File paths, commit subjects and an agent's answer options are data: they must never become the label.
+    expect(tapLabel({ ...base, track: "Open a doc", text: "docs/input/secret-plan.md", cls: "doc-row" })).toBe("Open a doc");
+    expect(tapLabel({ ...base, track: "Open a commit", text: "fix koufu payroll export", cls: "git-commit-head" })).toBe("Open a commit");
+    expect(tapLabel({ ...base, track: "Answer option", tag: "label", text: "Drop the customers table", cls: "ask-opt" })).toBe("Answer option");
   });
 
   test("screens and requests are named without ids", () => {

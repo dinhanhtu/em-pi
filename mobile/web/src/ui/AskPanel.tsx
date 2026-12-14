@@ -47,7 +47,7 @@ function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone
         <fieldset key={qi}>
           <legend>{q.question}</legend>
           {q.options.map((o, oi) => (
-            <label key={oi} className="ask-opt">
+            <label key={oi} className="ask-opt" data-track="Answer option">
               <input type={q.multi ? "checkbox" : "radio"} name={`ask-${qi}`} disabled={o.disabled} checked={picks[qi]!.includes(oi)} onChange={() => choose(qi, oi)} />
               <span>{o.label}</span>
             </label>

@@ -83,7 +83,7 @@ export function GitDocs({ base }: { base: string }) {
         const slash = p.lastIndexOf("/");
         return (
           <div key={p} className="git-file">
-            <button className="doc-row" onClick={() => setOpen(p)}>
+            <button className="doc-row" data-track="Open a doc" onClick={() => setOpen(p)}>
               <span className="sub">{slash >= 0 ? p.slice(0, slash + 1) : ""}</span>{p.slice(slash + 1)}
             </button>
           </div>
