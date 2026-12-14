@@ -31,11 +31,14 @@ $OFFICE docx show FILE.docx --table 2          # every cell: r2: c1='..' | c2='.
 $OFFICE docx show FILE.docx --block 7          # full text of one paragraph
 $OFFICE docx find FILE.docx "v0.1"             # where it occurs: block n, table/row/col, header/footer
 $OFFICE docx replace FILE.docx "v0.1" "v0.2"   # one-liner: all body, tables, headers, footers; --count N, --regex, --scope body
+$OFFICE docx insert-image FILE.docx --after "Executive Summary" --image logo.png --width 4in --caption "Figure 1"
 $OFFICE docx apply FILE.docx - <<'EOF'
 [
   {"op": "set_cell", "table": 1, "row": 2, "col": 2, "text": "https://sandbox.example/api/v1"},
   {"op": "add_row", "table": 1, "cells": ["UAT-2", "https://uat2.example/api/v1", "Extra"]},
   {"op": "insert_para", "after": "1.3 Environments", "text": "Sandbox resets nightly."},
+  {"op": "insert_image", "after": "Overview", "image": "/tmp/arch.png", "width": "5in", "caption": "Figure 1: Architecture", "alt": "architecture diagram"},
+  {"op": "insert_image", "after": "Deployment", "image": "/tmp/deploy.png", "width": "4in", "align": "left"},
   {"op": "replace", "find": "July 2026", "replace": "August 2026"}
 ]
 EOF
@@ -51,6 +54,7 @@ EOF
 | `insert_para` | `after`/`before`, `text`, `style?`, `nth?` | `style` is a style id or name (`"Heading 2"`). Without it the paragraph looks like its neighbour, except after a heading, where it becomes body text. |
 | `delete_block` | `at`, `nth?` | Paragraph or whole table. |
 | `insert_table` | `after`/`before`, `like`, `rows` | Clones table `like` (borders, widths, header style) and fills `rows`; row count adapts, keep the column count equal. Anchor must be a top-level block. |
+| `insert_image` | `after`/`before`, `image`, `width?`, `height?`, `alt?`, `caption?`, `align?` | Embeds a PNG, JPEG, or GIF inline. `image` is a path (absolute or cwd-relative). `width`/`height` accept `in`, `cm`, or `px` (e.g. `"5in"`, `"15cm"`, `"480px"`); if only one is given the other is computed from the aspect ratio; both omitted → page text width. `align`: `center` (default), `left`, or `right`. `caption` appends a Caption-styled paragraph. The op adds the media part, content-type Default, and an image relationship automatically; safe to repeat in one batch. |
 
 **Anchors** (`at`, `after`, `before`): a block number from `outline`, or a text fragment that must match exactly one paragraph (`nth` picks one of several; ambiguity is an error). **Block numbers shift as ops insert or delete within one batch**: prefer text anchors, or order ops bottom-to-top.
 
@@ -132,7 +136,7 @@ Scanned PDFs have no text layer; `text` returns nothing for them.
 - Do not create helper scripts, copies or backups for an edit; `--out` is the only side file.
 - If an op fails, nothing was written: fix the op and rerun the whole batch.
 - Do not change content the user did not ask to change. Report the op summary lines the tool prints.
-- Tracked changes, comments and images are not editable here (text inside a text box is reached by `replace` but has no block number). To add an image to a docx/xlsx use the `docx_insert_image` / `xlsx_insert_image` tools if available.
+- Tracked changes and comments are not editable here (text inside a text box is reached by `replace` but has no block number). Images can be inserted into a docx with the `insert_image` op via `apply` or the `insert-image` subcommand (PNG/JPEG/GIF; xlsx/pptx image insertion is out of scope).
 - Convert a binary document to markdown for reading with `em convert FILE [--out FILE.md]` (or `pandoc FILE.docx -t markdown`).
 
 ## Limits

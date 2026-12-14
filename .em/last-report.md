@@ -1,10 +1,9 @@
-Built: your place in a list now survives closing the app.
-Before, a reload or a killed app sent every list back to the top.
-Now Panes, Sessions, Tasks, Stats, Inbox, Projects, Alerts and Pinned reopen where you left them, for half an hour.
-After half an hour things have changed too much, so a fresh start opens at the top again.
-Just reading a list keeps your place; you need not scroll to hand it to the next visit.
-Checks after my last edit, all passed: typecheck, the web build, the full mobile suite (1320 tests, 7 new).
-Also drove it in a browser: scrolled away, reloaded, landed back at the same place; an old place opened at the top.
-Not verified on a real phone.
-Nothing is committed; my lines sit beside the other agents' uncommitted work.
-Say "commit and push" if you want it in.
+The Pi panel's Auto chip now says which way it left the panel.
+Before it always read "Auto" and only changed colour, so you could not tell
+whether auto re-reading was on or off; you tapped it four times in two minutes.
+Now it reads "Auto on" or "Auto off", so one tap shows one change.
+Built after the last pass's reload-button work; nothing committed.
+Checks after my last edit, all passed: typecheck, web build, full mobile
+test suite (1379 tests, 1 new), and a headless-browser run against a fake
+Pi: the words flip with the tap, and off really stops the minute re-read.
+Not verified on a real phone. Say "commit and push" if you want it in.

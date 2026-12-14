@@ -3,7 +3,8 @@
 # next pass starts a new one). The tasks do not need each other's context, so a pass starts empty with a short handoff (recent commits,
 # files still uncommitted, the last report) instead of carrying or compacting a long conversation. omp also loads no skills: the list alone
 # was about 12k tokens on every turn. With the option agent=agy it runs agy: it picks its own conversation id, so the first call keeps it in
-# .em/agy-conversation-<session> and later calls of the pass resume it.
+# .em/agy-conversation-<session> and later calls of the pass resume it. With agent=claude the context is bounded the same way
+# (Claude Code compacts at 100k, the smallest it allows; omp's 80k config has no claude equivalent). agy manages its own context.
 # usage: sh .em/agent.sh "prompt"   (env from em: EM_STEP_SESSION, EM_OPT_AGENT, EM_OPT_MODEL, EM_OPT_AGY_MODEL, EM_OPT_CLAUDE_MODEL)
 set -eu
 # The dashboard service and the timer have no ~/.local/bin and ~/.npm-packages/bin on PATH, where agy and claude live.
@@ -16,7 +17,7 @@ if [ "${EM_OPT_AGENT:-omp}" = claude ]; then
   # Claude Code: the engine's session id is a UUID, so the first call names it and later ones resume it.
   flag="--session-id"
   [ -e ".em/claude-started-$id" ] && flag="--resume"
-  out="$(claude -p "$1" "$flag" "$id" --model "${EM_OPT_CLAUDE_MODEL:-sonnet}" --dangerously-skip-permissions --output-format json)"
+  out="$(claude -p "$1" "$flag" "$id" --model "${EM_OPT_CLAUDE_MODEL:-sonnet}" --autocompact 100k --dangerously-skip-permissions --output-format json)"
   : > ".em/claude-started-$id"
   note claude "$out" '{at: $at, session: $s, agent: $a, input: (.usage.input_tokens // 0), output: (.usage.output_tokens // 0), cache: ((.usage.cache_read_input_tokens // 0) + (.usage.cache_creation_input_tokens // 0)), cost: (.total_cost_usd // 0)}'
   printf '%s' "$out" | jq -r '.result // empty'

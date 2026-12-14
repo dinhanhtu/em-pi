@@ -1,6 +1,6 @@
 ---
 name: sdd-styleguide
-description: Generate or refresh a live /styleguide page for a project's frontend, rendered from its own design tokens and shared components — not a separate mockup, no sidebar/nav entry, direct-URL only. Trigger: style guide, component gallery, design system page, show all components, color tokens page.
+description: Generate or refresh a live /styleguide page for a project's frontend, rendered from its own design tokens and shared components — not a separate mockup, no sidebar/nav entry, direct-URL only — and emit a DESIGN.md design-system file agents read to build matching UI. Trigger: style guide, component gallery, design system page, show all components, color tokens page, design md, DESIGN.md.
 tags: [sdd, frontend, design-system, components, style-guide]
 ---
 
@@ -8,7 +8,9 @@ tags: [sdd, frontend, design-system, components, style-guide]
 
 Produces a Bootstrap/Radix-style "see every component" page that imports and renders the
 project's **real, already-shipped** UI primitives and tokens — never a second, hand-drawn copy
-that drifts from the app. If the project has a `.fig` file, it's a cross-check against the
+that drifts from the app — plus a `DESIGN.md` so coding agents can build UI matching the system
+without running the app (the AGENTS.md/DESIGN.md pairing popularized by
+github.com/VoltAgent/awesome-design-md). If the project has a `.fig` file, it's a cross-check against the
 code's tokens, never the source: most Figma files have no curated design-system frame, only
 per-screen components, and that's expected.
 
@@ -104,9 +106,9 @@ Start the dev server if one isn't already listening (read its port from `package
 
 Screenshot the Tokens view and the Components view. Confirm: no console errors, and at least one real app component actually rendered.
 
-### Step 8 — Emit a static components guide + AGENTS.project.md pointer *(always run)*
+### Step 8 — Emit a static components guide + DESIGN.md + pointers *(always run)*
 
-Write/refresh `docs/components-guide.md` and add an `AGENTS.project.md` pointer if the project uses that convention. Read `references/details.md` §3 for the exact table format, the pointer text, and all edge cases.
+Write/refresh `docs/components-guide.md`, write/refresh `DESIGN.md` (the agent-readable design system, in the awesome-design-md / Stitch format), and add `AGENTS.project.md` pointers if the project uses that convention. Read `references/details.md` §3 for the components-guide table format, the pointer text, and all edge cases, and §4 for the exact DESIGN.md shape and its generation rules.
 
 ### Step 9 — Report *(always run)*
 
@@ -117,6 +119,7 @@ Write/refresh `docs/components-guide.md` and add an `AGENTS.project.md` pointer 
    Route wired in: <router file>   Auth gate: <role reused | none — reported>
    Nav entry: none (by design)
    Components guide: <docs/components-guide.md written | refreshed>
+   DESIGN.md: <path written | refreshed — Do's and Don'ts section preserved>
    AGENTS.project.md: <pointer added | already present | no such file — skipped>
    Build: <pass | fail: reason>    Visual check: <pass | gap: reason>
 ```
@@ -135,9 +138,11 @@ Write/refresh `docs/components-guide.md` and add an `AGENTS.project.md` pointer 
   in place — never a second route or a duplicate page file.
 - No frontend in the project → say so and stop. Do not scaffold a frontend to make this skill
   "work".
-- `docs/components-guide.md` is always written; the `AGENTS.project.md` pointer is best-effort —
-  never create or edit the em-managed `AGENTS.md`, and never invent an `AGENTS.project.md`
-  convention a project doesn't already use.
+- `docs/components-guide.md` and `DESIGN.md` are always written; the `AGENTS.project.md` pointer is
+  best-effort — never create or edit the em-managed `AGENTS.md`, and never invent an
+  `AGENTS.project.md` convention a project doesn't already use.
+- Every DESIGN.md value traces to the Step 2 inventory — no invented hex, font, or state. The
+  hand-maintained `## Do's and Don'ts` section survives a refresh verbatim.
 
 ## Input
 
