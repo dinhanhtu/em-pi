@@ -2,6 +2,7 @@ import { usePoll, useStoredFlag } from "../hooks.ts";
 import { bytesLabel, minutesLabel, systemParts } from "../logic.ts";
 import type { SystemInfo } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
+import { systemOpenFlag, type SystemScreen } from "../systemOpen.ts";
 
 function Row({ name, pct, note, tone, label }: { name: string; pct: number; note: string; tone: "ok" | "warn" | "bad"; label: string }) {
   const shown = Math.round(pct);
@@ -18,9 +19,10 @@ function Row({ name, pct, note, tone, label }: { name: string; pct: number; note
  * Host battery, CPU and RAM in use and free disk space. Closed it is one line, amber or red where something is low: open,
  * the bars sat between the person and the first agent, so a phone showed them and no pane without a scroll.
  */
-export function SystemStrip() {
+export function SystemStrip({ screen = "panes" }: { screen?: SystemScreen }) {
   const { data } = usePoll<SystemInfo>("/api/system", 60000);
-  const [open, setOpen] = useStoredFlag("em-pi.system.open", false);
+  const flag = systemOpenFlag(screen);
+  const [open, setOpen] = useStoredFlag(flag.key, flag.initial);
   if (!data || (!data.battery && !data.cpu && !data.memory && !data.disk)) return null;
   const { battery: b, cpu: c, memory: m, disk: d } = data;
   const tone = Object.fromEntries(systemParts(data).map((p) => [p.key, p.tone])) as Record<string, "ok" | "warn" | "bad">;

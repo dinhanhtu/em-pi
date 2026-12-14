@@ -22,5 +22,13 @@ After my last edit: the web typecheck is clean, the 13 build-logic tests pass, a
 I did not try it in a browser or on a phone, and I did not rerun the mobile typecheck, which has one old error in pi-dash.test.ts.
 The dashboard needs a restart and a reload to show it. Nothing is committed or pushed.
 I added no row to the features doc, because it holds the earlier uncommitted work.
+The usage log showed nothing new that outranks the backlog. The old rage taps are already fixed, and the failed requests are dashboard-restart blips.
+I built one small fix: the host details on Stats and on the pane list are now remembered separately.
+Before, opening them on Stats left them open on the pane list. 9 of 51 taps in two weeks were an undo of that on the other screen.
+Now Stats starts open and the pane list stays folded, so the first agent sits above the fold. Each screen keeps its own choice.
+Checks after my last edit: the new test and the two related tests passed (12 of 12), the web typecheck was clean, and the web build worked.
+I did not run the mobile or root typecheck, or the full mobile suite. I did not try it in a browser or on a phone.
+The dashboard needs a rebuild and a reload to show it. Nothing is committed.
+I left the other uncommitted work alone: the pane-walk and rex files.
 Your call: commit the pane-walk and rex work, or rebuild it on tmux only?
 Your call: should koufu-daily-tasks pause itself after some failures in a row?
