@@ -59,9 +59,9 @@ const MODULE_IMPORT = /(["'])\/dx\//g;
 
 /** After the bundle starts, it reaches the Pi with `fetch` on root-absolute paths - its server functions, its action
  * posts, its fragment polls - none of which carry an attribute the rewrite above could move. This shim, running before
- * any of that, moves a same-origin root-absolute request under the prefix. It leaves other hosts and `/pi/...` alone. It also names
+ * any of that, moves a same-origin root-absolute request under the prefix. A `Request` object is rebuilt from its bytes: `new Request(url, request)` would hand `fetch` the old body *stream*, which a plain HTTP/1.1 fetch refuses ("Failed to fetch"), so every action post would fail. It leaves other hosts and `/pi/...` alone. It also names
  * the prefix for the client's router (`window.__pi_dash_base`), which has to strip it from the address to find a page. */
-const FETCH_SHIM = `<script>(function(){var P="${PREFIX}",f=window.fetch;window.__pi_dash_base=P;function m(u){try{var a=new URL(u,location.href);if(a.origin===location.origin&&a.pathname.indexOf(P+"/")!==0&&a.pathname!==P)return P+a.pathname+a.search+a.hash}catch(e){}return null}window.fetch=function(i,o){var u=typeof i==="string"?i:i instanceof URL?i.href:i&&i.url,n=u&&m(u);if(n)i=typeof i==="string"||i instanceof URL?n:new Request(n,i);return f.call(this,i,o)}})()</script>`;
+const FETCH_SHIM = `<script>(function(){var P="${PREFIX}",f=window.fetch;window.__pi_dash_base=P;function m(u){try{var a=new URL(u,location.href);if(a.origin===location.origin&&a.pathname.indexOf(P+"/")!==0&&a.pathname!==P)return P+a.pathname+a.search+a.hash}catch(e){}return null}window.fetch=function(i,o){var u=typeof i==="string"?i:i instanceof URL?i.href:i&&i.url,n=u&&m(u),t=this;if(!n)return f.call(t,i,o);if(typeof i==="string"||i instanceof URL)return f.call(t,n,o);return i.clone().arrayBuffer().then(function(b){return f.call(t,new Request(n,{method:i.method,headers:i.headers,body:b.byteLength?b:undefined,credentials:i.credentials,cache:i.cache,redirect:i.redirect,referrer:i.referrer,signal:i.signal}),o)})}})()</script>`;
 
 export function rewriteHtml(html: string): string {
   const moved = html.replace(ABSOLUTE_ATTR, `$1$2${PREFIX}/`).replace(MODULE_IMPORT, `$1${PREFIX}/dx/`);
