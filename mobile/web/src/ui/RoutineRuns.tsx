@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { del, post } from "../api.ts";
 import { useStoredChoice, useStoredFlag } from "../hooks.ts";
 import { resultNote, canRetry, canRun, canStop, badFileRequest, failureText, fileName, fixRequest, holdLine, inProject, liveNote, skippedNote, loopLine, neverRun, nextLine, planRows, projectName, projectOf, runCardTone, runLabel, runLine, scheduleLine, sortRuns, stepsCount, stopLabel, stopNoteText } from "../routineLogic.ts";
-import { streakNote } from "../failStreak.ts";
+import { StreakNote } from "./StreakNote.tsx";
 import type { BadRoutineFile, KnownRoutine, RoutineRun } from "../types.ts";
 import { NewRoutine, RoutineEditor } from "./RoutineEditor.tsx";
 import { type Choices, ProjectFolders } from "./ProjectFolders.tsx";
@@ -93,7 +93,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       {live && <div className={`live-note ${live.tone}${live.slow ? " slow" : ""}`} role="status">{live.text}</div>}
       {stopNote && run && run.status === stopNote.status && <div className="live-note idle" role="status">{stopNote.text}</div>}
       {skipped && <div className="live-note idle" role="status">{skipped}</div>}
-      {run && streakNote(run, !!paused) && <div className="live-note idle" role="status">{streakNote(run, !!paused)}</div>}
+      {run && <StreakNote run={run} held={!!paused} busy={busy} onPause={() => void start("pause", "7d")} />}
       {k?.description && <div className="sub">{k.description}</div>}
       {folder && <div className="sub">Project: <b>{projectName(folder)}</b> · {folder}</div>}
       {run && k && <div className="sub">{scheduleLine(k)}</div>}
