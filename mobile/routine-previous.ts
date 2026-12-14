@@ -2,7 +2,7 @@
 
 import { type RoutineRun, routineHistory } from "./routine-runs.ts";
 
-export type RunWithPrevious = RoutineRun & { previous?: { key: string; finished: string | null; result: string }; usualMs?: number };
+export type RunWithPrevious = RoutineRun & { previous?: { key: string; finished: string | null; result: string }; usualMs?: number; failedInRow?: number };
 
 const LOOK_BACK = 10;
 const MIN_SAMPLES = 3;
@@ -17,13 +17,21 @@ export function usualMs(history: RoutineRun[]): number | undefined {
   return took.length >= MIN_SAMPLES ? took[Math.floor(took.length / 2)] : undefined;
 }
 
-/** Adds the newest finished run's result to a run that is not finished itself (running, waiting, failed), and how long runs usually take to one that is running. Reads files only for those. */
+/** How many of the newest runs failed one after another (history is newest first). Two or more is what is worth saying: one failure is already on the card. */
+export function failedInRow(history: RoutineRun[]): number | undefined {
+  const n = history.findIndex((h) => h.status !== "failed");
+  const streak = n === -1 ? history.length : n;
+  return streak >= 2 ? streak : undefined;
+}
+
+/** Adds the newest finished run's result to a run that is not finished itself (running, waiting, failed), how long runs usually take to one that is running, and the failure streak to a failed one. Reads files only for those. */
 export function withPrevious(runs: RoutineRun[]): RunWithPrevious[] {
   return runs.map((r) => {
     if (r.status === "done") return r;
     const history = routineHistory(r.routine, LOOK_BACK);
     const last = history.find((h) => h.status === "done" && h.result);
     const usual = r.status === "running" ? usualMs(history) : undefined;
-    return { ...r, ...(last?.result ? { previous: { key: last.key, finished: last.finished, result: last.result } } : {}), ...(usual ? { usualMs: usual } : {}) };
+    const streak = r.status === "failed" ? failedInRow(history) : undefined;
+    return { ...r, ...(last?.result ? { previous: { key: last.key, finished: last.finished, result: last.result } } : {}), ...(usual ? { usualMs: usual } : {}), ...(streak ? { failedInRow: streak } : {}) };
   });
 }

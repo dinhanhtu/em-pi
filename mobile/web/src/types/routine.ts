@@ -20,6 +20,8 @@ export interface RoutineRun {
   previous?: { key: string; finished: string | null; result: string };
   /** On a running run: how long the routine's finished runs usually took, in ms (only when at least 3 did, and none asked the person). */
   usualMs?: number;
+  /** On a failed run: how many of the routine's newest runs failed in a row (only when two or more; counted over its last ten runs). */
+  failedInRow?: number;
   key: string;
   status: "running" | "waiting" | "done" | "failed" | "abandoned";
   manual: boolean;

@@ -232,6 +232,17 @@ describe("the result of the run before", () => {
     expect(usualMs([])).toBeUndefined();
   });
 
+  test("a failed run says how many failed in a row, only from two, and a run in between ends the streak", () => {
+    put("jira", "k1", { status: "failed" }, prior(1));
+    expect(withPrevious(listRoutineRuns())[0]!.failedInRow).toBeUndefined();
+    put("jira", "k2", { status: "failed" }, prior(2));
+    put("jira", "k3", { status: "failed" }, prior(3));
+    expect(withPrevious(listRoutineRuns())[0]!.failedInRow).toBe(3);
+    put("jira", "k4", { status: "done", steps: out("ok") }, prior(4));
+    put("jira", "k5", { status: "failed" }, prior(5));
+    expect(withPrevious(listRoutineRuns())[0]!.failedInRow).toBeUndefined();
+  });
+
   test("a finished run speaks for itself, and a routine that never finished one has no previous", () => {
     put("a", "k1", { status: "done", steps: out("fine") }, prior(1));
     put("b", "k1", { status: "running" }, prior(1));
