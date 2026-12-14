@@ -1,11 +1,10 @@
 // Keys typed into an agent pane by the answer routes (ask form, approval dialog), and a look at its screen first.
 
-import { $ } from "bun";
 import { keyBytes } from "./agents.ts";
 import { captureTarget } from "./detect.ts";
 import { sendToChannel } from "./nvim.ts";
 import type { Resolved } from "./screen.ts";
-import { capturePane } from "./tmux.ts";
+import { capturePane, sendKey, sendText } from "./panes.ts";
 
 // omp reads a key at a field boundary against what it last painted and treats it as a scroll when the screen
 // has not caught up, so keys go one at a time with a frame between them.
@@ -19,9 +18,9 @@ export async function press(r: Resolved, keys: (string | { text: string })[]): P
       const bytes = typeof key === "string" ? (key === "Space" ? " " : keyBytes(key)!) : key.text;
       if (!(await sendToChannel(r.target.socket, r.target.channel, bytes))) return false;
     } else if (typeof key === "string") {
-      await $`tmux send-keys -t ${r.paneId} ${key}`.nothrow().quiet();
+      await sendKey(r.paneId, key);
     } else {
-      await $`tmux send-keys -t ${r.paneId} -l -- ${key.text}`.nothrow().quiet();
+      await sendText(r.paneId, key.text);
     }
   }
   return true;

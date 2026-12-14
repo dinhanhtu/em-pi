@@ -12,7 +12,7 @@ import type { OmpTarget } from "./detect.ts";
 import { modelKey } from "./model-rates.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { agentCwdForPane } from "./proctree.ts";
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 
 export interface PaneContext {
   /** Prompt tokens of the last reply (uncached + cache read + cache written). */
@@ -93,11 +93,13 @@ export function contextIn(tail: string, agent: "omp" | "claude"): { tokens: numb
 }
 
 const CATALOGUE_TTL_MS = 10 * 60_000;
-let windows: { at: number; byModel: Map<string, number> } | null = null;
+// One entry per catalogue file: a test with its own file must not be served the answer read for omp's.
+const windows = new Map<string, { at: number; byModel: Map<string, number> }>();
 
 /** Context windows by model, from omp's cached model catalogue; empty when omp has none. */
 export function contextWindows(db = join(process.env.HOME ?? homedir(), ".omp", "agent", "models.db"), now = Date.now()): Map<string, number> {
-  if (windows && now - windows.at < CATALOGUE_TTL_MS) return windows.byModel;
+  const hit = windows.get(db);
+  if (hit && now >= hit.at && now - hit.at < CATALOGUE_TTL_MS) return hit.byModel; // a clock that went backwards re-reads
   const byModel = new Map<string, number>();
   if (existsSync(db)) {
     let conn: Database | null = null;
@@ -114,7 +116,7 @@ export function contextWindows(db = join(process.env.HOME ?? homedir(), ".omp", 
       conn?.close();
     }
   }
-  windows = { at: now, byModel };
+  windows.set(db, { at: now, byModel });
   return byModel;
 }
 

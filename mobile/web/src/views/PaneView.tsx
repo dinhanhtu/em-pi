@@ -6,7 +6,7 @@ import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, plainScreen, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { gitHash, go, terminalHash } from "../router.ts";
-import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
+import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { ShareButton } from "../ui/ShareButton.tsx";
@@ -32,6 +32,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const base = `/api/panes/${encodeURIComponent(id)}`;
   const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
+  // Terminals and ssh attach a second client to a tmux session; without tmux neither can exist, and the composer types into the pane instead.
+  const inProcess = usePoll<SystemInfo>("/api/system", 60_000).data?.panes?.backend === "pty";
   if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const { ask, node } = useAsk();
@@ -113,7 +115,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <div className="pane-tools">
         <div className="pane-tools-row">
         <div className="pane-tools-scroll">
-        <button onClick={() => go(terminalHash(id))}>Terminal</button>
+        {!inProcess && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
         <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
@@ -149,7 +151,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
               <button onClick={() => void clearScreen()}>Clear</button>
             )}
             {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
-            <SshPanel paneId={id} />
+            {!inProcess && <SshPanel paneId={id} />}
           </div>
         )}
       </div>

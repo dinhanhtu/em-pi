@@ -50,6 +50,16 @@ bun run mobile/server.ts --port 4790 --host 0.0.0.0   # LAN-reachable
 
 Or via `just` from the `em-pi` root: `just mobile`.
 
+**tmux is optional: without it, panes run inside this dashboard.** Every pane, pane action and the project/agent
+launcher works either way. With tmux the panes belong to a tmux server: they survive a server restart, a desktop
+terminal can attach, and the web terminal exists. Without tmux each pane is a real pty in this process with a headless
+xterm keeping its screen (`pty.ts`, `pty-screen.ts`), so the phone still lists it, reads it, types into it, closes and
+restarts it — but a restart of the dashboard takes the panes with it, no desktop can attach, and the web terminal
+answers `503` (it needs a tmux session), as does pasting an image (it types into the pane's tty). Panes are started in
+their own session (`setsid -c`) where the host has it, so shells keep job control. `EM_PI_PANES=tmux|pty` forces one
+backend; otherwise it is tmux when the binary is on PATH, decided once per process. The Panes page says which one is in
+use.
+
 ## Securing it — set this before exposing beyond localhost
 
 ```bash
@@ -560,7 +570,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   with previous, next and clear; stepping scrolls to the match and opens a collapsed tool group around it. Pins
   open a message with no highlight. Browsers without `CSS.highlights` keep the outline only.
 - **Jump to a time** (the same panel as Search, above the results): a date-and-time field and three shortcuts
-  (*Start*, *1 hour ago*, *1 day ago*, the last two counted from the session's last message). The panel shows the
+  (*Start*, *An hour ago*, *A day ago*, the last two counted from the session's last message). The panel shows the
   span the session covers. `GET /api/sessions/:id?time=<epoch ms>` answers `{id, at, ts}`: the first message at or
   after that time, found by halving the file's bytes (about a dozen small reads, 80 ms on a 685 MB session); a time
   before the start gives the first message and one past the end the last. `?span=1` answers `{first, last}`. The
@@ -652,13 +662,19 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Compact the context.** Under the context meter, an omp pane at 50% or more of its window (a Claude Code pane at 200K tokens,
   since its window is not known here) offers *Compact context*. It asks first, then types `/compact` into the pane
   (`POST /api/panes/:id/compact`). A pane that is working or waiting for you is refused (409), as is one that is not omp or
-  Claude Code: the line would otherwise be queued behind the run or answer a question.
+  Claude Code: the line would otherwise be queued behind the run or answer a question. When the refusal is only "the agent is
+  busy", the button waits it out like *Ask omp which account*: *Waiting for the agent… tap to cancel*, a retry every 4 s for up
+  to 10 minutes, and a tap cancels. Only one of the three typed commands (ask, model, compact) runs at a time.
 - **Which model, and changing it.** The quota line starts with the model's short name (`sonnet-5-5`, `qwen3.8-max`), and under
-  the meter a *Model: …* button opens the same picker as the routine box. It types `/model <name>` into an idle omp or Claude
-  Code pane (`POST /api/panes/:id/model`, one shell-safe word). Verified with omp: `/model alibaba-token-plan/qwen3.8-max` moved
+  the meter a *Model: …* button opens the same picker as the routine box. It types `/model <name>` into an omp or Claude Code
+  pane, waiting for the agent to be idle first when it is not (the same wait as *Compact context*; `POST /api/panes/:id/model`,
+  one shell-safe word). Verified with omp: `/model alibaba-token-plan/qwen3.8-max` moved
   the status line to Qwen3.8 Max and the window from 200K to 1M at once; the strip follows within 10 s, and the context row
   already reports the *new* model's window before the next reply, because the model is read from the log's `model_change` line
-  rather than the last reply. agy panes are refused (its slash command is not verified).
+  rather than the last reply. agy panes are refused (its slash command is not verified). The Panes list offers the same pick
+  once for every pane it shows: a *Change model on N panes* chip in its toolbar opens one picker, and its confirm posts
+  `POST /api/panes/model` with the listed pane ids; the server types the line into each in turn and answers per pane, so a
+  pane that is working keeps its model and the summary under the toolbar names every pane that refused, and why.
 - **Alibaba Token Plan on Stats, Sessions and Panes.** Alibaba is omp's provider `alibaba-token-plan`, a flat monthly plan, so it is a
   slice of omp, not a fourth agent. *Stats* has an *Alibaba* tab (omp's database filtered to that provider, in tokens since the plan has no
   per-token price) and a "↳ Alibaba" row under the agents that the *All* total leaves out, so nothing counts twice. *Sessions* has an
@@ -949,6 +965,8 @@ bun run dev:mobile     # Vite dev server with /api proxied to 127.0.0.1:4790
 - **A long folder name on the project picker no longer runs under the agent buttons.** *casg-bengo-ai-app* printed over the *term* button on a 390 px phone, and at 320 px every name was cut to a few letters. A row now keeps the name and the four buttons on one line while the name fits; when it does not, the buttons drop under it and the whole name shows (23 of 76 folders at 390 px; every row at 320 px, where a row is about 123 px tall instead of 71).
 
 **Inbox remembers what you left open.** A routine card's *Plan*, *Steps*, *History* and *Options*, and the Autopilot card, keep their open or closed state per phone and per routine, so reading the same run again does not mean tapping every section back open; a *History* left open fetches its runs at once instead of waiting for a toggle. The plan view (*List*, *Flow*, *Time*) is remembered per routine too, so one routine can be watched as a timeline while another is read as a list. Inside *History*, each run remembers as well: the runs you left open and their *Flow* and *Time* stay as you left them per run, so reading an older run again does not mean tapping it back open; a run this phone never touched still opens when it is the newest. A run's *Show output* is kept the same way: an output you left open is fetched at once when you come back instead of waiting for the tap again, *Hide output* puts it away, and a run whose output file the server has since dropped says so and stops asking.
+
+**A run on a break says when it continues.** A routine run whose steps stop between its schedule windows (the build finished 06:13, the window ends 06:00) used to read as a plain idle note, or as later steps *"not reached"* with no reason. The card and each *History* run row now say *On a break, outside its time windows: it continues today 21:00*, computed from the routine's days and windows exactly as `em` reads them (`openNow`/`nextOpen`/`breakNote` in `routineLogic.ts`); past the windows, blocked on a command, or awaiting a retry, the older notes still stand.
 
 **Inbox spacing.** The *Routines* label under the project chips gets a 10 px gap above it (`.actions + .section-label`); it used to touch the chips.
 

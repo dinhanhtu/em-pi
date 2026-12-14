@@ -4,7 +4,7 @@
 
 import type { OmpTarget } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 import { readPage } from "./transcript.ts";
 
 const TTL_MS = 20_000;

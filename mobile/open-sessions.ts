@@ -6,7 +6,7 @@ import { claudeSessForCwd, listClaudeSessions, type ClaudeSession } from "./clau
 import { resolveOmpTargets, type OmpTarget } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { agentCwdForPane } from "./proctree.ts";
-import { listPanes, type PaneInfo } from "./tmux.ts";
+import { listPanes, type PaneInfo } from "./panes.ts";
 
 export interface OpenSession {
   id: string;

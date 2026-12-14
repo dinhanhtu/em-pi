@@ -4,7 +4,7 @@
 // identically for both, so callers never branch on how a session is hosted.
 
 import { cropColumns, dropColors } from "./ansi-rows.ts";
-import { capturePane, extractCollabLink, sendLiteralLine, type PaneInfo } from "./tmux.ts";
+import { capturePane, extractCollabLink, sendLiteralLine, type PaneInfo } from "./panes.ts";
 import { discoverNvimSockets, listTerminals, readTerminalTail, sendToChannel, terminalWindow } from "./nvim.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 

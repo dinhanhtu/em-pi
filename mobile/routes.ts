@@ -4,6 +4,8 @@ import { decodePaneId, MAX_LINE_CHARS, PANE_ID_RE } from "./agents.ts";
 import { isAuthed, isDirect, requireWrite } from "./auth.ts";
 import type { FinishEvent, Notifier } from "./notify.ts";
 import { readBattery, readCpu, readDisk, readMemory } from "./system.ts";
+import { tmuxStatus } from "./tmux-check.ts";
+import { backend } from "./panes.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import { isRange } from "./stats.ts";
 import { buildAlibaba, buildSummary, isSource, reportFor } from "./stats-summary.ts";
@@ -94,6 +96,8 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
       if (Number(req.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) return fail(413, "Image is too large.");
+      // Pasting reads the pane's tty and types into it; a pane that lives inside this process has no tty to address.
+      if (backend() !== "tmux") return fail(503, "Pasting an image into a pane needs tmux.");
       return result(await attachImage(paneId, new Uint8Array(await req.arrayBuffer())));
     }
     if (post && action === "open") {
@@ -139,7 +143,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   if (path === "/api/system" && req.method === "GET") {
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-    return Response.json({ ok: true, battery: readBattery(), cpu: await readCpu(), memory: readMemory(), disk: readDisk() });
+    return Response.json({ ok: true, battery: readBattery(), cpu: await readCpu(), memory: readMemory(), disk: readDisk(), tmux: tmuxStatus(), panes: { backend: backend() } });
   }
 
   if (path === "/api/push/key" && req.method === "GET") {

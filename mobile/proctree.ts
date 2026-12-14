@@ -5,7 +5,7 @@
 
 import { $ } from "bun";
 import { readlinkSync } from "node:fs";
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 
 export interface ProcInfo {
   pid: number;

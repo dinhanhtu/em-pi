@@ -28,7 +28,7 @@ function CommitFiles({ base, hash, subject, onPath }: { base: string; hash: stri
         <div key={`${f.status}${f.from ?? ""}${f.path}`} className="git-file">
           <div className="git-file-row">
             <span className={`git-letter l-${f.status}`} title={statusWord(f.status)} aria-label={statusWord(f.status)}>{f.status}</span>
-            <button className="git-path" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}>
+            <button className="git-path" data-track="Show a file's diff" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}>
               {f.from ? `${f.from} → ${f.path}` : f.path}
             </button>
             <button onClick={() => onPath(f.path)} data-track="Only commits that changed a file" aria-label={`Only commits that changed ${f.path}`}>History</button>

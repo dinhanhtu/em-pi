@@ -10,7 +10,7 @@ import { sessionForPane } from "./pane-session.ts";
 import { paneStatus } from "./pane-status.ts";
 import type { PushPayload } from "./push.ts";
 import { stripComposer } from "./composer.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 
 export const STALL_MS = 15 * 60_000;
 const CHECK_MS = 60_000;

@@ -408,3 +408,39 @@ describe("optionsSummary", () => {
     expect(optionsSummary([opt("Agent", "claude", "omp"), opt("Model (omp)", "sonnet-5-5"), opt("Model (claude)", "opus", "sonnet")])).toBe("Options · Agent claude · Model (claude) opus");
   });
 });
+
+import { breakNote, nextOpen, openNow } from "../web/src/routineLogic.ts";
+describe("a run on a schedule break", () => {
+  const S = { days: [], windows: ["21:00-23:59", "00:00-06:00"] };
+  const open = run({ status: "running", live: false, steps: [{ id: "implement", status: "done" }] });
+  test("outside its windows it names the next opening instead of a bland idle note", () => {
+    const morning = new Date(2026, 11, 7, 8, 36).getTime(); // Mon 08:36, past the 06:00 end
+    expect(openNow(S, new Date(morning))).toBe(false);
+    expect(breakNote(open, S, morning)).toBe("On a break, outside its time windows: it continues today 21:00.");
+    expect(liveNote(open, morning, S)!.text).toBe("On a break, outside its time windows: it continues today 21:00. Nothing to do until then; Stop run ends it.");
+    expect(nextOpen(S, new Date(new Date(2026, 11, 7, 6, 13).getTime()))).toEqual(new Date(2026, 11, 7, 21, 0));
+  });
+  test("inside a window (end minute excluded) it stays the ordinary idle note", () => {
+    expect(openNow(S, new Date(2026, 11, 7, 22, 0))).toBe(true);
+    expect(openNow(S, new Date(2026, 11, 7, 5, 59))).toBe(true);
+    expect(openNow(S, new Date(2026, 11, 7, 6, 0))).toBe(false);
+    expect(breakNote(open, S, new Date(2026, 11, 7, 22, 0).getTime())).toBeNull();
+    expect(liveNote(open, new Date(2026, 11, 7, 22, 0).getTime(), S)!.text).toContain("next check");
+    expect(liveNote(open, new Date(2026, 11, 7, 8, 36).getTime())!.text).toContain("next check"); // no schedule known
+  });
+  test("days narrow the opening: a weekday routine found on Sunday names Monday", () => {
+    const S2 = { days: ["mon", "tue"], windows: ["09:00-12:00"] };
+    const sun = new Date(2026, 11, 6, 20, 0); // Sunday Dec 6 2026
+    expect(openNow(S2, sun)).toBe(false);
+    expect(nextOpen(S2, sun)).toEqual(new Date(2026, 11, 7, 9, 0));
+    expect(breakNote(open, S2, sun.getTime())).toContain("tomorrow 09:00");
+  });
+  test("it yields to a run that is moving, blocked on a command, awaiting a retry, or finished", () => {
+    const morning = new Date(2026, 11, 7, 8, 36).getTime();
+    expect(breakNote(run({ status: "running", live: true }), S, morning)).toBeNull();
+    expect(breakNote(run({ status: "running", live: false, current: { step: "implement", since: "2026-12-07T00:30:00Z" } }), S, morning)).toBeNull();
+    expect(breakNote(run({ status: "running", live: false, steps: [{ id: "report", status: "retry", retryAt: "2026-12-07T01:00:00Z" }] }), S, morning)).toBeNull();
+    expect(breakNote(run({ status: "done" }), S, morning)).toBeNull();
+    expect(breakNote(open, { days: [], windows: [] }, morning)).toBeNull(); // no windows: always open
+  });
+});

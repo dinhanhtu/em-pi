@@ -1,7 +1,7 @@
 // omp /collab trigger: inject the slash command and surface the printed link.
 
 import { captureTarget, extractCollabLink, resolveOmpTargets, sendCommand } from "./detect.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 
 export const collabLinks = new Map<string, string>();
 

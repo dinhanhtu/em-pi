@@ -81,7 +81,7 @@ export function ContentSearch() {
           </div>
           <div className="sub">{s.title} · {agoLabel(s.updated)}</div>
           {s.hits.map((h) => (
-            <a key={h.id} className="chip-btn search-hit" href={sessionHash(s.id, h.at, h.id, shownFor)}>
+            <a key={h.id} className="chip-btn search-hit" data-track="Open a search hit" href={sessionHash(s.id, h.at, h.id, shownFor)}>
               <span className="snippet">{highlightParts(h.snippet, shownFor).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</span>
             </a>
           ))}

@@ -31,7 +31,7 @@ export function CopyAll({ id, children }: { id: string; children?: ReactNode }) 
   return (
     <div className="copy-all">
       <button className="chip-btn" disabled={state.busy} onClick={() => void copy()}>{state.busy ? "Copying…" : "Copy all"}</button>
-      <a className="chip-btn" href={`/api/sessions/${id}?export=md&download=1&max=64000000`} download>Download .md</a>
+      <a className="chip-btn" data-track="Download the transcript" href={`/api/sessions/${id}?export=md&download=1&max=64000000`} download>Download .md</a>
       {children}
       <span className={state.error ? "copy-note error-text" : "copy-note"} role="status" aria-live="polite">{state.note}</span>
     </div>

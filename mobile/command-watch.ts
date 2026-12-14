@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { agentOf, launchHost } from "./agents.ts";
 import { paneWatches, takeWatch } from "./pane-watches.ts";
 import type { PushPayload } from "./push.ts";
-import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
+import { capturePane, listPanes, type PaneInfo } from "./panes.ts";
 
 export interface CommandWatchDeps {
   panes: () => Promise<PaneInfo[]>;

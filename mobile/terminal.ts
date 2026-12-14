@@ -2,7 +2,7 @@
 // on demand, bound to loopback, reached only through the dashboard's authenticated proxy
 // (terminal-routes.ts) and stopped when nobody has used it for a while.
 
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 
 export interface Launched {
   kill(): void;

@@ -13,7 +13,7 @@ import { agentBusy, lastActivity, paneStatus, runningSince } from "./pane-status
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { projectCwd, projectName } from "./pane-session.ts";
 import { sendToChannel } from "./nvim.ts";
-import { capturePane, listPanes, sendKey, sendLiteralLine, type PaneInfo } from "./tmux.ts";
+import { backend, capturePane, listPanes, sendKey, sendLiteralLine, type PaneInfo } from "./panes.ts";
 
 export type Failure = { ok: false; error: string; status: number };
 export interface Resolved {
@@ -49,10 +49,16 @@ export async function getScreen(paneId: string, lines: number, color = false) {
   return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: working, agentStatus: paneStatus(r.agent, watched, working, file), since: lastActivity(r.agent, file, outputWatch.changedAt(paneId)), runStart: runningSince(r.agent, file, working), launch: r.agent ? null : launchHost(r.pane.command), project, name: paneNames().nameOf(paneKey(r.pane)), label: r.pane.target, pinnedAt: panePins().pinnedAt(paneKey(r.pane)), mutedUntil: paneMutes().mutedUntil(paneId), watching: paneWatches().mutedUntil(paneId) !== null };
 }
 
+// A pane in this process has no browser terminal, so a shell pane is typed into through these two calls instead: the
+// bytes go to the shell exactly as a terminal would send them. Under tmux the web terminal is the way, as before.
+// A rex block has no browser terminal either, so its shell is typed into the same way.
+const typable = (r: Resolved): boolean =>
+  r.agent !== null || ((backend() === "pty" || r.pane.paneId.startsWith("rx:")) && launchHost(r.pane.command) === "shell");
+
 export async function sendText(paneId: string, text: string): Promise<{ ok: true } | Failure> {
   const r = await resolve(paneId);
   if (isFailure(r)) return r;
-  if (!r.agent) return notAgent;
+  if (!typable(r)) return notAgent;
   if (r.target?.kind === "nested") {
     // \x15 clears the half-typed line first, as sendLiteralLine does for tmux.
     const ok = await sendToChannel(r.target.socket, r.target.channel, `\x15${text}\r`);
@@ -66,7 +72,7 @@ export async function sendNamedKey(paneId: string, key: string): Promise<{ ok: t
   if (!isAllowedKey(key)) return { ok: false, error: "Key not allowed.", status: 400 };
   const r = await resolve(paneId);
   if (isFailure(r)) return r;
-  if (!r.agent) return notAgent;
+  if (!typable(r)) return notAgent;
   if (r.target?.kind === "nested") {
     const ok = await sendToChannel(r.target.socket, r.target.channel, keyBytes(key)!);
     return ok ? { ok: true } : { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };

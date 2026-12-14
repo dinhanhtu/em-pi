@@ -4,7 +4,7 @@ import { PANE_ID_RE } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
 import { MAX_NAME, MAX_PANE_NAMES, cleanName, paneNames } from "./pane-names.ts";
 import { paneKey } from "./pane-pins.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 

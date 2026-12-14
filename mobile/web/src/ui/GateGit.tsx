@@ -24,7 +24,7 @@ export function GateGit({ routine }: { routine: string }) {
         <div key={f.path}>
           <div className="git-file-row">
             <span className={`git-letter l-${f.letter === "?" ? "U" : f.letter}`} title={statusWord(f.letter)} aria-label={statusWord(f.letter)}>{f.letter}</span>
-            <button className="git-path" aria-expanded={open === f.path} style={{ overflowWrap: "anywhere", minHeight: 44 }} onClick={() => setOpen(open === f.path ? null : f.path)}>{f.path}</button>
+            <button className="git-path" data-track="Show a file's diff" aria-expanded={open === f.path} style={{ overflowWrap: "anywhere", minHeight: 44 }} onClick={() => setOpen(open === f.path ? null : f.path)}>{f.path}</button>
           </div>
           {open === f.path && <GitDiff url={`/api/routines/${encodeURIComponent(routine)}/git/diff?path=${encodeURIComponent(f.path)}`} path={f.path} />}
         </div>

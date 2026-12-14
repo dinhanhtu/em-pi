@@ -6,7 +6,7 @@ import { basename, join } from "node:path";
 import type { OmpTarget } from "./detect.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 import { newestForCwd, readHeader, sessionsDir, type SessionInfo } from "./sessions.ts";
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 
 export async function ompPidFor(pane: PaneInfo, target: OmpTarget): Promise<number | null> {
   const tree = new ProcessTree(await listProcesses());

@@ -275,6 +275,10 @@ export interface SystemInfo {
   cpu: { percent: number; cores: number; load1: number | null } | null;
   memory: { totalBytes: number; usedBytes: number; swapUsedBytes: number } | null;
   disk: { path: string; totalBytes: number; freeBytes: number } | null;
+  /** Whether the host has tmux; `hint` says how to get it, and is present only when it does not. */
+  tmux?: { available: boolean; hint?: string };
+  /** Where panes run: tmux, or inside this dashboard's process when tmux is absent. */
+  panes?: { backend: "tmux" | "pty" };
 }
 
 export interface AgentTotal {

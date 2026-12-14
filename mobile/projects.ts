@@ -5,7 +5,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
-import { listPanes, type PaneInfo } from "./tmux.ts";
+import { backend, listPanes, spawnShell, type PaneInfo } from "./panes.ts";
 import { ensureServer } from "./tmux-server.ts";
 
 export interface Project {
@@ -28,7 +28,7 @@ const isDir = (path: string): boolean => {
   }
 };
 
-const insideOf = (cwd: string, dir: string): boolean => cwd === dir || cwd.startsWith(`${dir}/`);
+export const insideOf = (cwd: string, dir: string): boolean => cwd === dir || cwd.startsWith(`${dir}/`);
 
 export function listProjects(root: string, panes: PaneInfo[]): Project[] {
   let names: string[];
@@ -65,8 +65,12 @@ export async function openProject(root: string, name: unknown, session: string |
   return openWindow(dir, name, session);
 }
 
-/** A new tmux window in `session` (none: a new session) named `name`, started in the existing folder `dir`, left unselected. */
+/** A new pane named `name`, started in the existing folder `dir`, left unselected: a tmux window, or a pty pane with no tmux. */
 export async function openWindow(dir: string, name: string, session: string | null): Promise<Opened> {
+  if (backend() === "pty") {
+    const paneId = spawnShell(dir, name);
+    return paneId ? { ok: true, paneId } : { ok: false, error: "Could not start a shell in this dashboard's process.", status: 502 };
+  }
   const fmt = "#{pane_id}";
   if (!session) {
     // No server yet: start it headless in its own unit, not as a child of this process, which a restart would take down.

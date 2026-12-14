@@ -10,7 +10,7 @@ import { claudeTokenTotals } from "./claude-usage.ts";
 import { agentCwdForPane } from "./proctree.ts";
 import { sessionTotals, totalsOfSession } from "./session-totals.ts";
 import { refreshStats } from "./stats.ts";
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 
 export interface PaneTotals {
   cost: number | null; // null: the agent records no price

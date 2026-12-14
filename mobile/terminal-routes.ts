@@ -8,7 +8,8 @@ import { PANE_ID_RE, launchHost } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
 import { sshInfo, Terminals, termPath, type Launcher } from "./terminal.ts";
 import { termKey } from "./term-keys.ts";
-import { listPanes, sendKey, sendLiteralLine, sendText } from "./tmux.ts";
+import { tmuxStatus } from "./tmux-check.ts";
+import { backend, listPanes, sendKey, sendLiteralLine, sendText } from "./panes.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const ttydBin = (): string => process.env.TTYD_BIN ?? "ttyd";
@@ -80,14 +81,22 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
   if (process.env.MOBILE_TERMINAL === "off") return fail(403, "Terminals are disabled (MOBILE_TERMINAL=off).");
   const denied = requireWrite(req, token);
   if (denied) return denied;
+  // A terminal is a second client attached to the pane's tmux session; with no tmux there is no session to attach to.
+  // Typing a line or a key is not: a pane in this process takes those directly, so the shell composer keeps working,
+  // and so does a rex block, typed through the rex CLI.
+  const tmux = tmuxStatus();
+  const paneId = api ? decodeURIComponent(api[1]!) : "";
+  const isRexPane = paneId.startsWith("rx:");
+  const typing = api?.[2] === "termkey" && (backend() === "pty" || isRexPane);
+  if (!tmux.available && !typing) return fail(503, tmux.hint);
 
   if (api) {
     const wantPost = api[2] !== "ssh";
     if ((req.method === "POST") !== wantPost || (!wantPost && req.method !== "GET")) return fail(405, "Method not allowed.");
-    const paneId = decodeURIComponent(api[1]!);
     if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
     const pane = (await listPanes()).find((p) => p.paneId === paneId);
     if (!pane) return fail(404, "Pane not found.");
+    if (isRexPane && api[2] !== "termkey") return fail(400, "The browser terminal opens tmux panes; this is a rex block.");
     if (api[2] === "termkey") {
       const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown; line?: unknown } | null);
       if (!k) return fail(400, "That key is not offered.");

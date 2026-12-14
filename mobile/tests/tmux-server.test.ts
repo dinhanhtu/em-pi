@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ensureServer, startCommand, type ServerDeps } from "../tmux-server.ts";
+import { ensureServer, isStaleUnit, startCommand, type ServerDeps } from "../tmux-server.ts";
 
 /** A tmux that is down until `start` is called, then takes `lag` checks to answer. */
 function fake(opts: { up?: boolean; startOk?: boolean; lag?: number; never?: boolean } = {}) {
@@ -7,6 +7,9 @@ function fake(opts: { up?: boolean; startOk?: boolean; lag?: number; never?: boo
   let up = opts.up ?? false;
   let lag = opts.lag ?? 0;
   const deps: ServerDeps = {
+    clearStale: async () => {
+      log.push("clear-stale");
+    },
     running: async () => {
       log.push("running");
       if (!up && started && !opts.never && lag-- <= 0) up = true;
@@ -25,6 +28,15 @@ function fake(opts: { up?: boolean; startOk?: boolean; lag?: number; never?: boo
   return { deps, log };
 }
 
+describe("a dead unit already holding the name", () => {
+  test("systemd's refusals read as a stale unit; other failures do not", () => {
+    expect(isStaleUnit("Failed to start transient service unit: Unit em-pi-tmux.service was already loaded or has a fragment file.")).toBe(true);
+    expect(isStaleUnit("Unit em-pi-tmux.service already exists.")).toBe(true);
+    expect(isStaleUnit("Failed to connect to bus: No such file or directory")).toBe(false);
+    expect(isStaleUnit("")).toBe(false);
+  });
+});
+
 describe("a tmux server for agents opened from the phone", () => {
   test("a running server is left alone", async () => {
     const f = fake({ up: true });
@@ -40,9 +52,10 @@ describe("a tmux server for agents opened from the phone", () => {
   });
 
   test("a start that fails says why and does not wait", async () => {
-    const f = fake({ startOk: false });
-    expect(await ensureServer(f.deps)).toEqual({ ok: false, error: "Could not start tmux: Failed to connect to bus" });
-    expect(f.log).not.toContain("sleep");
+    const g = fake({ startOk: false });
+    expect(await ensureServer(g.deps)).toEqual({ ok: false, error: "Could not start tmux: Failed to connect to bus" });
+    expect(g.log.slice(0, 2)).toEqual(["running", "clear-stale"]);
+    expect(g.log).not.toContain("sleep");
   });
 
   test("a server that never answers gives up", async () => {

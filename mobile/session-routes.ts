@@ -20,7 +20,7 @@ import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, readHeader, type SessionInfo } from "./sessions.ts";
 import { nestSubs } from "./nest.ts";
 import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 import { readPage, type LineParser } from "./transcript.ts";
 import { readForward } from "./transcript-forward.ts";
 import { exportSession } from "./session-export.ts";

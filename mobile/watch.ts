@@ -9,7 +9,7 @@ import { approvalOf, DEEP_LINES } from "./approval-deep.ts";
 import { openAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus, wantsYesNo } from "./status.ts";
-import { capturePane, listPanes } from "./tmux.ts";
+import { capturePane, listPanes } from "./panes.ts";
 
 /** A dialog that parsed as an approval is not output scrolling past, so it is announced once two polls in a row show it. */
 export const APPROVAL_SETTLE_MS = 1_200;

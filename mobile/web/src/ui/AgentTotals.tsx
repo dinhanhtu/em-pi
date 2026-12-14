@@ -26,7 +26,7 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
         <span>Tokens</span>
       </div>
       {agents.map((a) => (
-        <button key={a.source} className="agent-totals-row" aria-pressed={selected === undefined ? undefined : selected === a.source} onClick={() => onSelect(a.source)}>
+        <button key={a.source} className="agent-totals-row" data-track="Stats source" aria-pressed={selected === undefined ? undefined : selected === a.source} onClick={() => onSelect(a.source)}>
           <span className="agent-totals-name">{NAMES[a.source]}</span>
           <span>{a.available ? compact(a.requests) : "–"}</span>
           <span>{!a.available ? "–" : a.cost === null ? "n/a" : money(a.cost)}</span>
@@ -35,7 +35,7 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
       ))}
       {data?.alibaba && (
         // A slice of omp's row, so it stays out of the "All" sum below.
-        <button className="agent-totals-row slice" aria-pressed={selected === undefined ? undefined : selected === "alibaba"} onClick={() => onSelect("alibaba")}>
+        <button className="agent-totals-row slice" data-track="Stats source" aria-pressed={selected === undefined ? undefined : selected === "alibaba"} onClick={() => onSelect("alibaba")}>
           <span className="agent-totals-name">{NAMES.alibaba}</span>
           <span>{compact(data.alibaba.requests)}</span>
           <span>plan</span>
@@ -60,7 +60,7 @@ export function UsageToday({ onOpen }: { onOpen: () => void }) {
   const { data } = usePoll<{ range: StatsRange; agents: AgentTotal[] }>("/api/stats/summary?range=today", 60000);
   if (data?.range !== "today") return null;
   return (
-    <button className="usage-today" onClick={onOpen}>
+    <button className="usage-today" data-track="Agents today" onClick={onOpen}>
       <span><span className="usage-today-label">Agents today</span> {totalsSummary(data.agents)}</span>
       <span className="usage-today-more">Stats<ChevronIcon /></span>
     </button>

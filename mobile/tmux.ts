@@ -120,6 +120,13 @@ export async function clearHistory(paneId: string): Promise<void> {
   await $`tmux clear-history -t ${paneId}`.nothrow().quiet();
 }
 
+/** Where the cursor sits on the pane's visible screen. Null when there is no such pane. */
+export async function cursorOf(paneId: string): Promise<{ x: number; y: number } | null> {
+  const at = (await $`tmux display-message -p -t ${paneId} ${"#{cursor_x} #{cursor_y}"}`.nothrow().quiet().text()).trim();
+  const [x, y] = at.split(" ").map(Number);
+  return Number.isFinite(x) && Number.isFinite(y) ? { x: x!, y: y! } : null;
+}
+
 export async function sendKey(paneId: string, key: string): Promise<void> {
   await $`tmux send-keys -t ${paneId} ${key}`.nothrow().quiet();
 }

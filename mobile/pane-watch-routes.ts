@@ -4,7 +4,7 @@
 import { PANE_ID_RE, agentOf, launchHost } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
 import { paneWatches, WATCH_MINUTES } from "./pane-watches.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 

@@ -7,7 +7,7 @@ import { stripComposer } from "./composer.ts";
 import { captureTarget } from "./detect.ts";
 import { resolve, sendNamedKey } from "./screen.ts";
 import { wantsYesNo } from "./status.ts";
-import { capturePane } from "./tmux.ts";
+import { capturePane } from "./panes.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 

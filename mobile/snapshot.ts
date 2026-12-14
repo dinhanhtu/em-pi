@@ -17,7 +17,7 @@ import { lastReply } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
-import { capturePane, listPanes, type PaneInfo } from "./tmux.ts";
+import { capturePane, listPanes, type PaneInfo } from "./panes.ts";
 
 const claudeReply = (log: { file: string; id: string } | null): string | null => (log ? lastReply(log.file, claudeLineParser(log.id)) : null);
 

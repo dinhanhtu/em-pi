@@ -1,0 +1,220 @@
+// rex (https://www.superlogical.com/rex) as an extra pane source beside tmux.
+// rex blocks join the pane list with ids shaped "rx:<short>", where <short> is the tail of the block id that
+// `rex block ls` prints. Everything the dashboard reads or types goes through the rex CLI with --autostart=false:
+// a dashboard poll must never start a rex server the person did not start. No rex binary or no live server means
+// no rex panes, and the dashboard stays exactly as it was.
+//
+// What rex does not give us: a copy-mode scroll view (the phone hides those buttons, as on the pty backend),
+// a cursor position (a draft in an agent's input box reads as no draft), and a colored capture (plain text only).
+
+import { $ } from "bun";
+import { existsSync, statSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import type { PaneInfo } from "./tmux.ts";
+
+export const REX_PREFIX = "rx:";
+
+/** Whether this pane id names a rex block rather than a tmux pane or a pty pane. */
+export const isRex = (paneId: string): boolean => paneId.startsWith(REX_PREFIX);
+
+/** The rex block id (the short form the rex CLI prints) behind a pane id. */
+export const blockOf = (paneId: string): string => paneId.slice(REX_PREFIX.length);
+
+/** The short block id rex prints for a full "block:…-a1aa3bc39dd9" id. */
+const shortId = (blockId: string): string => blockId.slice(-6);
+
+type Run = (args: string[]) => Promise<string | null>;
+
+// Global flags go before the subcommand: after a `--` separator rex would read them as part of the sent text.
+const realRun: Run = async (args) => {
+  const res = await $`rex ${["--autostart=false", "--timeout", "5s"]} ${args}`.nothrow().quiet();
+  return res.exitCode === 0 ? res.stdout.toString("utf8") : null;
+};
+
+// --- availability -------------------------------------------------------------------------------------------
+
+const onPath = (name: string): string | null => {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir) continue;
+    const file = join(dir, name);
+    if (existsSync(file) && statSync(file).isFile()) return file;
+  }
+  return null;
+};
+
+let statusMemo: { at: number; value: boolean } | null = null;
+
+/** Whether the rex binary is on PATH, re-checked every 30 s so installing it shows up without a restart. */
+export function rexInstalled(which = onPath, now = Date.now()): boolean {
+  if (statusMemo && now - statusMemo.at < 30_000) return statusMemo.value;
+  const value = which("rex") !== null;
+  statusMemo = { at: now, value };
+  return value;
+}
+
+/** Test hook: forget the cached PATH answer. */
+export function resetRexStatus(): void {
+  statusMemo = null;
+}
+
+// --- listing -------------------------------------------------------------------------------------------------
+
+type RexBlock = { block_id: string; label?: string; flavor?: string; host_id?: string };
+type RexWindow = { window_id: string; label?: string; focused_block_id?: string; layers?: { blocks?: RexBlock[] }[] };
+type RexView = { label?: string; active_window_id?: string; windows?: RexWindow[] };
+
+const TERMINAL_FLAVOR = "com.superlogical.terminal.";
+
+type ProcInfo = { foreground?: { pid?: number; name?: string }; child?: { pid?: number; cwd?: string } };
+
+/** Pane infos from one session view plus the process info of each terminal block (keyed by short id). */
+export function viewToPanes(view: RexView, label: string, procs: Map<string, ProcInfo | null>): PaneInfo[] {
+  const panes: PaneInfo[] = [];
+  for (const [w, win] of (view.windows ?? []).entries()) {
+    for (const block of (win.layers ?? []).flatMap((l) => l.blocks ?? [])) {
+      if (!block.flavor?.startsWith(TERMINAL_FLAVOR)) continue;
+      const short = shortId(block.block_id);
+      const proc = procs.get(short);
+      const command = proc?.foreground?.name ?? "";
+      panes.push({
+        paneId: REX_PREFIX + short,
+        pid: proc?.foreground?.pid ?? proc?.child?.pid ?? 0,
+        session: label,
+        window: w + 1,
+        windowName: win.label ?? `Window ${short}`,
+        index: panes.length,
+        target: `${label}:${w + 1}.${panes.length}`,
+        command,
+        cwd: proc?.child?.cwd ?? "",
+        focused: win.window_id === view.active_window_id && block.block_id === win.focused_block_id,
+        isOmp: command === "omp",
+        server: block.host_id ?? "",
+        cursor: { x: 0, y: 0 },
+      });
+    }
+  }
+  return panes;
+}
+
+// `rex ls` needs --json to answer in JSON; `rex api call` and `rex block call` already return JSON and reject the flag.
+const json = async <T, >(run: Run, args: string[]): Promise<T | null> => {
+  const out = await run(args);
+  if (out === null) return null;
+  try {
+    return JSON.parse(out) as T;
+  } catch {
+    return null;
+  }
+};
+
+let sizeMemo = new Map<string, { rows: number; at: number }>();
+
+/** The block's visible rows, which is what a "no extra scrollback" capture returns. Cached briefly. */
+async function rowsOf(run: Run, short: string, now = Date.now()): Promise<number> {
+  const hit = sizeMemo.get(short);
+  if (hit && now - hit.at < 5_000) return hit.rows;
+  const size = await json<{ rows?: number }>(run, ["block", "call", "size", "--block", short]);
+  const rows = Number(size?.rows) || 24;
+  sizeMemo.set(short, { rows, at: now });
+  return rows;
+}
+
+/** Every terminal block of every live rex session, as panes. Empty without a rex server. */
+export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> {
+  if (!rexInstalled(undefined, now)) return [];
+  const listing = await json<{ sessions?: { session_id: string; label: string }[] }>(run, ["ls", "--json"]);
+  const sessions = listing?.sessions ?? [];
+  if (!sessions.length) return [];
+  const per = await Promise.all(
+    sessions.map(async (s) => {
+      const view = await json<RexView>(run, ["api", "call", "-s", s.label, "session.view"]);
+      if (!view?.windows) return [];
+      const blocks = view.windows.flatMap((win) => (win.layers ?? []).flatMap((l) => l.blocks ?? []));
+      const terminals = blocks.filter((b) => b.flavor?.startsWith(TERMINAL_FLAVOR));
+      const procs = new Map<string, ProcInfo | null>();
+      await Promise.all(
+        terminals.map(async (b) => {
+          const short = shortId(b.block_id);
+          procs.set(short, await json<ProcInfo>(run, ["block", "call", "process", "--block", short]));
+        }),
+      );
+      return viewToPanes(view, s.label, procs);
+    }),
+  );
+  return per.flat();
+}
+
+/** Test hook: forget the cached sizes. */
+export function resetRexCache(): void {
+  sizeMemo = new Map();
+  statusMemo = null;
+}
+
+// --- reading and typing --------------------------------------------------------------------------------------
+
+/** The block's screen plus `lines` above it, as tmux's capture-pane -S -lines. `color` has no rex equivalent: text. */
+export async function rexCapture(paneId: string, lines = 30, color = false, run: Run = realRun): Promise<string> {
+  void color;
+  const short = blockOf(paneId);
+  const out = await run(["capture", "-b", short, "--format=text", "--trim"]);
+  if (out === null) return "";
+  const want = (await rowsOf(run, short)) + (lines > 0 ? lines : 0);
+  const all = out.split("\n");
+  while (all.length && !all[all.length - 1]!.trim()) all.pop();
+  return all.slice(-want).join("\n") + "\n";
+}
+
+/** rex has no cursor query the CLI exposes; the draft-vs-suggestion check reads "no draft". */
+export const rexCursorOf = async (): Promise<{ x: number; y: number } | null> => null;
+
+// tmux key names -> rex's binding syntax. Single letters and C-/M- pairs are built by rexKey().
+const NAMED: Record<string, string> = {
+  Enter: "enter",
+  Escape: "esc",
+  Tab: "tab",
+  BSpace: "backspace",
+  BTab: "shift+tab",
+  Home: "home",
+  End: "end",
+  DC: "delete",
+  PageUp: "pageup",
+  PageDown: "pagedown",
+  Up: "up",
+  Down: "down",
+  Left: "left",
+  Right: "right",
+};
+
+/** The rex key name for a tmux key name, or null for one rex cannot take (then it is typed as text). */
+export function rexKey(key: string): string | null {
+  if (NAMED[key]) return NAMED[key];
+  const mod = /^([CM])-(.)$/.exec(key);
+  if (mod) return `${mod[1] === "C" ? "ctrl" : "alt"}+${mod[2]}`;
+  return /^[A-Za-z0-9]$/.test(key) ? key : null;
+}
+
+export async function rexSendKey(paneId: string, key: string, run: Run = realRun): Promise<void> {
+  const name = rexKey(key);
+  if (name === null) return run(["send", "-b", blockOf(paneId), "--", key]).then(() => undefined);
+  await run(["send-key", "-b", blockOf(paneId), name]);
+}
+
+export async function rexSendText(paneId: string, text: string, run: Run = realRun): Promise<void> {
+  await run(["send", "-b", blockOf(paneId), "--", text]);
+}
+
+/** Clear the input line, type the text, submit it — the rex shape of tmux's sendLiteralLine. */
+export async function rexSendLiteralLine(paneId: string, text: string, run: Run = realRun): Promise<void> {
+  await rexSendKey(paneId, "C-u", run);
+  await rexSendText(paneId, text, run);
+  await rexSendKey(paneId, "Enter", run);
+}
+
+export async function rexClear(paneId: string, run: Run = realRun): Promise<void> {
+  await run(["block", "call", "clear", "--block", blockOf(paneId)]);
+}
+
+/** Close the block: rex ends the program running in it, so this really stops the pane. */
+export async function rexStop(paneId: string, run: Run = realRun): Promise<boolean> {
+  return (await run(["block", "close", blockOf(paneId)])) !== null;
+}

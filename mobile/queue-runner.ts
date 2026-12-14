@@ -7,7 +7,7 @@ import { paneKey } from "./pane-pins.ts";
 import type { PushPayload } from "./push.ts";
 import type { PaneStatus } from "./status.ts";
 import { STALE_MS, lineOf, type Queued, type QueueStore } from "./queued.ts";
-import type { PaneInfo } from "./tmux.ts";
+import type { PaneInfo } from "./panes.ts";
 
 const summary = (row: Queued, note = ""): string => `${row.files?.length ? `[${row.files.length} 📎] ` : ""}${row.text} ${note}`.trim();
 

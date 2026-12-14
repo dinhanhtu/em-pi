@@ -41,12 +41,12 @@ export function ModelField({ value, onChange, label, placeholder, disabled, hint
         <div className="model-pick">
           <div className="chips">
             {modelProviders(models).map((p) => (
-              <button key={p} type="button" className="chip chip-btn" aria-pressed={providerOf(value) === p} onPointerDown={(e) => e.preventDefault()} onClick={() => onChange(`${p}/`)}>{p}</button>
+              <button key={p} type="button" className="chip chip-btn" data-track="Model provider" aria-pressed={providerOf(value) === p} onPointerDown={(e) => e.preventDefault()} onClick={() => onChange(`${p}/`)}>{p}</button>
             ))}
           </div>
           <div className="model-list" role="listbox" aria-label="Models that match">
             {modelMatches(models, value).map((m) => (
-              <button key={m} type="button" role="option" aria-selected={m === value} className="model-row" onPointerDown={(e) => e.preventDefault()} onClick={() => { onChange(m); setOpen(false); }}>
+              <button key={m} type="button" role="option" aria-selected={m === value} className="model-row" data-track="Pick a model" onPointerDown={(e) => e.preventDefault()} onClick={() => { onChange(m); setOpen(false); }}>
                 <span className="model-provider">{providerOf(m)}</span>
                 <span className="model-name">{providerOf(m) ? m.slice(providerOf(m).length + 1) : m}</span>
               </button>

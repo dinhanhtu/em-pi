@@ -43,7 +43,7 @@ export function apiLabel(method: string, url: string, status: number): string {
 
 // Answers the page asks for and handles itself: an agent that is busy ("try again when it is idle", which whenIdle waits out
 // with a retry every few seconds) and a pane with no session to read (it shows its screen instead). Logged, they were 157 of 256 failures.
-const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact) 409|GET \/api\/panes\/[^/]+\/session 404)$/;
+const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact|model) 409|GET \/api\/panes\/[^/]+\/session 404)$/;
 
 /** Whether a failed request says something about the app (a lapsed sign-in, the usage report itself and the expected refusals above do not). */
 export const worthReporting = (status: number, url: string, method = "GET"): boolean =>

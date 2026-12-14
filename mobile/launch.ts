@@ -7,7 +7,7 @@ import { discoverNvimSockets, openToggleterm } from "./nvim.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 import { resolve, type Failure } from "./screen.ts";
 import { MODEL_RE } from "./routine-models.ts";
-import { sendLiteralLine } from "./tmux.ts";
+import { sendLiteralLine } from "./panes.ts";
 
 export const LAUNCH_AGENTS = {
   omp: "omp --approval-mode=yolo",

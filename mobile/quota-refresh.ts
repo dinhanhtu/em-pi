@@ -5,6 +5,7 @@
 
 import { $ } from "bun";
 import { alibabaQuota } from "./alibaba-quota.ts";
+import { tmuxStatus } from "./tmux-check.ts";
 import { QUOTA_CACHE, readQuota, type QuotaSnapshot } from "./quota.ts";
 
 const DEFAULT_MAX_AGE_S = 90;
@@ -21,8 +22,9 @@ export function refreshCommand(tmuxOptions: string, env: Record<string, string |
 }
 
 async function runScript(): Promise<void> {
-  const opts = await $`tmux show-options -g`.nothrow().quiet();
-  const cmd = refreshCommand(opts.stdout.toString("utf8"));
+  // The status-bar call lives in tmux's options; with no tmux only MOBILE_QUOTA_REFRESH can name the script.
+  const opts = tmuxStatus().available ? await $`tmux show-options -g`.nothrow().quiet() : null;
+  const cmd = refreshCommand(opts?.stdout.toString("utf8") ?? "");
   if (!cmd) return;
   const proc = Bun.spawn(cmd, { stdout: "ignore", stderr: "ignore", stdin: "ignore", timeout: RUN_MS });
   await proc.exited;

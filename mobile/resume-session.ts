@@ -8,7 +8,7 @@ import { findClaudeSession } from "./claude-sessions.ts";
 import { quote } from "./lifecycle.ts";
 import { openWindow, type Opened } from "./projects.ts";
 import { findSessionFile, readHeader } from "./sessions.ts";
-import { sendLiteralLine } from "./tmux.ts";
+import { sendLiteralLine } from "./panes.ts";
 
 export type Agent = "omp" | "agy" | "claude";
 export interface Located {

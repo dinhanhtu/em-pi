@@ -4,7 +4,7 @@
 
 import { terminalJump, terminalScroll } from "./nvim.ts";
 import { resolve } from "./screen.ts";
-import { leaveScrollback, scrollState, scrollToTop } from "./tmux.ts";
+import { leaveScrollback, scrollState, scrollToTop } from "./panes.ts";
 
 export type ViewScroll = { scrolled: boolean; canTop: boolean };
 

@@ -135,6 +135,56 @@ export function nextLine(next: string | null | undefined, now = new Date()): str
   return `next run ${ahead <= 0 ? "today" : ahead === 1 ? "tomorrow" : DAYS[t.getDay()]} ${at}`;
 }
 
+/** The time-window schedule of a routine file, as `em routine list` reports it: empty `days` means every day; a window is "HH:MM-HH:MM" with the end minute excluded, as in the engine. */
+export interface Schedule { days: string[]; windows: string[] }
+
+const windowSpan = (w: string): [number, number] | null => {
+  const m = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(w.trim());
+  if (!m) return null;
+  const a = +(m[1] ?? 0) * 60 + +(m[2] ?? 0), b = +(m[3] ?? 0) * 60 + +(m[4] ?? 0);
+  return b > a ? [a, b] : null;
+};
+
+const dayOk = (days: string[], d: Date): boolean => days.length === 0 || days.some((x) => x.trim().slice(0, 3).toLowerCase() === (DAYS[d.getDay()] ?? "").toLowerCase());
+
+/** Whether the schedule lets work happen at this moment: any listed day (or every day when none is), inside a window (or any time when none is). */
+export function openNow(s: Schedule, now = new Date()): boolean {
+  if (!dayOk(s.days, now)) return false;
+  const spans = s.windows.map(windowSpan).filter((x): x is [number, number] => x !== null);
+  const t = now.getHours() * 60 + now.getMinutes();
+  return spans.length === 0 || spans.some(([a, b]) => a <= t && t < b);
+}
+
+/** The next moment the schedule opens after `now`, or null when it does not open within 8 days. */
+export function nextOpen(s: Schedule, now = new Date()): Date | null {
+  const spans = s.windows.map(windowSpan).filter((x): x is [number, number] => x !== null).sort((a, b) => a[0] - b[0]);
+  for (let ahead = 0; ahead <= 8; ahead++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+    if (!dayOk(s.days, d)) continue;
+    if (spans.length === 0) {
+      if (d.getTime() > now.getTime()) return d;
+      continue;
+    }
+    for (const [a] of spans) {
+      const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(a / 60), a % 60, 0, 0);
+      if (t.getTime() > now.getTime()) return t;
+    }
+  }
+  return null;
+}
+
+/** Why a run marked running is not moving: the routine sits outside its time windows. null when the run could move now or the schedule is not known. */
+export function breakNote(r: RoutineRun, s: Schedule, now = Date.now()): string | null {
+  if (r.status !== "running" || r.live === true || r.current) return null;
+  if (r.steps.some((st) => st.status === "retry" && st.retryAt)) return null; // the retry note owns this run
+  const at = new Date(now);
+  if (openNow(s, at)) return null;
+  const next = nextOpen(s, at);
+  if (!next) return null;
+  const when = nextLine(next.toISOString(), at)?.replace("next run ", "") ?? `${DAYS[next.getDay()]} ${clockOf(next.toISOString())}`;
+  return `On a break, outside its time windows: it continues ${when}.`;
+}
+
 /** "pass 2 of 3 · until 19:00", or "loop over: 3 passes done"; null for a routine without a loop. */
 export function loopLine(l: KnownRoutine["loop"]): string | null {
   if (!l) return null;
@@ -268,7 +318,7 @@ export interface LiveNote {
  * a lock means it is moving; a named command with no lock means the process that ran it is gone; neither means it waits for the
  * next tick (a break, a retry delay).
  */
-export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
+export function liveNote(r: RoutineRun, now = Date.now(), sched?: Schedule): LiveNote | null {
   if (r.status !== "running") return null;
   const t = r.current ? Date.parse(r.current.since) : NaN;
   const since = Number.isNaN(t) ? "" : ` · started ${agoLabel(t, now)}`;
@@ -285,6 +335,8 @@ export function liveNote(r: RoutineRun, now = Date.now()): LiveNote | null {
   if (r.steps.length === 0 && now - age > 15 * 60_000) {
     return { tone: "stuck", text: `Nothing has run in ${agoLabel(age, now).replace(" ago", "")}: no check has picked this run up. Stop run clears it; Run now starts again. If em refuses the file, a red line above says why.` };
   }
+  const brk = sched ? breakNote(r, sched, now) : null;
+  if (brk) return { tone: "idle", text: `${brk} Nothing to do until then; Stop run ends it.` };
   return { tone: "idle", text: "Nothing is running it at this moment. The next check (every few minutes) carries on, or waits for the schedule's next window." };
 }
 

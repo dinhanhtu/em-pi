@@ -37,7 +37,8 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   // em's answer to a stop, kept until the run's status actually changes: a stop that only asked the tick can take a while to land.
   const [stopNote, setStopNote] = useState<{ text: string; status: string } | null>(null);
   const why = run ? failureText(run) : null;
-  const live = run ? liveNote(run) : null;
+  const sched = k ? { days: k.days, windows: k.windows } : undefined;
+  const live = run ? liveNote(run, Date.now(), sched) : null;
   const skipped = run ? skippedNote(run) : null;
   const folder = projectOf(k);
 
@@ -123,7 +124,7 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
       )}
       {listed && k && !k.file && <div className="sub">Editing needs a newer `em` on the computer (run `just build` in the em folder).</div>}
       {gone && <div className="sub">em lists no routine by this name, so no check advances it: its file was removed, or it lives in a project folder that is not under Project folders (add the folder back there).</div>}
-      {run && <RunHistory routine={name} plan={k?.plan} />}
+      {run && <RunHistory routine={name} plan={k?.plan} sched={sched} />}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="actions">
         {run && canStop(run) && <button disabled={busy} aria-pressed={asking === "stop"} onClick={() => (asking === "stop" ? void start("stop") : setAsking("stop"))} style={{ minHeight: 44 }}>{stopLabel(asking === "stop")}</button>}

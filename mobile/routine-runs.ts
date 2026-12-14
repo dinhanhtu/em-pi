@@ -157,7 +157,7 @@ export function routineHistory(name: string, limit = 10): RoutineRun[] {
       if (runs.length >= limit) break;
       try {
         const run = parseRun(readFileSync(join(dir, f), "utf8"));
-        if (run) runs.push(run);
+        if (run) runs.push(withLive(run));
       } catch {
         // a file the engine pruned between listing and reading
       }

@@ -1,6 +1,6 @@
 // Wires the queue runner to the real tmux panes and starts its timer.
 
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 import { QueueRunner } from "./queue-runner.ts";
 import type { PushPayload } from "./push.ts";
 import type { QueueStore } from "./queued.ts";

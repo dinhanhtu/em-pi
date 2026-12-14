@@ -36,6 +36,7 @@ function TaskActions({ task, project, onChanged }: { task: Task; project: string
           <button
             key={s}
             className="chip-btn"
+            data-track="Set task status"
             aria-pressed={task.status === s}
             disabled={task.status === s}
             onClick={() => void run(`Set to ${s}.`, async () => { await post("/api/em/tasks/status", { project, id: task.task_id, status: s }); onChanged(); })}

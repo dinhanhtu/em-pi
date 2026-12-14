@@ -7,7 +7,7 @@ import { decide, type Decision } from "./autopilot-rules.ts";
 import type { AutopilotWatch } from "./autopilot-watch.ts";
 import { resolveOmpTargets } from "./detect.ts";
 import type { Resolved } from "./screen.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 
 export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<void> {
   return async (w) => {

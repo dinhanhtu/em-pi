@@ -5,7 +5,7 @@
 import { keyBytes, launchHost } from "./agents.ts";
 import { clearTerminalScrollback, sendToChannel } from "./nvim.ts";
 import { resolve, type Failure } from "./screen.ts";
-import { clearHistory, sendKey } from "./tmux.ts";
+import { clearHistory, sendKey } from "./panes.ts";
 
 const REDRAW_MS = 250; // time for the program to answer Ctrl-L: it pushes the old screen into the scrollback
 

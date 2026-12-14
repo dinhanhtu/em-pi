@@ -9,7 +9,7 @@ interface Span {
 }
 
 const stamp = (ts: string) => new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const PRESETS: [label: string, ago: number | null][] = [["Start", null], ["1 hour ago", 3600e3], ["1 day ago", 86400e3]];
+const PRESETS: [label: string, ago: number | null][] = [["Start", null], ["An hour ago", 3600e3], ["A day ago", 86400e3]];
 
 /** Open the session at a moment: a date and time, or one of a few shortcuts. The server finds the first message at or after it. */
 export function JumpTime({ id, open, onPick }: { id: string; open: boolean; onPick: (spot: Pick<Hit, "id" | "at">) => void }) {

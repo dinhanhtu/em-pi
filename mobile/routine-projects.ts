@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { type Done, em, fail } from "./routine-files.ts";
 import { forgetKnownRoutines, knownRoutines } from "./routine-known.ts";
-import { listPanes } from "./tmux.ts";
+import { listPanes } from "./panes.ts";
 
 /** A full path, as `em` takes it. */
 export const isFolder = (s: unknown): s is string => typeof s === "string" && s.startsWith("/") && s.length <= 300 && !s.includes("\0");

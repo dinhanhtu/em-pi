@@ -7,7 +7,7 @@ import { captureTarget } from "./detect.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { agentBusy, paneStatus } from "./pane-status.ts";
 import type { Failure, Resolved } from "./screen.ts";
-import { capturePane } from "./tmux.ts";
+import { capturePane } from "./panes.ts";
 
 /** null when the agent in the pane is idle, else why not (409). */
 export async function notIdle(r: Resolved): Promise<Failure | null> {

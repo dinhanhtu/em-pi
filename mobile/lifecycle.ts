@@ -11,9 +11,10 @@ import { openToggleterm, sendToChannel } from "./nvim.ts";
 import { relaunchArgs, type Relaunch } from "./relaunch.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 import { resolve, type Failure, type Resolved } from "./screen.ts";
-import { listPanes, sendLiteralLine } from "./tmux.ts";
+import { backend, jobOf, listPanes, respawnPane, sendLiteralLine, stopJob } from "./panes.ts";
 
 interface AgentProc {
+  paneId: string;
   pid: number; // the process to read the command line from
   pgid: number;
   ownsPane: boolean; // the agent is the pane's own process, so the pane goes when it exits
@@ -25,7 +26,11 @@ async function foreground(r: Resolved): Promise<AgentProc | null> {
     const pid = tree.findOmpDescendant(r.target.jobPid);
     if (pid == null) return null;
     const pgid = Number((await $`ps -o pgid= -p ${pid}`.nothrow().quiet().text()).trim());
-    return { pid, pgid: pgid || pid, ownsPane: false };
+    return { paneId: r.paneId, pid, pgid: pgid || pid, ownsPane: false };
+  }
+  if (backend() === "pty") {
+    const job = await jobOf(r.paneId);
+    return job ? { paneId: r.paneId, pid: job.pid, pgid: job.pid, ownsPane: job.ownsPane } : null;
   }
   const tty = (await $`tmux display-message -p -t ${r.paneId} ${"#{pane_tty}"}`.nothrow().quiet().text()).trim().replace(/^\/dev\//, "");
   if (!tty) return null;
@@ -34,7 +39,7 @@ async function foreground(r: Resolved): Promise<AgentProc | null> {
     .map((l) => l.trim().split(/\s+/).map(Number))
     .filter((c) => c.length === 3 && c.every(Number.isFinite));
   const leader = rows.find(([pid, pgid, tpgid]) => pid === pgid && pgid === tpgid);
-  return leader ? { pid: leader[0]!, pgid: leader[1]!, ownsPane: leader[0] === r.pane.pid } : null;
+  return leader ? { paneId: r.paneId, pid: leader[0]!, pgid: leader[1]!, ownsPane: leader[0] === r.pane.pid } : null;
 }
 
 const alive = (pid: number): boolean => {
@@ -54,6 +59,8 @@ async function waitFor(done: () => boolean | Promise<boolean>, ms: number): Prom
 /** Stops the agent's job; true once it is gone. */
 async function stop(p: AgentProc): Promise<boolean> {
   if (p.pid <= 1 || p.pid === process.pid) return false;
+  // A pty pane has no process group of its own: the job and the tree under it are stopped instead.
+  if (backend() === "pty") return stopJob(p.pid);
   const send = (sig: NodeJS.Signals) => {
     try {
       process.kill(p.pgid === p.pid ? -p.pgid : p.pid, sig); // a job is its own group; otherwise only the agent itself
@@ -102,9 +109,11 @@ export async function closeAgent(paneId: string): Promise<{ ok: true; paneClosed
 export async function restartAgent(paneId: string, mode: Relaunch = "restart"): Promise<{ ok: true; where: "terminal" | "toggleterm" } | Failure> {
   const f = await locate(paneId);
   if ("ok" in f) return f;
-  if (f.p.ownsPane) return { ok: false, error: "The agent is this pane's own process: closing it would close the pane.", status: 409 };
+  if (f.p.ownsPane && backend() !== "pty") return { ok: false, error: "The agent is this pane's own process: closing it would close the pane.", status: 409 };
   const command = relaunchCommand(f.p.pid, f.agent, mode);
   if (!(await stop(f.p))) return { ok: false, error: "The agent did not exit.", status: 500 };
+  // With no tmux the pane is a pty: one that was the agent itself comes back as the same shell, ready for the command.
+  if (f.p.ownsPane && !(await respawnPane(paneId))) return { ok: false, error: "Closed, but the pane did not come back.", status: 500 };
   const t = f.r.target;
   if (t?.kind === "nested") {
     // The terminal's own job survives when omp ran under a shell: type into it. Otherwise it ended with omp: open a fresh float.

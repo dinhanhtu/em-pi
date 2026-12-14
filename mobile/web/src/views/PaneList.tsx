@@ -2,10 +2,10 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { activeMute, canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
-import { useStoredFlag } from "../hooks.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
-import type { Pane } from "../types.ts";
+import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { BulkModel } from "../ui/BulkModel.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
@@ -137,6 +137,9 @@ interface Props {
 }
 
 export function PaneList({ panes, error, reload }: Props) {
+  const system = usePoll<SystemInfo>("/api/system", 60_000).data;
+  // Without tmux the panes live in this dashboard: they work, but a restart takes them and no desktop can attach.
+  const inProcess = system?.panes?.backend === "pty";
   const [showAll, setShowAll] = useStoredFlag("em-pi.panes.showAll", false);
   const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
@@ -157,6 +160,11 @@ export function PaneList({ panes, error, reload }: Props) {
     <>
       <QuotaStrip />
       <SystemStrip />
+      {inProcess && (
+        <section className="notice" aria-label="Panes run in this dashboard">
+          <strong>Panes run inside this dashboard: tmux is not installed.</strong> They stop when it restarts, and no desktop terminal can attach. Install tmux to keep panes across restarts.
+        </section>
+      )}
       <div className="toolbar">
         <div className="chips">
           <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>

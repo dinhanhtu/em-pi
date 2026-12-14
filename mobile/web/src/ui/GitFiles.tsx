@@ -29,7 +29,7 @@ export function GitFiles({ title, files, side, base, busy, actionLabel, onAct, o
           <div key={f.path} className="git-file">
             <div className="git-file-row">
               <span className={`git-letter l-${letter === "?" ? "U" : letter}`} title={statusWord(letter)} aria-label={statusWord(letter)}>{letter}</span>
-              <button className="git-path" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}>
+              <button className="git-path" data-track="Show a file's diff" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}>
                 {f.from ? `${f.from} → ${f.path}` : f.path}
               </button>
               <button disabled={busy} onClick={() => onAct(f.path)}>{actionLabel}</button>

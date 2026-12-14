@@ -10,7 +10,7 @@ import { quote } from "./lifecycle.ts";
 import { openWindow } from "./projects.ts";
 import { locate, type Agent } from "./resume-session.ts";
 import { exportSession } from "./session-export.ts";
-import { sendLiteralLine } from "./tmux.ts";
+import { sendLiteralLine } from "./panes.ts";
 
 export type HandoverTo = "omp" | "agy";
 export const isHandoverTo = (v: unknown): v is HandoverTo => v === "omp" || v === "agy";

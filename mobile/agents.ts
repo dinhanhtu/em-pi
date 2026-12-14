@@ -59,7 +59,8 @@ export function keyBytes(key: unknown): string | null {
 export const isAllowedKey = (key: unknown): key is string => keyBytes(key) !== null;
 
 export const MAX_LINE_CHARS = 4000;
-export const PANE_ID_RE = /^%\d+$/;
+// tmux and pty panes are "%N"; rex blocks join as "rx:<short block id>" (rex.ts).
+export const PANE_ID_RE = /^(?:%\d+|rx:[0-9a-f]{6})$/;
 // A link a chat app flattened can arrive with a raw, half-decoded escape: "%12" decodes to a control
 // byte, "%99" is no escape at all. Route both as a bad id instead of throwing URIError out of the handler.
 export function decodePaneId(raw: string): string | null {
