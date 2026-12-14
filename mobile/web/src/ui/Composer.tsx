@@ -6,7 +6,8 @@ import { takeShare } from "../shareStash.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
-// One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, ^C, y, n) comes first, so it is in view without scrolling.
+// One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, Shift-Tab, ^C, y, n) comes first, so it is in view without scrolling.
+// Shift-Tab (⇧Tab) cycles the permission mode in Claude Code and omp, so it earns a spot in the always-visible row, not the overflow.
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
   ["\u23ce", "Enter", "Enter"],
@@ -15,6 +16,7 @@ const KEYS: [label: string, key: string, name: string][] = [
   ["\u2193", "Down", "Down"],
   ["\u2192", "Right", "Right"],
   ["Tab", "Tab", "Tab"],
+  ["\u21e7Tab", "BTab", "Shift Tab"],
   ["^C", "C-c", "Control C"],
   ["y", "y", "y"],
   ["n", "n", "n"],
@@ -30,7 +32,6 @@ const AFTER_MODS: [label: string, key: string, name: string][] = [
 
 // Behind the \u22ef key. Names are tmux's, which the server passes straight to `tmux send-keys`.
 const MORE: [label: string, key: string, name: string][] = [
-  ["\u21e7Tab", "BTab", "Shift Tab"],
   ["Home", "Home", "Home"],
   ["End", "End", "End"],
   ["Del", "DC", "Delete"],
