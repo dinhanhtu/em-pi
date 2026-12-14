@@ -4,7 +4,8 @@ import { NO_MODS, type Mods } from "../keys.ts";
 import { QuickKeys } from "./Composer.tsx";
 
 // What a shell needs and a phone keyboard lacks: Ctrl letters, function keys, and punctuation that hides behind its symbols page.
-const CTRL: [label: string, key: string][] = [["^D", "C-d"], ["^Z", "C-z"], ["^L", "C-l"], ["^R", "C-r"], ["^A", "C-a"], ["^E", "C-e"], ["^U", "C-u"], ["^W", "C-w"]];
+// ^U is not here: the quick keys above already carry it.
+const CTRL: [label: string, key: string][] = [["^D", "C-d"], ["^Z", "C-z"], ["^L", "C-l"], ["^R", "C-r"], ["^A", "C-a"], ["^E", "C-e"], ["^W", "C-w"]];
 const FKEYS = Array.from({ length: 12 }, (_, i) => `F${i + 1}`);
 const SYMBOLS = [..."~|/\\-_$&*<>{}"];
 
