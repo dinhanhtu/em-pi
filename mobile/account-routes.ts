@@ -4,7 +4,7 @@
 
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed } from "./auth.ts";
-import { detectAccount, detectKey, detectedFor } from "./detect-account.ts";
+import { detectAccount, detectKey, detectedFor, stillAnswers } from "./detect-account.ts";
 import { accountFor, readActive } from "./pane-account.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import { lastModelProvider } from "./omp-model.ts";
@@ -29,8 +29,11 @@ export async function handleAccount(req: Request, url: URL, token: string | null
   if (!r.agent) return fail(403, "This pane is not running an agent.");
   const active = r.agent === "omp" ? readActive(paneId) : null;
   const file = r.agent === "omp" && !active && r.target ? (await sessionForPane(r.pane, r.target))?.file : undefined;
-  const detected = r.agent === "omp" && !active ? detectedFor(detectKey(paneId, file)) : null;
+  const modelProvider = file ? lastModelProvider(file) : null;
+  const saved = r.agent === "omp" && !active ? detectedFor(detectKey(paneId, file)) : null;
+  // An answer given before a switch of provider is a different account's: it is not shown, and asking again replaces it.
+  const detected = saved && stillAnswers(saved, modelProvider) ? saved : null;
   const context = await paneContext(r.pane, r.target, r.agent);
-  const account = accountFor(r.agent, active, await freshQuota(), file && !detected ? lastModelProvider(file) : null, detected);
+  const account = accountFor(r.agent, active, await freshQuota(), modelProvider, detected);
   return Response.json({ ok: true, ...account, ...(context ? { context } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active ? { canDetect: true } : {}) });
 }

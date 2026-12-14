@@ -23,23 +23,19 @@ function readAt(fd: number, from: number, to: number): string {
 // JSON-escaped (a quote is `\"`), so a log line quoting this pattern does not match.
 const ANSWERED_BY = /"provider":"([A-Za-z0-9._-]+)","model":"/g;
 
-/** The provider that answered last in `text`, else the provider of its last model change ("anthropic" for `anthropic/claude-sonnet-5-5`). */
+/** The provider of whichever came last in `text`: an assistant message's answer or a model change ("anthropic" for `anthropic/claude-sonnet-5-5`). A change after the last answer counts at once, so a switch shows before the new model has said anything. */
 export function providerIn(text: string): string | null {
-  let answered: string | null = null;
-  for (const m of text.matchAll(ANSWERED_BY)) answered = m[1]!;
-  if (answered) return answered;
-  const lines = text.split("\n");
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i]!;
-    if (!line.startsWith('{"type":"model_change"')) continue;
+  let latest: { at: number; provider: string } | null = null;
+  for (const m of text.matchAll(ANSWERED_BY)) latest = { at: m.index, provider: m[1]! };
+  for (const m of text.matchAll(/^\{"type":"model_change".*$/gm)) {
     try {
-      const model = (JSON.parse(line) as { model?: unknown }).model;
-      if (typeof model === "string" && model.includes("/")) return model.slice(0, model.indexOf("/"));
+      const model = (JSON.parse(m[0]) as { model?: unknown }).model;
+      if (typeof model === "string" && model.includes("/") && (!latest || m.index > latest.at)) latest = { at: m.index, provider: model.slice(0, model.indexOf("/")) };
     } catch {
       // a line cut by the start of the window
     }
   }
-  return null;
+  return latest?.provider ?? null;
 }
 
 /** Null when the log shows no model change in what was read. */

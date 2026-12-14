@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { askPin, pinReplies, type Io } from "../detect-account.ts";
+import { askPin, pinReplies, stillAnswers, type Io } from "../detect-account.ts";
 
 const PINNED = (who: string) => `  Pinned ${who} to this session for Anthropic.`;
 
@@ -72,5 +72,20 @@ describe("askPin", () => {
     const x = io(["> "], false);
     expect(await askPin(x)).toMatchObject({ ok: false, status: 502 });
     expect(x.sends).toBe(1);
+  });
+});
+
+describe("stillAnswers", () => {
+  const d = (provider: string) => ({ provider, account: "me@x.io", at: 1 });
+  test("a model change to another provider retires the saved account", () => {
+    expect(stillAnswers(d("anthropic"), "openai-codex")).toBe(false);
+    expect(stillAnswers(d("OpenAI Codex"), "anthropic")).toBe(false);
+  });
+  test("the same provider spelled as omp prints it versus as its log does is still the account", () => {
+    expect(stillAnswers(d("anthropic"), "anthropic")).toBe(true);
+    expect(stillAnswers(d("OpenAI Codex"), "openai-codex")).toBe(true);
+  });
+  test("a log with no model change in view leaves the saved account alone", () => {
+    expect(stillAnswers(d("anthropic"), null)).toBe(true);
   });
 });

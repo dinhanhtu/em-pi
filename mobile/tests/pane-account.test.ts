@@ -125,6 +125,13 @@ describe("lastModelProvider on a long log", () => {
     writeFileSync(f, ['{"type":"model_change","model":"amazon-bedrock/x"}', '{"type":"message","message":{"role":"assistant","api":"anthropic-messages","provider":"anthropic","model":"claude"}}', '{"type":"message","message":{"role":"tool","content":"\\"provider\\":\\"openai\\",\\"model\\":\\"y"}}'].join("\n"));
     expect(lastModelProvider(f)).toBe("anthropic");
   });
+  test("a model change after the last answer wins, so a switch shows before the new model has answered", () => {
+    const f = join(dir, "switched.jsonl");
+    writeFileSync(f, ['{"type":"message","message":{"role":"assistant","provider":"anthropic","model":"claude"}}', '{"type":"model_change","model":"openai-codex/gpt-5"}'].join("\n"));
+    expect(lastModelProvider(f)).toBe("openai-codex");
+    writeFileSync(f, ['{"type":"model_change","model":"openai-codex/gpt-5"}', '{"type":"message","message":{"role":"assistant","provider":"openai-codex","model":"gpt"}}', '{"type":"model_change","model":"anthropic/claude-sonnet-5-5"}', '{"type":"model_change","model":'].join("\n"));
+    expect(lastModelProvider(f)).toBe("anthropic");
+  });
   test("finds a model change further back than one chunk, and sees a newer one appended later", async () => {
     const f = join(dir, "big.jsonl");
     const filler = (`{"type":"message","text":"${"x".repeat(900)}"}\n`).repeat(6000); // about 5.4 MB

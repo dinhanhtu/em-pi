@@ -24,6 +24,20 @@ export const detectedFor = (key: string, now = Date.now()): Detected | null => d
 
 const providerId = (name: string): string => (/anthropic/i.test(name) ? "anthropic" : name.toLowerCase());
 
+const squash = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Whether a saved answer still describes the session: it was the account of one provider, so a model change to another
+ * provider (the log says which) makes it the wrong account. omp spells a provider "OpenAI Codex" where its log says
+ * `openai-codex`, so the two are compared by their letters and digits, one allowed to be the start of the other.
+ */
+export function stillAnswers(d: Detected, modelProvider: string | null): boolean {
+  if (!modelProvider) return true;
+  const a = squash(d.provider);
+  const b = squash(modelProvider);
+  return a.startsWith(b) || b.startsWith(a);
+}
+
 /**
  * omp's answers to `/session pin active` on the screen, oldest first. omp wraps its own text to the pane's width (a phone
  * pane is often 40 columns), at spaces and with a leading space, so the screen is read as one line of words.
