@@ -3,16 +3,19 @@ import { send } from "./send.ts";
 import { savedTime, setOffline } from "./offline.ts";
 import { reportRequest } from "./usage.ts";
 
+/** The tunnel's error page while the dashboard is down; the dashboard's own 502s carry a JSON body with its words. */
+const gatewayPage = (res: Response): boolean => res.status >= 502 && res.status <= 504 && !(res.headers.get("content-type") ?? "").includes("json");
+
 /** The JSON body of an answer; a page or an empty reply (a proxy error, an app older than the server) becomes a readable error. */
 async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: string }> {
-  if (!(res.headers.get("content-type") ?? "").includes("json")) throw Object.assign(new Error(badReply(res.status)), { blip: res.status >= 502 && res.status <= 504 });
+  if (!(res.headers.get("content-type") ?? "").includes("json")) throw Object.assign(new Error(badReply(res.status)), { blip: gatewayPage(res) });
   return (await res.json()) as T & { ok?: boolean; error?: string };
 }
 
 export async function get<T>(url: string): Promise<T> {
   const res = await send(url);
   setOffline(savedTime(res.headers));
-  reportRequest("GET", url, res.status);
+  reportRequest("GET", url, res.status, gatewayPage(res));
   if (res.status === 401) {
     location.reload(); // token cookie expired: the server answers with the sign-in page
     throw new Error("unauthorized");
@@ -28,7 +31,7 @@ export async function post<T = { ok: boolean }>(url: string, data?: unknown): Pr
     headers: { "content-type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
-  reportRequest("POST", url, res.status);
+  reportRequest("POST", url, res.status, gatewayPage(res));
   const body = await readBody<T>(res);
   if (body.ok === false) throw Object.assign(new Error(body.error ?? "Request failed"), { status: res.status });
   return body;

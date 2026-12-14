@@ -1,7 +1,7 @@
 // Reports what the dashboard is used for to its own server (see mobile/usage.ts); nothing goes anywhere else. A switch on the
 // Stats screen turns it off for this browser.
 
-import { LabelEcho, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "./usageLogic.ts";
+import { LabelEcho, Outage, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "./usageLogic.ts";
 
 const OFF_KEY = "emPiNoUsage";
 const FLUSH_AT = 20;
@@ -39,9 +39,13 @@ export function track(k: Kind, l: string, ms?: number): void {
   if (queue.length >= FLUSH_AT) flush();
 }
 
-/** Called by the request helpers on an answer; only the failures that mean something are kept. */
-export function reportRequest(method: string, url: string, status: number): void {
-  if (worthReporting(status, url, method)) track("apifail", apiLabel(method, url, status));
+const outage = new Outage();
+
+/** Called by the request helpers on an answer; only the failures that mean something are kept. `gatewayPage`: the tunnel answered, not the dashboard. */
+export function reportRequest(method: string, url: string, status: number, gatewayPage: boolean): void {
+  const down = outage.seen(status, gatewayPage);
+  if (down) track("apifail", down);
+  else if (!gatewayPage && worthReporting(status, url, method)) track("apifail", apiLabel(method, url, status));
 }
 
 export function startUsage(): void {

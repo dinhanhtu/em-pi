@@ -49,6 +49,19 @@ const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact|model) 409
 export const worthReporting = (status: number, url: string, method = "GET"): boolean =>
   status >= 400 && status !== 401 && !url.startsWith("/api/usage") && !EXPECTED.test(apiLabel(method, url, status));
 
+/** The tunnel's own 502-504 page means the dashboard was down (a restart takes about 3 s), not that a route failed: every poll
+ *  on screen hit it at once, 288 of a week's 687 failed requests. Only the first such answer after a real one is logged, as one outage. */
+export class Outage {
+  private down = false;
+
+  /** The label to log for this answer, or null: a gateway page opens an outage once, any answer from the dashboard closes it. */
+  seen(status: number, gatewayPage: boolean): string | null {
+    const first = gatewayPage && !this.down;
+    this.down = gatewayPage;
+    return first ? `Dashboard unreachable ${status}` : null;
+  }
+}
+
 /** Three hits on one control within a second: it looks like the tap did nothing.
  *  Controls that share a name (every saved message is "Saved message up") are told apart by `key`, so tapping through several is not a rage tap. */
 export class RageTaps {

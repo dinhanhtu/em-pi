@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleUsage } from "../usage-routes.ts";
 import { UsageLog, cleanEvents } from "../usage.ts";
-import { LabelEcho, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "../web/src/usageLogic.ts";
+import { LabelEcho, Outage, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "../web/src/usageLogic.ts";
 
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -141,6 +141,18 @@ describe("what the page names", () => {
     expect(worthReporting(409, "/api/routines/em-pi-features/stop", "POST")).toBe(true);
     expect(worthReporting(404, "/api/panes/%251/screen", "GET")).toBe(true);
     expect(worthReporting(502, "/api/panes/%251/session", "GET")).toBe(true);
+  });
+
+  test("a restart's run of tunnel pages is one outage, and the next one after the dashboard answered is another", () => {
+    const o = new Outage();
+    expect([o.seen(502, true), o.seen(502, true), o.seen(504, true)]).toEqual(["Dashboard unreachable 502", null, null]);
+    expect([o.seen(200, false), o.seen(503, true)]).toEqual([null, "Dashboard unreachable 503"]);
+  });
+
+  test("the dashboard's own 502 with its words is not an outage", () => {
+    const o = new Outage();
+    expect(o.seen(502, false)).toBeNull();
+    expect(o.seen(502, true)).toBe("Dashboard unreachable 502");
   });
 
   test("three hits on one control within a second is a rage tap", () => {
