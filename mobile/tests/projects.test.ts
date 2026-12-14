@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { handleProjects } from "../project-routes.ts";
+import { formatIssueNote, handleProjects, type NoteDeps } from "../project-routes.ts";
 import { isProjectName, listProjects, openProject } from "../projects.ts";
 import type { PaneInfo } from "../tmux.ts";
 
@@ -152,5 +152,64 @@ describe("opening a project with an agent", () => {
     typed.length = 0;
     expect((await call({ name: "beta", agent: "omp" }, "Bearer nope")).status).toBe(401);
     expect(typed).toEqual([]);
+  });
+});
+
+describe("handing a list of issues to another project's agent", () => {
+  const auth = { authorization: "Bearer tok" };
+  const call = async (body: unknown, headers: Record<string, string> = auth, note: Partial<NoteDeps> = {}) => {
+    const u = new URL("http://dash.test/api/projects/note");
+    const deps: NoteDeps = {
+      agentPane: async () => null,
+      blocker: async () => null,
+      send: async () => ({ ok: true as const }),
+      open: async () => ({ ok: true as const, paneId: "%9" }),
+      type: async () => {},
+      ...note,
+    };
+    const r = await handleProjects(new Request(u.href, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) }), u, "tok", { open: async () => ({ ok: true as const, paneId: "%9" }), type: async () => {} }, deps);
+    return { status: r!.status, json: (await r!.json()) as Record<string, unknown> };
+  };
+
+  test("a list becomes one numbered message", () => {
+    expect(formatIssueNote("one thing")).toBe("one thing");
+    expect(formatIssueNote("- a\r\n* b\n\n  c  ")).toBe("1) a 2) b 3) c");
+  });
+
+  test("it needs a sign-in, a real project name and some text", async () => {
+    expect((await call({ name: "beta", text: "x" }, {})).status).toBe(401);
+    expect((await call({ name: "../etc", text: "x" })).status).toBe(400);
+    expect((await call({ name: "beta", text: "  " })).status).toBe(400);
+  });
+
+  test("a live agent pane gets the numbered list typed into it", async () => {
+    const sent: [string, string][] = [];
+    const res = await call({ name: "beta", text: "- login 500\n* cart slow\nlast line" }, auth, {
+      agentPane: async () => "%5",
+      send: async (paneId, text) => (void sent.push([paneId, text]), { ok: true as const }),
+    });
+    expect(res).toEqual({ status: 200, json: { ok: true, paneId: "%5", sent: true } });
+    expect(sent).toEqual([["%5", "1) login 500 2) cart slow 3) last line"]]);
+  });
+
+  test("a pane whose agent is asking is opened, not typed into", async () => {
+    let typed = 0;
+    const res = await call({ name: "beta", text: "issues" }, auth, {
+      agentPane: async () => "%5",
+      blocker: async () => "The agent there is asking something: open the pane to answer it.",
+      send: async () => (void typed++, { ok: true as const }),
+    });
+    expect(res.json).toMatchObject({ ok: true, paneId: "%5", sent: false });
+    expect(typed).toBe(0);
+  });
+
+  test("a project with no agent pane gets a fresh one, and the note waits", async () => {
+    const typed: [string, string][] = [];
+    const res = await call({ name: "beta", text: "issues" }, auth, {
+      open: async () => ({ ok: true as const, paneId: "%7" }),
+      type: async (paneId, text) => void typed.push([paneId, text]),
+    });
+    expect(res.json).toMatchObject({ ok: true, paneId: "%7", sent: false });
+    expect(typed).toEqual([["%7", "omp --approval-mode=yolo"]]);
   });
 });

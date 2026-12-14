@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { get, post } from "../api.ts";
 import { usePoll, useRecent, useScrollPlace } from "../hooks.ts";
-import { filterProjects, mayStillRun, openBlipNote, openFailNote, openRan } from "../logic.ts";
+import { filterProjects, mayStillRun, openBlipNote, openFailNote, openRan, packDraft } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
@@ -20,6 +20,9 @@ export function Projects() {
   const [opening, setOpening] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ name: string; note: string } | null>(null);
+  const [noting, setNoting] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
   const all = list.data?.projects ?? [];
   const openCount = all.filter((p) => p.open > 0).length;
   const shown = useMemo(() => orderProjects(filterProjects(openOnly ? all.filter((p) => p.open > 0) : all, query), recent), [all, openOnly, query, recent]);
@@ -46,6 +49,26 @@ export function Projects() {
       const opened = await openRan(p.name, before, () => get<{ projects: Project[] }>("/api/projects"), (ms) => new Promise<void>((r) => setTimeout(r, ms)));
       setChecking(null);
       setFailed({ name: p.name, note: openBlipNote(opened) });
+    }
+  };
+
+  const sendNote = async (p: Project) => {
+    setNoteBusy(true);
+    setFailed(null);
+    try {
+      const r = await post<{ paneId: string; sent: boolean }>("/api/projects/note", { name: p.name, text: noteText });
+      rememberProject(p.name);
+      // A note that could not be typed yet (a fresh agent, an agent mid-question) waits in that pane's input box instead.
+      if (!r.sent) {
+        const packed = packDraft(noteText, Date.now());
+        if (packed) localStorage.setItem(`draft:${r.paneId}:${p.name}`, packed);
+      }
+      setNoting(null);
+      setNoteText("");
+      go(paneHash(r.paneId));
+    } catch (err) {
+      setNoteBusy(false);
+      setFailed({ name: p.name, note: (err as Error).message });
     }
   };
 
@@ -94,9 +117,19 @@ export function Projects() {
               <span className="project-agents">
                 <button disabled={opening !== null || checking !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
                 {AGENTS.map((a) => <button key={a} disabled={opening !== null || checking !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
+                <button disabled={opening !== null || checking !== null} data-track="Send issues to a project" aria-label={`Send issues to ${p.name}`} onClick={() => { setNoting(noting === p.name ? null : p.name); setNoteText(""); setFailed(null); }}>issues</button>
               </span>
             )}
             {failed?.name === p.name && <span className="open-failed" role="alert">{failed.note}</span>}
+            {noting === p.name && (
+              <form className="snip-add proj-note" onSubmit={(e) => { e.preventDefault(); void sendNote(p); }}>
+                <textarea rows={4} value={noteText} placeholder={`Issues you found in ${p.name}, one per line`} aria-label={`Issues to send to ${p.name}`} onChange={(e) => setNoteText(e.target.value)} />
+                <div className="snip-actions">
+                  <button type="button" onClick={() => setNoting(null)}>Cancel</button>
+                  <button type="submit" className="primary" disabled={noteBusy || !noteText.trim()}>{noteBusy ? "Sending…" : "Send"}</button>
+                </div>
+              </form>
+            )}
           </div>
         ))}
       </main>
