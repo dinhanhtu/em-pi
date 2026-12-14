@@ -279,7 +279,8 @@ export function PiDash() {
         <div className="notice">Checking the Pi panel…</div>
       ) : (
         <div className="pi-frame-wrap">
-          <iframe ref={frame} key={attempt} className="pc-frame" src={at} title="Raspberry Pi dashboard" onLoad={keepPage} />
+          {/* allow="microphone": /calibrate records a chirp from the phone's own mic, through this frame */}
+          <iframe ref={frame} key={attempt} className="pc-frame" src={at} title="Raspberry Pi dashboard" allow="microphone" onLoad={keepPage} />
         </div>
       )}
     </div>
