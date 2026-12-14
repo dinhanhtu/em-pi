@@ -50,6 +50,8 @@ export interface Ranked {
   seconds?: number;
   /** Visits to a screen that ended within QUICK_MS: a screen opened by a slip, or one that did not show what was wanted. */
   quick?: number;
+  /** Quick visits that went straight back to the screen the visitor came from: a slip, where a quick hop onward is just moving through. */
+  bounced?: number;
 }
 
 export interface UsageSummary {
@@ -67,6 +69,24 @@ export interface UsageSummary {
 const TOP = 15;
 /** Under this a visit is a glance or a slip, not a read: hopping through panes makes most of them, so a share is only a hint. */
 export const QUICK_MS = 3000;
+
+/** Per screen, the quick visits followed at once by the screen before them. The client logs a visit's dwell just before the next view event, so the order of the two is the walk. */
+function bouncedViews(events: UsageEvent[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let prev = "";
+  let cur = "";
+  let quick = false;
+  for (const e of events) {
+    if (e.k === "dwell") quick = e.l === cur && (e.ms ?? 0) < QUICK_MS;
+    else if (e.k === "view") {
+      if (quick && e.l === prev) out.set(cur, (out.get(cur) ?? 0) + 1);
+      quick = false;
+      prev = cur;
+      cur = e.l;
+    }
+  }
+  return out;
+}
 
 export class UsageLog {
   constructor(
@@ -120,10 +140,12 @@ export class UsageLog {
       return [...by.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, TOP);
     };
     const views = rank("view");
+    const bounces = bouncedViews(mine);
     for (const v of views) {
       const stays = mine.filter((e) => e.k === "dwell" && e.l === v.label);
       v.seconds = Math.round(stays.reduce((n, e) => n + (e.ms ?? 0), 0) / 1000);
       v.quick = stays.filter((e) => (e.ms ?? 0) < QUICK_MS).length;
+      v.bounced = bounces.get(v.label) ?? 0;
     }
     return { days, events: mine.length, since: mine.reduce<number | null>((m, e) => (m === null || e.t < m ? e.t : m), null), views, taps: rank("tap"), rage: rank("rage"), errors: rank("error"), apifail: rank("apifail") };
   }

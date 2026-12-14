@@ -36,7 +36,7 @@ describe("UsageLog", () => {
       { k: "tap", l: "Approve", t: NOW - 100 }, { k: "tap", l: "Approve", t: NOW - 90 }, { k: "tap", l: "Old", t: NOW - 3 * DAY },
     ], NOW));
     const s = log.summary(1);
-    expect(s.views).toEqual([{ label: "inbox", count: 2, last: NOW - 500, seconds: 45, quick: 0 }, { label: "stats", count: 1, last: NOW - 400, seconds: 0, quick: 0 }]);
+    expect(s.views).toEqual([{ label: "inbox", count: 2, last: NOW - 500, seconds: 45, quick: 0, bounced: 0 }, { label: "stats", count: 1, last: NOW - 400, seconds: 0, quick: 0, bounced: 0 }]);
     expect(s.taps).toEqual([{ label: "Approve", count: 2, last: NOW - 90 }]);
     expect(log.summary(7).taps.map((t) => t.label)).toEqual(["Approve", "Old"]);
   });
@@ -107,13 +107,27 @@ describe("a ranked row's second line", () => {
     expect(usageRowSub({ last: NOW - 10, seconds: 45, quick: 4 }, "open", mins, NOW)).toBe("45 s open · 4 left within 3 s · last just now");
     expect(usageRowSub({ last: NOW - 10, seconds: 45, quick: 0 }, "open", mins, NOW)).toBe("45 s open · last just now");
   });
+  test("says how many visits went straight back", () => {
+    expect(usageRowSub({ last: NOW - 10, seconds: 45, quick: 4, bounced: 2 }, "open", mins, NOW)).toBe("45 s open · 4 left within 3 s · 2 went straight back · last just now");
+    expect(usageRowSub({ last: NOW - 10, quick: 4, bounced: 0 }, "", mins, NOW)).toBe("4 left within 3 s · last just now");
+  });
+  test("a bounce is a quick visit followed by the screen it came from, not by a third screen or after a read", () => {
+    const log = new UsageLog(file(), () => NOW);
+    const walk = (...steps: Array<[string, number]>) => steps.flatMap(([l, ms], i) => [
+      ...(i ? [{ k: "dwell", l: steps[i - 1]![0], ms: steps[i - 1]![1], t: NOW - 900 + i * 10 }] : []), { k: "view", l, t: NOW - 900 + i * 10 },
+    ]);
+    // panes -> pane (1 s) -> panes: pane bounced. panes -> pane (1 s) -> git: not. git -> pane (9 s) -> git: a read, not a bounce.
+    log.append(cleanEvents([...walk(["panes", 5000], ["pane", 1000], ["panes", 5000], ["pane", 1000], ["git", 5000], ["pane", 9000], ["git", 100])], NOW));
+    const by = Object.fromEntries(log.summary(1).views.map((v) => [v.label, v.bounced]));
+    expect(by).toEqual({ panes: 0, pane: 1, git: 0 });
+  });
   test("a screen's quick visits are its dwells under 3 s; 3 s itself is a read", () => {
     const log = new UsageLog(file(), () => NOW);
     log.append(cleanEvents([
       { k: "view", l: "pi", t: NOW - 900 }, { k: "dwell", l: "pi", ms: 2999, t: NOW - 800 }, { k: "dwell", l: "pi", ms: 3000, t: NOW - 700 },
       { k: "dwell", l: "pi", ms: 800, t: NOW - 600 }, { k: "dwell", l: "other", ms: 100, t: NOW - 500 },
     ], NOW));
-    expect(log.summary(1).views).toEqual([{ label: "pi", count: 1, last: NOW - 900, seconds: 7, quick: 2 }]);
+    expect(log.summary(1).views).toEqual([{ label: "pi", count: 1, last: NOW - 900, seconds: 7, quick: 2, bounced: 0 }]);
   });
 });
 
