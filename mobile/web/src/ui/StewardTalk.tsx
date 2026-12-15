@@ -56,10 +56,12 @@ interface TalkProps {
   notify?: { on: boolean; set: (on: boolean) => void; title: string };
   /** Reading finish and needs-you alerts aloud on this device. */
   alerts?: { on: boolean; set: (on: boolean) => void; blocked: boolean };
+  /** Only the question box: the report button and the settings stay on the desk. */
+  bare?: boolean;
 }
 
 /** The part of a steward that is opened on purpose: a report now, a question typed or spoken, and the choices. */
-export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts }: TalkProps) {
+export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts, bare }: TalkProps) {
   const [settings, setSettings] = useState(false); // model, focus and toggles: set once, so they stay folded
   const [question, setQuestion] = useState("");
   const [listening, setListening] = useState(false);
@@ -85,10 +87,10 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
   };
   return (
     <div className="steward-body">
-      <div className="actions">
+      {!bare && <div className="actions">
         <button className="primary" data-track="Steward report" disabled={working} onClick={() => void ask("")}>{working ? "Writing…" : "Report now"}</button>
         <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button>
-      </div>
+      </div>}
       <form className="steward-ask" onSubmit={submit}>
         <input aria-label="Ask the steward" placeholder={canListen() ? "Ask or tell the steward, or tap the microphone" : "Ask or tell the steward (the keyboard's microphone works here)"} value={question} onChange={(e) => setQuestion(e.target.value)} enterKeyHint="send" />
         {canListen() && <button type="button" className="icon-btn" aria-label={listening ? "Stop listening" : "Speak to the steward"} aria-pressed={listening} data-track="Steward listen" disabled={working} onClick={toggleMic}><MicIcon /></button>}

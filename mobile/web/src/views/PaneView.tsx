@@ -178,7 +178,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       )}
       {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={panes?.find((p) => p.paneId === id)?.git} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
-        session.data ? <><PaneAccount paneId={id} /><TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
           {frozen !== null && <SelectBar onAll={() => { setMessage(null); const el = box.current; if (el) window.getSelection()?.selectAllChildren(el); }} onDone={() => { window.getSelection()?.removeAllRanges(); setMessage(null); setFrozen(null); }} onError={setMessage} />}

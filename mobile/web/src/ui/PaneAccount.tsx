@@ -17,7 +17,7 @@ type Command = "model" | "compact" | "ask";
  * session) and what is left of that account's 5h and 7d quota, with when each resets. An omp that does not say which
  * account it uses shows each account it may be using instead.
  */
-export function PaneAccount({ paneId }: { paneId: string }) {
+export function PaneAccount({ paneId, inline = false }: { paneId: string; inline?: boolean }) {
   const url = `/api/panes/${encodeURIComponent(paneId)}/account`;
   const { data, reload } = usePoll<Account>(url, 30000);
   const [askError, setAskError] = useState<string | null>(null);
@@ -77,18 +77,19 @@ export function PaneAccount({ paneId }: { paneId: string }) {
   // Claude's window is unknown here, so it is offered by size: an agent past 200K tokens is slow and costly.
   const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= UNKNOWN_WINDOW_WARN);
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
+  const line = sum.parts.map((p, i) => <span key={p.text}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>);
   return (
-    <section className="pane-account" aria-label="Agent account and remaining quota">
-      <button className="pane-account-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the account details" : "Show quota, context and account details"}>
+    <section className={inline ? "pane-account pane-account-inline" : "pane-account"} aria-label="Agent account and remaining quota">
+      {!inline && <button className="pane-account-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the account details" : "Show quota, context and account details"}>
         <span className="pane-account-text">
           <span className="pane-account-who">{sum.who}</span>
-          <span className="pane-account-line">
-            {sum.parts.map((p, i) => <span key={p.text}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>)}
-          </span>
+          <span className="pane-account-line">{line}</span>
         </span>
         <ChevronIcon up={open} />
-      </button>
-      {open && <div className="pane-account-body">
+      </button>}
+      {(inline || open) && <div className="pane-account-body">
+      {/* Inside the steward the summary row is the steward's own, so the account is named here. */}
+      {inline && <div className="pane-account-line"><strong>{sum.who}</strong> {line}</div>}
       {data.windows.length > 0 && <div className="pane-account-meters">{data.windows.map((w) => <Meter key={w.key} w={w} />)}</div>}
       {data.candidates?.map((c) => (
         <div className="quota-row" key={c.label}>

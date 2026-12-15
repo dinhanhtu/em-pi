@@ -6,6 +6,7 @@ import type { Pane, PaneAccount, Status } from "../types.ts";
 import { StatusChip } from "./Chip.tsx";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
 import { statusHint } from "./PaneStatusBar.tsx";
+import { PaneAccount as AccountDetails } from "./PaneAccount.tsx";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
 
@@ -53,7 +54,7 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
     <section className="steward" aria-label="Steward">
       <div className="steward-head">
         <span role="status"><StatusChip status={status} /></span>
-        <button className="steward-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the steward's controls" : "Ask the steward, choose its model"}>
+        <button className="steward-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the details" : "Show quota, account, model and the steward"}>
           <span className="steward-text-col">
             {hint && <span className="steward-hint">{hint}</span>}
             <span className="steward-line">{parts.map((p, i) => <span key={p.text}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>)}</span>
@@ -64,8 +65,9 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
           <button className="icon-btn steward-icon" aria-label={speaking ? "Stop reading" : "Read the report aloud"} aria-pressed={speaking} data-track="Steward speak" onClick={() => toggle(report.state === "done" && report.text ? report.text : plainReport(name, status, parts))}><SpeakerIcon stop={speaking} /></button>
         )}
       </div>
+      {open && <AccountDetails paneId={paneId} inline />}
       <StewardReport report={report} open={open} />
-      {open && <StewardTalk report={report} ask={ask} prefs={prefs} autoLabel="Report when a run ends" autoTitle="Write a report each time a run ends (one model call each)" voiceTitle="Say it aloud when a run ends, and read each answer" />}
+      {open && <StewardTalk bare report={report} ask={ask} prefs={prefs} autoLabel="Report when a run ends" autoTitle="Write a report each time a run ends (one model call each)" voiceTitle="Say it aloud when a run ends, and read each answer" />}
     </section>
   );
 }

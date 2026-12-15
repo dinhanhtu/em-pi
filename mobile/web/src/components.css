@@ -574,3 +574,5 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .desk-send { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); }
 .desk-send span { font-size: 14px; overflow-wrap: anywhere; }
 .desk-send .actions button { min-height: 44px; }
+.pane-account-inline { padding: 0; background: none; backdrop-filter: none; border: 0; }
+.pane-account-inline .pane-account-line { font-size: 12px; color: var(--muted); }
