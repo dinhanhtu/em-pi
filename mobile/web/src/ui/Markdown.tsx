@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { type Align, type Block, anchorOf, outline, parseBlocks } from "../markdown.ts";
 import { fenceLang } from "../logic.ts";
 import { diagramOf } from "../diagrams.ts";
+import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { MathBlock, MathInline } from "./Math.tsx";
 
@@ -77,7 +78,7 @@ export function Markdown({ text, files }: { text: string; files?: FileLinks }) {
         const { lang, code } = fenceLang(seg);
         const diagram = diagramOf(lang);
         if (diagram && i < segs.length - 1) return <Diagram key={i} kind={diagram} code={code} />;
-        return <pre className="code" key={i}>{code}</pre>;
+        return <CodeBlock key={i} code={code} done={i < segs.length - 1} />;
       })}
     </>
   );

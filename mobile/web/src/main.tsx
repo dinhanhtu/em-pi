@@ -8,6 +8,7 @@ import { initTheme } from "./ui/ThemeButton.tsx";
 import { NewBuild } from "./ui/NewBuild.tsx";
 import "./base.css";
 import "./components.css";
+import "./codeblock.css";
 
 initTheme();
 if (androidNotify()) document.documentElement.classList.add("in-app");
