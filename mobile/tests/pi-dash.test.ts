@@ -88,7 +88,7 @@ test("the wasm client's import and its runtime fetches land back in the proxy", 
   expect(out.indexOf("window.fetch=")).toBeGreaterThan(out.indexOf("<head>"));
   expect(out.indexOf("window.fetch=")).toBeLessThan(out.indexOf(`type="module"`));
   // Run the shim against a fake window: it moves a root-absolute request and leaves the rest.
-  const shim = out.match(/<script>(\(function\(\)\{var P=[\s\S]*?)<\/script>/)![1];
+  const shim = out.match(/<script>(\(function\(\)\{var P=[\s\S]*?)<\/script>/)![1]!;
   const seen: string[] = [];
   const win = { fetch: (i: unknown) => (seen.push(String(i)), Promise.resolve(new Response("ok"))) };
   new Function("window", "location", "URL", "Request", shim)(win, { href: "http://app.example/pi/system", origin: "http://app.example" }, URL, Request);
