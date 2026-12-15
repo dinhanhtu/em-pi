@@ -54,10 +54,12 @@ interface TalkProps {
   voiceTitle: string;
   /** A switch kept on the server, so it works with the app closed. */
   notify?: { on: boolean; set: (on: boolean) => void; title: string };
+  /** Reading finish and needs-you alerts aloud on this device. */
+  alerts?: { on: boolean; set: (on: boolean) => void; blocked: boolean };
 }
 
 /** The part of a steward that is opened on purpose: a report now, a question typed or spoken, and the choices. */
-export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify }: TalkProps) {
+export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts }: TalkProps) {
   const [settings, setSettings] = useState(false); // model, focus and toggles: set once, so they stay folded
   const [question, setQuestion] = useState("");
   const [listening, setListening] = useState(false);
@@ -103,8 +105,10 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
           <div className="steward-toggles">
             {canSpeak() && <button aria-pressed={prefs.voice} onClick={() => prefs.setVoice(!prefs.voice)} title={voiceTitle}>Speak updates</button>}
             <button aria-pressed={prefs.auto} onClick={() => prefs.setAuto(!prefs.auto)} title={autoTitle}>{autoLabel}</button>
+            {alerts && <button aria-pressed={alerts.on} onClick={() => alerts.set(!alerts.on)} title="Read each finish or needs-you alert aloud while this page is open">Read alerts aloud</button>}
             {notify && <button aria-pressed={notify.on} onClick={() => notify.set(!notify.on)} title={notify.title}>Notify in plain words</button>}
           </div>
+          {alerts?.on && alerts.blocked && <p className="sub" role="status">The browser will not speak until this page is tapped once.</p>}
         </>
       )}
     </div>

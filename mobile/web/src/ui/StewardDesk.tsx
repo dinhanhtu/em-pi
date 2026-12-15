@@ -7,6 +7,7 @@ import { deskGlance, deskPlain, deskSummary, needLine, newlyWaiting } from "../s
 import type { Pane } from "../types.ts";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
 import { StewardSends } from "./StewardSends.tsx";
+import { useAlertVoiceSwitch } from "./useAlertSpeech.ts";
 import { useStewardNotify } from "./useStewardNotify.ts";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
@@ -24,6 +25,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
   const prefs = useStewardPrefs();
   const { speaking, speak, toggle } = useSpeaker();
   const notify = useStewardNotify(prefs);
+  const alerts = useAlertVoiceSwitch();
   const desk = useMemo(() => deskGlance(panes), [panes]);
   const hint = [desk.full.length ? `${desk.full.length} with a full context` : "", desk.unpushed.length ? `${desk.unpushed.length} not pushed` : ""].filter(Boolean).join(" \u00b7 ");
 
@@ -34,14 +36,14 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
   };
   // A pane that starts waiting is worth a word: a model report when asked for, else the names (voice only).
   const before = useRef<Set<string> | null>(null);
-  const latest = useRef({ ask, speak, prefs });
-  latest.current = { ask, speak, prefs };
+  const latest = useRef({ ask, speak, prefs, alertsOn: alerts.on });
+  latest.current = { ask, speak, prefs, alertsOn: alerts.on };
   useEffect(() => {
     const fresh = newlyWaiting(before.current, desk);
     before.current = new Set(desk.waiting.map((p) => p.paneId));
     if (fresh.length === 0) return;
     if (latest.current.prefs.auto) void latest.current.ask("");
-    else if (latest.current.prefs.voice) latest.current.speak(`${fresh.map(paneTitle).join(", ")} ${fresh.length === 1 ? "needs" : "need"} you.`);
+    else if (latest.current.prefs.voice && !latest.current.alertsOn) latest.current.speak(`${fresh.map(paneTitle).join(", ")} ${fresh.length === 1 ? "needs" : "need"} you.`);
   }, [desk]);
 
   return (
@@ -67,7 +69,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
       {desk.waiting.length > SHOWN && <p className="sub">and {desk.waiting.length - SHOWN} more below</p>}
       <StewardReport report={report} open={open} />
       <StewardSends key={report.at ?? 0} sends={report.sends} />
-      {open && <StewardTalk report={report} ask={ask} prefs={prefs} autoLabel="Report when a pane needs me" autoTitle="Write a report each time a pane starts waiting for you (one model call each)" voiceTitle="Say who needs you when a pane starts waiting, and read each answer" notify={{ ...notify, title: "When an agent finishes or needs you, the notification says it in a sentence a cheap model writes (a few seconds later, even with the app closed)" }} />}
+      {open && <StewardTalk report={report} ask={ask} prefs={prefs} autoLabel="Report when a pane needs me" autoTitle="Write a report each time a pane starts waiting for you (one model call each)" voiceTitle="Say who needs you when a pane starts waiting, and read each answer" alerts={canSpeak() ? alerts : undefined} notify={{ ...notify, title: "When an agent finishes or needs you, the notification says it in a sentence a cheap model writes (a few seconds later, even with the app closed)" }} />}
     </section>
   );
 }

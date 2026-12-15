@@ -58,5 +58,15 @@ Asked for next: the steward should talk to the agents for the person, and report
   a question push is rewritten into one or two sentences by the same cheap model. It is held for the call (3 to 6 s), and goes out
   plain after 9 s or on any failure, so nothing is lost; approvals go out at once, with their buttons. One delayed push rather
   than a plain one followed by a better one: two pushes would double the alert log and the noise.
+- **Spoken alerts** (opt-in, per device: *Read alerts aloud* in the desk Settings). While the app is open, on any view, each finish
+  or needs-you announcement is read with the browser's Web Speech voice (`speechSynthesis`, no native Android speech API, no new
+  library). The words are the notification's title and body, so with *Notify in plain words* on it is the steward's sentence. The
+  page takes them from `GET /api/events`, the stream the Android app already uses for its notifications, so it needs no push
+  permission and honours snooze. Chrome refuses speech before the page has been tapped: switching the setting on is a tap and
+  says "Alerts will be read aloud", and after a reload a refused line is said on the next tap (a note says so). It replaces the
+  "X needs you" voice line of *Speak updates*, which would say the same twice. Weighed and rejected: speaking from the service
+  worker (it has no speech API), a server-side TTS engine (a new dependency and audio to stream), and a bundled WASM voice (megabytes
+  for a voice the device already has).
 
-Not built: sending without the tap, and opening a pane for a project that has none.
+Not built: sending without the tap, opening a pane for a project that has none, and speech when the page is closed (a browser
+cannot speak without a page; the push notification is what reaches you then).
