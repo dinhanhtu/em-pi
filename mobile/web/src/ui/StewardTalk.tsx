@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useStoredText, useStoredFlag } from "../hooks.ts";
 import { timeAgo } from "../logic.ts";
-import { canListen, canSpeak, listen, say, stopSpeaking } from "../speech.ts";
+import { canSpeak, say, stopSpeaking } from "../speech.ts";
 import { SUGGESTED_MODEL } from "../stewardLogic.ts";
-import { MicIcon } from "./icons.tsx";
 import { ModelField } from "./ModelField.tsx";
 import type { Report } from "./useSteward.ts";
 
@@ -11,7 +10,7 @@ import type { Report } from "./useSteward.ts";
 export function useStewardPrefs() {
   const [model, setModel] = useStoredText("steward-model", SUGGESTED_MODEL);
   const [focus, setFocus] = useStoredText("steward-focus", "");
-  const [voice, setVoice] = useStoredFlag("steward-voice", false);
+  const [voice, setVoice] = useStoredFlag("steward-voice", true);
   const [auto, setAuto] = useStoredFlag("steward-auto", false);
   return { model, setModel, focus, setFocus, voice, setVoice, auto, setAuto };
 }
@@ -64,10 +63,6 @@ interface TalkProps {
 export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts, bare }: TalkProps) {
   const [settings, setSettings] = useState(false); // model, focus and toggles: set once, so they stay folded
   const [question, setQuestion] = useState("");
-  const [listening, setListening] = useState(false);
-  const [micError, setMicError] = useState<string | null>(null);
-  const stopListening = useRef<() => void>(() => {});
-  useEffect(() => () => stopListening.current(), []);
   const working = report.state === "working";
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -76,15 +71,6 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
     setQuestion("");
     void ask(q);
   };
-  const toggleMic = () => {
-    if (listening) return stopListening.current();
-    setMicError(null);
-    setListening(true);
-    stopListening.current = listen(
-      (text) => void ask(text), // a spoken question is sent as it ends: the transcript shows what was heard
-      (error) => { setListening(false); setMicError(error); },
-    );
-  };
   return (
     <div className="steward-body">
       {!bare && <div className="actions">
@@ -92,11 +78,10 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
         <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button>
       </div>}
       <form className="steward-ask" onSubmit={submit}>
-        <input aria-label="Ask the steward" placeholder={canListen() ? "Ask or tell the steward, or tap the microphone" : "Ask or tell the steward (the keyboard's microphone works here)"} value={question} onChange={(e) => setQuestion(e.target.value)} enterKeyHint="send" />
-        {canListen() && <button type="button" className="icon-btn" aria-label={listening ? "Stop listening" : "Speak to the steward"} aria-pressed={listening} data-track="Steward listen" disabled={working} onClick={toggleMic}><MicIcon /></button>}
+        <input aria-label="Ask the steward" placeholder="Ask or tell the steward" value={question} onChange={(e) => setQuestion(e.target.value)} enterKeyHint="send" />
         <button type="submit" disabled={working || !question.trim()}>Ask</button>
       </form>
-      {micError && <p className="sub bad" role="alert">{micError}</p>}
+      {!canSpeak() && <p className="sub" role="status">This browser has no speech voice, so reports are shown but not read aloud.</p>}
       {settings && (
         <>
           <label className="field">

@@ -15,9 +15,10 @@ The person also wanted to type or speak what to check, hear the report, and pick
 | Model only | Reads like a person | Slow, costs a call, can be wrong about numbers |
 | **Band for the facts, model for the words (built)** | The numbers never wait for a model; the model is asked only on request or when a run ends | Two parts to keep in step |
 
-Voice: the browser's `speechSynthesis` and `SpeechRecognition`. Server-side whisper was rejected in row L
-(about 5 cores and 500 MB per clip). The mic hides where the browser has no recognition; the keyboard's
-microphone still fills the box. Whether the Android WebView has either is not known.
+Voice: the browser's `speechSynthesis` reads each report aloud (on by default, "Speak updates" in Settings turns it off).
+There is no microphone button: the keyboard's own microphone fills the box. Server-side whisper was rejected in row L
+(about 5 cores and 500 MB per clip). A browser with no speech voice shows a note instead of a button that does nothing;
+whether the Android WebView has one is not known.
 
 ## Rules
 
