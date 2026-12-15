@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { activeMute, canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
+import { rememberWalk } from "../walk.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { BulkModel } from "../ui/BulkModel.tsx";
@@ -150,6 +151,13 @@ export function PaneList({ panes, error, reload }: Props) {
   const onAlibaba = listed.filter((p) => p.context?.provider === ALIBABA).length;
   const narrowed = listed.filter((p) => (!needsOnly || p.status === "attention") && (!alibabaOnly || p.context?.provider === ALIBABA));
   const visible = sortPanes(searchPanes(narrowed, query));
+  // A pane's Previous/Next arrows walk this very list, its filters and search included (the ids are the same on every render
+  // unless the list itself changed, so the join is the cheap key to react to).
+  const shown = visible.map((p) => p.paneId);
+  const shownKey = shown.join("\n");
+  useEffect(() => {
+    rememberWalk(shownKey ? shown : []);
+  }, [shownKey]);
   const filtering = query.trim() !== "";
   const filtered = needsOnly || alibabaOnly || filtering;
   const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;

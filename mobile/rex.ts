@@ -9,7 +9,7 @@
 
 import { $ } from "bun";
 import { existsSync, statSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import type { PaneInfo } from "./tmux.ts";
 
 export const REX_PREFIX = "rx:";
@@ -65,7 +65,18 @@ type RexView = { label?: string; active_window_id?: string; windows?: RexWindow[
 
 const TERMINAL_FLAVOR = "com.superlogical.terminal.";
 
-type ProcInfo = { foreground?: { pid?: number; name?: string }; child?: { pid?: number; cwd?: string } };
+type ProcInfo = {
+  foreground?: { pid?: number; name?: string; argv0?: string; invoked_path?: string };
+  child?: { pid?: number; cwd?: string };
+};
+
+/**
+ * What the person started in the block, which is what the dashboard compares against agent and shell names.
+ * rex's `name` is the process's own file name, so an omp run reads "cli.js" (the bun script) even though the
+ * person typed `omp`; `invoked_path` keeps that launcher, and a login shell's argv0 drops its leading "-".
+ */
+const invokedName = (proc: NonNullable<ProcInfo["foreground"]>): string =>
+  (proc.invoked_path ? basename(proc.invoked_path) : "") || (proc.argv0 ?? proc.name ?? "").replace(/^-/, "");
 
 /** Pane infos from one session view plus the process info of each terminal block (keyed by short id). */
 export function viewToPanes(view: RexView, label: string, procs: Map<string, ProcInfo | null>): PaneInfo[] {
@@ -75,7 +86,7 @@ export function viewToPanes(view: RexView, label: string, procs: Map<string, Pro
       if (!block.flavor?.startsWith(TERMINAL_FLAVOR)) continue;
       const short = shortId(block.block_id);
       const proc = procs.get(short);
-      const command = proc?.foreground?.name ?? "";
+      const command = proc?.foreground ? invokedName(proc.foreground) : "";
       panes.push({
         paneId: REX_PREFIX + short,
         pid: proc?.foreground?.pid ?? proc?.child?.pid ?? 0,

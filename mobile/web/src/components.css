@@ -189,6 +189,9 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-tools-scroll { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pane-tools-scroll::-webkit-scrollbar { display: none; }
 .pane-tools-scroll > button, .pane-tools-row > button { flex: none; }
+/* The walk arrows lead the tool strip as a pair, so they read as one control (and the strip scrolls the rest along). */
+.pane-tools-scroll > .walk-btn { width: 40px; min-width: 40px; padding: 0; display: inline-grid; place-items: center; }
+.pane-tools-scroll > .walk-btn svg { width: 20px; height: 20px; }
 .pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
 .pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .pane-more .name-box { flex: 1 1 100%; }

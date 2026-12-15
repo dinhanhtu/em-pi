@@ -60,6 +60,12 @@ their own session (`setsid -c`) where the host has it, so shells keep job contro
 backend; otherwise it is tmux when the binary is on PATH, decided once per process. The Panes page says which one is in
 use.
 
+rex blocks are a third pane source beside the chosen backend: with a rex server running, every terminal block of every
+session is listed as a pane with an id `rx:<short>` (`rex.ts`). A block's command is what the person launched, read from
+`invoked_path` rather than the process's file name — an omp reads `omp` and not `cli.js` (the bun script behind it) — so
+an agent started in rex arrives as an ordinary agent pane: transcript, account, approvals, message box. Without rex
+installed or running, no `rx:` panes exist and nothing else changes.
+
 ## Securing it — set this before exposing beyond localhost
 
 ```bash
@@ -446,6 +452,12 @@ Spec: `specs/002-session-transcripts/`.
     (`~` joins the names of a nested one). A sub-agent's page names its parent; a session's
     totals split "own X + sub-agents Y". An older session that has sub-agents stays in the list
     past the 60-newest cut.
+- **Previous and next pane** arrows in a pane's header step to the pane beside this one, in the order the list showed —
+  its filters and search included, the pane's name sitting between the two arrows. Looking at each pane in turn then
+  costs one tap a step instead of **Back to panes** and **Open pane**, which the phone's own log shows as its most
+  repeated pair (about 270 of each in a day and a half). The first and last pane show one arrow, and a pane opened from
+  a notification before the list has been drawn shows neither until the list is known, rather than one that guesses
+  (`paneNeighbour` in `logic.ts`; the order is kept in `web/src/walk.ts`).
 - **Transcript button** in a pane's view swaps the terminal for that pane's own session, in the same
   view, so the quick keys and the composer stay under it; the same button then reads **Screen**.
   An agent pane always opens on its transcript: **Screen** is a peek that ends when you leave the pane or step to
@@ -544,6 +556,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Pane toolbar layout**: one row: **Terminal**, **Search**, **Keys** and **More**. *Keys* shows or hides the
   quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
   Clear, Session and SSH. Both choices are remembered on the phone; the keys start shown and More starts closed.
+  Neither **Terminal** nor **SSH** appears on a rex pane (its id starts `rx:`): rex has no session to attach, so the
+  server refuses both, and the message box plus *Keys* are how that pane is typed into.
 - **Select** (pane toolbar, under *More*): pauses the screen (a refresh would replace the text and drop your
   selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
   whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live

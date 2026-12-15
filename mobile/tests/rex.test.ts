@@ -57,6 +57,22 @@ describe("rex panes", () => {
     expect(panes[0]).toMatchObject({ command: "omp", isOmp: true, focused: false, cwd: "" });
   });
 
+  test("an agent launched through a wrapper reads as what the person ran, not the script it runs", () => {
+    // rex reports the process's own file name; a bun-hosted omp is "cli.js" although the person typed omp.
+    const procs = new Map(
+      [[BLOCK.slice(-6), { foreground: { pid: 7, name: "cli.js", argv0: "omp", invoked_path: "/home/travis/.bun/bin/omp" } }]],
+    );
+    const panes = viewToPanes(view, "amber-cove", procs);
+    expect(panes[0]).toMatchObject({ command: "omp", isOmp: true });
+  });
+
+  test("a login shell keeps its own name", () => {
+    const procs = new Map(
+      [[BLOCK.slice(-6), { foreground: { pid: 7, name: "fish", argv0: "-fish", invoked_path: "/run/current-system/sw/bin/fish" } }]],
+    );
+    expect(viewToPanes(view, "amber-cove", procs)[0]).toMatchObject({ command: "fish", isOmp: false });
+  });
+
   test("rexPanes asks the CLI once per session and once per terminal block", async () => {
     const calls: string[][] = [];
     const run = async (args: string[]) => {

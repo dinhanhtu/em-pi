@@ -3,9 +3,10 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, plainScreen, unmuteLabel } from "../logic.ts";
+import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
-import { gitHash, go, terminalHash } from "../router.ts";
+import { gitHash, go, paneHash, terminalHash } from "../router.ts";
+import { walkOrder } from "../walk.ts";
 import { flipPeek, readsTranscript } from "../peek.ts";
 import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
@@ -22,7 +23,7 @@ import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { PaneName } from "../ui/PaneName.tsx";
-import { BackIcon, PinIcon } from "../ui/icons.tsx";
+import { BackIcon, PinIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
@@ -34,7 +35,9 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
   // Terminals and ssh attach a second client to a tmux session; without tmux neither can exist, and the composer types into the pane instead.
-  const inProcess = usePoll<SystemInfo>("/api/system", 60_000).data?.panes?.backend === "pty";
+  // A rex pane has no attach either: rex has no session to join, so the server refuses both, and the composer plus Keys reaches it.
+  const rex = rexPane(id);
+  const attachable = !(usePoll<SystemInfo>("/api/system", 60_000).data?.panes?.backend === "pty") && !rex;
   if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const { ask, node } = useAsk();
@@ -87,6 +90,11 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const mutedUntil = activeMute(data?.mutedUntil);
   const mute = (minutes: number) => void act(() => post(`${base}/mute`, { minutes }));
   const ghost = usePoll<{ ghost: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
+  // Walking the panes was the phone's most repeated move (Open pane and Back to panes, ~270 each a day): the header's
+  // arrows take the next or the previous one in the order the list showed, so a look at each pane costs one tap a step.
+  const walked = walkOrder().includes(id) ? walkOrder() : panes ? sortPanes(panes).map((p) => p.paneId) : [];
+  const before = paneNeighbour(walked, id, -1);
+  const after = paneNeighbour(walked, id, 1);
 
   if (paneGone(screen.error) || badPaneId(screen.error)) {
     return (
@@ -117,7 +125,9 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <div className="pane-tools">
         <div className="pane-tools-row">
         <div className="pane-tools-scroll">
-        {!inProcess && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
+        {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
+        {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
+        {attachable && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
         <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
@@ -153,7 +163,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
               <button onClick={() => void clearScreen()}>Clear</button>
             )}
             {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
-            {!inProcess && <SshPanel paneId={id} />}
+            {attachable && <SshPanel paneId={id} />}
           </div>
         )}
       </div>

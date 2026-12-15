@@ -15,6 +15,17 @@ export function sortPanes(panes: Pane[]): Pane[] {
   });
 }
 
+/**
+ * The pane next to this one in the order the list showed (previous is by -1), so a walk through the panes costs one tap
+ * a step instead of two. Null at either end, and when this pane is not in that order at all (a link from a notification
+ * that arrived before the list did): then no arrow is drawn rather than one that guesses.
+ */
+export function paneNeighbour(order: string[], id: string, by: 1 | -1): string | null {
+  const at = order.indexOf(id);
+  if (at < 0) return null;
+  return order[at + by] ?? null;
+}
+
 /** What to call a pane: the name it was given, else its project folder. */
 export const paneTitle = (p: { name?: string | null; cwd: string }): string => p.name || projectOf(p.cwd);
 
@@ -500,6 +511,8 @@ export function paneGone(error: string | null | undefined): boolean {
 
 /** Whether a pane's screen error says the link's pane address is not one this dashboard uses (an older link, or a shared one whose % encoding was flattened): no pane can ever answer it, so like a closed pane the view stops asking. */
 export const badPaneId = (error: string | null | undefined): boolean => error === "Bad pane id.";
+/** A rex pane (id "rx:<short>"): rex has no attach, so neither a browser terminal nor an ssh command can reach it. */
+export const rexPane = (id: string): boolean => id.startsWith("rx:");
 
 /** Whether a failed transcript read says the session file itself is gone (its 404). A blip or an unreachable dashboard says the phone blinked: the next read may still work, so only the 404 stops the asking. */
 export const sessionGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;

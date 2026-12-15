@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { activeMute, fenceLang, filterPins, isDiagramLang, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
-import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
+import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
-import { canApprove } from "../web/src/logic.ts";
+import { canApprove, rexPane } from "../web/src/logic.ts";
 
 const pane = (over: Partial<Pane>): Pane => ({
   paneId: "%1", target: "0:1.1", session: "s", windowName: "w", command: "omp", cwd: "/home/u/Develop/em", focused: false,
@@ -57,6 +57,17 @@ describe("pane list logic", () => {
   test("project is the last path segment", () => {
     expect(projectOf("/home/u/Develop/em")).toBe("em");
     expect(projectOf("/")).toBe("/");
+  });
+  test("the arrows step to the pane beside this one, and none at either end or off the list", () => {
+    const order = ["%pin", "%ask", "%idle"];
+    expect(paneNeighbour(order, "%pin", 1)).toBe("%ask");
+    expect(paneNeighbour(order, "%ask", 1)).toBe("%idle");
+    expect(paneNeighbour(order, "%idle", 1)).toBeNull();
+    expect(paneNeighbour(order, "%ask", -1)).toBe("%pin");
+    expect(paneNeighbour(order, "%pin", -1)).toBeNull();
+    // No list yet (a notification's link opened the app on this pane) or a closed pane's id: no arrow, rather than a guess.
+    expect(paneNeighbour([], "%ask", 1)).toBeNull();
+    expect(paneNeighbour(order, "%gone", 1)).toBeNull();
   });
   test("time and size labels", () => {
     expect(timeAgo(0, 30_000)).toBe("now");
@@ -765,6 +776,12 @@ test("badPaneId is true only for the server's rejected-address error, not for a 
   expect(badPaneId("Pane no longer exists.")).toBe(false);
   expect(badPaneId("The server sent an unexpected reply (500).")).toBe(false);
   expect(badPaneId(null)).toBe(false);
+});
+
+test("rexPane hides the terminal for rex panes only, whose blocks the server cannot attach to", () => {
+  expect(rexPane("rx:01a273")).toBe(true); // rex block ids arrive as rx:<short> (rex.ts)
+  expect(rexPane("%7")).toBe(false);
+  expect(rexPane("%251")).toBe(false);
 });
 
 test("parseHash survives a flattened link's invalid escape instead of throwing", () => {
