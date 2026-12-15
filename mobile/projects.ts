@@ -1,4 +1,4 @@
-// The project folders under ~/Develop (or EM_PI_PROJECTS_DIR), and opening one in a new tmux window so an agent can be
+// The project folders under ~/Develop (or EM_PI_PROJECTS_DIR), and opening one in a new rex window (tmux when rex is not running) so an agent can be
 // started there from the dashboard (the pane then shows the open-an-agent buttons, like any shell pane).
 
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { backend, listPanes, spawnShell, type PaneInfo } from "./panes.ts";
+import { rexOpen } from "./rex-open.ts";
 import { ensureServer } from "./tmux-server.ts";
 
 export interface Project {
@@ -65,8 +66,10 @@ export async function openProject(root: string, name: unknown, session: string |
   return openWindow(dir, name, session);
 }
 
-/** A new pane named `name`, started in the existing folder `dir`, left unselected: a tmux window, or a pty pane with no tmux. */
+/** A new pane named `name`, started in the existing folder `dir`, left unselected: a rex window while a rex server runs, else a tmux window, or a pty pane with no tmux. */
 export async function openWindow(dir: string, name: string, session: string | null): Promise<Opened> {
+  const inRex = await rexOpen(dir, name);
+  if (inRex) return { ok: true, paneId: inRex };
   if (backend() === "pty") {
     const paneId = spawnShell(dir, name);
     return paneId ? { ok: true, paneId } : { ok: false, error: "Could not start a shell in this dashboard's process.", status: 502 };

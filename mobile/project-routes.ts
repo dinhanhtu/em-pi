@@ -1,4 +1,4 @@
-// GET /api/projects lists the project folders; POST /api/projects/open {name, agent?} opens one in a new tmux window and, with
+// GET /api/projects lists the project folders; POST /api/projects/open {name, agent?} opens one in a new rex window (tmux when rex is not running) and, with
 // an agent ("omp", "claude" or "agy"), starts it there with the same command as the pane's open-an-agent buttons.
 // POST /api/projects/note {name, text} hands a list of issues to a project's agent: it types the note into a live agent
 // pane there, and when the project has none it opens one with omp and answers sent:false — the phone then leaves the

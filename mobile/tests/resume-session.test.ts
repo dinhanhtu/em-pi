@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hideRex } from "./no-rex.ts";
 import { resumeCommand, resumeSession } from "../resume-session.ts";
 
 const hasTmux = Bun.which("tmux") !== null;
@@ -13,7 +14,9 @@ const sh = (cmd: string[]) => Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe
 const header = (id: string, cwd: string) => JSON.stringify({ type: "session", id, cwd, title: "t" }) + "\n";
 const saved = process.env.OMP_SESSIONS_DIR;
 
+let restorePath = (): void => {};
 beforeAll(() => {
+  restorePath = hideRex();
   mkdirSync(join(root, "sessions", "p"), { recursive: true });
   mkdirSync(join(root, "work dir"));
   mkdirSync(join(root, "bin"));
@@ -30,6 +33,7 @@ beforeAll(() => {
   }
 });
 afterAll(() => {
+  restorePath();
   if (saved === undefined) delete process.env.OMP_SESSIONS_DIR;
   else process.env.OMP_SESSIONS_DIR = saved;
   if (hasTmux) sh(["tmux", "kill-session", "-t", SESSION]);

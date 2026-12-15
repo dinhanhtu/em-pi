@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { formatIssueNote, handleProjects, type NoteDeps } from "../project-routes.ts";
 import { isProjectName, listProjects, openProject } from "../projects.ts";
+import { hideRex } from "./no-rex.ts";
 import type { PaneInfo } from "../tmux.ts";
 
 const hasTmux = Bun.which("tmux") !== null;
@@ -12,7 +13,9 @@ const SESSION = `emtest-proj-${process.pid}`;
 const sh = (cmd: string[]) => Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" }).stdout.toString().trim();
 const pane = (cwd: string): PaneInfo => ({ paneId: "%1", pid: 1, session: "0", window: 0, windowName: "", index: 0, target: "0:0.0", command: "bash", cwd, focused: false, isOmp: false, server: "1", cursor: { x: 0, y: 0 } });
 
+let restorePath = (): void => {};
 beforeAll(() => {
+  restorePath = hideRex();
   for (const d of ["zeta", "Alpha", "beta/.git", ".hidden", "node_modules"]) mkdirSync(join(root, d), { recursive: true });
   writeFileSync(join(root, "notes.xlsx"), "x"); // a file next to the folders
   mkdirSync(join(root, "real-target"));
@@ -20,6 +23,7 @@ beforeAll(() => {
   if (hasTmux) sh(["tmux", "new-session", "-d", "-s", SESSION, "-x", "80", "-y", "20", "-c", tmpdir(), "bash --norc -i"]);
 });
 afterAll(() => {
+  restorePath();
   if (hasTmux) sh(["tmux", "kill-session", "-t", SESSION]);
   rmSync(root, { recursive: true, force: true });
 });

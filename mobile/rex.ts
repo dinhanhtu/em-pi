@@ -1,6 +1,6 @@
 // rex (https://www.superlogical.com/rex) as an extra pane source beside tmux.
 // rex blocks join the pane list with ids shaped "rx:<short>", where <short> is the tail of the block id that
-// `rex block ls` prints. Everything the dashboard reads or types goes through the rex CLI with --autostart=false:
+// `rex block ls` prints. Everything the dashboard reads, types or opens (rex-open.ts) goes through the rex CLI with --autostart=false:
 // a dashboard poll must never start a rex server the person did not start. No rex binary or no live server means
 // no rex panes, and the dashboard stays exactly as it was.
 //
@@ -21,12 +21,12 @@ export const isRex = (paneId: string): boolean => paneId.startsWith(REX_PREFIX);
 export const blockOf = (paneId: string): string => paneId.slice(REX_PREFIX.length);
 
 /** The short block id rex prints for a full "block:…-a1aa3bc39dd9" id. */
-const shortId = (blockId: string): string => blockId.slice(-6);
+export const shortId = (blockId: string): string => blockId.slice(-6);
 
-type Run = (args: string[]) => Promise<string | null>;
+export type Run = (args: string[]) => Promise<string | null>;
 
 // Global flags go before the subcommand: after a `--` separator rex would read them as part of the sent text.
-const realRun: Run = async (args) => {
+export const realRun: Run = async (args) => {
   const res = await $`rex ${["--autostart=false", "--timeout", "5s"]} ${args}`.nothrow().quiet();
   return res.exitCode === 0 ? res.stdout.toString("utf8") : null;
 };
