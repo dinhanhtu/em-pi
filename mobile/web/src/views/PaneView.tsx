@@ -154,7 +154,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             {!reading && (data?.agent || data?.launch === "shell") && (
               <button onClick={() => void clearScreen()}>Clear</button>
             )}
-            {data?.agent && !rex && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
+            {data?.agent && <AgentControls agent={data.agent} closeOnly={rex} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
             {attachable && <SshPanel paneId={id} />}
           </div>
         )}
@@ -190,8 +190,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <>
             {data.launch === "shell" && (
               <>
-                {keys && <TermKeys paneId={id} />}
-                <Composer shell draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} />
+                {keys && <TermKeys paneId={id} mods={mods} onMods={setMods} />}
+                <Composer shell draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/termkey`, { key })); }} />
               </>
             )}
             <OpenAgent where={data.launch} onOpen={(agent, model) => act(() => post(`${base}/open`, { agent, model: model ?? undefined }))} />

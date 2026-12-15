@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDraft, useKeyHold, useRecent, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
 import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
@@ -45,8 +45,8 @@ interface Props {
   onSend: (text: string) => Promise<void>;
 }
 
-/** Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
-export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void }) {
+/** `shell` drops the y/n answers an agent asks for; `children` are more keys at the end of the same row. Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
+export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void; shell?: boolean; children?: ReactNode }) {
   const arm = (name: keyof Mods, label: string) => (
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
@@ -65,12 +65,13 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
   return (
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
       <ArrowPad onKey={onKey} />
-      {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
+      {KEYS.filter(([, key]) => !shell || (key !== "y" && key !== "n")).map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
       {AFTER_MODS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       <button aria-pressed={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
       {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
+      {children}
     </div>
   );
 }

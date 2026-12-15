@@ -10,6 +10,7 @@ import { LAUNCH_AGENTS, isLaunchAgent } from "./launch.ts";
 import { openToggleterm, sendToChannel } from "./nvim.ts";
 import { relaunchArgs, type Relaunch } from "./relaunch.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
+import { isRex, rexStop } from "./rex.ts";
 import { resolve, type Failure, type Resolved } from "./screen.ts";
 import { backend, jobOf, listPanes, respawnPane, sendLiteralLine, stopJob } from "./panes.ts";
 
@@ -101,6 +102,13 @@ async function locate(paneId: string): Promise<{ r: Resolved; p: AgentProc; agen
 }
 
 export async function closeAgent(paneId: string): Promise<{ ok: true; paneClosed: boolean } | Failure> {
+  if (isRex(paneId)) {
+    // Rex has no tty to read a job from: closing its block ends the agent, and the block with it.
+    const r = await resolve(paneId);
+    if ("ok" in r) return r;
+    if (!r.agent) return { ok: false, error: "This pane is not running an agent.", status: 403 };
+    return (await rexStop(paneId)) ? { ok: true, paneClosed: true } : { ok: false, error: "Rex did not close the block.", status: 502 };
+  }
   const f = await locate(paneId);
   if ("ok" in f) return f;
   return (await stop(f.p)) ? { ok: true, paneClosed: f.p.ownsPane } : { ok: false, error: "The agent did not exit.", status: 500 };
