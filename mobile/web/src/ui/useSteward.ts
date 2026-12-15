@@ -8,40 +8,49 @@ export interface Report {
   /** When it was written (ms), and what was asked ("" for the plain report). */
   at: number | null;
   asked: string;
+  /** Messages the steward proposes to pass on to agents; nothing is sent until the person approves each. */
+  sends: Send[];
 }
 
-const NONE: Report = { state: "idle", text: "", error: null, at: null, asked: "" };
+export interface Send {
+  paneId: string;
+  name: string;
+  text: string;
+}
+
+const NONE: Report = { state: "idle", text: "", error: null, at: null, asked: "", sends: [] };
 const POLL_MS = 1000;
 const GIVE_UP_MS = 100_000;
 
 interface Job {
   state: "working" | "done" | "failed";
   text?: string;
+  sends?: Send[];
   error?: string;
 }
 
-/** Asks the steward for a report, or an answer when `ask` is given, and follows the job until it ends. `run` resolves with the text, or null on a failure. */
-export function useSteward(paneId: string) {
+/** Asks the steward behind `endpoint` for a report, or an answer when `ask` is given, and follows the job until it ends. `run` resolves with the text, or null on a failure. */
+export function useSteward(endpoint: string) {
   const [report, setReport] = useState<Report>(NONE);
   const gen = useRef(0); // a newer request, another pane or leaving the view makes an older poll stop
   useEffect(() => {
     gen.current++;
     setReport(NONE);
     return () => void gen.current++;
-  }, [paneId]);
+  }, [endpoint]);
   const run = useCallback(async (ask: string, model: string, focus: string): Promise<string | null> => {
     const mine = ++gen.current;
     const fail = (error: string) => { if (gen.current === mine) setReport({ ...NONE, state: "failed", error, asked: ask }); return null; };
-    setReport((r) => ({ ...r, state: "working", error: null, asked: ask }));
+    setReport((r) => ({ ...r, state: "working", error: null, asked: ask, sends: [] }));
     try {
-      const { id } = await post<{ id: string }>(`/api/panes/${encodeURIComponent(paneId)}/steward`, { ask, focus, model: model || undefined });
+      const { id } = await post<{ id: string }>(endpoint, { ask, focus, model: model || undefined });
       const until = Date.now() + GIVE_UP_MS;
       while (gen.current === mine && Date.now() < until) {
         await new Promise((r) => setTimeout(r, POLL_MS));
         if (gen.current !== mine) return null;
         const j = await get<Job>(`/api/steward/${id}`);
         if (j.state === "done") {
-          if (gen.current === mine) setReport({ state: "done", text: j.text ?? "", error: null, at: Date.now(), asked: ask });
+          if (gen.current === mine) setReport({ state: "done", text: j.text ?? "", error: null, at: Date.now(), asked: ask, sends: j.sends ?? [] });
           return j.text ?? "";
         }
         if (j.state === "failed") return fail(j.error ?? "The steward could not answer.");
@@ -50,6 +59,6 @@ export function useSteward(paneId: string) {
     } catch (err) {
       return fail((err as Error).message);
     }
-  }, [paneId]);
+  }, [endpoint]);
   return { report, run };
 }

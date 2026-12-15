@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { announce, glanceParts, plainReport } from "../web/src/stewardLogic.ts";
+import { announce, deskGlance, deskPlain, deskSummary, glanceParts, needLine, newlyWaiting, plainReport } from "../web/src/stewardLogic.ts";
+import type { Pane } from "../web/src/types.ts";
 
 describe("glanceParts", () => {
   test("model, context fill and git, with the tone of a nearly full context", () => {
@@ -26,5 +27,39 @@ describe("plainReport", () => {
   test("says the marks of the line as words", () => {
     const parts = glanceParts({ model: null, context: { tokens: 620, window: 1000 }, git: { branch: "main", head: null, changed: 3, ahead: 1, behind: 0 } });
     expect(plainReport("koufu", "attention", parts)).toBe("koufu needs you. context 62 percent. main 3 changed 1 to push.");
+  });
+});
+
+const pane = (over: Partial<Pane>): Pane => ({
+  paneId: "%1", target: "0:1.0", session: "0", windowName: "w", command: "omp", cwd: "/home/u/koufu", focused: false, isOmp: true, agent: "omp", nested: false, busy: false,
+  status: "idle", lastChange: 0, preview: "", collabLink: null, pinnedAt: null, mutedUntil: null, watching: false, ...over,
+});
+
+describe("steward desk", () => {
+  const panes = [
+    pane({ paneId: "%1", status: "attention", name: "koufu", lastReply: "Shall I push?" }),
+    pane({ paneId: "%2", status: "working", context: { tokens: 950, window: 1000, model: null } }),
+    pane({ paneId: "%3", status: "idle", git: { branch: "main", head: null, changed: 0, ahead: 2, behind: 0 } }),
+    pane({ paneId: "%4", status: "attention", agent: null, command: "bash" }),
+  ];
+  test("counts agent panes only, and says what is worth a look", () => {
+    const d = deskGlance(panes);
+    expect(deskSummary(d)).toBe("1 needs you \u00b7 1 working \u00b7 1 idle");
+    expect(deskPlain(d)).toBe("1 pane needs you: koufu. 1 working. Context is getting full in koufu. Not pushed yet: koufu.");
+  });
+  test("names the panes that began waiting since the last look, and says nothing on the first look", () => {
+    const d = deskGlance(panes);
+    expect(newlyWaiting(null, d)).toEqual([]);
+    expect(newlyWaiting(new Set(["%1"]), d)).toEqual([]);
+    expect(newlyWaiting(new Set(), d).map((p) => p.paneId)).toEqual(["%1"]);
+  });
+  test("a waiting pane's line is what the agent said, else its last screen line", () => {
+    expect(needLine(pane({ lastReply: "Shall I push?", preview: "x" }))).toBe("Shall I push?");
+    expect(needLine(pane({ preview: "a\nAllow tool? [y/n]\n" }))).toBe("Allow tool? [y/n]");
+    expect(needLine(pane({ preview: "Do you want to edit x?\n1. Yes\n2. No" }))).toBe("Do you want to edit x?");
+  });
+  test("an empty list is said plainly", () => {
+    expect(deskSummary(deskGlance([]))).toBe("No agent panes");
+    expect(deskPlain(deskGlance([]))).toBe("Nothing needs you.");
   });
 });

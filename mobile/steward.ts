@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { askOmp } from "./oneshot.ts";
 import { MODEL_RE } from "./routine-models.ts";
+import type { Send } from "./steward-sends.ts";
 
 export interface Facts {
   name: string;
@@ -74,27 +75,31 @@ export function speakable(out: string): string {
   return text.length > MAX_REPORT ? `${text.slice(0, MAX_REPORT - 1).trimEnd()}\u2026` : text;
 }
 
-export type Job = { id: string; paneId: string; state: "working" | "done" | "failed"; text?: string; error?: string; model: string | null; at: number };
+export type Job = { id: string; key: string; state: "working" | "done" | "failed"; text?: string; sends?: Send[]; error?: string; model: string | null; at: number };
 const jobs = new Map<string, Job>();
 
 export type Started = { ok: true; id: string } | { ok: false; status: number; error: string };
 
-/** One report or answer at a time per pane, a few overall: each is a model call. */
-export function startSteward(paneId: string, facts: Facts, b: Brief, model: string | null): Started {
+/** One report or answer at a time per key (a pane, or "all"), a few overall: each is a model call. */
+/** `finish` takes what the model wrote and returns the words to show and the messages it proposes to pass on. */
+export function startJob(key: string, text: string, b: Brief, model: string | null, finish?: (raw: string) => { text: string; sends: Send[] }): Started {
   const now = Date.now();
   for (const [id, j] of jobs) if (j.state !== "working" && now - j.at > KEEP_MS) jobs.delete(id);
   if (b.ask.length > MAX_ASK) return { ok: false, status: 400, error: `Ask in up to ${MAX_ASK} characters.` };
   if (b.focus.length > MAX_FOCUS) return { ok: false, status: 400, error: `What to cover is up to ${MAX_FOCUS} characters.` };
   if (model !== null && !MODEL_RE.test(model)) return { ok: false, status: 400, error: "That is not a model name omp knows how to take." };
   const running = [...jobs.values()].filter((j) => j.state === "working");
-  if (running.some((j) => j.paneId === paneId) || running.length >= MAX_RUNNING) return { ok: false, status: 429, error: "The steward is still writing: try again in a few seconds." };
-  const job: Job = { id: randomUUID(), paneId, state: "working", model, at: now };
+  if (running.some((j) => j.key === key) || running.length >= MAX_RUNNING) return { ok: false, status: 429, error: "The steward is still writing: try again in a few seconds." };
+  const job: Job = { id: randomUUID(), key, state: "working", model, at: now };
   jobs.set(job.id, job);
-  void askOmp(prompt(facts, b), model, 90_000).then((r) => {
-    const text = r.ok ? speakable(r.out) : "";
-    Object.assign(job, r.ok && text ? { state: "done", text } : { state: "failed", error: r.ok ? "The model answered with nothing." : r.error }, { at: Date.now() });
+  void askOmp(text, model, 90_000).then((r) => {
+    const done = r.ok ? (finish?.(r.out) ?? { text: r.out, sends: [] }) : null;
+    const out = done ? speakable(done.text) : "";
+    Object.assign(job, done && out ? { state: "done", text: out, sends: done.sends } : { state: "failed", error: r.ok ? "The model answered with nothing." : r.error }, { at: Date.now() });
   });
   return { ok: true, id: job.id };
 }
+
+export const startSteward = (paneId: string, facts: Facts, b: Brief, model: string | null): Started => startJob(paneId, prompt(facts, b), b, model);
 
 export const stewardState = (id: string): Job | undefined => jobs.get(id);

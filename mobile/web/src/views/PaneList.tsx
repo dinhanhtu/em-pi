@@ -11,6 +11,7 @@ import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { BulkModel } from "../ui/BulkModel.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { PinIcon } from "../ui/icons.tsx";
+import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 
@@ -168,6 +169,7 @@ export function PaneList({ panes, error, reload }: Props) {
     <>
       <QuotaStrip screen="panes" />
       <SystemStrip />
+      {panes && panes.some((p) => p.agent) && <StewardDesk panes={panes} />}
       {inProcess && (
         <section className="notice" aria-label="Panes run in this dashboard">
           <strong>Panes run inside this dashboard: tmux is not installed.</strong> They stop when it restarts, and no desktop terminal can attach. Install tmux to keep panes across restarts.

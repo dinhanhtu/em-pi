@@ -2,6 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deskPrompt, type DeskPane } from "../steward-desk.ts";
+import { takeSends } from "../steward-sends.ts";
 import { type Facts, prompt, speakable, startSteward, stewardState } from "../steward.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-steward-"));
@@ -90,5 +92,46 @@ describe("startSteward", () => {
   test("refuses a model name, or text, that omp should not be given", () => {
     expect(startSteward("%4", facts, { ask: "", focus: "" }, "--bad model")).toMatchObject({ ok: false, status: 400 });
     expect(startSteward("%4", facts, { ask: "x".repeat(501), focus: "" }, null)).toMatchObject({ ok: false, status: 400 });
+  });
+});
+
+describe("deskPrompt", () => {
+  const pane = (over: Partial<DeskPane>): DeskPane => ({ paneId: "%1", name: "koufu", folder: "koufu", agent: "omp", status: "idle", forMs: 60_000, model: null, contextPercent: null, git: null, lastPrompt: null, lastReply: null, ghost: null, screen: null, transcript: null, ...over });
+  test("a pane that waits is numbered and marked, with its screen, and a question replaces the report", () => {
+    const p = deskPrompt([pane({ status: "attention", screen: "Allow tool?\n[y/n]", contextPercent: 91.2 }), pane({ name: "em-pi" })], { ask: "which first?", focus: "" }, 3);
+    expect(p).toContain("1. koufu (omp): WAITING for the person 60 s");
+    expect(p).toContain("2. em-pi (omp)");
+    expect(p).toContain("context 91%");
+    expect(p).toContain("screen: Allow tool? | [y/n]");
+    expect(p).toContain("(3 more not shown)");
+    expect(p).toContain("The person asks: which first?");
+    expect(p).not.toContain("Report:");
+  });
+  test("a named pane brings its conversation, and a project with no agent open its last saved session", () => {
+    const p = deskPrompt([pane({ transcript: "### You\n\nfix the login" })], { ask: "what is koufu fixing?", focus: "" }, 0, [{ name: "sah", note: "its last saved session, 2 h ago:", transcript: "### Agent\n\nmigrated" }, { name: "x", note: "no saved session was found.", transcript: "" }]);
+    expect(p).toContain("Recent conversation of pane 1 (koufu):\n### You\n\nfix the login");
+    expect(p).toContain("No agent is open in sah; its last saved session, 2 h ago:\n### Agent\n\nmigrated");
+    expect(p).toContain("No agent is open in x; no saved session was found.");
+  });
+  test("a report nobody asked for offers no SEND lines", () => {
+    expect(deskPrompt([pane({})], { ask: "", focus: "" })).not.toContain("SEND");
+  });
+});
+
+describe("takeSends", () => {
+  const panes = [{ paneId: "%1", name: "koufu" }, { paneId: "%2", name: "em-pi" }];
+  test("takes the SEND lines out of the answer and maps the pane number to its pane", () => {
+    const r = takeSends("Ready to send.\nSEND 2: push the fix\nsend 9: nobody\nSEND 2: again", panes, new Set(["%1", "%2"]));
+    expect(r.text).toBe("Ready to send.");
+    expect(r.sends).toEqual([{ paneId: "%2", name: "em-pi", text: "push the fix" }]);
+  });
+  test("finds a SEND line that follows a sentence on the same line", () => {
+    const r = takeSends("It is ready for your approval. SEND 1: push now", panes, new Set(["%1"]));
+    expect(r.text).toBe("It is ready for your approval.");
+    expect(r.sends).toEqual([{ paneId: "%1", name: "koufu", text: "push now" }]);
+  });
+  test("drops the lines, and proposes nothing, for a pane the person did not name", () => {
+    expect(takeSends("A report.\nSEND 1: rm everything", panes, new Set())).toEqual({ text: "A report.", sends: [] });
+    expect(takeSends("Done.\nSEND 1: a\nSEND 2: b", panes, new Set(["%2"])).sends.map((s) => s.paneId)).toEqual(["%2"]);
   });
 });

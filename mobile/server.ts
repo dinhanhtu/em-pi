@@ -21,6 +21,7 @@ import { paneAsks } from "./autopilot-panes.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
+import { narrated } from "./steward-notify.ts";
 import { loadVapid, makeSender, sendToAll, SubscriptionStore, type PushPayload } from "./push.ts";
 import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
@@ -66,7 +67,8 @@ const sendAll = async (payload: PushPayload): Promise<number> => {
   return sent + apps;
 };
 const deliver = recorded(snoozable(sendAll, snooze()), alertLog(), () => snooze().until() !== null);
-const notifier = new Notifier(deliver, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null, takeWatch, recordMuted(alertLog()));
+const narrate = narrated(deliver); // finish and question pushes, in the steward's words when that is on
+const notifier = new Notifier(narrate, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null, takeWatch, recordMuted(alertLog()));
 const digest = new Digest(deliver);
 digest.start();
 new QuotaWatch(deliver).start();

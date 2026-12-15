@@ -26,3 +26,37 @@ microphone still fills the box. Whether the Android WebView has either is not kn
 - Model: per device, suggested `alibaba-token-plan/qwen3.6-flash` (the `tiny` role: about 3 s a call, no Anthropic quota).
   Empty means omp's default model.
 - A standing "what every report should cover" line is sent with each request.
+
+## One steward for all panes (the desk)
+
+Asked for after the per-pane band: the person wants a manager across panes, not one pane at a time.
+The pane list shows a desk above the cards:
+
+- Model-free, always right: "1 needs you · 3 working · 2 idle", the panes that wait with what each asks (a tap opens
+  the pane), and a note when a context is nearly full or commits are not pushed. The speaker reads the same facts with no model.
+- One report across the panes, or a typed or spoken question ("which first?", "check the koufu panes"), written by the
+  same cheap model from the pane list the dashboard already reads. A waiting pane adds the last lines of its screen. At most 16
+  panes go in, those that need the person first.
+- Same rules: read-only, one job at a time (`POST /api/steward`, polled on `GET /api/steward/:id`), the model, focus and voice
+  choices shared with the per-pane steward.
+- Voice and "Report when a pane needs me" watch the list while it is open: a pane that starts waiting is said aloud.
+
+## The desk as a manager (transcripts, forwarding, notifications)
+
+Asked for next: the steward should talk to the agents for the person, and report back.
+
+- **Answers from transcripts.** A question that names a pane or a project ("what is koufu fixing?") adds that pane's recent
+  conversation (the last ~4000 characters of the session, as for the per-pane steward) to the prompt, for up to 3 panes. A named
+  project with no open pane is answered read-only from its newest saved session, or the answer says none was found.
+  Opening a pane for it would start an agent, so that stays a tap.
+- **Forwarding, confirm-then-send.** "Tell koufu to push" makes the model end its answer with `SEND <pane number>: <message>`.
+  The phone shows a card with Send and Dismiss; Send goes through `POST /api/panes/:id/reply`, with its guards for
+  approval dialogs and menus. Only panes the person's own words name can get a message, so a model that wanders, or a pane's
+  text that tells it to, cannot aim one at another agent. Weighed and rejected: sending without the tap (a wrong guess types into a
+  running agent; nothing takes it back). A "send without asking" switch could come later.
+- **Notifications in the steward's words** (opt-in, Settings, kept on the server, so it works with the app closed). A finish or
+  a question push is rewritten into one or two sentences by the same cheap model. It is held for the call (3 to 6 s), and goes out
+  plain after 9 s or on any failure, so nothing is lost; approvals go out at once, with their buttons. One delayed push rather
+  than a plain one followed by a better one: two pushes would double the alert log and the noise.
+
+Not built: sending without the tap, and opening a pane for a project that has none.

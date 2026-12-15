@@ -12,6 +12,10 @@ const SCREEN_LINES = 70;
 const SCREEN_CHARS = 5000;
 const CONVERSATION_BYTES = 4000;
 
+/** The end of a saved session as plain Markdown, a few thousand characters: what the agent was doing. */
+export const conversationTail = async (file: string, project: string): Promise<string> =>
+  (await exportMarkdown((before) => readPage(file, before, 40, whole(parseLine)), "", project, CONVERSATION_BYTES)).text;
+
 export type Gathered = { ok: true; facts: Facts } | { ok: false; status: number; error: string };
 
 export async function gatherFacts(paneId: string): Promise<Gathered> {
@@ -23,7 +27,7 @@ export async function gatherFacts(paneId: string): Promise<Gathered> {
   const ctx = await paneContext(r.pane, r.target, s.agent);
   const git = paneGits().of(r.pane.cwd);
   const file = r.target ? sessionFileCached(paneId) : null;
-  const conversation = file ? (await exportMarkdown((before) => readPage(file, before, 40, whole(parseLine)), "", s.project, CONVERSATION_BYTES)).text : null;
+  const conversation = file ? await conversationTail(file, s.project) : null;
   const since = s.agentStatus === "working" ? (s.runStart ?? s.since) : s.since;
   return {
     ok: true,
