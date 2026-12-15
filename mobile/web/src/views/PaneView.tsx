@@ -76,7 +76,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [readOnOpen] = useStoredFlag(READ_OPEN_KEY, true); // the steward settings hold these two switches
-  const [readNew] = useStoredFlag(READ_NEW_KEY, true);
+  const [readNew] = useStoredFlag(READ_NEW_KEY, false);
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
   const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
