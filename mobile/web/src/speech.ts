@@ -4,7 +4,8 @@
 
 interface NativeSpeech {
   state: () => string;
-  speak: (text: string, lang: string, append: boolean, id: string) => void;
+  speak: (text: string, lang: string, append: boolean, id: string, voice: string) => void;
+  voices: (lang: string) => string;
   stop: () => void;
 }
 const nativeVoice = (): NativeSpeech | null => {
@@ -12,11 +13,50 @@ const nativeVoice = (): NativeSpeech | null => {
   return typeof app?.speak === "function" && app.state() !== "unavailable" ? app : null;
 };
 // Typed here, not from the DOM lib, because the server's type check reads this file through its tests.
-interface Utterance { lang: string; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null }
-interface Synth { speak: (u: Utterance) => void; cancel: () => void }
+interface Voice { name: string; lang: string; localService?: boolean }
+interface Utterance { lang: string; voice?: Voice | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null }
+interface Synth { speak: (u: Utterance) => void; cancel: () => void; getVoices: () => Voice[] }
 const env = globalThis as unknown as { speechSynthesis?: Synth; SpeechSynthesisUtterance?: new (text: string) => Utterance; navigator?: { language?: string } };
 const browserVoice = (): boolean => env.speechSynthesis !== undefined && env.SpeechSynthesisUtterance !== undefined;
 const language = (): string => env.navigator?.language || "en-US";
+
+/** Where the chosen voice is kept (the picker in StewardTalk writes it); empty means the best one the device has. */
+export const VOICE_KEY = "steward-voice-name";
+const chosen = (): string => {
+  try {
+    return localStorage.getItem(VOICE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+export interface VoiceChoice { name: string; label: string }
+const languageOf = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0] ?? "";
+// A browser's default voice is often its plainest; the ones named like these are the neural or network ones.
+const NATURAL = /natural|neural|online|enhanced|premium|wavenet/i;
+const sameLanguage = (): Voice[] => (env.speechSynthesis?.getVoices() ?? []).filter((v) => languageOf(v.lang) === languageOf(language()));
+const bestBrowserVoice = (): Voice | null => sameLanguage().find((v) => NATURAL.test(v.name)) ?? sameLanguage().find((v) => v.name.startsWith("Google")) ?? null;
+
+/** The voices to choose from, best first; the app lists its own, a browser its natural-sounding ones first. */
+export function voiceChoices(): VoiceChoice[] {
+  if (!browserVoice()) {
+    const app = nativeVoice();
+    if (!app) return [];
+    try {
+      return JSON.parse(app.voices(language())) as VoiceChoice[];
+    } catch {
+      return [];
+    }
+  }
+  const voices = sameLanguage().map((v) => ({ name: v.name, label: `${v.name}${v.localService === false ? " \u00b7 online" : ""}` }));
+  return [...voices.filter((v) => NATURAL.test(v.name)), ...voices.filter((v) => !NATURAL.test(v.name))];
+}
+
+/** Sets a browser utterance's voice: the chosen one if it is still installed, else the best natural-sounding one. */
+function pickBrowserVoice(u: Utterance): void {
+  const voice = sameLanguage().find((v) => v.name === chosen()) ?? bestBrowserVoice();
+  if (voice) u.voice = voice;
+}
 
 export const canSpeak = (): boolean => browserVoice() || nativeVoice() !== null;
 
@@ -38,7 +78,7 @@ function nativeSay(text: string, append: boolean, onEnd?: () => void): void {
   }
   const id = `s${++counter}`;
   if (onEnd) ends.set(id, onEnd);
-  app.speak(text, language(), append, id);
+  app.speak(text, language(), append, id, chosen());
 }
 
 /** Reads `text` aloud, replacing what is being read; `onEnd` runs when it finishes or is cut. */
@@ -47,6 +87,7 @@ export function say(text: string, onEnd?: () => void): void {
   env.speechSynthesis!.cancel();
   const u = new env.SpeechSynthesisUtterance!(text);
   u.lang = language();
+  pickBrowserVoice(u);
   u.onend = u.onerror = () => onEnd?.();
   env.speechSynthesis!.speak(u);
 }
@@ -59,6 +100,7 @@ export function sayNext(text: string, onBlocked: () => void): void {
   if (!browserVoice()) return nativeSay(text, true);
   const u = new env.SpeechSynthesisUtterance!(text);
   u.lang = language();
+  pickBrowserVoice(u);
   u.onerror = (e) => { if (e.error === "not-allowed") onBlocked(); };
   env.speechSynthesis!.speak(u);
 }

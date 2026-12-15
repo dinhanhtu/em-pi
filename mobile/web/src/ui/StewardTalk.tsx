@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useStoredText, useStoredFlag } from "../hooks.ts";
 import { timeAgo } from "../logic.ts";
-import { canSpeak, say, stopSpeaking } from "../speech.ts";
+import { VOICE_KEY, canSpeak, say, stopSpeaking, voiceChoices, type VoiceChoice } from "../speech.ts";
 import { SUGGESTED_MODEL } from "../stewardLogic.ts";
 import { ModelField } from "./ModelField.tsx";
 import type { Report } from "./useSteward.ts";
@@ -30,6 +30,32 @@ export function useSpeaker() {
   };
   useEffect(() => () => stopSpeaking(), []);
   return { speaking, speak, toggle };
+}
+
+/** Which voice reads the reports: "Best available" lets the device choose its most natural one; a pick is tried out at once. */
+function VoicePicker() {
+  const [name, setName] = useStoredText(VOICE_KEY, "");
+  const [voices, setVoices] = useState<VoiceChoice[]>(voiceChoices);
+  // A browser loads its voices a moment after the page does.
+  useEffect(() => {
+    const synth = (globalThis as { speechSynthesis?: EventTarget }).speechSynthesis;
+    const refresh = () => setVoices(voiceChoices());
+    synth?.addEventListener("voiceschanged", refresh);
+    return () => synth?.removeEventListener("voiceschanged", refresh);
+  }, []);
+  if (voices.length < 2) return null;
+  return (
+    <label className="field">
+      <span>Voice</span>
+      <select aria-label="Voice" value={voices.some((v) => v.name === name) ? name : ""} style={{ minHeight: 44 }} onChange={(e) => {
+        setName(e.target.value);
+        window.setTimeout(() => say("This is how the steward sounds."), 0); // after the choice is stored, which speak reads
+      }}>
+        <option value="">Best available</option>
+        {voices.map((v) => <option key={v.name} value={v.name}>{v.label}</option>)}
+      </select>
+    </label>
+  );
 }
 
 export function StewardReport({ report, open }: { report: Report; open: boolean }) {
@@ -89,6 +115,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
             <input aria-label="What every report should cover" placeholder="for example: failing tests, anything I must decide" value={prefs.focus} onChange={(e) => prefs.setFocus(e.target.value)} maxLength={300} />
           </label>
           <ModelField label="Steward's model" placeholder="omp's own default" value={prefs.model} onChange={prefs.setModel} hint={`Suggested ${SUGGESTED_MODEL}: your tiny role, about 3 s a report, none of the Anthropic quota the agents run on. Empty uses omp's default model. The same choice serves every steward on this device.`} />
+          {canSpeak() && <VoicePicker />}
           <div className="steward-toggles">
             {canSpeak() && <button aria-pressed={prefs.voice} onClick={() => prefs.setVoice(!prefs.voice)} title={voiceTitle}>Speak updates</button>}
             <button aria-pressed={prefs.auto} onClick={() => prefs.setAuto(!prefs.auto)} title={autoTitle}>{autoLabel}</button>

@@ -5,9 +5,16 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -41,18 +48,60 @@ final class Speech extends UtteranceProgressListener implements TextToSpeech.OnI
         return state;
     }
 
+    /** The installed voices for `lang` (a language tag), best first, as JSON: [{name, label}]. The name goes back to speak(). */
+    @JavascriptInterface
+    public String voices(String lang) {
+        JSONArray out = new JSONArray();
+        if (!"ready".equals(state)) return out.toString();
+        for (Voice v : forLanguage(lang)) {
+            try {
+                String label = v.getLocale().getDisplayName() + " \u00b7 " + quality(v.getQuality()) + (v.isNetworkConnectionRequired() ? " \u00b7 online" : "") + " \u00b7 " + v.getName();
+                out.put(new JSONObject().put("name", v.getName()).put("label", label));
+            } catch (JSONException e) {
+                // a name that cannot be put in JSON is not offered
+            }
+        }
+        return out.toString();
+    }
+
     /**
-     * Reads `text` in the page's language when the engine has it, else in the engine's own. It replaces what is being read,
-     * or follows it when `append` is set. The page hears "done" or "error" with `id` when it ends or is cut.
+     * Reads `text` with the voice called `voice`, else the best installed voice for the page's language (a phone's default is
+     * often its plainest one), else the engine's own. It replaces what is being read, or follows it when `append` is set.
+     * The page hears "done" or "error" with `id` when it ends or is cut.
      */
     @JavascriptInterface
-    public void speak(String text, String lang, boolean append, String id) {
+    public void speak(String text, String lang, boolean append, String id, String voice) {
         if (!"ready".equals(state) || text == null || text.isEmpty()) return;
         // One call takes a bounded length; a report is a paragraph, so clipping is the rare case.
         int max = TextToSpeech.getMaxSpeechInputLength();
         String body = text.length() > max ? text.substring(0, max) : text;
-        if (lang != null && !lang.isEmpty()) tts.setLanguage(Locale.forLanguageTag(lang)); // a missing voice keeps the current one
+        Voice pick = null;
+        List<Voice> ranked = forLanguage(lang);
+        if (voice != null && !voice.isEmpty()) {
+            for (Voice v : ranked) if (v.getName().equals(voice)) pick = v;
+        }
+        if (pick == null && !ranked.isEmpty()) pick = ranked.get(0);
+        if (pick != null) tts.setVoice(pick);
+        else if (lang != null && !lang.isEmpty()) tts.setLanguage(Locale.forLanguageTag(lang)); // a missing voice keeps the current one
         tts.speak(body, append ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH, null, id);
+    }
+
+    /** Installed voices that speak `lang`'s language, highest quality first, one that works offline before one that does not. */
+    private List<Voice> forLanguage(String lang) {
+        List<Voice> found = new ArrayList<>();
+        java.util.Set<Voice> all = tts.getVoices();
+        if (all == null || lang == null || lang.isEmpty()) return found;
+        String language = Locale.forLanguageTag(lang).getLanguage();
+        for (Voice v : all) {
+            if (v.getLocale().getLanguage().equals(language) && !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) found.add(v);
+        }
+        found.sort((x, y) -> y.getQuality() != x.getQuality() ? y.getQuality() - x.getQuality()
+                : x.isNetworkConnectionRequired() == y.isNetworkConnectionRequired() ? x.getName().compareTo(y.getName()) : x.isNetworkConnectionRequired() ? 1 : -1);
+        return found;
+    }
+
+    private static String quality(int q) {
+        return q >= Voice.QUALITY_VERY_HIGH ? "very high" : q >= Voice.QUALITY_HIGH ? "high" : q >= Voice.QUALITY_NORMAL ? "normal" : "low";
     }
 
     @JavascriptInterface
