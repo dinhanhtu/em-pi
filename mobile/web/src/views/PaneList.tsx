@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
-import { canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
+import { canApprove, rexPane, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
@@ -106,7 +106,7 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
-        {pane.agent && <button className="danger" onClick={() => void close()}>Close</button>}
+        {pane.agent && !rexPane(pane.paneId) && <button className="danger" onClick={() => void close()}>Close</button>}
       </div>
       {askNode}
       {error && <div className="error" role="alert">{error}</div>}

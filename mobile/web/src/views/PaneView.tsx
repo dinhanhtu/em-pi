@@ -154,7 +154,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             {!reading && (data?.agent || data?.launch === "shell") && (
               <button onClick={() => void clearScreen()}>Clear</button>
             )}
-            {data?.agent && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
+            {data?.agent && !rex && <AgentControls agent={data.agent} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
             {attachable && <SshPanel paneId={id} />}
           </div>
         )}
