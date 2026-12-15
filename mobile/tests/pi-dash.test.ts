@@ -192,3 +192,11 @@ test("a new deploy's hash prunes the last one's files and nothing under its own"
   expect(keptBundle("/pi/dx/ab12/snippets/x.js")?.body).toEqual(new Uint8Array([2]));
   expect(readdirSync(cacheDir).every((name) => name.startsWith("ab12__"))).toBe(true);
 });
+
+test("the panel tells the phone the Pi's own address, or that there is none", async () => {
+  process.env.EM_PI_DIRECT_URL = " https://pi.tail.ts.net ";
+  expect(await (await call("/pi/_direct"))!.json()).toEqual({ url: "https://pi.tail.ts.net" });
+  delete process.env.EM_PI_DIRECT_URL;
+  expect(await (await call("/pi/_direct"))!.json()).toEqual({ url: null });
+  expect(seen.path).not.toBe("/_direct"); // answered here, never asked of the Pi
+});

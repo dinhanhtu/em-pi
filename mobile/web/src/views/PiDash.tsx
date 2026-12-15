@@ -4,6 +4,7 @@ import { backTabHash } from "../tabMemory.ts";
 import { PANEL_RELOAD_SETTLE_MS, panelHealthAnswer, panelPageOf, panelReloadHint, panelRetryHint, piAutoLabel, piAutoRefreshDue, piPanelNote } from "../logic.ts";
 import { useStoredFlag } from "../hooks.ts";
 import { panelPlace, rememberPanelPlace } from "../panelPages.ts";
+import { directSrc, pickDirect } from "../piDirect.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
 /** How often the panel asks: while it is down, so it appears by itself once the Pi boots or the network heals;
@@ -39,9 +40,15 @@ async function askHealth(): Promise<"ok" | "ask" | "none"> {
 }
 
 /** The Raspberry Pi's own dashboard — player, library, browse, Bluetooth, Wi-Fi, system — proxied by this app under
- * `/pi/` rather than framed at the Pi's own address. The phone then needs nothing but em-pi: the Pi's own name is
- * tailnet-only, so a phone without Tailscale cannot reach it, and a cross-origin frame gives the page no way to say
- * why. Behind the proxy the panel is one same-origin page, and its data is whatever the Pi is serving right now.
+ * `/pi/`. The phone then needs nothing but em-pi: the Pi's own name is tailnet-only, so a phone without Tailscale
+ * cannot reach it, and a cross-origin frame gives the page no way to say why. Behind the proxy the panel is one
+ * same-origin page, and its data is whatever the Pi is serving right now.
+ *
+ * When this host sits far from the Pi the proxy is slow, so a phone that reaches the Pi's own tailnet name
+ * (`EM_PI_DIRECT_URL`) frames that instead and talks to the Pi itself. The choice is made when the frame mounts, and
+ * the proxy is the fallback: a direct frame whose Pi stops answering is replaced by the proxied one. A direct frame
+ * is cross-origin, so its page, scroll place and markup cannot be read — it keeps no place and takes no auto re-read
+ * (the Pi's page refreshes its own live parts).
  *
  * While the Pi is unreachable the proxy answers a JSON 502, which the frame would render as raw text and recover
  * from nothing on its own: so a small page ask comes first, a down panel shows its reason with a Retry, and the ask
@@ -80,6 +87,7 @@ export function PiDash() {
   const healthless = useRef(false); // a Pi that answers no /health: the page check alone keeps the beat
   const where = useRef<string>(panelPlace("pi")?.page ?? PI_TOP); // the page the panel stands at, followed as the frame moves
   const [at, setAt] = useState<string>(where.current); // what the frame is mounted at; it does not follow in-frame taps
+  const direct = useRef<string | null>(null); // the Pi's own origin the frame stands on; null: it stands on the proxy
   const [auto, setAuto] = useStoredFlag("pi-auto-refresh", true); // the panel re-reads a page that sits still
   const frame = useRef<HTMLIFrameElement | null>(null);
   const lastTouch = useRef(0); // a gesture inside the frame: the reader is using the page
@@ -127,8 +135,28 @@ export function PiDash() {
     nextAsk.current = Date.now() + PROBE_MS; // whatever happens next, this is when the panel will ask again
     setAsking(true);
     try {
+      const own = await pickDirect();
+      if (!alive.current) return;
+      if (own && (!frame.current || direct.current)) {
+        // The Pi answers on the phone's own path: the proxy's verdict is not this panel's, so it is not asked.
+        direct.current = own;
+        if (!frame.current) setAt(directSrc(own, target));
+        setNote(null);
+        return;
+      }
+      const wasDirect = direct.current !== null;
+      direct.current = null;
       const asked = await askPage(target);
       if (!alive.current) return;
+      if (wasDirect) {
+        // The direct path died under a mounted frame: the proxied one takes its place, or the notice says why not.
+        if (asked.status !== null && asked.status >= 200 && asked.status < 400) {
+          setAt(target);
+          setAttempt((n) => n + 1);
+        }
+        setNote(piPanelNote(asked.status, asked.message));
+        return;
+      }
       if (asked.status === 404 && target !== PI_TOP) {
         // A kept page the Pi no longer serves is not a dead panel: ask its top, and open there when that answers.
         const top = await askPage(PI_TOP);
@@ -200,6 +228,13 @@ export function PiDash() {
   useEffect(() => {
     const t = setInterval(() => {
       if (document.visibilityState !== "visible") return;
+      if (direct.current) {
+        // A frame on the Pi's own path is kept alive by that path: the proxy is not asked at all.
+        void pickDirect(true).then((own) => {
+          if (alive.current && !own) void check(where.current);
+        });
+        return;
+      }
       if (note === null && !healthless.current) {
         // The frame is up: a refused liveness ask never takes it on its own — the page check says why, so a
         // blip keeps the frame and a real death replaces it with the notice.
@@ -243,11 +278,17 @@ export function PiDash() {
     } catch {
       savedScroll.current = null; // a frame that left this origin has no readable place
     }
-    setAt(where.current);
-    setAttempt((n) => n + 1);
+    // A reload is where the way in is chosen again: the Pi's own address when the phone reaches it, else the proxy.
+    void pickDirect().then((own) => {
+      if (!alive.current) return;
+      direct.current = own;
+      setAt(own ? directSrc(own, where.current) : where.current);
+      setAttempt((n) => n + 1);
+    });
   }, []);
   useEffect(() => {
     const t = setInterval(() => {
+      if (direct.current) return; // a cross-origin frame cannot be watched, and the Pi's page refreshes itself
       if (!piAutoRefreshDue({ auto, up: note === null, visible: document.visibilityState === "visible", now: Date.now(), lastTouch: lastTouch.current, lastChange: lastChange.current })) return;
       remount();
     }, PROBE_MS);

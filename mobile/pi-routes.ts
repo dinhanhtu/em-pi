@@ -144,6 +144,8 @@ export async function handlePiDash(req: Request, url: URL, token: string | null)
   const denied = requireWrite(req, token);
   if (denied) return denied;
   if (url.pathname === PREFIX) return Response.redirect(`${url.origin}${PREFIX}/`, 301);
+  // The Pi's own address, for a phone that can reach it without this host (see web/src/piDirect.ts).
+  if (url.pathname === `${PREFIX}/_direct`) return Response.json({ url: (process.env.EM_PI_DIRECT_URL ?? "").trim() || null });
   const headers = new Headers();
   for (const [key, value] of req.headers) if (!BASE_HEADERS[key.toLowerCase()]) headers.set(key, value);
   if (req.method === "GET" && isBundle(url.pathname)) {
