@@ -197,7 +197,9 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
   with `MOBILE_AGENT_COMMANDS=name1,name2`. A plain shell pane is read-only.
 - **Diagrams**: closed `mermaid` (and `mmd`) and `dot`/`graphviz` fences in replies and docs draw as pictures on the phone. `plantuml`, `d2` and
   `dbml` fences draw only when `MOBILE_KROKI_URL` names a Kroki server (e.g. `https://kroki.io`, or one you host); the diagram text is sent
-  there, so it is off by default. A fence that cannot draw stays code.
+  there, so it is off by default. A fence that cannot draw stays code. As a systemd user service, set it in a drop-in such as
+  `~/.config/systemd/user/em-pi-mobile.service.d/kroki.conf` (`[Service]` / `Environment=MOBILE_KROKI_URL=https://kroki.io`), then
+  `systemctl --user daemon-reload` and restart the service; delete the drop-in to turn it off. The public kroki.io needs no account.
 - **Notifications** use Web Push from the installed PWA.
 
 ### Access token (required for anything that writes)
