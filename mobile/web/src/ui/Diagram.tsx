@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { svgSrc, type Diagram as Kind } from "../diagrams.ts";
+import { MathBlock } from "./Math.tsx";
 import { Mermaid } from "./Mermaid.tsx";
 
 // Graphviz is a wasm build of a megabyte or more: loaded when the first dot fence shows up, like Mermaid.
@@ -42,6 +43,7 @@ function Drawn({ code, draw }: { code: string; draw: () => Promise<string> }) {
 /** A closed diagram fence drawn as a picture. */
 export function Diagram({ kind, code }: { kind: Kind; code: string }) {
   if (kind.kind === "mermaid") return <Mermaid code={code} />;
+  if (kind.kind === "math") return <MathBlock tex={code} />;
   if (kind.kind === "dot") return <Drawn code={code} draw={() => loadViz().then((v) => v.renderString(code, { format: "svg" }))} />;
   return <Drawn code={code} draw={() => kroki(kind.engine, code)} />;
 }

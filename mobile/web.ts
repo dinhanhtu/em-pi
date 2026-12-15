@@ -30,6 +30,8 @@ const MIME: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".css": "text/css; charset=utf-8",
   ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
 };
 
 export async function serveStatic(pathname: string): Promise<Response> {

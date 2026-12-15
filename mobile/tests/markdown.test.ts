@@ -37,6 +37,19 @@ describe("markdown blocks", () => {
     expect(parseBlocks("**done**").map((x) => x.kind)).toEqual(["para"]);
     expect(parseBlocks("***").map((x) => x.kind)).toEqual(["rule"]);
   });
+
+  test("display math blocks: single-line, multi-line, and unclosed/inline edge cases", () => {
+    const b = parseBlocks("Before:\n$$\n\\sum_{i=1}^n i\n$$\n$$E = mc^2$$\nAfter");
+    expect(b).toEqual([
+      { kind: "para", text: "Before:" },
+      { kind: "math", text: "\\sum_{i=1}^n i" },
+      { kind: "math", text: "E = mc^2" },
+      { kind: "para", text: "After" },
+    ]);
+    expect(parseBlocks("$$a$$ + $$b$$")).toEqual([{ kind: "para", text: "$$a$$ + $$b$$" }]);
+    expect(parseBlocks("$$\nstill streaming")).toEqual([{ kind: "para", text: "$$\nstill streaming" }]);
+    expect(parseBlocks("$$$$")).toEqual([{ kind: "para", text: "$$$$" }]);
+  });
 });
 
 describe("links between project files", () => {

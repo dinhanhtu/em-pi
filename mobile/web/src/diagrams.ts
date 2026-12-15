@@ -1,7 +1,7 @@
-// Which code fences the app draws as pictures, and how. Mermaid and Graphviz render on the phone; plantuml, d2 and dbml
+// Which code fences the app draws as pictures, and how. Mermaid, Graphviz and math render on the phone; plantuml, d2 and dbml
 // go through the server's Kroki (diagram-routes.ts), which only draws them when its owner configured one.
 
-export type Diagram = { kind: "mermaid" } | { kind: "dot" } | { kind: "kroki"; engine: "plantuml" | "d2" | "dbml" };
+export type Diagram = { kind: "mermaid" } | { kind: "dot" } | { kind: "kroki"; engine: "plantuml" | "d2" | "dbml" } | { kind: "math" };
 
 const BY_LANG: Record<string, Diagram> = {
   mermaid: { kind: "mermaid" },
@@ -13,6 +13,9 @@ const BY_LANG: Record<string, Diagram> = {
   puml: { kind: "kroki", engine: "plantuml" },
   d2: { kind: "kroki", engine: "d2" },
   dbml: { kind: "kroki", engine: "dbml" },
+  math: { kind: "math" },
+  latex: { kind: "math" },
+  tex: { kind: "math" },
 };
 
 /** The way to draw a fence's language, or null when it is plain code. */

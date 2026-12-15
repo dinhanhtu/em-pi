@@ -90,6 +90,10 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .diagram svg { display: block; }
 /* Graphviz and Kroki draw black on transparent, so the picture brings its own paper instead of following the dark theme */
 .diagram img.picture { display: block; max-width: none; background: #fff; border-radius: 6px; }
+.msg .math-block { margin: 8px 0; padding: 4px 2px; overflow-x: auto; max-width: 100%; }
+.msg .math-block .katex-display { margin: 0; }
+.msg .math-inline { overflow-wrap: normal; }
+.math-block[hidden], .math-inline[hidden] { display: none; }
 
 .quota { margin: 0 0 10px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: grid; backdrop-filter: var(--glass-blur); box-shadow: var(--shadow-card), var(--glass-highlight); }
 .quota-body { display: grid; gap: 6px; padding-bottom: 8px; }

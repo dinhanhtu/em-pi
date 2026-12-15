@@ -3,10 +3,11 @@ import { type Align, type Block, anchorOf, outline, parseBlocks } from "../markd
 import { fenceLang } from "../logic.ts";
 import { diagramOf } from "../diagrams.ts";
 import { Diagram } from "./Diagram.tsx";
+import { MathBlock, MathInline } from "./Math.tsx";
 
-// A small subset on purpose: fenced code, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
+// A small subset on purpose: fenced code, math, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
-const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\)|\*[^*\s][^*\n]*\*)/g;
+const INLINE = /(`[^`\n]+`|\$\$(?:(?!\$\$)[^\n])+\$\$|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\)|\*[^*\s][^*\n]*\*)/g;
 const LINK = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/;
 const FILE_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
@@ -17,6 +18,10 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     const k = `${key}${i}`;
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) return <code key={k}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("$$") && part.endsWith("$$") && part.length > 4) {
+      const tex = part.slice(2, -2).trim();
+      if (tex) return <MathInline key={k} tex={tex} />;
+    }
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={k}>{inline(part.slice(2, -2), k, files)}</strong>;
     const link = LINK.exec(part);
     if (link) return <a key={k} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
@@ -39,6 +44,7 @@ function block(b: Block, key: string, files?: FileLinks, id?: string): ReactNode
   switch (b.kind) {
     case "heading": return <div key={key} id={id && `md-${id}`} className={`md-h md-h${Math.min(b.level, 3)}`}>{inline(b.text, key, files)}</div>;
     case "rule": return <hr key={key} className="md-rule" />;
+    case "math": return <MathBlock key={key} tex={b.text} />;
     case "quote": return <blockquote key={key} className="md-quote">{inline(b.text, key, files)}</blockquote>;
     case "para": return <p key={key} className="md-p">{inline(b.text, key, files)}</p>;
     case "list": return (

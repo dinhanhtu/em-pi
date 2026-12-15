@@ -8,6 +8,7 @@ export type Block =
   | { kind: "quote"; text: string }
   | { kind: "list"; items: { depth: number; marker: string; text: string }[] }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] }
+  | { kind: "math"; text: string }
   | { kind: "para"; text: string };
 
 const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
@@ -42,6 +43,30 @@ export function parseBlocks(text: string): Block[] {
     const h = HEADING.exec(line);
     if (h) { flush(); out.push({ kind: "heading", level: h[1]!.length, text: h[2]! }); continue; }
     if (RULE.test(line)) { flush(); out.push({ kind: "rule" }); continue; }
+    const trim = line.trim();
+    if (trim.startsWith("$$")) {
+      const rest = trim.slice(2);
+      if (trim.length > 4 && trim.endsWith("$$") && !trim.slice(2, -2).includes("$$")) {
+        const inner = trim.slice(2, -2).trim();
+        if (inner) { flush(); out.push({ kind: "math", text: inner }); continue; }
+      } else if (!rest.includes("$$")) {
+        const body: string[] = rest ? [rest] : [];
+        let end = -1;
+        for (let j = i + 1; j < lines.length; j++) {
+          const cur = lines[j]!;
+          const ctrim = cur.trim();
+          if (ctrim.endsWith("$$") && !ctrim.slice(0, -2).includes("$$")) {
+            const tail = ctrim.slice(0, -2).trim();
+            if (tail) body.push(tail);
+            end = j;
+            break;
+          }
+          body.push(cur);
+        }
+        const tex = body.join("\n").trim();
+        if (end >= 0 && tex) { flush(); out.push({ kind: "math", text: tex }); i = end; continue; }
+      }
+    }
     if (/^\s{0,3}>/.test(line)) {
       flush();
       const quoted: string[] = [];

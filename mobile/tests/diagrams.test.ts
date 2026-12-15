@@ -3,10 +3,13 @@ import { handleDiagram } from "../diagram-routes.ts";
 import { diagramOf, svgSrc } from "../web/src/diagrams.ts";
 
 describe("diagramOf", () => {
-  test("mermaid, graphviz and kroki languages are pictures, with their aliases", () => {
+  test("mermaid, graphviz, math and kroki languages are pictures, with their aliases", () => {
     expect(diagramOf("mermaid")).toEqual({ kind: "mermaid" });
     expect(diagramOf("mmd")).toEqual({ kind: "mermaid" });
     expect(diagramOf("graphviz")).toEqual({ kind: "dot" });
+    expect(diagramOf("math")).toEqual({ kind: "math" });
+    expect(diagramOf("latex")).toEqual({ kind: "math" });
+    expect(diagramOf("tex")).toEqual({ kind: "math" });
     expect(diagramOf("puml")).toEqual({ kind: "kroki", engine: "plantuml" });
     expect(diagramOf("d2")).toEqual({ kind: "kroki", engine: "d2" });
     expect(diagramOf("dbml")).toEqual({ kind: "kroki", engine: "dbml" });
