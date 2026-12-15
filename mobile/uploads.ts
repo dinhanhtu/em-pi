@@ -29,7 +29,7 @@ export function imageType(b: Uint8Array): "png" | "jpg" | "gif" | "webp" | null 
   return null;
 }
 
-function purge(dir: string, now: number): void {
+export function purge(dir: string, now: number): void {
   for (const name of readdirSync(dir)) {
     try {
       if (now - statSync(join(dir, name)).mtimeMs > KEEP_MS) unlinkSync(join(dir, name));

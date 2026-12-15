@@ -10,6 +10,7 @@ export const go = (path: string): void => {
 };
 
 export const terminalHash = (id: string): string => `#/terminal/${encodeURIComponent(id)}`;
+export const consoleHash = (id: string): string => `#/console/${encodeURIComponent(id)}`;
 export const gitHash = (id: string): string => `#/git/${encodeURIComponent(id)}`;
 
 /** Notification links arrive as /?pane=%12 the daily summary opens /?view=stats, and the Android app opens /?share=1 after another app shared something: turn that into a hash route once.

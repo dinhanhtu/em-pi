@@ -5,7 +5,7 @@ import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes, unmuteLabel } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
-import { gitHash, go, paneHash, terminalHash } from "../router.ts";
+import { consoleHash, gitHash, go, paneHash, terminalHash } from "../router.ts";
 import { walkOrder } from "../walk.ts";
 import { flipPeek, readsTranscript } from "../peek.ts";
 import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
@@ -129,6 +129,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
         {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
         {attachable && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
+        <button onClick={() => go(consoleHash(id))}>Console</button>
         <button onClick={() => go(gitHash(id))}>Git</button>
         {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
         {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}

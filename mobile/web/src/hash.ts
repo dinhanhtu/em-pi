@@ -17,6 +17,7 @@ export function parseHash(hash: string): Route {
   const arg = id ? decodeSeg(id) : "";
   if (name === "pane" && arg) return { name: "pane", id: arg };
   if (name === "terminal" && arg) return { name: "terminal", id: arg };
+  if (name === "console" && arg) return { name: "console", id: arg };
   if (name === "git" && arg) return { name: "git", id: arg };
   if (name === "session" && arg) {
     const pos = Number(at);

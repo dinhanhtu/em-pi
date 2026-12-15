@@ -1,0 +1,63 @@
+// The Console view: commands run in the pane's project folder with their output kept, no terminal screen.
+// GET  /api/panes/<id>/console               -> {cwd, runs: [{id, command, started, ended, exit, output (the end of it), shortened}]}  (newest first)
+// POST /api/panes/<id>/console {command}     -> {run}
+// GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
+// POST /api/panes/<id>/console/<run>/stop    -> {ok}
+// GET  /api/panes/<id>/console/recent        -> {files: [{path, mtime, size}]}   (relative to cwd, newest first)
+// POST /api/panes/<id>/console/upload?name=  raw body -> {path}   (a file to name in a command)
+// The folder is the pane's project; the browser never names a directory.
+
+import { basename } from "node:path";
+import { PANE_ID_RE } from "./agents.ts";
+import { isAuthed, requireWrite } from "./auth.ts";
+import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
+import { findRun, listRuns, startRun, summary } from "./console-runs.ts";
+import { projectCwd } from "./pane-session.ts";
+import { resolve } from "./screen.ts";
+
+const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
+export const MAX_COMMAND_CHARS = 4000;
+
+export async function handleConsole(req: Request, url: URL, token: string | null): Promise<Response | null> {
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|[0-9a-f]{8}(?:\/stop)?))?$/);
+  if (!m) return null;
+  const sub = m[2];
+  const write = req.method === "POST";
+  if (!write && req.method !== "GET") return null;
+  if (write && (sub === "recent" || (sub !== undefined && sub !== "upload" && !sub.endsWith("/stop")))) return null;
+  if (!write && (sub === "upload" || sub?.endsWith("/stop"))) return null;
+  const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
+  if (denied) return denied;
+
+  const paneId = decodeURIComponent(m[1]!);
+  if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
+  const r = await resolve(paneId);
+  if ("ok" in r) return fail(r.status, r.error);
+  const cwd = await projectCwd(r.pane, r.target);
+
+  if (!write) {
+    if (sub === "recent") return Response.json({ ok: true, files: await recentFiles(cwd) });
+    if (sub) {
+      const run = findRun(cwd, sub);
+      return run ? Response.json({ ok: true, run: summary(run, true) }) : fail(404, "That run is no longer kept.");
+    }
+    return Response.json({ ok: true, cwd, runs: listRuns(cwd).map((x) => summary(x)) });
+  }
+  if (sub === "upload") {
+    if (Number(req.headers.get("content-length") ?? 0) > MAX_FILE_BYTES) return fail(413, "File is too large (50 MB at most).");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_FILE_BYTES) return fail(413, "File must be 1 byte to 50 MB.");
+    return Response.json({ ok: true, path: await saveFile(basename(url.searchParams.get("name") ?? "file"), bytes) });
+  }
+  if (sub) {
+    const run = findRun(cwd, sub.slice(0, 8));
+    if (!run) return fail(404, "That run is no longer kept.");
+    run.stop();
+    return Response.json({ ok: true });
+  }
+  const body = (await req.json().catch(() => null)) as { command?: unknown } | null;
+  const command = typeof body?.command === "string" ? body.command.trim() : "";
+  if (!command || command.length > MAX_COMMAND_CHARS) return fail(400, `A command is 1-${MAX_COMMAND_CHARS} characters.`);
+  const run = startRun(cwd, command);
+  return typeof run === "string" ? fail(429, run) : Response.json({ ok: true, run: summary(run) });
+}

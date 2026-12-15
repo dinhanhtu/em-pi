@@ -14,6 +14,7 @@ import { handleApproval } from "./approval-routes.ts";
 import { handleAsk } from "./ask-routes.ts";
 import { handleGhost } from "./ghost-routes.ts";
 import { handleSteward } from "./steward-routes.ts";
+import { handleConsole } from "./console-routes.ts";
 import { handleGit } from "./git-routes.ts";
 import { handleOpen } from "./open-routes.ts";
 import { handlePcnode } from "./pcnode-routes.ts";
@@ -81,6 +82,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleReply(req, url, token)) ??
     (await handlePiDash(req, url, token)) ??
     (await handlePcnode(req, url, token)) ??
+    (await handleConsole(req, url, token)) ??
     (await handleGit(req, url, token)) ??
     (await handleDigest(req, url, token, digest)) ??
     (await handlePrefs(req, url, token, store))

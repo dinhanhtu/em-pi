@@ -1,0 +1,114 @@
+import { useRef, useState } from "react";
+import { get, post, upload } from "../api.ts";
+import { insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { usePoll } from "../hooks.ts";
+import { sizeLabel, timeAgo } from "../logic.ts";
+import { go, paneHash } from "../router.ts";
+import { PaperclipIcon, BackIcon } from "../ui/icons.tsx";
+import "../ui/console.css";
+
+interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; shortened: boolean }
+interface RecentFile { path: string; mtime: number; size: number }
+
+// Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
+const SNIPPETS = ["|", "/", "~", "-", "--", "&&", ">", "$", "*", '"', "'", ".", "../", "2>&1"];
+
+/** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
+export function ConsoleView({ id }: { id: string }) {
+  const base = `/api/panes/${encodeURIComponent(id)}/console`;
+  const list = usePoll<{ cwd: string; runs: Run[] }>(base, 1000);
+  const [line, setLine] = useState("");
+  const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
+  const [error, setError] = useState<string | null>(null);
+  const [recent, setRecent] = useState(false);
+  const [full, setFull] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const runs = list.data?.runs ?? [];
+  const running = runs.find((r) => r.ended === null);
+  const history = runs.map((r) => r.command).reverse().filter((c, i, all) => all.indexOf(c) === i);
+  const files = usePoll<{ files: RecentFile[] }>(recent ? `${base}/recent` : null);
+
+  const put = (text: string, spaced = false) => {
+    const el = field.current;
+    const out = insertAt(line, el?.selectionStart ?? line.length, el?.selectionEnd ?? line.length, text, spaced);
+    setLine(out.value);
+    setAt(null);
+    requestAnimationFrame(() => el?.setSelectionRange(out.caret, out.caret));
+  };
+  const step = (dir: -1 | 1) => {
+    const next = stepHistory(history, at ?? history.length, dir);
+    setAt(next);
+    setLine(history[next] ?? "");
+  };
+  const run = () => {
+    const command = line.trim();
+    if (!command) return;
+    setError(null);
+    post(base, { command }).then(() => { setLine(""); setAt(null); list.reload(); }, (err: Error) => setError(err.message));
+  };
+  const attach = async (picked: FileList | null) => {
+    for (const file of Array.from(picked ?? [])) {
+      setUploading((n) => n + 1);
+      try {
+        const r = await upload<{ path: string }>(`${base}/upload?name=${encodeURIComponent(file.name)}`, file);
+        put(shellWord(r.path), true);
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+    if (picker.current) picker.current.value = "";
+  };
+
+  return (
+    <div className="pane">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
+        <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
+        {running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
+      </header>
+      {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+      <div className="console-log">
+        {runs.length === 0 && !list.error && <div className="notice">Run a command in {list.data?.cwd ?? "the project folder"}. Its output stays here.</div>}
+        {runs.map((r) => (
+          <section key={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
+            <header>
+              <code>$ {r.command}</code>
+              <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}</small>
+              <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
+            </header>
+            {(full[r.id] ?? r.output) && <pre>{full[r.id] ?? r.output}</pre>}
+            {r.shortened && full[r.id] === undefined && (
+              <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
+            )}
+          </section>
+        ))}
+      </div>
+      {recent && (
+        <div className="console-files" role="group" aria-label="Recent files">
+          {!files.data && <div className="notice">Loading…</div>}
+          {files.data?.files.length === 0 && <div className="notice">No files here.</div>}
+          {files.data?.files.map((f) => (
+            <button key={f.path} onClick={() => { put(shellWord(f.path), true); setRecent(false); }}><span>{f.path}</span><small>{sizeLabel(f.size)} · {timeAgo(f.mtime)}</small></button>
+          ))}
+        </div>
+      )}
+      <div className="keys" role="toolbar" aria-label="Command keys" onMouseDown={(e) => e.preventDefault()}>
+        <button aria-label="Previous command" onClick={() => step(-1)}>{"\u2191"}</button>
+        <button aria-label="Next command" onClick={() => step(1)}>{"\u2193"}</button>
+        {SNIPPETS.map((s) => <button key={s} aria-label={`Type ${s}`} onClick={() => put(s)}>{s}</button>)}
+        <button aria-label="Clear the command" onClick={() => { setLine(""); setAt(null); }}>Clear</button>
+      </div>
+      <form className="console-input" onSubmit={(e) => { e.preventDefault(); run(); }}>
+        <input ref={picker} type="file" multiple hidden onChange={(e) => void attach(e.target.files)} />
+        <button type="button" className="attach-btn" aria-label="Attach a file" disabled={uploading > 0} onClick={() => picker.current?.click()}><PaperclipIcon /></button>
+        <button type="button" aria-pressed={recent} onClick={() => setRecent(!recent)}>Recent</button>
+        <input ref={field} type="text" value={line} placeholder="command" aria-label="Command" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" onChange={(e) => { setLine(e.target.value); setAt(null); }} />
+        <button type="submit" className="primary" disabled={!line.trim()}>Run</button>
+      </form>
+    </div>
+  );
+}
