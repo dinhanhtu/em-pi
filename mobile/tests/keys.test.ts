@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { isAllowedKey } from "../agents.ts";
-import { repeatsOnHold, withMods } from "../web/src/keys.ts";
+import { padSteps, repeatsOnHold, withMods } from "../web/src/keys.ts";
 
 const none = { ctrl: false, alt: false };
 
@@ -23,6 +23,14 @@ test("every key the buttons can build is one the server accepts", () => {
   for (const k of ["r", "Z"]) for (const m of mods.slice(0, 2)) expect(isAllowedKey(withMods(k, m))).toBe(true);
   expect(isAllowedKey(withMods("7", mods[1]!))).toBe(true);
   expect(withMods("7", mods[0]!)).toBe("7"); // Ctrl does not fit a digit, so nothing is sent for it
+});
+
+test("the arrow pad turns a drag into arrow keys and carries a partial step into the next move", () => {
+  expect(padSteps(10, -10).keys).toEqual([]);
+  expect(padSteps(50, 0, 24)).toEqual({ keys: ["Right", "Right"], rx: 2, ry: 0 });
+  expect(padSteps(-24, 48, 24).keys).toEqual(["Down", "Down", "Left"]);
+  expect(padSteps(0, -30, 24)).toEqual({ keys: ["Up"], rx: 0, ry: -6 });
+  expect(padSteps(0, 2400, 24).keys).toHaveLength(6); // a flick cannot flood the pane
 });
 
 test("movement keys repeat on a hold; keys that say something to the agent send once", () => {

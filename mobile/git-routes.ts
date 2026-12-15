@@ -5,8 +5,8 @@
 //   q: message or author contains it, any case; path: touched that file or folder; since/until: YYYY-MM-DD, inclusive)
 // GET  /api/panes/<id>/git/commit?hash=          -> {commit: {..., body, files: [{path, from?, status}]}}
 // GET  /api/panes/<id>/git/commit?hash=&path=    -> {diff, truncated}   (that file's change in the commit)
-// GET  /api/panes/<id>/git/docs                  -> {docs: [path]}   (Markdown files git knows, git-docs.ts)
-// GET  /api/panes/<id>/git/doc?path=             -> {text, truncated}   (one of them, at most 200 KB)
+// GET  /api/panes/<id>/git/docs                  -> {docs: [path]}   (Markdown files and archify diagram pages git knows, git-docs.ts)
+// GET  /api/panes/<id>/git/doc?path=             -> {text, truncated}   (one of them: Markdown at most 200 KB, a page whole up to 8 MB)
 // POST /api/panes/<id>/git {action, paths? | branch?}: stage, unstage, stage-all, unstage-all, commit {message}, switch, create.
 //   commit answers {ok, commit: "<short hash>"}.
 // The repository is the one the pane's project is in; the browser never names a directory.

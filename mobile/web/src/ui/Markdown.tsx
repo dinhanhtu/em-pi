@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { type Align, type Block, anchorOf, outline, parseBlocks } from "../markdown.ts";
-import { fenceLang, isDiagramLang } from "../logic.ts";
-import { Mermaid } from "./Mermaid.tsx";
+import { fenceLang } from "../logic.ts";
+import { diagramOf } from "../diagrams.ts";
+import { Diagram } from "./Diagram.tsx";
 
 // A small subset on purpose: fenced code, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
@@ -68,7 +69,8 @@ export function Markdown({ text, files }: { text: string; files?: FileLinks }) {
         if (i % 2 !== 1) return parseBlocks(seg).map((b, j) => block(b, `${i}-${j}`, files, b.kind === "heading" ? heads[n++]?.slug : undefined));
         // an open fence (the last segment, still streaming) stays code until its closing ``` lands
         const { lang, code } = fenceLang(seg);
-        if (isDiagramLang(lang) && i < segs.length - 1) return <Mermaid key={i} code={code} />;
+        const diagram = diagramOf(lang);
+        if (diagram && i < segs.length - 1) return <Diagram key={i} kind={diagram} code={code} />;
         return <pre className="code" key={i}>{code}</pre>;
       })}
     </>

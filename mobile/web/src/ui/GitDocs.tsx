@@ -5,10 +5,13 @@ import { CopyButton } from "./CopyButton.tsx";
 import { outline, resolveDocLink } from "../markdown.ts";
 import { recallDoc, rememberDoc } from "../docMemory.ts";
 import { Markdown } from "./Markdown.tsx";
+import { PagePreview } from "./PagePreview.tsx";
 
 const SEARCH_FROM = 8;
 
-/** The project's Markdown files: pick one to read it as a page. */
+const isPage = (path: string) => path.endsWith(".html");
+
+/** The project's Markdown files, and the diagram pages archify wrote: pick one to read it as a page. */
 export function GitDocs({ base }: { base: string }) {
   const [docs, setDocs] = useState<string[] | null>(null);
   const [open, setOpenRaw] = useState<string | null>(() => recallDoc(base));
@@ -17,7 +20,7 @@ export function GitDocs({ base }: { base: string }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const pending = useRef("");
-  const heads = useMemo(() => (doc ? outline(doc.text) : []), [doc]);
+  const heads = useMemo(() => (doc && open && !isPage(open) ? outline(doc.text) : []), [doc, open]);
   const jump = (anchor: string) => document.getElementById(`md-${anchor}`)?.scrollIntoView({ block: "start" });
   // A link into another file waits for that file to arrive before scrolling.
   useEffect(() => {
@@ -41,7 +44,8 @@ export function GitDocs({ base }: { base: string }) {
         </div>
         {error && <div className="error" role="alert">{error}</div>}
         {!doc && !error && <div className="notice">Loading…</div>}
-        {doc && (
+        {doc && isPage(open) && <PagePreview html={doc.text} title={open} />}
+        {doc && !isPage(open) && (
           <div className="msg assistant md-file">
             {heads.length >= 4 && (
               <details className="md-toc">
@@ -60,10 +64,10 @@ export function GitDocs({ base }: { base: string }) {
   const shown = filterWords(docs ?? [], query, (p) => p);
   const filtering = query.trim() !== "";
   return (
-    <section className="git-section" aria-label="Markdown files">
+    <section className="git-section" aria-label="Documents">
       {error && <div className="error" role="alert">{error}</div>}
-      {docs && docs.length === 0 && <div className="notice">No Markdown files in this project.</div>}
-      {!docs && !error && <div className="notice">Looking for Markdown files…</div>}
+      {docs && docs.length === 0 && <div className="notice">No Markdown files or diagram pages in this project.</div>}
+      {!docs && !error && <div className="notice">Looking for documents…</div>}
       {((docs && docs.length > SEARCH_FROM) || query !== "") && (
         <div className="find-bar">
           <input

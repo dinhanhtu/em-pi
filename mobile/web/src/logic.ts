@@ -811,6 +811,3 @@ export function fenceLang(seg: string): { lang: string; code: string } {
   const [lang = ""] = seg.slice(0, nl).trim().split(/\s+/);
   return { lang: lang.toLowerCase(), code: seg.slice(nl + 1) };
 }
-
-/** Fences whose language the app draws as a picture instead of text. */
-export const isDiagramLang = (lang: string): boolean => lang === "mermaid";

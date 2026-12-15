@@ -3,6 +3,7 @@ import { useDraft, useKeyHold, useRecent, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
 import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
+import { ArrowPad } from "./ArrowPad.tsx";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
@@ -63,6 +64,7 @@ export function QuickKeys({ onKey, mods, onMods }: Pick<Props, "onKey"> & { mods
   };
   return (
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
+      <ArrowPad onKey={onKey} />
       {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}

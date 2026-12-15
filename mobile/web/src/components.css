@@ -36,6 +36,7 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .keys { display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; padding: 6px calc(4px + var(--safe-right)) 6px calc(4px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--border); }
 .keys button { flex: none; min-width: 48px; min-height: 44px; padding: 0; font-family: ui-monospace, monospace; font-size: 14px; }
 .recent-cmds button { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; }
+.keys .arrow-pad { touch-action: none; }
 .keys button[aria-pressed="true"] { background: var(--accent-grad); border-color: color-mix(in oklab, var(--accent) 75%, white 25%); color: var(--accent-fg); box-shadow: var(--glow); }
 .composer { display: flex; gap: 8px; align-items: flex-end; padding: 8px calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); }
 .composer textarea { flex: 1; field-sizing: content; min-height: 44px; max-height: 120px; resize: none; padding: 10px 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--input-bg); line-height: 1.3; }
@@ -87,6 +88,8 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .diagram { margin: 6px 0; padding: 10px; background: var(--screen-bg); border-radius: 8px; overflow: auto; max-width: 100%; }
 /* the renderer sizes the svg to the drawing, so a wide diagram keeps readable text and scrolls sideways */
 .diagram svg { display: block; }
+/* Graphviz and Kroki draw black on transparent, so the picture brings its own paper instead of following the dark theme */
+.diagram img.picture { display: block; max-width: none; background: #fff; border-radius: 6px; }
 
 .quota { margin: 0 0 10px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: grid; backdrop-filter: var(--glass-blur); box-shadow: var(--shadow-card), var(--glass-highlight); }
 .quota-body { display: grid; gap: 6px; padding-bottom: 8px; }
@@ -488,6 +491,11 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .flow-what { font: 13px ui-monospace, monospace; color: var(--muted); }
 
 .md-file { max-width: 100%; margin: 4px 0; }
+.page-frame { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
+.page-frame iframe { display: block; width: 100%; height: 70vh; height: 70dvh; border: 0; border-radius: 8px; background: #fff; }
+.page-expand { align-self: flex-end; }
+.page-full { position: fixed; inset: 0; z-index: 50; margin: 0; padding: 6px; background: var(--bg, #fff); }
+.page-full iframe { flex: 1; height: auto; border-radius: 0; }
 .md-file .md-doc { text-decoration: underline; }
 .md-file .md-h { scroll-margin-top: 12px; }
 .md-toc { margin: 4px 0 8px; }

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_DOC_BYTES, listDocs, readDoc } from "../git-docs.ts";
+import { MAX_DOC_BYTES, MAX_PAGE_BYTES, listDocs, readDoc } from "../git-docs.ts";
 
 let dir = "", outside = "";
 const saved = { global: process.env.GIT_CONFIG_GLOBAL, system: process.env.GIT_CONFIG_SYSTEM };
@@ -32,6 +32,9 @@ beforeAll(() => {
   put(".gitignore", "ignored/\n");
   put("ignored/skip.md", "ignored\n");
   put("big.md", "x".repeat(MAX_DOC_BYTES + 500));
+  put("docs/flow.html", '<!DOCTYPE html><html><head><meta name="generator" content="archify 3.3.5"></head><body>d</body></html>');
+  put("index.html", "<!DOCTYPE html><html><head><title>app</title></head></html>");
+  put("docs/huge.html", `<meta name="generator" content="archify 3.3.5">${"x".repeat(MAX_PAGE_BYTES)}`);
   symlinkSync(join(outside, "secret.md"), join(dir, "link.md"));
   sh("add", "-A");
   sh("commit", "-q", "-m", "first");
@@ -51,6 +54,15 @@ describe("a project's Markdown files", () => {
     expect(docs).toContain("docs/guide.md");
     expect(docs).not.toContain("ignored/skip.md");
     expect(docs).not.toContain("docs/notes.txt");
+  });
+
+  test("an html file is listed only when archify made it, and is read whole or refused", async () => {
+    const docs = await listDocs(dir);
+    expect(docs).toContain("docs/flow.html");
+    expect(docs).not.toContain("index.html");
+    expect(await readDoc(dir, "docs/flow.html")).toMatchObject({ ok: true, truncated: false, text: expect.stringContaining("<body>d</body>") });
+    expect(await readDoc(dir, "docs/huge.html")).toMatchObject({ ok: false, status: 413 });
+    expect(await readDoc(dir, "index.html")).toMatchObject({ ok: false, status: 404 });
   });
 
   test("reads a listed file, including one not yet added", async () => {
