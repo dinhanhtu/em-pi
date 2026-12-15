@@ -3,11 +3,8 @@
 // Nothing here saves anything: the text goes back to the phone, where a person reads it and decides. It takes a minute, so it is
 // a job the phone polls (a plain request would be cut by the server's idle timeout).
 
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { askOmp } from "./oneshot.ts";
 import { MODEL_RE } from "./routine-models.ts";
 import { isFolder } from "./routine-projects.ts";
 import { type Done, EXAMPLES, MAX_ROUTINE_BYTES, em, fail, validated } from "./routine-files.ts";
@@ -57,19 +54,6 @@ function prompt(instruction: string, current: string | null, examples: string[],
   return `${GUIDE}\n\n${ex}${edit}${where}\n\nThe request:\n${instruction.trim()}`;
 }
 
-function omp(text: string, model: string | null): Promise<{ ok: true; out: string } | { ok: false; error: string }> {
-  const cwd = mkdtempSync(join(tmpdir(), "routine-draft-"));
-  const args = ["-p", "--no-tools", "--no-session", "--no-extensions", "--no-skills", "--no-rules", "--no-context-files", "--no-lsp", "--no-title", ...(model ? ["--model", model] : []), text];
-  return new Promise((done) => {
-    const child = execFile(process.env.EM_ROUTINE_OMP_BIN || "omp", args, { cwd, timeout: 150_000, maxBuffer: 1024 * 1024 }, (e, out, err) => {
-      rmSync(cwd, { recursive: true, force: true });
-      done(e ? { ok: false, error: `omp did not answer: ${String(err || e.message).trim().slice(0, 200)}` } : { ok: true, out: String(out) });
-    });
-    child.stdin?.end(); // omp -p waits for the end of a piped stdin before it starts
-
-  });
-}
-
 /** The YAML in an answer: its first fenced block, else the whole answer when it already starts like a routine. */
 export function yamlOf(answer: string): string | null {
   const fenced = answer.match(/```(?:ya?ml)?[ \t]*\n([\s\S]*?)```/);
@@ -88,7 +72,7 @@ async function work(job: Draft, instruction: string, current: string | null, nam
     const base = prompt(instruction, current, shown.map((r) => r.out), project);
     let ask = base;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const a = await omp(ask, model);
+      const a = await askOmp(ask, model);
       if (!a.ok) throw new Error(a.error);
       const raw = yamlOf(a.out);
       if (!raw) throw new Error("The agent answered without a routine file.");

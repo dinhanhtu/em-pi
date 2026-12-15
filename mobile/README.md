@@ -1211,6 +1211,18 @@ chip by *Reload* turns this off on that phone, on by default (`piAutoRefreshDue`
 - Tests: `bun test mobile/tests` (status heuristic, ANSI parser, sorting, filtering,
   transcript grouping). The bundle is about 75 KB gzipped.
 
+## The steward (pane view)
+
+An agent pane shows a steward band above the transcript: status, model, context fill and git on one line, and a
+report in plain words. Tap the speaker to hear it; tap the band to ask a typed or spoken question, write a fresh
+report, or choose the model, a standing "what to cover" line, speaking a run's end and an automatic report.
+It only reports: the model runs with no tools and nothing is typed into the pane.
+
+- `POST /api/panes/:id/steward` `{ask?, focus?, model?}` starts a job (needs the write token) and returns `{id}`.
+- `GET /api/steward/:id` returns `{state: working|done|failed, text?, error?, model}`; a job is kept 15 minutes.
+- Runs headless `omp -p --no-tools` (`EM_ROUTINE_OMP_BIN` overrides the binary), the way routine drafts do.
+- Voice is the browser's speech synthesis and recognition; the mic is hidden where recognition is missing.
+
 ## Routine questions (Inbox)
 
 When `em routine` runs a recurring day flow and reaches a step that needs a human decision, it

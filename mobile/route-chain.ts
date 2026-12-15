@@ -13,6 +13,7 @@ import { handleAnswer } from "./answer-routes.ts";
 import { handleApproval } from "./approval-routes.ts";
 import { handleAsk } from "./ask-routes.ts";
 import { handleGhost } from "./ghost-routes.ts";
+import { handleSteward } from "./steward-routes.ts";
 import { handleGit } from "./git-routes.ts";
 import { handleOpen } from "./open-routes.ts";
 import { handlePcnode } from "./pcnode-routes.ts";
@@ -71,6 +72,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handlePanePin(req, url, token)) ??
     (await handlePaneName(req, url, token)) ??
     (await handleGhost(req, url, token)) ??
+    (await handleSteward(req, url, token)) ??
     (await handlePins(req, url, token)) ??
     (await handleSnippets(req, url, token)) ??
     (await handleAnswer(req, url, token)) ??
