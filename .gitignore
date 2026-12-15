@@ -7,3 +7,4 @@ mobile/web/dist
 # one per pass of the em-pi-features routine
 .em/agy-conversation-*
 .em/claude-started-*
+/.em

@@ -55,3 +55,15 @@ export function rememberDoc(base: string, path: string | null): void {
     localStorage.setItem(OPEN_DOC_KEY, withDoc(localStorage.getItem(OPEN_DOC_KEY), base, path, Date.now()));
   } catch {}
 }
+
+export const gitTabScrollKey = (base: string, tab: "changes" | "history"): string => `git:${base}:${tab}`;
+export const docListScrollKey = (base: string): string => `git:${base}:docs`;
+export const docScrollKey = (base: string, path: string): string => `git:${base}:doc:${path}`;
+
+/** Which scroll key Docs holds now, or null while loading or showing an HTML page (so `0` never overwrites a saved spot). */
+export function docScrollTarget(base: string, open: string | null, loadedPath: string | null, docsLoaded: boolean): string | null {
+  if (!docsLoaded) return null;
+  if (open === null) return docListScrollKey(base);
+  if (open.endsWith(".html") || loadedPath !== open) return null;
+  return docScrollKey(base, open);
+}

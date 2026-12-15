@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { get } from "../api.ts";
+import { useScrollTarget } from "../hooks.ts";
 import { filterWords } from "../logic.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { outline, resolveDocLink } from "../markdown.ts";
-import { recallDoc, rememberDoc } from "../docMemory.ts";
+import { docScrollKey, docScrollTarget, recallDoc, rememberDoc } from "../docMemory.ts";
+import { forgetPlace, rememberPlace } from "../scrollMemory.ts";
 import { Markdown } from "./Markdown.tsx";
 import { PagePreview } from "./PagePreview.tsx";
 
@@ -12,27 +14,46 @@ const SEARCH_FROM = 8;
 const isPage = (path: string) => path.endsWith(".html");
 
 /** The project's Markdown files, and the diagram pages archify wrote: pick one to read it as a page. */
-export function GitDocs({ base }: { base: string }) {
+export function GitDocs({ base, scroller }: { base: string; scroller?: RefObject<HTMLElement | null> }) {
   const [docs, setDocs] = useState<string[] | null>(null);
   const [open, setOpenRaw] = useState<string | null>(() => recallDoc(base));
   const setOpen = (path: string | null) => (setOpenRaw(path), rememberDoc(base, path));
-  const [doc, setDoc] = useState<{ text: string; truncated: boolean } | null>(null);
+  const [doc, setDoc] = useState<{ path: string; text: string; truncated: boolean } | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const pending = useRef("");
-  const heads = useMemo(() => (doc && open && !isPage(open) ? outline(doc.text) : []), [doc, open]);
-  const jump = (anchor: string) => document.getElementById(`md-${anchor}`)?.scrollIntoView({ block: "start" });
+  const fallbackBox = useRef<HTMLElement | null>(null);
+  const box = scroller ?? fallbackBox;
+  const current = doc && doc.path === open ? doc : null;
+  const scrollKey = docScrollTarget(base, open, current?.path ?? null, docs !== null);
+  const cancelChase = useScrollTarget(box, scrollKey);
+  const heads = useMemo(() => (current && open && !isPage(open) ? outline(current.text) : []), [current, open]);
+  const jump = (anchor: string) => {
+    cancelChase();
+    document.getElementById(`md-${anchor}`)?.scrollIntoView({ block: "start" });
+    if (scrollKey && box.current) rememberPlace(scrollKey, box.current.scrollTop);
+  };
   // A link into another file waits for that file to arrive before scrolling.
   useEffect(() => {
-    if (doc && pending.current) setTimeout(() => (jump(pending.current), (pending.current = "")), 0);
-  }, [doc]);
+    if (!current || !pending.current) return;
+    const anchor = pending.current;
+    pending.current = "";
+    const timer = setTimeout(() => jump(anchor), 0);
+    return () => clearTimeout(timer);
+  }, [current]);
 
   useEffect(() => {
-    get<{ docs: string[] }>(`${base}/docs`).then((r) => setDocs(r.docs), (e: Error) => setError(e.message));
+    let alive = true;
+    get<{ docs: string[] }>(`${base}/docs`).then((r) => alive && setDocs(r.docs), (e: Error) => alive && setError(e.message));
+    return () => { alive = false; };
   }, [base]);
   useEffect(() => {
     setDoc(null);
-    if (open) get<{ text: string; truncated: boolean }>(`${base}/doc?path=${encodeURIComponent(open)}`).then(setDoc, (e: Error) => setError(e.message));
+    if (!open) return;
+    let alive = true;
+    get<{ text: string; truncated: boolean }>(`${base}/doc?path=${encodeURIComponent(open)}`)
+      .then((r) => alive && setDoc({ path: open, ...r }), (e: Error) => alive && setError(e.message));
+    return () => { alive = false; };
   }, [base, open]);
 
   if (open) {
@@ -43,9 +64,9 @@ export function GitDocs({ base }: { base: string }) {
           <h2 className="doc-path">{open}</h2>
         </div>
         {error && <div className="error" role="alert">{error}</div>}
-        {!doc && !error && <div className="notice">Loading…</div>}
-        {doc && isPage(open) && <PagePreview html={doc.text} title={open} />}
-        {doc && !isPage(open) && (
+        {!current && !error && <div className="notice">Loading…</div>}
+        {current && isPage(open) && <PagePreview html={current.text} title={open} />}
+        {current && !isPage(open) && (
           <div className="msg assistant md-file">
             {heads.length >= 4 && (
               <details className="md-toc">
@@ -53,9 +74,20 @@ export function GitDocs({ base }: { base: string }) {
                 {heads.map((h) => <button key={h.slug} data-track="Jump to a heading" style={{ paddingLeft: (h.level - 1) * 14 }} onClick={() => jump(h.slug)}>{h.text}</button>)}
               </details>
             )}
-            <Markdown text={doc.text} files={{ resolve: (h) => resolveDocLink(open, h, docs ?? []), open: (p, a) => (a && p !== open ? (pending.current = a, setOpen(p)) : p === open ? jump(a) : setOpen(p)), jump }} />
-            {doc.truncated && <div className="sub">Cut at 200 KB.</div>}
-            <div className="msg-foot"><span /><CopyButton text={() => doc.text} onError={(m) => window.alert(m)} /></div>
+            <Markdown text={current.text} files={{
+              resolve: (h) => resolveDocLink(open, h, docs ?? []),
+              open: (p, a) => {
+                if (p === open) return jump(a);
+                if (a) {
+                  pending.current = a;
+                  forgetPlace(docScrollKey(base, p));
+                }
+                setOpen(p);
+              },
+              jump,
+            }} />
+            {current.truncated && <div className="sub">Cut at 200 KB.</div>}
+            <div className="msg-foot"><span /><CopyButton text={() => current.text} onError={(m) => window.alert(m)} /></div>
           </div>
         )}
       </section>

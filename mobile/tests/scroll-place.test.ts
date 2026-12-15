@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { landing, placeOf, rememberPlace, STORE_KEY, storedPlaces } from "../web/src/scrollMemory.ts";
+import { forgetPlace, landing, placeOf, rememberPlace, STORE_KEY, storedPlaces } from "../web/src/scrollMemory.ts";
 import type * as scrollMemory from "../web/src/scrollMemory.ts";
 
 /** A browser storage this test can watch, optionally pre-filled. */
@@ -126,5 +126,17 @@ describe("places kept between visits", () => {
     mod.rememberPlace("stats", 900);
     expect(mod.placeOf("stats")).toBe(900);
     expect(JSON.parse(bag.get(STORE_KEY)!).places.stats).toBe(500);
+  });
+
+  test("forgetting a place drops it from memory and storage without touching other places", async () => {
+    const bag = stubStorage({ [STORE_KEY]: JSON.stringify({ at: Date.now(), places: { "doc:a": 800, "doc:b": 400 } }) });
+    const mod = await freshVisit("v=forget");
+    expect(mod.placeOf("doc:a")).toBe(800);
+    mod.forgetPlace("doc:a");
+    expect(mod.placeOf("doc:a")).toBe(0);
+    expect(mod.placeOf("doc:b")).toBe(400);
+    expect(JSON.parse(bag.get(STORE_KEY)!).places).toEqual({ "doc:b": 400 });
+    // Forgetting an unknown key is a no-op.
+    forgetPlace("missing");
   });
 });

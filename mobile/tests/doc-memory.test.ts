@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { storedDoc, withDoc } from "../web/src/docMemory.ts";
+import { docListScrollKey, docScrollKey, docScrollTarget, gitTabScrollKey, storedDoc, withDoc } from "../web/src/docMemory.ts";
 import { PLACE_FRESH_MS } from "../web/src/scrollMemory.ts";
 
 const NOW = 1_800_000_000_000;
@@ -44,5 +44,34 @@ describe("withDoc and storedDoc", () => {
   test("a corrupt or hand-edited line is read as nothing", () => {
     for (const raw of [null, "", "{", "[]", "null", '{"a":{"path":3,"at":"x"}}', '{"a":null}']) expect(storedDoc(raw, "a", NOW)).toBeNull();
     expect(JSON.parse(withDoc("{", "a", "A.md", NOW))).toEqual({ a: { path: "A.md", at: NOW } });
+  });
+});
+
+describe("docScrollTarget", () => {
+  const base = "/api/panes/%253/git";
+
+  test("waits until the file list has loaded before holding a scroll key", () => {
+    expect(docScrollTarget(base, null, null, false)).toBeNull();
+    expect(docScrollTarget(base, "README.md", null, false)).toBeNull();
+  });
+
+  test("holds a list key when no file is open", () => {
+    expect(docScrollTarget(base, null, null, true)).toBe(docListScrollKey(base));
+  });
+
+  test("holds no key while the opened file is still loading or switched from another file", () => {
+    expect(docScrollTarget(base, "B.md", null, true)).toBeNull();
+    // Prevents A.md's scrollTop from overwriting B.md on the render before setDoc(null) lands.
+    expect(docScrollTarget(base, "B.md", "A.md", true)).toBeNull();
+  });
+
+  test("holds no key for archify HTML pages, which scroll inside their own frame", () => {
+    expect(docScrollTarget(base, "arch.html", "arch.html", true)).toBeNull();
+  });
+
+  test("holds the document's own key once that Markdown file has loaded", () => {
+    expect(docScrollTarget(base, "docs/plan.md", "docs/plan.md", true)).toBe(docScrollKey(base, "docs/plan.md"));
+    expect(gitTabScrollKey(base, "changes")).toBe(`git:${base}:changes`);
+    expect(gitTabScrollKey(base, "history")).toBe(`git:${base}:history`);
   });
 });

@@ -8,5 +8,4 @@ Git unmounts on Changes or History and on leaving the screen, so a document read
 Built: `web/src/docMemory.ts` keeps the open file per Git base in `localStorage` for the same half hour a list's scroll place is kept
 (`PLACE_FRESH_MS`), 20 projects at most. `‹ Files` forgets it.
 
-Not done: the scroll position inside the document. A document is plain page content, so `useScrollMemory` could hold it, but the
-headings and `#anchor` jumps move the page on their own and would need to win over a restored place; worth a row of its own if it is missed.
+Follow-up (row MG): `useScrollTarget` and `docScrollTarget` keep the scroll position inside *Changes*, *History*, the *Docs* list and each open Markdown file for the same 30 minutes, waiting until the file finishes loading and letting *Contents* headings and `#anchor` jumps win over any restored spot.

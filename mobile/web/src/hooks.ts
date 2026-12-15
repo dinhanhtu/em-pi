@@ -133,32 +133,39 @@ export function useStoredChoice<T extends string>(key: string, allowed: readonly
  * after the first paint is short for a moment, and the place is only there once the rows are). */
 const PLACE_CHASE_MS = 1500;
 
-/** Keeps your place in a scrollable list: the returned ref goes on the element that scrolls, `key` names the list.
- * Scrolling is remembered; coming back pulls the list down to that place again and keeps pulling while its rows
- * arrive, until the place is reached, the wait runs out, or the person touches or wheels the list themselves —
- * their scroll always wins over a place. A list nobody scrolled starts at the top, even when the browser is still
- * holding another list's position in the same element. */
-export function useScrollPlace(key: string): RefObject<HTMLElement | null> {
-  const box = useRef<HTMLElement | null>(null);
+/** Keeps your place in `box` under `key`, or rests at the top when `key` is null (`resetOnNull`: false leaves
+ * another owner in charge). Returns a function that stops an active restore chase so an anchor jump wins. */
+export function useScrollTarget(
+  box: RefObject<HTMLElement | null>,
+  key: string | null,
+  { resetOnNull = true }: { resetOnNull?: boolean } = {},
+): () => void {
   // A scroll event belongs to the list showing now; the effect only catches up with a new key after the paint.
   const held = useRef(key);
   held.current = key;
+  const stop = useRef<(() => void) | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    if (key === null) {
+      if (resetOnNull) el.scrollTop = 0;
+      return;
+    }
     const saved = placeOf(key);
     // A place you came back to is a place you are still using: stamp it again, so a visit that ends without a
     // single scroll still hands the next visit the same place.
     if (saved > 0) rememberPlace(key, saved);
     let chasing = saved > 0;
     let frame = 0;
-    let since = Date.now();
+    const since = Date.now();
     const onScroll = () => {
-      if (!chasing) rememberPlace(held.current, el.scrollTop);
+      if (!chasing && held.current) rememberPlace(held.current, el.scrollTop);
     };
     const takeOver = () => {
       chasing = false;
+      cancelAnimationFrame(frame);
     };
+    stop.current = takeOver;
     const step = () => {
       if (!chasing) return;
       // Set the place, not "the further of the two": the reused element may still be holding another, longer
@@ -176,12 +183,24 @@ export function useScrollPlace(key: string): RefObject<HTMLElement | null> {
     if (chasing) step();
     else el.scrollTop = 0;
     return () => {
+      stop.current = null;
       el.removeEventListener("scroll", onScroll);
       el.removeEventListener("wheel", takeOver);
       el.removeEventListener("touchstart", takeOver);
       cancelAnimationFrame(frame);
     };
-  }, [key]);
+  }, [box, key, resetOnNull]);
+  return useCallback(() => stop.current?.(), []);
+}
+
+/** Keeps your place in a scrollable list: the returned ref goes on the element that scrolls, `key` names the list.
+ * Scrolling is remembered; coming back pulls the list down to that place again and keeps pulling while its rows
+ * arrive, until the place is reached, the wait runs out, or the person touches or wheels the list themselves —
+ * their scroll always wins over a place. A list nobody scrolled starts at the top, even when the browser is still
+ * holding another list's position in the same element. */
+export function useScrollPlace(key: string): RefObject<HTMLElement | null> {
+  const box = useRef<HTMLElement | null>(null);
+  useScrollTarget(box, key);
   return box;
 }
 

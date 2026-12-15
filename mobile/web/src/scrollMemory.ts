@@ -100,6 +100,15 @@ export function placeOf(key: string): number {
   return places.get(key) ?? 0;
 }
 
+/** Drop a kept place so the next visit starts at the top (or lands at an anchor jump). */
+export function forgetPlace(key: string): void {
+  hydrate();
+  if (!places.delete(key)) return;
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ at: Date.now(), places: Object.fromEntries(places) }));
+  } catch {}
+}
+
 function writeSpots(): void {
   try {
     localStorage.setItem(SPOT_KEY, JSON.stringify({ at: Date.now(), spots: Object.fromEntries(spots) }));

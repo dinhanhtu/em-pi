@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { post } from "../api.ts";
+import { gitTabScrollKey } from "../docMemory.ts";
 import { branchLine, filterGitFiles, gitSections } from "../git.ts";
 import { GIT_TAB_KEY, parseGitTab, toggleGitTab } from "../gitTab.ts";
-import { usePoll, useStoredText } from "../hooks.ts";
+import { usePoll, useScrollTarget, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
 import { GitCommit } from "../ui/GitCommit.tsx";
@@ -32,6 +33,11 @@ export function GitView({ id }: { id: string }) {
 
   const [note, setNote] = useState<string | null>(null);
   const { ask, node } = useAsk();
+  const body = useRef<HTMLDivElement | null>(null);
+  const filtering = query.trim() !== "";
+  const shownFiles = r ? filterGitFiles(r.files, query) : [];
+  const s = r ? gitSections(shownFiles) : null;
+  useScrollTarget(body, !docs && r && s ? gitTabScrollKey(base, tab === "history" ? "history" : "changes") : null, { resetOnNull: false });
 
   /** Sends one action; true when git did it. */
   const run = async (body: object, done?: (r: { commit?: string }) => void): Promise<boolean> => {
@@ -64,9 +70,6 @@ export function GitView({ id }: { id: string }) {
     if (await ask(question, action === "pull" ? "pull the branch" : "push the branch")) void run({ action });
   };
 
-  const filtering = query.trim() !== "";
-  const shownFiles = r ? filterGitFiles(r.files, query) : [];
-  const s = r ? gitSections(shownFiles) : null;
   return (
     <div className="pane">
       <header className="topbar">
@@ -78,7 +81,7 @@ export function GitView({ id }: { id: string }) {
       {repo.data && !r && <div className="notice">This pane is not in a git repository.</div>}
       {!repo.data && !repo.error && <div className="notice">Reading the repository…</div>}
       {r && s && (
-        <div className="git-body">
+        <div className="git-body" ref={body}>
           <div className="git-branch-bar">
             <strong>{branchLine(r)}</strong>
             <button aria-expanded={history} onClick={() => setStoredTab(toggleGitTab(tab, "history"))}>{history ? "Changes" : "History"}</button>
@@ -91,7 +94,7 @@ export function GitView({ id }: { id: string }) {
             <button data-track="Push" disabled={busy || !r.branch} onClick={() => sync("push")}>Push{r.ahead ? ` ↑${r.ahead}` : ""}</button>
           </div>
           {picking && <GitBranches base={base} busy={busy} onSwitch={switchTo} onCreate={(branch) => void run({ action: "create", branch }, () => setPicking(false))} />}
-          {docs ? <GitDocs base={base} /> : history ? <GitLog base={base} /> : <>
+          {docs ? <GitDocs base={base} scroller={body} /> : history ? <GitLog base={base} /> : <>
           {(r.files.length >= SEARCH_FROM || query !== "") && (
             <div className="find-bar">
               <input
