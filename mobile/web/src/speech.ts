@@ -1,3 +1,5 @@
+import { chunks } from "./speechText.ts";
+
 // The device's own voice, so the steward costs the server nothing. A browser reads with speechSynthesis; an Android WebView
 // has none, so the app (android/.../Speech.java) offers the phone's TextToSpeech as `EmPiSpeech`. Where neither exists the
 // callers hide their speaker button instead of showing one that does nothing.
@@ -6,6 +8,7 @@ interface NativeSpeech {
   state: () => string;
   speak: (text: string, lang: string, append: boolean, id: string, voice: string) => void;
   voices: (lang: string) => string;
+  setRate?: (rate: number) => void; // an older app has no speed
   stop: () => void;
 }
 const nativeVoice = (): NativeSpeech | null => {
@@ -14,7 +17,7 @@ const nativeVoice = (): NativeSpeech | null => {
 };
 // Typed here, not from the DOM lib, because the server's type check reads this file through its tests.
 interface Voice { name: string; lang: string; localService?: boolean }
-interface Utterance { lang: string; voice?: Voice | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null }
+interface Utterance { lang: string; rate?: number; voice?: Voice | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null }
 interface Synth { speak: (u: Utterance) => void; cancel: () => void; getVoices: () => Voice[] }
 const env = globalThis as unknown as { speechSynthesis?: Synth; SpeechSynthesisUtterance?: new (text: string) => Utterance; navigator?: { language?: string } };
 const browserVoice = (): boolean => env.speechSynthesis !== undefined && env.SpeechSynthesisUtterance !== undefined;
@@ -28,6 +31,18 @@ const chosen = (): string => {
   } catch {
     return "";
   }
+};
+
+/** Where the reading speed is kept (a multiple of normal); the faster default suits a report heard while doing something else. */
+export const RATE_KEY = "steward-rate";
+export const RATES = ["1", "1.15", "1.3", "1.5", "1.75", "2"] as const;
+export const DEFAULT_RATE = "1.3";
+const rate = (): number => {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(RATE_KEY);
+  } catch {}
+  return (RATES as readonly string[]).includes(raw ?? "") ? Number(raw) : Number(DEFAULT_RATE);
 };
 
 export interface VoiceChoice { name: string; label: string }
@@ -76,9 +91,14 @@ function nativeSay(text: string, append: boolean, onEnd?: () => void): void {
       done?.();
     });
   }
-  const id = `s${++counter}`;
-  if (onEnd) ends.set(id, onEnd);
-  app.speak(text, language(), append, id, chosen());
+  app.setRate?.(rate());
+  // The phone's voice takes a bounded length per call; a long message is queued in pieces, and only the last one reports the end.
+  const pieces = chunks(text);
+  pieces.forEach((piece, i) => {
+    const id = `s${++counter}`;
+    if (onEnd && i === pieces.length - 1) ends.set(id, onEnd);
+    app.speak(piece, language(), append || i > 0, id, chosen());
+  });
 }
 
 /** Reads `text` aloud, replacing what is being read; `onEnd` runs when it finishes or is cut. */
@@ -88,6 +108,7 @@ export function say(text: string, onEnd?: () => void): void {
   const u = new env.SpeechSynthesisUtterance!(text);
   u.lang = language();
   pickBrowserVoice(u);
+  u.rate = rate();
   u.onend = u.onerror = () => onEnd?.();
   env.speechSynthesis!.speak(u);
 }
@@ -101,6 +122,7 @@ export function sayNext(text: string, onBlocked: () => void): void {
   const u = new env.SpeechSynthesisUtterance!(text);
   u.lang = language();
   pickBrowserVoice(u);
+  u.rate = rate();
   u.onerror = (e) => { if (e.error === "not-allowed") onBlocked(); };
   env.speechSynthesis!.speak(u);
 }

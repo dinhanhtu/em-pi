@@ -15,7 +15,9 @@ The person also wanted to type or speak what to check, hear the report, and pick
 | Model only | Reads like a person | Slow, costs a call, can be wrong about numbers |
 | **Band for the facts, model for the words (built)** | The numbers never wait for a model; the model is asked only on request or when a run ends | Two parts to keep in step |
 
-Voice: the browser's `speechSynthesis` reads each report aloud (on by default, "Speak updates" in Settings turns it off).
+Voice: the browser's `speechSynthesis` (in the Android app, `TextToSpeech`) reads each report aloud (on by default, "Speak updates" in Settings turns it off).
+It picks the best installed voice for the language, reads at 1.3x unless *Speed* says otherwise, and *Voice* in Settings lets a person choose one.
+Every message in a pane has a *Speak* button that reads its words (code is named, not spelled out).
 There is no microphone button: the keyboard's own microphone fills the box. Server-side whisper was rejected in row L
 (about 5 cores and 500 MB per clip). A browser with no speech voice shows a note instead of a button that does nothing;
 whether the Android WebView has one is not known.
@@ -59,8 +61,8 @@ Asked for next: the steward should talk to the agents for the person, and report
   a question push is rewritten into one or two sentences by the same cheap model. It is held for the call (3 to 6 s), and goes out
   plain after 9 s or on any failure, so nothing is lost; approvals go out at once, with their buttons. One delayed push rather
   than a plain one followed by a better one: two pushes would double the alert log and the noise.
-- **Spoken alerts** (opt-in, per device: *Read alerts aloud* in the desk Settings). While the app is open, on any view, each finish
-  or needs-you announcement is read with the browser's Web Speech voice (`speechSynthesis`, no native Android speech API, no new
+- **Spoken alerts** (on by default, per device: *Read alerts aloud* in the desk Settings turns them off). While the app is open, on any view, each finish
+  or needs-you announcement is read with the browser's Web Speech voice (`speechSynthesis`; in the Android app the `EmPiSpeech` bridge to `TextToSpeech`; no new
   library). The words are the notification's title and body, so with *Notify in plain words* on it is the steward's sentence. The
   page takes them from `GET /api/events`, the stream the Android app already uses for its notifications, so it needs no push
   permission and honours snooze. Chrome refuses speech before the page has been tapped: switching the setting on is a tap and

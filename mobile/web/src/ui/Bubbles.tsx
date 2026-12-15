@@ -1,5 +1,6 @@
 import type { Entry } from "../types.ts";
 import { CopyButton } from "./CopyButton.tsx";
+import { SpeakButton } from "./SpeakButton.tsx";
 import { Markdown } from "./Markdown.tsx";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -22,12 +23,13 @@ const DiffLines = ({ diff }: { diff: string }) => (
 
 type PinState = { on: boolean; toggle: () => void };
 
-/** Shared footer for messages, opened tool results, and diffs: optional timestamp, Pin toggle, and Copy button. */
-const EntryFoot = ({ e, pin, copy, time }: { e: Entry; pin?: PinState; copy?: string; time?: string }) =>
+/** Shared footer for messages, opened tool results, and diffs: optional timestamp, Pin toggle, Speak (messages only) and Copy button. */
+const EntryFoot = ({ e, pin, copy, time, speak }: { e: Entry; pin?: PinState; copy?: string; time?: string; speak?: string }) =>
   time || copy !== undefined || (pin && e.at !== undefined) ? (
     <div className="msg-foot">
       {time ? <time>{time}</time> : <span />}
       {pin && e.at !== undefined && <button aria-pressed={pin.on} aria-label={pin.on ? "Unpin this entry" : "Pin this entry"} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>}
+      {speak && <SpeakButton text={speak} />}
       {copy !== undefined && <CopyButton text={() => copy} onError={(m) => window.alert(m)} />}
     </div>
   ) : null;
@@ -81,6 +83,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
         e={e}
         pin={pin}
         time={stamp(e.ts)}
+        speak={e.text}
         copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text}
       />
     </div>

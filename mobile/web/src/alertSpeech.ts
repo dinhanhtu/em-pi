@@ -34,9 +34,9 @@ export function spokenAlert(raw: unknown): string | null {
 /** Whether this device reads alerts aloud. One shared value, so the switch in the steward's settings and the listener at the top of the app agree. */
 export const alertVoiceOn = (): boolean => {
   try {
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(KEY) !== "0"; // on until a device switches it off
   } catch {
-    return false;
+    return true;
   }
 };
 export function setAlertVoice(on: boolean): void {

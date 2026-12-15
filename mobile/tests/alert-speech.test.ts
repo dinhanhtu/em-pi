@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { spokenAlert } from "../web/src/alertSpeech.ts";
+import { alertVoiceOn, spokenAlert } from "../web/src/alertSpeech.ts";
 
 describe("spokenAlert", () => {
   test("reads a finish or needs-you notification as title then body", () => {
@@ -19,5 +19,19 @@ describe("spokenAlert", () => {
     const long = spokenAlert({ tag: "finish-%1", title: "t", body: "word ".repeat(200) })!;
     expect(long.length).toBeLessThanOrEqual(301);
     expect(long.endsWith("\u2026")).toBe(true);
+  });
+});
+
+describe("alertVoiceOn", () => {
+  const g = globalThis as { localStorage?: unknown };
+  const store = (v: string | null) => { g.localStorage = { getItem: () => v }; };
+  test("alerts are read until a device switches them off", () => {
+    store(null);
+    expect(alertVoiceOn()).toBe(true);
+    store("0");
+    expect(alertVoiceOn()).toBe(false);
+    store("1");
+    expect(alertVoiceOn()).toBe(true);
+    delete g.localStorage;
   });
 });

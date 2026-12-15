@@ -104,6 +104,12 @@ final class Speech extends UtteranceProgressListener implements TextToSpeech.OnI
         return q >= Voice.QUALITY_VERY_HIGH ? "very high" : q >= Voice.QUALITY_HIGH ? "high" : q >= Voice.QUALITY_NORMAL ? "normal" : "low";
     }
 
+    /** How fast to read, as a multiple of normal (1 is the engine's own pace); it applies to what is spoken next. */
+    @JavascriptInterface
+    public void setRate(float rate) {
+        if (rate >= 0.5f && rate <= 3f) tts.setSpeechRate(rate);
+    }
+
     @JavascriptInterface
     public void stop() {
         tts.stop();
