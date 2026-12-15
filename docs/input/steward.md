@@ -18,6 +18,7 @@ The person also wanted to type or speak what to check, hear the report, and pick
 Voice: the browser's `speechSynthesis` (in the Android app, `TextToSpeech`) reads each report aloud (on by default, "Speak updates" in Settings turns it off).
 It picks the best installed voice for the language, reads at 1.3x unless *Speed* says otherwise, and *Voice* in Settings lets a person choose one.
 Every message in a pane has a *Speak* button that reads its words (code is named, not spelled out).
+Opening a pane also reads the agent's last message once (*Read a pane when opened* in Settings turns it off); a pane opened from a search result is not read.
 There is no microphone button: the keyboard's own microphone fills the box. Server-side whisper was rejected in row L
 (about 5 cores and 500 MB per clip). A browser with no speech voice shows a note instead of a button that does nothing;
 whether the Android WebView has one is not known.

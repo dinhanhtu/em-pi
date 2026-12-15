@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useStoredText, useStoredFlag } from "../hooks.ts";
+import { READ_OPEN_KEY } from "./useReadOnOpen.ts";
 import { timeAgo } from "../logic.ts";
 import { DEFAULT_RATE, RATES, RATE_KEY, VOICE_KEY, canSpeak, say, stopSpeaking, voiceChoices, type VoiceChoice } from "../speech.ts";
 import { SUGGESTED_MODEL } from "../stewardLogic.ts";
@@ -93,6 +94,12 @@ interface TalkProps {
   bare?: boolean;
 }
 
+/** Whether opening a pane reads its agent's last message aloud; kept on this device, read by the pane view. */
+function ReadOnOpenSwitch() {
+  const [on, setOn] = useStoredFlag(READ_OPEN_KEY, true);
+  return <button aria-pressed={on} onClick={() => setOn(!on)} title="Read the agent's last message aloud each time a pane is opened">Read a pane when opened</button>;
+}
+
 /** The part of a steward that is opened on purpose: a report now, a question typed or spoken, and the choices. */
 export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts, bare }: TalkProps) {
   const [settings, setSettings] = useState(false); // model, focus and toggles: set once, so they stay folded
@@ -127,6 +134,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
           <div className="steward-toggles">
             {canSpeak() && <button aria-pressed={prefs.voice} onClick={() => prefs.setVoice(!prefs.voice)} title={voiceTitle}>Speak updates</button>}
             <button aria-pressed={prefs.auto} onClick={() => prefs.setAuto(!prefs.auto)} title={autoTitle}>{autoLabel}</button>
+            {canSpeak() && <ReadOnOpenSwitch />}
             {alerts && <button aria-pressed={alerts.on} onClick={() => alerts.set(!alerts.on)} title="Read each finish or needs-you alert aloud while this page is open">Read alerts aloud</button>}
             {notify && <button aria-pressed={notify.on} onClick={() => notify.set(!notify.on)} title={notify.title}>Notify in plain words</button>}
           </div>

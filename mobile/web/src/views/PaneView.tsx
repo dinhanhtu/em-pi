@@ -17,6 +17,7 @@ import { FindBar } from "../ui/FindBar.tsx";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
+import { READ_OPEN_KEY } from "../ui/useReadOnOpen.ts";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
 import { TermKeys } from "../ui/TermKeys.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
@@ -74,6 +75,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [bump, setBump] = useStoredInt("screen-bump", 0); // the reader's text size, px more or less than the default
   const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
+  const [readOnOpen] = useStoredFlag(READ_OPEN_KEY, true); // the steward settings hold the switch
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
   const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
@@ -169,7 +171,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       )}
       {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={panes?.find((p) => p.paneId === id)?.git} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
-        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<TranscriptBody key={session.data.id} id={session.data.id} live /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen} /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
           {frozen !== null && <SelectBar onAll={() => { setMessage(null); const el = box.current; if (el) window.getSelection()?.selectAllChildren(el); }} onDone={() => { window.getSelection()?.removeAllRanges(); setMessage(null); setFrozen(null); }} onError={setMessage} />}

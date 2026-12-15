@@ -13,6 +13,7 @@ import { TranscriptSearch } from "./TranscriptSearch.tsx";
 import { TranscriptBar } from "./TranscriptBar.tsx";
 import { useMatches } from "./useMatches.ts";
 import { usePins } from "./usePins.ts";
+import { useReadOnOpen } from "./useReadOnOpen.ts";
 
 export interface Page {
   project: string;
@@ -59,8 +60,8 @@ function placeSpot(el: HTMLElement, want: Spot): boolean {
   return true;
 }
 
-/** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open. */
-export function TranscriptBody({ id, live = false, jump, onPage }: { id: string; live?: boolean; jump?: Jump; onPage?: (p: Page) => void }) {
+/** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open; `readOnOpen` reads the last one aloud once. */
+export function TranscriptBody({ id, live = false, jump, onPage, readOnOpen = false }: { id: string; live?: boolean; jump?: Jump; onPage?: (p: Page) => void; readOnOpen?: boolean }) {
   const [page, setPage] = useState<Page | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +90,7 @@ export function TranscriptBody({ id, live = false, jump, onPage }: { id: string;
   jumpRef.current = jump;
   const onPageRef = useRef(onPage);
   onPageRef.current = onPage;
+  useReadOnOpen(readOnOpen && !jump, page !== null, entries); // not when a search result opened a message: that one is the point
 
   /** `at` is the cursor: the byte before which older messages are read, or (start, later) after which the next ones are. */
   const load = useCallback(async (at: number | null, mode: Mode) => {
