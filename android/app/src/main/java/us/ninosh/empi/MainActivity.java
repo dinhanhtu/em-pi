@@ -54,6 +54,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private FrameLayout root;
     private WebView web;
+    private Speech speech;
     private View pairScreen;
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
@@ -193,6 +194,8 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new Chooser());
         web.setDownloadListener((url, agent, disposition, mime, length) -> download(url, agent, disposition, mime));
         web.addJavascriptInterface(new Bridge(), "EmPiAndroid");
+        speech = new Speech(this, web);
+        web.addJavascriptInterface(speech, Speech.NAME);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return web;
     }
@@ -423,6 +426,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (speech != null) speech.shutdown();
         if (web != null) web.destroy();
         super.onDestroy();
     }
