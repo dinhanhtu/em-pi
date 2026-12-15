@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
-import { activeMute, canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel, unmuteLabel } from "../logic.ts";
+import { canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
@@ -9,6 +9,7 @@ import { rememberWalk } from "../walk.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { BulkModel } from "../ui/BulkModel.tsx";
+import { useAsk } from "../ui/AskBox.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { PinIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
@@ -48,20 +49,12 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
   const ctx = cardContext(pane.context);
   const [error, setError] = useState<string | null>(null);
   const pinned = pane.pinnedAt !== null;
-  const mutedUntil = activeMute(pane.mutedUntil);
-  const mute = async (minutes: number) => {
+  const { ask, node: askNode } = useAsk();
+  const close = async () => {
+    if (!(await ask(`Close ${pane.agent}? It is stopped.`, "close the agent"))) return;
     setError(null);
     try {
-      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/mute`, { minutes });
-      onChange();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-  const watch = async () => {
-    setError(null);
-    try {
-      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/watch`, { on: !pane.watching });
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/close`, {});
       onChange();
     } catch (err) {
       setError((err as Error).message);
@@ -113,16 +106,9 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
-        {pane.agent && <button aria-pressed={pane.watching} onClick={() => void watch()} title="One notification when its current run ends, even if finished alerts are off or the pane is muted">{pane.watching ? "Watching" : "Notify when done"}</button>}
-        {pane.agent && (mutedUntil !== null ? (
-          <button aria-pressed onClick={() => void mute(0)}>{unmuteLabel(mutedUntil)}</button>
-        ) : (
-          <>
-            <button onClick={() => void mute(60)} title="Hold back its finished and idle notifications">Mute 1h</button>
-            <button onClick={() => void mute(480)} title="Hold back its finished and idle notifications">Mute 8h</button>
-          </>
-        ))}
+        {pane.agent && <button className="danger" onClick={() => void close()}>Close</button>}
       </div>
+      {askNode}
       {error && <div className="error" role="alert">{error}</div>}
       {pane.isOmp && <Collab pane={pane} onDone={onChange} />}
     </article>

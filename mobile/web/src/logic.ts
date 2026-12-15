@@ -665,16 +665,6 @@ export function filterAlerts<T extends { held: boolean; muted?: boolean; kind?: 
   ].join(" "));
 }
 
-/** End timestamp (ms) while a pane mute is still active, else null. */
-export function activeMute(mutedUntil: number | null | undefined, now = Date.now()): number | null {
-  return typeof mutedUntil === "number" && mutedUntil > now ? mutedUntil : null;
-}
-
-/** Label for an active pane mute button: "Unmute · until HH:MM". */
-export function unmuteLabel(mutedUntil: number): string {
-  return `Unmute · until ${new Date(mutedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-}
-
 /** Picks `raw` when it is one of `allowed`, otherwise falls back to `initial`. */
 export function validChoice<T extends string>(raw: string | null, allowed: readonly T[], initial: T): T {
   return raw !== null && (allowed as readonly string[]).includes(raw) ? (raw as T) : initial;

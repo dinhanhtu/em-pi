@@ -3,6 +3,8 @@
 // POST /api/panes/<id>/console {command}     -> {run}
 // GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
 // POST /api/panes/<id>/console/<run>/stop    -> {ok}
+// DELETE /api/panes/<id>/console/<run>       -> {ok}   (a finished run; 409 while it runs)
+// DELETE /api/panes/<id>/console             -> {ok}   (every finished run of the folder)
 // GET  /api/panes/<id>/console/recent        -> {files: [{path, mtime, size}]}   (relative to cwd, newest first)
 // POST /api/panes/<id>/console/upload?name=  raw body -> {path}   (a file to name in a command)
 // The folder is the pane's project; the browser never names a directory.
@@ -11,7 +13,7 @@ import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
-import { findRun, listRuns, startRun, summary } from "./console-runs.ts";
+import { clearRuns, findRun, listRuns, removeRun, startRun, summary } from "./console-runs.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
@@ -22,9 +24,11 @@ export async function handleConsole(req: Request, url: URL, token: string | null
   const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|[0-9a-f]{8}(?:\/stop)?))?$/);
   if (!m) return null;
   const sub = m[2];
-  const write = req.method === "POST";
+  const remove = req.method === "DELETE";
+  const write = req.method === "POST" || remove;
   if (!write && req.method !== "GET") return null;
-  if (write && (sub === "recent" || (sub !== undefined && sub !== "upload" && !sub.endsWith("/stop")))) return null;
+  if (remove && sub !== undefined && !/^[0-9a-f]{8}$/.test(sub)) return null;
+  if (!remove && write && (sub === "recent" || (sub !== undefined && sub !== "upload" && !sub.endsWith("/stop")))) return null;
   if (!write && (sub === "upload" || sub?.endsWith("/stop"))) return null;
   const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
   if (denied) return denied;
@@ -42,6 +46,11 @@ export async function handleConsole(req: Request, url: URL, token: string | null
       return run ? Response.json({ ok: true, run: summary(run, true) }) : fail(404, "That run is no longer kept.");
     }
     return Response.json({ ok: true, cwd, runs: listRuns(cwd).map((x) => summary(x)) });
+  }
+  if (remove) {
+    if (!sub) return clearRuns(cwd), Response.json({ ok: true });
+    if (findRun(cwd, sub)?.ended === null) return fail(409, "That command is still running: stop it first.");
+    return removeRun(cwd, sub) ? Response.json({ ok: true }) : fail(404, "That run is no longer kept.");
   }
   if (sub === "upload") {
     if (Number(req.headers.get("content-length") ?? 0) > MAX_FILE_BYTES) return fail(413, "File is too large (50 MB at most).");

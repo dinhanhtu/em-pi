@@ -1,7 +1,7 @@
 // The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
 // is a call to the dashboard, and the next poll shows the result.
 
-import { activeMute, paneTitle, projectOf } from "../web/src/logic.ts";
+import { paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
@@ -240,17 +240,6 @@ export class App {
     }
   }
 
-  private async toggleMute(): Promise<void> {
-    const p = this.selectedPane();
-    if (!p) return;
-    if (!p.agent) return this.say("Mute works on agent panes only.", true);
-    const muted = activeMute(p.mutedUntil) !== null;
-    if (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(p.paneId)}/mute`, { minutes: muted ? 0 : 60 }))) {
-      this.say(muted ? `Unmuted ${paneTitle(p)}.` : `Muted ${paneTitle(p)} for 1h.`);
-      await this.poll();
-    }
-  }
-
   private async toggleWatch(): Promise<void> {
     const p = this.selectedPane();
     if (!p) return;
@@ -343,7 +332,6 @@ export class App {
       this.showAll = !this.showAll;
       this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");
     } else if (k === "p" && this.tab === "panes") await this.togglePin();
-    else if (k === "m" && this.tab === "panes") await this.toggleMute();
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();

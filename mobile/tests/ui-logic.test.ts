@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeMute, fenceLang, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, unmuteLabel, validChoice } from "../web/src/logic.ts";
+import { fenceLang, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan } from "../web/src/logic.ts";
@@ -738,16 +738,6 @@ describe("filterPins", () => {
       { name: "koufu-v1", count: 1 },
     ]);
     expect(filterPins(pins, "nope")).toEqual([]);
-  });
-});
-
-describe("activeMute", () => {
-  test("returns the end timestamp only while it is still in the future", () => {
-    expect(activeMute(null, 1000)).toBeNull();
-    expect(activeMute(undefined, 1000)).toBeNull();
-    expect(activeMute(1000, 1000)).toBeNull();
-    expect(activeMute(1001, 1000)).toBe(1001);
-    expect(unmuteLabel(1001)).toStartWith("Unmute · until ");
   });
 });
 

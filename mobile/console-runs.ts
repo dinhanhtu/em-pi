@@ -27,6 +27,17 @@ const runs: Run[] = [];
 export const listRuns = (cwd: string): Run[] => runs.filter((r) => r.cwd === cwd).slice(-8).reverse();
 export const findRun = (cwd: string, id: string): Run | undefined => runs.find((r) => r.cwd === cwd && r.id === id);
 
+/** Forgets a finished run; one still going is left (Stop it first). */
+export function removeRun(cwd: string, id: string): boolean {
+  const i = runs.findIndex((r) => r.cwd === cwd && r.id === id && r.ended !== null);
+  if (i >= 0) runs.splice(i, 1);
+  return i >= 0;
+}
+
+export function clearRuns(cwd: string): void {
+  for (let i = runs.length - 1; i >= 0; i--) if (runs[i]!.cwd === cwd && runs[i]!.ended !== null) runs.splice(i, 1);
+}
+
 export function summary(r: Run, full = false) {
   const text = full || r.output.length <= TAIL_CHARS ? r.output : r.output.slice(-TAIL_CHARS);
   return { id: r.id, command: r.command, started: r.started, ended: r.ended, exit: r.exit, output: text, shortened: r.cut > 0 || text.length < r.output.length };

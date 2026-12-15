@@ -3,7 +3,7 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { activeMute, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes, unmuteLabel } from "../logic.ts";
+import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, gitHash, go, paneHash, terminalHash } from "../router.ts";
 import { walkOrder } from "../walk.ts";
@@ -88,8 +88,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   const otherWaiting = otherWaitingNotice(panes, id);
-  const mutedUntil = activeMute(data?.mutedUntil);
-  const mute = (minutes: number) => void act(() => post(`${base}/mute`, { minutes }));
   const ghost = usePoll<{ ghost: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
   // Walking the panes was the phone's most repeated move (Open pane and Back to panes, ~270 each a day): the header's
   // arrows take the next or the previous one in the order the list showed, so a look at each pane costs one tap a step.
@@ -142,14 +140,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <div className="pane-more">
             {data && <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
             {data && <PaneName name={data.name ?? ""} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />}
-            {data?.agent && (mutedUntil !== null ? (
-              <button aria-pressed onClick={() => mute(0)}>{unmuteLabel(mutedUntil)}</button>
-            ) : (
-              <>
-                <button onClick={() => mute(60)} title="Hold back its finished and idle notifications">Mute 1h</button>
-                <button onClick={() => mute(480)} title="Hold back its finished and idle notifications">Mute 8h</button>
-              </>
-            ))}
             {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}
             {!reading && <ShareButton text={() => plainScreen(text)} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
             {!reading && <button aria-pressed={frozen !== null} onClick={() => setFrozen(frozen === null ? (data?.lines ?? "") : null)}>Select</button>}

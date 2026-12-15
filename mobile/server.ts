@@ -26,12 +26,11 @@ import { loadVapid, makeSender, sendToAll, SubscriptionStore, type PushPayload }
 import { handleApi, type ApiContext } from "./routes.ts";
 import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
-import { paneMutes } from "./pane-mutes.ts";
 import { takeWatch } from "./pane-watches.ts";
 import { CommandWatch } from "./command-watch.ts";
 import { queue } from "./queued.ts";
 import { startQueueRunner } from "./queue-start.ts";
-import { alertLog, recordMuted, recorded } from "./alert-log.ts";
+import { alertLog, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
@@ -68,7 +67,7 @@ const sendAll = async (payload: PushPayload): Promise<number> => {
 };
 const deliver = recorded(snoozable(sendAll, snooze()), alertLog(), () => snooze().until() !== null);
 const narrate = narrated(deliver); // finish and question pushes, in the steward's words when that is on
-const notifier = new Notifier(narrate, (paneId) => tracker.cover(paneId), Date.now, (paneId) => paneMutes().mutedUntil(paneId) !== null, takeWatch, recordMuted(alertLog()));
+const notifier = new Notifier(narrate, (paneId) => tracker.cover(paneId), Date.now, undefined, takeWatch);
 const digest = new Digest(deliver);
 digest.start();
 new QuotaWatch(deliver).start();

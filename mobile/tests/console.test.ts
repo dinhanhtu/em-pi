@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
-import { findRun, startRun, summary, TAIL_CHARS } from "../console-runs.ts";
+import { clearRuns, findRun, removeRun, startRun, summary, TAIL_CHARS } from "../console-runs.ts";
 import { insertAt, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
@@ -48,6 +48,21 @@ describe("console runs", () => {
     const done = await finish(r.id);
     expect(done.exit).not.toBe(0);
     expect(done.ended! - done.started).toBeLessThan(5000);
+  });
+  test("a finished run can be removed, a running one cannot", async () => {
+    const a = startRun(dir, "sleep 30");
+    const b = startRun(dir, "echo b");
+    if (typeof a === "string" || typeof b === "string") throw new Error("not started");
+    await finish(b.id);
+    expect(removeRun(dir, a.id)).toBe(false);
+    expect(removeRun(dir, b.id)).toBe(true);
+    expect(findRun(dir, b.id)).toBeUndefined();
+    clearRuns(dir);
+    expect(findRun(dir, a.id)).toBeDefined();
+    a.stop();
+    await finish(a.id);
+    clearRuns(dir);
+    expect(findRun(dir, a.id)).toBeUndefined();
   });
   test("colour codes are stripped", async () => {
     const r = startRun(dir, "printf '\\033[31mred\\033[0m\\n'");

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { get, post, upload } from "../api.ts";
+import { del, get, post, upload } from "../api.ts";
 import { insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
@@ -68,6 +68,7 @@ export function ConsoleView({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
         <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
+        {runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
         {running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
       {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
@@ -79,6 +80,7 @@ export function ConsoleView({ id }: { id: string }) {
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}</small>
               <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
+              {r.ended !== null && <button aria-label="Remove this run" onClick={() => void del(`${base}/${r.id}`).then(list.reload, (e: Error) => setError(e.message))}>{"\u00d7"}</button>}
             </header>
             {(full[r.id] ?? r.output) && <pre>{full[r.id] ?? r.output}</pre>}
             {r.shortened && full[r.id] === undefined && (

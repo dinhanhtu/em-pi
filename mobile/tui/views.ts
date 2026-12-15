@@ -2,7 +2,7 @@
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
-import { activeMute, agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
+import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
 import { c, clip, pad, wrap } from "./term.ts";
@@ -52,9 +52,8 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
     const p = list[i]!;
     const ctx = cardContext(p.context)?.text;
     const pin = p.pinnedAt !== null ? `${c.cyan("★")} ` : "";
-    const mute = p.agent && activeMute(p.mutedUntil) !== null ? "muted" : "";
     const watch = p.watching ? "watching" : "";
-    const facts = [p.agent ?? "shell", p.status, watch, mute, gitLabel(p.git), p.totals ? totalsLabel(p.totals) : "", p.totals ? tokenSplit(p.totals) : "", ctx, p.runStart ? `running ${runLength(p.runStart)}` : timeAgo(p.lastChange)].filter(Boolean).join(" · ");
+    const facts = [p.agent ?? "shell", p.status, watch, gitLabel(p.git), p.totals ? totalsLabel(p.totals) : "", p.totals ? tokenSplit(p.totals) : "", ctx, p.runStart ? `running ${runLength(p.runStart)}` : timeAgo(p.lastChange)].filter(Boolean).join(" · ");
     out.push(mark(`${DOT[p.status]} ${pin}${c.bold(paneTitle(p))}  ${c.dim(facts)}`, i === sel, w));
     out.push(c.dim(`    ${(p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ")}`));
   }
