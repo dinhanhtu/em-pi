@@ -1,3 +1,4 @@
+import { SERVER_VOICE, serverVoiceReady, speakServer, stopServer } from "./serverVoice.ts";
 import { chunks } from "./speechText.ts";
 
 // The device's own voice, so the steward costs the server nothing. A browser reads with speechSynthesis; an Android WebView
@@ -25,13 +26,17 @@ const language = (): string => env.navigator?.language || "en-US";
 
 /** Where the chosen voice is kept (the picker in StewardTalk writes it); empty means the best one the device has. */
 export const VOICE_KEY = "steward-voice-name";
-const chosen = (): string => {
+const stored = (): string => {
   try {
     return localStorage.getItem(VOICE_KEY) ?? "";
   } catch {
     return "";
   }
 };
+/** The device voice the user picked; the host's voice is not one of the device's, so it reads as "the best one". */
+const chosen = (): string => (stored() === SERVER_VOICE ? "" : stored());
+/** The host's natural voice reads unless the user picked a device voice, or the host has none. */
+const useServer = (): boolean => serverVoiceReady() && (stored() === "" || stored() === SERVER_VOICE);
 
 /** Where the reading speed is kept (a multiple of normal); the faster default suits a report heard while doing something else. */
 export const RATE_KEY = "steward-rate";
@@ -54,6 +59,11 @@ const bestBrowserVoice = (): Voice | null => sameLanguage().find((v) => NATURAL.
 
 /** The voices to choose from, best first; the app lists its own, a browser its natural-sounding ones first. */
 export function voiceChoices(): VoiceChoice[] {
+  const host = serverVoiceReady() ? [{ name: SERVER_VOICE, label: "Natural voice (from the host)" }] : [];
+  return [...host, ...deviceChoices()];
+}
+
+function deviceChoices(): VoiceChoice[] {
   if (!browserVoice()) {
     const app = nativeVoice();
     if (!app) return [];
@@ -73,7 +83,7 @@ function pickBrowserVoice(u: Utterance): void {
   if (voice) u.voice = voice;
 }
 
-export const canSpeak = (): boolean => browserVoice() || nativeVoice() !== null;
+export const canSpeak = (): boolean => browserVoice() || nativeVoice() !== null || serverVoiceReady();
 
 // The app tells the page when each utterance ends or is cut; a listener per utterance id runs once.
 const ends = new Map<string, () => void>();
@@ -103,6 +113,15 @@ function nativeSay(text: string, append: boolean, onEnd?: () => void): void {
 
 /** Reads `text` aloud, replacing what is being read; `onEnd` runs when it finishes or is cut. */
 export function say(text: string, onEnd?: () => void): void {
+  if (useServer()) {
+    stopDevice();
+    return speakServer(text, { append: false, rate: rate(), onEnd, device: (t, done) => deviceSayNext(t, () => {}, done) });
+  }
+  stopServer();
+  deviceSay(text, onEnd);
+}
+
+function deviceSay(text: string, onEnd?: () => void): void {
   if (!browserVoice()) return nativeSay(text, false, onEnd);
   env.speechSynthesis!.cancel();
   const u = new env.SpeechSynthesisUtterance!(text);
@@ -115,19 +134,33 @@ export function say(text: string, onEnd?: () => void): void {
 
 /**
  * Reads `text` after whatever is being read, without cutting it off. `onBlocked` runs when the browser refuses because the page
- * has had no tap since it loaded (Chrome's rule for speech that nobody asked for just now); the app has no such rule.
+ * has had no tap since it loaded (Chrome's rule for speech that nobody asked for just now); the app has no such rule. `onEnd` runs
+ * when this one finishes or is cut.
  */
-export function sayNext(text: string, onBlocked: () => void): void {
-  if (!browserVoice()) return nativeSay(text, true);
+export function sayNext(text: string, onBlocked: () => void, onEnd?: () => void): void {
+  if (useServer()) {
+    return speakServer(text, { append: true, rate: rate(), onEnd, device: (t, done, blocked) => deviceSayNext(t, blocked ? onBlocked : () => {}, done) });
+  }
+  deviceSayNext(text, onBlocked, onEnd);
+}
+
+function deviceSayNext(text: string, onBlocked: () => void, onEnd?: () => void): void {
+  if (!browserVoice()) return nativeSay(text, true, onEnd);
   const u = new env.SpeechSynthesisUtterance!(text);
   u.lang = language();
   pickBrowserVoice(u);
   u.rate = rate();
-  u.onerror = (e) => { if (e.error === "not-allowed") onBlocked(); };
+  u.onend = () => onEnd?.();
+  u.onerror = (e) => { if (e.error === "not-allowed") onBlocked(); onEnd?.(); };
   env.speechSynthesis!.speak(u);
 }
 
 export function stopSpeaking(): void {
+  stopServer();
+  stopDevice();
+}
+
+function stopDevice(): void {
   if (browserVoice()) env.speechSynthesis!.cancel();
   else nativeVoice()?.stop();
 }

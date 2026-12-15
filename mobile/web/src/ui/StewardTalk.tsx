@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useStoredText, useStoredFlag } from "../hooks.ts";
-import { READ_OPEN_KEY } from "./useReadOnOpen.ts";
+import { READ_NEW_KEY, READ_OPEN_KEY } from "./useReadOnOpen.ts";
 import { timeAgo } from "../logic.ts";
+import { probeServerVoice } from "../serverVoice.ts";
 import { DEFAULT_RATE, RATES, RATE_KEY, VOICE_KEY, canSpeak, say, stopSpeaking, voiceChoices, type VoiceChoice } from "../speech.ts";
 import { SUGGESTED_MODEL } from "../stewardLogic.ts";
 import { ModelField } from "./ModelField.tsx";
@@ -38,8 +39,9 @@ function VoiceSettings() {
   const [name, setName] = useStoredText(VOICE_KEY, "");
   const [rate, setRate] = useStoredText(RATE_KEY, DEFAULT_RATE);
   const [voices, setVoices] = useState<VoiceChoice[]>(voiceChoices);
-  // A browser loads its voices a moment after the page does.
+  // A browser loads its voices a moment after the page does, and the host answers whether it has one.
   useEffect(() => {
+    probeServerVoice().then(() => setVoices(voiceChoices()));
     const synth = (globalThis as { speechSynthesis?: EventTarget }).speechSynthesis;
     const refresh = () => setVoices(voiceChoices());
     synth?.addEventListener("voiceschanged", refresh);
@@ -94,10 +96,16 @@ interface TalkProps {
   bare?: boolean;
 }
 
-/** Whether opening a pane reads its agent's last message aloud; kept on this device, read by the pane view. */
-function ReadOnOpenSwitch() {
-  const [on, setOn] = useStoredFlag(READ_OPEN_KEY, true);
-  return <button aria-pressed={on} onClick={() => setOn(!on)} title="Read the agent's last message aloud each time a pane is opened">Read a pane when opened</button>;
+/** Whether a pane reads its agent's last message when opened, and each new one while it stays open; kept on this device, read by the pane view. */
+function PaneReadSwitches() {
+  const [onOpen, setOnOpen] = useStoredFlag(READ_OPEN_KEY, true);
+  const [fresh, setFresh] = useStoredFlag(READ_NEW_KEY, true);
+  return (
+    <>
+      <button aria-pressed={onOpen} onClick={() => setOnOpen(!onOpen)} title="Read the agent's last message aloud each time a pane is opened">Read a pane when opened</button>
+      <button aria-pressed={fresh} onClick={() => setFresh(!fresh)} title="Read each new message from the agent aloud while its pane is open">Read new messages in an open pane</button>
+    </>
+  );
 }
 
 /** The part of a steward that is opened on purpose: a report now, a question typed or spoken, and the choices. */
@@ -134,7 +142,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
           <div className="steward-toggles">
             {canSpeak() && <button aria-pressed={prefs.voice} onClick={() => prefs.setVoice(!prefs.voice)} title={voiceTitle}>Speak updates</button>}
             <button aria-pressed={prefs.auto} onClick={() => prefs.setAuto(!prefs.auto)} title={autoTitle}>{autoLabel}</button>
-            {canSpeak() && <ReadOnOpenSwitch />}
+            {canSpeak() && <PaneReadSwitches />}
             {alerts && <button aria-pressed={alerts.on} onClick={() => alerts.set(!alerts.on)} title="Read each finish or needs-you alert aloud while this page is open">Read alerts aloud</button>}
             {notify && <button aria-pressed={notify.on} onClick={() => notify.set(!notify.on)} title={notify.title}>Notify in plain words</button>}
           </div>

@@ -189,6 +189,7 @@ public final class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true); // the dashboard keeps its choices in localStorage
+        settings.setMediaPlaybackRequiresUserGesture(false); // the host's voice is an audio clip, which a read-aloud alert starts without a tap
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chooser());

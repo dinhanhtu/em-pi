@@ -39,3 +39,26 @@ export function chunks(text: string, max = CHUNK_CHARS): string[] {
   if (rest) out.push(rest);
   return out;
 }
+
+/** `text` as short pieces for the host's voice: the first sentence alone, so speech starts quickly, then runs of sentences. */
+export function pieces(text: string): string[] {
+  const head = /^[\s\S]{12,260}?[.!?](?:\s|$)/.exec(text);
+  const first = head ? head[0].trim() : "";
+  return [...(first ? [first] : []), ...chunks(text.slice(head ? head[0].length : 0).trim(), 240)].filter(Boolean);
+}
+
+/** The most new messages read in one go; after a longer silence (a locked phone) the newest few are enough. */
+export const MAX_NEW = 3;
+
+/**
+ * The agent messages that arrived after `tail` (the id of the last message already seen), as words to read, oldest first, and
+ * the new tail. When `tail` is gone from the list (the view was reloaded from further on) nothing is read: there is no telling
+ * what was heard. Older messages loaded above the tail are not new either.
+ */
+export function newMessages(entries: { id: string; kind: string; text: string }[], tail: string | null): { texts: string[]; tail: string | null } {
+  const last = entries[entries.length - 1]?.id ?? null;
+  const at = tail === null ? -1 : entries.findIndex((e) => e.id === tail);
+  if (at < 0) return { texts: [], tail: last };
+  const texts = entries.slice(at + 1).filter((e) => e.kind === "assistant").map((e) => spokenText(e.text)).filter(Boolean);
+  return { texts: texts.slice(-MAX_NEW), tail: last };
+}

@@ -17,8 +17,11 @@ The person also wanted to type or speak what to check, hear the report, and pick
 
 Voice: the browser's `speechSynthesis` (in the Android app, `TextToSpeech`) reads each report aloud (on by default, "Speak updates" in Settings turns it off).
 It picks the best installed voice for the language, reads at 1.3x unless *Speed* says otherwise, and *Voice* in Settings lets a person choose one.
+When the host has a Piper voice, that natural voice is the "Best available" one and every reading uses it; a device voice can still be picked in *Voice*, and a failed request, a slow host or a browser that refuses unasked sound falls back to the device voice for that piece.
+Install it once: download `en_US-lessac-high.onnx` and `.onnx.json` from `huggingface.co/rhasspy/piper-voices` (`en/en_US/lessac/high/`) into `~/.config/em-pi/voices/` (or set `EM_PI_TTS_MODEL`) with the `piper` program on the service's PATH (`EM_PI_PIPER` names it); clips are cached in `~/.cache/em-pi/tts` (300 kept).
 Every message in a pane has a *Speak* button that reads its words (code is named, not spelled out).
 Opening a pane also reads the agent's last message once (*Read a pane when opened* in Settings turns it off); a pane opened from a search result is not read.
+While a pane stays open each new agent message is read in turn (*Read new messages in an open pane*; at most the newest three after a silence, and only while the page is visible).
 There is no microphone button: the keyboard's own microphone fills the box. Server-side whisper was rejected in row L
 (about 5 cores and 500 MB per clip). A browser with no speech voice shows a note instead of a button that does nothing;
 whether the Android WebView has one is not known.
@@ -69,8 +72,9 @@ Asked for next: the steward should talk to the agents for the person, and report
   permission and honours snooze. Chrome refuses speech before the page has been tapped: switching the setting on is a tap and
   says "Alerts will be read aloud", and after a reload a refused line is said on the next tap (a note says so). It replaces the
   "X needs you" voice line of *Speak updates*, which would say the same twice. Weighed and rejected: speaking from the service
-  worker (it has no speech API), a server-side TTS engine (a new dependency and audio to stream), and a bundled WASM voice (megabytes
-  for a voice the device already has).
+  worker (it has no speech API) and a bundled WASM voice (megabytes for a voice the device already has). A server-side voice was first
+  rejected as a new dependency, then built because the device voices were not natural enough: it is Piper, a program the host already has, one
+  endpoint (`POST /api/tts`) and a voice file, with the device voice as the fallback, so nothing new is bundled.
 
 Not built: sending without the tap, opening a pane for a project that has none, and speech when the page is closed (a browser
 cannot speak without a page; the push notification is what reaches you then).
