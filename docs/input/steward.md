@@ -65,8 +65,8 @@ Asked for next: the steward should talk to the agents for the person, and report
   a question push is rewritten into one or two sentences by the same cheap model. It is held for the call (3 to 6 s), and goes out
   plain after 9 s or on any failure, so nothing is lost; approvals go out at once, with their buttons. One delayed push rather
   than a plain one followed by a better one: two pushes would double the alert log and the noise.
-- **Spoken alerts** (on by default, per device: *Read alerts aloud* in the desk Settings turns them off). While the app is open, on any view, each finish
-  or needs-you announcement is read with the browser's Web Speech voice (`speechSynthesis`; in the Android app the `EmPiSpeech` bridge to `TextToSpeech`; no new
+- **Spoken alerts** (on by default, per device: *Read needs-you alerts aloud* in the desk Settings turns them off). While the app is open, on any view, each
+  needs-you announcement (a question or an approval; a finish or idle is not read, it was too often) is read with the browser's Web Speech voice (`speechSynthesis`; in the Android app the `EmPiSpeech` bridge to `TextToSpeech`; no new
   library). The words are the notification's title and body, so with *Notify in plain words* on it is the steward's sentence. The
   page takes them from `GET /api/events`, the stream the Android app already uses for its notifications, so it needs no push
   permission and honours snooze. Chrome refuses speech before the page has been tapped: switching the setting on is a tap and

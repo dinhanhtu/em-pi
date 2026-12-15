@@ -90,7 +90,7 @@ interface TalkProps {
   voiceTitle: string;
   /** A switch kept on the server, so it works with the app closed. */
   notify?: { on: boolean; set: (on: boolean) => void; title: string };
-  /** Reading finish and needs-you alerts aloud on this device. */
+  /** Reading needs-you alerts aloud on this device. */
   alerts?: { on: boolean; set: (on: boolean) => void; blocked: boolean };
   /** Only the question box: the report button and the settings stay on the desk. */
   bare?: boolean;
@@ -143,7 +143,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
             {canSpeak() && <button aria-pressed={prefs.voice} onClick={() => prefs.setVoice(!prefs.voice)} title={voiceTitle}>Speak updates</button>}
             <button aria-pressed={prefs.auto} onClick={() => prefs.setAuto(!prefs.auto)} title={autoTitle}>{autoLabel}</button>
             {canSpeak() && <PaneReadSwitches />}
-            {alerts && <button aria-pressed={alerts.on} onClick={() => alerts.set(!alerts.on)} title="Read each finish or needs-you alert aloud while this page is open">Read alerts aloud</button>}
+            {alerts && <button aria-pressed={alerts.on} onClick={() => alerts.set(!alerts.on)} title="Read each needs-you alert (an agent asking or wanting approval) aloud while this page is open">Read needs-you alerts aloud</button>}
             {notify && <button aria-pressed={notify.on} onClick={() => notify.set(!notify.on)} title={notify.title}>Notify in plain words</button>}
           </div>
           {alerts?.on && alerts.blocked && <p className="sub" role="status">The browser will not speak until this page is tapped once.</p>}

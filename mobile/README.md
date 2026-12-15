@@ -1222,7 +1222,7 @@ It only reports: the model runs with no tools and nothing is typed into the pane
   a pane or project adds its transcript; the poll may carry `sends: [{paneId, name, text}]`, messages the steward proposes for panes
   the question named, which the phone types in only on a tap (`POST /api/panes/:id/reply`).
 - `GET`/`POST /api/steward-notify` `{on, model, focus}` switches finish and question notifications to the steward's words (kept in
-  `steward-notify.json`; approvals are not delayed, and the plain push goes out if the model fails or takes over 9 s). With *Read alerts aloud* on, the page reads each `finish-*` event from `GET /api/events` with the browser's `speechSynthesis`.
+  `steward-notify.json`; approvals are not delayed, and the plain push goes out if the model fails or takes over 9 s). With *Read needs-you alerts aloud* on, the page reads each needs-you `finish-*` event from `GET /api/events` with the browser's `speechSynthesis`.
 - Voice is the browser's speech synthesis and recognition; the mic is hidden where recognition is missing.
 
 ## Routine questions (Inbox)

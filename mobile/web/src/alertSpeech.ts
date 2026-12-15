@@ -1,4 +1,4 @@
-// What the page says aloud when the server announces that an agent finished or needs you. The words come from the same
+// What the page says aloud when the server announces that an agent needs you (a finish is only a notification). The words come from the same
 // payload as the notification, so with "Notify in plain words" on they are the steward's sentence. Kept apart from the
 // hook so the wording can be tested without a browser.
 
@@ -19,10 +19,10 @@ const clean = (s: unknown): string =>
 
 const sentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
 
-/** The text to read for a finish or needs-you announcement, or null for any other notification (quota, digest, gates) or one with nothing to say. */
+/** The text to read for a needs-you announcement (a question or an approval), or null for any other notification (a finish, idle, quota, digest, gates) or one with nothing to say. */
 export function spokenAlert(raw: unknown): string | null {
-  const p = raw as { tag?: unknown; title?: unknown; body?: unknown } | null;
-  if (!p || typeof p.tag !== "string" || !p.tag.startsWith("finish-")) return null;
+  const p = raw as { tag?: unknown; kind?: unknown; title?: unknown; body?: unknown } | null;
+  if (!p || typeof p.tag !== "string" || !p.tag.startsWith("finish-") || p.kind !== "needs") return null;
   const title = clean(p.title).replace(/,\s*,/g, ",");
   let body = clean(p.body);
   if (PLACEHOLDER.test(body) || !/\p{L}{2}/u.test(body)) body = ""; // a bare prompt such as "$" is not worth hearing
