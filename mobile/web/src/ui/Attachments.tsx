@@ -1,9 +1,10 @@
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
 import { PICKER_SILENT, watchPicker } from "../pickerWatch.ts";
 import { takePicked } from "../picked.ts";
 import { PaperclipIcon } from "./icons.tsx";
+import { RecentPictures, type Picture } from "./RecentPictures.tsx";
 
 export interface Attached {
   path: string;
@@ -15,6 +16,7 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
   const [files, setFiles] = useState<Attached[]>([]);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [browsing, setBrowsing] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   const attach = async (picked: ArrayLike<File>) => {
@@ -38,6 +40,12 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
       }
     }
   };
+  // Already on this machine, so nothing is uploaded: the message carries the path the earlier upload has.
+  const choose = (p: Picture) => {
+    setError(null);
+    setFiles((old) => (old.some((f) => f.path === p.path) ? old : [...old, { path: p.path, preview: p.url }]));
+    setBrowsing(false);
+  };
   const open = () => {
     const input = picker.current;
     if (!input) return;
@@ -53,12 +61,17 @@ export function useAttachments(onAttach: (file: Blob) => Promise<string>) {
     files.forEach((f) => URL.revokeObjectURL(f.preview));
     setFiles([]);
   };
-  return { files, uploading, error, setError, picker, open, attach, drop, clear };
+  return { files, uploading, error, setError, picker, open, attach, drop, clear, choose, browsing, toggleBrowse: () => setBrowsing((on) => !on) };
 }
 
-export function AttachmentStrip({ files, uploading, error, drop }: { files: Attached[]; uploading: number; error: string | null; drop: (f: Attached) => void }) {
-  if (files.length === 0 && uploading === 0 && !error) return null;
+type Pics = ReturnType<typeof useAttachments>;
+
+export function AttachmentStrip({ pics }: { pics: Pick<Pics, "files" | "uploading" | "error" | "drop" | "choose" | "browsing"> }) {
+  const { files, uploading, error, drop, choose, browsing } = pics;
+  if (files.length === 0 && uploading === 0 && !error && !browsing) return null;
   return (
+    <>
+    {browsing && <RecentPictures taken={files.map((f) => f.path)} onChoose={choose} />}
     <div className="attachments">
       {files.map((f) => (
         <button key={f.path} type="button" className="attachment" aria-label="Remove picture" onClick={() => drop(f)}>
@@ -70,14 +83,17 @@ export function AttachmentStrip({ files, uploading, error, drop }: { files: Atta
       {error && <span className="attachment-note error" role="alert">{error}</span>}
       {error === PICKER_SILENT && <button type="button" onClick={() => location.reload()}>Reload the app</button>}
     </div>
+    </>
   );
 }
 
-export function AttachButton({ picker, open, attach }: { picker: RefObject<HTMLInputElement | null>; open: () => void; attach: (picked: ArrayLike<File>) => Promise<void> }) {
+export function AttachButton({ pics }: { pics: Pick<Pics, "picker" | "open" | "attach" | "browsing" | "toggleBrowse"> }) {
+  const { picker, open, attach, browsing, toggleBrowse } = pics;
   return (
     <>
       <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(takePicked(e.target))} />
       <button type="button" className="attach-btn" aria-label="Attach a picture" onClick={open}><PaperclipIcon /></button>
+      <button type="button" className="attach-recent" data-track="Recent pictures" aria-label="Pick a recent picture" aria-expanded={browsing} onClick={toggleBrowse}>Recent</button>
     </>
   );
 }

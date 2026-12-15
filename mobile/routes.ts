@@ -19,6 +19,7 @@ import { isLaunchAgent, openAgent } from "./launch.ts";
 import { handleAgyMedia } from "./agy-media.ts";
 import { handleRoutes } from "./route-chain.ts";
 import { handleBlob } from "./blobs.ts";
+import { handleUpload } from "./upload-view.ts";
 import type { Digest } from "./digest-service.ts";
 import { handleClaudeImage } from "./claude-images.ts";
 
@@ -53,7 +54,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const path = url.pathname;
   const post = req.method === "POST";
 
-  const blob = (await handleBlob(req, url, ctx.token)) ?? (await handleClaudeImage(req, url, ctx.token)) ?? (await handleAgyMedia(req, url, ctx.token));
+  const blob = (await handleBlob(req, url, ctx.token)) ?? (await handleClaudeImage(req, url, ctx.token)) ?? (await handleAgyMedia(req, url, ctx.token)) ?? (await handleUpload(req, url, ctx.token));
   if (blob) return blob;
   const routed = await handleRoutes(req, url, ctx.token, ctx.store, ctx.digest);
   if (routed) return routed;

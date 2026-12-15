@@ -4,6 +4,7 @@
 
 import { open } from "node:fs/promises";
 import { pageSize, parseLine, type Entry, type LineParser } from "./transcript.ts";
+import { withUploadImages } from "./upload-view.ts";
 
 const CHUNK = 1024 * 1024;
 const MAX_CHUNK = 32 * 1024 * 1024;
@@ -33,7 +34,7 @@ export async function readForward(file: string, after = 0, limit = 40, lineParse
         const nl = buf.indexOf(10, from);
         const to = nl < 0 || nl >= whole ? whole : nl;
         if (to > from) {
-          for (const e of lineParser(buf.toString("utf8", from, to))) entries.push(Object.assign(e, { at: pos + from }));
+          for (const e of lineParser(buf.toString("utf8", from, to))) entries.push(withUploadImages(Object.assign(e, { at: pos + from })));
         }
         from = to + 1;
         if (entries.length >= want) return { entries, next: pos + from < size ? pos + from : null };

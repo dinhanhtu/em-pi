@@ -7,6 +7,7 @@
 import { open } from "node:fs/promises";
 import { clip } from "./clip.ts";
 import { editResultDiff, toolDiff } from "./tool-diff.ts";
+import { withUploadImages } from "./upload-view.ts";
 
 export interface Entry {
   id: string;
@@ -134,7 +135,7 @@ export async function readPage(file: string, before?: number, limit = 40, linePa
       }
       for (let i = lines.length - 1; i >= 0; i--) {
         const got = lineParser(lines[i]!.text);
-        for (const e of got) e.at = lines[i]!.at;
+        for (const e of got) withUploadImages(Object.assign(e, { at: lines[i]!.at }));
         if (got.length) {
           pages.push(got);
           count += got.length;
