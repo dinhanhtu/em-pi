@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { get } from "./api.ts";
 import { HOLD_AFTER_MS, HOLD_EVERY_MS } from "./keys.ts";
 import { packDraft, pushRecent, quietMiss, unpackDraft, unpackRecent, validChoice } from "./logic.ts";
+import { pollLoop } from "./pollLoop.ts";
 import { landing, placeOf, rememberPlace } from "./scrollMemory.ts";
 
 export interface Polled<T> {
@@ -22,45 +23,23 @@ export function usePoll<T>(url: string | null, ms = 0, gone?: (err: unknown) => 
   const [loading, setLoading] = useState(url !== null);
   const [stopped, setStopped] = useState(false);
   const [tick, setTick] = useState(0);
-  const alive = useRef(true);
-
   useEffect(() => {
-    alive.current = true;
     setStopped(false);
     if (url === null) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let misses = 0;
-    let had = false;
-    const run = async () => {
-      if (document.visibilityState === "visible") {
-        try {
-          const next = await get<T>(url);
-          misses = 0;
-          had = true;
-          if (alive.current) {
-            setData(next);
-            setError(null);
-          }
-        } catch (err) {
-          // Polls don't ask the dead: the answer says this is gone for good, so the loop ends and the reader
-          // keeps showing what it has. A blip (no signal, a restart) is not gone and keeps polling.
-          if (gone?.(err)) {
-            if (alive.current) { setStopped(true); setLoading(false); }
-            return;
-          }
-          misses++;
-          if (alive.current && !(ms > 0 && quietMiss(err, misses, had))) setError((err as Error).message);
-        }
-        if (alive.current) setLoading(false);
-      }
-      if (ms > 0 && alive.current) timer = setTimeout(run, ms);
-    };
     setLoading(true);
-    run();
-    return () => {
-      alive.current = false;
-      clearTimeout(timer);
-    };
+    // Polls don't ask the dead: a read that answers `gone` ends the loop and the reader keeps showing what it has.
+    // A blip (no signal, a restart) is not gone and keeps polling.
+    return pollLoop<T>({
+      read: () => get<T>(url),
+      visible: () => document.visibilityState === "visible",
+      ms,
+      gone,
+      quiet: quietMiss,
+      onData: (next) => { setData(next); setError(null); },
+      onError: setError,
+      onGone: () => { setStopped(true); setLoading(false); },
+      onSettled: () => setLoading(false),
+    });
   }, [url, ms, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
