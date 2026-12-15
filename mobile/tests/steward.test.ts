@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deskPrompt, type DeskPane } from "../steward-desk.ts";
+import { deskPrompt, mentions, type DeskPane } from "../steward-desk.ts";
 import { takeSends } from "../steward-sends.ts";
 import { type Facts, prompt, speakable, startSteward, stewardState } from "../steward.ts";
 
@@ -115,6 +115,19 @@ describe("deskPrompt", () => {
   });
   test("a report nobody asked for offers no SEND lines", () => {
     expect(deskPrompt([pane({})], { ask: "", focus: "" })).not.toContain("SEND");
+  });
+});
+
+describe("mentions", () => {
+  test("a spoken or partial name still names the pane", () => {
+    expect(mentions("My raspberry does not route sound, let us fix", "raspberry-pi-3b")).toBe(true);
+    expect(mentions("tell em pi to commit", "em-pi")).toBe(true);
+    expect(mentions("ask koufu v1 about it", "koufu-v1")).toBe(true);
+  });
+  test("a short or unrelated word does not", () => {
+    expect(mentions("what is the pi doing", "raspberry-pi-3b")).toBe(false);
+    expect(mentions("check the dashboard", "pi-dash")).toBe(false);
+    expect(mentions("anything", null)).toBe(false);
   });
 });
 
