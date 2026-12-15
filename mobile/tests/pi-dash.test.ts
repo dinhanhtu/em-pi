@@ -5,6 +5,10 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import type { Server } from "bun";
 import { handlePiDash, inPi, rewriteHtml, rewriteLocation, rewriteManifest, UNREACHABLE, upstreamPath } from "../pi-routes.ts";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { keepBundle, keptBundle, pruneBundles } from "../pi-bundle-disk.ts";
 import { piPanelNote } from "../web/src/logic.ts";
 
 const saved = process.env.EM_PI_URL;
@@ -21,6 +25,9 @@ const call = (path: string, init: RequestInit = {}) =>
 let pi: Server<undefined> | null = null;
 let base = "";
 let seen = { path: "", method: "", host: "" };
+let wasmHits = 0;
+const cacheDir = mkdtempSync(join(tmpdir(), "pi-bundle-"));
+process.env.EM_PI_BUNDLE_DIR = cacheDir;
 
 beforeAll(() => {
   pi = Bun.serve({
@@ -41,6 +48,10 @@ beforeAll(() => {
           headers: { "content-type": "application/manifest+json" },
         });
       }
+      if (url.pathname === "/dx/ab12/pi-dash_bg.wasm") {
+        wasmHits++;
+        return new Response(new Uint8Array([0, 97, 115, 109]), { headers: { "content-type": "application/wasm" } });
+      }
       if (url.pathname === "/action") return new Response(null, { status: 303, headers: { location: "/" } });
       return new Response("missing", { status: 404 });
     },
@@ -54,6 +65,8 @@ afterEach(() => {
 });
 
 afterAll(() => {
+  rmSync(cacheDir, { recursive: true, force: true });
+  delete process.env.EM_PI_BUNDLE_DIR;
   pi?.stop(true);
   if (saved === undefined) delete process.env.EM_PI_URL;
   else process.env.EM_PI_URL = saved;
@@ -162,4 +175,20 @@ test("what the panel says instead of a frame", () => {
   expect(piPanelNote(500, null)).toContain("isn't answering");
   expect(piPanelNote(null, null)).toContain("can't be reached");
   expect(piPanelNote(401, null)).toContain("Signed out");
+});
+test("a bundle fetched from the Pi is kept on disk, so a restart does not fetch it again", async () => {
+  const first = await call("/pi/dx/ab12/pi-dash_bg.wasm");
+  expect(new Uint8Array(await first!.arrayBuffer()).length).toBe(4);
+  expect(wasmHits).toBe(1);
+  expect(keptBundle("/pi/dx/ab12/pi-dash_bg.wasm")?.body).toEqual(new Uint8Array([0, 97, 115, 109]));
+  expect(keptBundle("/pi/dx/ab12/pi-dash_bg.wasm")?.type).toBe("application/wasm");
+});
+
+test("a new deploy's hash prunes the last one's files and nothing under its own", () => {
+  keepBundle("/pi/dx/old1/pi-dash_bg.wasm", new Uint8Array([1]));
+  keepBundle("/pi/dx/ab12/snippets/x.js", new Uint8Array([2]));
+  pruneBundles("ab12");
+  expect(keptBundle("/pi/dx/old1/pi-dash_bg.wasm")).toBeNull();
+  expect(keptBundle("/pi/dx/ab12/snippets/x.js")?.body).toEqual(new Uint8Array([2]));
+  expect(readdirSync(cacheDir).every((name) => name.startsWith("ab12__"))).toBe(true);
 });

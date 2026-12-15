@@ -35,6 +35,7 @@ import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
+import { warmPi } from "./pi-routes.ts";
 
 function parseArgs(argv: string[]): { port: number; host: string } {
   let port = 4790;
@@ -80,8 +81,15 @@ new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, paneAsks(T
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 
+// The Pi's client bundle is minutes away over a slow link: have it on disk before a phone asks, and look again
+// for a new one after a deploy.
+void warmPi();
+setInterval(() => void warmPi(), 10 * 60_000).unref();
+
 Bun.serve<WsData>({
   port,
+  // A bundle that is still on its way from the Pi holds its request open well past Bun's 10 s default.
+  idleTimeout: 120,
   hostname: host,
   websocket: terminalSocket,
   async fetch(req, srv) {

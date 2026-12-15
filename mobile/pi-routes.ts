@@ -14,6 +14,7 @@
 // With EM_PI_URL unset the whole family is absent and the panel says the Pi is not configured.
 
 import { requireWrite } from "./auth.ts";
+import { keepBundle, keptBundle, pruneBundles } from "./pi-bundle-disk.ts";
 
 export const PREFIX = "/pi";
 
@@ -29,8 +30,9 @@ const BASE_HEADERS: Record<string, true> = {
   "transfer-encoding": true,
   authorization: true,
   cookie: true,
-  // Ask the Pi for an unencoded body: Bun decodes the fetch response but keeps its content-encoding header, and the
-  // dashboard then compresses the decoded bytes again — a browser would brotli-decode plain HTML and hang.
+  // The phone's own encoding list is not the Pi's to answer: Bun decodes the fetch response but keeps its
+  // content-encoding header, and the dashboard then compresses the decoded bytes again — a browser would
+  // brotli-decode plain HTML and hang. The proxy asks the Pi for gzip itself.
   "accept-encoding": true,
 };
 
@@ -80,9 +82,9 @@ export function rewriteManifest(json: string): string {
   return json.replace(/("(?:start_url|scope|src)"\s*:\s*")\/(?!\/|pi\/)/g, `$1${PREFIX}/`);
 }
 
-/** The client bundle lives under `/dx/<content hash>/`: the same bytes forever, 3.4 MB of wasm that the Pi serves
- * over a slow link (measured at about 30 s). It is fetched from the Pi once, kept here, and sent gzipped with a
- * year-long cache lifetime, so only the first load after a deploy waits for the Pi. */
+/** The client bundle lives under `/dx/<content hash>/`: the same bytes forever, 3 MB of wasm that the Pi can take
+ * minutes to serve over a slow link. It is fetched from the Pi once, kept on disk (`pi-bundle-disk.ts`) so a restart of
+ * this server does not fetch it again, and sent gzipped with a year-long cache lifetime. */
 const bundle = new Map<string, Promise<{ body: Uint8Array<ArrayBuffer>; type: string; zipped?: Uint8Array<ArrayBuffer> } | null>>();
 
 function isBundle(pathname: string): boolean {
@@ -93,10 +95,18 @@ function fetchBundle(base: string, pathname: string, headers: Headers) {
   let held = bundle.get(pathname);
   if (!held) {
     held = (async () => {
+      const kept = keptBundle(pathname);
+      if (kept) return kept;
       try {
-        const got = await fetch(base + upstreamPath(pathname), { headers });
+        // The Pi sends its big files gzipped; Bun decodes them, and the transfer is a third of the size.
+        const asked = new Headers(headers);
+        asked.set("accept-encoding", "gzip");
+        const got = await fetch(base + upstreamPath(pathname), { headers: asked });
         if (!got.ok) return null;
-        return { body: new Uint8Array(await got.arrayBuffer()), type: got.headers.get("content-type") ?? "application/octet-stream" };
+        const fetched = { body: new Uint8Array(await got.arrayBuffer()), type: got.headers.get("content-type") ?? "application/octet-stream" };
+        keepBundle(pathname, fetched.body);
+        pruneBundles(pathname.split("/")[3] ?? "");
+        return fetched;
       } catch {
         return null;
       }
@@ -112,6 +122,19 @@ function fetchBundle(base: string, pathname: string, headers: Headers) {
 function warmBundle(base: string, html: string): void {
   const wasm = html.match(/\/pi\/dx\/[0-9a-f]+\/[\w.-]+\.wasm/)?.[0];
   if (wasm && !bundle.has(wasm)) void fetchBundle(base, wasm, new Headers());
+}
+
+/** Fetch the Pi's page and start its bundle on its way, so the first phone to open the panel after a deploy (or after
+ * this server restarted) finds it ready. Quiet when the Pi is down: the next call tries again. */
+export async function warmPi(): Promise<void> {
+  const base = upstreamBase();
+  if (!base) return;
+  try {
+    const html = await (await fetch(`${base}/`, { signal: AbortSignal.timeout(60_000) })).text();
+    warmBundle(base, rewriteHtml(html));
+  } catch {
+    /* the Pi is not answering */
+  }
 }
 
 export async function handlePiDash(req: Request, url: URL, token: string | null): Promise<Response | null> {
@@ -132,6 +155,9 @@ export async function handlePiDash(req: Request, url: URL, token: string | null)
     if (squeeze) got.zipped ??= Bun.gzipSync(got.body);
     return new Response(squeeze ? got.zipped : got.body, { headers: out });
   }
+  // The slow hop is the one to the Pi, and it gzips its text: Bun decodes it here and the header it keeps is dropped
+  // below, so the phone gets plain text.
+  headers.set("accept-encoding", "gzip");
   let upstream: Response;
   try {
     upstream = await fetch(base + upstreamPath(url.pathname) + url.search, {
