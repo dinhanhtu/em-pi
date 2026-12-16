@@ -1,0 +1,36 @@
+// How the agent returns its output, chosen per pane. The three modes are defined in AGENTS.md (Output Mode); the app only names one
+// in the message, because the agent has no setting the app can reach. The tag also carries the gist, in case the project has no AGENTS.md.
+
+export const REPLY_MODES = ["explain", "chat", "routine"] as const;
+export type ReplyMode = (typeof REPLY_MODES)[number];
+
+/** What an agent does with no tag, as AGENTS.md says. */
+export const DEFAULT_REPLY_MODE: ReplyMode = "chat";
+
+export const REPLY_MODE_LABEL: Record<ReplyMode, string> = { explain: "Explain", chat: "Chat", routine: "Routine" };
+
+export const REPLY_MODE_HINT: Record<ReplyMode, string> = {
+  explain: "Full answers: sections, lists, reasons, the checks run.",
+  chat: "Short plain replies, under 100 words.",
+  routine: "No chat; one final report. Says why if it needs you.",
+};
+
+/** One line, put before the message. */
+const NOTE: Record<ReplyMode, string> = {
+  explain: "[mode: explain]",
+  chat: "[mode: chat, under 100 words]",
+  routine: "[mode: routine, no text until the final report; say why only if you need me]",
+};
+
+export const replyModeKey = (paneId: string): string => `reply-mode:${paneId}`;
+
+/**
+ * `text` as it goes to the agent in `mode`. A slash or bang command goes untouched, as does an empty message, because a note in
+ * front would turn the command into plain words.
+ */
+export function withReplyMode(text: string, mode: ReplyMode): string {
+  const note = NOTE[mode];
+  const body = text.trim();
+  if (!body || /^[/!]/.test(body)) return text;
+  return `${note} ${body}`;
+}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useDraft, useKeyHold, useRecent, useStoredFlag } from "../hooks.ts";
+import { useDraft, useKeyHold, useRecent, useStoredChoice, useStoredFlag } from "../hooks.ts";
+import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, withReplyMode } from "../replyMode.ts";
+import { ReplyModeBar } from "./ReplyModeBar.tsx";
 import { clearShared } from "../android.ts";
 import { keepScreenOn } from "../awake.ts";
 import { browserAwakeEnv } from "../awakeBrowser.ts";
@@ -89,8 +91,9 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useDraft(draftKey);
+  const [mode, setMode] = useStoredChoice(replyModeKey(modeKey ?? ""), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [recent, remember, forget] = useRecent(shell ? "shell-recent" : undefined);
   const [busy, setBusy] = useState(false);
   const pics = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
@@ -140,7 +143,8 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     setBusy(true);
     let sent = false;
     try {
-      if ((await onSend(files.length ? `${refs} ${value}` : value)) === false) return;
+      const asked = shell || !modeKey ? value : withReplyMode(value, mode);
+      if ((await onSend(files.length ? `${refs} ${asked}` : asked)) === false) return;
       remember(value);
       clear();
       setText("");
@@ -170,6 +174,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
           <button aria-label="Forget recent commands" onClick={forget}>{"\u00d7"}</button>
         </div>
       )}
+      {!shell && modeKey && <ReplyModeBar mode={mode} onChange={setMode} />}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <AttachButton pics={pics} />}

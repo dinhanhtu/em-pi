@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { post } from "../api.ts";
-import { useDraft } from "../hooks.ts";
+import { useDraft, useStoredChoice } from "../hooks.ts";
+import { DEFAULT_REPLY_MODE, REPLY_MODES, REPLY_MODE_LABEL, replyModeKey, withReplyMode } from "../replyMode.ts";
 import { ClearField } from "./ClearField.tsx";
 import { MicButton } from "./MicButton.tsx";
 
@@ -10,6 +11,7 @@ import { MicButton } from "./MicButton.tsx";
  */
 export function QuickSend({ paneId, name, onSent }: { paneId: string; name: string; onSent: () => void }) {
   const [text, setText] = useDraft(`quick:${paneId}`);
+  const [mode] = useStoredChoice(replyModeKey(paneId), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
@@ -20,7 +22,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
     setBusy(true);
     setError(null);
     try {
-      await post(`/api/panes/${encodeURIComponent(paneId)}/send`, { text: value });
+      await post(`/api/panes/${encodeURIComponent(paneId)}/send`, { text: withReplyMode(value, mode) });
       setText("");
       if (matchMedia("(pointer: coarse)").matches) box.current?.blur();
       onSent();
@@ -34,7 +36,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
     <>
       <form className="steward-ask quick-send" onSubmit={(e) => void submit(e)}>
         <ClearField value={text} onClear={() => { setText(""); box.current?.focus(); }}>
-          <input ref={box} aria-label={`Message ${name}`} placeholder="Message this agent" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" autoCapitalize="off" />
+          <input ref={box} aria-label={`Message ${name}`} placeholder={mode === DEFAULT_REPLY_MODE ? "Message this agent" : `Message this agent (${REPLY_MODE_LABEL[mode]})`} value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" autoCapitalize="off" />
         </ClearField>
         <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
         <button type="submit" className="primary" disabled={busy || !text.trim()}>Send</button>
