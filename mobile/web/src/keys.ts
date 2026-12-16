@@ -8,7 +8,7 @@ export const NO_MODS: Mods = { ctrl: false, alt: false };
 
 /** A key held on screen keeps sending itself, as it does on a physical keyboard: the cursor, erase and page keys.
  * One of these repeated is movement; Enter, y, n or ^C repeated would flood the agent with answers. */
-const HELD_KEYS: Record<string, true> = { Left: true, Right: true, Up: true, Down: true, BSpace: true, DC: true, PageUp: true, PageDown: true };
+const HELD_KEYS: Record<string, true> = { Left: true, Right: true, Up: true, Down: true, BSpace: true, "C-w": true, DC: true, PageUp: true, PageDown: true };
 /** How long a key must be held before it starts repeating: shorter stays a tap, so nothing moves unless you mean it to. */
 export const HOLD_AFTER_MS = 450;
 /** How often a held key sends itself once repeating. */

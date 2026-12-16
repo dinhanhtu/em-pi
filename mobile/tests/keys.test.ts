@@ -34,7 +34,7 @@ test("the arrow pad turns a drag into arrow keys and carries a partial step into
 });
 
 test("movement keys repeat on a hold; keys that say something to the agent send once", () => {
-  for (const k of ["Left", "Right", "Up", "Down", "BSpace", "DC", "PageUp", "PageDown"]) expect(repeatsOnHold(k)).toBe(true);
+  for (const k of ["Left", "Right", "Up", "Down", "BSpace", "C-w", "DC", "PageUp", "PageDown"]) expect(repeatsOnHold(k)).toBe(true);
   // Enter, y, n and ^C held would flood the agent with answers; Home and End already land where they land.
   for (const k of ["Escape", "Enter", "Tab", "BTab", "Home", "End", "C-c", "C-u", "y", "n", "[", "]", "7", "r", "constructor", "toString"]) expect(repeatsOnHold(k)).toBe(false);
 });

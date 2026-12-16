@@ -29,6 +29,9 @@ const AFTER_MODS: [label: string, key: string, name: string][] = [
   // Clearing a typed line took one ⌫ per letter (37 taps in a row in the usage log); ^U erases back to the line start in one,
   // in a shell and in the omp and Claude Code input boxes alike.
   ["^U", "C-u", "Erase to line start"],
+  // The log still shows 65 ⌫ taps in a minute (after ^U existed): fixing a few words is too much for ⌫ and too little for ^U.
+  // ^W erases one word back, in a shell and in the omp and Claude Code input boxes alike, and repeats while held.
+  ["^W", "C-w", "Erase a word"],
 ];
 
 // Behind the \u22ef key. Names are tmux's, which the server passes straight to `tmux send-keys`.
