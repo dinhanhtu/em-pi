@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { absolutePath, entriesForPath, explorerCrumbs, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -158,6 +158,8 @@ describe("explorer pure logic", () => {
     expect(splitFileName("ExplorerView.tsx")).toEqual({ stem: "ExplorerView", ext: ".tsx" });
     expect(splitFileName(".gitignore")).toEqual({ stem: ".gitignore", ext: "" });
     expect(splitFileName("Makefile")).toEqual({ stem: "Makefile", ext: "" });
+    expect(explorerFileHref("/api/panes/%25a/explorer", "logs/run 1&2.txt", "download")).toBe("/api/panes/%25a/explorer/file?path=logs%2Frun%201%262.txt&download=1");
+    expect(explorerFileHref("/b", "a.png", "inline")).toBe("/b/file?path=a.png&inline=1");
     expect(isMarkdownPath("README.md")).toBe(true);
     expect(isMarkdownPath("notes.markdown")).toBe(true);
     expect(isMarkdownPath("index.ts")).toBe(false);

@@ -96,6 +96,10 @@ export function explorerScrollKey(id: string, dirPath: string, fileOpen: boolean
   return fileOpen || !listing ? null : `explorer:${id}:${dirPath}`;
 }
 
+/** The file route's address for its whole bytes: "download" saves them, "inline" shows an image in the page. */
+export const explorerFileHref = (base: string, path: string, mode: "download" | "inline"): string =>
+  `${base}/file?path=${encodeURIComponent(path)}&${mode}=1`;
+
 /** The listing to show while `wantedPath` loads: nothing until `loadedPath` catches up, so a tap never lands on a row of the folder just left. */
 export function entriesForPath(dir: ExplorerDir | null, loadedPath: string | null, wantedPath: string): ExplorerEntry[] {
   return dir && loadedPath === wantedPath ? dir.entries : [];

@@ -5,6 +5,7 @@ import {
   absolutePath,
   explorerCrumbs,
   entriesForPath,
+  explorerFileHref,
   explorerScrollKey,
   filterExplorerEntries,
   isImagePath,
@@ -20,6 +21,7 @@ import { recallPlace, recallSort, rememberPlace, rememberSort } from "../explore
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
+import { DownloadLink } from "../ui/DownloadLink.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 import { BackIcon, FileIcon, FolderIcon } from "../ui/icons.tsx";
 
@@ -172,27 +174,30 @@ export function ExplorerView({ id }: { id: string }) {
             <div className="explorer-image-wrap">
               <img
                 className="explorer-image"
-                src={`${base}/file?path=${encodeURIComponent(openFile)}&inline=1`}
+                src={explorerFileHref(base, openFile, "inline")}
                 alt={openFile.split("/").pop() ?? openFile}
                 loading="lazy"
               />
               <div className="explorer-file-meta">
                 <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
-                <a className="chip-btn" data-track="Download the file" href={`${base}/file?path=${encodeURIComponent(openFile)}&download=1`} download>Download</a>
+                <DownloadLink base={base} path={openFile} />
               </div>
             </div>
           )}
           {fileData && fileData.binary && !isImagePath(openFile) && (
             <div className="notice">
               Binary file ({sizeLabel(fileData.size)}). Cannot display as text.{" "}
-              <a className="chip-btn" data-track="Download the file" href={`${base}/file?path=${encodeURIComponent(openFile)}&download=1`} download>Download</a>
+              <DownloadLink base={base} path={openFile} />
             </div>
           )}
           {fileData && !fileData.binary && !isImagePath(openFile) && (
             <>
               <div className="explorer-file-meta">
                 <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
-                <CopyButton className="chip-btn" text={() => fileData.text} onError={(m) => window.alert(m)} />
+                <span className="explorer-file-actions">
+                  <CopyButton className="chip-btn" text={() => fileData.text} onError={(m) => window.alert(m)} />
+                  <DownloadLink base={base} path={openFile} />
+                </span>
               </div>
               {isMarkdownPath(openFile) && !raw ? (
                 <div className="msg assistant md-file">
