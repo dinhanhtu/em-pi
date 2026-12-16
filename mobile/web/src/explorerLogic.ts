@@ -66,3 +66,8 @@ export function splitFileName(name: string): { stem: string; ext: string } {
 }
 
 export const isMarkdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path);
+
+/** The listing to show while `wantedPath` loads: nothing until `loadedPath` catches up, so a tap never lands on a row of the folder just left. */
+export function entriesForPath(dir: ExplorerDir | null, loadedPath: string | null, wantedPath: string): ExplorerEntry[] {
+  return dir && loadedPath === wantedPath ? dir.entries : [];
+}

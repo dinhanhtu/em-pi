@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { explorerCrumbs, filterExplorerEntries, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
+import { entriesForPath, explorerCrumbs, filterExplorerEntries, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -140,5 +140,15 @@ describe("explorer pure logic", () => {
     expect(isMarkdownPath("README.md")).toBe(true);
     expect(isMarkdownPath("notes.markdown")).toBe(true);
     expect(isMarkdownPath("index.ts")).toBe(false);
+  });
+
+  test("hides the listing of the folder just left until the tapped one has loaded", () => {
+    const dir = {
+      root: "/p", rootName: "p", path: "", truncated: false,
+      entries: [{ name: "src", path: "src", kind: "dir" as const, size: 0, mtime: 1 }],
+    };
+    expect(entriesForPath(dir, "", "").map((e) => e.name)).toEqual(["src"]);
+    expect(entriesForPath(dir, "", "src")).toEqual([]);
+    expect(entriesForPath(null, null, "")).toEqual([]);
   });
 });

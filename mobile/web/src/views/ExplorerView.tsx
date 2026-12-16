@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { get } from "../api.ts";
 import {
   explorerCrumbs,
+  entriesForPath,
   filterExplorerEntries,
   isMarkdownPath,
   parentDirPath,
@@ -22,6 +23,7 @@ export function ExplorerView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/explorer`;
   const [dirPath, setDirPath] = useState("");
   const [dir, setDir] = useState<ExplorerDir | null>(null);
+  const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [dirError, setDirError] = useState<string | null>(null);
   const [loadingDir, setLoadingDir] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
@@ -41,6 +43,7 @@ export function ExplorerView({ id }: { id: string }) {
       (res) => {
         if (!alive) return;
         setDir(res);
+        setLoadedPath(dirPath);
         setLoadingDir(false);
       },
       (err: Error) => {
@@ -71,7 +74,8 @@ export function ExplorerView({ id }: { id: string }) {
     setDirPath(nextPath);
   };
 
-  const entries = dir?.entries ?? [];
+  const entries = entriesForPath(dir, loadedPath, dirPath);
+  const stale = loadedPath !== dirPath;
   const shown = useMemo(() => filterExplorerEntries(entries, query), [entries, query]);
   const filtering = query.trim() !== "";
   const crumbs = explorerCrumbs(dir?.rootName ?? id, dir?.path ?? dirPath);
@@ -171,8 +175,8 @@ export function ExplorerView({ id }: { id: string }) {
               {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
             </div>
           )}
-          {loadingDir && !dir && <div className="notice">Reading folder…</div>}
-          {!loadingDir && !dirError && entries.length === 0 && <div className="notice">This folder is empty.</div>}
+          {loadingDir && stale && <div className="notice">Reading folder…</div>}
+          {!loadingDir && !dirError && !stale && entries.length === 0 && <div className="notice">This folder is empty.</div>}
           {entries.length > 0 && filtering && shown.length === 0 && <div className="notice">No file or folder matches.</div>}
           <div className="explorer-list">
             {up !== null && !filtering && (
