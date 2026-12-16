@@ -24,19 +24,23 @@ const loginShell = (): string => {
   }
 };
 
+/** Whether a rex server is already live (the binary present and at least one session), without starting one. */
+export async function rexLive(run: Run = realRun): Promise<boolean> {
+  if (!rexInstalled()) return false;
+  try {
+    return !!(JSON.parse((await run(["ls", "--json"])) ?? "{}") as { sessions?: unknown[] }).sessions?.length;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A new rex window running the login shell in `dir`, labelled `name`, left unfocused so nobody's screen jumps (the
  * tmux window is opened the same way). Returns its pane id, or null when rex is not running or could not open it.
  * --interactive makes the shell read its usual startup files, as a terminal the person opens themselves would.
  */
 export async function rexOpen(dir: string, name: string, run: Run = realRun, shell = loginShell()): Promise<string | null> {
-  if (!rexInstalled()) return null;
-  const live = await run(["ls", "--json"]);
-  try {
-    if (!(JSON.parse(live ?? "{}") as { sessions?: unknown[] }).sessions?.length) return null;
-  } catch {
-    return null;
-  }
+  if (!(await rexLive(run))) return null;
   const out = await run(["run", "--interactive", "--cwd", dir, "--label", name, "--focus=false", "--json", "--", shell]);
   try {
     const block = (JSON.parse(out ?? "{}") as { block_ids?: string[] }).block_ids?.[0];

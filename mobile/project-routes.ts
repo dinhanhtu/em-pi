@@ -12,7 +12,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { LAUNCH_AGENTS, isLaunchAgent } from "./launch.ts";
 import { look } from "./pane-press.ts";
 import { listPanes, sendLiteralLine, type PaneInfo } from "./panes.ts";
-import { insideOf, isProjectName, openProject, pickSession, projectList, projectsRoot, type Opened } from "./projects.ts";
+import { insideOf, isProjectName, openProject, openTarget, pickSession, projectList, projectsRoot, type Opened } from "./projects.ts";
 import { currentAsk } from "./ask-routes.ts";
 import { resolve, sendText, type Failure, type Resolved } from "./screen.ts";
 
@@ -70,7 +70,7 @@ const realNote: NoteDeps = {
 export async function handleProjects(req: Request, url: URL, token: string | null, deps: ProjectDeps = real, note: NoteDeps = realNote): Promise<Response | null> {
   if (url.pathname === "/api/projects" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    return Response.json({ ok: true, projects: await projectList() });
+    return Response.json({ ok: true, projects: await projectList(), opens: await openTarget() });
   }
   if (url.pathname === "/api/projects/open" && req.method === "POST") {
     const denied = requireWrite(req, token);

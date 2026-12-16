@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { formatIssueNote, handleProjects, type NoteDeps } from "../project-routes.ts";
-import { isProjectName, listProjects, openProject } from "../projects.ts";
+import { isProjectName, listProjects, openProject, openTargetOf } from "../projects.ts";
 import { hideRex } from "./no-rex.ts";
 import type { PaneInfo } from "../tmux.ts";
 
@@ -67,6 +67,13 @@ describe.skipIf(!hasTmux)("opening a project in a new tmux window", () => {
     expect(sh(["tmux", "display-message", "-p", "-t", SESSION, "#{window_index}"])).toBe(before);
   });
 
+  test("a live rex server wins over the fallback backend; otherwise the fallback is used", () => {
+    expect(openTargetOf(true, "tmux")).toBe("rex");
+    expect(openTargetOf(true, "pty")).toBe("rex");
+    expect(openTargetOf(false, "tmux")).toBe("tmux");
+    expect(openTargetOf(false, "pty")).toBe("pty");
+  });
+
   test("a bad or missing name opens nothing", async () => {
     const count = windows().length;
     expect(await openProject(root, "../etc", SESSION)).toMatchObject({ ok: false, status: 400 });
@@ -88,8 +95,10 @@ describe("the project routes", () => {
     process.env.EM_PI_PROJECTS_DIR = root;
     try {
       expect((await call("GET", "/api/projects")).status).toBe(401);
-      const list = (await (await call("GET", "/api/projects", auth)).json()) as { projects: { name: string }[] };
+      const list = (await (await call("GET", "/api/projects", auth)).json()) as { projects: { name: string }[]; opens: string };
       expect(list.projects.map((p) => p.name)).toContain("Alpha");
+      // hideRex() is on in this file, so a live host answer is never "rex"; it is the fallback backend.
+      expect(["tmux", "pty"]).toContain(list.opens);
     } finally {
       delete process.env.EM_PI_PROJECTS_DIR;
     }

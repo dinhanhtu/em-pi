@@ -3,7 +3,8 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resetRexStatus } from "../rex.ts";
-import { passwdShell, rexOpen } from "../rex-open.ts";
+import { passwdShell, rexLive, rexOpen } from "../rex-open.ts";
+import { hideRex } from "./no-rex.ts";
 
 // rexInstalled() looks for a rex binary on PATH; a stub dir makes it present without touching the real rex.
 const withRexOnPath = (): void => {
@@ -42,6 +43,26 @@ describe("rexOpen", () => {
   test("a failed run reads as not opened", async () => {
     withRexOnPath();
     expect(await rexOpen("/x", "x", async (a) => (a[0] === "ls" ? LIVE : null), "sh")).toBeNull();
+  });
+});
+
+describe("rexLive", () => {
+  test("true only when the binary is present and a session is running", async () => {
+    withRexOnPath();
+    expect(await rexLive(async (a) => (a[0] === "ls" ? LIVE : null))).toBe(true);
+    expect(await rexLive(async () => JSON.stringify({ sessions: [] }))).toBe(false);
+    expect(await rexLive(async () => null)).toBe(false);
+    expect(await rexLive(async () => "not json")).toBe(false);
+  });
+  test("false with no rex on PATH, without calling run at all", async () => {
+    const restore = hideRex(); // the dev host has rex, so take it off PATH to prove the installed check short-circuits
+    try {
+      let called = false;
+      expect(await rexLive(async () => ((called = true), LIVE))).toBe(false);
+      expect(called).toBe(false);
+    } finally {
+      restore();
+    }
   });
 });
 

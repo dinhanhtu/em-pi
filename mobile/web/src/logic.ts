@@ -1,11 +1,17 @@
 // Pure list logic: no DOM, so it is unit-tested with bun.
 
 import { paneHash } from "./hash.ts";
-import type { AgentTotal, AlertItem, Pin, Project, SessionAgent, Entry, Pane, QuotaProvider, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
+import type { AgentTotal, AlertItem, Pin, Project, OpenTarget, SessionAgent, Entry, Pane, QuotaProvider, SessionRow, Status, SystemInfo, Task, TaskDetail } from "./types.ts";
 
 const RANK: Record<Status, number> = { attention: 0, idle: 1, working: 2 };
 
 export const projectOf = (cwd: string): string => cwd.split("/").filter(Boolean).pop() || cwd;
+
+/** What the Projects screen says about where a tap opens a pane; null until the host answers. The pty case reads "this app" because it is the dashboard's own process, not a terminal the person has. */
+export function openHint(target?: OpenTarget): string | null {
+  if (!target) return null;
+  return target === "pty" ? "Opens in this app" : `Opens in ${target}`;
+}
 
 /** Pinned panes first, in the order they were pinned; then needs-you, idle, working, most recent change first within a group. An idle agent has finished and waits for your next prompt; a working one needs nothing from you. */
 export function sortPanes(panes: Pane[]): Pane[] {

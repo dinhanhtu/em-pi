@@ -94,6 +94,9 @@ export interface Project {
   open: number; // panes already working in it
 }
 
+/** Where a new pane opens on this host: a live rex server, else tmux, else the dashboard's own process. */
+export type OpenTarget = "rex" | "tmux" | "pty";
+
 /** A message waiting to be typed into a pane: when its time has come and the agent is idle. */
 export interface Queued {
   id: string;

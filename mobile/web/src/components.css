@@ -266,6 +266,12 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .find-bar input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--input-bg); }
 .find-bar button { flex: none; width: 44px; min-height: 44px; padding: 0; }
 .find-count { flex: none; min-width: 44px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Where a tap opens a pane, so the person sees rex vs tmux before choosing. The dot takes the backend's colour. */
+.open-hint { display: flex; align-items: center; gap: 6px; padding: 6px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left)); font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); }
+.open-hint .open-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.open-hint.rex .open-dot { background: var(--accent-text); }
+.open-hint.tmux .open-dot { background: var(--ansi-4); }
+.open-hint.pty .open-dot { background: var(--warn); }
 .screen mark { background: #f5a52466; color: inherit; border-radius: 2px; }
 .screen mark.current { background: var(--accent); color: var(--accent-fg); }
 .select-bar { display: flex; align-items: center; gap: 6px; padding: 6px calc(8px + var(--safe-right)) 6px calc(8px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); }

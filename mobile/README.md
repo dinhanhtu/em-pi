@@ -757,8 +757,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   the session log at most every 10 s per pane, on its own line under the totals. Claude Code and agy cards show none: the list has no window to measure Claude
   against, and agy writes no usage.
 - **Open a project with an agent.** Each row of *Open a project* has *omp*, *claude* and *agy* buttons beside its name: one tap
-  opens the project in a new tmux window and starts that agent there, with the same command and full permissions as the pane's own
-  open-an-agent buttons, then shows the pane. Tapping the name still opens a plain shell; when projects already have panes open, *All* / *Open now* chips narrow to active ones, *Clear filters* resets both, and Escape clears the search box. `POST /api/projects/open {name, agent?}`
+  opens the project in a new window and starts that agent there, with the same command and full permissions as the pane's own
+  open-an-agent buttons, then shows the pane. A live rex server wins, so the window opens in rex (pane id `rx:…`); with none it is a tmux window (`%N`), or this dashboard's own process when there is no tmux. A line under the search box says which before you tap — *Opens in rex* / *Opens in tmux* / *Opens in this app*, with a dot in that backend's colour (`GET /api/projects` carries `opens`). Tapping the name still opens a plain shell; when projects already have panes open, *All* / *Open now* chips narrow to active ones, *Clear filters* resets both, and Escape clears the search box. `POST /api/projects/open {name, agent?}`
   (write token): an agent other than `omp`, `claude` or `agy` is refused before anything is opened, so the body can never type
   anything else into a shell.
 - **Headless tmux.** Opening a project (or resuming a session) while no tmux server is running starts one first: `systemd-run

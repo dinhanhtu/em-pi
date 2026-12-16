@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { get, post } from "../api.ts";
 import { usePoll, useRecent, useScrollPlace } from "../hooks.ts";
-import { filterProjects, mayStillRun, openBlipNote, openFailNote, openRan, packDraft } from "../logic.ts";
+import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan, packDraft } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
-import type { Project } from "../types.ts";
+import type { OpenTarget, Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 
 const AGENTS = ["omp", "claude", "agy"] as const;
@@ -13,7 +13,7 @@ const AGENTS = ["omp", "claude", "agy"] as const;
 /** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *term* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
   const place = useScrollPlace("projects");
-  const list = usePoll<{ projects: Project[] }>("/api/projects");
+  const list = usePoll<{ projects: Project[]; opens?: OpenTarget }>("/api/projects");
   const [recent, rememberProject] = useRecent(RECENT_PROJECTS_KEY);
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
@@ -92,6 +92,7 @@ export function Projects() {
         />
         <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${openOnly ? openCount : all.length}` : ""}</span>
       </div>
+      {list.data?.opens && <div className={`open-hint ${list.data.opens}`} role="note"><span className="open-dot" />{openHint(list.data.opens)}</div>}
       <main className="content" ref={place}>
         {list.error && <div className="error" role="alert">{list.error}</div>}
         {(openCount > 0 || filtered) && (
