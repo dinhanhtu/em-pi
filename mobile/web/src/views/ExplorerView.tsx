@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
 import {
   explorerCrumbs,
@@ -10,6 +10,7 @@ import {
   type ExplorerDir,
   type ExplorerFile,
 } from "../explorerLogic.ts";
+import { recallPlace, rememberPlace } from "../explorerMemory.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
@@ -21,7 +22,10 @@ const SEARCH_FROM = 8;
 /** Browse the pane project's folders and files, and inspect file contents on tap. */
 export function ExplorerView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/explorer`;
-  const [dirPath, setDirPath] = useState("");
+  const [start] = useState(() => recallPlace(id));
+  // A kept folder that was deleted since is answered once by the root, not by an error with no way out.
+  const restoring = useRef(start.dir !== "");
+  const [dirPath, setDirPath] = useState(start.dir);
   const [dir, setDir] = useState<ExplorerDir | null>(null);
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [dirError, setDirError] = useState<string | null>(null);
@@ -29,7 +33,7 @@ export function ExplorerView({ id }: { id: string }) {
   const [reloadTick, setReloadTick] = useState(0);
 
   const [query, setQuery] = useState("");
-  const [openFile, setOpenFile] = useState<string | null>(null);
+  const [openFile, setOpenFile] = useState<string | null>(start.file);
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
@@ -45,9 +49,16 @@ export function ExplorerView({ id }: { id: string }) {
         setDir(res);
         setLoadedPath(dirPath);
         setLoadingDir(false);
+        restoring.current = false;
       },
       (err: Error) => {
         if (!alive) return;
+        if (restoring.current) {
+          restoring.current = false;
+          setOpenFile(null);
+          setDirPath("");
+          return;
+        }
         setDirError(err.message);
         setLoadingDir(false);
       },
@@ -67,6 +78,10 @@ export function ExplorerView({ id }: { id: string }) {
     );
     return () => { alive = false; };
   }, [base, openFile, reloadTick]);
+
+  useEffect(() => {
+    if (!restoring.current) rememberPlace(id, { dir: dirPath, file: openFile });
+  }, [id, dirPath, openFile]);
 
   const navigateDir = (nextPath: string) => {
     setOpenFile(null);
