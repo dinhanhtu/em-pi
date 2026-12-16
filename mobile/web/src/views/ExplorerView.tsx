@@ -17,7 +17,7 @@ import {
   type ExplorerOrder,
   type ExplorerFile,
 } from "../explorerLogic.ts";
-import { recallPlace, recallSort, rememberPlace, rememberSort } from "../explorerMemory.ts";
+import { recallPlace, recallSort, recallWrap, rememberPlace, rememberSort, rememberWrap } from "../explorerMemory.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
@@ -46,6 +46,7 @@ export function ExplorerView({ id }: { id: string }) {
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
+  const [wrap, setWrap] = useState(recallWrap);
   // The file whose last 200 KB was asked for; naming the file means a different file opens from its start again.
   const [tailOf, setTailOf] = useState<string | null>(null);
   const wantTail = openFile !== null && tailOf === openFile;
@@ -195,6 +196,16 @@ export function ExplorerView({ id }: { id: string }) {
               <div className="explorer-file-meta">
                 <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
                 <span className="explorer-file-actions">
+                  {!(isMarkdownPath(openFile) && !raw) && (
+                    <button
+                      className="chip-btn"
+                      data-track="Wrap long lines"
+                      aria-pressed={wrap}
+                      onClick={() => { setWrap(!wrap); rememberWrap(!wrap); }}
+                    >
+                      Wrap
+                    </button>
+                  )}
                   <CopyButton className="chip-btn" text={() => fileData.text} onError={(m) => window.alert(m)} />
                   <DownloadLink base={base} path={openFile} />
                 </span>
@@ -204,7 +215,7 @@ export function ExplorerView({ id }: { id: string }) {
                   <Markdown text={fileData.text} />
                 </div>
               ) : (
-                <pre className="explorer-code">{fileData.text || "(empty file)"}</pre>
+                <pre className={wrap ? "explorer-code wrap" : "explorer-code"}>{fileData.text || "(empty file)"}</pre>
               )}
               {fileData.truncated && (
                 <div className="sub">

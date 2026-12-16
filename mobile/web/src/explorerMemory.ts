@@ -69,6 +69,25 @@ export function rememberSort(order: ExplorerOrder): void {
   } catch {}
 }
 
+export const EXPLORER_WRAP_KEY = "em-pi.explorer.wrap";
+
+/** Long lines wrap only when the phone chose so; a log's lines stay whole by default. */
+export const storedWrap = (raw: string | null): boolean => raw === "1";
+
+export function recallWrap(): boolean {
+  try {
+    return storedWrap(localStorage.getItem(EXPLORER_WRAP_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function rememberWrap(wrap: boolean): void {
+  try {
+    localStorage.setItem(EXPLORER_WRAP_KEY, wrap ? "1" : "0");
+  } catch {}
+}
+
 export function recallPlace(id: string): ExplorerPlace {
   try {
     return storedPlace(localStorage.getItem(EXPLORER_PLACE_KEY), id, Date.now());

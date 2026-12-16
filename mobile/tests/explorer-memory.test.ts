@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { storedPlace, storedSort, withPlace } from "../web/src/explorerMemory.ts";
+import { storedPlace, storedSort, storedWrap, withPlace } from "../web/src/explorerMemory.ts";
 import { PLACE_FRESH_MS } from "../web/src/scrollMemory.ts";
 
 const NOW = 1_800_000_000_000;
@@ -12,6 +12,15 @@ describe("storedSort", () => {
     expect(storedSort("name")).toBe("name");
     expect(storedSort(null)).toBe("name");
     expect(storedSort("oldest")).toBe("name");
+  });
+});
+
+describe("storedWrap", () => {
+  test("lines wrap only when the phone kept the choice on; nothing or a stray line reads as off", () => {
+    expect(storedWrap("1")).toBe(true);
+    expect(storedWrap("0")).toBe(false);
+    expect(storedWrap(null)).toBe(false);
+    expect(storedWrap("true")).toBe(false);
   });
 });
 

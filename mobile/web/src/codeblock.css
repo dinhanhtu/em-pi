@@ -1,3 +1,5 @@
+/* Wrapped, a long line breaks anywhere so a minified file or a one-line log fits the phone instead of scrolling sideways */
+.explorer-code.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The button is 44px tall for a thumb but pulls its margin back, so it takes no more room than a line of text */
 .code-foot { display: flex; justify-content: flex-end; margin: -4px 0 2px; }
 .code-foot button { min-height: 44px; min-width: 44px; margin: -14px -8px -14px 0; padding: 0 8px; background: none; border: 0; box-shadow: none; color: var(--muted); font-size: 12px; }
