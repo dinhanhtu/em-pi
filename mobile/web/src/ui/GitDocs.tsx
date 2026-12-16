@@ -30,7 +30,10 @@ export function GitDocs({ base, scroller }: { base: string; scroller?: RefObject
   const heads = useMemo(() => (current && open && !isPage(open) ? outline(current.text) : []), [current, open]);
   const jump = (anchor: string) => {
     cancelChase();
-    document.getElementById(`md-${anchor}`)?.scrollIntoView({ block: "start" });
+    const el = document.getElementById(`md-${anchor}`);
+    // a heading inside a folded callout is hidden, so open every callout above it before scrolling
+    for (let d = el?.closest("details.md-callout"); d; d = d.parentElement?.closest("details.md-callout") ?? null) (d as HTMLDetailsElement).open = true;
+    el?.scrollIntoView({ block: "start" });
     if (scrollKey && box.current) rememberPlace(scrollKey, box.current.scrollTop);
   };
   // A link into another file waits for that file to arrive before scrolling.
