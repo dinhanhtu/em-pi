@@ -96,13 +96,13 @@ interface TalkProps {
   bare?: boolean;
 }
 
-/** Whether a pane reads its agent's last message when opened, and each new one while it stays open; kept on this device, read by the pane view. */
+/** Whether a pane that needs you reads its agent's last message when opened, and each new one while it stays open; kept on this device, read by the pane view. */
 function PaneReadSwitches() {
   const [onOpen, setOnOpen] = useStoredFlag(READ_OPEN_KEY, true);
   const [fresh, setFresh] = useStoredFlag(READ_NEW_KEY, false);
   return (
     <>
-      <button aria-pressed={onOpen} onClick={() => setOnOpen(!onOpen)} title="Read the agent's last message aloud each time a pane is opened">Read a pane when opened</button>
+      <button aria-pressed={onOpen} onClick={() => setOnOpen(!onOpen)} title="Read the agent's last message aloud when a pane that needs you is opened">Read a needs-you pane when opened</button>
       <button aria-pressed={fresh} onClick={() => setFresh(!fresh)} title="Read each new message from the agent aloud while its pane is open">Read new messages in an open pane</button>
     </>
   );

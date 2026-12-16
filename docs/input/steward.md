@@ -20,7 +20,7 @@ It picks the best installed voice for the language, reads at 1.3x unless *Speed*
 When the host has a Piper voice, that natural voice is the "Best available" one and every reading uses it; a device voice can still be picked in *Voice*, and a failed request, a slow host or a browser that refuses unasked sound falls back to the device voice for that piece.
 Install it once: download `en_US-lessac-high.onnx` and `.onnx.json` from `huggingface.co/rhasspy/piper-voices` (`en/en_US/lessac/high/`) into `~/.config/em-pi/voices/` (or set `EM_PI_TTS_MODEL`) with the `piper` program on the service's PATH (`EM_PI_PIPER` names it); clips are cached in `~/.cache/em-pi/tts` (300 kept).
 Every message in a pane has a *Speak* button that reads its words (code is named, not spelled out).
-Opening a pane also reads the agent's last message once (*Read a pane when opened* in Settings turns it off); a pane opened from a search result is not read.
+Opening a pane that needs you (its status is *needs you* at that moment) also reads the agent's last message once (*Read a needs-you pane when opened* in Settings turns it off); a pane that is working or idle, one that starts needing you while it is open, and one opened from a search result are not read.
 While a pane stays open each new agent message is read in turn (*Read new messages in an open pane*, off by default because it talks a lot; at most the newest three after a silence, and only while the page is visible).
 There is no microphone button: the keyboard's own microphone fills the box. Server-side whisper was rejected in row L
 (about 5 cores and 500 MB per clip). A browser with no speech voice shows a note instead of a button that does nothing;

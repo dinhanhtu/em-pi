@@ -3,27 +3,29 @@ import { canSpeak, say, sayNext, stopSpeaking } from "../speech.ts";
 import { newMessages, spokenText } from "../speechText.ts";
 import type { Entry } from "../types.ts";
 
-/** Where the "read a pane's last message when I open it" choice is kept (on until a device turns it off). */
+/** Where the "read a pane's last message when I open it, if it needs me" choice is kept (on until a device turns it off). */
 export const READ_OPEN_KEY = "pane-read-on-open";
 /** The same for the messages that arrive while the pane stays open. */
 export const READ_NEW_KEY = "pane-read-new";
 
 /**
- * Reads the agent's last message once, when a pane's transcript has first loaded. Later messages are not read (that is what the
- * alerts are for), and leaving the pane stops only a reading this started, never an alert or a Speak the person began.
+ * Reads the agent's last message once, when a pane's transcript has first loaded. `on` is judged as the pane opens (the caller
+ * passes whether the agent needs the person then): a pane that starts needing them while it is open is the alerts' to announce.
+ * Later messages are not read, and leaving the pane stops only a reading this started, never an alert or a Speak the person began.
  */
 export function useReadOnOpen(on: boolean, loaded: boolean, entries: Entry[]): void {
+  const atOpen = useRef(on).current;
   const done = useRef(false);
   const reading = useRef(false);
   useEffect(() => {
-    if (!on || !loaded || done.current || !canSpeak()) return;
+    if (!atOpen || !loaded || done.current || !canSpeak()) return;
     done.current = true;
     const last = [...entries].reverse().find((e) => e.kind === "assistant");
     const words = last ? spokenText(last.text) : "";
     if (!words) return;
     reading.current = true;
     say(words, () => { reading.current = false; });
-  }, [on, loaded, entries]);
+  }, [atOpen, loaded, entries]);
   useEffect(() => () => { if (reading.current) stopSpeaking(); }, []);
 }
 
