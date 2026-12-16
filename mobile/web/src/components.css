@@ -211,6 +211,22 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
 .pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .pane-more .name-box { flex: 1 1 100%; }
+/* Mini mode: a desktop window dragged short or narrow. Tighten the stacked bars and shrink the tool buttons so the
+   transcript and composer keep the room. Reached only on a small fine-pointer (desktop) window or by the Mini toggle,
+   never by a phone, so the tuned mobile layout is left alone. */
+.pane-mini .topbar { padding-top: calc(4px + var(--safe-top)); padding-bottom: 4px; gap: 6px; }
+.pane-mini .topbar h1 { font-size: 18px; }
+.pane-mini .topbar h1 small { font-size: 12px; margin-left: 6px; }
+.pane-mini .pane-tools { padding: 2px 10px; }
+.pane-mini .pane-tools-row > button, .pane-mini .pane-more > button { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.pane-mini .steward { padding-top: 3px; padding-bottom: 3px; gap: 2px; border-bottom: 0; }
+.pane-mini .pane-account { padding-top: 3px; padding-bottom: 3px; }
+.pane-mini .bar-row { padding-top: 2px; padding-bottom: 2px; }
+.pane-mini .msg { margin: 5px 0; padding: 7px 11px; font-size: 14px; }
+.pane-mini .keys { padding-top: 3px; padding-bottom: 3px; }
+.pane-mini .keys button { min-height: 38px; }
+.pane-mini .composer { padding-top: 4px; }
+.pane-mini .composer textarea { min-height: 38px; padding: 7px 14px; }
 .ssh-panel { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .ssh-panel[open] { flex: 1 1 100%; }
 .ssh-panel .sub { white-space: normal; }

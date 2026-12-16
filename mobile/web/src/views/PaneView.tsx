@@ -8,6 +8,8 @@ import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, gitHash, go, paneHash, terminalHash } from "../router.ts";
 import { walkOrder } from "../walk.ts";
 import { flipPeek, readsTranscript } from "../peek.ts";
+import { miniHint } from "../mini.ts";
+import { useMini } from "../ui/useMini.ts";
 import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
@@ -81,6 +83,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [readOnOpen] = useStoredFlag(READ_OPEN_KEY, true); // the steward settings hold these two switches; a pane is read on opening only when it needs you
   const [readNew] = useStoredFlag(READ_NEW_KEY, false);
   const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
+  const { mini, mode, cycle } = useMini(); // compact layout for a small desktop window; folds the tool row into More
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
   const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
   // An agent pane opens on its transcript; Screen is a peek that ends on leaving the pane (see peek.ts). The pane's current
@@ -116,8 +119,23 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     );
   }
 
+  // The always-shown tools. Full width keeps them in a scroll row; a mini pane folds them into the More panel so
+  // the row stops costing a line of its own.
+  const primaryTools = (
+    <>
+      {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
+      {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
+      {attachable && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
+      <button onClick={() => go(consoleHash(id))}>Console</button>
+      <button onClick={() => go(gitHash(id))}>Git</button>
+      {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
+      {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
+      {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
+      {(data?.interactive || data?.launch === "shell") && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
+    </>
+  );
   return (
-    <div className="pane">
+    <div className={mini ? "pane pane-mini" : "pane"}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
@@ -129,21 +147,13 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       <div className="pane-tools">
         <div className="pane-tools-row">
-        <div className="pane-tools-scroll">
-        {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
-        {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
-        {attachable && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
-        <button onClick={() => go(consoleHash(id))}>Console</button>
-        <button onClick={() => go(gitHash(id))}>Git</button>
-        {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
-        {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
-        {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
-        {(data?.interactive || data?.launch === "shell") && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
-        </div>
-        <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
+        {!mini && <div className="pane-tools-scroll">{primaryTools}</div>}
+        <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : mini ? "Tools" : "More"}</button>
         </div>
         {more && (
           <div className="pane-more">
+            {mini && primaryTools}
+            <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={cycle}>Mini</button>
             {data && <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
             {data && <PaneName name={data.name ?? ""} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />}
             {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}
