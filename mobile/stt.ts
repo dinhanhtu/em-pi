@@ -1,6 +1,7 @@
-// Voice to text for the message box: the phone records a few seconds, this turns it into English the agent can read.
-// Whisper runs on the host (no cloud, no key); Gemini is an option when a key is set. Either one transcribes and,
-// for Vietnamese or any non-English speech, translates to English in the same pass, so the box always gets English.
+// Voice to text for the message box: the phone records a few seconds, this turns it into text in the language that was spoken.
+// Whisper runs on the host (no cloud, no key); Gemini is an option when a key is set. Either one only transcribes:
+// English stays English and Vietnamese stays Vietnamese. Translating is a separate, lossy step (the small model garbled
+// it), and the agent reads either language.
 // The recording is decoded to a 16 kHz mono wav (the one shape whisper.cpp reads), used, and deleted; nothing is kept.
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -69,7 +70,7 @@ async function run(cmd: string, args: string[]): Promise<void> {
 // Whisper emits bracketed non-speech markers ([BLANK_AUDIO], [music]); drop them and squeeze the gaps.
 export const clean = (raw: string): string => raw.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
 
-/** Spoken audio -> English text. `engine` must be one that sttEngines() reports true. Throws on failure. */
+/** Spoken audio -> text in the spoken language. `engine` must be one that sttEngines() reports true. Throws on failure. */
 export async function transcribe(audio: ArrayBuffer, engine: Engine): Promise<string> {
   if (audio.byteLength === 0) throw new Error("No audio.");
   if (audio.byteLength > MAX_BYTES) throw new Error("That recording is too long; keep it under a minute or two.");
@@ -114,8 +115,8 @@ async function viaWhisper(wav: string, dir: string): Promise<string> {
   const bin = whisperBin();
   if (!bin) throw new Error("Whisper is not installed on this host.");
   const out = join(dir, "out");
-  // --translate makes every language come out English; --language auto so Vietnamese is detected first.
-  await run(bin, ["-m", whisperModel(), "-f", wav, "-l", "auto", "-tr", "-nt", "-np", "-otxt", "-of", out]);
+  // No --translate: the words come out in the language spoken; --language auto detects it (Vietnamese or English).
+  await run(bin, ["-m", whisperModel(), "-f", wav, "-l", "auto", "-nt", "-np", "-otxt", "-of", out]);
   return clean(readFileSync(`${out}.txt`, "utf8"));
 }
 
@@ -125,7 +126,7 @@ async function viaGemini(wav: string): Promise<string> {
   const body = {
     contents: [{
       parts: [
-        { text: "Transcribe this audio. If the speech is not English, translate it to English. Reply with only the transcript, no quotes or notes." },
+        { text: "Transcribe this audio in the language it is spoken in. Do not translate. Reply with only the transcript, no quotes or notes." },
         { inlineData: { mimeType: "audio/wav", data: readFileSync(wav).toString("base64") } },
       ],
     }],

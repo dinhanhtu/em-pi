@@ -4,13 +4,12 @@
 Typing a message to an agent on a phone is slow, and the person often thinks in Vietnamese.
 
 ## Goal
-A mic button in the composer: speak (English or Vietnamese), the host transcribes it and, for
-non-English speech, translates it to English in the same pass, then drops the English text into the
-message box to read, edit, and send.
+A mic button in the composer: speak (English or Vietnamese), the host transcribes it in the language
+spoken (no translation), then drops the text into the message box to read, edit, and send.
 
 ## Scope
 - `POST /api/stt` (raw audio body) -> `{ok, text, engine}`; `GET /api/stt` -> which engines are set up.
-- Engine: Whisper on the host by default (`whisper-cli` + `ggml-small.bin`, `--translate --language auto`,
+- Engine: Whisper on the host by default (`whisper-cli` + `ggml-small.bin`, `--language auto`, transcribe only,
   no cloud, no key). Gemini Flash is an option when `EM_PI_GEMINI_KEY` is set; the choice shows only when
   the host offers both.
 - Client: a mic button records with MediaRecorder; the server decodes the clip with ffmpeg to 16 kHz mono
