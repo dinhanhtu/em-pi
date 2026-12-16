@@ -9,14 +9,14 @@ export const bundleOf = (html: string): string | null => BUNDLE.exec(html)?.[0] 
 /** Only two known, different bundles count: a dev server or a page that names none never asks for a reload. */
 export const isNewBuild = (running: string | null, served: string | null): boolean => running !== null && served !== null && running !== served;
 
-/** Screens where a reload loses nothing: the choices live in the URL, on the phone or on the server, and the Pi panel keeps the page and place it stood at (`panelPlace`). */
-const QUIET_SCREENS = new Set(["panes", "pane", "pi", "stats", "tasks", "projects", "inbox"]);
+/** Screens where a reload loses nothing: the choices live in the URL, on the phone or on the server, the Pi panel keeps the page and place it stood at (`panelPlace`), Explorer reopens its folder and file (`explorerMemory`), and a Console's runs live on the server. */
+const QUIET_SCREENS = new Set(["panes", "pane", "pi", "stats", "tasks", "projects", "inbox", "explorer", "console"]);
 
 /**
  * A new build is taken without asking only where a reload loses nothing, on return to the app, with no box being typed in and
  * none holding text (a pane keeps its composer draft, but a half-written queue message or a search lives only in its box).
  * Rows LQ and LX took the list and a pane; the banner was still tapped 13 times in two days on the Pi panel, 4 on Stats,
- * and on Tasks and Projects, after each dashboard restart.
+ * and on Tasks and Projects, after each dashboard restart; the log still held one on Explorer and one on Console.
  */
 export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
   QUIET_SCREENS.has(screen) && !boxHoldsText && !["INPUT", "TEXTAREA", "SELECT"].includes(focusedTag.toUpperCase());
