@@ -72,7 +72,12 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .msg code, .msg strong { word-break: break-word; }
 .msg code { font: 0.9em ui-monospace, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; color: var(--ansi-2); }
 .md-callout { --c: var(--ansi-4); margin: 6px 0 8px; padding: 6px 10px; border-left: 3px solid var(--c); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--c) 10%, transparent); }
-.md-callout-title { font-weight: 650; color: var(--c); margin-bottom: 2px; }
+/* The title is the tap target: a long callout folds to its title so it does not fill a phone screen. */
+.md-callout-title { font-weight: 650; color: var(--c); padding: 4px 0; margin-bottom: 2px; cursor: pointer; list-style: none; display: flex; gap: 6px; align-items: baseline; }
+.md-callout-title::-webkit-details-marker { display: none; }
+.md-callout-title::before { content: "▾"; font-size: 0.85em; flex: none; }
+.md-callout:not([open]) > .md-callout-title { margin-bottom: 0; }
+.md-callout:not([open]) > .md-callout-title::before { content: "▸"; }
 .md-callout > :last-child { margin-bottom: 0; }
 .md-tip { --c: var(--ansi-2); } .md-important { --c: var(--ansi-5); } .md-warning { --c: var(--warn); } .md-caution { --c: var(--bad); } .md-insight { --c: var(--ansi-6); }
 .msg .md-p { margin: 0 0 6px; }

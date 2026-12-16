@@ -82,10 +82,11 @@ function render(text: string, key: string, files: FileLinks | undefined, heads: 
     const k = `${key}${p}`;
     if (piece.kind === "callout") {
       return [(
-        <div key={k} className={`md-callout md-${piece.name}`}>
-          <div className="md-callout-title">{inline(piece.title, `${k}t`, files)}</div>
+        // `open` is only the starting state: React leaves the attribute alone afterwards, so a fold survives the streaming re-renders
+        <details key={k} className={`md-callout md-${piece.name}`} open>
+          <summary className="md-callout-title"><span>{inline(piece.title, `${k}t`, files)}</span></summary>
           {render(piece.body, `${k}.`, files, heads)}
-        </div>
+        </details>
       )];
     }
     // Odd-numbered segments of a split on ``` are code blocks (an unclosed fence counts as code).
