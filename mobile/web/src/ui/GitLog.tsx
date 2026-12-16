@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { activeFilters, commitAge, logQuery, NO_FILTER, noMatch, statusWord, type LogFilter } from "../git.ts";
 import { usePoll } from "../hooks.ts";
+import { dayHeadings } from "../sessionDays.ts";
 import type { GitCommit, GitCommitDetail } from "../types.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { GitDiff } from "./GitDiff.tsx";
@@ -84,6 +85,8 @@ export function GitLog({ base }: { base: string }) {
     void load(0);
   }, [base, filter]);
 
+  // A commit with a date git did not give in a form Date reads gets no heading rather than "Invalid Date".
+  const days = dayHeadings(commits.map((c) => ({ id: c.hash, updated: Date.parse(c.date) })).filter((r) => !Number.isNaN(r.updated)));
   const n = activeFilters(draft);
   // "History" on a file of an open commit: the same view, narrowed to that file, with the filters shown.
   const onlyPath = (path: string) => {
@@ -102,7 +105,9 @@ export function GitLog({ base }: { base: string }) {
       {!loading && !error && !commits.length && <div className="notice">{noMatch(filter)}</div>}
       {activeFilters(filter) > 0 && !loading && commits.length > 0 && <small className="git-log-count" role="status">{commits.length}{more ? "+" : ""} matching{capped ? " (the first 1000 of each kind)" : ""}</small>}
       {commits.map((c) => (
-        <div key={c.hash} className="git-commit-row">
+        <Fragment key={c.hash}>
+        {days.has(c.hash) && <h3 className="sessions-sum day-head">{days.get(c.hash)}</h3>}
+        <div className="git-commit-row">
           <button className="git-commit-head" data-track="Open a commit" aria-expanded={open === c.hash} onClick={() => setOpen(open === c.hash ? null : c.hash)}>
             <span className="git-commit-subject">{c.subject || "(no message)"}</span>
             <small>{c.short} · {c.author} · {commitAge(c.date)}</small>
@@ -110,6 +115,7 @@ export function GitLog({ base }: { base: string }) {
           </button>
           {open === c.hash && <CommitFiles base={base} hash={c.hash} subject={c.subject} onPath={onlyPath} />}
         </div>
+        </Fragment>
       ))}
       {loading && <div className="notice">Loading…</div>}
       {more && !loading && <button className="git-more" onClick={() => void load(commits.length)}>Older commits</button>}
