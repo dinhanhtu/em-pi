@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { absolutePath, entriesForPath, explorerCrumbs, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -152,6 +152,13 @@ describe("explorer pure logic", () => {
     expect(isImagePath("art.webp")).toBe(true);
     expect(isImagePath("logo.svg")).toBe(false);
     expect(isImagePath("index.ts")).toBe(false);
+  });
+
+  test("keeps a folder's scroll place per pane and folder, and none while a file or a loading folder is shown", () => {
+    expect(explorerScrollKey("p1", "src", false, true)).toBe("explorer:p1:src");
+    expect(explorerScrollKey("p1", "", false, true)).not.toBe(explorerScrollKey("p2", "", false, true));
+    expect(explorerScrollKey("p1", "src", true, true)).toBeNull();
+    expect(explorerScrollKey("p1", "src", false, false)).toBeNull();
   });
 
   test("hides the listing of the folder just left until the tapped one has loaded", () => {

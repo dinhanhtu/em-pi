@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
+import { useScrollTarget } from "../hooks.ts";
 import {
   absolutePath,
   explorerCrumbs,
   entriesForPath,
+  explorerScrollKey,
   filterExplorerEntries,
   isImagePath,
   isMarkdownPath,
@@ -95,6 +97,9 @@ export function ExplorerView({ id }: { id: string }) {
   const stale = loadedPath !== dirPath;
   const shown = useMemo(() => filterExplorerEntries(entries, query), [entries, query]);
   const filtering = query.trim() !== "";
+  // Going into a folder or a file and coming back leaves the list where it was; a file always opens at its top.
+  const body = useRef<HTMLDivElement | null>(null);
+  useScrollTarget(body, explorerScrollKey(id, dirPath, openFile !== null, !stale));
   const crumbs = explorerCrumbs(dir?.rootName ?? id, dir?.path ?? dirPath);
   const up = parentDirPath(dir?.path ?? dirPath);
 
@@ -141,7 +146,7 @@ export function ExplorerView({ id }: { id: string }) {
       {dirError && <div className="error" role="alert">{dirError}</div>}
 
       {openFile ? (
-        <div className="explorer-body">
+        <div className="explorer-body" ref={body}>
           <div className="git-section-head">
             <button data-track="Back to folder" onClick={() => { setOpenFile(null); setFileError(null); }}>{"\u2039"} Folder</button>
             <h2 className="doc-path">{openFile}</h2>
@@ -190,7 +195,7 @@ export function ExplorerView({ id }: { id: string }) {
           )}
         </div>
       ) : (
-        <div className="explorer-body">
+        <div className="explorer-body" ref={body}>
           {(entries.length >= SEARCH_FROM || query !== "") && (
             <div className="find-bar">
               <input

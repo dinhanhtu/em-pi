@@ -71,6 +71,12 @@ export function splitFileName(name: string): { stem: string; ext: string } {
 export const isMarkdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path);
 export const isImagePath = (path: string): boolean => /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path);
 
+/** The name a folder's scroll place is kept under, or null while the list is not what is on screen (a file is open, or the
+ * tapped folder has not loaded yet), so a file opens at its top and a folder never records the clamped top of an empty list. */
+export function explorerScrollKey(id: string, dirPath: string, fileOpen: boolean, listing: boolean): string | null {
+  return fileOpen || !listing ? null : `explorer:${id}:${dirPath}`;
+}
+
 /** The listing to show while `wantedPath` loads: nothing until `loadedPath` catches up, so a tap never lands on a row of the folder just left. */
 export function entriesForPath(dir: ExplorerDir | null, loadedPath: string | null, wantedPath: string): ExplorerEntry[] {
   return dir && loadedPath === wantedPath ? dir.entries : [];
