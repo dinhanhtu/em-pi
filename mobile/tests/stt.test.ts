@@ -1,0 +1,36 @@
+import { describe, expect, test } from "bun:test";
+import { clean } from "../stt.ts";
+import { pick } from "../stt-routes.ts";
+
+const at = (q: string): URL => new URL(`http://x/api/stt${q}`);
+
+describe("clean", () => {
+  test("drops whisper's bracketed non-speech markers so the box never shows them", () => {
+    expect(clean("[BLANK_AUDIO]")).toBe("");
+    expect(clean("open the dashboard [music] now")).toBe("open the dashboard now");
+  });
+
+  test("squeezes whitespace and trims the leading space whisper writes", () => {
+    expect(clean("  hello   there \n")).toBe("hello there");
+  });
+});
+
+describe("pick", () => {
+  test("no engine asked for: whisper is preferred over gemini", () => {
+    expect(pick(at(""), { whisper: true, gemini: true })).toBe("whisper");
+    expect(pick(at(""), { whisper: false, gemini: true })).toBe("gemini");
+  });
+
+  test("an engine the host cannot run is refused, never quietly swapped", () => {
+    expect(pick(at("?engine=gemini"), { whisper: true, gemini: false })).toBeNull();
+    expect(pick(at("?engine=whisper"), { whisper: true, gemini: false })).toBe("whisper");
+  });
+
+  test("an unknown engine name falls back to the host default", () => {
+    expect(pick(at("?engine=banana"), { whisper: true, gemini: false })).toBe("whisper");
+  });
+
+  test("nothing set up at all: null", () => {
+    expect(pick(at(""), { whisper: false, gemini: false })).toBeNull();
+  });
+});

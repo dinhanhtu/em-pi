@@ -43,6 +43,7 @@ import { handleAutopilot } from "./autopilot-routes.ts";
 import { handleWebhook } from "./webhook-routes.ts";
 import { handleDiagram } from "./diagram-routes.ts";
 import { handleTts } from "./tts-routes.ts";
+import { handleStt } from "./stt-routes.ts";
 import { handleTell } from "./tell-routes.ts";
 
 export async function handleRoutes(req: Request, url: URL, token: string | null, store: SubscriptionStore, digest: Digest): Promise<Response | null> {
@@ -50,6 +51,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleWebhook(req, url)) ??
     (await handleDiagram(req, url, token)) ??
     (await handleTts(req, url, token)) ??
+    (await handleStt(req, url, token)) ??
     (await handleTell(req, url, token)) ??
     (await handleTime(req, url, token)) ??
     (await handleUsage(req, url, token)) ??

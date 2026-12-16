@@ -7,6 +7,7 @@ import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
 import { ArrowPad } from "./ArrowPad.tsx";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { MicButton } from "./MicButton.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 // One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, Shift-Tab, ^C, y, n) comes first, so it is in view without scrolling.
@@ -167,6 +168,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <AttachButton pics={pics} />}
+        {!shell && <MicButton onText={useSnippet} disabled={busy || uploading > 0} />}
         <textarea
           ref={box}
           data-kept={draftKey ? "" : undefined}
