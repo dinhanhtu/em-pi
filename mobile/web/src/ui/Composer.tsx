@@ -169,6 +169,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
         {!shell && <AttachButton pics={pics} />}
         <textarea
           ref={box}
+          data-kept={draftKey ? "" : undefined}
           rows={1}
           value={text}
           placeholder={shell ? "Run a command" : "Message the agent"}

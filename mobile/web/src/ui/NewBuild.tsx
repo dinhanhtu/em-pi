@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { bundleOf, isNewBuild, reloadsOnMove, reloadsQuietly } from "../buildLogic.ts";
+import { bundleOf, holdsUnsavedText, isNewBuild, reloadsOnMove, reloadsQuietly } from "../buildLogic.ts";
 import { screenName } from "../usageLogic.ts";
 
 const CHECK_MS = 300_000;
 
 const BOXES = "textarea, input[type=text], input[type=search], input[type=password], input:not([type])";
 
-/** Whether any text box on the page, or in a same-origin frame (the Pi panel's own forms), has something in it: a reload would drop what is only in the page. */
+/** Whether any text box on the page, or in a same-origin frame (the Pi panel's own forms), has something in it that is only in the page: a box marked `data-kept` saves its text on the phone. */
 const boxHoldsText = (): boolean =>
   [document, ...[...document.querySelectorAll("iframe")].flatMap((f) => { try { return f.contentDocument ? [f.contentDocument] : []; } catch { return []; } })]
-    .some((d) => [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(BOXES)].some((b) => b.value !== ""));
+    .some((d) => holdsUnsavedText([...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(BOXES)].map((b) => ({ value: b.value, kept: b.hasAttribute("data-kept") }))));
 
 /** Offers a reload once the server serves a newer build than the one this page loaded. */
 export function NewBuild() {

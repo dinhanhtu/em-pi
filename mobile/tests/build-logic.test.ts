@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bundleOf, isNewBuild, reloadsOnMove, reloadsQuietly } from "../web/src/buildLogic.ts";
+import { bundleOf, holdsUnsavedText, isNewBuild, reloadsOnMove, reloadsQuietly } from "../web/src/buildLogic.ts";
 
 const page = (name: string) => `<head><script type="module" crossorigin src="/assets/${name}"></script><link rel="stylesheet" href="/assets/index-AAA.css"></head>`;
 
@@ -54,5 +54,18 @@ describe("reloadsOnMove", () => {
   test("a screen that loses state or a box holding text keeps the banner", () => {
     expect(reloadsOnMove("/assets/index-B.js", null, "session", "A", false)).toBe(false);
     expect(reloadsOnMove("/assets/index-B.js", null, "pane", "A", true)).toBe(false);
+  });
+});
+
+describe("holdsUnsavedText", () => {
+  test("a draft the phone also saved does not keep the banner", () => {
+    expect(holdsUnsavedText([{ value: "git push", kept: true }])).toBe(false);
+  });
+  test("text only in the page does, even beside a saved draft", () => {
+    expect(holdsUnsavedText([{ value: "git push", kept: true }, { value: "note", kept: false }])).toBe(true);
+  });
+  test("empty boxes never do", () => {
+    expect(holdsUnsavedText([{ value: "", kept: false }])).toBe(false);
+    expect(holdsUnsavedText([])).toBe(false);
   });
 });

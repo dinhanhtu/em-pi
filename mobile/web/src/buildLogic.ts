@@ -27,3 +27,9 @@ export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText:
  */
 export const reloadsOnMove = (offered: string | null, declined: string | null, screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
   offered !== null && offered !== declined && reloadsQuietly(screen, focusedTag, boxHoldsText);
+
+/**
+ * Whether a reload would drop what a box holds. A box whose text is also saved on the phone (the pane composer's draft) loses nothing:
+ * counting it kept the banner on nearly every pane, where an agent's suggested message fills the box.
+ */
+export const holdsUnsavedText = (boxes: { value: string; kept: boolean }[]): boolean => boxes.some((b) => b.value !== "" && !b.kept);
