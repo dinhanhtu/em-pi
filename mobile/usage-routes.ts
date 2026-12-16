@@ -1,6 +1,7 @@
 // POST /api/usage {events: [{t, k, l, ms?}]}: the dashboard reports what it was used for; see usage.ts. -> {ok, saved}
 // GET /api/usage?days=7 -> {ok, enabled, summary}: the busiest screens and buttons, the ones that seem broken, and the errors.
 
+import { apifailForward } from "./apifail-forward.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { cleanEvents, usage, type UsageLog } from "./usage.ts";
 
@@ -25,5 +26,8 @@ export async function handleUsage(req: Request, url: URL, token: string | null, 
     // answered below
   }
   if (!body || !Array.isArray(body.events)) return Response.json({ ok: false, error: "Send {events: [...]}." }, { status: 400 });
-  return Response.json({ ok: true, saved: log.append(cleanEvents(body.events, Date.now())) });
+  const events = cleanEvents(body.events, Date.now());
+  // A failed request is passed on to the em-pi agent pane; a forward problem never fails the usage post.
+  void apifailForward().note(events).catch(() => {});
+  return Response.json({ ok: true, saved: log.append(events) });
 }
