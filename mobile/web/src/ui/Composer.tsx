@@ -7,6 +7,7 @@ import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
 import { ArrowPad } from "./ArrowPad.tsx";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { ClearField } from "./ClearField.tsx";
 import { MicButton } from "./MicButton.tsx";
 import { SnippetBar } from "./SnippetBar.tsx";
 
@@ -173,6 +174,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <AttachButton pics={pics} />}
         {!shell && <MicButton onText={useSnippet} disabled={busy || uploading > 0} />}
+        <ClearField value={text} label={shell ? "Clear the command" : "Clear the message"} onClear={() => { setText(""); box.current?.focus(); }}>
         <textarea
           ref={box}
           data-kept={draftKey ? "" : undefined}
@@ -192,6 +194,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
           }}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
         />
+        </ClearField>
         {stop ? (
           <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>
         ) : (

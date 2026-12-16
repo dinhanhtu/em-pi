@@ -255,6 +255,13 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .transcript { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .composer .attach-btn, .queue .attach-btn { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .composer .attach-btn svg, .queue .attach-btn svg { width: 22px; height: 22px; }
+/* A text field that shows a clear button inside its right edge once it holds text (ClearField). */
+.clearable { position: relative; flex: 1; min-width: 0; display: flex; }
+.clearable > :is(input, textarea) { flex: 1; min-width: 0; }
+.clearable.filled > :is(input, textarea) { padding-right: 42px; }
+.clearable > .clear-btn { position: absolute; right: 6px; top: 6px; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--muted); }
+.clearable > .clear-btn svg { width: 18px; height: 18px; }
+.quick-send { margin: 8px 0 0; }
 :is(.composer, .steward-ask) .mic-btn { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 :is(.composer, .steward-ask) .mic-btn svg { width: 22px; height: 22px; }
 :is(.composer, .steward-ask) .mic-btn.recording { color: var(--bg); background: var(--bad); border-color: var(--bad); animation: pulse 1.2s ease-in-out infinite; }
