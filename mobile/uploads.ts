@@ -8,7 +8,10 @@ import { basename, dirname, join } from "node:path";
 import { resolve, type Failure } from "./screen.ts";
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const KEEP_MS = 7 * 24 * 3600 * 1000;
+// Documents the agent can open from a path. Office files are zip containers with no distinct magic, so the pick is by extension.
+const DOC_EXT = /^(docx?|xlsx?|xlsm|pptx?|pdf|txt|md|markdown|csv|tsv|json|log|xml|ya?ml|html?|py|js|ts|tsx|jsx|rs|go|c|h|sh)$/i;
 
 export const uploadDir = (env: Record<string, string | undefined> = process.env): string => env.MOBILE_UPLOAD_DIR || join(homedir(), ".cache", "em-pi", "uploads");
 
@@ -48,6 +51,23 @@ export async function attachImage(paneId: string, bytes: Uint8Array, dir = uploa
   purge(dir, now);
   const stamp = new Date(now).toISOString().replace(/\D/g, "").slice(0, 14);
   const path = join(dir, `${stamp}-${crypto.randomUUID().slice(0, 8)}.${ext}`);
+  await Bun.write(path, bytes);
+  chmodSync(path, 0o600);
+  return { ok: true, path };
+}
+/** Saves a document (office file, pdf, text) from the phone and returns the path the agent reads it at. No tmux needed: it only lands on disk. */
+export async function attachFile(paneId: string, name: string, bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<{ ok: true; path: string } | Failure> {
+  const r = await resolve(paneId);
+  if ("ok" in r) return r;
+  if (!r.agent) return { ok: false, error: "This pane is not running an agent.", status: 403 };
+  if (bytes.length === 0 || bytes.length > MAX_FILE_BYTES) return { ok: false, error: `File must be 1 byte to ${MAX_FILE_BYTES / 1024 / 1024} MB.`, status: 413 };
+  const safe = basename(name).replace(/[^\w.-]+/g, "_").replace(/^\.+/, "").slice(-80) || "file";
+  const ext = safe.includes(".") ? safe.slice(safe.lastIndexOf(".") + 1) : "";
+  if (!DOC_EXT.test(ext)) return { ok: false, error: "Attach a document (docx, xlsx, pptx, pdf, txt, csv) or an image.", status: 415 };
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  purge(dir, now);
+  const stamp = new Date(now).toISOString().replace(/\D/g, "").slice(0, 14);
+  const path = join(dir, `${stamp}-${crypto.randomUUID().slice(0, 8)}-${safe}`);
   await Bun.write(path, bytes);
   chmodSync(path, 0o600);
   return { ok: true, path };

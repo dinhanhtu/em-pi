@@ -13,7 +13,7 @@ import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Va
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { clearScreen } from "./clear.ts";
 import { viewJump, viewScroll } from "./viewscroll.ts";
-import { MAX_IMAGE_BYTES, attachImage } from "./uploads.ts";
+import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, attachFile, attachImage } from "./uploads.ts";
 import { closeAgent, restartAgent } from "./lifecycle.ts";
 import { isLaunchAgent, openAgent } from "./launch.ts";
 import { handleAgyMedia } from "./agy-media.ts";
@@ -59,7 +59,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const routed = await handleRoutes(req, url, ctx.token, ctx.store, ctx.digest);
   if (routed) return routed;
 
-  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|bottom|top|scroll|clear)$/);
+  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|file|bottom|top|scroll|clear)$/);
   if (pane) {
     const [, rawId, action] = pane;
     const paneId = decodePaneId(rawId!);
@@ -100,6 +100,13 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       // Pasting reads the pane's tty and types into it; a pane that lives inside this process has no tty to address.
       if (backend() !== "tmux") return fail(503, "Pasting an image into a pane needs tmux.");
       return result(await attachImage(paneId, new Uint8Array(await req.arrayBuffer())));
+    }
+    if (post && action === "file") {
+      const denied = requireWrite(req, ctx.token);
+      if (denied) return denied;
+      if (Number(req.headers.get("content-length") ?? 0) > MAX_FILE_BYTES) return fail(413, "File is too large.");
+      // A document only has to land on disk for the agent to open it, so this works on any backend, not just tmux.
+      return result(await attachFile(paneId, url.searchParams.get("name") ?? "file", new Uint8Array(await req.arrayBuffer())));
     }
     if (post && action === "open") {
       const denied = requireWrite(req, ctx.token);

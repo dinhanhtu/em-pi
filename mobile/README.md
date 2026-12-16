@@ -442,9 +442,11 @@ Spec: `specs/002-session-transcripts/`.
   and compares the main script it names with its own. A different one shows a bar at the top, "A new version is
   ready" with *Reload* and *Not now* (hidden until a still newer build). Nothing shows offline, on a dev server or when
   the server answers anything but the app.
-- **Attaching a picture.** A picture the browser cannot decode or scale is uploaded as picked (the server checks the
-  format from its bytes and answers "Only PNG, JPEG, GIF or WebP images."). A picker that returns no file, or any
-  failure, shows a line naming the file, its type and size and the reason instead of nothing.
+- **Attaching a picture or file.** The paperclip takes images and documents (docx, xlsx, pptx, pdf, txt, csv, code, …).
+  A picture the browser cannot decode or scale is uploaded as picked (the server checks the format from its bytes and
+  answers "Only PNG, JPEG, GIF or WebP images."); a document goes up as-is to a path the agent opens, shown in the strip
+  by its name rather than a thumbnail. A picker that returns no file, or any failure, shows a line naming the file, its
+  type and size and the reason instead of nothing.
 - **Readable errors.** When the server answers with a page instead of JSON (a tunnel or proxy error page, or an open app
   that is older than the server and asks for a route it does not have, which the server answers with the app's own
   page), the screen says so ("The dashboard can't be reached (502)", "The server sent a page instead of data. Reload the

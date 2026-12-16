@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleApi } from "../routes.ts";
-import { MAX_IMAGE_BYTES, attachImage, imageType } from "../uploads.ts";
+import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, attachFile, attachImage, imageType } from "../uploads.ts";
 
 const hasTmux = Bun.which("tmux") !== null;
 const root = mkdtempSync(join(tmpdir(), "uploads-"));
@@ -85,5 +85,40 @@ describe.skipIf(!hasTmux)("attaching a picture to a pane", () => {
     const call = (headers: Record<string, string>) => handleApi(new Request(u, { method: "POST", headers, body: PNG }), new URL(u), ctx);
     expect((await call({ authorization: "Bearer wrong" }))!.status).toBeGreaterThanOrEqual(401);
     expect((await call({ authorization: "Bearer t", "content-length": String(MAX_IMAGE_BYTES + 1) }))!.status).toBe(413);
+  });
+});
+
+const DOCX = new TextEncoder().encode("PK\u0003\u0004 a docx body");
+
+describe.skipIf(!hasTmux)("attaching a document to a pane", () => {
+  test("it keeps a safe name and lands under the upload dir", async () => {
+    const r = await attachFile(agentPane, "spec final.docx", DOCX, dir);
+    expect(r.ok).toBe(true);
+    const path = (r as { path: string }).path;
+    expect(path.startsWith(dir + "/")).toBe(true);
+    expect(path.endsWith("-spec_final.docx")).toBe(true);
+    expect(existsSync(path)).toBe(true);
+  });
+
+  test("an unknown extension, an empty body and an oversize body are refused and write nothing", async () => {
+    const before = readdirSync(dir).length;
+    expect(await attachFile(agentPane, "payload.exe", DOCX, dir)).toMatchObject({ ok: false, status: 415 });
+    expect(await attachFile(agentPane, "noext", DOCX, dir)).toMatchObject({ ok: false, status: 415 });
+    expect(await attachFile(agentPane, "a.txt", new Uint8Array(), dir)).toMatchObject({ ok: false, status: 413 });
+    expect(await attachFile(agentPane, "a.pdf", new Uint8Array(MAX_FILE_BYTES + 1), dir)).toMatchObject({ ok: false, status: 413 });
+    expect(readdirSync(dir).length).toBe(before);
+  });
+
+  test("a pane with no agent, or no pane, takes nothing", async () => {
+    expect(await attachFile(plainPane, "a.docx", DOCX, dir)).toMatchObject({ ok: false, status: 403 });
+    expect(await attachFile("%999999", "a.docx", DOCX, dir)).toMatchObject({ ok: false, status: 404 });
+  });
+
+  test("the route needs a write token and refuses a declared oversize body before reading it", async () => {
+    const ctx = { token: "t" } as Parameters<typeof handleApi>[2];
+    const u = `http://x/api/panes/${encodeURIComponent(agentPane)}/file?name=a.docx`;
+    const call = (headers: Record<string, string>) => handleApi(new Request(u, { method: "POST", headers, body: DOCX }), new URL(u), ctx);
+    expect((await call({ authorization: "Bearer wrong" }))!.status).toBeGreaterThanOrEqual(401);
+    expect((await call({ authorization: "Bearer t", "content-length": String(MAX_FILE_BYTES + 1) }))!.status).toBe(413);
   });
 });
