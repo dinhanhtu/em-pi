@@ -22,21 +22,24 @@ export type Tell =
 const MAX_NAME_WORDS = 3;
 const CONNECTOR = /^(?:(?:agent|pane|project|session)\s+)?(?:[:,\u2013-]\s*|(?:to|that|about)(?:\s+|$))?/i;
 
-const nameMatches = (said: string, wordCount: number, pane: TellPane): boolean => {
+const nameMatches = (said: string, wordCount: number, pane: TellPane, loose: boolean): boolean => {
   const key = squash(said);
   if (key.length < 3) return false;
-  return [pane.name, pane.folder].some((n) => squash(n) === key || (wordCount === 1 && key.length >= 4 && words(n).includes(key)));
+  return [pane.name, pane.folder].some((n) => squash(n) === key || (loose && wordCount === 1 && key.length >= 4 && words(n).includes(key)));
 };
 
-/** The pane a command names and the message after its name; `from` is the pane the words were typed in, if any. */
-export function resolveTell(text: string, panes: readonly TellPane[], from?: string): Tell {
+/**
+ * The pane a command names and the message after its name; `from` is the pane the words were typed in, if any. A loose match
+ * also takes one word of a longer name ("koufu" for "koufu-v1"); the exact one is for what would start something new.
+ */
+export function resolveTell(text: string, panes: readonly TellPane[], from?: string, loose = true): Tell {
   const lead = VERB.exec(text);
   if (!lead) return { kind: "none" };
   const rest = text.slice(lead[0].length);
   const tokens = [...rest.matchAll(/\S+/g)];
   for (let n = Math.min(MAX_NAME_WORDS, tokens.length); n >= 1; n--) {
     const said = tokens.slice(0, n).map((t) => t[0]).join(" ");
-    const hit = panes.filter((p) => nameMatches(said, n, p));
+    const hit = panes.filter((p) => nameMatches(said, n, p, loose));
     if (hit.length === 0) continue;
     const last = tokens[n - 1]!;
     const message = rest.slice(last.index! + last[0].length).trim().replace(CONNECTOR, "").trim().slice(0, MAX_LINE_CHARS);

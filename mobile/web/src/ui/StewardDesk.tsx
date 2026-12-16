@@ -12,7 +12,8 @@ import { useStewardNotify } from "./useStewardNotify.ts";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
 import { useTellDirect } from "./useTellDirect.ts";
-import { tryTell } from "../tell.ts";
+import { confirmTell, startQuestion, tellDone, tryTell } from "../tell.ts";
+import { useAsk } from "./AskBox.tsx";
 
 const SHOWN = 3;
 
@@ -24,6 +25,7 @@ const SHOWN = 3;
 export function StewardDesk({ panes }: { panes: Pane[] }) {
   const { report, run, show } = useSteward("/api/steward");
   const tell = useTellDirect();
+  const { ask: confirm, node } = useAsk();
   const [open, setOpen] = useStoredFlag("steward-desk-open", false);
   const prefs = useStewardPrefs();
   const { speaking, speak, toggle } = useSpeaker();
@@ -39,6 +41,16 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
       if (t?.kind === "match") {
         show(t.sent ? { asked: q, text: `Sent to ${t.name}: ${t.text}` } : { asked: q, text: `Ready for ${t.name}: tap Send.`, sends: [{ paneId: t.paneId, name: t.name, text: t.text }] });
         return t.sent ? `Sent to ${t.name}.` : `Ready for ${t.name}.`;
+      }
+      if (t?.kind === "start") {
+        if (!t.sent) {
+          show({ asked: q, text: `${t.project} has no agent running.` });
+          if (!(await confirm(startQuestion(t), "start omp there"))) return `${t.project} has no agent running.`;
+        }
+        const done = t.sent ? t : await confirmTell(q);
+        const said = tellDone(done) ?? "Not sent.";
+        show({ asked: q, text: said });
+        return said;
       }
       if (t?.kind === "ambiguous") {
         show({ asked: q, text: `That could be ${t.names.join(" or ")}: say which.` });
@@ -74,6 +86,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
 
   return (
     <section className="steward desk" aria-label="Steward for all panes">
+      {node}
       <div className="steward-head">
         <button className="steward-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the steward's controls" : "Ask the steward about all panes, choose its model"}>
           <span className="steward-text-col">

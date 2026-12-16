@@ -1,5 +1,5 @@
 import { post } from "../api.ts";
-import { tryTell } from "../tell.ts";
+import { confirmTell, startQuestion, tellDone, tryTell } from "../tell.ts";
 
 /**
  * What a message typed in an agent pane's box does when it is "tell <other pane> ...": it goes to that pane and not to this
@@ -14,6 +14,22 @@ export function useForward(from: string, ask: (question: string, action: string)
     } catch (err) {
       onError((err as Error).message);
       return "declined";
+    }
+    if (t?.kind === "start") {
+      try {
+        if (!t.sent && !(await ask(startQuestion(t), "start omp there"))) return "declined";
+        const done = t.sent ? t : await confirmTell(text, from);
+        const said = done.kind === "start" && done.sent ? tellDone(done) : null;
+        if (said === null) {
+          onError(done.kind === "start" && done.reason ? done.reason : "Not sent.");
+          return "declined"; // the draft stays
+        }
+        onNotice(said);
+        return "sent";
+      } catch (err) {
+        onError(`${t.project}: ${(err as Error).message}`);
+        return "declined";
+      }
     }
     if (t?.kind !== "match") return null;
     if (!t.sent) {

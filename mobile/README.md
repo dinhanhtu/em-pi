@@ -1227,7 +1227,8 @@ It only reports: the model runs with no tools and nothing is typed into the pane
   the question named, which the phone types in only on a tap (`POST /api/panes/:id/reply`).
 - `GET /api/tell` returns `{direct}`, the "Send commands without asking" switch (off by default, kept in `tell.json`); `POST /api/tell`
   `{direct}` sets it. `POST /api/tell` `{text, from?, send?}` reads "tell raspberry to run the tests" without a model: `{kind:
-  none|self|ambiguous|match}`; a match names `paneId`, `name` and the message `text`, and `sent` says whether it was typed into
+  none|self|ambiguous|match|start}`; `start` is a project folder named in full with no agent in it: with `send` or the switch on, omp is
+  started there and the message typed once it is ready (`{paneId, sent, reason?}`, up to 30 s), else only proposed; a match names `paneId`, `name` and the message `text`, and `sent` says whether it was typed into
   that pane, which happens when `send` is true or the switch is on (the `/reply` guards apply). `from` is the pane the words were
   typed in, so a command naming it is `self`. Used by the desk, a pane's message box, `extensions/em-tell.ts` and `scripts/em-tell.ts`.
 - `GET`/`POST /api/steward-notify` `{on, model, focus}` switches finish and question notifications to the steward's words (kept in

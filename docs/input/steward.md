@@ -68,7 +68,11 @@ Asked for next: the steward should talk to the agents for the person, and report
   or claude (a `UserPromptSubmit` hook running `scripts/em-tell.ts`); agy has no hook, so `AGENTS.project.md` tells it to run that
   script. One server-side switch, "Send commands without asking" (Steward settings, off by default, `GET`/`POST /api/tell`
   `{direct}`): off, each surface asks in its own way (a Send card, a Yes/No box, omp's Forward / Run here / Cancel, claude asking in
-  chat); on, a matched command goes straight to its pane. Anything not matched still goes to the model steward.
+  chat); on, a matched command goes straight to its pane. Rex panes count like tmux ones. A project folder named in full
+  (no one-word shortcut: it starts a process) with no agent in it makes `kind: "start"` (`mobile/tell-start.ts`): once confirmed, or
+  at once with the switch on, `omp` is started in a new window there, and the message is typed when its screen has stopped
+  changing (30 s at most; if it never settles nothing is typed and the answer says so). Anything not matched still goes to the
+  model steward.
 - **Notifications in the steward's words** (opt-in, Settings, kept on the server, so it works with the app closed). A finish or
   a question push is rewritten into one or two sentences by the same cheap model. It is held for the call (3 to 6 s), and goes out
   plain after 9 s or on any failure, so nothing is lost; approvals go out at once, with their buttons. One delayed push rather

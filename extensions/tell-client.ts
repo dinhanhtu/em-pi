@@ -5,6 +5,8 @@ export type TellAnswer =
   | { kind: "none" | "self" }
   | { kind: "ambiguous"; names: string[] }
   | { kind: "match"; paneId: string; name: string; text: string; sent: boolean }
+  /** A project with no agent running: omp would be started there. */
+  | { kind: "start"; project: string; text: string; sent: boolean; paneId?: string; reason?: string }
   | { kind: "error"; error: string };
 
 /**
@@ -21,7 +23,7 @@ export async function askTell(text: string, from: string | undefined, send: bool
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ text, from, send }),
-      signal: AbortSignal.timeout(8000), // a send checks the target pane's screen first
+      signal: AbortSignal.timeout(45_000), // starting omp waits for its prompt, up to 30 s
     });
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok) return { kind: "error", error: typeof body === "object" && body !== null && "error" in body && typeof body.error === "string" ? body.error : `dashboard answered ${res.status}` };
@@ -29,4 +31,11 @@ export async function askTell(text: string, from: string | undefined, send: bool
   } catch {
     return null;
   }
+}
+
+/** The one line saying where a command went, or null when it was not sent. */
+export function wentTo(t: TellAnswer | null): string | null {
+  if (t?.kind === "match" && t.sent) return `Sent to ${t.name}: ${t.text}`;
+  if (t?.kind === "start" && t.sent) return `Started omp in ${t.project} and sent: ${t.text}`;
+  return null;
 }

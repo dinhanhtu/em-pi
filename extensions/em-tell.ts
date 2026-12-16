@@ -2,14 +2,15 @@
  * em-tell — "tell raspberry to run the tests" typed into omp goes to the pane named raspberry, not to this agent.
  * The dashboard (mobile/tell-routes.ts) works out the pane and the message from the words; this only intercepts the
  * prompt. With "send without asking" on (Steward settings) it is forwarded at once, else the person picks Forward, Run
- * here or Cancel. Anything that does not clearly name another agent pane runs here as typed, and so does everything
- * when the dashboard is not running.
+ * here or Cancel. A project with no agent running is started with omp first. Anything that does not clearly name another
+ * agent pane or project runs here as typed, and so does everything when the dashboard is not running.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { looksLikeTell } from "../mobile/tell-verb.ts";
-import { askTell } from "./tell-client.ts";
+import { askTell, wentTo } from "./tell-client.ts";
 
 const FORWARD = "Forward";
+const START = "Start omp there and send";
 const HERE = "Run here";
 const CANCEL = "Cancel";
 
@@ -23,18 +24,25 @@ export default function (pi: ExtensionAPI) {
       ctx.ui.notify(`That could be ${found.names.join(" or ")}: say which.`, "warning");
       return { action: "handled" };
     }
-    if (found.kind === "match" && found.sent) {
-      ctx.ui.notify(`Sent to ${found.name}: ${found.text}`, "info");
+    const done = wentTo(found);
+    if (done) {
+      ctx.ui.notify(done, "info");
+      return { action: "handled" };
+    }
+    if (found.kind === "start" && found.paneId) {
+      ctx.ui.notify(found.reason ?? "Not sent.", "warning"); // omp was started there already: asking again would start a second one
       return { action: "handled" };
     }
     const why = found.kind === "error" ? `${found.error}\n` : "";
-    const name = found.kind === "match" ? found.name : "the other pane";
-    const options = found.kind === "match" ? [FORWARD, HERE, CANCEL] : [HERE, CANCEL];
-    const pick = await ctx.ui.select(`${why}Send to ${name}${found.kind === "match" ? `: "${found.text}"` : ""}, or run it here?`, options);
+    const options = found.kind === "match" ? [FORWARD, HERE, CANCEL] : found.kind === "start" ? [START, HERE, CANCEL] : [HERE, CANCEL];
+    const where = found.kind === "match" ? found.name : found.kind === "start" ? `${found.project} (no agent running there)` : "the other pane";
+    const pick = await ctx.ui.select(`${why}Send to ${where}${found.kind === "match" || found.kind === "start" ? `: "${found.text}"` : ""}, or run it here?`, options);
     if (pick === HERE) return { action: "continue" };
-    if (pick !== FORWARD || found.kind !== "match") return { action: "handled" };
+    if ((pick !== FORWARD && pick !== START) || found.kind === "error") return { action: "handled" };
     const sent = await askTell(event.text, from, true);
-    ctx.ui.notify(sent?.kind === "match" && sent.sent ? `Sent to ${sent.name}: ${sent.text}` : `Not sent${sent?.kind === "error" ? `: ${sent.error}` : ""}.`, sent?.kind === "match" && sent.sent ? "info" : "error");
+    const said = wentTo(sent);
+    const failure = sent?.kind === "error" ? sent.error : sent?.kind === "start" ? sent.reason : undefined;
+    ctx.ui.notify(said ?? `Not sent${failure ? `: ${failure}` : ""}.`, said ? "info" : "error");
     return { action: "handled" };
   });
 }

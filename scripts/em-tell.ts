@@ -6,7 +6,7 @@
  * The pane the words were typed in is $TMUX_PANE, so a command naming that pane is not forwarded.
  */
 import { looksLikeTell } from "../mobile/tell-verb.ts";
-import { askTell, type TellAnswer } from "../extensions/tell-client.ts";
+import { askTell, wentTo, type TellAnswer } from "../extensions/tell-client.ts";
 
 const SELF = "bun /home/travis/Develop/em-pi/scripts/em-tell.ts";
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -15,11 +15,13 @@ const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 export function hookOutput(prompt: string, found: TellAnswer | null): string {
   if (!found || found.kind === "none" || found.kind === "self") return "";
   if (found.kind === "ambiguous") return JSON.stringify({ decision: "block", reason: `That could be ${found.names.join(" or ")}: say which.` });
-  if (found.kind === "match" && found.sent) return JSON.stringify({ decision: "block", reason: `Forwarded to ${found.name}: ${found.text}` });
+  const done = wentTo(found);
+  if (done) return JSON.stringify({ decision: "block", reason: done });
+  if (found.kind === "start" && found.paneId) return JSON.stringify({ decision: "block", reason: found.reason ?? "Not sent." }); // already started: a second --send would start another
   // Not sent (the switch is off, or the target refused): the hook cannot ask, so Claude asks the person and sends on a yes.
-  const target = found.kind === "match" ? `the agent pane "${found.name}"` : "another agent pane";
+  const target = found.kind === "match" ? `the agent pane "${found.name}"` : found.kind === "start" ? `the project "${found.project}", where no agent runs yet (sending starts omp there)` : "another agent pane";
   const why = found.kind === "error" ? ` (the dashboard said: ${found.error})` : "";
-  const run = found.kind === "match" ? `${SELF} --send ${shellQuote(prompt)}` : "";
+  const run = found.kind === "match" || found.kind === "start" ? `${SELF} --send ${shellQuote(prompt)}` : "";
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "UserPromptSubmit",
@@ -43,7 +45,9 @@ async function main(argv: string[]) {
   if (!text) return void console.error("usage: em-tell [--send] tell <pane> to <message>");
   const found = await askTell(text, from, send);
   if (!found) return void console.error("The dashboard is not reachable (no token, or it is not running).");
-  if (found.kind === "match") console.log(found.sent ? `Sent to ${found.name}: ${found.text}` : `Ready for ${found.name}: ${found.text} (not sent: use --send)`);
+  const done = wentTo(found);
+  if (done) console.log(done);
+  else if (found.kind === "match" || found.kind === "start") console.log(`${found.kind === "match" ? `Ready for ${found.name}` : `Would start omp in ${found.project}`}: ${found.text} (not sent: use --send)${found.kind === "start" && found.reason ? `. ${found.reason}` : ""}`);
   else if (found.kind === "ambiguous") console.log(`That could be ${found.names.join(" or ")}.`);
   else if (found.kind === "error") console.error(found.error);
   else console.log("No agent pane is named in that.");

@@ -83,7 +83,7 @@ describe("em-tell", () => {
 describe("the claude hook", () => {
   test("a forwarded prompt is blocked with where it went; a refused one leaves Claude a way to ask", async () => {
     const { hookOutput } = await import("../scripts/em-tell.ts");
-    expect(JSON.parse(hookOutput("tell raspberry to x", { ...match, kind: "match", sent: true } as never))).toEqual({ decision: "block", reason: "Forwarded to raspberry-pi-3b: run the tests" });
+    expect(JSON.parse(hookOutput("tell raspberry to x", { ...match, kind: "match", sent: true } as never))).toEqual({ decision: "block", reason: "Sent to raspberry-pi-3b: run the tests" });
     const ask = JSON.parse(hookOutput("tell raspberry to it's x", match as never));
     expect(ask.decision).toBeUndefined();
     expect(ask.hookSpecificOutput.additionalContext).toContain("--send 'tell raspberry to it'\\''s x'");

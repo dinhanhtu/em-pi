@@ -35,6 +35,8 @@ pane: do not do the work in this one. The em-pi dashboard forwards it (`POST /ap
 - agy (Antigravity) and any agent with no hook: this guide is all there is, and nothing enforces it. Run
   `bun /home/travis/Develop/em-pi/scripts/em-tell.ts --send "<the user's words>"` and report what it printed, instead of doing the work.
 
+The target may be a tmux or rex pane running an agent, or a project folder with no agent yet: omp is then started there and gets the message.
+
 Whether a command goes without a confirmation is the dashboard's "Send commands without asking" switch (off by default).
 A name that fits two panes, or this very pane, is not forwarded: carry on here, or ask which one was meant.
 
