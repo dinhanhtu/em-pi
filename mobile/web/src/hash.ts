@@ -19,6 +19,7 @@ export function parseHash(hash: string): Route {
   if (name === "terminal" && arg) return { name: "terminal", id: arg };
   if (name === "console" && arg) return { name: "console", id: arg };
   if (name === "git" && arg) return { name: "git", id: arg };
+  if (name === "explorer" && arg) return { name: "explorer", id: arg };
   if (name === "session" && arg) {
     const pos = Number(at);
     return at && hit && Number.isSafeInteger(pos) && pos >= 0 ? { name: "session", id: arg, jump: { at: pos, hit: decodeSeg(hit), ...(q ? { q: decodeSeg(q) } : {}) } } : { name: "session", id: arg };

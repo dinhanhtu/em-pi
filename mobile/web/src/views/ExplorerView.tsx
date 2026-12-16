@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useState } from "react";
+import { get } from "../api.ts";
+import {
+  explorerCrumbs,
+  filterExplorerEntries,
+  isMarkdownPath,
+  parentDirPath,
+  splitFileName,
+  type ExplorerDir,
+  type ExplorerFile,
+} from "../explorerLogic.ts";
+import { sizeLabel, timeAgo } from "../logic.ts";
+import { explorerHash, go, paneHash } from "../router.ts";
+import { CopyButton } from "../ui/CopyButton.tsx";
+import { Markdown } from "../ui/Markdown.tsx";
+import { BackIcon, FileIcon, FolderIcon } from "../ui/icons.tsx";
+
+const SEARCH_FROM = 8;
+
+/** Browse the pane project's folders and files, and inspect file contents on tap. */
+export function ExplorerView({ id }: { id: string }) {
+  const base = `/api/panes/${encodeURIComponent(id)}/explorer`;
+  const [dirPath, setDirPath] = useState("");
+  const [dir, setDir] = useState<ExplorerDir | null>(null);
+  const [dirError, setDirError] = useState<string | null>(null);
+  const [loadingDir, setLoadingDir] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const [query, setQuery] = useState("");
+  const [openFile, setOpenFile] = useState<string | null>(null);
+  const [fileData, setFileData] = useState<ExplorerFile | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [raw, setRaw] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setLoadingDir(true);
+    setDirError(null);
+    const qs = dirPath ? `?path=${encodeURIComponent(dirPath)}` : "";
+    get<ExplorerDir>(`${base}${qs}`).then(
+      (res) => {
+        if (!alive) return;
+        setDir(res);
+        setLoadingDir(false);
+      },
+      (err: Error) => {
+        if (!alive) return;
+        setDirError(err.message);
+        setLoadingDir(false);
+      },
+    );
+    return () => { alive = false; };
+  }, [base, dirPath, reloadTick]);
+
+  useEffect(() => {
+    setFileData(null);
+    setFileError(null);
+    setRaw(false);
+    if (!openFile) return;
+    let alive = true;
+    get<ExplorerFile>(`${base}/file?path=${encodeURIComponent(openFile)}`).then(
+      (res) => alive && setFileData(res),
+      (err: Error) => alive && setFileError(err.message),
+    );
+    return () => { alive = false; };
+  }, [base, openFile, reloadTick]);
+
+  const navigateDir = (nextPath: string) => {
+    setOpenFile(null);
+    setQuery("");
+    setDirPath(nextPath);
+  };
+
+  const entries = dir?.entries ?? [];
+  const shown = useMemo(() => filterExplorerEntries(entries, query), [entries, query]);
+  const filtering = query.trim() !== "";
+  const crumbs = explorerCrumbs(dir?.rootName ?? id, dir?.path ?? dirPath);
+  const up = parentDirPath(dir?.path ?? dirPath);
+
+  return (
+    <div className="pane">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
+        <h1>Explorer<small>{dir?.rootName ?? id}</small></h1>
+        <button data-track="Refresh explorer" onClick={() => setReloadTick((n) => n + 1)}>Refresh</button>
+      </header>
+      <nav className="explorer-crumbs" aria-label="Breadcrumbs">
+        <ol>
+          {crumbs.map((c, i) => {
+            const current = i === crumbs.length - 1 && !openFile;
+            return (
+              <li key={c.path || "__root__"}>
+                <a
+                  href={explorerHash(id)}
+                  aria-current={current ? "page" : undefined}
+                  data-track="Explorer breadcrumb"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateDir(c.path);
+                  }}
+                >
+                  {c.label}
+                </a>
+              </li>
+            );
+          })}
+          {openFile && (
+            <li>
+              <a
+                href={explorerHash(id)}
+                aria-current="page"
+                onClick={(e) => e.preventDefault()}
+              >
+                {openFile.split("/").pop()}
+              </a>
+            </li>
+          )}
+        </ol>
+      </nav>
+      {dirError && <div className="error" role="alert">{dirError}</div>}
+
+      {openFile ? (
+        <div className="explorer-body">
+          <div className="git-section-head">
+            <button data-track="Back to folder" onClick={() => { setOpenFile(null); setFileError(null); }}>{"\u2039"} Folder</button>
+            <h2 className="doc-path">{openFile}</h2>
+            {fileData && isMarkdownPath(openFile) && !fileData.binary && (
+              <button aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? "Preview" : "Raw"}</button>
+            )}
+          </div>
+          {fileError && <div className="error" role="alert">{fileError}</div>}
+          {!fileData && !fileError && <div className="notice">Loading…</div>}
+          {fileData && fileData.binary && (
+            <div className="notice">
+              Binary file ({sizeLabel(fileData.size)}). Cannot display as text.{" "}
+              <a className="chip-btn" data-track="Download the file" href={`${base}/file?path=${encodeURIComponent(openFile)}&download=1`} download>Download</a>
+            </div>
+          )}
+          {fileData && !fileData.binary && (
+            <>
+              <div className="explorer-file-meta">
+                <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
+                <CopyButton className="chip-btn" text={() => fileData.text} onError={(m) => window.alert(m)} />
+              </div>
+              {isMarkdownPath(openFile) && !raw ? (
+                <div className="msg assistant md-file">
+                  <Markdown text={fileData.text} />
+                </div>
+              ) : (
+                <pre className="explorer-code">{fileData.text || "(empty file)"}</pre>
+              )}
+              {fileData.truncated && <div className="sub">Cut at 200 KB.</div>}
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="explorer-body">
+          {(entries.length >= SEARCH_FROM || query !== "") && (
+            <div className="find-bar">
+              <input
+                type="search"
+                value={query}
+                placeholder="Filter files and folders"
+                aria-label="Filter files and folders"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              />
+              {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
+            </div>
+          )}
+          {loadingDir && !dir && <div className="notice">Reading folder…</div>}
+          {!loadingDir && !dirError && entries.length === 0 && <div className="notice">This folder is empty.</div>}
+          {entries.length > 0 && filtering && shown.length === 0 && <div className="notice">No file or folder matches.</div>}
+          <div className="explorer-list">
+            {up !== null && !filtering && (
+              <button className="explorer-row" data-track="Up one folder" onClick={() => navigateDir(up)}>
+                <span className="explorer-icon"><FolderIcon /></span>
+                <span className="explorer-name"><span>..</span></span>
+                <span className="explorer-meta">parent</span>
+              </button>
+            )}
+            {shown.map((entry) => {
+              if (entry.kind === "dir") {
+                return (
+                  <button
+                    key={entry.path}
+                    className="explorer-row"
+                    data-track="Open a folder"
+                    title={entry.name}
+                    onClick={() => navigateDir(entry.path)}
+                  >
+                    <span className="explorer-icon dir"><FolderIcon /></span>
+                    <span className="explorer-name"><span>{entry.name}</span></span>
+                    <span className="explorer-meta">{entry.symlink ? "link · folder" : "folder"}</span>
+                  </button>
+                );
+              }
+              const { stem, ext } = splitFileName(entry.name);
+              return (
+                <button
+                  key={entry.path}
+                  className="explorer-row"
+                  data-track="Open a file"
+                  title={entry.name}
+                  onClick={() => setOpenFile(entry.path)}
+                >
+                  <span className="explorer-icon"><FileIcon /></span>
+                  <span className="explorer-name"><span>{stem}</span>{ext}</span>
+                  <span className="explorer-meta">{sizeLabel(entry.size)} · {timeAgo(entry.mtime)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {dir?.truncated && <div className="sub">Showing the first {entries.length} items.</div>}
+        </div>
+      )}
+    </div>
+  );
+}

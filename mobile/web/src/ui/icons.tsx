@@ -27,3 +27,5 @@ export const SelectIcon = () => svg(<><rect x="4" y="4" width="16" height="16" r
 export const TopIcon = () => svg(<><path d="M5 4h14" /><path d="m7 14 5-5 5 5M12 9v11" /></>);
 export const MoonIcon = () => svg(<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />);
 export const SpeakerIcon = ({ stop = false }: { stop?: boolean }) => svg(<><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />{stop ? <path d="m16 9 5 6M21 9l-5 6" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</>);
+export const FolderIcon = () => svg(<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.5h6.5A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" />);
+export const FileIcon = () => svg(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5" /></>);

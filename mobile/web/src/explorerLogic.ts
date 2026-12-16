@@ -1,0 +1,68 @@
+// Pure helpers for the Explorer view: breadcrumbs, filtering, and filename splitting. Kept out of components for bun tests.
+
+import { filterWords } from "./logic.ts";
+
+export interface ExplorerEntry {
+  name: string;
+  path: string;
+  kind: "dir" | "file";
+  size: number;
+  mtime: number;
+  symlink?: boolean;
+}
+
+export interface ExplorerDir {
+  root: string;
+  rootName: string;
+  path: string;
+  entries: ExplorerEntry[];
+  truncated: boolean;
+}
+
+export interface ExplorerFile {
+  path: string;
+  name: string;
+  size: number;
+  mtime: number;
+  binary: boolean;
+  text: string;
+  truncated: boolean;
+}
+
+export interface Crumb {
+  label: string;
+  path: string;
+}
+
+/** Breadcrumb segments from the project root down to `relPath`. */
+export function explorerCrumbs(rootName: string, relPath: string): Crumb[] {
+  const crumbs: Crumb[] = [{ label: rootName || "/", path: "" }];
+  const parts = relPath.split("/").filter(Boolean);
+  let acc = "";
+  for (const part of parts) {
+    acc = acc ? `${acc}/${part}` : part;
+    crumbs.push({ label: part, path: acc });
+  }
+  return crumbs;
+}
+
+/** Parent relative path, or null when already at the project root. */
+export function parentDirPath(relPath: string): string | null {
+  const parts = relPath.split("/").filter(Boolean);
+  if (parts.length === 0) return null;
+  return parts.slice(0, -1).join("/");
+}
+
+/** Entries whose name contains every typed word (any case, any order). */
+export function filterExplorerEntries(entries: ExplorerEntry[], query: string): ExplorerEntry[] {
+  return filterWords(entries, query, (e) => e.name);
+}
+
+/** Splits a filename into stem and extension so CSS truncation can keep the extension visible. */
+export function splitFileName(name: string): { stem: string; ext: string } {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || dot === name.length - 1) return { stem: name, ext: "" };
+  return { stem: name.slice(0, dot), ext: name.slice(dot) };
+}
+
+export const isMarkdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path);
