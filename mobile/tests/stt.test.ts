@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { clean } from "../stt.ts";
+import { clean, stillForeign } from "../stt.ts";
 import { pick } from "../stt-routes.ts";
 
 const at = (q: string): URL => new URL(`http://x/api/stt${q}`);
+
+describe("stillForeign", () => {
+  test("flags text that came back untranslated, not English or its punctuation", () => {
+    expect(stillForeign("Xin chào, hôm nay tôi muốn kiểm tra lỗi")).toBe(true);
+    expect(stillForeign("Hello, today I want to check the fault in the app - it's \"broken\" (2 times).")).toBe(false);
+    expect(stillForeign("")).toBe(false);
+  });
+});
 
 describe("clean", () => {
   test("drops whisper's bracketed non-speech markers so the box never shows them", () => {

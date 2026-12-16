@@ -1,5 +1,5 @@
 // GET /api/stt says which voice engines this host can run ({ok, engines:{whisper,gemini}, default}).
-// POST /api/stt?engine=whisper takes a recording as the raw request body and answers with the transcript in the spoken language ({ok, text, engine}).
+// POST /api/stt?engine=whisper takes a recording as the raw request body and answers with English text ({ok, text, engine}).
 // Needs the write token: transcribing costs the host a CPU run or a cloud call. See stt.ts.
 
 import { requireWrite } from "./auth.ts";

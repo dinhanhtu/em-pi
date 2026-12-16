@@ -18,7 +18,7 @@ type Engines = { whisper?: boolean; gemini?: boolean };
 type Phase = "idle" | "rec" | "work";
 
 /**
- * A mic that records a few seconds, sends it to /api/stt, and hands the transcript back for the message box.
+ * A mic that records a few seconds, sends it to /api/stt, and hands the English text back for the message box.
  * Absent where no speech-to-text is set up. Whisper runs on the host; Gemini is used only if the person picks it
  * and the host offers both, so the choice shows only then.
  */
