@@ -9,7 +9,47 @@ export type Block =
   | { kind: "list"; items: { depth: number; marker: string; text: string }[] }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] }
   | { kind: "math"; text: string }
+  | { kind: "callout"; name: Callout; title: string; body: string }
   | { kind: "para"; text: string };
+
+/** The `:::name Title` blocks an agent may write; each has its own colour. Other names stay plain text. */
+export const CALLOUTS = ["note", "tip", "important", "warning", "caution", "insight"] as const;
+export type Callout = (typeof CALLOUTS)[number];
+const CALLOUT = new RegExp(`^(:{3,})(${CALLOUTS.join("|")})(?:[ \\t]+(.*?))?[ \\t]*$`);
+
+/**
+ * Inline `$...$` math, as written for a Markdown preview (`$\\textcolor{red}{words}$`). A dollar sign next to a space or a digit
+ * is money, and a span with no TeX in it ("$HOME/$PATH") is a shell variable, so neither is math.
+ */
+export const SINGLE_MATH = /\$(?![\s$])(?:[^$\n\\]|\\.)+?(?<!\s)\$(?![\d$])/;
+export function singleMath(part: string): string | null {
+  if (part.length < 3 || !part.startsWith("$") || part.startsWith("$$") || !part.endsWith("$")) return null;
+  const tex = part.slice(1, -1);
+  return /[\\^_{=]/.test(tex) ? tex : null;
+}
+
+export type Tint = { text: string; color?: string; bg?: string; border?: string };
+const WRAP = /^\\(textcolor|colorbox|fcolorbox)\{([a-zA-Z]+|#[0-9a-fA-F]{3,8})\}(?:\{([a-zA-Z]+|#[0-9a-fA-F]{3,8})\})?\{(.*)\}$/s;
+
+/**
+ * Plain words wrapped only in `\textcolor`, `\colorbox` or `\fcolorbox`: shown as ordinary coloured text, because KaTeX would
+ * set them in the italic math font with the spaces dropped. Anything with real TeX in it, or a colour that is not a bare
+ * name or hex, is left to KaTeX (null).
+ */
+export function tintOf(tex: string): Tint | null {
+  const out: Tint = { text: tex.trim() };
+  for (let n = 0; n < 3; n++) {
+    const m = WRAP.exec(out.text);
+    if (!m) break;
+    const [, cmd, a, b, body] = m;
+    if (cmd === "fcolorbox" ? b === undefined : b !== undefined) return null;
+    if (cmd === "textcolor") out.color ??= a;
+    else if (cmd === "colorbox") out.bg ??= a;
+    else (out.border ??= a), (out.bg ??= b);
+    out.text = body!.trim();
+  }
+  return out.text && !/[\\^_{}=$]/.test(out.text) && (out.color || out.bg || out.border) ? out : null;
+}
 
 const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
@@ -65,6 +105,19 @@ export function parseBlocks(text: string): Block[] {
         }
         const tex = body.join("\n").trim();
         if (end >= 0 && tex) { flush(); out.push({ kind: "math", text: tex }); i = end; continue; }
+      }
+    }
+    const call = CALLOUT.exec(line);
+    if (call) {
+      const close = new RegExp(`^:{${call[1]!.length},}[ \\t]*$`);
+      let end = -1;
+      for (let j = i + 1; j < lines.length; j++) if (close.test(lines[j]!)) { end = j; break; }
+      if (end >= 0) {
+        flush();
+        const name = call[2] as Callout;
+        out.push({ kind: "callout", name, title: call[3]?.trim() || name[0]!.toUpperCase() + name.slice(1), body: lines.slice(i + 1, end).join("\n") });
+        i = end;
+        continue;
       }
     }
     if (/^\s{0,3}>/.test(line)) {

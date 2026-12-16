@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Align, type Block, anchorOf, outline, parseBlocks } from "../markdown.ts";
+import { type Align, type Block, SINGLE_MATH, anchorOf, outline, parseBlocks, singleMath, tintOf } from "../markdown.ts";
 import { fenceLang } from "../logic.ts";
 import { diagramOf } from "../diagrams.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
@@ -8,12 +8,22 @@ import { MathBlock, MathInline } from "./Math.tsx";
 
 // A small subset on purpose: fenced code, math, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
-const INLINE = /(`[^`\n]+`|\$\$(?:(?!\$\$)[^\n])+\$\$|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\)|\*[^*\s][^*\n]*\*)/g;
+const INLINE = new RegExp(`(\`[^\`\\n]+\`|\\$\\$(?:(?!\\$\\$)[^\\n])+\\$\\$|${SINGLE_MATH.source}|\\*\\*[^*\\n]+\\*\\*|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*\\n]*\\*)`, "g");
 const LINK = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/;
 const FILE_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
 /** Lets a viewed file's relative links open other project files; without it such links stay as typed. */
 export type FileLinks = { resolve: (href: string) => string | null; open: (path: string, anchor: string) => void; jump: (anchor: string) => void };
+
+const cssColor = (c?: string) => c === undefined || CSS.supports("color", c);
+
+/** A coloured word or phrase; null when it is real math or a colour the browser does not know (KaTeX then draws it). */
+function tinted(tex: string, key: string): ReactNode | null {
+  const t = tintOf(tex);
+  if (!t || ![t.color, t.bg, t.border].every(cssColor)) return null;
+  const box = t.bg || t.border ? { padding: "0 4px", borderRadius: 4 } : undefined;
+  return <span key={key} style={{ color: t.color, background: t.bg, border: t.border && `1px solid ${t.border}`, ...box }}>{t.text}</span>;
+}
 
 function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
@@ -23,6 +33,8 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
       const tex = part.slice(2, -2).trim();
       if (tex) return <MathInline key={k} tex={tex} />;
     }
+    const tex1 = singleMath(part);
+    if (tex1 !== null) return tinted(tex1, k) ?? <MathInline key={k} tex={tex1.trim()} delim="$" />;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={k}>{inline(part.slice(2, -2), k, files)}</strong>;
     const link = LINK.exec(part);
     if (link) return <a key={k} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
@@ -48,6 +60,12 @@ function block(b: Block, key: string, files?: FileLinks, id?: string): ReactNode
     case "math": return <MathBlock key={key} tex={b.text} />;
     case "quote": return <blockquote key={key} className="md-quote">{inline(b.text, key, files)}</blockquote>;
     case "para": return <p key={key} className="md-p">{inline(b.text, key, files)}</p>;
+    case "callout": return (
+      <div key={key} className={`md-callout md-${b.name}`}>
+        <div className="md-callout-title">{inline(b.title, `${key}t`, files)}</div>
+        {parseBlocks(b.body).map((c, j) => block(c, `${key}.${j}`, files))}
+      </div>
+    );
     case "list": return (
       <ul key={key} className="md-list">
         {b.items.map((it, i) => <li key={i} style={{ marginLeft: it.depth * 16 }}><span className="md-mark">{it.marker}</span><span>{inline(it.text, `${key}.${i}`, files)}</span></li>)}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { anchorOf, cells, outline, parseBlocks, resolveDocLink } from "../web/src/markdown.ts";
+import { SINGLE_MATH, anchorOf, cells, outline, parseBlocks, resolveDocLink, singleMath, tintOf } from "../web/src/markdown.ts";
 
 describe("markdown blocks", () => {
   test("a table with no blank line before it, as an agent writes it", () => {
@@ -81,5 +81,43 @@ describe("document outline", () => {
     expect(anchorOf("guide.md#Über%20Uns")).toBe("über uns");
     expect(anchorOf("guide.md")).toBe("");
     expect(anchorOf("#%E0%A4%A")).toBe("");
+  });
+});
+
+describe("colour in a reply", () => {
+  test("a callout takes its title, keeps its body as blocks, and an unclosed or unknown one stays text", () => {
+    const b = parseBlocks("before\n:::warning Local Postgres is down\nit **failed**\n- a\n:::\nafter");
+    expect(b).toEqual([
+      { kind: "para", text: "before" },
+      { kind: "callout", name: "warning", title: "Local Postgres is down", body: "it **failed**\n- a" },
+      { kind: "para", text: "after" },
+    ]);
+    expect(parseBlocks(":::tip\nx\n:::")).toEqual([{ kind: "callout", name: "tip", title: "Tip", body: "x" }]);
+    expect(parseBlocks(":::note Title\nstill streaming").map((x) => x.kind)).toEqual(["para"]);
+    expect(parseBlocks(":::banana\nx\n:::").map((x) => x.kind)).toEqual(["para"]);
+  });
+
+  test("a callout with more colons holds one with fewer", () => {
+    const [outer] = parseBlocks("::::note Outer\n:::tip\ninner\n:::\n::::");
+    expect(outer).toMatchObject({ kind: "callout", name: "note", body: ":::tip\ninner\n:::" });
+  });
+
+  test("single-dollar math carries colour, money and shell variables are not math", () => {
+    const find = (s: string) => SINGLE_MATH.exec(s)?.[0] ?? null;
+    expect(singleMath(find("see $\\textcolor{red}{this}$ now")!)).toBe("\\textcolor{red}{this}");
+    expect(find("it costs $5 and $6 later")).toBeNull();
+    expect(find("pay $5, then $\\colorbox{yellow}{x}$")).toBe("$\\colorbox{yellow}{x}$");
+    expect(singleMath(find("cd $HOME/$PATH")!)).toBeNull();
+    expect(singleMath("$$a^2$$")).toBeNull();
+  });
+
+  test("coloured words stay ordinary text; real TeX or an odd colour is left to KaTeX", () => {
+    expect(tintOf("\\textcolor{red}{two words}")).toEqual({ text: "two words", color: "red" });
+    expect(tintOf("\\colorbox{#ffee00}{\\textcolor{black}{marked}}")).toEqual({ text: "marked", bg: "#ffee00", color: "black" });
+    expect(tintOf("\\fcolorbox{blue}{yellow}{boxed}")).toEqual({ text: "boxed", border: "blue", bg: "yellow" });
+    expect(tintOf("\\textcolor{red}{x^2}")).toBeNull();
+    expect(tintOf("\\textcolor{var(--bad)}{x}")).toBeNull();
+    expect(tintOf("\\fcolorbox{blue}{boxed}")).toBeNull();
+    expect(tintOf("a + b")).toBeNull();
   });
 });

@@ -49,12 +49,12 @@ export function MathBlock({ tex }: { tex: string }) {
 }
 
 /** An inline `$$ ... $$` expression inside prose: keeps the typed text while loading or on a parse error. */
-export function MathInline({ tex }: { tex: string }) {
+export function MathInline({ tex, delim = "$$" }: { tex: string; delim?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const ok = useMath(ref, tex, false);
   return (
     <>
-      {!ok && `$$${tex}$$`}
+      {!ok && `${delim}${tex}${delim}`}
       <span ref={ref} className="math-inline" hidden={!ok} />
     </>
   );
