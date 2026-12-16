@@ -84,11 +84,11 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
 }
 
 /**
- * A message box. `onAttach` uploads one picture and returns the path the agent can read it at.
+ * A message box. `onAttach` uploads one picture or document and returns the path the agent can read it at.
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach?: (file: Blob) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   const [text, setText] = useDraft(draftKey);
   const [recent, remember, forget] = useRecent(shell ? "shell-recent" : undefined);
   const [busy, setBusy] = useState(false);
@@ -137,14 +137,18 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     // `@path` first, then a space even with no words after it: that closes the agent's file picker so Enter submits.
     const refs = files.map((f) => `@${f.path}`).join(" ");
     setBusy(true);
+    let sent = false;
     try {
       if ((await onSend(files.length ? `${refs} ${value}` : value)) === false) return;
       remember(value);
       clear();
       setText("");
+      sent = true;
     } finally {
       setBusy(false);
-      box.current?.focus();
+      // On a phone the open keyboard hides the transcript where the reply lands, so a sent message closes it; a refused one keeps the draft and the keyboard.
+      if (sent && matchMedia("(pointer: coarse)").matches) box.current?.blur();
+      else box.current?.focus();
     }
   };
 

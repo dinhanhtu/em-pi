@@ -79,14 +79,35 @@ export async function transcribe(audio: ArrayBuffer, engine: Engine): Promise<st
   const dir = mkdtempSync(join(tmpdir(), "em-pi-stt-"));
   try {
     const wav = join(dir, "a.wav");
-    writeFileSync(join(dir, "in"), Buffer.from(audio));
-    // Whatever the phone recorded (webm/opus on Android, mp4/aac on iOS) -> 16 kHz mono wav.
-    await run(ff, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(dir, "in"), "-ar", "16000", "-ac", "1", wav]);
-    return engine === "gemini" ? await viaGemini(wav) : await viaWhisper(wav, dir);
+    const input = join(dir, "in");
+    writeFileSync(input, Buffer.from(audio));
+    // Whatever the phone recorded (webm/opus or mp4/aac) -> 16 kHz mono wav. Levelled first: an Android mic records far quieter
+    // than Safari's, and Whisper does worse on quiet speech. Levelling can only help, so if it leaves no words the clip is tried as recorded.
+    const decode = (filter: string[]) => run(ff, ["-hide_banner", "-loglevel", "error", "-y", "-i", input, ...filter, "-ar", "16000", "-ac", "1", wav]);
+    const say = () => (engine === "gemini" ? viaGemini(wav) : viaWhisper(wav, dir));
+    await decode(["-af", "loudnorm=I=-18:TP=-2:LRA=11"]);
+    let text = await say();
+    if (!text) {
+      await decode([]);
+      text = await say();
+    }
+    // Only the numbers are logged (the recording itself is never kept), so a phone whose clips come out empty can be told apart: silent, or just unclear.
+    if (!text) console.error(`stt: no words from ${audio.byteLength} bytes; ${await levels(ff, input)}`);
+    return text;
   } finally {
     rmSync(dir, { recursive: true, force: true });
     release();
   }
+}
+
+/** "mean -31.2 dB, peak -9.8 dB" of a recording, for the log. */
+async function levels(ff: string, file: string): Promise<string> {
+  const p = Bun.spawn([ff, "-hide_banner", "-i", file, "-af", "volumedetect", "-f", "null", "-"], { stdout: "ignore", stderr: "pipe" });
+  const err = await new Response(p.stderr).text();
+  await p.exited;
+  const num = (k: string) => err.match(new RegExp(`${k}: (-?[\\d.]+) dB`))?.[1];
+  const dur = err.match(/Duration: ([\d:.]+)/)?.[1];
+  return `${dur ?? "?"} long, mean ${num("mean_volume") ?? "?"} dB, peak ${num("max_volume") ?? "?"} dB`;
 }
 
 async function viaWhisper(wav: string, dir: string): Promise<string> {

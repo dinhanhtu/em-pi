@@ -9,6 +9,11 @@ const mimeOf = (): string => {
   return "";
 };
 
+// The Android app records with the phone's own recorder (android/.../Recorder.java) because the WebView's getUserMedia can fail
+// there with "Could not start audio source". start() returns "" when recording, else why not; stop() returns the clip as base64, or "!" and why not.
+type AppRecorder = { start(): string; stop(): string };
+const appRecorder = (): AppRecorder | undefined => (globalThis as { EmPiRecorder?: AppRecorder }).EmPiRecorder;
+
 type Engines = { whisper?: boolean; gemini?: boolean };
 type Phase = "idle" | "rec" | "work";
 
@@ -24,6 +29,34 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
   const [err, setErr] = useState<string | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const stream = useRef<MediaStream | null>(null);
+  const viaApp = useRef(false);
+
+  // Stop the recorder and free the mic device; a capture left open is what makes the next getUserMedia NotReadableError.
+  const release = () => {
+    if (viaApp.current) {
+      viaApp.current = false;
+      try {
+        appRecorder()?.stop(); // the clip is dropped
+      } catch {
+        /* nothing was recording */
+      }
+    }
+    if (rec.current) {
+      rec.current.onstop = null;
+      try {
+        if (rec.current.state !== "inactive") rec.current.stop();
+      } catch {
+        /* already stopped */
+      }
+      rec.current = null;
+    }
+    for (const t of stream.current?.getTracks() ?? []) t.stop();
+    stream.current = null;
+  };
+
+  // Hooks stay above the early return below: the host answers after the first render, and a hook added then breaks React (#310).
+  useEffect(() => release, []);
 
   useEffect(() => {
     let live = true;
@@ -50,28 +83,78 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     }
   };
 
+  // Android WebView reports NotReadableError when the device was only just released, and also when the default echo-cancelled
+  // (voice-communication) source cannot start while another app holds audio. So: plain capture, a short wait and again, then raw capture.
+  const open = async (): Promise<MediaStream> => {
+    const raw = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
+    let last: unknown;
+    for (const [wait, constraints] of [[0, { audio: true }], [300, { audio: true }], [150, raw]] as const) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      try {
+        return await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (e) {
+        if ((e as Error)?.name !== "NotReadableError") throw e;
+        last = e;
+      }
+    }
+    throw last;
+  };
+
   const start = async () => {
     setErr(null);
+    release(); // never stack two capture sessions; a leaked one is what the retry below is guarding against
+    const app = appRecorder();
+    if (app) {
+      const why = app.start();
+      if (why) return setErr(`The microphone would not start (${why}).`);
+      viaApp.current = true;
+      return setPhase("rec");
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const s = await open();
+      stream.current = s;
       const mime = mimeOf();
-      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const mr = new MediaRecorder(s, mime ? { mimeType: mime } : undefined);
       chunks.current = [];
       mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       mr.onstop = () => {
-        for (const t of stream.getTracks()) t.stop();
+        for (const t of s.getTracks()) t.stop();
+        stream.current = null;
         void send(new Blob(chunks.current, { type: mime || "audio/webm" }));
       };
       rec.current = mr;
       mr.start();
       setPhase("rec");
-    } catch {
-      setErr("No microphone, or permission was declined.");
+    } catch (e) {
+      release();
+      const name = (e as Error)?.name;
+      setErr(
+        name === "NotReadableError"
+          ? `The microphone would not start (${(e as Error).message || "busy"}). Force-stop em-pi in the phone's app settings and open it again; if it still fails, another app (a call, recorder or assistant) holds the mic.`
+          : name === "NotAllowedError"
+            ? "Microphone permission is off — turn it on for em-pi in the phone's app settings."
+            : name && name !== "Error"
+              ? `Microphone unavailable (${name}).`
+              : "No microphone, or permission was declined.",
+      );
     }
   };
 
   const stop = () => {
-    rec.current?.stop();
+    if (viaApp.current) {
+      viaApp.current = false;
+      setPhase("work");
+      const out = appRecorder()?.stop() ?? "!Not recording.";
+      if (out.startsWith("!")) {
+        setErr(out.slice(1));
+        return setPhase("idle");
+      }
+      const bin = atob(out);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return void send(new Blob([bytes], { type: "audio/mp4" }));
+    }
+    rec.current?.stop(); // onstop stops the tracks and sends the clip
     rec.current = null;
     setPhase("work");
   };
@@ -89,6 +172,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
         {phase === "work" ? <span className="mic-spin" aria-hidden="true" /> : <MicIcon />}
       </button>
       {bothOffered && <button type="button" className="mic-engine" aria-label={`Transcribe with ${use === "whisper" ? "Whisper" : "Gemini"}; tap to switch`} title="Switch voice engine" onClick={swap}>{use === "whisper" ? "W" : "G"}</button>}
+      {err && <span className="mic-err" role="alert" onClick={() => setErr(null)}>{err}</span>}
     </>
   );
 }

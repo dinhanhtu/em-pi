@@ -5,6 +5,7 @@ import { timeAgo } from "../logic.ts";
 import { probeServerVoice } from "../serverVoice.ts";
 import { DEFAULT_RATE, RATES, RATE_KEY, VOICE_KEY, canSpeak, say, stopSpeaking, voiceChoices, type VoiceChoice } from "../speech.ts";
 import { SUGGESTED_MODEL } from "../stewardLogic.ts";
+import { MicButton } from "./MicButton.tsx";
 import { ModelField } from "./ModelField.tsx";
 import type { Report } from "./useSteward.ts";
 
@@ -130,6 +131,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
       </div>}
       <form className="steward-ask" onSubmit={submit}>
         <input aria-label="Ask the steward" placeholder="Ask or tell the steward" value={question} onChange={(e) => setQuestion(e.target.value)} enterKeyHint="send" />
+        <MicButton disabled={working} onText={(said) => setQuestion((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
         <button type="submit" disabled={working || !question.trim()}>Ask</button>
       </form>
       {!canSpeak() && <p className="sub" role="status">This browser has no speech voice, so reports are shown but not read aloud.</p>}

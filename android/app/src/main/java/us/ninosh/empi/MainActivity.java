@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private Speech speech;
+    private Recorder recorder;
     private View pairScreen;
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
@@ -203,6 +204,9 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "EmPiAndroid");
         speech = new Speech(this, web);
         web.addJavascriptInterface(speech, Speech.NAME);
+        recorder = new Recorder(this, () -> runOnUiThread(() ->
+                requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC)));
+        web.addJavascriptInterface(recorder, Recorder.NAME);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return web;
     }
@@ -411,11 +415,15 @@ public final class MainActivity extends Activity {
         if (requestCode != REQ_MIC) return;
         PermissionRequest request = pendingMic;
         pendingMic = null;
-        if (request == null) return;
-        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-        } else {
-            request.deny();
+        boolean granted = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (request != null) {
+            if (granted) request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else request.deny();
+        }
+        // After "Don't allow" Android stops showing the prompt, so the only way left is the app's own settings page.
+        if (!granted && !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+            Toast.makeText(this, R.string.mic_settings, Toast.LENGTH_LONG).show();
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
         }
     }
 
@@ -490,6 +498,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (speech != null) speech.shutdown();
+        if (recorder != null) recorder.release();
         if (web != null) web.destroy();
         super.onDestroy();
     }
