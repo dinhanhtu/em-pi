@@ -69,5 +69,7 @@ ANDROID_HOME=$SDK ./gradlew --no-daemon -Pandroid.aapt2FromMavenOverride=$SDK/bu
   testDebugUnitTest assembleDebug lintDebug
 ```
 
-The APK is `app/build/outputs/apk/debug/app-debug.apk`. For a release build set `EMPI_KEYSTORE`, `EMPI_STORE_PASS`,
-`EMPI_KEY_ALIAS` and `EMPI_KEY_PASS` (keep the keystore outside the repo) and run `assembleRelease`.
+The APK is `app/build/outputs/apk/debug/app-debug.apk`. For a signed release build run `./release.sh`: it reads the
+key from `~/.android/empi-release.{jks,pass}` (outside the repo; the one-time `keytool` line is in the script) and
+checks the signature. Without `EMPI_KEYSTORE` set, `assembleRelease` leaves the APK unsigned. A phone with the
+debug-signed app must uninstall it once before the release-signed one installs, and pairing is done again.
