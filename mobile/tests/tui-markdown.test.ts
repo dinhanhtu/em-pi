@@ -39,4 +39,22 @@ describe("markdown in the text client", () => {
     expect(lines).toContain("  • abc");
     expect(lines).toContain("  ls **x**");
   });
+
+  test("a callout is a coloured bar with its title and a body that is itself markdown; an unclosed one stays text", () => {
+    const lines = markdownLines(":::warning Postgres is down\nit **failed**\n- one\n:::\nafter", 40);
+    expect(plain(lines)).toEqual(["▎ Postgres is down", "▎ it failed", "▎ • one", "after"]);
+    expect(lines[0]).toContain("\x1b[1;33m");
+    expect(lines[1]!.startsWith("\x1b[33m▎")).toBe(true);
+    expect(plain(markdownLines(":::note\nstreaming", 40))).toEqual([":::note", "streaming"]);
+    expect(plain(markdownLines("::::note Outer\n:::tip\ninner\n:::\n::::", 40))).toEqual(["▎ Outer", "▎ ▎ Tip", "▎ ▎ inner"]);
+  });
+
+  test("coloured words become SGR colours; other TeX and money stay as typed", () => {
+    const [line] = markdownLines("a $\\textcolor{red}{two words}$ b $\\colorbox{#ff0000}{x}$", 60);
+    expect(line).toContain("\x1b[31mtwo\x1b[39;49m");
+    expect(line).toContain("\x1b[48;2;255;0;0mx\x1b[39;49m");
+    expect(plain([line!])[0]).toBe("a two words b x");
+    expect(plain(markdownLines("pay $5 and $6, then $x^2$", 60))).toEqual(["pay $5 and $6, then $x^2$"]);
+    expect(plain(markdownLines("$\\textcolor{notacolor}{hi}$", 60))).toEqual(["$\\textcolor{notacolor}{hi}$"]);
+  });
 });

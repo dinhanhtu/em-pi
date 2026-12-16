@@ -17,6 +17,21 @@ export const CALLOUTS = ["note", "tip", "important", "warning", "caution", "insi
 export type Callout = (typeof CALLOUTS)[number];
 const CALLOUT = new RegExp(`^(:{3,})(${CALLOUTS.join("|")})(?:[ \\t]+(.*?))?[ \\t]*$`);
 
+/** The callout a line opens, or null. `colons` is how many it was opened with; only a line with at least as many closes it. */
+export function openCallout(line: string): { colons: number; name: Callout; title: string } | null {
+  const m = CALLOUT.exec(line);
+  if (!m) return null;
+  const name = m[2] as Callout;
+  return { colons: m[1]!.length, name, title: m[3]?.trim() || name[0]!.toUpperCase() + name.slice(1) };
+}
+
+/** The index of the line that closes the callout opened at `from`, or -1 while it is still open (streaming). */
+export function calloutEnd(lines: readonly string[], from: number, colons: number): number {
+  const close = new RegExp(`^:{${colons},}[ \\t]*$`);
+  for (let j = from + 1; j < lines.length; j++) if (close.test(lines[j]!)) return j;
+  return -1;
+}
+
 /**
  * Inline `$...$` math, as written for a Markdown preview (`$\\textcolor{red}{words}$`). A dollar sign next to a space or a digit
  * is money, and a span with no TeX in it ("$HOME/$PATH") is a shell variable, so neither is math.
@@ -107,15 +122,12 @@ export function parseBlocks(text: string): Block[] {
         if (end >= 0 && tex) { flush(); out.push({ kind: "math", text: tex }); i = end; continue; }
       }
     }
-    const call = CALLOUT.exec(line);
+    const call = openCallout(line);
     if (call) {
-      const close = new RegExp(`^:{${call[1]!.length},}[ \\t]*$`);
-      let end = -1;
-      for (let j = i + 1; j < lines.length; j++) if (close.test(lines[j]!)) { end = j; break; }
+      const end = calloutEnd(lines, i, call.colons);
       if (end >= 0) {
         flush();
-        const name = call[2] as Callout;
-        out.push({ kind: "callout", name, title: call[3]?.trim() || name[0]!.toUpperCase() + name.slice(1), body: lines.slice(i + 1, end).join("\n") });
+        out.push({ kind: "callout", name: call.name, title: call.title, body: lines.slice(i + 1, end).join("\n") });
         i = end;
         continue;
       }
