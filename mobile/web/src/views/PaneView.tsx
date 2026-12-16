@@ -5,7 +5,7 @@ import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
-import { consoleHash, gitHash, go, paneHash, terminalHash } from "../router.ts";
+import { consoleHash, explorerHash, gitHash, go, paneHash, terminalHash } from "../router.ts";
 import { walkOrder } from "../walk.ts";
 import { flipPeek, readsTranscript } from "../peek.ts";
 import { miniHint } from "../mini.ts";
@@ -128,6 +128,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {attachable && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
       <button onClick={() => go(consoleHash(id))}>Console</button>
       <button onClick={() => go(gitHash(id))}>Git</button>
+      <button data-track="Explorer" onClick={() => go(explorerHash(id))}>Explorer</button>
       {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
       {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
       {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
