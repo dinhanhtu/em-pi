@@ -24,6 +24,8 @@ export interface Pane {
   lastPrompt?: string | null;
   /** The first words of what an omp agent last said. */
   lastReply?: string | null;
+  /** Preserved markdown of the agent's last reply for card preview. */
+  lastReplyMd?: string | null;
   totals?: { cost: number | null; tokens: number; input?: number; output?: number } | null; // session total for the agent in this pane; input and output only where the agent logs them (omp)
   /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
   context?: { tokens: number; window: number | null; model: string | null; provider?: string | null; last?: { input: number; output: number; cache: number } } | null;

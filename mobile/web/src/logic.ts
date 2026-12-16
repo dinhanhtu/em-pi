@@ -75,6 +75,33 @@ export function searchPanes(panes: Pane[], query: string): Pane[] {
   });
 }
 
+/** Where a search word was found in text the card does not show: before, the word as typed in the text, and after, cut to a short line. */
+export interface SearchHit { where: "reply" | "screen"; before: string; hit: string; after: string }
+
+const CONTEXT = 40;
+
+/**
+ * The first search word that only the long text holds: not in the name, folder, target, agent, status, last prompt or the card's
+ * short reply, but in the whole last reply or on the pane's screen. Null when every word shows on the card, or there is no search.
+ */
+export function searchHit(p: Pane, query: string): SearchHit | null {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = `${p.name ?? ""} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.context?.provider ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""}`.toLowerCase();
+  for (const word of words) {
+    if (shown.includes(word)) continue;
+    for (const [where, text] of [["reply", p.lastReplyMd ?? ""], ["screen", p.preview]] as const) {
+      const flat = text.replace(/\s+/g, " ");
+      const at = flat.toLowerCase().indexOf(word);
+      if (at < 0 || flat.length !== flat.toLowerCase().length) continue;
+      const end = at + word.length;
+      const lead = Math.max(0, at - CONTEXT);
+      const tail = Math.min(flat.length, end + CONTEXT);
+      return { where, before: `${lead > 0 ? "\u2026" : ""}${flat.slice(lead, at)}`, hit: flat.slice(at, end), after: `${flat.slice(end, tail)}${tail < flat.length ? "\u2026" : ""}` };
+    }
+  }
+  return null;
+}
+
 const descendantTitles = (r: SessionRow): string => (r.children ?? []).map((c) => `${c.title} ${descendantTitles(c)}`).join(" ");
 
 /** "anthropic/claude-sonnet-4-6" and "claude-sonnet-4-6-20250929" both read "sonnet-4-6". */
@@ -806,4 +833,10 @@ export function fenceLang(seg: string): { lang: string; code: string } {
   if (nl < 0) return { lang: seg.trim().toLowerCase(), code: "" };
   const [lang = ""] = seg.slice(0, nl).trim().split(/\s+/);
   return { lang: lang.toLowerCase(), code: seg.slice(nl + 1) };
+}
+
+/** Whether a card reply is long or structured enough to benefit from a Collapse/Expand toggle. */
+export function isCollapsibleReply(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return text.includes("\n") || text.length > 110;
 }

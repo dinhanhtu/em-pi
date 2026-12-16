@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
-import { canApprove, cardContext, filterPanes, gitLabel, lastSplit, paneTitle, projectOf, runLength, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
+import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
 import { groupPanes } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
@@ -11,11 +11,12 @@ import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { BulkModel } from "../ui/BulkModel.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
-import { PinIcon } from "../ui/icons.tsx";
+import { ChevronIcon, PinIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
+import { RichText } from "../ui/RichText.tsx";
 
 function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -45,10 +46,17 @@ function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   );
 }
 
-function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
+function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapseAll: boolean; query: string; onChange: () => void }) {
+  const hit = searchHit(pane, query);
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
   const ctx = cardContext(pane.context);
   const [error, setError] = useState<string | null>(null);
+  const [override, setOverride] = useState<boolean | null>(null);
+  useEffect(() => setOverride(null), [collapseAll]);
+  const collapsed = override ?? collapseAll;
+  const replyText = pane.lastReplyMd ?? pane.lastReply;
+  const canCollapse = isCollapsibleReply(replyText);
+  const clamp = collapsed && canCollapse;
   const pinned = pane.pinnedAt !== null;
   const { ask, node: askNode } = useAsk();
   const close = async () => {
@@ -79,6 +87,12 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       setError((err as Error).message);
     }
   };
+  const onReplyClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (!canCollapse) return;
+    if (window.getSelection()?.toString()) return;
+    if ((e.target as HTMLElement).closest("a, button, summary")) return;
+    setOverride(!collapsed);
+  };
   return (
     <article className={`card ${pane.status === "attention" ? "attention" : ""} ${pinned ? "pinned" : ""}`}>
       <a className="card-link" data-track="Open pane" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
@@ -97,8 +111,21 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
           {pane.agent && <StatusChip status={pane.status} />}
         </div>
         {pane.lastPrompt ? <div className="prompt">{pane.lastPrompt}</div> : <div className="prompt dim">{last || "(no output)"}</div>}
-        {pane.lastReply && <div className="reply">{pane.lastReply}</div>}
       </a>
+      {hit && (
+        <div className="search-found">
+          <span className="dim">{hit.where === "reply" ? "In the reply" : "On the screen"}:</span> {hit.before}<mark>{hit.hit}</mark>{hit.after}
+        </div>
+      )}
+      {replyText && (
+        <div
+          className={`card-reply${canCollapse ? " collapsible" : ""}${clamp ? " collapsed" : ""}`}
+          title={canCollapse ? (collapsed ? "Tap to expand reply" : "Tap to collapse reply") : undefined}
+          onClick={onReplyClick}
+        >
+          <RichText text={replyText} />
+        </div>
+      )}
       {pane.ghost && !pane.busy && (
         <div className="actions">
           <button className="primary ghost-send" onClick={() => void sendGhost()} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {pane.ghost}</button>
@@ -108,6 +135,11 @@ function PaneCard({ pane, onChange }: { pane: Pane; onChange: () => void }) {
       {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} />}
       <div className="actions">
         <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
+        {canCollapse && (
+          <button data-track="Toggle reply" aria-expanded={!collapsed} onClick={() => setOverride(!collapsed)}>
+            <ChevronIcon up={!collapsed} />{collapsed ? "Expand" : "Collapse"}
+          </button>
+        )}
         {pane.agent && <button className="danger" onClick={() => void close()}>Close</button>}
       </div>
       {askNode}
@@ -134,11 +166,20 @@ export function PaneList({ panes, error, reload }: Props) {
   const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
   const [alibabaOnly, setAlibabaOnly] = useState(false);
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);
-  const listed = panes ? filterPanes(panes, showAll) : [];
+  const [collapseReplies, setCollapseReplies] = useStoredFlag("em-pi.panes.collapseReplies", true);
+  const listed = useMemo(() => (panes ? filterPanes(panes, showAll) : []), [panes, showAll]);
+  const projects = useMemo(() => groupPanes(sortPanes(listed)), [listed]);
+  const effectiveProject = projectFilter && projects.some((g) => g.key === projectFilter) ? projectFilter : null;
   const waiting = listed.filter((p) => p.status === "attention").length;
   const onAlibaba = listed.filter((p) => p.context?.provider === ALIBABA).length;
-  const narrowed = listed.filter((p) => (!needsOnly || p.status === "attention") && (!alibabaOnly || p.context?.provider === ALIBABA));
+  const narrowed = listed.filter(
+    (p) =>
+      (!needsOnly || p.status === "attention") &&
+      (!alibabaOnly || p.context?.provider === ALIBABA) &&
+      (!effectiveProject || p.cwd === effectiveProject),
+  );
   const visible = sortPanes(searchPanes(narrowed, query));
   // A pane's Previous/Next arrows walk this very list, its filters and search included (the ids are the same on every render
   // unless the list itself changed, so the join is the cheap key to react to).
@@ -148,10 +189,16 @@ export function PaneList({ panes, error, reload }: Props) {
     rememberWalk(shownKey ? shown : []);
   }, [shownKey]);
   const filtering = query.trim() !== "";
-  const filtered = needsOnly || alibabaOnly || filtering;
-  const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
+  const filtered = needsOnly || alibabaOnly || effectiveProject !== null || filtering;
+  const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && !effectiveProject && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
   // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
+  const clearFilters = () => {
+    setNeedsOnly(false);
+    setAlibabaOnly(false);
+    setProjectFilter(null);
+    setQuery("");
+  };
 
   return (
     <>
@@ -169,12 +216,28 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
           {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
           {(onAlibaba > 0 || alibabaOnly) && <button className="chip-btn" data-track="Alibaba panes" aria-pressed={alibabaOnly} onClick={() => setAlibabaOnly(!alibabaOnly)} title="Panes whose model comes from the Alibaba Token Plan">Alibaba · {onAlibaba}</button>}
-          <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
-          {modelTargets.length > 0 && <BulkModel panes={modelTargets} onDone={reload} />}
-          {filtered && <button type="button" className="chip-btn" onClick={() => (setNeedsOnly(false), setAlibabaOnly(false), setQuery(""))}>Clear filters</button>}
+          {(projects.length >= 2 || byProject) && effectiveProject === null && (
+            <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
+          )}
+          <button className="chip-btn" data-track="Collapse replies" aria-pressed={collapseReplies} onClick={() => setCollapseReplies(!collapseReplies)} title="Collapse long replies on pane cards">Collapse</button>
+          {filtered && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
         </div>
-        <a className="chip-btn open-project" href="#/projects">+ Project</a>
+        <div className="toolbar-end">
+          {modelTargets.length > 0 && <BulkModel panes={modelTargets} onDone={reload} />}
+          <a className="chip-btn open-project" href="#/projects">+ Project</a>
+        </div>
       </div>
+      {(projects.length >= 2 || effectiveProject !== null) && (
+        <div className="toolbar chips project-chips" role="group" aria-label="Filter by project">
+          <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
+          {projects.map((g) => (
+            <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
+              {g.waiting > 0 && <span className="dot" aria-hidden="true" />}
+              <span>{g.title} · {g.panes.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {(listed.length >= SEARCH_FROM || query !== "") && (
         <div className="toolbar">
           <input type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
@@ -185,7 +248,7 @@ export function PaneList({ panes, error, reload }: Props) {
       {!panes && !error && <div className="notice">Loading panes…</div>}
       {panes && visible.length === 0 && (
         <div className="notice">
-          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : alibabaOnly ? "No pane is on the Alibaba Token Plan." : showAll ? "No tmux panes found." : "No agent panes running."}
+          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : alibabaOnly ? "No pane is on the Alibaba Token Plan." : effectiveProject ? "No pane in that project matches." : showAll ? "No tmux panes found." : "No agent panes running."}
           {hiddenShellHits > 0 && (
             <div style={{ marginTop: 8 }}>
               <button type="button" className="chip-btn" data-track="Show shell panes" onClick={() => setShowAll(true)}>Show {hiddenShellHits} shell {hiddenShellHits === 1 ? "pane" : "panes"}</button>
@@ -193,14 +256,14 @@ export function PaneList({ panes, error, reload }: Props) {
           )}
         </div>
       )}
-      {byProject
+      {byProject && effectiveProject === null
         ? groupPanes(visible).map((g) => (
             <section key={g.key} className="pane-group" aria-label={g.title}>
               <h2 className="group-title">{g.title}<span className="sub">{g.panes.length}{g.waiting > 0 ? ` · ${g.waiting} need you` : ""}</span></h2>
-              {g.panes.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
+              {g.panes.map((p) => <PaneCard key={p.paneId} pane={p} collapseAll={collapseReplies} query={query} onChange={reload} />)}
             </section>
           ))
-        : visible.map((p) => <PaneCard key={p.paneId} pane={p} onChange={reload} />)}
+        : visible.map((p) => <PaneCard key={p.paneId} pane={p} collapseAll={collapseReplies} query={query} onChange={reload} />)}
     </>
   );
 }

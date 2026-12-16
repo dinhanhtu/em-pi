@@ -13,13 +13,13 @@ import { paneMutes } from "./pane-mutes.ts";
 import { paneNames } from "./pane-names.ts";
 import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
-import { lastReply } from "./last-reply.ts";
+import { lastReplyParts } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, listPanes, type PaneInfo } from "./panes.ts";
 
-const claudeReply = (log: { file: string; id: string } | null): string | null => (log ? lastReply(log.file, claudeLineParser(log.id)) : null);
+const claudeReplyParts = (log: { file: string; id: string } | null) => (log ? lastReplyParts(log.file, claudeLineParser(log.id)) : null);
 
 const ghosts = new Map<string, { key: string; value: string | null }>();
 
@@ -57,6 +57,7 @@ export async function paneSnapshot() {
     const claudeLog = claudePaneLog(p, agent, now);
     const busy = agentBusy(agent, screenBusy, file);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
+    const reply = file ? lastReplyParts(file) : claudeReplyParts(claudeLog);
     out.push({
       paneId: p.paneId,
       target: p.target,
@@ -78,7 +79,8 @@ export async function paneSnapshot() {
       lastChange,
       runStart: runningSince(agent, file, busy),
       lastPrompt,
-      lastReply: file ? lastReply(file) : claudeReply(claudeLog),
+      lastReply: reply?.plain ?? null,
+      lastReplyMd: reply?.md ?? null,
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
       ghost: await paneGhost(p, agent, target?.kind === "nested", file, busy, lastChange),
       context: file ? contextOfFile(file, "omp", now) : claudeLog ? contextOfFile(claudeLog.file, "claude", now) : null,

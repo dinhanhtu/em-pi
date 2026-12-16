@@ -14,6 +14,9 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .sub { color: var(--muted); font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prompt { margin-top: 6px; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .prompt.dim { color: var(--muted); font-family: ui-monospace, monospace; font-size: 12px; }
+.search-found { margin-top: 6px; font-size: 13px; word-break: break-word; }
+.search-found .dim { color: var(--muted); }
+.search-found mark { background: var(--user-bg); color: inherit; border-radius: 3px; padding: 0 1px; }
 .reply { margin-top: 4px; font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
@@ -621,7 +624,16 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .steward .field input, .steward-ask input { width: 100%; min-height: 44px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; padding: 0 12px; font: inherit; font-size: 15px; }
 .steward { max-height: 55dvh; overflow-y: auto; }
 .steward-title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.desk { margin: 8px 12px; border: 1px solid var(--border); border-radius: 14px; max-height: 60dvh; }
+.desk { margin: 0 0 10px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; max-height: 60dvh; gap: 0; backdrop-filter: var(--glass-blur); box-shadow: var(--shadow-card), var(--glass-highlight); }
+.desk:has(> :nth-child(2)) { gap: 6px; padding-bottom: 10px; }
+.desk .steward-head { gap: 2px; }
+.desk .steward-title { font-size: 13px; }
+.toolbar-end { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.toolbar-end .open-project { margin-left: 0; }
+.project-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+@media (min-width: 640px) { .project-chips { flex-wrap: wrap; overflow-x: visible; } }
+.project-chips .chip-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.project-chips .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); flex: none; }
 .desk-need { display: grid; gap: 2px; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); border-left: 3px solid var(--warn); color: inherit; text-decoration: none; }
 .desk-need span { font-size: 13px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .desk-send { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); }
@@ -653,3 +665,10 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .explorer-image-wrap { display: grid; gap: 8px; }
 .explorer-image { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
 .explorer-code { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--screen-bg); color: var(--screen-fg); font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; overflow: auto; white-space: pre; }
+
+/* Pane card markdown reply preview + collapse */
+.card-reply { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.card-reply.collapsible { cursor: pointer; }
+.card-reply .rich { font-size: 13px; margin: 0; }
+.card-reply .rich .md-callout { color: var(--text); }
+.card-reply.collapsed { max-height: 4.8em; overflow: hidden; mask-image: linear-gradient(to bottom, #000 58%, transparent); }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { searchPanes } from "../web/src/logic.ts";
+import { searchHit, searchPanes } from "../web/src/logic.ts";
 import type { Pane } from "../web/src/types.ts";
 
 const pane = (over: Partial<Pane>): Pane => ({ paneId: "%1", target: "0:1.0", session: "0", windowName: "", command: "omp", cwd: "/home/u/em-pi", focused: false, isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: 0, preview: "", collabLink: null, pinnedAt: null, mutedUntil: null, watching: false, ...over });
@@ -32,6 +32,17 @@ describe("searchPanes", () => {
     const long = [...panes, pane({ paneId: "%6", lastReply: "Done.\u2026", lastReplyMd: `Done. ${"x ".repeat(200)}the flaky websocket test was the cause`, preview: "$ cargo build\nCompiling zebra-crate" })];
     expect(ids(searchPanes(long, "flaky websocket"))).toEqual(["%6"]);
     expect(ids(searchPanes(long, "zebra-crate"))).toEqual(["%6"]);
+  });
+  test("searchHit shows the word where the card hides it, and nothing when the card already shows it", () => {
+    const p = pane({ paneId: "%7", lastPrompt: "fix the build", lastReply: "Done.\u2026", lastReplyMd: `Done. ${"x ".repeat(100)}the Flaky\nWebsocket test was the cause ${"y ".repeat(100)}`, preview: "$ cargo build\nCompiling zebra-crate" });
+    const deep = searchHit(p, "flaky");
+    expect(deep?.where).toBe("reply");
+    expect(deep?.hit).toBe("Flaky");
+    expect(deep?.before.startsWith("\u2026")).toBe(true);
+    expect(deep?.after.startsWith(" Websocket test")).toBe(true);
+    expect(searchHit(p, "zebra")?.where).toBe("screen");
+    expect(searchHit(p, "build")).toBeNull();
+    expect(searchHit(p, "")).toBeNull();
   });
   test("every word has to match, in any order, and nothing matching gives an empty list", () => {
     expect(ids(searchPanes(panes, "koufu claude"))).toEqual(["%3"]);

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claudeLineParser } from "../claude-transcript.ts";
-import { lastReply, lastReplyIn } from "../last-reply.ts";
+import { lastReply, lastReplyIn, lastReplyPartsIn, MAX_REPLY_MD } from "../last-reply.ts";
 
 const msg = (role: string, content: unknown) => JSON.stringify({ type: "message", id: Math.random().toString(36).slice(2), timestamp: "t", message: { role, content } });
 const say = (text: string) => msg("assistant", [{ type: "thinking", text: "" }, { type: "text", text }]);
@@ -28,6 +28,17 @@ describe("lastReplyIn", () => {
   });
   test("the cut-off first line of a tail that starts mid-file is skipped, not misread", () => {
     expect(lastReplyIn(`xt":"half a line"}]}}\n${say("whole")}`)).toBe("whole");
+  });
+  test("lastReplyPartsIn preserves markdown lines, tables and callouts while keeping plain collapsed", () => {
+    const md = "**Done.**\n\n:::tip Summary\n| a | b |\n|---|---|\n| 1 | 2 |\n:::";
+    const pair = lastReplyPartsIn(say(md))!;
+    expect(pair.md).toBe(md);
+    expect(pair.plain).toContain("**Done.**");
+    expect(pair.plain).not.toContain("\n");
+
+    const huge = lastReplyPartsIn(say("x\n".repeat(MAX_REPLY_MD)))!;
+    expect(huge.md.length).toBeLessThanOrEqual(MAX_REPLY_MD);
+    expect(huge.md.endsWith("\u2026")).toBe(true);
   });
 });
 

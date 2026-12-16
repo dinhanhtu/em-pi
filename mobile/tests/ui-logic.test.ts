@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fenceLang, filterPins, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, validChoice } from "../web/src/logic.ts";
+import { fenceLang, filterPins, isCollapsibleReply, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
 import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
@@ -807,5 +807,15 @@ describe("openHint", () => {
     expect(openHint("tmux")).toBe("Opens in tmux");
     expect(openHint("pty")).toBe("Opens in this app");
     expect(openHint(undefined)).toBeNull();
+  });
+});
+
+describe("isCollapsibleReply", () => {
+  test("short single-line replies stay uncollapsible, while multiline or long replies can collapse", () => {
+    expect(isCollapsibleReply(null)).toBe(false);
+    expect(isCollapsibleReply("")).toBe(false);
+    expect(isCollapsibleReply("Tests pass.")).toBe(false);
+    expect(isCollapsibleReply("line 1\nline 2")).toBe(true);
+    expect(isCollapsibleReply("x".repeat(111))).toBe(true);
   });
 });
