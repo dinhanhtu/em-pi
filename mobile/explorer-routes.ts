@@ -2,6 +2,7 @@
 // GET /api/panes/<id>/explorer?path=<rel>       -> {root, rootName, path, entries, truncated}
 // GET /api/panes/<id>/explorer/file?path=<rel>  -> {path, name, size, mtime, binary, text, truncated}
 // GET /api/panes/<id>/explorer/file?path=<rel>&download=1 -> the file's bytes as an attachment (the Android app saves it to Downloads)
+// GET /api/panes/<id>/explorer/file?path=<rel>&inline=1   -> an image file's bytes inline, for the file view's preview
 // Every path is resolved inside the pane's working folder; the browser never names an arbitrary host path.
 
 import { PANE_ID_RE } from "./agents.ts";
@@ -11,6 +12,14 @@ import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
+
+// Raster types the file view previews inline. SVG is left out on purpose: as a navigable same-origin
+// document it could run script, and an <img> only needs raster bytes anyway.
+const IMAGE_MIME: Record<string, string> = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
+  webp: "image/webp", avif: "image/avif", bmp: "image/bmp", ico: "image/x-icon",
+};
+const imageMime = (name: string): string | null => IMAGE_MIME[name.toLowerCase().split(".").pop() ?? ""] ?? null;
 
 export async function handleExplorer(req: Request, url: URL, token: string | null): Promise<Response | null> {
   const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/explorer(?:\/(file))?$/);
@@ -24,6 +33,21 @@ export async function handleExplorer(req: Request, url: URL, token: string | nul
   const cwd = await projectCwd(r.pane, r.target);
   const relPath = url.searchParams.get("path") ?? "";
 
+  if (m[2] === "file" && url.searchParams.get("inline") === "1") {
+    const out = resolveExplorerDownload(cwd, relPath);
+    if (!out.ok) return fail(out.status, out.error);
+    const type = imageMime(out.name);
+    if (!type) return fail(415, "Not a previewable image.");
+    return new Response(Bun.file(out.file), {
+      headers: {
+        "content-type": type,
+        "content-length": String(out.size),
+        // Shown in the page, never saved; the phone app leaves an <img> subresource alone.
+        "content-disposition": "inline",
+        "cache-control": "no-store",
+      },
+    });
+  }
   if (m[2] === "file" && url.searchParams.get("download") === "1") {
     const out = resolveExplorerDownload(cwd, relPath);
     if (!out.ok) return fail(out.status, out.error);

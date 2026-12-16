@@ -4,6 +4,7 @@ import {
   explorerCrumbs,
   entriesForPath,
   filterExplorerEntries,
+  isImagePath,
   isMarkdownPath,
   parentDirPath,
   splitFileName,
@@ -149,13 +150,27 @@ export function ExplorerView({ id }: { id: string }) {
           </div>
           {fileError && <div className="error" role="alert">{fileError}</div>}
           {!fileData && !fileError && <div className="notice">Loading…</div>}
-          {fileData && fileData.binary && (
+          {fileData && isImagePath(openFile) && (
+            <div className="explorer-image-wrap">
+              <img
+                className="explorer-image"
+                src={`${base}/file?path=${encodeURIComponent(openFile)}&inline=1`}
+                alt={openFile.split("/").pop() ?? openFile}
+                loading="lazy"
+              />
+              <div className="explorer-file-meta">
+                <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
+                <a className="chip-btn" data-track="Download the file" href={`${base}/file?path=${encodeURIComponent(openFile)}&download=1`} download>Download</a>
+              </div>
+            </div>
+          )}
+          {fileData && fileData.binary && !isImagePath(openFile) && (
             <div className="notice">
               Binary file ({sizeLabel(fileData.size)}). Cannot display as text.{" "}
               <a className="chip-btn" data-track="Download the file" href={`${base}/file?path=${encodeURIComponent(openFile)}&download=1`} download>Download</a>
             </div>
           )}
-          {fileData && !fileData.binary && (
+          {fileData && !fileData.binary && !isImagePath(openFile) && (
             <>
               <div className="explorer-file-meta">
                 <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
