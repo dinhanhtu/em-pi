@@ -14,7 +14,7 @@ android {
         applicationId = "us.ninosh.empi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "0.1"
     }
 
@@ -45,4 +45,5 @@ dependencies {
     // Scans the pairing QR code in a Google Play services screen: no camera permission or camera code in this app.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // the real org.json: the android.jar one is a stub that throws in unit tests
 }

@@ -1,25 +1,14 @@
 import { useEffect, useState } from "react";
-import { get, post } from "../api.ts";
+import { get } from "../api.ts";
 import { androidNotify } from "../android.ts";
 import { BellIcon } from "./icons.tsx";
 import { pushUnsupportedNote } from "../pushNote.ts";
-
-const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+import { currentSubscription, pushSupported as supported, PUSH_CHANGED, subscribePush, unsubscribePush } from "../pushSubscribe.ts";
 
 const explainUnsupported = async (onMessage: (m: string | null) => void) => {
   const url = window.isSecureContext ? null : await get<{ url: string }>("/api/public-url").then((r) => r.url, () => null);
   onMessage(pushUnsupportedNote(window.isSecureContext, location.origin, url));
 };
-
-const keyBytes = (b64: string): Uint8Array<ArrayBuffer> => {
-  const raw = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-};
-
-async function current() {
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
-}
 
 export function PushButton({ onMessage }: { onMessage: (m: string | null) => void }) {
   const [on, setOn] = useState(false);
@@ -29,7 +18,10 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
 
   useEffect(() => {
     if (!supported || app) return;
-    current().then((s) => setOn(!!s)).catch(() => {});
+    const look = () => currentSubscription().then((s) => setOn(!!s)).catch(() => {});
+    void look();
+    window.addEventListener(PUSH_CHANGED, look);
+    return () => window.removeEventListener(PUSH_CHANGED, look);
   }, []);
 
   if (app) {
@@ -51,30 +43,8 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
   const toggle = async () => {
     onMessage(null);
     try {
-      const existing = await current();
-      if (existing) {
-        await post("/api/push/unsubscribe", { endpoint: existing.endpoint });
-        await existing.unsubscribe();
-        setOn(false);
-        return;
-      }
-      if ((await Notification.requestPermission()) !== "granted") {
-        return onMessage(
-          Notification.permission === "denied"
-            ? "Notifications are blocked for this site. In the browser menu open Site permissions, allow Notifications for this address, then tap the bell again."
-            : "The permission prompt was dismissed. Tap the bell again and choose Allow.",
-        );
-      }
-      const { publicKey } = await get<{ publicKey: string }>("/api/push/key");
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-      try {
-        await post("/api/push/subscribe", sub.toJSON());
-        setOn(true);
-      } catch (err) {
-        await sub.unsubscribe();
-        throw err;
-      }
+      if (await currentSubscription()) await unsubscribePush();
+      else onMessage(await subscribePush());
     } catch (err) {
       onMessage(`Notifications failed: ${(err as Error).message}`);
     }

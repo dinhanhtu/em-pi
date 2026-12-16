@@ -10,7 +10,7 @@ export function AndroidNotify() {
     <section className="card">
       <label className="snip-opt">
         <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); app.set(e.target.checked); }} />
-        Notifications in this app (needs you, finished, looks idle). Choose which kinds in Android's notification settings for em-pi.
+        Notifications in this app. Choose which kinds below.
       </label>
     </section>
   );

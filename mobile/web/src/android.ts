@@ -1,7 +1,9 @@
+import type { NotifyPrefs } from "./types.ts";
+
 // The Android app's notification switch. Only the app's WebView has `EmPiAndroid.setNotifications`; a browser does not.
 
 interface Env {
-  EmPiAndroid?: { notificationsOn?: () => boolean; setNotifications?: (on: boolean) => void; sharedPending?: () => string; clearShared?: () => void };
+  EmPiAndroid?: { notificationsOn?: () => boolean; setNotifications?: (on: boolean) => void; notifyPrefs?: () => string; setNotifyPrefs?: (json: string) => void; sharedPending?: () => string; clearShared?: () => void };
 }
 
 export interface AndroidNotify {
@@ -14,6 +16,23 @@ export function androidNotify(env: Env = globalThis as Env): AndroidNotify | nul
   const app = env.EmPiAndroid;
   if (typeof app?.setNotifications !== "function" || typeof app.notificationsOn !== "function") return null;
   return { on: app.notificationsOn(), set: (on) => app.setNotifications!(on) };
+}
+
+/** Which kinds this app shows and its quiet hours, kept in the app and applied there. Null in a browser and in an app too old to hold them. */
+export function androidPrefs(env: Env = globalThis as Env): { get: () => NotifyPrefs; set: (p: NotifyPrefs) => void } | null {
+  const app = env.EmPiAndroid;
+  if (typeof app?.notifyPrefs !== "function" || typeof app.setNotifyPrefs !== "function") return null;
+  return {
+    get: () => {
+      try {
+        const saved: unknown = JSON.parse(app.notifyPrefs!() || "null");
+        return typeof saved === "object" && saved !== null ? { finish: true, needs: true, idle: true, quiet: null, ...saved } : { finish: true, needs: true, idle: true, quiet: null };
+      } catch {
+        return { finish: true, needs: true, idle: true, quiet: null };
+      }
+    },
+    set: (p) => app.setNotifyPrefs!(JSON.stringify(p)),
+  };
 }
 
 /** What another app shared to the Android app: pictures (served by the app under `url`) and text. */

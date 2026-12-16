@@ -36,6 +36,9 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.Locale;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
@@ -308,6 +311,22 @@ public final class MainActivity extends Activity {
                 if (on) startNotifications();
                 else EventService.stop(MainActivity.this);
             });
+        }
+
+        @JavascriptInterface
+        public String notifyPrefs() {
+            String saved = Session.notifyPrefs(MainActivity.this);
+            return saved == null ? "" : saved;
+        }
+
+        @JavascriptInterface
+        public void setNotifyPrefs(String json) {
+            try {
+                new JSONObject(json); // only an object the filter can read is kept
+            } catch (JSONException | NullPointerException e) {
+                return;
+            }
+            if (json.length() <= 2000) prefs.edit().putString(Session.KEY_NOTIFY_PREFS, json).apply();
         }
 
         /** The pictures and text another app shared, as JSON, or "" when there are none (see SharedJson). */

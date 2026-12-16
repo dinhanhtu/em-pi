@@ -66,6 +66,7 @@ final class Notices {
             return;
         }
         String kind = ev.optString("kind");
+        if (!NotifyFilter.wants(Session.notifyPrefs(ctx), kind, System.currentTimeMillis())) return;
         String channel = channelFor(kind);
         String pane = ev.isNull("paneId") ? null : ev.optString("paneId", null);
         if (!PaneIds.valid(pane)) pane = null;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
-import { androidNotify } from "../android.ts";
+import { androidNotify, androidPrefs } from "../android.ts";
+import { currentSubscription, pushSupported, subscribePush } from "../pushSubscribe.ts";
 import type { NotifyPrefs as Prefs } from "../types.ts";
 
 const KINDS: [key: "finish" | "needs" | "idle" | "digest" | "budget" | "quota" | "gate", label: string, hint: string][] = [
@@ -13,28 +14,36 @@ const KINDS: [key: "finish" | "needs" | "idle" | "digest" | "budget" | "quota" |
   ["gate", "Routine questions and failures", "a routine is waiting for your answer, or a run failed (Inbox)"],
 ];
 
-type State = { kind: "loading" } | { kind: "off"; why: string } | { kind: "ready"; endpoint: string; prefs: Prefs };
+type State =
+  | { kind: "loading" }
+  | { kind: "off"; why: string; enable?: boolean }
+  | { kind: "ready"; prefs: Prefs; store: (next: Prefs) => Promise<unknown> };
 
-/** Which notifications this device gets, and quiet hours. Each change is saved at once, for this device only. */
+/** Which notifications this device gets, and quiet hours. Each change is saved at once, for this device only: with its push subscription in a browser, in the app itself in the Android app. */
 export function NotifyPrefs() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
-    // The app gets its notifications over its own stream, with kinds chosen in Android's settings, so there is no web push to set up.
-    if (androidNotify()) return;
-    (async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return { kind: "off", why: "This browser cannot receive notifications." } as const;
-      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-      if (!sub) return { kind: "off", why: "Notifications are off on this device: turn them on with the bell at the top of the dashboard." } as const;
+    (async (): Promise<State> => {
+      // The app's WebView has no web push: it keeps the choices itself and applies them to the events it receives.
+      if (androidNotify()) {
+        const app = androidPrefs();
+        if (!app) return { kind: "off", why: "This version of the app cannot hold these choices: install the newest one. Until then, choose kinds in Android's notification settings for em-pi." };
+        return { kind: "ready", prefs: app.get(), store: async (next) => app.set(next) };
+      }
+      if (!pushSupported) return { kind: "off", why: "This browser cannot receive notifications." };
+      const sub = await currentSubscription();
+      if (!sub) return { kind: "off", why: "Notifications are off in this browser.", enable: true };
       const { prefs } = await post<{ prefs: Prefs }>("/api/push/prefs", { endpoint: sub.endpoint });
-      return { kind: "ready", endpoint: sub.endpoint, prefs } as const;
+      return { kind: "ready", prefs, store: (next) => post("/api/push/prefs", { endpoint: sub.endpoint, prefs: next }) };
     })().then((s) => live && setState(s), (err: Error) => live && setState({ kind: "off", why: err.message }));
     return () => {
       live = false;
     };
-  }, []);
+  }, [round]);
 
   const save = async (next: Prefs) => {
     if (state.kind !== "ready") return;
@@ -42,15 +51,33 @@ export function NotifyPrefs() {
     setState({ ...state, prefs: next });
     setError(null);
     try {
-      await post("/api/push/prefs", { endpoint: state.endpoint, prefs: next });
+      await state.store(next);
     } catch (err) {
       setState({ ...state, prefs: before });
       setError((err as Error).message);
     }
   };
 
-  if (state.kind === "loading") return null; // also what the Android app shows: see above
-  if (state.kind === "off") return <div className="notice">{state.why}</div>;
+  const enable = async () => {
+    setError(null);
+    try {
+      setError(await subscribePush());
+      setRound((n) => n + 1);
+    } catch (err) {
+      setError(`Notifications failed: ${(err as Error).message}`);
+    }
+  };
+
+  if (state.kind === "loading") return null;
+  if (state.kind === "off") {
+    return (
+      <div className="notice">
+        {state.why}
+        {error && <div className="error" role="alert">{error}</div>}
+        {state.enable && <div><button onClick={() => void enable()}>Turn on notifications</button></div>}
+      </div>
+    );
+  }
   const { prefs } = state;
   const quiet = prefs.quiet;
   return (
