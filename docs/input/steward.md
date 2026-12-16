@@ -60,7 +60,15 @@ Asked for next: the steward should talk to the agents for the person, and report
   The phone shows a card with Send and Dismiss; Send goes through `POST /api/panes/:id/reply`, with its guards for
   approval dialogs and menus. Only panes the person's own words name can get a message, so a model that wanders, or a pane's
   text that tells it to, cannot aim one at another agent. Weighed and rejected: sending without the tap (a wrong guess types into a
-  running agent; nothing takes it back). A "send without asking" switch could come later.
+  running agent; nothing takes it back) as the default.
+- **Direct "tell", no model** (`mobile/tell.ts`, `POST /api/tell`). Text that opens "tell|ask|have <pane> (to|that|about) ..." is matched
+  to an agent pane by its name or folder (longest match first; "koufu" fits two panes: refused, ask which) and the person's words
+  after the connector are passed on unchanged: instant and free. It is tried first by the desk and by a pane's message box
+  (where the command goes to the other pane, never the current one), and typed in omp (`extensions/em-tell.ts`, the `input` event)
+  or claude (a `UserPromptSubmit` hook running `scripts/em-tell.ts`); agy has no hook, so `AGENTS.project.md` tells it to run that
+  script. One server-side switch, "Send commands without asking" (Steward settings, off by default, `GET`/`POST /api/tell`
+  `{direct}`): off, each surface asks in its own way (a Send card, a Yes/No box, omp's Forward / Run here / Cancel, claude asking in
+  chat); on, a matched command goes straight to its pane. Anything not matched still goes to the model steward.
 - **Notifications in the steward's words** (opt-in, Settings, kept on the server, so it works with the app closed). A finish or
   a question push is rewritten into one or two sentences by the same cheap model. It is held for the call (3 to 6 s), and goes out
   plain after 9 s or on any failure, so nothing is lost; approvals go out at once, with their buttons. One delayed push rather

@@ -79,8 +79,8 @@ ${talks.length ? `\n${talks.join("\n\n")}\n` : ""}
 ${job}`;
 }
 
-const squash = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ""); // "koufu v1" and "koufu-v1" are one name, as speech writes them
-const words = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export const squash = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ""); // "koufu v1" and "koufu-v1" are one name, as speech writes them
+export const words = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 /** Whether the ask names this pane or project: its whole name ("em-pi", "em pi"), or one word of it that is long enough to mean it ("raspberry" for raspberry-pi-3b). */
 export function mentions(ask: string, name: string | null | undefined): boolean {
   if (!name || squash(name).length < 3) return false;

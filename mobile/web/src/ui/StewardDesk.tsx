@@ -11,6 +11,8 @@ import { useAlertVoiceSwitch } from "./useAlertSpeech.ts";
 import { useStewardNotify } from "./useStewardNotify.ts";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
+import { useTellDirect } from "./useTellDirect.ts";
+import { tryTell } from "../tell.ts";
 
 const SHOWN = 3;
 
@@ -20,7 +22,8 @@ const SHOWN = 3;
  * aloud. A typed or spoken question ("which first?", "check the koufu panes") is answered from the same list. It only reports.
  */
 export function StewardDesk({ panes }: { panes: Pane[] }) {
-  const { report, run } = useSteward("/api/steward");
+  const { report, run, show } = useSteward("/api/steward");
+  const tell = useTellDirect();
   const [open, setOpen] = useStoredFlag("steward-desk-open", false);
   const prefs = useStewardPrefs();
   const { speaking, speak, toggle } = useSpeaker();
@@ -29,7 +32,30 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
   const desk = useMemo(() => deskGlance(panes), [panes]);
   const hint = [desk.full.length ? `${desk.full.length} with a full context` : "", desk.unpushed.length ? `${desk.unpushed.length} not pushed` : ""].filter(Boolean).join(" \u00b7 ");
 
+  // "tell raspberry to ..." needs no model: the words go to the pane they name, at once or on a tap of Send.
+  const forward = async (q: string): Promise<string | null> => {
+    try {
+      const t = await tryTell(q);
+      if (t?.kind === "match") {
+        show(t.sent ? { asked: q, text: `Sent to ${t.name}: ${t.text}` } : { asked: q, text: `Ready for ${t.name}: tap Send.`, sends: [{ paneId: t.paneId, name: t.name, text: t.text }] });
+        return t.sent ? `Sent to ${t.name}.` : `Ready for ${t.name}.`;
+      }
+      if (t?.kind === "ambiguous") {
+        show({ asked: q, text: `That could be ${t.names.join(" or ")}: say which.` });
+        return "That could be more than one pane: say which.";
+      }
+    } catch (err) {
+      show({ state: "failed", asked: q, error: (err as Error).message });
+      return "";
+    }
+    return null;
+  };
   const ask = async (q: string) => {
+    const sent = q ? await forward(q) : null;
+    if (sent !== null) {
+      if (sent && prefs.voice) speak(sent);
+      return sent;
+    }
     const text = await run(q, prefs.model.trim(), prefs.focus.trim());
     if (text && prefs.voice) speak(text);
     return text;
@@ -69,7 +95,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
       {desk.waiting.length > SHOWN && <p className="sub">and {desk.waiting.length - SHOWN} more below</p>}
       <StewardReport report={report} open={open} />
       <StewardSends key={report.at ?? 0} sends={report.sends} />
-      {open && <StewardTalk report={report} ask={ask} prefs={prefs} autoLabel="Report when a pane needs me" autoTitle="Write a report each time a pane starts waiting for you (one model call each)" voiceTitle="Say who needs you when a pane starts waiting, and read each answer" alerts={canSpeak() ? alerts : undefined} notify={{ ...notify, title: "When an agent finishes or needs you, the notification says it in a sentence a cheap model writes (a few seconds later, even with the app closed)" }} />}
+      {open && <StewardTalk report={report} ask={ask} prefs={prefs} tell={tell} autoLabel="Report when a pane needs me" autoTitle="Write a report each time a pane starts waiting for you (one model call each)" voiceTitle="Say who needs you when a pane starts waiting, and read each answer" alerts={canSpeak() ? alerts : undefined} notify={{ ...notify, title: "When an agent finishes or needs you, the notification says it in a sentence a cheap model writes (a few seconds later, even with the app closed)" }} />}
     </section>
   );
 }

@@ -11,6 +11,7 @@ import { flipPeek, readsTranscript } from "../peek.ts";
 import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
+import { useForward } from "../ui/useForward.ts";
 import { ShareButton } from "../ui/ShareButton.tsx";
 import { SelectBar } from "../ui/SelectBar.tsx";
 import { FindBar } from "../ui/FindBar.tsx";
@@ -43,6 +44,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const { ask, node } = useAsk();
+  const [notice, setNotice] = useState<string | null>(null);
+  const forward = useForward(id, ask, setMessage, setNotice);
   const clearScreen = async () => {
     if (!(await ask("Clear the screen? This also erases this pane's scrollback.", "clear the screen"))) return;
     void act(() => post(`${base}/clear`, {}));
@@ -186,7 +189,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           {canApprove(data.agent) && <ApprovalPanel paneId={id} onAnswered={leave} />}
           {data.agent === "omp" && <AskPanel paneId={id} onAnswered={leave} />}
           {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
-          <Composer draftKey={`draft:${id}:${data.project}`} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
+          {notice && <div className="notice" role="status">{notice}</div>}
+          <Composer draftKey={`draft:${id}:${data.project}`} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
         data && (data.launch ? (

@@ -17,7 +17,7 @@ const sendOnTap = (): boolean => {
  * or sends it at once when "Send on tap" is on for this device. The last chip opens the editor.
  * A message kept for one project shows only in that project's panes.
  */
-export function SnippetBar({ onUse, onSend, project, recent = [] }: { onUse: (text: string) => void; onSend: (text: string) => Promise<void>; project?: string; recent?: string[] }) {
+export function SnippetBar({ onUse, onSend, project, recent = [] }: { onUse: (text: string) => void; onSend: (text: string) => Promise<unknown>; project?: string; recent?: string[] }) {
   const [list, setList] = useState<Snippet[] | null>(null);
   const [managing, setManaging] = useState(false);
   const [showRecent, setShowRecent] = useState(false);

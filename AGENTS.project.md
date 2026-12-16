@@ -24,6 +24,20 @@ Rules here take precedence over `AGENTS.md` when the two disagree.
 
 <!-- non-obvious constraints a new agent would otherwise get wrong -->
 
+### Forwarding "tell <pane> ..." to another agent pane
+
+When the user's message opens "tell|ask|have <another agent's pane or project> (to|that|about) ...", it is a command for that
+pane: do not do the work in this one. The em-pi dashboard forwards it (`POST /api/tell`; it needs to be running):
+
+- omp: `extensions/em-tell.ts` intercepts the prompt before the model sees it.
+- claude: a `UserPromptSubmit` hook in `~/.claude/settings.json` runs `bun scripts/em-tell.ts --claude-hook`. If it says the message
+  is for another pane, ask the user to confirm and run the `--send` command it gives.
+- agy (Antigravity) and any agent with no hook: this guide is all there is, and nothing enforces it. Run
+  `bun /home/travis/Develop/em-pi/scripts/em-tell.ts --send "<the user's words>"` and report what it printed, instead of doing the work.
+
+Whether a command goes without a confirmation is the dashboard's "Send commands without asking" switch (off by default).
+A name that fits two panes, or this very pane, is not forwarded: carry on here, or ask which one was meant.
+
 ## Carried over from AGENTS.md (2026-08-17)
 
 ## Multi-agent features (optional)

@@ -60,5 +60,10 @@ export function useSteward(endpoint: string) {
       return fail((err as Error).message);
     }
   }, [endpoint]);
-  return { report, run };
+  /** Shows a result that needed no model: a command sent on, or one ready to send. */
+  const show = useCallback((r: Partial<Report>) => {
+    gen.current++;
+    setReport({ ...NONE, state: "done", at: Date.now(), ...r });
+  }, []);
+  return { report, run, show };
 }

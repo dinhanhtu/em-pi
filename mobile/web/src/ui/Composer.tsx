@@ -42,7 +42,8 @@ const MORE: [label: string, key: string, name: string][] = [
 
 interface Props {
   onKey: (key: string) => void;
-  onSend: (text: string) => Promise<void>;
+  /** Resolves false when nothing was sent, so the draft stays in the box. */
+  onSend: (text: string) => Promise<void | false>;
 }
 
 /** `shell` drops the y/n answers an agent asks for; `children` are more keys at the end of the same row. Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
@@ -129,7 +130,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     const refs = files.map((f) => `@${f.path}`).join(" ");
     setBusy(true);
     try {
-      await onSend(files.length ? `${refs} ${value}` : value);
+      if ((await onSend(files.length ? `${refs} ${value}` : value)) === false) return;
       remember(value);
       clear();
       setText("");

@@ -1225,6 +1225,11 @@ It only reports: the model runs with no tools and nothing is typed into the pane
   needs you, what is worth a look, and "which first?"); the job is polled on the same `GET /api/steward/:id`. A question that names
   a pane or project adds its transcript; the poll may carry `sends: [{paneId, name, text}]`, messages the steward proposes for panes
   the question named, which the phone types in only on a tap (`POST /api/panes/:id/reply`).
+- `GET /api/tell` returns `{direct}`, the "Send commands without asking" switch (off by default, kept in `tell.json`); `POST /api/tell`
+  `{direct}` sets it. `POST /api/tell` `{text, from?, send?}` reads "tell raspberry to run the tests" without a model: `{kind:
+  none|self|ambiguous|match}`; a match names `paneId`, `name` and the message `text`, and `sent` says whether it was typed into
+  that pane, which happens when `send` is true or the switch is on (the `/reply` guards apply). `from` is the pane the words were
+  typed in, so a command naming it is `self`. Used by the desk, a pane's message box, `extensions/em-tell.ts` and `scripts/em-tell.ts`.
 - `GET`/`POST /api/steward-notify` `{on, model, focus}` switches finish and question notifications to the steward's words (kept in
   `steward-notify.json`; approvals are not delayed, and the plain push goes out if the model fails or takes over 9 s). With *Read needs-you alerts aloud* on, the page reads each needs-you `finish-*` event from `GET /api/events` with the browser's `speechSynthesis`.
 - Voice is the browser's speech synthesis and recognition; the mic is hidden where recognition is missing.

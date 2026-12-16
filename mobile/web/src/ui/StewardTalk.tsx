@@ -92,6 +92,8 @@ interface TalkProps {
   notify?: { on: boolean; set: (on: boolean) => void; title: string };
   /** Reading needs-you alerts aloud on this device. */
   alerts?: { on: boolean; set: (on: boolean) => void; blocked: boolean };
+  /** "Send commands without asking" for "tell <pane> ...". */
+  tell?: { on: boolean; set: (on: boolean) => void };
   /** Only the question box: the report button and the settings stay on the desk. */
   bare?: boolean;
 }
@@ -109,7 +111,7 @@ function PaneReadSwitches() {
 }
 
 /** The part of a steward that is opened on purpose: a report now, a question typed or spoken, and the choices. */
-export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts, bare }: TalkProps) {
+export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts, tell, bare }: TalkProps) {
   const [settings, setSettings] = useState(false); // model, focus and toggles: set once, so they stay folded
   const [question, setQuestion] = useState("");
   const working = report.state === "working";
@@ -144,6 +146,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
             <button aria-pressed={prefs.auto} onClick={() => prefs.setAuto(!prefs.auto)} title={autoTitle}>{autoLabel}</button>
             {canSpeak() && <PaneReadSwitches />}
             {alerts && <button aria-pressed={alerts.on} onClick={() => alerts.set(!alerts.on)} title="Read each needs-you alert (an agent asking or wanting approval) aloud while this page is open">Read needs-you alerts aloud</button>}
+            {tell && <button aria-pressed={tell.on} onClick={() => tell.set(!tell.on)} title={'Off: "tell raspberry to ..." shows the message and waits for your Send. On: it goes to that agent at once, here, in a pane\'s message box and when typed in omp or claude (all devices)'}>Send commands without asking</button>}
             {notify && <button aria-pressed={notify.on} onClick={() => notify.set(!notify.on)} title={notify.title}>Notify in plain words</button>}
           </div>
           {alerts?.on && alerts.blocked && <p className="sub" role="status">The browser will not speak until this page is tapped once.</p>}
