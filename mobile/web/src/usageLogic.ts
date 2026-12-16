@@ -43,8 +43,8 @@ export function apiLabel(method: string, url: string, status: number): string {
 }
 
 // Answers the page asks for and handles itself: an agent that is busy ("try again when it is idle", which whenIdle waits out
-// with a retry every few seconds) a pane with no session to read (it shows its screen instead) and the one poll of a pane's ask or account that lands just after its agent exited (the view drops the panel on its next refresh) a session whose file is gone (the transcript says so and stops asking) and a gate answered, withdrawn or expired before the tap arrived (the card says so). Logged, they were 157 of 256 failures.
-const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact|model) 409|GET \/api\/panes\/[^/]+\/session 404|GET \/api\/panes\/[^/]+\/(ask|account) 403|GET \/api\/sessions\/[^/]+ 404|POST \/api\/gates\/[^/]+\/answer 409)$/;
+// with a retry every few seconds) a pane with no session to read (it shows its screen instead) and the one poll of a pane's ask or account that lands just after its agent exited (the view drops the panel on its next refresh) a session whose file is gone (the transcript says so and stops asking) and a gate answered, withdrawn or expired before the tap arrived (the card says so) and the one screen read that finds the open pane gone (the view then stops polling and offers the way back). Logged, they were 157 of 256 failures.
+const EXPECTED = /^(POST \/api\/panes\/[^/]+\/(detect-account|compact|model) 409|GET \/api\/panes\/[^/]+\/(session|screen) 404|GET \/api\/panes\/[^/]+\/(ask|account) 403|GET \/api\/sessions\/[^/]+ 404|POST \/api\/gates\/[^/]+\/answer 409)$/;
 
 /** Whether a failed request says something about the app (a lapsed sign-in, the usage report itself and the expected refusals above do not). */
 export const worthReporting = (status: number, url: string, method = "GET"): boolean =>

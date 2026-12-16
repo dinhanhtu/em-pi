@@ -196,9 +196,10 @@ describe("what the page names", () => {
     expect(worthReporting(400, "/api/gates/routine-x%401/answer", "POST")).toBe(true);
     expect(worthReporting(500, "/api/sessions/019e12ab-4c", "GET")).toBe(true);
     expect(worthReporting(404, "/api/sessions/019e12ab-4c/resume", "POST")).toBe(true);
+    expect(worthReporting(404, "/api/panes/%251/screen?lines=120&color=1", "GET")).toBe(false);
+    expect(worthReporting(400, "/api/panes/%251/screen?lines=120", "GET")).toBe(true);
     expect(worthReporting(403, "/api/panes/%251/screen", "GET")).toBe(true);
     expect(worthReporting(409, "/api/routines/em-pi-features/stop", "POST")).toBe(true);
-    expect(worthReporting(404, "/api/panes/%251/screen", "GET")).toBe(true);
     expect(worthReporting(502, "/api/panes/%251/session", "GET")).toBe(true);
   });
 
