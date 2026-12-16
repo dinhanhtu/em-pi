@@ -21,7 +21,7 @@ export type ExplorerDirResult =
   | { ok: false; status: number; error: string };
 
 export type ExplorerFileResult =
-  | { ok: true; path: string; name: string; size: number; mtime: number; binary: boolean; text: string; truncated: boolean }
+  | { ok: true; path: string; name: string; size: number; mtime: number; binary: boolean; text: string; truncated: boolean; tail: boolean }
   | { ok: false; status: number; error: string };
 
 type Resolved =
@@ -127,14 +127,23 @@ export function resolveExplorerDownload(root: string, relPath: string): Explorer
   }
 }
 
-export async function readExplorerFile(root: string, relPath: string): Promise<ExplorerFileResult> {
+/** The last `MAX_EXPLORER_BYTES` of a file from its first whole line, so a log's newest lines can be read. */
+function tailText(bytes: Uint8Array): string {
+  const nl = bytes.indexOf(10);
+  return new TextDecoder().decode(nl >= 0 && nl < bytes.length - 1 ? bytes.subarray(nl + 1) : bytes);
+}
+
+/** With `tail`, a file over the limit is read from its end instead of its start. */
+export async function readExplorerFile(root: string, relPath: string, tail = false): Promise<ExplorerFileResult> {
   if (!relPath.trim()) return { ok: false, status: 400, error: "Give a file path." };
   const res = resolveInside(root, relPath);
   if (!res.ok) return res;
   try {
     const st = statSync(res.fullReal);
     if (!st.isFile()) return { ok: false, status: 400, error: "Only plain files can be opened." };
-    const bytes = new Uint8Array(await Bun.file(res.fullReal).slice(0, MAX_EXPLORER_BYTES).arrayBuffer());
+    const fromEnd = tail && st.size > MAX_EXPLORER_BYTES;
+    const slice = Bun.file(res.fullReal).slice(fromEnd ? st.size - MAX_EXPLORER_BYTES : 0, fromEnd ? st.size : MAX_EXPLORER_BYTES);
+    const bytes = new Uint8Array(await slice.arrayBuffer());
     const binary = bytes.subarray(0, 4096).includes(0);
     return {
       ok: true,
@@ -143,8 +152,9 @@ export async function readExplorerFile(root: string, relPath: string): Promise<E
       size: st.size,
       mtime: Math.floor(st.mtimeMs),
       binary,
-      text: binary ? "" : new TextDecoder().decode(bytes),
+      text: binary ? "" : fromEnd ? tailText(bytes) : new TextDecoder().decode(bytes),
       truncated: !binary && st.size > MAX_EXPLORER_BYTES,
+      tail: fromEnd && !binary,
     };
   } catch (err) {
     return { ok: false, status: 500, error: `Could not read file: ${(err as Error).message}` };

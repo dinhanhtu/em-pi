@@ -27,6 +27,8 @@ export interface ExplorerFile {
   binary: boolean;
   text: string;
   truncated: boolean;
+  /** The text is the end of a file too long to show whole. */
+  tail: boolean;
 }
 
 export interface Crumb {

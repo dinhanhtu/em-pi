@@ -79,6 +79,20 @@ describe("explorer filesystem", () => {
     const bin = await readExplorerFile(root, "src/bin.dat");
     expect(bin).toMatchObject({ ok: true, binary: true, text: "", truncated: false });
   });
+
+  test("reads the last 200 KB of a long file from a whole line, and the whole of a short one", async () => {
+    const lines = Array.from({ length: 30000 }, (_, i) => `line ${i}`);
+    writeFileSync(join(root, "long.log"), lines.join("\n") + "\n");
+    const tail = await readExplorerFile(root, "long.log", true);
+    expect(tail).toMatchObject({ ok: true, truncated: true, tail: true });
+    if (tail.ok) {
+      expect(tail.text.endsWith("line 29999\n")).toBe(true);
+      expect(tail.text.startsWith("line ")).toBe(true);
+      expect(tail.text.length).toBeLessThanOrEqual(MAX_EXPLORER_BYTES);
+    }
+    expect(await readExplorerFile(root, "long.log")).toMatchObject({ tail: false, text: expect.stringMatching(/^line 0\n/) });
+    expect(await readExplorerFile(root, "src/index.ts", true)).toMatchObject({ truncated: false, tail: false, text: "console.log('hi');\n" });
+  });
 });
 
 describe("explorer download", () => {

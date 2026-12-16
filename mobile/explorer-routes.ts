@@ -1,6 +1,7 @@
 // Folder and file explorer for a pane's project directory:
 // GET /api/panes/<id>/explorer?path=<rel>       -> {root, rootName, path, entries, truncated}
-// GET /api/panes/<id>/explorer/file?path=<rel>  -> {path, name, size, mtime, binary, text, truncated}
+// GET /api/panes/<id>/explorer/file?path=<rel>  -> {path, name, size, mtime, binary, text, truncated, tail}
+// GET /api/panes/<id>/explorer/file?path=<rel>&tail=1 -> the same, but a file over 200 KB gives its last 200 KB (tail: true)
 // GET /api/panes/<id>/explorer/file?path=<rel>&download=1 -> the file's bytes as an attachment (the Android app saves it to Downloads)
 // GET /api/panes/<id>/explorer/file?path=<rel>&inline=1   -> an image file's bytes inline, for the file view's preview
 // Every path is resolved inside the pane's working folder; the browser never names an arbitrary host path.
@@ -62,7 +63,7 @@ export async function handleExplorer(req: Request, url: URL, token: string | nul
     });
   }
   if (m[2] === "file") {
-    const out = await readExplorerFile(cwd, relPath);
+    const out = await readExplorerFile(cwd, relPath, url.searchParams.get("tail") === "1");
     return out.ok ? Response.json(out) : fail(out.status, out.error);
   }
   const out = listExplorerDir(cwd, relPath);

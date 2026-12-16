@@ -41,6 +41,9 @@ export function ExplorerView({ id }: { id: string }) {
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
+  // The file whose last 200 KB was asked for; naming the file means a different file opens from its start again.
+  const [tailOf, setTailOf] = useState<string | null>(null);
+  const wantTail = openFile !== null && tailOf === openFile;
 
   useEffect(() => {
     let alive = true;
@@ -76,12 +79,12 @@ export function ExplorerView({ id }: { id: string }) {
     setRaw(false);
     if (!openFile) return;
     let alive = true;
-    get<ExplorerFile>(`${base}/file?path=${encodeURIComponent(openFile)}`).then(
+    get<ExplorerFile>(`${base}/file?path=${encodeURIComponent(openFile)}${wantTail ? "&tail=1" : ""}`).then(
       (res) => alive && setFileData(res),
       (err: Error) => alive && setFileError(err.message),
     );
     return () => { alive = false; };
-  }, [base, openFile, reloadTick]);
+  }, [base, openFile, wantTail, reloadTick]);
 
   useEffect(() => {
     if (!restoring.current) rememberPlace(id, { dir: dirPath, file: openFile });
@@ -100,6 +103,11 @@ export function ExplorerView({ id }: { id: string }) {
   // Going into a folder or a file and coming back leaves the list where it was; a file always opens at its top.
   const body = useRef<HTMLDivElement | null>(null);
   useScrollTarget(body, explorerScrollKey(id, dirPath, openFile !== null, !stale));
+  // A log is read from its newest line, so the end of it is what shows first.
+  const showingTail = fileData?.tail === true;
+  useEffect(() => {
+    if (showingTail && body.current) body.current.scrollTop = body.current.scrollHeight;
+  }, [showingTail, fileData]);
   const crumbs = explorerCrumbs(dir?.rootName ?? id, dir?.path ?? dirPath);
   const up = parentDirPath(dir?.path ?? dirPath);
 
@@ -190,7 +198,14 @@ export function ExplorerView({ id }: { id: string }) {
               ) : (
                 <pre className="explorer-code">{fileData.text || "(empty file)"}</pre>
               )}
-              {fileData.truncated && <div className="sub">Cut at 200 KB.</div>}
+              {fileData.truncated && (
+                <div className="sub">
+                  {fileData.tail ? "Showing the last 200 KB." : "Cut at 200 KB."}{" "}
+                  <button className="chip-btn" data-track={fileData.tail ? "Show the file start" : "Show the file end"} onClick={() => setTailOf(fileData.tail ? null : openFile)}>
+                    {fileData.tail ? "Show the start" : "Show the end"}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>
