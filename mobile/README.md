@@ -303,7 +303,7 @@ Tests: `bun test mobile/tests`.
 
 ## Session transcripts and project labels
 
-An agent's replies are shown as Markdown: tables (scrolling sideways when wide, with column alignment), `##` headings, bullet and numbered lists, `>` quotes, rules, `[links](https://…)` (http and https only), `code` (green), **bold**, *italic* and fenced code, plus colour: `:::note|tip|important|warning|caution|insight Title` … `:::` callouts (each its own colour; a nested one takes more colons; an unclosed one stays text until its `:::` arrives, and one holding a code fence is not drawn), and inline `$\textcolor{red}{words}$`, `\colorbox` and `\fcolorbox` as coloured text (bare colour names or hex; other `$…$` TeX goes to KaTeX; money like `$5 and $6` stays text). It is built as React nodes, never HTML, so agent output cannot inject markup; *Copy* still copies the text as the agent wrote it.
+An agent's replies are shown as Markdown: tables (scrolling sideways when wide, with column alignment), `##` headings, bullet and numbered lists, `>` quotes, rules, `[links](https://…)` (http and https only), `code` (green), **bold**, *italic* and fenced code, plus colour: `:::note|tip|important|warning|caution|insight Title` … `:::` callouts (each its own colour; a nested one takes more colons, one may hold code fences, and an unclosed one stays text until its `:::` arrives), and inline `$\textcolor{red}{words}$`, `\colorbox` and `\fcolorbox` as coloured text (bare colour names or hex; other `$…$` TeX goes to KaTeX; money like `$5 and $6` stays text). It is built as React nodes, never HTML, so agent output cannot inject markup; *Copy* still copies the text as the agent wrote it.
 
 Spec: `specs/002-session-transcripts/`.
 

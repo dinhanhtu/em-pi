@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SINGLE_MATH, anchorOf, cells, outline, parseBlocks, resolveDocLink, singleMath, tintOf } from "../web/src/markdown.ts";
+import { SINGLE_MATH, anchorOf, cells, outline, parseBlocks, resolveDocLink, singleMath, splitCallouts, tintOf } from "../web/src/markdown.ts";
 
 describe("markdown blocks", () => {
   test("a table with no blank line before it, as an agent writes it", () => {
@@ -85,21 +85,30 @@ describe("document outline", () => {
 });
 
 describe("colour in a reply", () => {
-  test("a callout takes its title, keeps its body as blocks, and an unclosed or unknown one stays text", () => {
-    const b = parseBlocks("before\n:::warning Local Postgres is down\nit **failed**\n- a\n:::\nafter");
-    expect(b).toEqual([
-      { kind: "para", text: "before" },
+  test("a callout takes its title and keeps its body as text; an unclosed or unknown one stays text", () => {
+    expect(splitCallouts("before\n:::warning Local Postgres is down\nit **failed**\n- a\n:::\nafter")).toEqual([
+      { kind: "text", text: "before" },
       { kind: "callout", name: "warning", title: "Local Postgres is down", body: "it **failed**\n- a" },
-      { kind: "para", text: "after" },
+      { kind: "text", text: "after" },
     ]);
-    expect(parseBlocks(":::tip\nx\n:::")).toEqual([{ kind: "callout", name: "tip", title: "Tip", body: "x" }]);
-    expect(parseBlocks(":::note Title\nstill streaming").map((x) => x.kind)).toEqual(["para"]);
-    expect(parseBlocks(":::banana\nx\n:::").map((x) => x.kind)).toEqual(["para"]);
+    expect(splitCallouts(":::tip\nx\n:::")).toEqual([{ kind: "callout", name: "tip", title: "Tip", body: "x" }]);
+    expect(splitCallouts(":::note Title\nstill streaming").map((x) => x.kind)).toEqual(["text"]);
+    expect(splitCallouts(":::banana\nx\n:::").map((x) => x.kind)).toEqual(["text"]);
+  });
+
+  test("a callout holds a code fence, and a ::: inside the fence neither closes nor opens one", () => {
+    const body = "run:\n```sh\n:::\n:::tip\nls\n```\ndone";
+    expect(splitCallouts(`:::caution Careful\n${body}\n:::`)).toEqual([{ kind: "callout", name: "caution", title: "Careful", body }]);
+    expect(splitCallouts("```\n:::note\nx\n:::\n```").map((x) => x.kind)).toEqual(["text"]);
   });
 
   test("a callout with more colons holds one with fewer", () => {
-    const [outer] = parseBlocks("::::note Outer\n:::tip\ninner\n:::\n::::");
+    const [outer] = splitCallouts("::::note Outer\n:::tip\ninner\n:::\n::::");
     expect(outer).toMatchObject({ kind: "callout", name: "note", body: ":::tip\ninner\n:::" });
+  });
+
+  test("headings inside a callout still appear in the outline, once, in order", () => {
+    expect(outline("# A\n:::tip\n## B\n:::\n## C").map((h) => h.slug)).toEqual(["a", "b", "c"]);
   });
 
   test("single-dollar math carries colour, money and shell variables are not math", () => {

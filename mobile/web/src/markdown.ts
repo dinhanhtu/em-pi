@@ -9,7 +9,6 @@ export type Block =
   | { kind: "list"; items: { depth: number; marker: string; text: string }[] }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] }
   | { kind: "math"; text: string }
-  | { kind: "callout"; name: Callout; title: string; body: string }
   | { kind: "para"; text: string };
 
 /** The `:::name Title` blocks an agent may write; each has its own colour. Other names stay plain text. */
@@ -25,11 +24,43 @@ export function openCallout(line: string): { colons: number; name: Callout; titl
   return { colons: m[1]!.length, name, title: m[3]?.trim() || name[0]!.toUpperCase() + name.slice(1) };
 }
 
-/** The index of the line that closes the callout opened at `from`, or -1 while it is still open (streaming). */
+/** The index of the line that closes the callout opened at `from`, or -1 while it is still open (streaming). A `:::` inside a code fence does not close it. */
 export function calloutEnd(lines: readonly string[], from: number, colons: number): number {
   const close = new RegExp(`^:{${colons},}[ \\t]*$`);
-  for (let j = from + 1; j < lines.length; j++) if (close.test(lines[j]!)) return j;
+  let fence = "";
+  for (let j = from + 1; j < lines.length; j++) {
+    const f = /^\s*(```|~~~)/.exec(lines[j]!)?.[1];
+    if (fence) { if (f === fence) fence = ""; } else if (f) fence = f;
+    else if (close.test(lines[j]!)) return j;
+  }
   return -1;
+}
+
+export type Piece = { kind: "text"; text: string } | { kind: "callout"; name: Callout; title: string; body: string };
+
+/**
+ * The text cut into callouts and the text between them, before the code fences are looked at, so a callout can hold a fence.
+ * A callout opener inside a fence is code, not an opener; an unclosed callout stays text until its closer arrives.
+ */
+export function splitCallouts(text: string): Piece[] {
+  const lines = text.split("\n");
+  const out: Piece[] = [];
+  let from = 0;
+  let fence = "";
+  for (let i = 0; i < lines.length; i++) {
+    const f = /^\s*(```|~~~)/.exec(lines[i]!)?.[1];
+    if (fence) { if (f === fence) fence = ""; continue; }
+    if (f) { fence = f; continue; }
+    const call = openCallout(lines[i]!);
+    const end = call ? calloutEnd(lines, i, call.colons) : -1;
+    if (!call || end < 0) continue;
+    if (i > from) out.push({ kind: "text", text: lines.slice(from, i).join("\n") });
+    out.push({ kind: "callout", name: call.name, title: call.title, body: lines.slice(i + 1, end).join("\n") });
+    from = end + 1;
+    i = end;
+  }
+  if (from < lines.length || out.length === 0) out.push({ kind: "text", text: lines.slice(from).join("\n") });
+  return out;
 }
 
 /**
@@ -120,16 +151,6 @@ export function parseBlocks(text: string): Block[] {
         }
         const tex = body.join("\n").trim();
         if (end >= 0 && tex) { flush(); out.push({ kind: "math", text: tex }); i = end; continue; }
-      }
-    }
-    const call = openCallout(line);
-    if (call) {
-      const end = calloutEnd(lines, i, call.colons);
-      if (end >= 0) {
-        flush();
-        out.push({ kind: "callout", name: call.name, title: call.title, body: lines.slice(i + 1, end).join("\n") });
-        i = end;
-        continue;
       }
     }
     if (/^\s{0,3}>/.test(line)) {

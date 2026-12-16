@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Align, type Block, SINGLE_MATH, anchorOf, outline, parseBlocks, singleMath, tintOf } from "../markdown.ts";
+import { type Align, type Block, SINGLE_MATH, anchorOf, outline, parseBlocks, singleMath, splitCallouts, tintOf } from "../markdown.ts";
 import { fenceLang } from "../logic.ts";
 import { diagramOf } from "../diagrams.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
@@ -60,12 +60,6 @@ function block(b: Block, key: string, files?: FileLinks, id?: string): ReactNode
     case "math": return <MathBlock key={key} tex={b.text} />;
     case "quote": return <blockquote key={key} className="md-quote">{inline(b.text, key, files)}</blockquote>;
     case "para": return <p key={key} className="md-p">{inline(b.text, key, files)}</p>;
-    case "callout": return (
-      <div key={key} className={`md-callout md-${b.name}`}>
-        <div className="md-callout-title">{inline(b.title, `${key}t`, files)}</div>
-        {parseBlocks(b.body).map((c, j) => block(c, `${key}.${j}`, files))}
-      </div>
-    );
     case "list": return (
       <ul key={key} className="md-list">
         {b.items.map((it, i) => <li key={i} style={{ marginLeft: it.depth * 16 }}><span className="md-mark">{it.marker}</span><span>{inline(it.text, `${key}.${i}`, files)}</span></li>)}
@@ -82,22 +76,32 @@ function block(b: Block, key: string, files?: FileLinks, id?: string): ReactNode
   }
 }
 
+/** Callouts first (a callout may hold fences), then what lies between them split on ``` into prose and code. `heads` is consumed in document order. */
+function render(text: string, key: string, files: FileLinks | undefined, heads: { slug: string }[]): ReactNode[] {
+  return splitCallouts(text).flatMap((piece, p): ReactNode[] => {
+    const k = `${key}${p}`;
+    if (piece.kind === "callout") {
+      return [(
+        <div key={k} className={`md-callout md-${piece.name}`}>
+          <div className="md-callout-title">{inline(piece.title, `${k}t`, files)}</div>
+          {render(piece.body, `${k}.`, files, heads)}
+        </div>
+      )];
+    }
+    // Odd-numbered segments of a split on ``` are code blocks (an unclosed fence counts as code).
+    const segs = piece.text.split("```");
+    return segs.flatMap((seg, i): ReactNode[] => {
+      if (i % 2 !== 1) return parseBlocks(seg).map((b, j) => block(b, `${k}-${i}-${j}`, files, b.kind === "heading" ? heads.shift()?.slug : undefined));
+      // an open fence (the last segment, still streaming) stays code until its closing ``` lands
+      const { lang, code } = fenceLang(seg);
+      const diagram = diagramOf(lang);
+      if (diagram && i < segs.length - 1) return [<Diagram key={`${k}-${i}`} kind={diagram} code={code} />];
+      return [<CodeBlock key={`${k}-${i}`} code={code} done={i < segs.length - 1} />];
+    });
+  });
+}
+
 export function Markdown({ text, files }: { text: string; files?: FileLinks }) {
-  // Odd-numbered segments of a split on ``` are code blocks (an unclosed fence counts as code).
   // Headings get anchors only in a file view: replies share one page, so their ids would repeat.
-  const heads = files ? outline(text) : [];
-  const segs = text.split("```");
-  let n = 0;
-  return (
-    <>
-      {segs.map((seg, i) => {
-        if (i % 2 !== 1) return parseBlocks(seg).map((b, j) => block(b, `${i}-${j}`, files, b.kind === "heading" ? heads[n++]?.slug : undefined));
-        // an open fence (the last segment, still streaming) stays code until its closing ``` lands
-        const { lang, code } = fenceLang(seg);
-        const diagram = diagramOf(lang);
-        if (diagram && i < segs.length - 1) return <Diagram key={i} kind={diagram} code={code} />;
-        return <CodeBlock key={i} code={code} done={i < segs.length - 1} />;
-      })}
-    </>
-  );
+  return <>{render(text, "", files, files ? outline(text) : [])}</>;
 }
