@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { markSeen } from "../alertsSeen.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
 import { alertRoute, alertSub, filterAlerts } from "../logic.ts";
 import { go } from "../router.ts";
+import { dayHeadings } from "../sessionDays.ts";
 import { backTabHash } from "../tabMemory.ts";
 import type { AlertItem } from "../types.ts";
 import { useAsk } from "../ui/AskBox.tsx";
@@ -40,6 +41,7 @@ export function Alerts() {
   const shown = filterAlerts(alerts, heldOnly, query);
   const filtering = query.trim() !== "";
   const scopedTotal = heldOnly ? heldCount : alerts.length;
+  const days = dayHeadings(shown.map((a) => ({ id: a.id, updated: a.at })));
 
   return (
     <div className="app">
@@ -83,10 +85,13 @@ export function Alerts() {
         {shown.map((a) => {
           const target = alertRoute(a);
           return (
-            <button key={a.id} className={`card search-hit alert-row${a.held || a.muted ? " held" : ""}`} disabled={!target} onClick={() => target && go(target)}>
-              <span className="sub">{alertSub(a)}</span>
-              <span className="snippet"><strong>{a.title}</strong>{a.body ? ` · ${a.body}` : ""}</span>
-            </button>
+            <Fragment key={a.id}>
+              {days.has(a.id) && <h3 className="sessions-sum day-head">{days.get(a.id)}</h3>}
+              <button className={`card search-hit alert-row${a.held || a.muted ? " held" : ""}`} disabled={!target} onClick={() => target && go(target)}>
+                <span className="sub">{alertSub(a)}</span>
+                <span className="snippet"><strong>{a.title}</strong>{a.body ? ` · ${a.body}` : ""}</span>
+              </button>
+            </Fragment>
           );
         })}
       </main>
