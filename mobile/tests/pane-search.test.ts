@@ -28,6 +28,11 @@ describe("searchPanes", () => {
     expect(ids(searchPanes(panes, "search box"))).toEqual(["%1"]);
     expect(ids(searchPanes(panes, "tests pass"))).toEqual(["%2"]);
   });
+  test("finds words from deep in the last reply and on the pane's screen, past what the card shows", () => {
+    const long = [...panes, pane({ paneId: "%6", lastReply: "Done.\u2026", lastReplyMd: `Done. ${"x ".repeat(200)}the flaky websocket test was the cause`, preview: "$ cargo build\nCompiling zebra-crate" })];
+    expect(ids(searchPanes(long, "flaky websocket"))).toEqual(["%6"]);
+    expect(ids(searchPanes(long, "zebra-crate"))).toEqual(["%6"]);
+  });
   test("every word has to match, in any order, and nothing matching gives an empty list", () => {
     expect(ids(searchPanes(panes, "koufu claude"))).toEqual(["%3"]);
     expect(ids(searchPanes(panes, "claude koufu"))).toEqual(["%3"]);
