@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -53,6 +54,7 @@ public final class MainActivity extends Activity {
     private static final String KEY_SERVER = Session.KEY_SERVER;
     private static final int REQ_NOTIFY = 2;
     private static final int REQ_FILE = 1;
+    private static final int REQ_MIC = 3;
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -63,6 +65,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private Intent[] picks; // the pickers to try for the pending file request, in order
     private int pickAt;
+    private PermissionRequest pendingMic; // a page's mic request held while the OS asks for RECORD_AUDIO
     private volatile Shared shared; // what another app last shared to us, until the dashboard has taken it
 
     @Override
@@ -360,6 +363,21 @@ public final class MainActivity extends Activity {
      * galleries do) moves on to the next one; when none works the button says what came back instead of doing nothing.
      */
     private final class Chooser extends WebChromeClient {
+        /**
+         * The composer's mic button needs getUserMedia, which a WebView denies unless the app grants it. Allow it only
+         * for the paired dashboard and only for audio; the OS RECORD_AUDIO permission is asked for first if missing.
+         */
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            boolean wantsMic = false;
+            for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
+            if (!wantsMic || !originOf(request.getOrigin()).equals(server())) {
+                request.deny();
+                return;
+            }
+            grantMic(request);
+        }
+
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -373,6 +391,31 @@ public final class MainActivity extends Activity {
             fileCallback = null;
             Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_LONG).show();
             return false;
+        }
+    }
+
+    /** Grants the page's mic request, asking the user for RECORD_AUDIO first when the app does not hold it yet. */
+    private void grantMic(PermissionRequest request) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            return;
+        }
+        if (pendingMic != null) pendingMic.deny();
+        pendingMic = request;
+        requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_MIC) return;
+        PermissionRequest request = pendingMic;
+        pendingMic = null;
+        if (request == null) return;
+        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+        } else {
+            request.deny();
         }
     }
 
