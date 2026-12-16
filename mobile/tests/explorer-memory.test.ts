@@ -1,9 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { storedPlace, withPlace } from "../web/src/explorerMemory.ts";
+import { storedPlace, storedSort, withPlace } from "../web/src/explorerMemory.ts";
 import { PLACE_FRESH_MS } from "../web/src/scrollMemory.ts";
 
 const NOW = 1_800_000_000_000;
 const ROOT = { dir: "", file: null };
+
+describe("storedSort", () => {
+  test("only a kept newest-first order counts; nothing or a stray line reads as by name", () => {
+    expect(storedSort("newest")).toBe("newest");
+    expect(storedSort("name")).toBe("name");
+    expect(storedSort(null)).toBe("name");
+    expect(storedSort("oldest")).toBe("name");
+  });
+});
 
 describe("withPlace and storedPlace", () => {
   test("the folder and file left open come back for that pane only", () => {

@@ -2,6 +2,7 @@
 // dropped the view, and the way back started at the project root again: the same folders tapped down to the same file.
 // The place is kept per pane for as long as a visit still follows (the same wait as a list's place).
 
+import type { ExplorerOrder } from "./explorerLogic.ts";
 import { PLACE_FRESH_MS } from "./scrollMemory.ts";
 
 export const EXPLORER_PLACE_KEY = "em-pi.explorer.place";
@@ -47,6 +48,25 @@ export function withPlace(raw: string | null, id: string, place: ExplorerPlace, 
   if (place.dir || place.file) kept[id] = { ...place, at: now };
   const newest = Object.entries(kept).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP);
   return JSON.stringify(Object.fromEntries(newest));
+}
+
+export const EXPLORER_SORT_KEY = "em-pi.explorer.sort";
+
+/** The kept order; anything else reads as by name. */
+export const storedSort = (raw: string | null): ExplorerOrder => (raw === "newest" ? "newest" : "name");
+
+export function recallSort(): ExplorerOrder {
+  try {
+    return storedSort(localStorage.getItem(EXPLORER_SORT_KEY));
+  } catch {
+    return "name";
+  }
+}
+
+export function rememberSort(order: ExplorerOrder): void {
+  try {
+    localStorage.setItem(EXPLORER_SORT_KEY, order);
+  } catch {}
 }
 
 export function recallPlace(id: string): ExplorerPlace {

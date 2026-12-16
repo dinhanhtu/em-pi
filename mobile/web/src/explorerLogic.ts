@@ -63,6 +63,14 @@ export function filterExplorerEntries(entries: ExplorerEntry[], query: string): 
   return filterWords(entries, query, (e) => e.name);
 }
 
+export type ExplorerOrder = "name" | "newest";
+
+/** Folders stay first; by "newest" each group runs from the latest change, so a log folder opens on its freshest file. The listing arrives by name. */
+export function sortExplorerEntries(entries: ExplorerEntry[], order: ExplorerOrder): ExplorerEntry[] {
+  if (order === "name") return entries;
+  return [...entries].sort((a, b) => (a.kind === b.kind ? b.mtime - a.mtime : a.kind === "dir" ? -1 : 1));
+}
+
 /** Splits a filename into stem and extension so CSS truncation can keep the extension visible. */
 export function splitFileName(name: string): { stem: string; ext: string } {
   const dot = name.lastIndexOf(".");

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { absolutePath, entriesForPath, explorerCrumbs, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -166,6 +166,14 @@ describe("explorer pure logic", () => {
     expect(isImagePath("art.webp")).toBe(true);
     expect(isImagePath("logo.svg")).toBe(false);
     expect(isImagePath("index.ts")).toBe(false);
+  });
+
+  test("newest-first keeps folders on top and puts the latest change first in each group", () => {
+    const e = (name: string, kind: "dir" | "file", mtime: number) => ({ name, path: name, kind, size: 0, mtime });
+    const byName = [e("a-dir", "dir", 1), e("z-dir", "dir", 9), e("a.log", "file", 5), e("b.log", "file", 7), e("c.log", "file", 2)];
+    expect(sortExplorerEntries(byName, "newest").map((x) => x.name)).toEqual(["z-dir", "a-dir", "b.log", "a.log", "c.log"]);
+    expect(sortExplorerEntries(byName, "name")).toBe(byName);
+    expect(byName[0]?.name).toBe("a-dir");
   });
 
   test("keeps a folder's scroll place per pane and folder, and none while a file or a loading folder is shown", () => {

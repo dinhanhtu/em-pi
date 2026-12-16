@@ -10,11 +10,13 @@ import {
   isImagePath,
   isMarkdownPath,
   parentDirPath,
+  sortExplorerEntries,
   splitFileName,
   type ExplorerDir,
+  type ExplorerOrder,
   type ExplorerFile,
 } from "../explorerLogic.ts";
-import { recallPlace, rememberPlace } from "../explorerMemory.ts";
+import { recallPlace, recallSort, rememberPlace, rememberSort } from "../explorerMemory.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
@@ -37,6 +39,7 @@ export function ExplorerView({ id }: { id: string }) {
   const [reloadTick, setReloadTick] = useState(0);
 
   const [query, setQuery] = useState("");
+  const [order, setOrder] = useState<ExplorerOrder>(recallSort);
   const [openFile, setOpenFile] = useState<string | null>(start.file);
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -98,7 +101,7 @@ export function ExplorerView({ id }: { id: string }) {
 
   const entries = entriesForPath(dir, loadedPath, dirPath);
   const stale = loadedPath !== dirPath;
-  const shown = useMemo(() => filterExplorerEntries(entries, query), [entries, query]);
+  const shown = useMemo(() => sortExplorerEntries(filterExplorerEntries(entries, query), order), [entries, query, order]);
   const filtering = query.trim() !== "";
   // Going into a folder or a file and coming back leaves the list where it was; a file always opens at its top.
   const body = useRef<HTMLDivElement | null>(null);
@@ -225,6 +228,22 @@ export function ExplorerView({ id }: { id: string }) {
                 onKeyDown={(e) => e.key === "Escape" && setQuery("")}
               />
               {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
+            </div>
+          )}
+          {entries.length >= SEARCH_FROM && (
+            <div className="jump-presets">
+              <span className="sub">Sort</span>
+              {(["name", "newest"] as const).map((o) => (
+                <button
+                  key={o}
+                  className="chip-btn"
+                  data-track={o === "name" ? "Sort folder by name" : "Sort folder by newest"}
+                  aria-pressed={order === o}
+                  onClick={() => { setOrder(o); rememberSort(o); }}
+                >
+                  {o === "name" ? "Name" : "Newest"}
+                </button>
+              ))}
             </div>
           )}
           {loadingDir && stale && <div className="notice">Reading folder…</div>}
