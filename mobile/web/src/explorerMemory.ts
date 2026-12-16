@@ -53,7 +53,7 @@ export function withPlace(raw: string | null, id: string, place: ExplorerPlace, 
 export const EXPLORER_SORT_KEY = "em-pi.explorer.sort";
 
 /** The kept order; anything else reads as by name. */
-export const storedSort = (raw: string | null): ExplorerOrder => (raw === "newest" ? "newest" : "name");
+export const storedSort = (raw: string | null): ExplorerOrder => (raw === "newest" || raw === "largest" ? raw : "name");
 
 export function recallSort(): ExplorerOrder {
   try {

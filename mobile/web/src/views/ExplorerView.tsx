@@ -233,15 +233,15 @@ export function ExplorerView({ id }: { id: string }) {
           {entries.length >= SEARCH_FROM && (
             <div className="jump-presets">
               <span className="sub">Sort</span>
-              {(["name", "newest"] as const).map((o) => (
+              {(["name", "newest", "largest"] as const).map((o) => (
                 <button
                   key={o}
                   className="chip-btn"
-                  data-track={o === "name" ? "Sort folder by name" : "Sort folder by newest"}
+                  data-track={`Sort folder by ${o}`}
                   aria-pressed={order === o}
                   onClick={() => { setOrder(o); rememberSort(o); }}
                 >
-                  {o === "name" ? "Name" : "Newest"}
+                  {o === "name" ? "Name" : o === "newest" ? "Newest" : "Largest"}
                 </button>
               ))}
             </div>

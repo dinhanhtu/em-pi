@@ -176,6 +176,12 @@ describe("explorer pure logic", () => {
     expect(byName[0]?.name).toBe("a-dir");
   });
 
+  test("largest-first keeps folders on top by name and runs files from the biggest, equal sizes by name", () => {
+    const e = (name: string, kind: "dir" | "file", size: number) => ({ name, path: name, kind, size, mtime: 0 });
+    const byName = [e("a-dir", "dir", 0), e("z-dir", "dir", 0), e("a.log", "file", 5), e("b.log", "file", 90), e("c.log", "file", 5)];
+    expect(sortExplorerEntries(byName, "largest").map((x) => x.name)).toEqual(["a-dir", "z-dir", "b.log", "a.log", "c.log"]);
+  });
+
   test("keeps a folder's scroll place per pane and folder, and none while a file or a loading folder is shown", () => {
     expect(explorerScrollKey("p1", "src", false, true)).toBe("explorer:p1:src");
     expect(explorerScrollKey("p1", "", false, true)).not.toBe(explorerScrollKey("p2", "", false, true));

@@ -63,12 +63,21 @@ export function filterExplorerEntries(entries: ExplorerEntry[], query: string): 
   return filterWords(entries, query, (e) => e.name);
 }
 
-export type ExplorerOrder = "name" | "newest";
+export type ExplorerOrder = "name" | "newest" | "largest";
 
-/** Folders stay first; by "newest" each group runs from the latest change, so a log folder opens on its freshest file. The listing arrives by name. */
+/**
+ * Folders stay first; by "newest" each group runs from the latest change, so a log folder opens on its freshest file.
+ * By "largest" the files run from the biggest down, to find what fills a folder; folders have no size here, so they stay by name.
+ * The listing arrives by name, and the sort is stable, so equal sizes stay by name.
+ */
 export function sortExplorerEntries(entries: ExplorerEntry[], order: ExplorerOrder): ExplorerEntry[] {
   if (order === "name") return entries;
-  return [...entries].sort((a, b) => (a.kind === b.kind ? b.mtime - a.mtime : a.kind === "dir" ? -1 : 1));
+  const bigger = order === "largest";
+  return [...entries].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "dir" ? -1 : 1;
+    if (bigger) return a.kind === "dir" ? 0 : b.size - a.size;
+    return b.mtime - a.mtime;
+  });
 }
 
 /** Splits a filename into stem and extension so CSS truncation can keep the extension visible. */

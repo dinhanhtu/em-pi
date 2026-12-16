@@ -8,6 +8,7 @@ const ROOT = { dir: "", file: null };
 describe("storedSort", () => {
   test("only a kept newest-first order counts; nothing or a stray line reads as by name", () => {
     expect(storedSort("newest")).toBe("newest");
+    expect(storedSort("largest")).toBe("largest");
     expect(storedSort("name")).toBe("name");
     expect(storedSort(null)).toBe("name");
     expect(storedSort("oldest")).toBe("name");
