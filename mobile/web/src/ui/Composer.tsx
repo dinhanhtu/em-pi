@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDraft, useKeyHold, useRecent, useStoredFlag } from "../hooks.ts";
 import { clearShared } from "../android.ts";
+import { keepScreenOn } from "../awake.ts";
+import { browserAwakeEnv } from "../awakeBrowser.ts";
 import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
 import { ArrowPad } from "./ArrowPad.tsx";
@@ -92,6 +94,8 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
   const pics = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const { files, uploading, setError, attach, clear } = pics;
   const box = useRef<HTMLTextAreaElement>(null);
+  // Watching a long run should not mean touching the screen to keep it lit.
+  useEffect(() => (working ? keepScreenOn(browserAwakeEnv()) : undefined), [working]);
   const filled = useRef<string | null>(null);
   const [suggested, setSuggested] = useState<string | null>(null);
   // Once per suggestion, and never over anything typed or attached: a box the person emptied stays empty.
