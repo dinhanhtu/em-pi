@@ -53,6 +53,9 @@ export function parentDirPath(relPath: string): string | null {
   return parts.slice(0, -1).join("/");
 }
 
+/** The file's full path on the host, for pasting into a message to an agent that may run elsewhere than the project folder. */
+export const absolutePath = (root: string, relPath: string): string => (relPath ? `${root.replace(/\/+$/, "")}/${relPath}` : root);
+
 /** Entries whose name contains every typed word (any case, any order). */
 export function filterExplorerEntries(entries: ExplorerEntry[], query: string): ExplorerEntry[] {
   return filterWords(entries, query, (e) => e.name);

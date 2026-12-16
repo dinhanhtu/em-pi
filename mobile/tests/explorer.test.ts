@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { entriesForPath, explorerCrumbs, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -125,6 +125,13 @@ describe("explorer pure logic", () => {
     expect(parentDirPath("")).toBeNull();
     expect(parentDirPath("mobile")).toBe("");
     expect(parentDirPath("mobile/web")).toBe("mobile");
+  });
+
+  test("the copied path joins the project folder and the file once", () => {
+    expect(absolutePath("/home/me/em-pi", "mobile/a.ts")).toBe("/home/me/em-pi/mobile/a.ts");
+    expect(absolutePath("/", "a.ts")).toBe("/a.ts");
+    expect(absolutePath("/home/me/em-pi/", "a.ts")).toBe("/home/me/em-pi/a.ts");
+    expect(absolutePath("/home/me/em-pi", "")).toBe("/home/me/em-pi");
   });
 
   test("filters entries by words and splits file extensions", () => {

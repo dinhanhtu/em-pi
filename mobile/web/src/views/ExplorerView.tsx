@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
 import {
+  absolutePath,
   explorerCrumbs,
   entriesForPath,
   filterExplorerEntries,
@@ -144,6 +145,7 @@ export function ExplorerView({ id }: { id: string }) {
           <div className="git-section-head">
             <button data-track="Back to folder" onClick={() => { setOpenFile(null); setFileError(null); }}>{"\u2039"} Folder</button>
             <h2 className="doc-path">{openFile}</h2>
+            {dir && <CopyButton label="Copy path" text={() => absolutePath(dir.root, openFile)} onError={(m) => window.alert(m)} />}
             {fileData && isMarkdownPath(openFile) && !fileData.binary && (
               <button aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? "Preview" : "Raw"}</button>
             )}
