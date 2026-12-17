@@ -78,6 +78,18 @@ export class RageTaps {
   }
 }
 
+/**
+ * A script error's name and the screen it happened on. The log keeps 80 characters, and a production React error begins with
+ * a long "visit https://react.dev/errors/310 for the full message" tail, so the screen used to be cut off: the one crash that
+ * kept coming back (#310) could not be placed on a screen. The screen is a view name, never a pane or a path.
+ */
+export function errorLabel(message: string, screen: string): string {
+  const react = /Minified React error #(\d+)/.exec(message);
+  const name = react ? `React error #${react[1]}` : message.trim().replace(/^Uncaught\s+/, "") || "script error";
+  const where = ` in ${screen}`;
+  return `${name.slice(0, Math.max(0, 80 - where.length))}${where}`;
+}
+
 /** A click on a text box or menu is typing or choosing, not a tap on a control; a checkbox or radio still is one. */
 export const isFieldTap = (tag: string, type: string): boolean =>
   tag === "textarea" || tag === "select" || (tag === "input" && type !== "checkbox" && type !== "radio");

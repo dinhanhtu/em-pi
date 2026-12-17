@@ -1,7 +1,7 @@
 // Reports what the dashboard is used for to its own server (see mobile/usage.ts); nothing goes anywhere else. A switch on the
 // Stats screen turns it off for this browser.
 
-import { LabelEcho, Outage, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, worthReporting } from "./usageLogic.ts";
+import { LabelEcho, Outage, RageTaps, apiLabel, errorLabel, isFieldTap, screenName, tapLabel, worthReporting } from "./usageLogic.ts";
 
 const OFF_KEY = "emPiNoUsage";
 const FLUSH_AT = 20;
@@ -95,7 +95,7 @@ export function startUsage(): void {
     },
     true,
   );
-  addEventListener("error", (e) => track("error", String(e.message || "script error").slice(0, 80)));
-  addEventListener("unhandledrejection", (e) => track("error", String((e.reason as Error | undefined)?.message ?? e.reason ?? "rejected").slice(0, 80)));
+  addEventListener("error", (e) => track("error", errorLabel(String(e.message || "script error"), screen)));
+  addEventListener("unhandledrejection", (e) => track("error", errorLabel(String((e.reason as Error | undefined)?.message ?? e.reason ?? "rejected"), screen)));
   setInterval(flush, FLUSH_MS);
 }

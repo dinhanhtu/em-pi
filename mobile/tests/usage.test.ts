@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleUsage } from "../usage-routes.ts";
 import { UsageLog, cleanEvents } from "../usage.ts";
-import { LabelEcho, Outage, RageTaps, apiLabel, isFieldTap, screenName, tapLabel, usageRowSub, worthReporting } from "../web/src/usageLogic.ts";
+import { LabelEcho, Outage, RageTaps, apiLabel, errorLabel, isFieldTap, screenName, tapLabel, usageRowSub, worthReporting } from "../web/src/usageLogic.ts";
 
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -239,6 +239,15 @@ describe("what the page names", () => {
   test("a click in a text box or menu is not a tap, a checkbox or radio is", () => {
     expect([isFieldTap("textarea", ""), isFieldTap("select", ""), isFieldTap("input", "text"), isFieldTap("input", "")]).toEqual([true, true, true, true]);
     expect([isFieldTap("input", "checkbox"), isFieldTap("input", "radio"), isFieldTap("span", "")]).toEqual([false, false, false]);
+  });
+
+  test("a React crash keeps its number and the screen it happened on, which the 80 character cut used to drop", () => {
+    const msg = "Uncaught Error: Minified React error #310; visit https://react.dev/errors/310 for the full message or use the non-minified dev environment";
+    expect(errorLabel(msg, "pane")).toBe("React error #310 in pane");
+    expect(errorLabel("Script error.", "panes")).toBe("Script error. in panes");
+    expect(errorLabel("  ", "inbox")).toBe("script error in inbox");
+    expect(errorLabel("x".repeat(200), "console")).toHaveLength(80);
+    expect(errorLabel("x".repeat(200), "console").endsWith(" in console")).toBe(true);
   });
 
   test("the click a label forwards to its checkbox is the same tap, a later tap is not", () => {
