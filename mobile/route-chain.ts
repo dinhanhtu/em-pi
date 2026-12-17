@@ -22,7 +22,6 @@ import { handleGit } from "./git-routes.ts";
 import { handleGitSubjects } from "./git-subjects-routes.ts";
 import { handleOpen } from "./open-routes.ts";
 import { handlePcnode } from "./pcnode-routes.ts";
-import { handlePiDash } from "./pi-routes.ts";
 import { handlePins } from "./pin-routes.ts";
 import { handlePaneMute } from "./pane-mute-routes.ts";
 import { handlePaneName } from "./pane-name-routes.ts";
@@ -91,7 +90,6 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleAsk(req, url, token)) ??
     (await handleApproval(req, url, token)) ??
     (await handleReply(req, url, token)) ??
-    (await handlePiDash(req, url, token)) ??
     (await handlePcnode(req, url, token)) ??
     (await handleConsoleHistory(req, url, token)) ??
     (await handleConsole(req, url, token)) ??

@@ -711,18 +711,6 @@ export function pcPanelNote(status: number | null, message: string | null): stri
   return `The PC panel isn't answering (${status}). Start pcnode on the PC and try again.`;
 }
 
-/** What the Pi panel shows when its probe does not answer with a page. The Pi is proxied through this app (`/pi/`),
- * so a panel that is down is the PC's connection to the Pi, not the phone's: `status` null means the dashboard
- * itself did not answer, a 502 is the proxy saying the Pi is unreachable (its own words, which name the Pi), and
- * an unconfigured server is a 503. `null` means the panel answered with a page, so the frame should be shown. */
-export function piPanelNote(status: number | null, message: string | null): string | null {
-  if (status === null) return badReply(0);
-  if (status >= 200 && status < 400) return null;
-  if (status === 401) return badReply(401); // the body says only "unauthorized", which is not what to do about it
-  if (message) return message;
-  return `The Pi panel isn't answering (${status}). Retry in a moment.`;
-}
-
 /** What a panel's cheap `/health` ask says while its frame is already mounted: `ok` the upstream answers and the
  * frame stays; `ask` it refused or did not answer, which the page check must confirm — only the page check's
  * answer carries the notice's words, so a blip leaves the frame alone; `none` this upstream has no health route
@@ -759,67 +747,6 @@ export const PANEL_RELOAD_SETTLE_MS = 8_000;
 export function panelReloadHint(o: { startedAt: number; now: number }): { label: string; busy: boolean } {
   if (o.startedAt <= 0 || o.now - o.startedAt >= PANEL_RELOAD_SETTLE_MS) return { label: "Reload", busy: false };
   return { label: "Reloading…", busy: true };
-}
-
-/** How long the open Pi panel may sit without re-reading its page. The Pi's own page keeps the parts it marks live
- * fresh by itself, so this only ever fires for a page that cannot refresh itself — a static listing, or a poller
- * that has gone quiet. */
-export const PI_AUTO_MS = 60_000;
-/** How long a touch inside the frame holds the auto-reload back: a scroll, a slider or a half-typed form is the
- * reader using the page, and pulling it out from under them is the one thing a refresh may not do. */
-export const PI_TOUCH_HOLD_MS = 20_000;
-
-/** Whether the open Pi panel should re-read its page now: only while it is up, the app is in the foreground, the
- * reader has not touched inside the frame for `PI_TOUCH_HOLD_MS`, and the page has not refreshed itself (moved its
- * own markup) for `PI_AUTO_MS`. */
-export function piAutoRefreshDue(o: {
-  auto: boolean;
-  up: boolean;
-  visible: boolean;
-  now: number;
-  lastTouch: number;
-  lastChange: number;
-}): boolean {
-  if (!o.auto || !o.up || !o.visible) return false;
-  if (o.now - o.lastTouch < PI_TOUCH_HOLD_MS) return false;
-  return o.now - o.lastChange >= PI_AUTO_MS;
-}
-
-/** What the Pi panel's *Auto* chip is worded: the words name the state the chip stands in, so one tap reads as one
- * change. A fill alone left both states looking alike, and the panel's first two hours logged four presses in two
- * minutes — two within the same second — against a chip that never moved its words. */
-export function piAutoLabel(auto: boolean): string {
-  return auto ? "Auto on" : "Auto off";
-}
-
-/** The panel page the frame stands at, from the address it reports (`href`): a page under the panel's own prefix
- * (`/pi`), kept with its query because a page can be one folder of many (`/pi/browse?path=Rock`). `null` when there
- * is no page to come back to — the panel's own top (which is where an empty visit starts anyway), one of the panel's
- * internal reads (`/pi/frag/…`, polled by its live regions), a command that would run again if reopened
- * (`/pi/act/…`), a bare file (`/pi/style.css`), or an address outside the panel at all. */
-export function panelPageOf(href: string, prefix = "/pi"): string | null {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return null; // about:blank and friends read as nothing
-  const root = prefix.replace(/\/+$/, "");
-  const path = url.pathname;
-  if (path !== root && !path.startsWith(`${root}/`)) return null;
-  const page = path.slice(root.length).replace(/^\/+/, "");
-  if (!page) return null; // the panel's top: coming back there is the default, not a kept place
-  const [first = ""] = page.split("/");
-  if (first === "frag" || first === "act") return null; // an internal read, or a command that would run again
-  if (first.includes(".")) return null; // a stylesheet, a manifest, an icon: not a page
-  // `ok`/`err` are the host's one-shot flash, good for exactly the page load that carried it (its own refresh-safe
-  // redirect target): kept verbatim they resurrect a resolved error on every future visit, so they never ride along.
-  const query = new URLSearchParams(url.search);
-  query.delete("ok");
-  query.delete("err");
-  const search = query.toString();
-  return `${root}/${page}${search ? `?${search}` : ""}`;
 }
 
 /** The info string's first word and the body of a code fence segment (the odd parts of a split on ```). */

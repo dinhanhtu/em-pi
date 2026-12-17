@@ -1,5 +1,5 @@
 // A fresh opening lands on the tab you last stood on. The lists keep the place you left them at, a transcript
-// reopens where you left reading, and the Pi panel comes back on its last page — but the app itself always opened
+// reopens where you left reading — but the app itself always opened
 // at Panes, so a phone that lives in Tasks or Stats paid a tap on every reopening. The tab of the bottom bar that
 // was last shown is kept for a week, and a fresh open lands there. A detour (a pane, a session, a panel) is not a
 // tab and does not replace it; a deep link, a bookmark or a reload names its own page and always wins. The same kept

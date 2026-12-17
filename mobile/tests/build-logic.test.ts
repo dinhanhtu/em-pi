@@ -27,7 +27,7 @@ describe("isNewBuild", () => {
 
 describe("reloadsQuietly", () => {
   test("the quiet screens with nothing focused or typed reload by themselves", () => {
-    for (const screen of ["panes", "pane", "pi", "stats", "tasks", "projects", "inbox", "explorer", "console"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(true);
+    for (const screen of ["panes", "pane", "stats", "tasks", "projects", "inbox", "explorer", "console"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(true);
   });
   test("a transcript, a terminal or any other screen keeps its banner", () => {
     for (const screen of ["session", "terminal", "pc", "git", "share"]) expect(reloadsQuietly(screen, "BODY", false)).toBe(false);

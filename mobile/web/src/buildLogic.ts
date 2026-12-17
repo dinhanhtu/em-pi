@@ -9,8 +9,8 @@ export const bundleOf = (html: string): string | null => BUNDLE.exec(html)?.[0] 
 /** Only two known, different bundles count: a dev server or a page that names none never asks for a reload. */
 export const isNewBuild = (running: string | null, served: string | null): boolean => running !== null && served !== null && running !== served;
 
-/** Screens where a reload loses nothing: the choices live in the URL, on the phone or on the server, the Pi panel keeps the page and place it stood at (`panelPlace`), Explorer reopens its folder and file (`explorerMemory`), and a Console's runs live on the server. */
-const QUIET_SCREENS = new Set(["panes", "pane", "pi", "stats", "tasks", "projects", "inbox", "explorer", "console"]);
+/** Screens where a reload loses nothing: the choices live in the URL, on the phone or on the server, Explorer reopens its folder and file (`explorerMemory`), and a Console's runs live on the server. */
+const QUIET_SCREENS = new Set(["panes", "pane", "stats", "tasks", "projects", "inbox", "explorer", "console"]);
 
 /**
  * A new build is taken without asking only where a reload loses nothing, on return to the app, with no box being typed in and

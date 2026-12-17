@@ -244,9 +244,6 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-mini .composer { padding-top: 4px; }
 .pane-mini .composer textarea { min-height: 38px; padding: 7px 14px; }
 .terminal-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
-/* The Pi panel frames a page that keeps its own tab bar at the screen's bottom edge. An iframe reports no
-   safe-area inset of its own, so the app's inset has to be reserved around the frame instead. */
-.pi-frame-wrap { position: relative; flex: 1; min-height: 0; display: flex; padding-bottom: var(--safe-bottom); }
 .terminal-frame { flex: 1; width: 100%; border: 0; background: #000; }
 .pc-frame { flex: 1; width: 100%; border: 0; }
 .open-agent { padding: 10px 12px calc(10px + var(--safe-bottom)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--border); }

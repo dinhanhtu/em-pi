@@ -44,7 +44,7 @@ describe("tab landing memory", () => {
   test("a detour keeps the tab you came from", () => {
     stubStorage();
     rememberTab("stats");
-    for (const view of ["pane", "session", "inbox", "pi", "pc", "alerts", "pins", "projects", "devices", "terminal", "git", "share"] as const) rememberTab(view);
+    for (const view of ["pane", "session", "inbox", "pc", "alerts", "pins", "projects", "devices", "terminal", "git", "share"] as const) rememberTab(view);
     expect(landingTab()).toBe("stats");
   });
 
@@ -81,7 +81,7 @@ describe("tab landing memory", () => {
     expect(backTabHash()).toBe("#/tasks");
     rememberTab("stats");
     expect(backTabHash()).toBe("#/stats");
-    rememberTab("pi"); // a detour keeps the tab, and Back with it
+    rememberTab("pc"); // a detour keeps the tab, and Back with it
     expect(backTabHash()).toBe("#/stats");
   });
 

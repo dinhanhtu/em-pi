@@ -1041,46 +1041,13 @@ keeps its own page, a link like `/?view=stats` wins over the kept tab, and a kep
 storage, a hand-edited line) opens Panes as if nothing was kept (`adoptDeepLink` in `router.ts`; `rememberTab` in
 `App.tsx`).
 
-**Back from a panel returns to the tab you came from.** The *Pi*, *PC*, *Inbox*, *Alerts*, *Pinned*, *Devices* and *Projects* headers all sent Back to Panes, so once the app opens where you last stood, a phone living on Tasks or Stats lost that tab on every detour — open the Pi from Tasks, press Back, and you stand at the pane list. Back now returns to the kept tab, reading the same line a fresh opening lands from (`backTabHash` in `tabMemory.ts`), and with nothing kept it is Panes as before. A pane's own view still lands on the pane list, closed-pane notice included: the triage walk it serves (open a pane, go back, take the next one, or come from a *Needs you* bar on any tab) belongs to that list, not to whichever tab was last in view.
+**Back from a panel returns to the tab you came from.** The *PC*, *Inbox*, *Alerts*, *Pinned*, *Devices* and *Projects* headers all sent Back to Panes, so once the app opens where you last stood, a phone living on Tasks or Stats lost that tab on every detour — open the Pi from Tasks, press Back, and you stand at the pane list. Back now returns to the kept tab, reading the same line a fresh opening lands from (`backTabHash` in `tabMemory.ts`), and with nothing kept it is Panes as before. A pane's own view still lands on the pane list, closed-pane notice included: the triage walk it serves (open a pane, go back, take the next one, or come from a *Needs you* bar on any tab) belongs to that list, not to whichever tab was last in view.
 
 **The PC panel waits instead of showing its error.** *This PC* embeds the pcnode sidecar through the `/pcnode/` proxy. While the sidecar is down the proxy answers a JSON 502, and the frame used to render that text as the panel with nothing recovering on its own. The view now asks with a small fetch first: a down panel shows *The PC sidecar is not running. Start pcnode and try again.* (the proxy's own words, or *The dashboard can't be reached…* when the dashboard itself is what failed) with a *Retry* button, and re-asks every 4 s while the page is open, so the panel appears by itself once pcnode starts. The frame is only mounted when the panel answers with a page. While the frame is open the same 4 s keeps a heartbeat on the sidecar's cheap `/health` route: a refused ask is confirmed with the page check, so a blip leaves the frame alone, but a sidecar that dies mid-visit is replaced by the same notice — and returns by itself once pcnode answers again. An older sidecar without `/health` keeps the full page check as its heartbeat. (`pcPanelNote` and `panelHealthAnswer` in `logic.ts`.)
 
-**The Pi panel proxies the Pi's own dashboard.** *Pi* shows the Raspberry Pi's dashboard inside the app — player,
-library, browse, Bluetooth, Wi-Fi, system — from `/pi/*` (`pi-routes.ts`), a proxy to the Pi rather than a frame at the
-Pi's own address. The Pi's own name is tailnet-only (`tailscale serve`), so a phone away from home reaches em-pi
-through its tunnel and nothing else, and a cross-origin frame would give the page no way to say why it is blank. Behind
-the proxy the panel needs no Tailscale, no LAN route and no second password: only the session the app already has.
-`EM_PI_URL` — an `EnvironmentFile=` drop-in beside the mobile unit — names the Pi's origin as the *PC* reaches it (the
-tailnet address, `http://100.89.17.83:8080`, because the Pi may be on any Wi-Fi and the PC cannot resolve `.local` or
-ts.net names). The Pi serves its pages at its own root and every URL it emits is root-absolute, so the proxy moves
-`href`, `src`, `action` and `data-live` values, upstream `Location` headers and the manifest's `start_url`/`scope`/icon
-paths under `/pi/`; the poller's fetch URL comes from `data-live`, so it follows for free. While the Pi is unreachable
-the proxy answers a JSON 502 and the panel shows its words with a *Retry*, re-asking every 5 s so it appears by itself
-once the Pi boots; the frame is only mounted while the panel answers with a page. While the frame is open the same 5 s
-keeps a heartbeat on the Pi — a cheap `/health` ask when it has one, the page check itself when it answers none (the
-Pi in the field today answers 404) — so a Pi that dies mid-visit is caught the same way: the refusal is confirmed with
-the page check, a blip keeps the frame, and a real death shows the notice and self-heals once the Pi answers again
-(`piPanelNote` and `panelHealthAnswer` in `logic.ts`). The framed page keeps its own tab bar
-at the bottom of the screen and an iframe reports no safe-area inset of its own, so `.pi-frame-wrap` reserves the app's
-`--safe-bottom` around it.
-Because the frame is same-origin behind the proxy it also reports its own address, so the page you left it at —
-*Wi-Fi*, or one folder of *Browse* with its query — and how far down you had scrolled on it are what a return, a
-*Reload* or a down-and-heal brings back. It is kept for a week (`panelPageOf` in `logic.ts`, `panelPages.ts`); the
-panel's internal reads (`/pi/frag/…`) and its commands (`/pi/act/…`, which would run again) are never kept, and a
-kept page the Pi has stopped serving opens the panel at its top instead of reading as a dead one. The spot rides the
-same kept line: scrolling the frame writes it, one write per half a second at most, so a phone that closes the app
-without warning comes back to the same place, while a move to another page starts at its top again and the panel's
-own top has no place to keep.
-
-While you watch, the panel also keeps itself fresh: the Pi's page refreshes the parts it marks live, but a *Browse*
-folder or a *Library* listing is static markup, and a poller that silently stops freezes even the live numbers. So a
-frame whose own markup has not moved for a minute is re-read — at its scroll place — while it is up, the app is in the
-foreground and no one touched inside the frame for 20 s; a page that is updating itself is never reloaded. An *Auto*
-chip by *Reload* turns this off on that phone, on by default (`piAutoRefreshDue` in `logic.ts`).
-
 **A Reload tap says it is reloading.** The same silence the *Retry* fix covered sat one button over: the header's *Reload* remounts the panel's frame, but a tap changed nothing the button said, so against a Pi that was flapping the tap log caught bursts of three taps within two seconds — each one blanking the frame again, none of them visibly doing anything. A tap now turns *Reload* into *Reloading…* and takes no further taps until the new frame reports its page (or eight seconds pass without one, so a hung frame cannot stick the button); both panels do this, and the auto-re-read's own reloads clear the mark the same way (`panelReloadHint` in `logic.ts`).
 
-**A down panel shows its retrying.** Both panels re-ask their page every few seconds while the down notice stands, but nothing said so: the tap log caught 27 *Retry* taps in one evening, a burst of six within four seconds against a notice that was already checking. A tap now turns the button into *Checking…* until the ask answers (and takes no further taps while it runs), the line under it counts down the panel's next ask of its own — *Re-checking in 4s — it comes back by itself.* — and returning to the page re-asks at once instead of waiting out the interval (`panelRetryHint` in `logic.ts`).
+**A down panel shows its retrying.** The panel re-asks its page every few seconds while the down notice stands, but nothing said so: the tap log caught 27 *Retry* taps in one evening, a burst of six within four seconds against a notice that was already checking. A tap now turns the button into *Checking…* until the ask answers (and takes no further taps while it runs), the line under it counts down the panel's next ask of its own — *Re-checking in 4s — it comes back by itself.* — and returning to the page re-asks at once instead of waiting out the interval (`panelRetryHint` in `logic.ts`).
 
 **Answer buttons say when they are sending.** Tapping *OK*, *Approve* or *Deny* on an Inbox question now turns that button into *Sending…* (the others stay disabled) until the answer lands. The dashboard's own tap log had 17 *OK* rage taps (three on one control within a second): a button that only greys out reads as a tap that did nothing (`answerLabel` in `gateLogic.ts`).
 
