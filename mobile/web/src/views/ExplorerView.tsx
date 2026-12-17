@@ -26,6 +26,7 @@ import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { DownloadLink } from "../ui/DownloadLink.tsx";
 import { ExplorerFind } from "../ui/ExplorerFind.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 import { BackIcon, FileIcon, FolderIcon } from "../ui/icons.tsx";
 
@@ -260,15 +261,17 @@ export function ExplorerView({ id }: { id: string }) {
       ) : (
         <div className="explorer-body" ref={body}>
           <div className="find-bar">
-            <input
-              type="search"
+            <SearchField
               value={query}
+              onValue={setQuery}
+              count={shown.length}
+              names={() => entries.map((e) => e.name)}
+              storeKey="search-recent:explorer"
               placeholder="Find a file or folder in the project"
               aria-label="Find a file or folder"
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setQuery("")}
             />
             {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}

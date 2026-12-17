@@ -10,6 +10,8 @@ import { GitCommit } from "../ui/GitCommit.tsx";
 import { GitBranches } from "../ui/GitBranches.tsx";
 import { GitDocs } from "../ui/GitDocs.tsx";
 import { GitFiles } from "../ui/GitFiles.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
+import { pathCandidates } from "../ui/ghostList.ts";
 import { GitLog } from "../ui/GitLog.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -97,15 +99,17 @@ export function GitView({ id }: { id: string }) {
           {docs ? <GitDocs base={base} scroller={body} /> : history ? <GitLog base={base} /> : <>
           {(r.files.length >= SEARCH_FROM || query !== "") && (
             <div className="find-bar">
-              <input
-                type="search"
+              <SearchField
                 value={query}
+                onValue={setQuery}
+                count={shownFiles.length}
+                names={() => pathCandidates(r.files.map((f) => f.path))}
+                storeKey="search-recent:git-files"
                 placeholder="Filter changed files"
                 aria-label="Filter changed files"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Escape" && setQuery("")}
               />
               {filtering && <span className="find-count" aria-live="polite">{shownFiles.length}/{r.files.length}</span>}

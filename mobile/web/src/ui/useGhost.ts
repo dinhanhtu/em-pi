@@ -15,6 +15,7 @@ export function useGhost(line: string, enabled: boolean, field: RefObject<Field 
   const [atEnd, setAtEnd] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null); // the line Escape was pressed on
   const [clipped, setClipped] = useState(false); // a textarea line that would wrap: no room for ghost text beside it
+  const [composing, setComposing] = useState(false); // an IME is mid-word: the field holds text that is not final yet
   const overlay = useRef<HTMLDivElement>(null);
   const latest = useRef(source);
   latest.current = source;
@@ -46,7 +47,17 @@ export function useGhost(line: string, enabled: boolean, field: RefObject<Field 
   // Escape hides the suggestion for that line only: edit the line and back and it may return.
   useEffect(() => setDismissed((d) => (d !== null && d !== line ? null : d)), [line]);
 
-  const asking = enabled && atEnd && line.length > 0 && !line.includes("\n");
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const on = () => setComposing(true);
+    const off = () => setComposing(false);
+    el.addEventListener("compositionstart", on);
+    el.addEventListener("compositionend", off);
+    return () => { el.removeEventListener("compositionstart", on); el.removeEventListener("compositionend", off); };
+  }, [field]);
+
+  const asking = enabled && !composing && atEnd && line.length > 0 && !line.includes("\n");
   useEffect(() => {
     if (!asking) return setHit(null);
     const ctl = new AbortController();
@@ -57,7 +68,9 @@ export function useGhost(line: string, enabled: boolean, field: RefObject<Field 
   }, [asking, line]);
 
   // An answer for a shorter line still holds while it continues the longer one, so typing on along it does not blink.
-  const rest = asking && hit && hit.length > line.length && hit.startsWith(line) && dismissed !== line ? hit.slice(line.length) : "";
+  // The match ignores case (file names): the ghost shows the candidate's tail after what was typed, and accepting
+  // replaces the typed text with the whole candidate, so its own capitals win.
+  const rest = asking && hit && hit.length > line.length && hit.toLowerCase().startsWith(line.toLowerCase()) && dismissed !== line ? hit.slice(line.length) : "";
 
   useLayoutEffect(() => {
     const el = field.current;
@@ -72,7 +85,7 @@ export function useGhost(line: string, enabled: boolean, field: RefObject<Field 
   const take = () => { if (hit && usable) accept(hit); };
 
   const onKeyDown = (e: KeyboardEvent<Field>) => {
-    if (!usable || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!usable || e.nativeEvent.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === "Tab" || e.key === "ArrowRight" || e.key === "End") {
       e.preventDefault();
       take();

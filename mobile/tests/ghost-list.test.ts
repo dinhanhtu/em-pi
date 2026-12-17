@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fromList } from "../web/src/ui/ghostList.ts";
+import { fromList, fromLists, pathCandidates } from "../web/src/ui/ghostList.ts";
 
 const ask = (list: string[], line: string) => fromList(list)(line, new AbortController().signal);
 
@@ -11,5 +11,27 @@ describe("fromList", () => {
     expect(await ask(["same"], "same")).toBeNull();
     expect(await ask(["multi\nline"], "multi")).toBeNull();
     expect(await ask(["Run tests"], "run")).toBeNull();
+  });
+});
+
+const askAll = (lists: string[][], line: string) => fromLists(lists)(line, new AbortController().signal);
+
+describe("fromLists", () => {
+  test("an earlier list wins over a later one, then order within a list", async () => {
+    expect(await askAll([["read the docs"], ["README.md", "readme.txt"]], "rea")).toBe("read the docs");
+    expect(await askAll([[], ["README.md", "readme.txt"]], "rea")).toBe("README.md");
+  });
+  test("ignores case when matching and returns the candidate's own case", async () => {
+    expect(await askAll([["README.md"]], "rEa")).toBe("README.md");
+  });
+  test("never offers the line itself in any case, or a multi-line entry", async () => {
+    expect(await askAll([["README"], ["multi\nline"]], "readme")).toBeNull();
+    expect(await askAll([["multi\nline"]], "multi")).toBeNull();
+  });
+});
+
+describe("pathCandidates", () => {
+  test("keeps each path and its file name once, in order", () => {
+    expect(pathCandidates(["src/App.tsx", "lib/App.tsx", "README.md", "src/"])).toEqual(["src/App.tsx", "App.tsx", "lib/App.tsx", "README.md", "src/"]);
   });
 });

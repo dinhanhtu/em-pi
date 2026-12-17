@@ -1,0 +1,4 @@
+/* A search box sits in a bar of its own: the chip goes inside the field, left of the browser's clear button, instead of above it over the bar's neighbours. */
+.search-ghost .ghost-accept.ghost-accept { bottom: auto; top: 50%; right: 34px; transform: translateY(-50%); width: auto; min-width: 0; min-height: 32px; padding: 0 10px; }
+/* The suggestion stops short of the chip and the clear button; the field's own text may still run under them. */
+.search-ghost[data-ghost] .ghost-layer { clip-path: inset(0 112px 0 0) !important; }

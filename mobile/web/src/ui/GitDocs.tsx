@@ -8,6 +8,8 @@ import { docScrollKey, docScrollTarget, recallDoc, rememberDoc } from "../docMem
 import { forgetPlace, rememberPlace } from "../scrollMemory.ts";
 import { Markdown } from "./Markdown.tsx";
 import { PagePreview } from "./PagePreview.tsx";
+import { SearchField } from "./SearchField.tsx";
+import { pathCandidates } from "./ghostList.ts";
 
 const SEARCH_FROM = 8;
 
@@ -105,15 +107,17 @@ export function GitDocs({ base, scroller }: { base: string; scroller?: RefObject
       {!docs && !error && <div className="notice">Looking for documents…</div>}
       {((docs && docs.length > SEARCH_FROM) || query !== "") && (
         <div className="find-bar">
-          <input
-            type="search"
+          <SearchField
             value={query}
+            onValue={setQuery}
+            count={shown.length}
+            names={() => pathCandidates(docs ?? [])}
+            storeKey="search-recent:git-docs"
             placeholder="Filter files"
             aria-label="Filter files"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
           {filtering && docs && <span className="find-count" aria-live="polite">{shown.length}/{docs.length}</span>}

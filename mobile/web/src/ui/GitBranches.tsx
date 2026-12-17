@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { filterBranches } from "../git.ts";
 import { usePoll } from "../hooks.ts";
+import { SearchField } from "./SearchField.tsx";
+import { pathCandidates } from "./ghostList.ts";
 import type { GitBranch } from "../types.ts";
 
 const SEARCH_FROM = 8;
@@ -22,15 +24,17 @@ export function GitBranches({ base, busy, onSwitch, onCreate }: { base: string; 
       </form>
       {(branches.length > SEARCH_FROM || query !== "") && (
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <input
-            type="search"
+          <SearchField
             value={query}
+            onValue={setQuery}
+            count={shown.length}
+            names={() => pathCandidates(branches.map((b) => b.name))}
+            storeKey="search-recent:git-branches"
             placeholder="Filter branches"
             aria-label="Filter branches"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{branches.length}</span>}
