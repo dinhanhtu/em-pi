@@ -2,6 +2,7 @@ import type { Entry } from "../types.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 import { Markdown } from "./Markdown.tsx";
+import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -75,15 +76,17 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
       </details>
     );
   }
+  // The reply-mode note the app puts in front of a message reads as a chip, as on the pane cards; Copy still has the full text.
+  const sent = e.kind === "user" ? splitReplyMode(text) : null;
   return (
     <div className={`msg ${e.kind}${mark}`} data-mid={e.id}>
-      {e.kind === "assistant" ? <Markdown text={text} /> : text}
+      {e.kind === "assistant" ? <Markdown text={text} /> : sent ? <>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}{sent.body}</> : text}
       {e.images && <Images urls={e.images} />}
       <EntryFoot
         e={e}
         pin={pin}
         time={stamp(e.ts)}
-        speak={e.text}
+        speak={e.kind === "user" ? splitReplyMode(e.text).body : e.text}
         copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text}
       />
     </div>
