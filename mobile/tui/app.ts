@@ -10,6 +10,7 @@ import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
+import { closeAgent, closePrompt } from "./close.ts";
 import { queuedMove } from "./queued.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
@@ -232,6 +233,20 @@ export class App {
     this.startPane(prompt, `/api/sessions/${encodeURIComponent(s.id)}/resume`, {}, (id) => `Resumed ${s.agent} in pane ${id}.`);
   }
 
+  private closeSelected(): void {
+    const p = this.selectedPane();
+    const text = closePrompt(p);
+    if (!p || !text) return this.say("Only a pane running an agent can be closed.", true);
+    this.mode = {
+      k: "confirm",
+      text,
+      run: async () => {
+        const note = await this.run(() => closeAgent(this.api, p));
+        if (note) this.say(note), await this.poll();
+      },
+    };
+  }
+
   private async togglePin(): Promise<void> {
     const p = this.selectedPane();
     if (!p) return;
@@ -335,6 +350,7 @@ export class App {
       this.showAll = !this.showAll;
       this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");
     } else if (k === "o" && this.tab === "panes") await this.showProjects();
+    else if (k === "X" && this.tab === "panes") this.closeSelected();
     else if (k === "p" && this.tab === "panes") await this.togglePin();
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
