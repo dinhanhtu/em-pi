@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { useKept } from "../visitState.ts";
 import { post } from "../api.ts";
 import { markSeen } from "../alertsSeen.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
@@ -19,8 +20,8 @@ export function Alerts() {
   const place = useScrollPlace("alerts");
   const list = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 15_000);
   const [error, setError] = useState<string | null>(null);
-  const [heldOnly, setHeldOnly] = useState(false);
-  const [query, setQuery] = useState("");
+  const [heldOnly, setHeldOnly] = useKept("alerts.heldOnly", false);
+  const [query, setQuery] = useKept("alerts.query", "");
   const { ask, node } = useAsk();
 
   // Looking at the list is what clears the badge on the moon button.

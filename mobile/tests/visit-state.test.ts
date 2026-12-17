@@ -33,4 +33,14 @@ describe("filters kept for the visit", () => {
     expect(keptValue("sessions.limit", 100)).toBe(300);
     expect(keptValue("projects.query", "")).toBe("");
   });
+
+  test("Alerts and Tasks keep their own search, apart from the other lists", () => {
+    keep("alerts.query", "finished");
+    keep("alerts.heldOnly", true);
+    keep("tasks.query", "auth");
+    expect(keptValue("alerts.query", "")).toBe("finished");
+    expect(keptValue("tasks.query", "")).toBe("auth");
+    expect(keptValue("panes.query", "")).toBe("");
+    expect(keptValue("sessions.query", "")).toBe("");
+  });
 });
