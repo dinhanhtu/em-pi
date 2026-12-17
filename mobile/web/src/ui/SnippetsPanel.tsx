@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Snippet } from "../types.ts";
 import { useAsk } from "./AskBox.tsx";
+import { GhostTextarea } from "./GhostTextarea.tsx";
 
 interface Props {
   list: Snippet[];
@@ -52,7 +53,7 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
           Send on tap (this device). Off: a tap fills the message box.
         </label>
         <form className="snip-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-          <textarea rows={2} value={adding} placeholder="New saved message" aria-label="New saved message" onChange={(e) => setAdding(e.target.value)} />
+          <GhostTextarea rows={2} value={adding} placeholder="New saved message" aria-label="New saved message" onValue={setAdding} />
           {project && (
             <label className="snip-opt">
               <input type="checkbox" checked={addScoped} onChange={(e) => setAddScoped(e.target.checked)} />
@@ -65,7 +66,7 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
         {list.map((s, i) =>
           editing?.id === s.id ? (
             <form className="card snip-edit" key={s.id} onSubmit={(e) => { e.preventDefault(); void save(); }}>
-              <textarea rows={3} autoFocus value={editing.text} aria-label="Edit saved message" onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+              <GhostTextarea rows={3} autoFocus value={editing.text} aria-label="Edit saved message" onValue={(text) => setEditing({ ...editing, text })} />
               {project && (s.project === undefined || s.project === project) && (
                 <label className="snip-opt">
                   <input type="checkbox" checked={editing.scoped} onChange={(e) => setEditing({ ...editing, scoped: e.target.checked })} />

@@ -1,0 +1,9 @@
+/* The positioned parent GhostLayer needs around a plain textarea; it takes the width the textarea had. */
+.ghost-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.ghost-field > textarea { flex: 1; min-width: 0; }
+
+/* Beside the attach buttons the queue box is ~190-220px wide on a phone, too narrow for a suggestion: it takes a row of its own. */
+@media (max-width: 600px) {
+  .queue-box { flex-wrap: wrap; }
+  .queue-box > .ghost-field { order: -1; flex: 1 0 100%; }
+}

@@ -43,6 +43,9 @@ export function useGhost(line: string, enabled: boolean, field: RefObject<Field 
     return () => cancelAnimationFrame(frame);
   }, [line, sync]);
 
+  // Escape hides the suggestion for that line only: edit the line and back and it may return.
+  useEffect(() => setDismissed((d) => (d !== null && d !== line ? null : d)), [line]);
+
   const asking = enabled && atEnd && line.length > 0 && !line.includes("\n");
   useEffect(() => {
     if (!asking) return setHit(null);

@@ -6,6 +6,7 @@ import { dueLabel, editQueuedPrompt, queuedSchedule, resetOfferable, whenToAt, t
 import type { PaneAccount, Queued } from "../types.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { useAsk } from "./AskBox.tsx";
+import { GhostTextarea } from "./GhostTextarea.tsx";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -70,7 +71,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
       <AttachmentStrip pics={pics} />
       <div className="queue-box">
         <AttachButton pics={pics} />
-        <textarea ref={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onChange={(e) => setText(e.target.value)} />
+        <GhostTextarea boxRef={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onValue={setText} />
       </div>
       <div className="queue-when" role="radiogroup" aria-label="When to send">
         <label><input type="radio" name="when" checked={picked === "idle"} onChange={() => setWhen("idle")} /> When the agent is idle</label>
