@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { attachArgs, sshInfo, Terminals, termPath, ttydArgs, type Launched } from "../terminal.ts";
+import { attachArgs, Terminals, termPath, ttydArgs, type Launched } from "../terminal.ts";
 import { handleTerminal } from "../terminal-routes.ts";
 
 const pane = { paneId: "%7", session: "work" };
@@ -11,18 +11,6 @@ describe("terminal commands", () => {
     expect(args.slice(0, 8)).toEqual(["ttyd", "-W", "-i", "127.0.0.1", "-p", "4000", "-b", "/term/7"]);
     expect(args.slice(-attachArgs("work", "%7").length)).toEqual(attachArgs("work", "%7"));
     expect(termPath("%12")).toBe("/term/12");
-  });
-
-  test("the ssh command runs the same attach on the remote, quoted so one shell word survives", () => {
-    const s = sshInfo({ paneId: "%7", session: "my work" }, { host: "box.ts.net", user: "me", port: 22, tmuxTmpdir: "/run/user/1000" });
-    expect(s.command).toBe(`ssh -t me@box.ts.net 'env TMUX_TMPDIR=/run/user/1000 tmux new-session -t '\\''my work'\\'' \\; set-option destroy-unattached on \\; select-window -t %7 \\; select-pane -t %7'`);
-    expect(s.uri).toBe("ssh://me@box.ts.net");
-  });
-
-  test("a non-default port shows in both the command and the URI", () => {
-    const s = sshInfo(pane, { host: "h", user: "u", port: 2222 });
-    expect(s.command.startsWith("ssh -t -p 2222 u@h ")).toBe(true);
-    expect(s.uri).toBe("ssh://u@h:2222");
   });
 });
 
@@ -115,7 +103,7 @@ describe("terminal routes", () => {
   test("every terminal route needs the token; with none configured they are refused", async () => {
     expect(((await call("/term/7/", "t")) as Response).status).toBe(401);
     expect(((await call("/api/panes/%257/terminal", "t", { method: "POST" })) as Response).status).toBe(401);
-    expect(((await call("/api/panes/%257/ssh", null)) as Response).status).toBe(403);
+    expect(((await call("/api/panes/%257/termkey", null)) as Response).status).toBe(403);
   });
 
   test("a pane with no terminal open has nothing to proxy, and ids are checked", async () => {

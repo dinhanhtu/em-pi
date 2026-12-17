@@ -563,9 +563,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   Send. See `android/README.md`.
 - **Pane toolbar layout**: one row: **Terminal**, **Search**, **Keys** and **More**. *Keys* shows or hides the
   quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
-  Clear, Session and SSH. Both choices are remembered on the phone; the keys start shown and More starts closed.
-  Neither **Terminal** nor **SSH** appears on a rex pane (its id starts `rx:`): rex has no session to attach, so the
-  server refuses both, and the message box plus *Keys* are how that pane is typed into.
+  Clear and Session. Both choices are remembered on the phone; the keys start shown and More starts closed.
+  **Terminal** does not appear on a rex pane (its id starts `rx:`): rex has no session to attach, so the
+  server refuses it, and the message box plus *Keys* are how that pane is typed into.
 - **Select** (pane toolbar, under *More*): pauses the screen (a refresh would replace the text and drop your
   selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
   whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
@@ -946,9 +946,9 @@ unselected so nobody's screen jumps. The dashboard then opens that pane, which i
 
 In a pane's Git view, **Docs** lists the Markdown files (`*.md`, `*.markdown`) and the diagram pages [archify](https://github.com/dinhanhtu/archify) wrote (`*.html` carrying its `generator` meta tag; other html is not listed) git knows in that project, tracked or new and not ignored (at most 300, top folder first; past 8 a search box filters by words in any order with a match count and Escape to clear), and a tap shows one as a page: tables, headings, lists, links, code. Files are read only from that list, never through a path the browser names; a symbolic link, or a file that resolves outside the project, is refused; a file over 200 KB is cut and says so. A diagram page opens whole in a sandboxed iframe (scripts and downloads only, no same-origin, so the page cannot reach this app's token or API) with a *Full screen* button, and a Markdown link to it opens it; a page over 8 MB is refused rather than cut. *Copy* copies the text. (`GET /api/panes/:id/git/docs` and `/git/doc?path=`, read access like the diffs.) A document with four or more headings gets a *Contents* list that scrolls to each one, and `#anchor` links (GitHub-style names, repeats numbered `-1`, `-2`), also across files (`docs/api.md#token-auth`), scroll to their heading. A relative link to another listed Markdown file (`[guide](docs/guide.md#top)`, `../README.md`, `/CHANGES.md`) opens that file; links to anything else show as plain text, web links open in a new tab. The file left open is kept per project in this browser for half an hour, so *Docs* reopens it after a look at *Changes* or *History* or another screen; *‹ Files* closes it for good. Your scroll position inside *Changes*, *History*, the *Docs* file list and each open Markdown file is kept for the same half hour and restored once the file loads; tapping a *Contents* heading or following an `#anchor` link (within a file or across files) wins over the restored position. A file of 3000 characters or more has a *Find in this file* bar above it: every match is marked, the arrows or Enter and Shift+Enter step through them (wrapping), Escape clears.
 
-## Terminal and SSH from a pane
+## Terminal from a pane
 
-The pane view has a **Terminal** button and an **SSH** panel.
+The pane view has a **Terminal** button.
 
 - **Terminal** (`POST /api/panes/:id/terminal`, then `/term/<n>/`): starts `ttyd` for that pane
   and opens it in the page, typeable. ttyd listens on 127.0.0.1 only; the dashboard proxies
@@ -958,13 +958,8 @@ The pane view has a **Terminal** button and an **SSH** panel.
   pane, and drops that client when the page closes. tmux sizes a window to its smallest client:
   while the phone is attached, the desktop window shrinks to the phone's width, and returns on
   disconnect. ttyd stops after 10 idle minutes with no open socket; at most 4 run at once.
-- **SSH** (`GET /api/panes/:id/ssh`): the `ssh -t user@host '...tmux new-session -t ...'` command
-  for the same attach, with Copy and an `ssh://` link for SSH apps. The host is `MOBILE_SSH_HOST`,
-  else this machine's Tailscale IPv4, else its hostname; `MOBILE_SSH_PORT` overrides 22. The
-  phone needs a route to the host (Tailscale) and a key authorised for your user: the dashboard
-  token does not grant SSH access.
 - **Risk.** A terminal is a full shell on this machine behind one token, through a public tunnel
-  if you use Option B. Set `MOBILE_TERMINAL=off` to refuse both routes; `TTYD_BIN` picks the ttyd binary.
+  if you use Option B. Set `MOBILE_TERMINAL=off` to refuse the terminal routes; `TTYD_BIN` picks the ttyd binary.
 
 ## The dashboard UI (React)
 
@@ -1351,5 +1346,3 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
 **Opening a project in the text client.** On Panes, `o` lists the project folders as the phone's *Open a project* does: type to filter, `↑↓` to choose, `Tab` to pick what starts (a shell, omp, claude or agy), `Enter` to open it and land in the new pane, which is a rex `rx:` pane when rex runs. A reply that never arrived is checked against the live open count, so a retry cannot open a second window (`tui/projects.ts`).
 
 **Closing an agent in the text client.** On Panes, `X` closes the agent in the selected pane as the phone's *Close* button does, after asking `y/n`. A rex `rx:` pane ends with its agent, because rex has no shell to fall back to; a tmux pane keeps its shell. A pane with no agent is refused without calling the server.
-
-**Permission dialogs in the text client.** An omp, Claude Code, Gemini or opencode pane that waits on a permission dialog shows its question and numbered rows under the screen, and the digit `1`-`9` answers it as the phone's panel buttons do: the first row approves and a Deny/No/Reject row denies (`tui/approval.ts`, shared rules in `web/src/approvalLogic.ts`). The dialog's id goes with the answer, so a dialog that changed meanwhile is not answered. This works the same on a rex `rx:` pane, where the raw `y`/`n` keys cannot tell which dialog they land on.

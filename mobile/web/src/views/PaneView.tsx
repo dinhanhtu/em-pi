@@ -33,14 +33,13 @@ import { Steward } from "../ui/Steward.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
-import { SshPanel } from "../ui/SshPanel.tsx";
 
 export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | null }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
   const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
-  // Terminals and ssh attach a second client to a tmux session; without tmux neither can exist, and the composer types into the pane instead.
-  // A rex pane has no attach either: rex has no session to join, so the server refuses both, and the composer plus Keys reaches it.
+  // A terminal attaches a second client to a tmux session; without tmux it cannot exist, and the composer types into the pane instead.
+  // A rex pane has no attach either: rex has no session to join, so the server refuses it, and the composer plus Keys reaches it.
   const rex = rexPane(id);
   const attachable = !(usePoll<SystemInfo>("/api/system", 60_000).data?.panes?.backend === "pty") && !rex;
   if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
@@ -172,7 +171,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
               <button onClick={() => void clearScreen()}>Clear</button>
             )}
             {data?.agent && <AgentControls agent={data.agent} closeOnly={rex} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
-            {attachable && <SshPanel paneId={id} />}
           </div>
         )}
       </div>

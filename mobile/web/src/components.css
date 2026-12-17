@@ -217,7 +217,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-tools-scroll > .walk-btn { width: 40px; min-width: 40px; padding: 0; display: inline-grid; place-items: center; }
 .pane-tools-scroll > .walk-btn svg { width: 20px; height: 20px; }
 .pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
-.pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .ssh-panel summary, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
+.pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .pane-more .name-box { flex: 1 1 100%; }
 /* A Console command finished unseen: the chip carries its count and a warm tint so it catches the eye on the pane. */
 .pane-tools-scroll > button[data-badge], .pane-more > button[data-badge] { background: color-mix(in oklab, var(--warn) 22%, transparent); border-color: var(--warn); color: var(--warn); font-weight: 650; }
@@ -237,13 +237,6 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-mini .keys button { min-height: 38px; }
 .pane-mini .composer { padding-top: 4px; }
 .pane-mini .composer textarea { min-height: 38px; padding: 7px 14px; }
-.ssh-panel { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.ssh-panel[open] { flex: 1 1 100%; }
-.ssh-panel .sub { white-space: normal; }
-.ssh-panel summary { cursor: pointer; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); width: fit-content; }
-.ssh-panel pre { white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; max-width: 100%; margin: 6px 0; font-size: 12px; background: var(--surface-2); padding: 8px; border-radius: 8px; user-select: all; }
-.ssh-actions { display: flex; gap: 8px; }
-.ssh-actions button, .ssh-actions a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: inherit; text-decoration: none; }
 .terminal-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
 /* The Pi panel frames a page that keeps its own tab bar at the screen's bottom edge. An iframe reports no
    safe-area inset of its own, so the app's inset has to be reserved around the frame instead. */

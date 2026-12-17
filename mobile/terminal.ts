@@ -36,31 +36,6 @@ export const ttydArgs = (port: number, paneId: string, session: string, bin = "t
   ...attachArgs(session, paneId),
 ];
 
-const SAFE = /^[\w%@.:=+\/-]+$/;
-const sq = (s: string): string => (SAFE.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
-
-export interface SshInfo {
-  host: string;
-  user: string;
-  port: number;
-  command: string; // paste into any terminal
-  uri: string; // opens an SSH app (Termius, Blink, ...) at the host
-}
-
-/** The ssh command that attaches to a pane the same way the web terminal does. */
-export function sshInfo(pane: Pick<PaneInfo, "paneId" | "session">, who: { host: string; user: string; port: number; tmuxTmpdir?: string }): SshInfo {
-  const remote = attachArgs(pane.session, pane.paneId).map((a) => (a === ";" ? "\\;" : sq(a))).join(" ");
-  const env = who.tmuxTmpdir ? `env TMUX_TMPDIR=${sq(who.tmuxTmpdir)} ` : "";
-  const port = who.port === 22 ? "" : ` -p ${who.port}`;
-  return {
-    host: who.host,
-    user: who.user,
-    port: who.port,
-    command: `ssh -t${port} ${who.user}@${who.host} ${sq(env + remote)}`,
-    uri: `ssh://${who.user}@${who.host}${who.port === 22 ? "" : `:${who.port}`}`,
-  };
-}
-
 export interface TerminalsOptions {
   launch: Launcher;
   ready: (port: number, path: string) => Promise<void>; // resolves once ttyd answers

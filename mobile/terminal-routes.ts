@@ -1,12 +1,11 @@
-// HTTP, websocket and SSH routes for pane terminals. ttyd listens on loopback only; everything
+// HTTP and websocket routes for pane terminals. ttyd listens on loopback only; everything
 // reaches it through here, behind the same token as the rest of the dashboard.
 // POST /api/panes/:id/termkey {key|text|line} sends a key a phone keyboard lacks, or a command line to a shell prompt (term-keys.ts).
 
 import type { Server, ServerWebSocket } from "bun";
-import { hostname, userInfo } from "node:os";
 import { PANE_ID_RE, launchHost } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
-import { sshInfo, Terminals, termPath, type Launcher } from "./terminal.ts";
+import { Terminals, termPath, type Launcher } from "./terminal.ts";
 import { termKey } from "./term-keys.ts";
 import { tmuxStatus } from "./tmux-check.ts";
 import { backend, listPanes, sendKey, sendLiteralLine, sendText } from "./panes.ts";
@@ -44,25 +43,6 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-let hostCache: { at: number; host: string } | null = null;
-
-/** Where an SSH client reaches this machine: MOBILE_SSH_HOST, else its Tailscale address (the name needs MagicDNS), else its hostname. */
-async function sshHost(): Promise<string> {
-  if (process.env.MOBILE_SSH_HOST) return process.env.MOBILE_SSH_HOST;
-  if (hostCache && Date.now() - hostCache.at < 60_000) return hostCache.host;
-  let host = hostname();
-  try {
-    const out = await Bun.$`tailscale status --json`.nothrow().quiet();
-    const self = (JSON.parse(out.stdout.toString("utf8")) as { Self?: { DNSName?: string; TailscaleIPs?: string[] } }).Self;
-    const found = self?.TailscaleIPs?.find((ip) => !ip.includes(":")) ?? self?.DNSName?.replace(/\.$/, "");
-    if (out.exitCode === 0 && found) host = found;
-  } catch {
-    // No Tailscale: the plain hostname is the best guess.
-  }
-  hostCache = { at: Date.now(), host };
-  return host;
-}
-
 type WsData = { n: string; upstreamUrl: string; upstream?: WebSocket; pending: (string | Buffer)[] };
 
 const STRIP_REQUEST = new Set(["connection", "keep-alive", "upgrade", "host", "cookie", "authorization", "accept-encoding"]);
@@ -75,7 +55,7 @@ const copy = (src: Headers, strip: Set<string>): Headers => {
 
 /** `Response`: answer it. "upgraded": the websocket took over. null: not a terminal route. */
 export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>, token: string | null): Promise<Response | "upgraded" | null> {
-  const api = url.pathname.match(/^\/api\/panes\/([^/]+)\/(terminal|ssh|termkey)$/);
+  const api = url.pathname.match(/^\/api\/panes\/([^/]+)\/(terminal|termkey)$/);
   const proxied = url.pathname.match(/^\/term\/(\d+)(\/.*)?$/);
   if (!api && !proxied) return null;
   if (process.env.MOBILE_TERMINAL === "off") return fail(403, "Terminals are disabled (MOBILE_TERMINAL=off).");
@@ -91,8 +71,7 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
   if (!tmux.available && !typing) return fail(503, tmux.hint);
 
   if (api) {
-    const wantPost = api[2] !== "ssh";
-    if ((req.method === "POST") !== wantPost || (!wantPost && req.method !== "GET")) return fail(405, "Method not allowed.");
+    if (req.method !== "POST") return fail(405, "Method not allowed.");
     if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
     const pane = (await listPanes()).find((p) => p.paneId === paneId);
     if (!pane) return fail(404, "Pane not found.");
@@ -107,7 +86,6 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
       } else await ("named" in k ? sendKey(paneId, k.named) : sendText(paneId, k.literal));
       return Response.json({ ok: true });
     }
-    if (!wantPost) return Response.json({ ok: true, ...sshInfo(pane, { host: await sshHost(), user: userInfo().username, port: Number(process.env.MOBILE_SSH_PORT) || 22, tmuxTmpdir: process.env.TMUX_TMPDIR }) });
     try {
       await terminals.open(pane);
       return Response.json({ ok: true, url: `${termPath(pane.paneId)}/` });

@@ -544,7 +544,7 @@ export function paneGone(error: string | null | undefined): boolean {
 
 /** Whether a pane's screen error says the link's pane address is not one this dashboard uses (an older link, or a shared one whose % encoding was flattened): no pane can ever answer it, so like a closed pane the view stops asking. */
 export const badPaneId = (error: string | null | undefined): boolean => error === "Bad pane id.";
-/** A rex pane (id "rx:<short>"): rex has no attach, so neither a browser terminal nor an ssh command can reach it. */
+/** A rex pane (id "rx:<short>"): rex has no attach, so a browser terminal cannot reach it. */
 export const rexPane = (id: string): boolean => id.startsWith("rx:");
 
 /** Whether a failed transcript read says the session file itself is gone (its 404). A blip or an unreachable dashboard says the phone blinked: the next read may still work, so only the 404 stops the asking. */
