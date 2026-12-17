@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { backend, listPanes, spawnShell, type Backend, type PaneInfo } from "./panes.ts";
 import { rexOpen } from "./rex-open.ts";
-import { rexInstalled } from "./rex.ts";
+import { rexInstalled, rexWaitListed } from "./rex.ts";
 import { ensureServer } from "./tmux-server.ts";
 
 export interface Project {
@@ -91,7 +91,10 @@ export async function openProject(root: string, name: unknown, session: string |
 /** A new pane named `name`, started in the existing folder `dir`, left unselected: a rex window while a rex server runs, else a tmux window, or a pty pane with no tmux. */
 export async function openWindow(dir: string, name: string, session: string | null): Promise<Opened> {
   const inRex = await rexOpen(dir, name);
-  if (inRex) return { ok: true, paneId: inRex };
+  if (inRex) {
+    await rexWaitListed(inRex);
+    return { ok: true, paneId: inRex };
+  }
   if (backend() === "pty") {
     const paneId = spawnShell(dir, name);
     return paneId ? { ok: true, paneId } : { ok: false, error: "Could not start a shell in this dashboard's process.", status: 502 };

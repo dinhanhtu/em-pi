@@ -20,6 +20,11 @@ export function memo<T>(key: string, ttlMs: number, now: number, load: () => Pro
   return entry.value as Promise<T>;
 }
 
+/** Drop one kept result so the next ask loads afresh. */
+export function forgetMemo(key: string): void {
+  entries.delete(key);
+}
+
 /** Test hook: forget every kept result. */
 export function resetMemo(): void {
   entries.clear();

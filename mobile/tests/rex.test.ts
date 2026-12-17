@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PANE_ID_RE } from "../agents.ts";
-import { resetRexCache, rexKey, rexPanes, rexCapture, rexSendKey, viewToPanes } from "../rex.ts";
+import { resetRexCache, rexKey, rexPanes, rexCapture, rexSendKey, rexWaitListed, viewToPanes } from "../rex.ts";
 
 const BLOCK = "block:01a273a7-7cec-7b12-9d97-a1aa3bc39dd9";
 const WINDOW = "window:01a273a7-7d08-7300-8d5a-2b8b23f6c4b0";
@@ -96,6 +96,30 @@ describe("rex panes", () => {
       expect(calls[2]!.slice(0, 2)).toEqual(["--session", "amber-cove"]); // rex resolves a block id only inside the session it names
       expect(calls.find((c) => c[0] === "ls")!.join(" ")).toContain("--json"); // api and block calls answer JSON without it
       expect(calls.find((c) => c.includes("block"))!.join(" ")).not.toContain("--json");
+    } finally {
+      process.env.PATH = saved;
+      resetRexCache();
+    }
+  });
+
+  test("rexWaitListed waits for a block that is not listed yet, and gives up on one that never is", async () => {
+    let views = 0;
+    const run = async (args: string[]) => {
+      if (args[0] === "ls") return JSON.stringify({ sessions: [{ session_id: "session:x", label: "amber-cove" }] });
+      if (args[0] === "api") return (views++, JSON.stringify(views > 2 ? view : { ...view, windows: [] })); // the block appears on the third look
+      if (args.join(" ").includes("block call process")) return JSON.stringify({ foreground: { pid: 9, name: "zsh" }, child: { pid: 9, cwd: "/tmp/p" } });
+      return null;
+    };
+    const dir = mkdtempSync(join(tmpdir(), "rexpath-"));
+    writeFileSync(join(dir, "rex"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(dir, "rex"), 0o755);
+    const saved = process.env.PATH;
+    process.env.PATH = dir;
+    try {
+      const id = `rx:${BLOCK.slice(-6)}`;
+      expect(await rexWaitListed(id, run, 3_000, 1)).toBe(true);
+      expect(views).toBe(3); // the 2 s listing cache did not hide the new block
+      expect(await rexWaitListed("rx:ffffff", run, 20, 1)).toBe(false);
     } finally {
       process.env.PATH = saved;
       resetRexCache();

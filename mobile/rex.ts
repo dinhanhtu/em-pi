@@ -10,7 +10,7 @@
 import { $ } from "bun";
 import { existsSync, statSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
-import { memo, resetMemo } from "./rex-memo.ts";
+import { forgetMemo, memo, resetMemo } from "./rex-memo.ts";
 import { inSession, noteSession, resetSessions } from "./rex-session.ts";
 import { lastGood, resetLastGood } from "./rex-stale.ts";
 import { blankRow, vtToSgr } from "./rex-vt.ts";
@@ -145,6 +145,20 @@ export async function rowsOf(run: Run, short: string, now = Date.now()): Promise
 
 /** Every terminal block of every live rex session, as panes. Empty without a rex server. */
 export const rexPanes = (run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> => memo("panes", LIST_TTL_MS, now, () => listRexPanes(run, now));
+
+/**
+ * Resolves once rex lists `paneId` (or after `timeoutMs`). A block `rex run` just made shows in the listing only after its shell
+ * has started, and the phone opens the pane page the moment the open returns: asked sooner, the page said "This pane has closed".
+ */
+export async function rexWaitListed(paneId: string, run: Run = realRun, timeoutMs = 10_000, pollMs = 250): Promise<boolean> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    forgetMemo("panes");
+    if ((await rexPanes(run)).some((p) => p.paneId === paneId)) return true;
+    if (Date.now() >= until) return false;
+    await Bun.sleep(pollMs);
+  }
+}
 
 async function listRexPanes(run: Run, now: number): Promise<PaneInfo[]> {
   if (!rexInstalled(undefined, now)) return [];

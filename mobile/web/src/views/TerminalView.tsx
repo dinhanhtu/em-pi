@@ -28,7 +28,7 @@ export function TerminalView({ id }: { id: string }) {
     <div className="pane">
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
-        <h1>Terminal<small>{id}</small></h1>
+        <h1>Console<small>{id}</small></h1>
         <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>
         {scroll.data?.canTop && <button onClick={() => void jump("top")}>Top</button>}
         {scroll.data?.scrolled && <button className="primary" onClick={() => void jump("bottom")}>Bottom</button>}
