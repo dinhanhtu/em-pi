@@ -12,7 +12,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { LAUNCH_AGENTS, isLaunchAgent } from "./launch.ts";
 import { look } from "./pane-press.ts";
 import { listPanes, sendLiteralLine, type PaneInfo } from "./panes.ts";
-import { insideOf, isProjectName, openProject, openTarget, pickSession, projectList, projectsRoot, type Opened } from "./projects.ts";
+import { insideOf, isProjectPath, openProject, openTarget, pickSession, projectList, projectsRoot, type Opened } from "./projects.ts";
 import { currentAsk } from "./ask-routes.ts";
 import { resolve, sendText, type Failure, type Resolved } from "./screen.ts";
 
@@ -87,7 +87,7 @@ export async function handleProjects(req: Request, url: URL, token: string | nul
     const denied = requireWrite(req, token);
     if (denied) return denied;
     const body = (await req.json().catch(() => ({}))) as { name?: unknown; text?: unknown };
-    if (!isProjectName(body.name)) return Response.json({ ok: false, error: "Not a project name." }, { status: 400 });
+    if (!isProjectPath(body.name)) return Response.json({ ok: false, error: "Not a project name." }, { status: 400 });
     const text = typeof body.text === "string" ? body.text.replace(/\r\n?/g, "\n").trim() : "";
     if (!text || text.length > MAX_LINE_CHARS) return Response.json({ ok: false, error: `Text must be 1-${MAX_LINE_CHARS} characters.` }, { status: 400 });
     const paneId = await note.agentPane(join(projectsRoot(), body.name));
