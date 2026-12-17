@@ -63,6 +63,12 @@ export function filterExplorerEntries(entries: ExplorerEntry[], query: string): 
   return filterWords(entries, query, (e) => e.name);
 }
 
+/** The folder to step into when a folder holds nothing else (a Java package chain), so one tap reaches the first real contents. */
+export function soleChildDir(res: ExplorerDir): string | null {
+  const only = res.entries.length === 1 && !res.truncated ? res.entries[0]! : null;
+  return only?.kind === "dir" ? only.path : null;
+}
+
 export type ExplorerOrder = "name" | "newest" | "largest";
 
 /**

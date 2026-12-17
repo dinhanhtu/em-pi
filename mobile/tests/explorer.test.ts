@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { findInProject } from "../explorer-find.ts";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, soleChildDir, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -231,5 +231,21 @@ describe("explorer find", () => {
     const res = findInProject(root, "needle");
     expect(res.ok && res.matches).toEqual([]);
     expect(findInProject(root, "  ").ok).toBe(false);
+  });
+});
+
+describe("sole child folder", () => {
+  const dir = (entries: { name: string; kind: "dir" | "file" }[], truncated = false) =>
+    ({ root: "/r", rootName: "r", path: "a", truncated, entries: entries.map((e) => ({ ...e, path: `a/${e.name}`, size: 0, mtime: 0 })) });
+
+  test("a folder holding only one folder is stepped into", () => {
+    expect(soleChildDir(dir([{ name: "b", kind: "dir" }]))).toBe("a/b");
+  });
+
+  test("a file beside it, a lone file, an empty folder or a cut listing stays put", () => {
+    expect(soleChildDir(dir([{ name: "b", kind: "dir" }, { name: "x.ts", kind: "file" }]))).toBeNull();
+    expect(soleChildDir(dir([{ name: "x.ts", kind: "file" }]))).toBeNull();
+    expect(soleChildDir(dir([]))).toBeNull();
+    expect(soleChildDir(dir([{ name: "b", kind: "dir" }], true))).toBeNull();
   });
 });

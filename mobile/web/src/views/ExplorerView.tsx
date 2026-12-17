@@ -11,6 +11,7 @@ import {
   isImagePath,
   isMarkdownPath,
   parentDirPath,
+  soleChildDir,
   sortExplorerEntries,
   splitFileName,
   type ExplorerDir,
@@ -27,6 +28,8 @@ import { Markdown } from "../ui/Markdown.tsx";
 import { BackIcon, FileIcon, FolderIcon } from "../ui/icons.tsx";
 
 const SEARCH_FROM = 8;
+// A symlink back into its own folder would otherwise be followed for ever.
+const MAX_CHAIN = 12;
 
 /** Browse the pane project's folders and files, and inspect file contents on tap. */
 export function ExplorerView({ id }: { id: string }) {
@@ -40,6 +43,8 @@ export function ExplorerView({ id }: { id: string }) {
   const [dirError, setDirError] = useState<string | null>(null);
   const [loadingDir, setLoadingDir] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
+  // Steps left to follow a chain of folders that each hold only one folder; set by tapping a folder, never by going up.
+  const chain = useRef(0);
 
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ExplorerOrder>(recallSort);
@@ -60,6 +65,13 @@ export function ExplorerView({ id }: { id: string }) {
     get<ExplorerDir>(`${base}${qs}`).then(
       (res) => {
         if (!alive) return;
+        const inner = chain.current > 0 ? soleChildDir(res) : null;
+        if (inner !== null) {
+          chain.current -= 1;
+          setDirPath(inner);
+          return;
+        }
+        chain.current = 0;
         setDir(res);
         setLoadedPath(dirPath);
         setLoadingDir(false);
@@ -97,7 +109,8 @@ export function ExplorerView({ id }: { id: string }) {
     if (!restoring.current) rememberPlace(id, { dir: dirPath, file: openFile });
   }, [id, dirPath, openFile]);
 
-  const navigateDir = (nextPath: string) => {
+  const navigateDir = (nextPath: string, descend = false) => {
+    chain.current = descend ? MAX_CHAIN : 0;
     setOpenFile(null);
     setQuery("");
     setDirPath(nextPath);
@@ -280,7 +293,7 @@ export function ExplorerView({ id }: { id: string }) {
                     className="explorer-row"
                     data-track="Open a folder"
                     title={entry.name}
-                    onClick={() => navigateDir(entry.path)}
+                    onClick={() => navigateDir(entry.path, true)}
                   >
                     <span className="explorer-icon dir"><FolderIcon /></span>
                     <span className="explorer-name"><span>{entry.name}</span></span>
@@ -305,7 +318,7 @@ export function ExplorerView({ id }: { id: string }) {
             })}
           </div>
           {dir?.truncated && <div className="sub">Showing the first {entries.length} items.</div>}
-          <ExplorerFind base={base} query={query} here={entries} onDir={navigateDir} onFile={(path) => { setQuery(""); setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }} />
+          <ExplorerFind base={base} query={query} here={entries} onDir={(path) => navigateDir(path, true)} onFile={(path) => { setQuery(""); setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }} />
         </div>
       )}
     </div>
