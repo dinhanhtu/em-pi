@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { findInProject } from "../explorer-find.ts";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, soleChildDir, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, recentFileChips, soleChildDir, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -247,5 +247,17 @@ describe("sole child folder", () => {
     expect(soleChildDir(dir([{ name: "x.ts", kind: "file" }]))).toBeNull();
     expect(soleChildDir(dir([]))).toBeNull();
     expect(soleChildDir(dir([{ name: "b", kind: "dir" }], true))).toBeNull();
+  });
+});
+
+describe("recent file chips", () => {
+  test("only the newest few, by file name", () => {
+    const chips = recentFileChips(["a/one.ts", "two.md", "b/three.ts", "four.ts", "five.ts", "six.ts"]);
+    expect(chips.map((c) => c.label)).toEqual(["one.ts", "two.md", "three.ts", "four.ts", "five.ts"]);
+    expect(chips[0]!.path).toBe("a/one.ts");
+  });
+
+  test("two files of one name show their folders so the chips differ", () => {
+    expect(recentFileChips(["web/index.ts", "mobile/index.ts", "README.md"]).map((c) => c.label)).toEqual(["web/index.ts", "mobile/index.ts", "README.md"]);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
-import { useScrollTarget } from "../hooks.ts";
+import { useRecent, useScrollTarget } from "../hooks.ts";
 import {
   absolutePath,
   explorerCrumbs,
@@ -11,6 +11,7 @@ import {
   isImagePath,
   isMarkdownPath,
   parentDirPath,
+  recentFileChips,
   soleChildDir,
   sortExplorerEntries,
   splitFileName,
@@ -46,6 +47,7 @@ export function ExplorerView({ id }: { id: string }) {
   // Steps left to follow a chain of folders that each hold only one folder; set by tapping a folder, never by going up.
   const chain = useRef(0);
 
+  const [recent, remember] = useRecent(`explorer-recent-${id}`);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ExplorerOrder>(recallSort);
   const [openFile, setOpenFile] = useState<string | null>(start.file);
@@ -104,6 +106,10 @@ export function ExplorerView({ id }: { id: string }) {
     );
     return () => { alive = false; };
   }, [base, openFile, wantTail, reloadTick]);
+
+  useEffect(() => {
+    if (openFile) remember(openFile);
+  }, [openFile, remember]);
 
   useEffect(() => {
     if (!restoring.current) rememberPlace(id, { dir: dirPath, file: openFile });
@@ -258,6 +264,14 @@ export function ExplorerView({ id }: { id: string }) {
             />
             {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
           </div>
+          {!filtering && recent.length > 0 && (
+            <div className="jump-presets" role="group" aria-label="Recently opened files">
+              <span className="sub">Recent</span>
+              {recentFileChips(recent).map((f) => (
+                <button key={f.path} className="chip-btn" data-track="Open a recent file" title={f.path} onClick={() => setOpenFile(f.path)}>{f.label}</button>
+              ))}
+            </div>
+          )}
           {entries.length >= SEARCH_FROM && (
             <div className="jump-presets">
               <span className="sub">Sort</span>

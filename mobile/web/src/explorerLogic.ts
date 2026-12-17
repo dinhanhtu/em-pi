@@ -69,6 +69,13 @@ export function soleChildDir(res: ExplorerDir): string | null {
   return only?.kind === "dir" ? only.path : null;
 }
 
+/** The newest few files to offer again; a file name shared by two of them shows with its folder, so the chips tell them apart. */
+export function recentFileChips(paths: string[], max = 5): { path: string; label: string }[] {
+  const picked = paths.slice(0, max);
+  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  return picked.map((path) => ({ path, label: picked.filter((p) => base(p) === base(path)).length > 1 ? path : base(path) }));
+}
+
 export type ExplorerOrder = "name" | "newest" | "largest";
 
 /**
