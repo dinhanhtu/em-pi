@@ -30,6 +30,7 @@ import { takeWatch } from "./pane-watches.ts";
 import { CommandWatch } from "./command-watch.ts";
 import { queue } from "./queued.ts";
 import { startQueueRunner } from "./queue-start.ts";
+import { startAgentMemory } from "./agent-restore.ts";
 import { alertLog, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
@@ -80,6 +81,8 @@ new RoutineWatch(deliver).start();
 new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, paneAsks(TOKEN), deliver).start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
+// After a reboot the agents that were open come back (--continue); otherwise this only keeps the list current.
+void startAgentMemory();
 
 // The Pi's client bundle is minutes away over a slow link: have it on disk before a phone asks, and look again
 // for a new one after a deploy.
