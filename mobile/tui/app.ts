@@ -3,7 +3,7 @@
 
 import { paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, Pane, PaneAccount, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { okAll } from "./ack-all.ts";
@@ -11,6 +11,7 @@ import { flowLines } from "./flow.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { queuedMove } from "./queued.ts";
+import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
@@ -19,6 +20,7 @@ export type Mode =
   | { k: "list" }
   | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; from: number; at?: number }
   | ({ k: "agent" } & AgentSwitch)
+  | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "flow"; routine: string; from: number; at?: number }
@@ -286,6 +288,7 @@ export class App {
     if (m.k === "pane") return this.paneKey(m, k);
     if (m.k === "queued") return this.queuedKey(m, k);
     if (m.k === "agent") return this.agentKey(m, k);
+    if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
@@ -331,7 +334,8 @@ export class App {
     else if (k === "a" && this.tab === "panes") {
       this.showAll = !this.showAll;
       this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");
-    } else if (k === "p" && this.tab === "panes") await this.togglePin();
+    } else if (k === "o" && this.tab === "panes") await this.showProjects();
+    else if (k === "p" && this.tab === "panes") await this.togglePin();
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
@@ -419,6 +423,28 @@ export class App {
       await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
       await this.peek();
     }
+  }
+
+  private async showProjects(): Promise<void> {
+    const r = await this.run(() => this.api.get<{ projects: Project[]; opens?: OpenTarget }>("/api/projects"));
+    if (r) this.mode = { k: "projects", ...startProjects(r.projects, r.opens) };
+  }
+
+  /** Typing filters the folders, Tab picks what starts, Enter opens one in a new pane and shows it. */
+  private async projectsKey(m: Extract<Mode, { k: "projects" }>, k: string): Promise<void> {
+    if (m.busy) return;
+    const step = projectsKey(m, k);
+    if (step === "back") return void (this.mode = { k: "list" });
+    const p = shownProjects(m)[m.sel];
+    if (step !== "open" || !p) return;
+    m.busy = true;
+    this.redraw();
+    const r = await openIn(this.api, p, m.start);
+    m.busy = false;
+    if ("note" in r) return this.say(r.note, r.bad);
+    this.tab = "panes";
+    this.mode = { k: "pane", id: r.paneId, title: p.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+    await this.peek();
   }
 
   /** The agents a quota-stopped routine offers: ↑↓ choose, Enter sets it and retries, Esc back. */

@@ -5,6 +5,7 @@ import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
+import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
@@ -31,6 +32,9 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "agent") {
     lines = switchLines(m);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
+  } else if (m.k === "projects") {
+    lines = projectsLines(m, body, w);
+    hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
   } else if (m.k === "queued") {
     lines = [`${c.bold(m.title)} ${c.dim("· waiting to be sent")}`, ...queuedLines(m.items, m.sel, w)];
     hint = "↑↓ choose · e edit · x take back out · Esc back";
@@ -53,7 +57,7 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "confirm") lines = [m.text];
   else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
-    hint = `↑↓ open · p pin · w watch · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · Tab · q quit`;
+    hint = `↑↓ open · o open project · p pin · w watch · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · Tab · q quit`;
   }
   else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
