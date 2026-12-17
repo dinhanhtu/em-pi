@@ -40,10 +40,10 @@ export function purge(dir: string, now: number): void {
   }
 }
 
-export async function attachImage(paneId: string, bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<{ ok: true; path: string } | Failure> {
-  const r = await resolve(paneId);
-  if ("ok" in r) return r;
-  if (!r.agent) return { ok: false, error: "This pane is not running an agent.", status: 403 };
+type Saved = { ok: true; path: string } | Failure;
+
+/** Saves a picture whose bytes really are one, for a message box that is not tied to a pane (the steward's). */
+export async function saveImage(bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<Saved> {
   if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return { ok: false, error: `Image must be 1 byte to ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`, status: 413 };
   const ext = imageType(bytes);
   if (!ext) return { ok: false, error: "Only PNG, JPEG, GIF or WebP images.", status: 415 };
@@ -55,11 +55,9 @@ export async function attachImage(paneId: string, bytes: Uint8Array, dir = uploa
   chmodSync(path, 0o600);
   return { ok: true, path };
 }
-/** Saves a document (office file, pdf, text) from the phone and returns the path the agent reads it at. No tmux needed: it only lands on disk. */
-export async function attachFile(paneId: string, name: string, bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<{ ok: true; path: string } | Failure> {
-  const r = await resolve(paneId);
-  if ("ok" in r) return r;
-  if (!r.agent) return { ok: false, error: "This pane is not running an agent.", status: 403 };
+
+/** Saves a document (office file, pdf, text) and returns the path an agent reads it at. It only lands on disk, so no tmux is needed. */
+export async function saveFile(name: string, bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<Saved> {
   if (bytes.length === 0 || bytes.length > MAX_FILE_BYTES) return { ok: false, error: `File must be 1 byte to ${MAX_FILE_BYTES / 1024 / 1024} MB.`, status: 413 };
   const safe = basename(name).replace(/[^\w.-]+/g, "_").replace(/^\.+/, "").slice(-80) || "file";
   const ext = safe.includes(".") ? safe.slice(safe.lastIndexOf(".") + 1) : "";
@@ -71,4 +69,18 @@ export async function attachFile(paneId: string, name: string, bytes: Uint8Array
   await Bun.write(path, bytes);
   chmodSync(path, 0o600);
   return { ok: true, path };
+}
+
+async function agentPane(paneId: string): Promise<Failure | null> {
+  const r = await resolve(paneId);
+  if ("ok" in r) return r;
+  return r.agent ? null : { ok: false, error: "This pane is not running an agent.", status: 403 };
+}
+
+export async function attachImage(paneId: string, bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<Saved> {
+  return (await agentPane(paneId)) ?? saveImage(bytes, dir, now);
+}
+
+export async function attachFile(paneId: string, name: string, bytes: Uint8Array, dir = uploadDir(), now = Date.now()): Promise<Saved> {
+  return (await agentPane(paneId)) ?? saveFile(name, bytes, dir, now);
 }

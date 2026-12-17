@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { uploadAttachment } from "../attachUpload.ts";
 import { useRecent, useStoredText, useStoredFlag } from "../hooks.ts";
 import { READ_NEW_KEY, READ_OPEN_KEY } from "./useReadOnOpen.ts";
 import { timeAgo } from "../logic.ts";
 import { probeServerVoice } from "../serverVoice.ts";
 import { DEFAULT_RATE, RATES, RATE_KEY, VOICE_KEY, canSpeak, say, stopSpeaking, voiceChoices, type VoiceChoice } from "../speech.ts";
 import { SUGGESTED_MODEL } from "../stewardLogic.ts";
+import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { ClearField } from "./ClearField.tsx";
 import { MicButton } from "./MicButton.tsx";
 import { ModelField } from "./ModelField.tsx";
@@ -124,13 +126,16 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
   const [sent] = useRecent();
   const box = useRef<HTMLInputElement>(null);
   const ghost = useGhost(question, true, box, fromList(sent), setQuestion);
+  const pics = useAttachments(uploadAttachment);
+  const { files, uploading, clear } = pics;
   const working = report.state === "working";
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = question.trim();
-    if (!q || working) return;
+    if ((!q && files.length === 0) || working || uploading > 0) return;
     setQuestion("");
-    void ask(q);
+    void ask([...files.map((f) => `@${f.path}`), q].filter(Boolean).join(" "));
+    clear();
   };
   return (
     <div className="steward-body">
@@ -143,9 +148,11 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
           <input ref={box} aria-label="Ask the steward" placeholder="Ask or tell the steward" value={question} onChange={(e) => setQuestion(e.target.value)} onSelect={ghost.sync} onKeyDown={ghost.onKeyDown} enterKeyHint="send" />
           <GhostLayer line={question} ghost={ghost} />
         </ClearField>
+        <AttachButton pics={pics} />
         <MicButton disabled={working} onText={(said) => setQuestion((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
-        <button type="submit" disabled={working || !question.trim()}>Ask</button>
+        <button type="submit" disabled={working || uploading > 0 || (!question.trim() && files.length === 0)}>Ask</button>
       </form>
+      <AttachmentStrip pics={pics} />
       {!canSpeak() && <p className="sub" role="status">This browser has no speech voice, so reports are shown but not read aloud.</p>}
       {settings && (
         <>

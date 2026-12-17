@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
 import { post } from "../api.ts";
+import { uploadAttachment } from "../attachUpload.ts";
 import { useDraft, useRecent, useStoredChoice } from "../hooks.ts";
 import { DEFAULT_REPLY_MODE, REPLY_MODES, REPLY_MODE_LABEL, replyModeKey, withReplyMode } from "../replyMode.ts";
+import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
@@ -16,6 +18,8 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   const [text, setText] = useDraft(`quick:${paneId}`);
   const [mode] = useStoredChoice(replyModeKey(paneId), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [busy, setBusy] = useState(false);
+  const pics = useAttachments(uploadAttachment);
+  const { files, uploading, clear } = pics;
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const [recent] = useRecent();
@@ -26,12 +30,13 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const value = text.trim();
-    if (!value || busy) return;
+    if ((!value && files.length === 0) || busy || uploading > 0) return;
     setBusy(true);
     setError(null);
     try {
-      await post(`/api/panes/${encodeURIComponent(paneId)}/send`, { text: withReplyMode(value, mode) });
+      await post(`/api/panes/${encodeURIComponent(paneId)}/send`, { text: withReplyMode([...files.map((f) => `@${f.path}`), value].filter(Boolean).join(" "), mode) });
       setText("");
+      clear();
       if (matchMedia("(pointer: coarse)").matches) box.current?.blur();
       onSent();
     } catch (err) {
@@ -47,9 +52,11 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
           <input ref={box} aria-label={`Message ${name}`} placeholder={mode === DEFAULT_REPLY_MODE ? "Message this agent" : `Message this agent (${REPLY_MODE_LABEL[mode]})`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} enterKeyHint="send" autoCapitalize="off" />
           <GhostLayer line={text} ghost={ghost} />
         </ClearField>
+        <AttachButton pics={pics} />
         <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
-        <button type="submit" className="primary" disabled={busy || !text.trim()}>Send</button>
+        <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
       </form>
+      <AttachmentStrip pics={pics} />
       {error && <div className="error" role="alert">{error}</div>}
     </>
   );
