@@ -17,7 +17,8 @@ import { lastReplyParts } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
-import { capturePane, listPanes, type PaneInfo } from "./panes.ts";
+import { capturePane, cursorOf, listPanes, type PaneInfo } from "./panes.ts";
+import { isRex } from "./rex.ts";
 
 const claudeReplyParts = (log: { file: string; id: string } | null) => (log ? lastReplyParts(log.file, claudeLineParser(log.id)) : null);
 
@@ -32,7 +33,9 @@ async function paneGhost(pane: PaneInfo, agent: string | null, nested: boolean, 
   const key = `${lastChange}:${pane.cursor.x},${pane.cursor.y}:${file ?? ""}`; // the session log is found a moment after the pane first appears
   const hit = ghosts.get(pane.paneId);
   if (hit?.key === key) return hit.value;
-  const value = ghostIn(agent, await capturePane(pane.paneId, 0), pane.cursor, agent === "omp" && file ? latestOffer(file) : null);
+  // rex's pane list carries no cursor (0,0), which would read every suggestion as a draft; its cursor takes a call of its own.
+  const cursor = isRex(pane.paneId) ? await cursorOf(pane.paneId) : pane.cursor;
+  const value = cursor && ghostIn(agent, await capturePane(pane.paneId, 0), cursor, agent === "omp" && file ? latestOffer(file) : null);
   ghosts.set(pane.paneId, { key, value });
   return value;
 }
