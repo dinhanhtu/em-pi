@@ -21,7 +21,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const base = `/api/panes/${encodeURIComponent(paneId)}`;
-  const pics = useAttachments(async (file) => (await upload<{ path: string }>(`${base}/image`, file)).path);
+  const pics = useAttachments(async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path);
   const account = usePoll<PaneAccount & { ok?: boolean }>(`/api/panes/${encodeURIComponent(paneId)}/account`, 60000);
   const resets = (account.data?.windows ?? []).filter((w) => w.resetsAt && w.resetsAt * 1000 > Date.now());
   const pictures = pics.files.length > 0;

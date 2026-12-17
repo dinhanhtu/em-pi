@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { branchLine, filterBranches, filterGitFiles, gitSections } from "../web/src/git.ts";
+import { authorLine, branchLine, filterBranches, filterGitFiles, gitChipText, gitChipTitle, gitSections, remoteSummary, remoteUrls, shortRemoteUrl } from "../web/src/git.ts";
 
 const f = (path: string, index: string, worktree: string, extra = {}) => ({ path, index, worktree, ...extra });
 
@@ -43,5 +43,33 @@ describe("git view", () => {
     expect(filterBranches(branches, "").length).toBe(3);
     expect(filterBranches(branches, "quota fork").map((b) => b.name)).toEqual(["fix/quota-alert"]);
     expect(filterBranches(branches, "MOBILE feat").map((b) => b.name)).toEqual(["feat/mobile-search"]);
+  });
+
+  test("git chip formats remote info, sync counts, and short URLs", () => {
+    expect(shortRemoteUrl("git@github.com:travisdinh/em-pi.git")).toBe("github.com/travisdinh/em-pi");
+    expect(shortRemoteUrl("https://user@github.com/travisdinh/em-pi.git/")).toBe("github.com/travisdinh/em-pi");
+
+    expect(gitChipText(undefined)).toBe("Git");
+    expect(gitChipText(null)).toBe("Git");
+    expect(gitChipText({ branch: "main", head: "abc", changed: 1, ahead: 2, behind: 1, upstream: "origin/main", remote: { name: "origin", url: "git@github.com:travisdinh/em-pi.git" } })).toBe("Git · origin/main ↑2 ↓1");
+    expect(gitChipText({ branch: "feat", head: "abc", changed: 0, ahead: 0, behind: 0, upstream: null, remote: { name: "origin", url: "https://github.com/travisdinh/em-pi.git" } })).toBe("Git · origin");
+    expect(gitChipText({ branch: "local", head: "abc", changed: 0, ahead: 0, behind: 0, upstream: null, remote: null })).toBe("Git · local");
+
+    expect(gitChipTitle({ branch: "main", head: "abc", changed: 0, ahead: 2, behind: 0, upstream: "origin/main", remote: { name: "origin", url: "git@github.com:travisdinh/em-pi.git" } })).toBe("main · tracking origin/main · 2 ahead · origin: github.com/travisdinh/em-pi");
+    expect(remoteSummary([])).toBe("No remote configured");
+    expect(remoteSummary([{ name: "origin", url: "git@github.com:travisdinh/em-pi.git" }])).toBe("origin · github.com/travisdinh/em-pi");
+  });
+
+  test("the remote line shows the raw url, not the short host/path", () => {
+    expect(remoteUrls([])).toBe("No remote configured");
+    expect(remoteUrls([{ name: "origin", url: "git@github.com:travisdinh/em-pi.git" }])).toBe("origin: git@github.com:travisdinh/em-pi.git");
+    expect(remoteUrls([{ name: "origin", url: "https://github.com/a/b.git" }, { name: "up", url: "https://x/y" }])).toBe("origin: https://github.com/a/b.git  ·  up: https://x/y");
+  });
+  test("the author line renders name and email, either alone, or nothing", () => {
+    expect(authorLine({ name: "Ada", email: "ada@example.com" })).toBe("Ada <ada@example.com>");
+    expect(authorLine({ name: "Ada", email: "" })).toBe("Ada");
+    expect(authorLine({ name: "", email: "ada@example.com" })).toBe(" <ada@example.com>");
+    expect(authorLine(null)).toBe("");
+    expect(authorLine(undefined)).toBe("");
   });
 });

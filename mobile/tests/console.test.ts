@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
-import { clearRuns, findRun, removeRun, startRun, summary, TAIL_CHARS } from "../console-runs.ts";
+import { clearRuns, findRun, finishNote, markSeen, onRunFinish, pendingRuns, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
 import { insertAt, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
@@ -64,10 +64,53 @@ describe("console runs", () => {
     clearRuns(dir);
     expect(findRun(dir, a.id)).toBeUndefined();
   });
-  test("colour codes are stripped", async () => {
+  test("colour codes are kept for the view, but the finish note stays plain", async () => {
     const r = startRun(dir, "printf '\\033[31mred\\033[0m\\n'");
     if (typeof r === "string") throw new Error(r);
-    expect((await finish(r.id)).output).toBe("red\n");
+    const done = await finish(r.id);
+    expect(done.output).toBe("\x1b[31mred\x1b[0m\n");
+    expect(finishNote(done)).toBe("red");
+  });
+  test("a carriage-return progress overwrite does not pile up", async () => {
+    const r = startRun(dir, "printf 'a\\rb\\n'");
+    if (typeof r === "string") throw new Error(r);
+    expect((await finish(r.id)).output).toBe("ab\n");
+  });
+});
+
+describe("console finish notice", () => {
+  test("a long finish flags the run unseen and announces it once", async () => {
+    const seen: Run[] = [];
+    onRunFinish((r) => seen.push(r));
+    const r = startRun(dir, "echo done", "p1", 0);
+    if (typeof r === "string") throw new Error(r);
+    const done = await finish(r.id);
+    expect(done.unseen).toBe(true);
+    expect(seen.map((x) => x.id)).toEqual([done.id]);
+    expect(pendingRuns(dir).map((x) => x.id)).toEqual([done.id]);
+    markSeen(dir);
+    expect(pendingRuns(dir)).toEqual([]);
+    onRunFinish(null);
+    clearRuns(dir);
+  });
+  test("a quick finish is not announced", async () => {
+    const seen: Run[] = [];
+    onRunFinish((r) => seen.push(r));
+    const r = startRun(dir, "echo quick", "p1", 10 * 60_000);
+    if (typeof r === "string") throw new Error(r);
+    const done = await finish(r.id);
+    expect(done.unseen).toBe(false);
+    expect(seen).toEqual([]);
+    expect(pendingRuns(dir)).toEqual([]);
+    onRunFinish(null);
+    clearRuns(dir);
+  });
+  test("the note carries the exit code and the last line printed", () => {
+    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, unseen: false, stop: () => {} });
+    expect(finishNote(mk(0, "one\ntwo\n"))).toBe("two");
+    expect(finishNote(mk(3, "boom\n"))).toBe("exit 3: boom");
+    expect(finishNote(mk(0, ""))).toBe("(no output)");
+    expect(finishNote(mk(0, "x".repeat(500)), 40)).toMatch(/…$/);
   });
 });
 

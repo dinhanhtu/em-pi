@@ -354,6 +354,18 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .ask-opt small { display: block; color: var(--muted); font-size: 12px; }
 .ask-note { margin: 0; color: var(--muted); font-size: 12px; }
 .ask-read { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.ask-read small { display: block; color: var(--muted); font-size: 12px; }
+.ask-deck-head { display: flex; flex-direction: column; gap: 6px; }
+.ask-deck-pips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ask-deck-pips .pip { width: 8px; height: 8px; border-radius: 999px; background: var(--border); }
+.ask-deck-pips .pip.seen { background: var(--ok); opacity: 0.7; }
+.ask-deck-pips .pip.current { background: var(--warn); transform: scale(1.2); }
+.ask-deck-prev { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-deck-card { padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); white-space: pre-wrap; font-size: 14px; line-height: 1.4; }
+.ask-deck-summary { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.ask-deck-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.ask-deck-actions button { min-height: 44px; }
+.ask-deck-back { min-height: 40px; font-size: 13px; color: var(--muted); }
 details.diff > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; word-break: break-all; }
 .diff-lines { margin: 0 0 8px; padding: 6px 8px; overflow-x: auto; border-radius: 8px; background: var(--screen-bg); font: 12px/1.4 ui-monospace, monospace; color: var(--text); }
 .diff-lines span { display: block; white-space: pre; width: max-content; min-width: 100%; }
@@ -599,12 +611,16 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 /* The steward: state, model, context and git at a glance above the transcript, a model's report under it. */
 .steward { padding: 4px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); display: grid; gap: 4px; }
 .steward-head { display: flex; align-items: center; gap: 8px; }
-.steward-sum { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0; text-align: left; }
+.steward-sum { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; border-radius: 0; backdrop-filter: none; box-shadow: none; padding: 0; text-align: left; }
+.steward-sum:active { transform: none; }
 .steward-text-col { display: grid; min-width: 0; }
 .steward-hint, .steward-line { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steward-line .warn { color: var(--warn); }
 .steward-line .bad { color: var(--bad); }
-.steward-icon { flex: none; width: 44px; height: 44px; }
+.steward-icon, .steward-chev { flex: none; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-grid; place-items: center; border-color: transparent; background: none; backdrop-filter: none; box-shadow: none; color: var(--muted); }
+.steward-icon[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+.steward-sum svg, .steward-chev svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.steward-icon svg { width: 18px; height: 18px; }
 .steward-report { margin: 0; font-size: 14px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
 .steward-report.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .steward-report.bad, .steward .sub.bad { color: var(--bad); }
@@ -615,7 +631,6 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .steward-ask button { min-height: 44px; min-width: 44px; }
 .steward-toggles { display: flex; gap: 8px; flex-wrap: wrap; }
 .steward-toggles button { min-height: 44px; }
-.steward-sum svg { flex: none; width: 20px; height: 20px; }
 .steward .field input, .steward-ask input { width: 100%; min-height: 44px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; padding: 0 12px; font: inherit; font-size: 15px; }
 .steward { max-height: 55dvh; overflow-y: auto; }
 .steward-title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -637,7 +652,13 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .pane-account-inline { padding: 0; background: none; backdrop-filter: none; border: 0; }
 .pane-account-inline .pane-account-line { font-size: 12px; color: var(--muted); }
 
+/* Git chip remote badge & Git view remote summary */
+.pane-tools-scroll > button:focus-visible { outline-offset: -2px; }
+.git-chip { max-width: 240px; min-inline-size: 0; }
+.git-chip > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-remotes { white-space: normal; overflow-wrap: anywhere; margin-top: -6px; }
 .git-meta-copy { min-height: 34px; padding: 0 10px; font-size: 12px; margin-left: 8px; vertical-align: middle; }
+
 /* Explorer view */
 .explorer-crumbs { padding: 6px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); }
 .explorer-crumbs > ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 14px; }

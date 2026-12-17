@@ -1,9 +1,9 @@
-// omp's `ask` tool shows an HTML form. This reads the subset a phone can answer by tapping (groups of radio
-// buttons and checkboxes) and works out the keys that fill it in. Anything else (text boxes, dropdowns,
-// swipe cards) is marked unsupported and left to the terminal.
+// omp's `ask` tool shows an HTML form: radio/checkbox groups and `<booldeck>` swipe cards.
+// Anything else (text boxes, dropdowns, textareas) is marked unsupported and left to the terminal.
 
 export interface AskOption {
   label: string;
+  description?: string;
   checked: boolean;
   disabled: boolean;
 }
@@ -12,8 +12,19 @@ export interface AskField {
   multi: boolean;
   options: AskOption[];
 }
+export interface AskDeckCard {
+  name: string;
+  body: string;
+  yes: string;
+  no: string;
+}
+export interface AskDeck {
+  intro: string;
+  cards: AskDeckCard[];
+}
 export interface AskForm {
   fields: AskField[];
+  deck?: AskDeck;
   supported: boolean;
 }
 
@@ -21,7 +32,7 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 const decode = (s: string) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => (e[0] === "#" ? String.fromCodePoint(e[1]!.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (ENTITIES[e.toLowerCase()] ?? m)));
 const clean = (s: string) => decode(s).replace(/\s+/g, " ").trim();
-const FLAT_TAGS = new Set(["select", "textarea", "booldeck", "card"]);
+const FLAT_TAGS = new Set(["select", "textarea"]);
 const IGNORED_INPUTS = new Set(["hidden", "submit", "button", "reset", "image", "file"]);
 
 function attrs(tag: string): Record<string, string> {
@@ -30,8 +41,65 @@ function attrs(tag: string): Record<string, string> {
   return out;
 }
 
-/** Groups of radio buttons and checkboxes in document order; `supported` is false when the form has anything else a tap cannot fill in. */
+/** Readable plain text from an HTML snippet, preserving block line breaks and `<img alt>` placeholders. */
+function htmlText(fragment: string): string {
+  const parts: string[] = [];
+  for (const t of fragment.match(/<!--[\s\S]*?-->|<[^>]+>|[^<]+/g) ?? []) {
+    if (t.startsWith("<!--")) continue;
+    if (t[0] !== "<") {
+      parts.push(decode(t));
+      continue;
+    }
+    const name = /^<\/?([\w-]+)/.exec(t)?.[1]?.toLowerCase() ?? "";
+    const closing = t.startsWith("</");
+    if (!closing && name === "img") {
+      const alt = clean(attrs(t).alt ?? "");
+      if (alt) parts.push(`\n[${alt}]\n`);
+    } else if (!closing && name === "br") {
+      parts.push("\n");
+    } else if (/^(p|div|li|h[1-6]|pre|blockquote|tr)$/.test(name)) {
+      parts.push("\n");
+      if (!closing && name === "li") parts.push("• ");
+    }
+  }
+  return parts
+    .join("")
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+function parseBooldeck(html: string): AskForm | null {
+  const deckOpen = /<booldeck\b[^>]*>/i.exec(html);
+  if (!deckOpen) return null;
+  const deckAttr = attrs(deckOpen[0]);
+  const defaultYes = clean(deckAttr.yes ?? "") || "Yes";
+  const defaultNo = clean(deckAttr.no ?? "") || "No";
+  const cards: AskDeckCard[] = [];
+  for (const m of html.matchAll(/<card\b([^>]*)>([\s\S]*?)<\/card>/gi)) {
+    const a = attrs(`<card${m[1]}>`);
+    const body = htmlText(m[2] ?? "");
+    const name = clean(a.name ?? "");
+    if (!name || !body) return { fields: [], supported: false };
+    cards.push({
+      name,
+      body,
+      yes: clean(a.yes ?? "") || defaultYes,
+      no: clean(a.no ?? "") || defaultNo,
+    });
+  }
+  // A form with <booldeck> holds only cards: any other control makes it unsupported.
+  const outside = html.replace(/<booldeck\b[\s\S]*?<\/booldeck>/gi, "");
+  const hasSelectOrText = /<(?:select|textarea)\b/i.test(outside);
+  const hasInput = [...outside.matchAll(/<input\b[^>]*>/gi)].some((m) => (attrs(m[0]).type ?? "text").toLowerCase() !== "hidden");
+  if (!cards.length || hasSelectOrText || hasInput) return { fields: [], supported: false };
+  return { fields: [], deck: { intro: htmlText(outside), cards }, supported: true };
+}
+
+/** Groups of radio buttons and checkboxes in document order, or a `<booldeck>` card deck; `supported` is false when the form has anything else a tap cannot fill in. */
 export function parseAskForm(html: string): AskForm {
+  if (/<booldeck\b|<card\b/i.test(html)) return parseBooldeck(html) ?? { fields: [], supported: false };
   const fields = new Map<string, AskField>();
   const forText = new Map<string, string>();
   let supported = true;
@@ -97,9 +165,20 @@ export const otherRow = (f: AskField) => f.options.length >= 2 && !f.options.som
 /** The rows omp's cursor visits in a field: its enabled options, then "Other" unless an option already says so. */
 const rowCount = (f: AskField) => f.options.filter((o) => !o.disabled).length + (otherRow(f) ? 1 : 0);
 
-export type AskKey = "Up" | "Down" | "Enter" | "Space";
+export type AskKey = "Up" | "Down" | "Left" | "Right" | "Enter" | "Space" | "Escape" | "Tab" | "C-u";
 /** A key, or text typed into the box a row opens. */
 export type AskStep = AskKey | { text: string };
+export type DeckAction = "yes" | "no" | "skip" | "back" | "submit";
+export interface DeckScreenState {
+  /** 0-based index of the current card, or `total` on the summary screen. */
+  index: number;
+  total: number;
+  done: boolean;
+  tally?: string;
+  note?: string;
+  noteEditing?: boolean;
+  previous?: string;
+}
 export interface AskPlan {
   /** Moves the cursor to the top, toggles what must change, and (several questions) rests on Submit. */
   keys: AskStep[];
@@ -178,4 +257,72 @@ function typedAnswers(fields: AskField[], others: unknown): (string | null)[] | 
     out.push(text || null);
   }
   return out;
+}
+
+const cell = (line: string) => line.replace(/^\s*[│┃|]/, "").replace(/[│┃|]\s*$/, "").trim();
+
+/** Live state of an omp `<booldeck>` on the terminal screen, or null when the deck box is not visible. */
+export function deckScreenState(screen: string, expectedTotal: number): DeckScreenState | null {
+  const lines = screen.split("\n");
+  const top = lines.findLastIndex((l) => /^\s*[╭┌─]─*\s*Ask\s*·\s*\d+\s+of\s+\d+\b/.test(l));
+  if (top < 0) return null;
+  const header = /Ask\s*·\s*(\d+)\s+of\s+(\d+)\b/.exec(lines[top]!);
+  if (!header) return null;
+  const pos = Number(header[1]);
+  const total = Number(header[2]);
+  if (!Number.isInteger(pos) || !Number.isInteger(total) || total !== expectedTotal || pos < 1 || pos > total) return null;
+  const inner: string[] = [];
+  let closed = false;
+  for (const l of lines.slice(top + 1)) {
+    if (/^\s*[╰└]/.test(l)) {
+      closed = true;
+      break;
+    }
+    inner.push(cell(l));
+  }
+  if (!closed) return null;
+  const rows = inner.filter(Boolean);
+  const doneAt = rows.findIndex((r) => /That's every card/i.test(r));
+  if (doneAt >= 0) {
+    const next = rows[doneAt + 1];
+    const tally = next && !/sends your answers|goes back|enter send/i.test(next) ? next : undefined;
+    return { index: total, total, done: true, ...(tally && { tally }) };
+  }
+  const footer = rows.at(-1) ?? "";
+  const noteEditing = /blank removes/i.test(footer);
+  // A collapsed/hidden ask bar has no action footer and no card frame.
+  if (!noteEditing && !/(?:skip|back|note|←|→)/i.test(footer)) return null;
+  const previous = rows.find((r) => /^[♥✕»]\s/.test(r));
+  const noteLine = rows.find((r) => /^✎\s+/.test(r));
+  const note = noteLine ? noteLine.replace(/^✎\s+/, "") : undefined;
+  return {
+    index: pos - 1,
+    total,
+    done: false,
+    ...(note !== undefined && { note }),
+    ...(noteEditing && { noteEditing }),
+    ...(previous && { previous }),
+  };
+}
+
+/** Keys to perform one `<booldeck>` step against the verified screen state; null when invalid or out of sync. */
+export function deckPlan(deck: AskDeck, state: DeckScreenState, action: DeckAction, note?: unknown): AskStep[] | null {
+  if (action === "submit") return state.done ? ["Enter"] : null;
+  if (action === "back") return state.index > 0 ? [...(state.noteEditing ? (["Escape"] as const) : []), "Down"] : null;
+  if (state.done || state.index < 0 || state.index >= deck.cards.length) return null;
+  const steps: AskStep[] = [];
+  if (state.noteEditing) steps.push("Escape");
+  if (note !== undefined) {
+    if (typeof note !== "string") return null;
+    const cleaned = note.replace(/\s+/g, " ").trim();
+    if (cleaned.length > MAX_TYPED) return null;
+    steps.push("Up", "C-u");
+    if (cleaned) steps.push({ text: cleaned });
+    steps.push("Enter");
+  }
+  if (action === "yes") steps.push("Right");
+  else if (action === "no") steps.push("Left");
+  else if (action === "skip") steps.push({ text: "s" });
+  else return null;
+  return steps;
 }

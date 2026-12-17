@@ -24,8 +24,8 @@ export async function replyTo(paneId: string, text: string, approvalId?: unknown
   if (approval?.kind === "numbered" || approval?.kind === "buttons") return { ok: false, status: 409, error: "The agent is asking: answer it in the pane; typing there would not reach it." };
   if (approval && approval.id !== approvalId) return { ok: false, status: 409, error: "An approval is waiting that this reply was not written for; open the pane." };
   if (!approval && approvalId !== undefined) return { ok: false, status: 409, error: "That approval has already been answered." };
-  const ask = approval || r.agent !== "omp" ? null : await currentAsk(r);
-  if (ask?.form.fields.length) return { ok: false, status: 409, error: "A form is waiting: answer it with its card in the pane." };
+  const ask = approval || (r.agent !== "omp" && r.agent !== "claude") ? null : await currentAsk(r);
+  if (ask?.form.fields.length || ask?.form.deck) return { ok: false, status: 409, error: "A form is waiting: answer it with its card in the pane." };
   const sent = await sendText(paneId, text.replace(/\n+/g, " "));
   return "ok" in sent && !sent.ok ? sent : { ok: true };
 }

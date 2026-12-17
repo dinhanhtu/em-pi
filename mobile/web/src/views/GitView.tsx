@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { post } from "../api.ts";
 import { gitTabScrollKey } from "../docMemory.ts";
-import { branchLine, filterGitFiles, gitSections } from "../git.ts";
+import { authorLine, branchLine, filterGitFiles, gitSections, remoteUrls } from "../git.ts";
 import { GIT_TAB_KEY, parseGitTab, toggleGitTab } from "../gitTab.ts";
 import { usePoll, useScrollTarget, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
 import { GitCommit } from "../ui/GitCommit.tsx";
+import { CopyButton } from "../ui/CopyButton.tsx";
 import { GitBranches } from "../ui/GitBranches.tsx";
 import { GitDocs } from "../ui/GitDocs.tsx";
 import { GitFiles } from "../ui/GitFiles.tsx";
@@ -90,6 +91,18 @@ export function GitView({ id }: { id: string }) {
             <button aria-expanded={docs} onClick={() => setStoredTab(toggleGitTab(tab, "docs"))}>{docs ? "Changes" : "Docs"}</button>
             <button aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Branches"}</button>
           </div>
+          {r.remotes && (
+            <div className="git-remotes sub">
+              {remoteUrls(r.remotes)}
+              {r.remotes.length > 0 && <CopyButton className="git-meta-copy" label="Copy url" text={() => r.remotes!.map((x) => x.url).join("\n")} onError={(m) => setError(m)} />}
+            </div>
+          )}
+          {r.author && (r.author.name || r.author.email) && (
+            <div className="git-remotes sub" title="The identity git commits with here">
+              commits as {authorLine(r.author)}
+              <CopyButton className="git-meta-copy" label="Copy" text={() => authorLine(r.author!)} onError={(m) => setError(m)} />
+            </div>
+          )}
           <div className="git-sync">
             <button disabled={busy} onClick={() => void run({ action: "fetch" })}>Fetch</button>
             <button data-track="Pull" disabled={busy || !r.branch} onClick={() => sync("pull")}>Pull{r.behind ? ` ↓${r.behind}` : ""}</button>

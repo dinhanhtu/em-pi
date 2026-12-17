@@ -1,4 +1,4 @@
-// GET  /api/panes/<id>/git                       -> {repo: {root, name, branch, head, upstream, ahead, behind, files} | null}
+// GET  /api/panes/<id>/git                       -> {repo: {root, name, branch, head, upstream, ahead, behind, files, remotes, author} | null}
 // GET  /api/panes/<id>/git/branches              -> {branches: [{name, current, upstream}]}
 // GET  /api/panes/<id>/git/diff?path=&staged=1   -> {diff, truncated}
 // GET  /api/panes/<id>/git/log?skip=&limit=&q=&path=&since=&until=   -> {commits: [{hash, short, author, date, refs, subject}], more, capped?}   (current branch, newest first;
@@ -17,7 +17,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { listDocs, readDoc } from "./git-docs.ts";
 import { commitDetail, commitFileDiff, listLog } from "./git-log.ts";
 import { parseLogFilter } from "./git-log-filter.ts";
-import { applyAction, fileDiff, listBranches, parseAction, readStatus, repoRoot } from "./git-ops.ts";
+import { applyAction, defaultAuthor, fileDiff, listBranches, listRemotes, parseAction, readStatus, repoRoot } from "./git-ops.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
@@ -69,11 +69,11 @@ export async function handleGit(req: Request, url: URL, token: string | null): P
     const d = await readDoc(root, url.searchParams.get("path") ?? "");
     return d.ok ? Response.json(d) : fail(d.status, d.error);
   }
-  const status = await readStatus(root);
+  const [status, remotes, author] = await Promise.all([readStatus(root), sub === "diff" ? Promise.resolve([]) : listRemotes(root), sub === "diff" ? Promise.resolve(null) : defaultAuthor(root)]);
   if (!status) return fail(502, "Could not read the repository.");
   if (sub === "diff") {
     const d = await fileDiff(root, status, url.searchParams.get("path") ?? "", url.searchParams.get("staged") === "1");
     return d.ok ? Response.json(d) : fail(404, d.error);
   }
-  return Response.json({ ok: true, repo: { root, name: basename(root), ...status } });
+  return Response.json({ ok: true, repo: { root, name: basename(root), ...status, remotes, author } });
 }

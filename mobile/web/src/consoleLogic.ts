@@ -26,3 +26,18 @@ export function took(started: number, ended: number | null, now = Date.now()): s
   if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)} s`;
   return `${Math.floor(s / 60)}m ${String(Math.floor(s % 60)).padStart(2, "0")}s`;
 }
+/** Whitespace, newlines included, to single spaces: the agent's input is one line, so a log is flattened to fit it. */
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * The message handed to the pane's agent to fix a console run: what was run, how it ended, and the part of its output the
+ * person selected (or the whole of it). When that is too long, the tail is kept, since the error is usually at the end.
+ */
+export function agentAsk(command: string, exit: number | null, part: string, max = 4000): string {
+  const head = `Console command \`${flat(command).slice(0, 800)}\` ${exit ? `failed (exit ${exit})` : "finished"}. Output: `;
+  const tail = " Please fix it.";
+  const log = flat(part);
+  const room = Math.max(0, max - head.length - tail.length);
+  const kept = log.length > room ? `\u2026${log.slice(Math.max(0, log.length - room + 1))}` : log;
+  return `${head}${kept}${tail}`;
+}

@@ -17,7 +17,11 @@ export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<v
       const target = targets.get(pane.paneId);
       if (!target) continue;
       const ask = await currentAsk({ paneId: pane.paneId, pane, target, agent: "omp" } as Resolved);
-      if (!ask || !ask.form.fields.length || !w.fresh(`p:${pane.paneId}:${ask.id}`)) continue;
+      if (!ask || (!ask.form.fields.length && !ask.form.deck) || !w.fresh(`p:${pane.paneId}:${ask.id}`)) continue;
+      if (ask.form.deck) {
+        w.note({ source: "pane" as const, id: pane.paneId, title: ask.form.deck.intro || ask.form.deck.cards[0]?.body || "Card deck", action: "left", why: "a swipe deck needs a person: answer it in the pane or terminal" });
+        continue;
+      }
       const title = ask.form.fields.map((f) => f.question).join(" / ");
       const entry = { source: "pane" as const, id: pane.paneId, title };
       if (!ask.form.supported) {

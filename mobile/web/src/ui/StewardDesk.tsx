@@ -6,6 +6,7 @@ import { canSpeak } from "../speech.ts";
 import { deskGlance, deskPlain, deskSummary, needLine, newlyWaiting } from "../stewardLogic.ts";
 import type { Pane } from "../types.ts";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
+import { StewardOpens } from "./StewardOpens.tsx";
 import { StewardSends } from "./StewardSends.tsx";
 import { useAlertVoiceSwitch } from "./useAlertSpeech.ts";
 import { useStewardNotify } from "./useStewardNotify.ts";
@@ -93,11 +94,11 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
             <span className="steward-title">{deskSummary(desk)}</span>
             {hint && <span className="steward-line">{hint}</span>}
           </span>
-          <ChevronIcon up={open} />
         </button>
         {canSpeak() && (
           <button className="icon-btn steward-icon" aria-label={speaking ? "Stop reading" : "Read the report aloud"} aria-pressed={speaking} data-track="Steward speak" onClick={() => toggle(report.state === "done" && report.text ? report.text : deskPlain(desk))}><SpeakerIcon stop={speaking} /></button>
         )}
+        <button className="icon-btn steward-chev" aria-label={open ? "Hide the steward's controls" : "Show the steward's controls"} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronIcon up={open} /></button>
       </div>
       {desk.waiting.slice(0, SHOWN).map((p) => (
         <a key={p.paneId} className="desk-need" data-track="Open pane" href={paneHash(p.paneId)}>
@@ -108,6 +109,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
       {desk.waiting.length > SHOWN && <p className="sub">and {desk.waiting.length - SHOWN} more below</p>}
       <StewardReport report={report} open={open} />
       <StewardSends key={report.at ?? 0} sends={report.sends} />
+      <StewardOpens key={report.at ?? 0} names={report.opens} />
       {open && <StewardTalk report={report} ask={ask} prefs={prefs} tell={tell} autoLabel="Report when a pane needs me" autoTitle="Write a report each time a pane starts waiting for you (one model call each)" voiceTitle="Say who needs you when a pane starts waiting, and read each answer" alerts={canSpeak() ? alerts : undefined} notify={{ ...notify, title: "When an agent finishes or needs you, the notification says it in a sentence a cheap model writes (a few seconds later, even with the app closed)" }} />}
     </section>
   );

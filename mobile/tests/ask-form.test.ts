@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { askPlan, parseAskForm } from "../ask-form.ts";
+import { askPlan, deckPlan, deckScreenState, parseAskForm } from "../ask-form.ts";
 import { dialogShowsForm, restsOnSubmit } from "../ask-routes.ts";
 
 const radio = (name: string, labels: string[], attr = (_: number) => "") => `<fieldset><legend>${name}?</legend>${labels.map((l, i) => `<label><input type="radio" name="${name}" value="${l}"${attr(i)}> ${l}</label>`).join("\n")}</fieldset>`;
@@ -23,12 +23,28 @@ describe("parseAskForm", () => {
     expect(f.fields[0]?.options.map((o) => o.label)).toEqual(["One", "Two"]);
   });
 
-  test("a form with a text box, dropdown, swipe card or an unchoosable group is left to the terminal", () => {
+  test("a form with a text box, dropdown or an unchoosable group is left to the terminal", () => {
     expect(form(radio("a", ["x", "y"]), '<input type="text" name="why">').supported).toBe(false);
     expect(form('<select name="s"><option>a</option></select>').supported).toBe(false);
-    expect(form("<booldeck><card name='c'><p>?</p></card></booldeck>").supported).toBe(false);
     expect(form(radio("a", ["x", "y"], () => " disabled")).supported).toBe(false);
     expect(parseAskForm("<form><p>nothing to pick</p></form>").supported).toBe(false);
+  });
+
+  test("parses a <booldeck> swipe deck with intro, per-card labels and image alt text", () => {
+    const f = parseAskForm(
+      '<form><p>23 projects stale &amp; big.</p><booldeck yes="Delete" no="Keep"><card name="a"><p><b>vms</b> — 1164MB</p></card><card name="b" yes="Drop"><img src="x.png" alt="Shot"><p>old cache</p></card></booldeck></form>',
+    );
+    expect(f.supported).toBe(true);
+    expect(f.fields).toEqual([]);
+    expect(f.deck).toEqual({
+      intro: "23 projects stale & big.",
+      cards: [
+        { name: "a", body: "vms — 1164MB", yes: "Delete", no: "Keep" },
+        { name: "b", body: "[Shot]\nold cache", yes: "Drop", no: "Keep" },
+      ],
+    });
+    expect(parseAskForm('<form><booldeck><card name="a"><p>x</p></card></booldeck><input type="text" name="why"></form>').supported).toBe(false);
+    expect(parseAskForm("<form><booldeck></booldeck></form>").supported).toBe(false);
   });
 });
 
@@ -117,5 +133,58 @@ describe("reading the terminal", () => {
     expect(restsOnSubmit(box("q", "│ ❯ Submit │"), 0, 2)).toBe(true);
     expect(restsOnSubmit(box("q", "│   Submit │"), 0, 2)).toBe(false);
     expect(restsOnSubmit(box("q", "│ ❯ Submit │"), 1, 2)).toBe(false);
+  });
+});
+
+describe("booldeck screen state and keys", () => {
+  const deck = parseAskForm('<form><booldeck yes="Delete" no="Keep"><card name="a"><p>a</p></card><card name="b"><p>b</p></card><card name="c"><p>c</p></card></booldeck></form>').deck!;
+  const cardScreen = [
+    "╭─ Ask · 2 of 3 ────────────────╮",
+    "│ ✕ Keep  a                     │",
+    "│ ┌───────────────────────────┐ │",
+    "│ │ b                         │ │",
+    "│ └───────────────────────────┘ │",
+    "│ ✎ wait for md summary         │",
+    "│ ● ◉ ○                         │",
+    "│ ← Keep · → Delete · ↑ note · s skip · ↓ back │",
+    "╰───────────────────────────────╯",
+  ].join("\n");
+  const doneScreen = [
+    "╭─ Ask · 3 of 3 ────────────────╮",
+    "│ That's every card             │",
+    "│ 1 Delete · 1 Keep · 1 skipped │",
+    "│ Enter send · ↓ back           │",
+    "╰───────────────────────────────╯",
+  ].join("\n");
+
+  test("reads current card index, previous verdict, saved note, and summary screen", () => {
+    expect(deckScreenState(cardScreen, 3)).toEqual({
+      index: 1,
+      total: 3,
+      done: false,
+      note: "wait for md summary",
+      previous: "✕ Keep  a",
+    });
+    expect(deckScreenState(doneScreen, 3)).toEqual({
+      index: 3,
+      total: 3,
+      done: true,
+      tally: "1 Delete · 1 Keep · 1 skipped",
+    });
+    expect(deckScreenState("╭─ Ask · 2 of 3 ─╮\n│ b │\n╰──╯", 3)).toBeNull(); // collapsed/hidden bar has no footer
+  });
+
+  test("plans right/left/skip/back/submit and optional note replacement", () => {
+    const s = deckScreenState(cardScreen, 3)!;
+    expect(deckPlan(deck, s, "yes")).toEqual(["Right"]);
+    expect(deckPlan(deck, s, "no")).toEqual(["Left"]);
+    expect(deckPlan(deck, s, "skip")).toEqual([{ text: "s" }]);
+    expect(deckPlan(deck, s, "back")).toEqual(["Down"]);
+    expect(deckPlan(deck, s, "submit")).toBeNull();
+    expect(deckPlan(deck, s, "yes", "  save\nfirst ")).toEqual(["Up", "C-u", { text: "save first" }, "Enter", "Right"]);
+    const d = deckScreenState(doneScreen, 3)!;
+    expect(deckPlan(deck, d, "submit")).toEqual(["Enter"]);
+    expect(deckPlan(deck, d, "back")).toEqual(["Down"]);
+    expect(deckPlan(deck, d, "yes")).toBeNull();
   });
 });

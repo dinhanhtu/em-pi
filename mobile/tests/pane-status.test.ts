@@ -15,6 +15,8 @@ describe("paneStatus", () => {
   });
   test("a question at the end of quiet output needs you, and wins over working", () => {
     expect(paneStatus("claude", "Run the tests? (y/n)", false, null)).toBe("attention");
+    const claudeMenu = ["────────────", "Which database?", " ❯ 1. Postgres", "   2. SQLite", " Esc to cancel"].join("\n");
+    expect(paneStatus("claude", claudeMenu, true, null)).toBe("attention");
   });
 });
 

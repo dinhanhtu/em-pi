@@ -6,6 +6,7 @@ import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import type { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
 import { APPROVAL_AGENTS } from "./approval.ts";
 import { approvalOf, DEEP_LINES } from "./approval-deep.ts";
+import { parseClaudeAsk } from "./claude-ask.ts";
 import { openAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { inferStatus, wantsYesNo } from "./status.ts";
@@ -30,13 +31,22 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
     if (target) lastPromptCached(pane, target, now); // finds the session file the ask check reads
     const file = target ? sessionFileCached(pane.paneId) : null;
-    const ask = file !== null ? openAsk(file) : null;
+    const ompAsk = file !== null ? openAsk(file) : null;
     const approval = APPROVAL_AGENTS.has(agent) ? await approvalOf(text, () => (target ? captureTarget(target, DEEP_LINES) : capturePane(pane.paneId, DEEP_LINES))) : null;
+    const claudeAsk = !approval && agent === "claude" ? parseClaudeAsk(text) : null;
+    const ask = ompAsk ?? (claudeAsk ? { id: claudeAsk.id, form: claudeAsk.form } : null);
     const asking = inferStatus(text, false, ask !== null || approval !== null) === "attention";
     // The tool box above an approval dialog keeps counting elapsed seconds, so the dialog itself says whether the screen has settled.
-    if (waits.observe(pane.paneId, approval ? hash(approval.id) : h, asking, now, approval ? APPROVAL_SETTLE_MS : undefined)) {
+    const settleKey = approval ? hash(approval.id) : claudeAsk ? hash(claudeAsk.id) : h;
+    const settleMs = approval || claudeAsk ? APPROVAL_SETTLE_MS : undefined;
+    if (waits.observe(pane.paneId, settleKey, asking, now, settleMs)) {
       const first = ask?.form.fields[0];
-      const question = first?.question ? [first.question, ...first.options.map((o, i) => `${i + 1}. ${o.label}`)].join(" ") : last;
+      const deck = ask?.form.deck;
+      const question = first?.question
+        ? [first.question, ...first.options.map((o, i) => `${i + 1}. ${o.label}`)].join(" ")
+        : deck
+          ? [deck.intro, deck.cards[0]?.body].filter(Boolean).join(" — ") || last
+          : last;
       await notifier.needsYou({ paneId: pane.paneId, agent, project: basename(pane.cwd), question, yesNo: ask === null && approval === null && wantsYesNo(text), ...(approval && { approval }), ...(ask && { form: true }) });
     }
     if (!tracker.observe(pane.paneId, h, now)) continue;

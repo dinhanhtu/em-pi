@@ -170,6 +170,19 @@ describe("rex keys and capture", () => {
     expect(withHistory.trimEnd().split("\n")[0]).toBe("line 7");
   });
 
+  test("a colour capture keeps the colour and drops the hyperlinks and CRs the reader cannot draw", async () => {
+    const formats: string[] = [];
+    const run = async (args: string[]) => {
+      if (args[0] === "capture") {
+        formats.push(args.find((a) => a.startsWith("--format"))!);
+        return "\x1b[0m\x1b[38;2;255;85;85mred\x1b[0m \x1b]8;;file:///a\x1b\\a.ts\x1b]8;;\x1b\\\r\n\x1b[0m   \r\n";
+      }
+      return JSON.stringify({ rows: 24, columns: 80 });
+    };
+    expect(await rexCapture("rx:abc123", 0, true, run)).toBe("\x1b[0m\x1b[38;2;255;85;85mred\x1b[0m a.ts\n");
+    expect(formats).toEqual(["--format=vt"]);
+  });
+
   test("a dead block captures as empty text", async () => {
     expect(await rexCapture("rx:deadbe", 30, false, async () => null)).toBe("");
   });

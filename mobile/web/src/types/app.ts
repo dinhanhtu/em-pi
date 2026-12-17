@@ -21,14 +21,38 @@ export interface Snippet {
 export interface AskField {
   question: string;
   multi: boolean;
-  options: { label: string; checked: boolean; disabled: boolean }[];
+  options: { label: string; description?: string; checked: boolean; disabled: boolean }[];
   /** The question takes a typed answer (omp's "Other" row). */
   other?: boolean;
+}
+
+export interface AskDeckCard {
+  name: string;
+  body: string;
+  yes: string;
+  no: string;
+}
+
+export interface AskDeck {
+  intro: string;
+  cards: AskDeckCard[];
+}
+
+export interface AskDeckState {
+  index: number;
+  total: number;
+  done: boolean;
+  tally?: string;
+  note?: string;
+  noteEditing?: boolean;
+  previous?: string;
 }
 
 export interface AskInfo {
   id: string;
   fields: AskField[];
+  deck?: AskDeck;
+  deckState?: AskDeckState | null;
   supported: boolean;
 }
 

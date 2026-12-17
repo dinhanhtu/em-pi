@@ -1,7 +1,7 @@
 // How the git view groups and names a status. Kept out of the components so it is unit-tested with bun.
 
 import { agoLabel, filterWords } from "./logic.ts";
-import type { GitBranch, GitFile } from "./types.ts";
+import type { GitAuthor, GitBranch, GitFile, GitRemote, Pane } from "./types.ts";
 
 export interface GitSections {
   conflicts: GitFile[];
@@ -37,6 +37,50 @@ export function filterGitFiles(files: GitFile[], query: string): GitFile[] {
 /** Branches whose name or upstream contains every typed word (any case, any order). */
 export function filterBranches(branches: GitBranch[], query: string): GitBranch[] {
   return filterWords(branches, query, (b) => `${b.name} ${b.upstream ?? ""}`);
+}
+
+/** "git@github.com:user/repo.git" or "https://github.com/user/repo.git" -> "github.com/user/repo". */
+export function shortRemoteUrl(url: string): string {
+  const scp = /^[^@]+@([^:]+):(.+)$/.exec(url.trim());
+  const cleaned = scp ? `${scp[1]}/${scp[2]}` : url.trim().replace(/^[a-z+]+:\/\/(?:[^@]+@)?/i, "");
+  return cleaned.replace(/\/+$/, "").replace(/\.git$/i, "");
+}
+
+/** Concise label for the pane toolbar's Git chip, showing remote tracking and ahead/behind counts. */
+export function gitChipText(git: Pane["git"]): string {
+  if (!git) return "Git";
+  if (git.upstream) {
+    const sync = [git.ahead > 0 ? `↑${git.ahead}` : "", git.behind > 0 ? `↓${git.behind}` : ""].filter(Boolean).join(" ");
+    return `Git · ${git.upstream}${sync ? ` ${sync}` : ""}`;
+  }
+  if (git.remote) return `Git · ${git.remote.name}`;
+  return "Git · local";
+}
+
+/** Tooltip / accessible description for the Git chip with branch, upstream, sync and remote URL. */
+export function gitChipTitle(git: Pane["git"]): string {
+  if (!git) return "Git";
+  const head = git.branch ?? (git.head ? `detached ${git.head}` : "detached");
+  const track = git.upstream ? `tracking ${git.upstream}` : "no upstream";
+  const sync = [git.ahead > 0 ? `${git.ahead} ahead` : "", git.behind > 0 ? `${git.behind} behind` : ""].filter(Boolean).join(", ");
+  const remote = git.remote ? `${git.remote.name}: ${shortRemoteUrl(git.remote.url)}` : "no remote";
+  return [head, track, sync, remote].filter(Boolean).join(" · ");
+}
+
+/** Formatted remote list for the Git view header. */
+export function remoteSummary(remotes: GitRemote[] | undefined): string {
+  if (!remotes || remotes.length === 0) return "No remote configured";
+  return remotes.map((r) => `${r.name} · ${shortRemoteUrl(r.url)}`).join("  ·  ");
+}
+/** Each remote with its raw URL ("origin: git@github.com:user/repo.git"), the form you would paste into a terminal. */
+export function remoteUrls(remotes: GitRemote[] | undefined): string {
+  if (!remotes || remotes.length === 0) return "No remote configured";
+  return remotes.map((r) => `${r.name}: ${r.url}`).join("  ·  ");
+}
+/** "Ada Lovelace <ada@example.com>" for the identity commits are authored as; empty when git has none set. */
+export function authorLine(a: GitAuthor | null | undefined): string {
+  if (!a) return "";
+  return a.email ? `${a.name} <${a.email}>` : a.name;
 }
 
 /** "main · 2 ahead, 1 behind of origin/main"; "feat · up to date" with an upstream; just the name without one. */

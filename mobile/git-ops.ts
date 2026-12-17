@@ -25,6 +25,37 @@ export interface Branch {
   upstream: string | null;
 }
 
+export interface GitRemote {
+  name: string;
+  url: string;
+}
+
+export interface GitAuthor {
+  name: string;
+  email: string;
+}
+
+/** The identity git commits with here: the effective user.name/user.email (repository, then global, then system). */
+export async function defaultAuthor(root: string): Promise<GitAuthor | null> {
+  const [name, email] = await Promise.all([git(root, ["config", "--get", "user.name"]), git(root, ["config", "--get", "user.email"])]);
+  const n = name.out.trim();
+  const e = email.out.trim();
+  return n || e ? { name: n, email: e } : null;
+}
+
+export async function listRemotes(root: string): Promise<GitRemote[]> {
+  const r = await git(root, ["remote", "-v"]);
+  if (!r.ok) return [];
+  const seen = new Map<string, string>();
+  for (const line of r.out.split("\n")) {
+    const m = /^([^\t]+)\t(.+?)(?:\s+\((fetch|push)\))?$/.exec(line.trim());
+    if (!m) continue;
+    const [, name, url, kind] = m;
+    if (!seen.has(name!) || kind === "fetch") seen.set(name!, url!);
+  }
+  return Array.from(seen, ([name, url]) => ({ name, url }));
+}
+
 export async function listBranches(root: string): Promise<Branch[]> {
   const r = await git(root, ["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)\t%(refname:short)\t%(upstream:short)", "refs/heads"]);
   return r.out

@@ -9,6 +9,7 @@
 // an access token. Set MOBILE_DASHBOARD_TOKEN or ~/.config/em-pi/mobile-token
 // before exposing this beyond localhost. See mobile/README.md.
 
+import { basename } from "node:path";
 import { isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
 import { QuotaWatch } from "./quota-watch.ts";
@@ -28,6 +29,7 @@ import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
 import { takeWatch } from "./pane-watches.ts";
 import { CommandWatch } from "./command-watch.ts";
+import { finishNote, onRunFinish } from "./console-runs.ts";
 import { queue } from "./queued.ts";
 import { startQueueRunner } from "./queue-start.ts";
 import { startAgentMemory } from "./agent-restore.ts";
@@ -77,6 +79,10 @@ new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true
 startQueueRunner(queue(), deliver);
 new GateWatch(deliver).start();
 new CommandWatch(deliver).start();
+// A long command run from the phone's Console announces itself when it ends, the same way a watched pane does.
+onRunFinish((r) => {
+  void deliver({ title: `Console finished · ${basename(r.cwd)}`, body: finishNote(r), paneId: r.paneId, tag: `console-${r.id}`, kind: "finish" });
+});
 new RoutineWatch(deliver).start();
 new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, paneAsks(TOKEN), deliver).start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };

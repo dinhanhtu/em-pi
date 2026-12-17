@@ -2,6 +2,7 @@
 
 import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
 import { confirmCutOff } from "./approval-deep.ts";
+import { parseClaudeAsk } from "./claude-ask.ts";
 import { statSync } from "node:fs";
 import { ompTurn } from "./omp-turn.ts";
 import { runStart } from "./omp-run-start.ts";
@@ -11,7 +12,10 @@ import { inferStatus, type PaneStatus } from "./status.ts";
 /** `file` is the omp session log, when known: an open ask form there needs you whatever the screen shows. */
 export function paneStatus(agent: string | null, captured: string, busy: boolean, file: string | null): PaneStatus {
   if (!agent) return "idle";
-  const asking = (file !== null && hasPendingAsk(file)) || (APPROVAL_AGENTS.has(agent) && (parseApproval(captured) !== null || confirmCutOff(captured)));
+  const asking =
+    (file !== null && hasPendingAsk(file)) ||
+    (APPROVAL_AGENTS.has(agent) && (parseApproval(captured) !== null || confirmCutOff(captured))) ||
+    (agent === "claude" && parseClaudeAsk(captured) !== null);
   return inferStatus(captured, busy, asking);
 }
 

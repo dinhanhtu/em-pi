@@ -561,9 +561,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   quick-key rows above the message box (to give the screen more room). *More* shows the rest: Wrap/Fit,
   Clear and Session. Both choices are remembered on the phone; the keys start shown and More starts closed.
   The pane reads through *Screen* / *Transcript* and types through *Console*, so there is no **Terminal** button in the
-  row: the live ttyd terminal is opened from *Open a project* → *term*. A rex pane (its id starts `rx:`)
+  row any more — the live ttyd terminal is opened from *Open a project* → *term*. A rex pane (its id starts `rx:`)
   has no session to attach, so the server refuses a terminal for it, and the message box plus *Keys* are how that pane is
   typed into.
+- **Console finishes announce themselves**: a command run from *Console* that took 10 seconds or more sends a
+  *Console finished · <project>* notification (push and the app stream, and into the alert log, under the *finish*
+  setting) with the exit code and the last line it printed, and the pane's **Console** chip shows how many such results
+  you have not opened (`Console (2)`). Opening *Console* clears the count. A quick command does neither, so the badge
+  means "something you were waiting for is ready". `GET /api/panes/:id/console/badge`.
 - **Top** in the transcript (next to *Select*): goes to the true first message of the session. A long session
   is read from its end in pages, so older messages sit behind *Load earlier* (or arrive on their own once you
   scroll to the top of the loaded text); when there are some, *Top* is
@@ -633,8 +638,14 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   not caught up. Keys are sent blind, so it first checks that the session log still shows the same `ask` open and that
   the dialog (and its first question) is on the pane's screen; with several questions it checks again, before the final
   Enter, that every question counts as answered and the cursor rests on *Submit*, and otherwise leaves the form for you
-  to finish in the terminal. A form with a text box, dropdown or swipe cards, and per-option notes, are
-  left to the terminal (the card says so). Verified against omp 19.4.3's dialog; a different omp release may move keys.
+  to finish in the terminal. **Swipe decks** (`<booldeck>` with `<card name="…">` in omp) are shown card-by-card too,
+  synced to the live card (`Ask · N of M`) on screen: each tap sends `Right` (yes), `Left` (no), `s` (skip), `Down`
+  (back), an optional card note (`Up` + `Ctrl+U` + text + `Enter`), or `Enter` on the final summary screen.
+  **Claude Code choices** (`AskUserQuestion`, plan implementation choices, and *Review your answers*, excluding Yes/No
+  approvals which stay in the approval card) also appear in `AskPanel` via `parseClaudeAsk`: single-select, multi-select
+  checkboxes, and *Type something* / *Other* rows walk the cursor and press `Space`/`Enter`/`Tab`.
+  A form with a text box or dropdown, and per-option notes on radio/checkbox forms, are left to the terminal (the card says so).
+  Verified against omp 19.4.3 / 19.7.0; a different release may move keys.
 - **Approve or deny an omp tool prompt** (omp asks "Allow tool: bash" before running a tool it was not told to trust; it
   shows only on screen, so `approval.ts` reads it from the pane). In an omp pane the card above the keys shows the tool,
   what it would run and one button per choice (*Approve*, *Approve <tool> for this session*, *Deny*). The needs-you push
@@ -937,7 +948,7 @@ In a pane's Git view, **Docs** lists the Markdown files (`*.md`, `*.markdown`) a
 
 ## Terminal from a pane
 
-The live **Terminal** view (ttyd) is opened from *Open a project* → *term* (it is not a button in a pane's row,
+The live **Terminal** view (ttyd) is opened from *Open a project* → *term* (it is no longer a button in a pane's row,
 since the pane reads through *Screen* / *Transcript* and types through *Console*).
 
 - **Terminal** (`POST /api/panes/:id/terminal`, then `/term/<n>/`): starts `ttyd` for that pane
@@ -1212,7 +1223,8 @@ It only reports: the model runs with no tools and nothing is typed into the pane
 - `POST /api/steward` `{ask?, focus?, model?}` is the same for all agent panes at once (the desk above the pane list: who
   needs you, what is worth a look, and "which first?"); the job is polled on the same `GET /api/steward/:id`. A question that names
   a pane or project adds its transcript; the poll may carry `sends: [{paneId, name, text}]`, messages the steward proposes for panes
-  the question named, which the phone types in only on a tap (`POST /api/panes/:id/reply`).
+  the question named, which the phone types in only on a tap (`POST /api/panes/:id/reply`), and `opens: [name]`, the projects it
+  named that have no agent open, each offered as an *Open* card that calls `POST /api/projects/open` `{name, agent: "omp"}` on a tap.
 - `GET /api/tell` returns `{direct}`, the "Send commands without asking" switch (off by default, kept in `tell.json`); `POST /api/tell`
   `{direct}` sets it. `POST /api/tell` `{text, from?, send?}` reads "tell raspberry to run the tests" without a model: `{kind:
   none|self|ambiguous|match|start}`; `start` is a project folder named in full with no agent in it: with `send` or the switch on, omp is

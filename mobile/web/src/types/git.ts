@@ -7,6 +7,15 @@ export interface GitFile {
   conflict?: boolean;
 }
 
+export interface GitRemote {
+  name: string;
+  url: string;
+}
+export interface GitAuthor {
+  name: string;
+  email: string;
+}
+
 export interface GitRepo {
   root: string;
   name: string;
@@ -16,6 +25,9 @@ export interface GitRepo {
   ahead: number;
   behind: number;
   files: GitFile[];
+  remotes?: GitRemote[];
+  /** The identity git commits with here, or null when neither user.name nor user.email is set. */
+  author?: GitAuthor | null;
 }
 
 export interface GitCommit {

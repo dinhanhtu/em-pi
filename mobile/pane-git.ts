@@ -1,6 +1,7 @@
 // The branch and the uncommitted count of each pane's folder, for the Panes list. A git call per pane on every poll would be
 // a lot of processes, so a folder is read in the background, at most once per TTL, and the list shows the last answer.
 
+import { listRemotes, type GitRemote } from "./git-ops.ts";
 import { readStatusQuick } from "./git-run.ts";
 import type { GitStatus } from "./git-status.ts";
 
@@ -13,6 +14,8 @@ export interface PaneGit {
   changed: number;
   ahead: number;
   behind: number;
+  upstream: string | null;
+  remote: GitRemote | null;
 }
 
 export interface PaneGitReader {
@@ -24,7 +27,23 @@ export interface PaneGitReader {
 
 const TTL_MS = 20_000;
 
-export function paneGitReader(read: (cwd: string) => Promise<GitStatus | null>, ttl = TTL_MS): PaneGitReader {
+/** Picks the remote matching the upstream tracking branch, else `origin`, else the first remote. */
+export function pickRemote(remotes: GitRemote[], upstream: string | null): GitRemote | null {
+  if (remotes.length === 0) return null;
+  if (upstream) {
+    const matched = remotes
+      .filter((r) => upstream.startsWith(`${r.name}/`))
+      .sort((a, b) => b.name.length - a.name.length)[0];
+    if (matched) return matched;
+  }
+  return remotes.find((r) => r.name === "origin") ?? remotes[0] ?? null;
+}
+
+export function paneGitReader(
+  read: (cwd: string) => Promise<GitStatus | null>,
+  ttl = TTL_MS,
+  readRemotes?: (cwd: string) => Promise<GitRemote[]>,
+): PaneGitReader {
   const known = new Map<string, { at: number; value: PaneGit | null; reading: boolean }>();
   return {
     of(cwd, now = Date.now()) {
@@ -34,7 +53,19 @@ export function paneGitReader(read: (cwd: string) => Promise<GitStatus | null>, 
         e.reading = true;
         const entry = e;
         read(cwd)
-          .then((s) => (entry.value = s ? { branch: s.branch, head: s.head, changed: s.files.length, ahead: s.ahead, behind: s.behind } : null))
+          .then(async (s) => {
+            if (!s) return (entry.value = null);
+            const remotes = readRemotes ? await readRemotes(cwd).catch(() => []) : [];
+            return (entry.value = {
+              branch: s.branch,
+              head: s.head,
+              changed: s.files.length,
+              ahead: s.ahead,
+              behind: s.behind,
+              upstream: s.upstream,
+              remote: pickRemote(remotes, s.upstream),
+            });
+          })
           .catch(() => (entry.value = null))
           .finally(() => {
             entry.reading = false;
@@ -50,4 +81,4 @@ export function paneGitReader(read: (cwd: string) => Promise<GitStatus | null>, 
 }
 
 let shared: PaneGitReader | null = null;
-export const paneGits = () => (shared ??= paneGitReader(readStatusQuick));
+export const paneGits = () => (shared ??= paneGitReader(readStatusQuick, TTL_MS, listRemotes));

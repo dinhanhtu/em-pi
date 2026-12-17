@@ -11,6 +11,7 @@ import { $ } from "bun";
 import { existsSync, statSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import { lastGood, resetLastGood } from "./rex-stale.ts";
+import { blankRow, vtToSgr } from "./rex-vt.ts";
 import type { PaneInfo } from "./tmux.ts";
 
 export const REX_PREFIX = "rx:";
@@ -165,15 +166,14 @@ export function resetRexCache(): void {
 
 // --- reading and typing --------------------------------------------------------------------------------------
 
-/** The block's screen plus `lines` above it, as tmux's capture-pane -S -lines. `color` has no rex equivalent: text. */
+/** The block's screen plus `lines` above it, as tmux's capture-pane -S -lines; `color` keeps the colour as SGR, as capture-pane -e. */
 export async function rexCapture(paneId: string, lines = 30, color = false, run: Run = realRun): Promise<string> {
-  void color;
   const short = blockOf(paneId);
-  const out = await run(["capture", "-b", short, "--format=text", "--trim"]);
+  const out = await run(["capture", "-b", short, color ? "--format=vt" : "--format=text", "--trim"]);
   if (out === null) return "";
   const want = (await rowsOf(run, short)) + (lines > 0 ? lines : 0);
-  const all = out.split("\n");
-  while (all.length && !all[all.length - 1]!.trim()) all.pop();
+  const all = (color ? vtToSgr(out) : out).split("\n");
+  while (all.length && blankRow(all[all.length - 1]!)) all.pop();
   return all.slice(-want).join("\n") + "\n";
 }
 

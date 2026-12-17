@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
-import type { AskInfo } from "../types.ts";
+import type { AskDeck, AskDeckState, AskInfo } from "../types.ts";
 import { GhostInput } from "./GhostInput.tsx";
 
 /** What the form already has ticked: the last radio, every checkbox. */
@@ -12,7 +12,9 @@ function initial(ask: AskInfo): number[][] {
   });
 }
 
-function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone: () => void }) {
+type PostAskResult = { ok: boolean; done?: boolean; ask?: AskInfo | null };
+
+function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskInfo; onUpdate: (next: AskInfo | null) => void; onDone: () => void }) {
   const [picks, setPicks] = useState(() => initial(ask));
   const [typed, setTyped] = useState<string[]>(() => ask.fields.map(() => ""));
   const [sending, setSending] = useState(false);
@@ -33,8 +35,9 @@ function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone
     setSending(true);
     setError(null);
     try {
-      await post(`/api/panes/${encodeURIComponent(paneId)}/ask`, { id: ask.id, answers: picks, others: typed.map((t) => t.trim() || null) });
-      onDone();
+      const res = await post<PostAskResult>(`/api/panes/${encodeURIComponent(paneId)}/ask`, { id: ask.id, answers: picks, others: typed.map((t) => t.trim() || null) });
+      if (res.done === false && res.ask) onUpdate(res.ask);
+      else onDone();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -50,7 +53,10 @@ function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone
           {q.options.map((o, oi) => (
             <label key={oi} className="ask-opt" data-track="Answer option">
               <input type={q.multi ? "checkbox" : "radio"} name={`ask-${qi}`} disabled={o.disabled} checked={picks[qi]!.includes(oi)} onChange={() => choose(qi, oi)} />
-              <span>{o.label}</span>
+              <span>
+                {o.label}
+                {o.description && <small>{o.description}</small>}
+              </span>
             </label>
           ))}
           {q.other && (
@@ -67,26 +73,156 @@ function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone
   );
 }
 
-/** The open ask form of an omp pane, when there is one. Forms that need typing are left to the terminal. */
+function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone }: {
+  paneId: string;
+  askId: string;
+  deck: AskDeck;
+  state: AskDeckState | null | undefined;
+  onUpdate: (next: AskInfo | null) => void;
+  onDone: () => void;
+}) {
+  const [note, setNote] = useState(state?.note ?? "");
+  const [noteDirty, setNoteDirty] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNote(state?.note ?? "");
+    setNoteDirty(false);
+  }, [state?.index, state?.note]);
+
+  if (!state) {
+    return (
+      <section className="ask-panel" aria-label="The agent is asking">
+        <p className="ask-note">A swipe deck ({deck.cards.length} cards) is open, but not visible in the terminal right now.</p>
+      </section>
+    );
+  }
+
+  const act = async (action: "yes" | "no" | "skip" | "back" | "submit") => {
+    setSending(action);
+    setError(null);
+    try {
+      const payload: { index: number; action: string; note?: string } = { index: state.index, action };
+      if ((action === "yes" || action === "no" || action === "skip") && noteDirty) payload.note = note;
+      const res = await post<PostAskResult>(`/api/panes/${encodeURIComponent(paneId)}/ask`, { id: askId, deck: payload });
+      if (action === "submit" || res.done) {
+        onDone();
+      } else if (res.ask) {
+        setNote(res.ask.deckState?.note ?? "");
+        setNoteDirty(false);
+        onUpdate(res.ask);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSending(null);
+    }
+  };
+
+  const card = !state.done ? deck.cards[state.index] : undefined;
+
+  return (
+    <section className="ask-panel ask-deck" aria-label="The agent is asking">
+      <div className="ask-deck-head">
+        <strong>{state.done ? `All ${state.total} cards answered` : `Card ${state.index + 1} of ${state.total}`}</strong>
+        <div className="ask-deck-pips" aria-hidden="true">
+          {deck.cards.map((_, i) => (
+            <span key={i} className={i === state.index ? "pip current" : i < state.index || state.done ? "pip seen" : "pip"} />
+          ))}
+        </div>
+      </div>
+      {deck.intro && <p className="ask-note">{deck.intro}</p>}
+      {state.previous && <div className="ask-deck-prev">{state.previous}</div>}
+      {state.done ? (
+        <>
+          <div className="ask-deck-card ask-deck-summary">
+            <strong>That&apos;s every card</strong>
+            {state.tally && <span>{state.tally}</span>}
+          </div>
+          {error && <div className="error" role="alert">{error}</div>}
+          <div className="ask-deck-actions">
+            {state.total > 0 && <button disabled={sending !== null} onClick={() => void act("back")}>{sending === "back" ? "Going back…" : "← Back"}</button>}
+            <button className="primary" disabled={sending !== null} onClick={() => void act("submit")}>{sending === "submit" ? "Sending…" : "Send answers"}</button>
+          </div>
+        </>
+      ) : card ? (
+        <>
+          <div className="ask-deck-card">{card.body}</div>
+          <label className="ask-other ask-note-row">
+            <span>Note (optional)</span>
+            <GhostInput
+              type="text"
+              value={noteDirty ? note : (state.note ?? note)}
+              maxLength={300}
+              placeholder="Optional note for this card"
+              autoCapitalize="sentences"
+              onValue={(v) => { setNote(v); setNoteDirty(true); }}
+            />
+          </label>
+          {error && <div className="error" role="alert">{error}</div>}
+          <div className="ask-deck-actions">
+            <button className="danger" disabled={sending !== null} onClick={() => void act("no")}>{sending === "no" ? "…" : `← ${card.no}`}</button>
+            <button disabled={sending !== null} onClick={() => void act("skip")}>{sending === "skip" ? "…" : "Skip"}</button>
+            <button className="primary" disabled={sending !== null} onClick={() => void act("yes")}>{sending === "yes" ? "…" : `${card.yes} →`}</button>
+          </div>
+          {state.index > 0 && (
+            <button className="ask-deck-back" disabled={sending !== null} onClick={() => void act("back")}>{sending === "back" ? "Going back…" : "↓ Back to previous card"}</button>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/** The open ask form, swipe deck, or Claude choice menu of a pane, when there is one. Forms that need typing are left to the terminal. */
 export function AskPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: () => void }) {
   const open = usePoll<{ ask: AskInfo | null }>(`/api/panes/${encodeURIComponent(paneId)}/ask`, 3000);
-  const ask = open.data?.ask;
+  const [override, setOverride] = useState<{ ask: AskInfo | null; base: AskInfo | null | undefined } | null>(null);
+  const polled = open.data?.ask;
+  const ask = override && polled === override.base ? override.ask : polled;
   if (!ask) return null;
-  if (ask.supported) return <AskForm key={ask.id} paneId={paneId} ask={ask} onDone={() => { open.reload(); onAnswered?.(); }} />;
-  // A tap cannot fill it in, but the question and its options are still worth reading on a phone, where there is no terminal to look at.
+  if (!ask.supported) {
+    // A tap cannot fill it in, but the question and its options are still worth reading on a phone, where there is no terminal to look at.
+    return (
+      <section className="ask-panel" aria-label="The agent is asking">
+        {ask.fields.map((q, qi) => (
+          <fieldset key={qi}>
+            <legend>{q.question}</legend>
+            <ol className="ask-read">
+              {q.options.map((o, oi) => (
+                <li key={oi}>
+                  {o.label}
+                  {o.description && <small>{o.description}</small>}
+                </li>
+              ))}
+            </ol>
+          </fieldset>
+        ))}
+        <p className="ask-note">This one needs typing, so it cannot be answered by tapping. Answer it with Keys (Up/Down, Space, Enter) and the message box, or in the terminal.</p>
+      </section>
+    );
+  }
+  if (ask.deck) {
+    return (
+      <AskDeckPanel
+        key={ask.id}
+        paneId={paneId}
+        askId={ask.id}
+        deck={ask.deck}
+        state={ask.deckState}
+        onUpdate={(next) => { setOverride({ ask: next, base: polled }); open.reload(); }}
+        onDone={() => { setOverride(null); open.reload(); onAnswered?.(); }}
+      />
+    );
+  }
   return (
-    <section className="ask-panel" aria-label="The agent is asking">
-      {ask.fields.map((q, qi) => (
-        <fieldset key={qi}>
-          <legend>{q.question}</legend>
-          <ol className="ask-read">
-            {q.options.map((o, oi) => (
-              <li key={oi}>{o.label}</li>
-            ))}
-          </ol>
-        </fieldset>
-      ))}
-      <p className="ask-note">This one needs typing, so it cannot be answered by tapping. Answer it with Keys (Up/Down, Space, Enter) and the message box, or in the terminal.</p>
-    </section>
+    <AskForm
+      key={ask.id}
+      paneId={paneId}
+      ask={ask}
+      onUpdate={(next) => { setOverride({ ask: next, base: polled }); open.reload(); }}
+      onDone={() => { setOverride(null); open.reload(); onAnswered?.(); }}
+    />
   );
 }

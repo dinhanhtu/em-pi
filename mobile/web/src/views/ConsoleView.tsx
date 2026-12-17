@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
-import { insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { parseAnsi, type Style } from "../ansi.ts";
+import { agentAsk, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
@@ -16,6 +17,17 @@ interface RecentFile { path: string; mtime: number; size: number }
 // Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
 const SNIPPETS = ["|", "/", "~", "-", "--", "&&", ">", "$", "*", '"', "'", ".", "../", "2>&1"];
 
+const ansiStyle = (s: Style): CSSProperties => ({
+  color: s.reverse ? s.bg : s.fg,
+  backgroundColor: s.reverse ? s.fg : s.bg,
+  fontWeight: s.bold ? 700 : undefined,
+  opacity: s.dim ? 0.6 : undefined,
+  textDecoration: s.underline ? "underline" : undefined,
+});
+
+/** Command output kept with its ANSI codes: rendered as coloured spans, never raw HTML. */
+const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>;
+
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
 export function ConsoleView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/console`;
@@ -26,6 +38,8 @@ export function ConsoleView({ id }: { id: string }) {
   const [recent, setRecent] = useState(false);
   const [full, setFull] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
+  const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
+  const [sent, setSent] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const runs = list.data?.runs ?? [];
@@ -69,6 +83,19 @@ export function ConsoleView({ id }: { id: string }) {
     }
     if (picker.current) picker.current.value = "";
   };
+  // A phone keeps the selection only until the next tap, so it is remembered per run when the finger lifts off its output.
+  const keepSel = (rid: string) => {
+    const t = window.getSelection()?.toString() ?? "";
+    setSel((m) => (m[rid] === t ? m : { ...m, [rid]: t }));
+  };
+  const askAgent = (r: Run) => {
+    const part = (sel[r.id] ?? "").trim() || (full[r.id] ?? r.output).trim();
+    if (!part) return setError("Select some of the output first, or the whole of it, to send.");
+    setError(null);
+    setSent(null);
+    post(`/api/panes/${encodeURIComponent(id)}/reply`, { text: agentAsk(r.command, r.exit, part) })
+      .then(() => setSent("Sent to the agent to fix."), (e: Error) => setError(e.message));
+  };
 
   return (
     <div className="pane">
@@ -79,6 +106,7 @@ export function ConsoleView({ id }: { id: string }) {
         {running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
       {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+      {sent && <div className="notice" role="status">{sent}</div>}
       <div className="console-log">
         {runs.length === 0 && !list.error && <div className="notice">Run a command in {list.data?.cwd ?? "the project folder"}. Its output stays here.</div>}
         {runs.map((r) => (
@@ -86,10 +114,11 @@ export function ConsoleView({ id }: { id: string }) {
             <header>
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}</small>
+              {r.ended !== null && (full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => askAgent(r)}>Ask agent</button>}
               <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
               {r.ended !== null && <button aria-label="Remove this run" onClick={() => void del(`${base}/${r.id}`).then(list.reload, (e: Error) => setError(e.message))}>{"\u00d7"}</button>}
             </header>
-            {(full[r.id] ?? r.output) && <pre>{full[r.id] ?? r.output}</pre>}
+            {(full[r.id] ?? r.output) && <pre onMouseUp={() => keepSel(r.id)} onTouchEnd={() => keepSel(r.id)}><Ansi text={full[r.id] ?? r.output} /></pre>}
             {r.shortened && full[r.id] === undefined && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
             )}

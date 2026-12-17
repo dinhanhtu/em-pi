@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deskPrompt, mentions, type DeskPane } from "../steward-desk.ts";
 import { takeSends } from "../steward-sends.ts";
-import { type Facts, prompt, speakable, startSteward, stewardState } from "../steward.ts";
+import { type Facts, prompt, speakable, startJob, startSteward, stewardState } from "../steward.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-steward-"));
 const saved = process.env.EM_ROUTINE_OMP_BIN;
@@ -92,6 +92,26 @@ describe("startSteward", () => {
   test("refuses a model name, or text, that omp should not be given", () => {
     expect(startSteward("%4", facts, { ask: "", focus: "" }, "--bad model")).toMatchObject({ ok: false, status: 400 });
     expect(startSteward("%4", facts, { ask: "x".repeat(501), focus: "" }, null)).toMatchObject({ ok: false, status: 400 });
+  });
+});
+
+describe("startJob", () => {
+  test("the projects the finish step offers to open come back with the answer, and a job without them offers none", async () => {
+    fake("echo 'Nothing is open in sah.'");
+    const a = startJob("t1", "p", { ask: "", focus: "" }, null, (raw) => ({ text: raw, sends: [], opens: ["sah"] }));
+    if (!a.ok) throw new Error(a.error);
+    expect(await finished(a.id)).toMatchObject({ state: "done", opens: ["sah"] });
+    const b = startJob("t2", "p", { ask: "", focus: "" }, null);
+    if (!b.ok) throw new Error(b.error);
+    expect(await finished(b.id)).toMatchObject({ state: "done", opens: [] });
+  });
+  test("a failed answer offers nothing to open", async () => {
+    fake("exit 1");
+    const a = startJob("t3", "p", { ask: "", focus: "" }, null, (raw) => ({ text: raw, sends: [], opens: ["sah"] }));
+    if (!a.ok) throw new Error(a.error);
+    const j = await finished(a.id);
+    expect(j.state).toBe("failed");
+    expect(j.opens).toBeUndefined();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { paneGitReader } from "../pane-git.ts";
+import { paneGitReader, pickRemote } from "../pane-git.ts";
 import type { GitStatus } from "../git-status.ts";
 import { gitLabel } from "../web/src/logic.ts";
 
@@ -67,5 +67,38 @@ describe("gitLabel", () => {
     expect(gitLabel(g({ branch: null, head: null }))).toBe("detached");
     expect(gitLabel(null)).toBeNull();
     expect(gitLabel(undefined)).toBeNull();
+  });
+});
+
+describe("pane git remotes", () => {
+  test("pickRemote matches the upstream remote prefix first, else falls back to origin or first", () => {
+    const remotes = [
+      { name: "fork", url: "git@github.com:me/repo.git" },
+      { name: "origin", url: "https://github.com/org/repo.git" },
+    ];
+    expect(pickRemote(remotes, "fork/feat")?.name).toBe("fork");
+    expect(pickRemote(remotes, null)?.name).toBe("origin");
+    expect(pickRemote([remotes[0]!], null)?.name).toBe("fork");
+    expect(pickRemote([], "origin/main")).toBeNull();
+  });
+
+  test("paneGitReader includes upstream and picked remote when readRemotes is supplied", async () => {
+    const reader = paneGitReader(
+      async () => status({ upstream: "fork/main", ahead: 1, behind: 2 }),
+      60_000,
+      async () => [
+        { name: "origin", url: "https://github.com/org/repo.git" },
+        { name: "fork", url: "git@github.com:me/repo.git" },
+      ],
+    );
+    expect(reader.of("/p")).toBeNull();
+    await flush();
+    expect(reader.of("/p")).toMatchObject({
+      branch: "main",
+      upstream: "fork/main",
+      ahead: 1,
+      behind: 2,
+      remote: { name: "fork", url: "git@github.com:me/repo.git" },
+    });
   });
 });

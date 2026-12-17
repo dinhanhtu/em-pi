@@ -10,8 +10,10 @@ import { Markdown } from "./Markdown.tsx";
 import { PagePreview } from "./PagePreview.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { pathCandidates } from "./ghostList.ts";
+import { DocFind } from "./DocFind.tsx";
 
 const SEARCH_FROM = 8;
+const FIND_FROM = 3000; // characters: a shorter file is read at a glance
 
 const isPage = (path: string) => path.endsWith(".html");
 
@@ -25,6 +27,7 @@ export function GitDocs({ base, scroller }: { base: string; scroller?: RefObject
   const [error, setError] = useState<string | null>(null);
   const pending = useRef("");
   const fallbackBox = useRef<HTMLElement | null>(null);
+  const body = useRef<HTMLDivElement>(null);
   const box = scroller ?? fallbackBox;
   const current = doc && doc.path === open ? doc : null;
   const scrollKey = docScrollTarget(base, open, current?.path ?? null, docs !== null);
@@ -73,13 +76,14 @@ export function GitDocs({ base, scroller }: { base: string; scroller?: RefObject
         {current && isPage(open) && <PagePreview html={current.text} title={open} />}
         {current && !isPage(open) && (
           <div className="msg assistant md-file">
+            {current.text.length >= FIND_FROM && <DocFind key={current.path} body={body} text={current.text} />}
             {heads.length >= 4 && (
               <details className="md-toc">
                 <summary>Contents</summary>
                 {heads.map((h) => <button key={h.slug} data-track="Jump to a heading" style={{ paddingLeft: (h.level - 1) * 14 }} onClick={() => jump(h.slug)}>{h.text}</button>)}
               </details>
             )}
-            <Markdown text={current.text} files={{
+            <div ref={body}><Markdown text={current.text} files={{
               resolve: (h) => resolveDocLink(open, h, docs ?? []),
               open: (p, a) => {
                 if (p === open) return jump(a);
@@ -90,7 +94,7 @@ export function GitDocs({ base, scroller }: { base: string; scroller?: RefObject
                 setOpen(p);
               },
               jump,
-            }} />
+            }} /></div>
             {current.truncated && <div className="sub">Cut at 200 KB.</div>}
             <div className="msg-foot"><span /><CopyButton text={() => current.text} onError={(m) => window.alert(m)} /></div>
           </div>

@@ -10,7 +10,15 @@ export interface Pane {
   windowName: string;
   command: string;
   /** The branch and uncommitted count of the folder; null until it is read, or when it is no repository. */
-  git?: { branch: string | null; head: string | null; changed: number; ahead: number; behind: number } | null;
+  git?: {
+    branch: string | null;
+    head: string | null;
+    changed: number;
+    ahead: number;
+    behind: number;
+    upstream?: string | null;
+    remote?: { name: string; url: string } | null;
+  } | null;
   cwd: string;
   focused: boolean;
   isOmp: boolean;

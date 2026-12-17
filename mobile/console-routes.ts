@@ -13,7 +13,7 @@ import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
-import { clearRuns, findRun, listRuns, removeRun, startRun, summary } from "./console-runs.ts";
+import { clearRuns, findRun, listRuns, markSeen, pendingRuns, removeRun, startRun, summary } from "./console-runs.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
@@ -21,7 +21,7 @@ const fail = (status: number, error: string) => Response.json({ ok: false, error
 export const MAX_COMMAND_CHARS = 4000;
 
 export async function handleConsole(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|[0-9a-f]{8}(?:\/stop)?))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/stop)?))?$/);
   if (!m) return null;
   const sub = m[2];
   const remove = req.method === "DELETE";
@@ -30,6 +30,7 @@ export async function handleConsole(req: Request, url: URL, token: string | null
   if (remove && sub !== undefined && !/^[0-9a-f]{8}$/.test(sub)) return null;
   if (!remove && write && (sub === "recent" || (sub !== undefined && sub !== "upload" && !sub.endsWith("/stop")))) return null;
   if (!write && (sub === "upload" || sub?.endsWith("/stop"))) return null;
+  if (sub === "badge" && req.method !== "GET") return null;
   const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
   if (denied) return denied;
 
@@ -41,11 +42,15 @@ export async function handleConsole(req: Request, url: URL, token: string | null
 
   if (!write) {
     if (sub === "recent") return Response.json({ ok: true, files: await recentFiles(cwd) });
+    if (sub === "badge") return Response.json({ ok: true, pending: pendingRuns(cwd).length });
     if (sub) {
       const run = findRun(cwd, sub);
       return run ? Response.json({ ok: true, run: summary(run, true) }) : fail(404, "That run is no longer kept.");
     }
-    return Response.json({ ok: true, cwd, runs: listRuns(cwd).map((x) => summary(x)) });
+    // Reading the list is reading the results: clear the chip badge the Console view polls this for.
+    const listed = listRuns(cwd).map((x) => summary(x));
+    markSeen(cwd);
+    return Response.json({ ok: true, cwd, runs: listed });
   }
   if (remove) {
     if (!sub) return clearRuns(cwd), Response.json({ ok: true });
@@ -67,6 +72,6 @@ export async function handleConsole(req: Request, url: URL, token: string | null
   const body = (await req.json().catch(() => null)) as { command?: unknown } | null;
   const command = typeof body?.command === "string" ? body.command.trim() : "";
   if (!command || command.length > MAX_COMMAND_CHARS) return fail(400, `A command is 1-${MAX_COMMAND_CHARS} characters.`);
-  const run = startRun(cwd, command);
+  const run = startRun(cwd, command, paneId);
   return typeof run === "string" ? fail(429, run) : Response.json({ ok: true, run: summary(run) });
 }

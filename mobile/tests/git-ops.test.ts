@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyAction, fileDiff, listBranches, parseAction, readStatus, repoRoot } from "../git-ops.ts";
+import { applyAction, defaultAuthor, fileDiff, listBranches, listRemotes, parseAction, readStatus, repoRoot } from "../git-ops.ts";
 
 let dir = "";
 const saved = { global: process.env.GIT_CONFIG_GLOBAL, system: process.env.GIT_CONFIG_SYSTEM };
@@ -150,6 +150,29 @@ describe("git for a pane's project", () => {
     expect(parseAction({ action: "commit", message: "  hi  " })).toEqual({ action: "commit", message: "hi" });
     for (const bad of [null, {}, { action: "reset" }, { action: "stage" }, { action: "stage", paths: [] }, { action: "stage", paths: [1] }, { action: "switch" }, { action: "commit" }, { action: "commit", message: "   " }, { action: "commit", message: "x".repeat(4001) }, { action: "stage", paths: Array(201).fill("a") }]) {
       expect(typeof parseAction(bad)).toBe("string");
+    }
+  });
+
+  test("lists configured remotes deduplicated by name", async () => {
+    expect(await listRemotes(dir)).toEqual([]);
+    sh("remote", "add", "origin", "https://github.com/example/repo.git");
+    sh("remote", "add", "upstream", "git@github.com:org/repo.git");
+    expect(await listRemotes(dir)).toEqual([
+      { name: "origin", url: "https://github.com/example/repo.git" },
+      { name: "upstream", url: "git@github.com:org/repo.git" },
+    ]);
+  });
+
+  test("reads the effective commit identity, or null when none is set", async () => {
+    expect(await defaultAuthor(dir)).toEqual({ name: "t", email: "t@example.com" }); // set in beforeAll
+    sh("config", "user.name", "Travis Dinh");
+    expect(await defaultAuthor(dir)).toEqual({ name: "Travis Dinh", email: "t@example.com" });
+    const bare = mkdtempSync(join(tmpdir(), "empi-git-bare-"));
+    try {
+      Bun.spawnSync(["git", "-C", bare, "init", "-q"], { env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+      expect(await defaultAuthor(bare)).toBeNull();
+    } finally {
+      rmSync(bare, { recursive: true, force: true });
     }
   });
 });

@@ -24,3 +24,10 @@ describe("git view", () => {
     expect(parseHash("#/git")).toEqual({ name: "panes" });
   });
 });
+
+describe("explorer view", () => {
+  test("has a route per pane", () => {
+    expect(parseHash("#/explorer/%251")).toEqual({ name: "explorer", id: "%1" });
+    expect(parseHash("#/explorer")).toEqual({ name: "panes" });
+  });
+});

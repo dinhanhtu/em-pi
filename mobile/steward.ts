@@ -75,14 +75,14 @@ export function speakable(out: string): string {
   return text.length > MAX_REPORT ? `${text.slice(0, MAX_REPORT - 1).trimEnd()}\u2026` : text;
 }
 
-export type Job = { id: string; key: string; state: "working" | "done" | "failed"; text?: string; sends?: Send[]; error?: string; model: string | null; at: number };
+export type Job = { id: string; key: string; state: "working" | "done" | "failed"; text?: string; sends?: Send[]; opens?: string[]; error?: string; model: string | null; at: number };
 const jobs = new Map<string, Job>();
 
 export type Started = { ok: true; id: string } | { ok: false; status: number; error: string };
 
 /** One report or answer at a time per key (a pane, or "all"), a few overall: each is a model call. */
-/** `finish` takes what the model wrote and returns the words to show and the messages it proposes to pass on. */
-export function startJob(key: string, text: string, b: Brief, model: string | null, finish?: (raw: string) => { text: string; sends: Send[] }): Started {
+/** `finish` takes what the model wrote and returns the words to show, the messages it proposes to pass on and the projects it offers to open. */
+export function startJob(key: string, text: string, b: Brief, model: string | null, finish?: (raw: string) => { text: string; sends: Send[]; opens?: string[] }): Started {
   const now = Date.now();
   for (const [id, j] of jobs) if (j.state !== "working" && now - j.at > KEEP_MS) jobs.delete(id);
   if (b.ask.length > MAX_ASK) return { ok: false, status: 400, error: `Ask in up to ${MAX_ASK} characters.` };
@@ -95,7 +95,7 @@ export function startJob(key: string, text: string, b: Brief, model: string | nu
   void askOmp(text, model, 90_000).then((r) => {
     const done = r.ok ? (finish?.(r.out) ?? { text: r.out, sends: [] }) : null;
     const out = done ? speakable(done.text) : "";
-    Object.assign(job, done && out ? { state: "done", text: out, sends: done.sends } : { state: "failed", error: r.ok ? "The model answered with nothing." : r.error }, { at: Date.now() });
+    Object.assign(job, done && out ? { state: "done", text: out, sends: done.sends, opens: done.opens ?? [] } : { state: "failed", error: r.ok ? "The model answered with nothing." : r.error }, { at: Date.now() });
   });
   return { ok: true, id: job.id };
 }

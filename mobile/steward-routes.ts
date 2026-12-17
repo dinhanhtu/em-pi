@@ -1,6 +1,7 @@
 // POST /api/steward {ask?, focus?, model?} -> {id}: the same for all agent panes at once.
 // POST /api/panes/<id>/steward {ask?, focus?, model?} -> {id}: starts a report on the pane, or an answer to `ask`.
-// GET /api/steward/<id> -> {state: "working" | "done" | "failed", text?, error?, model}: the phone polls it.
+// GET /api/steward/<id> -> {state: "working" | "done" | "failed", text?, sends?, opens?, error?, model}: the phone polls it.
+// `opens` names the projects the question named that have no agent open: the phone offers to open each on a tap.
 // GET/POST /api/steward-notify {on, model, focus}: whether notifications are written in the steward's words (steward-notify.ts).
 // It costs a model call, so it needs write access; it sends nothing to the pane.
 
@@ -21,7 +22,7 @@ export async function handleSteward(req: Request, url: URL, token: string | null
   if (job && req.method === "GET") {
     if (!isAuthed(req, token)) return fail(401, "unauthorized");
     const j = stewardState(job[1]!);
-    return j ? Response.json({ ok: true, state: j.state, text: j.text, sends: j.sends, error: j.error, model: j.model }) : fail(404, "No such report: it may have expired.");
+    return j ? Response.json({ ok: true, state: j.state, text: j.text, sends: j.sends, opens: j.opens, error: j.error, model: j.model }) : fail(404, "No such report: it may have expired.");
   }
   if (url.pathname === "/api/steward-notify") {
     if (req.method === "GET") return isAuthed(req, token) ? Response.json({ ok: true, ...notifyStore().get() }) : fail(401, "unauthorized");
@@ -44,7 +45,7 @@ export async function handleSteward(req: Request, url: URL, token: string | null
   const model = text(body?.model) || null;
   if (desk) {
     const { panes, hidden, closed, named } = await gatherDesk(brief.ask);
-    const started = startJob("all", deskPrompt(panes, brief, hidden, closed), brief, model, (raw) => takeSends(raw, panes, named));
+    const started = startJob("all", deskPrompt(panes, brief, hidden, closed), brief, model, (raw) => ({ ...takeSends(raw, panes, named), opens: closed.map((c) => c.name) }));
     return started.ok ? Response.json({ ok: true, id: started.id }) : fail(started.status, started.error);
   }
   const paneId = decodeURIComponent(m![1]!);

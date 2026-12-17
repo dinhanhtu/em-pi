@@ -6,6 +6,7 @@ import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, explorerHash, gitHash, go, paneHash } from "../router.ts";
+import { gitChipText, gitChipTitle } from "../git.ts";
 import { walkOrder } from "../walk.ts";
 import { flipPeek, readsTranscript } from "../peek.ts";
 import { miniHint } from "../mini.ts";
@@ -87,6 +88,9 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [later, setLater] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
+  // A long Console command that finished while you were away badges the Console chip until you open it.
+  const consoleBadge = usePoll<{ pending: number }>(closed ? null : `${base}/console/badge`, 5000);
+  const pendingConsole = consoleBadge.data?.pending ?? 0;
   const otherWaiting = otherWaitingNotice(panes, id);
   const ghost = usePoll<{ ghost: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
   // Walking the panes was the phone's most repeated move (Open pane and Back to panes, ~270 each a day): the header's
@@ -110,14 +114,16 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     );
   }
 
+  const paneGit = panes?.find((p) => p.paneId === id)?.git;
+
   // The always-shown tools. Full width keeps them in a scroll row; a mini pane folds them into the More panel so
   // the row stops costing a line of its own.
   const primaryTools = (
     <>
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
-      <button onClick={() => go(consoleHash(id))}>Console</button>
-      <button onClick={() => go(gitHash(id))}>Git</button>
+      <button onClick={() => go(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>
+      <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => go(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>
       <button data-track="Explorer" onClick={() => go(explorerHash(id))}>Explorer</button>
       {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
       {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
@@ -170,7 +176,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <span className="other-waiting-go" aria-hidden="true">Open</span>
         </a>
       )}
-      {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={panes?.find((p) => p.paneId === id)?.git} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
+      {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={paneGit} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
         session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
@@ -183,7 +189,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {data?.interactive ? (
         <>
           {canApprove(data.agent) && <ApprovalPanel paneId={id} onAnswered={leave} />}
-          {data.agent === "omp" && <AskPanel paneId={id} onAnswered={leave} />}
+          {(data.agent === "omp" || data.agent === "claude") && <AskPanel paneId={id} onAnswered={leave} />}
           {keys && <QuickKeys mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} />}
           {notice && <div className="notice" role="status">{notice}</div>}
           <Composer draftKey={`draft:${id}:${data.project}`} modeKey={id} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
