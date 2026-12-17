@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { findInProject } from "../explorer-find.ts";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
 import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
@@ -199,5 +200,36 @@ describe("explorer pure logic", () => {
     expect(entriesForPath(dir, "", "").map((e) => e.name)).toEqual(["src"]);
     expect(entriesForPath(dir, "", "src")).toEqual([]);
     expect(entriesForPath(null, null, "")).toEqual([]);
+  });
+});
+
+describe("explorer find", () => {
+  test("finds a file in a nested folder by name, any case, and a folder by name", () => {
+    const res = findInProject(root, "INDEX");
+    expect(res.ok && res.matches.map((m) => m.path)).toEqual(["src/index.ts"]);
+    const dirs = findInProject(root, "nested");
+    expect(dirs.ok && dirs.matches[0]).toEqual({ path: "src/nested", name: "nested", kind: "dir" });
+  });
+
+  test("every word must be in the path, and a name that holds them all comes before one that only matches through its folder", () => {
+    const res = findInProject(root, "nested big");
+    expect(res.ok && res.matches.map((m) => m.path)).toEqual(["src/nested/big.txt"]);
+    const byName = findInProject(root, "src");
+    expect(byName.ok && byName.matches[0]!.path).toBe("src");
+  });
+
+  test("never follows a symlink, so nothing outside the project is listed", () => {
+    for (const q of ["secret", "inner", "escape"]) {
+      const res = findInProject(root, q);
+      expect(res.ok && res.matches).toEqual([]);
+    }
+  });
+
+  test("skips build and dependency folders and refuses an empty query", () => {
+    mkdirSync(join(root, "node_modules", "pkg"), { recursive: true });
+    writeFileSync(join(root, "node_modules", "pkg", "needle.js"), "");
+    const res = findInProject(root, "needle");
+    expect(res.ok && res.matches).toEqual([]);
+    expect(findInProject(root, "  ").ok).toBe(false);
   });
 });

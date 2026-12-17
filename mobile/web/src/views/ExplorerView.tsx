@@ -22,6 +22,7 @@ import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { DownloadLink } from "../ui/DownloadLink.tsx";
+import { ExplorerFind } from "../ui/ExplorerFind.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 import { BackIcon, FileIcon, FolderIcon } from "../ui/icons.tsx";
 
@@ -230,22 +231,20 @@ export function ExplorerView({ id }: { id: string }) {
         </div>
       ) : (
         <div className="explorer-body" ref={body}>
-          {(entries.length >= SEARCH_FROM || query !== "") && (
-            <div className="find-bar">
-              <input
-                type="search"
-                value={query}
-                placeholder="Filter files and folders"
-                aria-label="Filter files and folders"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              />
-              {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
-            </div>
-          )}
+          <div className="find-bar">
+            <input
+              type="search"
+              value={query}
+              placeholder="Find a file or folder in the project"
+              aria-label="Find a file or folder"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            />
+            {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
+          </div>
           {entries.length >= SEARCH_FROM && (
             <div className="jump-presets">
               <span className="sub">Sort</span>
@@ -264,7 +263,7 @@ export function ExplorerView({ id }: { id: string }) {
           )}
           {loadingDir && stale && <div className="notice">Reading folder…</div>}
           {!loadingDir && !dirError && !stale && entries.length === 0 && <div className="notice">This folder is empty.</div>}
-          {entries.length > 0 && filtering && shown.length === 0 && <div className="notice">No file or folder matches.</div>}
+          {entries.length > 0 && filtering && shown.length === 0 && <div className="notice">Nothing in this folder matches.</div>}
           <div className="explorer-list">
             {up !== null && !filtering && (
               <button className="explorer-row" data-track="Up one folder" onClick={() => navigateDir(up)}>
@@ -306,6 +305,7 @@ export function ExplorerView({ id }: { id: string }) {
             })}
           </div>
           {dir?.truncated && <div className="sub">Showing the first {entries.length} items.</div>}
+          <ExplorerFind base={base} query={query} here={entries} onDir={navigateDir} onFile={(path) => { setQuery(""); setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }} />
         </div>
       )}
     </div>
