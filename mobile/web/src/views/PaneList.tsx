@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
 import { groupPanes, groupState } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
+import { useKept } from "../visitState.ts";
 import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
@@ -175,10 +176,10 @@ export function PaneList({ panes, error, reload }: Props) {
   // Without tmux the panes live in this dashboard: they work, but a restart takes them and no desktop can attach.
   const inProcess = system?.panes?.backend === "pty";
   const [showAll, setShowAll] = useStoredFlag("em-pi.panes.showAll", false);
-  const [query, setQuery] = useState("");
-  const [needsOnly, setNeedsOnly] = useState(false);
-  const [alibabaOnly, setAlibabaOnly] = useState(false);
-  const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const [query, setQuery] = useKept("panes.query", "");
+  const [needsOnly, setNeedsOnly] = useKept("panes.needsOnly", false);
+  const [alibabaOnly, setAlibabaOnly] = useKept("panes.alibabaOnly", false);
+  const [projectFilter, setProjectFilter] = useKept<string | null>("panes.project", null);
   const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);
   const [collapseReplies, setCollapseReplies] = useStoredFlag("em-pi.panes.collapseReplies", true);
   const listed = useMemo(() => (panes ? filterPanes(panes, showAll) : []), [panes, showAll]);

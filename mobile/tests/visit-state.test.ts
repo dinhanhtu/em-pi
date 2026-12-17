@@ -1,0 +1,23 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { forgetKept, keep, keptValue } from "../web/src/visitState.ts";
+
+describe("filters kept for the visit", () => {
+  beforeEach(forgetKept);
+
+  test("a list shown again finds the project it was narrowed to", () => {
+    expect(keptValue<string | null>("panes.project", null)).toBeNull();
+    keep("panes.project", "/home/me/app");
+    expect(keptValue<string | null>("panes.project", null)).toBe("/home/me/app");
+  });
+
+  test("clearing the filter is kept too, instead of falling back to an older pick", () => {
+    keep("panes.project", "/home/me/app");
+    keep("panes.project", null);
+    expect(keptValue<string | null>("panes.project", "/x")).toBeNull();
+  });
+
+  test("each filter has its own place", () => {
+    keep("panes.needsOnly", true);
+    expect(keptValue("panes.alibabaOnly", false)).toBe(false);
+  });
+});
