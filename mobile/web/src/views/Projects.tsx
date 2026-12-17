@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { get, post } from "../api.ts";
 import { usePoll, useRecent, useScrollPlace } from "../hooks.ts";
-import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan, packDraft } from "../logic.ts";
+import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan, packDraft, rexPane } from "../logic.ts";
 import { orderProjects, RECENT_PROJECTS_KEY } from "../projectOrder.ts";
 import { go, paneHash, terminalHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
@@ -12,7 +12,7 @@ import { SearchField } from "../ui/SearchField.tsx";
 
 const AGENTS = ["omp", "claude", "agy"] as const;
 
-/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *term* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
+/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *console* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
   const place = useScrollPlace("projects");
   const list = usePoll<{ projects: Project[]; opens?: OpenTarget }>("/api/projects");
@@ -38,7 +38,8 @@ export function Projects() {
     try {
       const r = await post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });
       rememberProject(p.name);
-      go(terminal ? terminalHash(r.paneId) : paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
+      // A rex block has no tmux session for the browser terminal to attach to; its pane page types into it through the composer and Keys.
+      go(terminal && !rexPane(r.paneId) ? terminalHash(r.paneId) : paneHash(r.paneId)); // without an agent the new shell pane offers omp, agy and claude
     } catch (err) {
       setOpening(null);
       if (!mayStillRun(err)) {
@@ -118,7 +119,7 @@ export function Projects() {
             </button>
             {opening === p.name ? <span className="open-label">Opening…</span> : checking === p.name ? <span className="open-label">Checking…</span> : (
               <span className="project-agents">
-                <button disabled={opening !== null || checking !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>term</button>
+                <button disabled={opening !== null || checking !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>console</button>
                 {AGENTS.map((a) => <button key={a} disabled={opening !== null || checking !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
                 <button disabled={opening !== null || checking !== null} data-track="Send issues to a project" aria-label={`Send issues to ${p.name}`} onClick={() => { setNoting(noting === p.name ? null : p.name); setNoteText(""); setFailed(null); }}>issues</button>
               </span>
