@@ -7,6 +7,7 @@ import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
+import { keysHint } from "./pane-keys.ts";
 import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
@@ -32,7 +33,7 @@ export function renderApp(app: App): string[] {
     if (m.later) lines.push(`${c.cyan(laterPrompt(m.later))}${c.inverse(" ")}`);
     else if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
-    hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : m.ask?.typing != null ? answer.replace(/ · $/, "") : `${answer}↑↓ scroll · i type · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+    hint = m.keys ? keysHint : m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : m.ask?.typing != null ? answer.replace(/ · $/, "") : `${answer}↑↓ scroll · i type · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = switchLines(m);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";

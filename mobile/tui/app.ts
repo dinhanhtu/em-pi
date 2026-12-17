@@ -13,6 +13,7 @@ import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { closeAgent, closePrompt } from "./close.ts";
+import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { queuedMove } from "./queued.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
@@ -21,7 +22,7 @@ import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, t
 
 export type Mode =
   | { k: "list" }
-  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; approval?: PaneApproval; ask?: PaneAsk; from: number; at?: number }
+  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; approval?: PaneApproval; ask?: PaneAsk; keys?: boolean; from: number; at?: number }
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
@@ -284,7 +285,8 @@ export class App {
 
   private async dispatch(k: string): Promise<void> {
     const m = this.mode;
-    if (k === "ctrl-c") return void (this.quit = true);
+    // In keys mode ^C is the agent's interrupt, so it must not end the client.
+    if (k === "ctrl-c" && !(m.k === "pane" && m.keys)) return void (this.quit = true);
     this.toast = null;
     if (m.k === "confirm") {
       this.mode = m.back ?? { k: "list" };
@@ -420,6 +422,14 @@ export class App {
   private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {
     const id = encodeURIComponent(m.id);
     if (m.later) return this.laterKey(m, m.later, k);
+    if (m.keys) {
+      if (k === KEYS_EXIT) m.keys = false;
+      else if (paneKeyName(k)) {
+        await this.run(() => pressKey(this.api, m.id, paneKeyName(k)!));
+        await this.peek();
+      } else if ([...k].length === 1) this.say(keysRefusal);
+      return;
+    }
     if (m.typing !== null) {
       if (k === "esc") m.typing = null;
       else if (k === "enter") {
@@ -451,6 +461,7 @@ export class App {
       if (done) m.approval = done;
       await this.peek();
     } else if (k === "i") m.typing = "";
+    else if (k === "K") m.keys = true;
     else if (k === "l") this.openLater(m);
     else if (k === "Q") await this.showQueued(m);
     else if (k === "r") await this.peek();
