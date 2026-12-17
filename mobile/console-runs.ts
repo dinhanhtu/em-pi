@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+
 // Commands run from the phone's Console view: a shell command in a project folder, its output captured (no terminal screen),
 // kept in memory for this server's life. One shared list per folder, so two panes in a project see the same runs.
 
@@ -8,6 +11,19 @@ const TIMEOUT_MS = 10 * 60_000;
 /** The list carries only the end of each run's output: a long one is fetched whole on request. */
 export const TAIL_CHARS = 8000;
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r(?!\n)/g;
+
+// A project with an .envrc gets its environment (nix shell, OPENSSL_DIR, ...) from direnv, which a terminal loads
+// through its prompt hook and a plain `bash -c` never does. Load it the way the hook would; a blocked or failing
+// .envrc exports nothing, so the command still runs with the plain environment.
+const direnvBin = (): string | undefined => ["/run/current-system/sw/bin", "/bin", "/usr/bin"].map((d) => `${d}/direnv`).find(existsSync);
+const hasEnvrc = (cwd: string): boolean => {
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".envrc"))) return true;
+    if (dirname(dir) === dir) return false;
+  }
+};
+export const withDirenv = (cwd: string, command: string): string =>
+  direnvBin() && hasEnvrc(cwd) ? `eval "$(direnv export bash 2>/dev/null)"\n${command}` : command;
 
 export interface Run {
   id: string;
@@ -59,7 +75,7 @@ async function pump(r: Run, stream: ReadableStream<Uint8Array>): Promise<void> {
 /** Starts the command in its own session so Stop and the time limit reach what it started, not only the shell. */
 export function startRun(cwd: string, command: string): Run | string {
   if (runs.filter((r) => r.ended === null).length >= MAX_RUNNING) return `Only ${MAX_RUNNING} commands can run at once: stop one first.`;
-  const proc = Bun.spawn(["setsid", "bash", "-c", command], {
+  const proc = Bun.spawn(["setsid", "bash", "-c", withDirenv(cwd, command)], {
     cwd,
     stdin: "ignore",
     stdout: "pipe",
