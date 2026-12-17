@@ -1,7 +1,8 @@
 // What each routine's agents spent in the Stats range, under the per-agent table (GET /api/stats/routines), as the phone's Stats lists it.
 
 import { compact, money } from "../web/src/logic.ts";
-import { c, clip, pad } from "./term.ts";
+import { clip, pad } from "./term.ts";
+import { t } from "./theme.ts";
 
 export interface RoutineSpendRow {
   routine: string;
@@ -21,8 +22,9 @@ export function spendLabel(today: RoutineSpendRow | undefined, week: RoutineSpen
 export function routineSpendLines(rows: RoutineSpendRow[], w: number): string[] {
   if (rows.length === 0) return [];
   const name = Math.min(28, Math.max(10, w - 36));
-  const row = (n: string, req: string, cost: string, tok: string) => `${pad(n, name)}${pad(req, 12, true)}${pad(cost, 12, true)}${pad(tok, 12, true)}`;
-  const out = ["", c.dim(row("Routines", "Requests", "Cost", "Tokens"))];
-  for (const r of rows) out.push(row(clip(r.routine, name - 1), compact(r.requests), r.cost > 0 ? money(r.cost) : "n/a", compact(r.tokens)));
+  const out = ["", `${t.accent(pad("Routines", name))}${t.cyan(pad("Requests", 12, true))}${t.cyan(pad("Cost", 12, true))}${t.cyan(pad("Tokens", 12, true))}`];
+  for (const r of rows) {
+    out.push(`${t.fg(pad(clip(r.routine, name - 1), name))}${t.soft(pad(compact(r.requests), 12, true))}${t.yellow(pad(r.cost > 0 ? money(r.cost) : "n/a", 12, true))}${t.cyan(pad(compact(r.tokens), 12, true))}`);
+  }
   return out.map((l) => clip(l, w));
 }

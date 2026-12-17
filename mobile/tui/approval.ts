@@ -5,7 +5,7 @@ import { choiceOf } from "../web/src/approvalLogic.ts";
 import { canApprove } from "../web/src/logic.ts";
 import type { Approval } from "../web/src/types.ts";
 import type { Api } from "./api.ts";
-import { c, clip } from "./term.ts";
+import { PALETTE, roundBox, t } from "./theme.ts";
 
 /** What is shown, and the dialog just answered: the agent redraws for a moment, so that same dialog stays hidden meanwhile. */
 export type PaneApproval = { shown: Approval | null; answered?: { id: string; until: number } };
@@ -38,6 +38,7 @@ export async function answerApproval(api: Api, paneId: string, a: Approval, choi
 
 export function approvalLines(a: Approval, w: number): string[] {
   const detail = a.detail.split("\n").filter((l) => l.trim() !== "").slice(0, DETAIL_ROWS);
-  const rows = a.options.slice(0, 9).map((o, i) => `${c.cyan(String(i + 1))} ${o}`);
-  return [c.yellow(clip(a.question, w)), ...detail.map((l) => c.dim(clip(l, w))), clip(rows.join("  "), w)];
+  const rows = a.options.slice(0, 9).map((o, i) => `${t.cyan(String(i + 1))} ${t.fg(o)}`);
+  const inner = [t.orange(a.question), ...detail.map((l) => t.soft(l)), rows.join("  ")];
+  return roundBox(inner, w, "Permission", PALETTE.orange, PALETTE.darkTitanium);
 }

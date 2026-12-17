@@ -17,6 +17,7 @@ import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { queuedMove } from "./queued.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
+import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 
@@ -28,6 +29,8 @@ export type Mode =
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
   | { k: "flow"; routine: string; from: number; at?: number }
+  | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
+  | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
   | { k: "gate"; form: Form }
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
@@ -312,6 +315,8 @@ export class App {
     if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
+    if (m.k === "history") return this.historyKey(m, k);
+    if (m.k === "output") return this.outputKey(m, k);
     if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
       if (k === "esc") {
         this.filter[this.tab] = "";
@@ -380,6 +385,11 @@ export class App {
       if (r) this.mode = { k: "flow", routine: r.routine, from: 0 };
       else this.say("Pick a routine row first.", true);
     }
+    else if (k === "h" && this.tab === "inbox") {
+      const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
+      if (r) await this.openHistory(r.routine);
+      else this.say("Pick a routine row first.", true);
+    }
     else if (k === "o" && this.tab === "sessions") {
       if (routineNames(this.sessions).length === 0) this.say("No routine has started a session here.");
       else (this.filter.sessions = nextRoutineFilter(this.sessions, this.filter.sessions)), (this.sel.sessions = 0);
@@ -399,11 +409,72 @@ export class App {
     else if (k === "o") await this.older();
   }
 
-  /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, Esc back. */
-  private flowKey(m: Extract<Mode, { k: "flow" }>, k: string): void {
+  /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, h history, o output, p pane, Esc back. */
+  private async flowKey(m: Extract<Mode, { k: "flow" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
-    else scrollKey(m, Math.max(0, this.flowText(m.routine).length - view), Math.max(3, view - 1), k);
+    else if (k === "h") await this.openHistory(m.routine);
+    else if (k === "o") {
+      const run = this.runs.find((r) => r.routine === m.routine);
+      if (run) await this.openOutput(m.routine, run.key, m);
+      else this.say("No run recorded for this routine.", true);
+    } else if (k === "p") {
+      const run = this.runs.find((r) => r.routine === m.routine);
+      if (run) await this.openRunPane(m.routine, run.key);
+      else this.say("No run recorded for this routine.", true);
+    } else scrollKey(m, Math.max(0, this.flowText(m.routine).length - view), Math.max(3, view - 1), k);
+  }
+
+  private async openHistory(routine: string): Promise<void> {
+    const res = await this.run(() => this.api.get<{ runs: RoutineHistoryRun[] }>(`/api/routines/${encodeURIComponent(routine)}/runs`));
+    if (res) this.mode = { k: "history", routine, runs: res.runs, sel: 0 };
+  }
+
+  private async openOutput(routine: string, runKey: string, back?: Mode): Promise<void> {
+    const res = await this.run(() => this.api.get<{ steps: StepOutput[] }>(`/api/routines/${encodeURIComponent(routine)}/output?key=${encodeURIComponent(runKey)}`));
+    if (res) this.mode = { k: "output", routine, runKey, steps: res.steps, md: true, from: 0, back };
+  }
+
+  private async openRunPane(routine: string, runKey: string): Promise<void> {
+    const res = await this.run(() => this.api.get<{ sessions: RunSession[] }>(`/api/routines/${encodeURIComponent(routine)}/sessions?key=${encodeURIComponent(runKey)}`));
+    if (!res) return;
+    const found = findRunPane(res.sessions, this.openSessions, this.panes);
+    if (!found) return this.say("No open pane for this routine run.", true);
+    this.mode = { k: "pane", id: found.paneId, title: found.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+    await this.peek();
+  }
+
+  private async historyKey(m: Extract<Mode, { k: "history" }>, k: string): Promise<void> {
+    if (k === "q" || k === "esc") {
+      this.mode = { k: "list" };
+      return;
+    }
+    if (k === "up" || k === "k") m.sel = Math.max(0, m.sel - 1);
+    else if (k === "down" || k === "j") m.sel = Math.min(Math.max(0, m.runs.length - 1), m.sel + 1);
+    else if (k === "f") this.mode = { k: "flow", routine: m.routine, from: 0 };
+    else {
+      const r = m.runs[m.sel];
+      if (!r) return;
+      if (k === "enter" || k === "o") await this.openOutput(m.routine, r.key, m);
+      else if (k === "p") await this.openRunPane(m.routine, r.key);
+    }
+  }
+
+  private async outputKey(m: Extract<Mode, { k: "output" }>, k: string): Promise<void> {
+    const view = Math.max(1, this.size().h - 5);
+    if (k === "q" || k === "esc") this.mode = m.back ?? { k: "list" };
+    else if (k === "m") m.md = !m.md;
+    else if (k === "p") await this.openRunPane(m.routine, m.runKey);
+    else if (k === "f") this.mode = { k: "flow", routine: m.routine, from: 0 };
+    else scrollKey(m, Math.max(0, this.outputText(m).length - view), Math.max(3, view - 1), k);
+  }
+
+  historyText(m: Extract<Mode, { k: "history" }>): string[] {
+    return historyLines(m.routine, m.runs, m.sel, this.size().w);
+  }
+
+  outputText(m: Extract<Mode, { k: "output" }>): string[] {
+    return outputLines(m.routine, m.runKey, m.steps, m.md, this.size().w);
   }
 
   flowText(routine: string): string[] {

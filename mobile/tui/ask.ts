@@ -4,7 +4,7 @@
 
 import type { AskField, AskInfo } from "../web/src/types.ts";
 import type { Api } from "./api.ts";
-import { c, clip } from "./term.ts";
+import { PALETTE, roundBox, t } from "./theme.ts";
 
 /** The form being answered, and the one just sent: the agent redraws for a moment, so that same form stays hidden meanwhile. */
 export type PaneAsk = { info: AskInfo | null; q: number; picks: number[][]; typed: string[]; typing: string | null; answered?: { id: string; until: number } };
@@ -82,17 +82,18 @@ export function askLines(a: PaneAsk, w: number): string[] {
   const info = a.info;
   if (!info) return [];
   const f = info.fields[a.q]!;
-  const more = info.fields.length > 1 ? c.dim(` (${a.q + 1}/${info.fields.length})`) : "";
+  const more = info.fields.length > 1 ? t.muted(` (${a.q + 1}/${info.fields.length})`) : "";
   const rows = f.options.slice(0, 9).map((o, i) => {
     const on = a.picks[a.q]!.includes(i);
-    const mark = f.multi ? (on ? "[x]" : "[ ]") : on ? "(•)" : "( )";
-    return `${c.cyan(String(i + 1))} ${mark} ${o.disabled ? c.dim(o.label) : o.label}`;
+    const rawMark = f.multi ? (on ? "[x]" : "[ ]") : on ? "(•)" : "( )";
+    const mark = on ? t.green(rawMark) : t.muted(rawMark);
+    return `${t.cyan(String(i + 1))} ${mark} ${o.disabled ? t.muted(o.label) : t.fg(o.label)}`;
   });
   const typed = a.typed[a.q] ?? "";
-  if (f.other) rows.push(`${c.cyan("o")} ${typed && a.typing === null ? `Other: ${typed}` : "Other…"}`);
-  const out = [clip(`${c.yellow(f.question)}${more}`, w), ...rows.map((r) => clip(r, w))];
-  if (a.typing !== null) out.push(`${c.cyan("Other ›")} ${a.typing}${c.inverse(" ")}`);
-  return out;
+  if (f.other) rows.push(`${t.cyan("o")} ${typed && a.typing === null ? t.soft(`Other: ${typed}`) : t.muted("Other…")}`);
+  const inner = [`${t.yellow(f.question)}${more}`, ...rows];
+  if (a.typing !== null) inner.push(`${t.cyan("Other ›")} ${t.fg(a.typing)}${t.cyan("▌")}`);
+  return roundBox(inner, w, "Question", PALETTE.borderAccent, PALETTE.darkTitanium);
 }
 
 export function askHint(a: PaneAsk): string {

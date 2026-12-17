@@ -3,6 +3,7 @@
 
 import { type Callout, calloutEnd, openCallout, singleMath, SINGLE_MATH, tintOf } from "../web/src/markdown.ts";
 import { c, visible } from "./term.ts";
+import { boldFg, fg, fgCode, PALETTE, t } from "./theme.ts";
 
 type Style = "bold" | "italic" | "code" | "link" | "dim" | "tint" | "";
 interface Run {
@@ -113,8 +114,8 @@ function table(rows: string[][], width: number): string[] {
     const chars = [...s];
     return (chars.length > n ? `${chars.slice(0, n - 1).join("")}…` : s) + " ".repeat(Math.max(0, n - Math.min(chars.length, n)));
   };
-  const line = (r: string[]) => sizes.map((n, i) => fit(cell(r, i), n)).join(c.dim(" │ ")).replace(/\s+$/, "");
-  return [c.bold(line(rows[0]!)), c.dim(sizes.map((n) => "─".repeat(n)).join("─┼─")), ...rows.slice(1).map(line)];
+  const line = (r: string[]) => sizes.map((n, i) => fit(cell(r, i), n)).join(t.border(" │ ")).replace(/\s+$/, "");
+  return [boldFg(PALETTE.cyan, line(rows[0]!)), t.border(sizes.map((n) => "─".repeat(n)).join("─┼─")), ...rows.slice(1).map((r) => t.fg(line(r)))];
 }
 
 /** `text` as styled terminal lines at most `width` wide. */
@@ -136,10 +137,10 @@ export function markdownLines(text: string, width: number): string[] {
     const fence = /^\s*(```|~~~)\s*(\S*)/.exec(raw);
     if (fence) {
       const close = fence[1]!;
-      if (fence[2]) out.push(c.dim(`  ${fence[2]}`));
+      if (fence[2]) out.push(t.muted(`  ${fence[2]}`));
       for (i++; i < src.length && !src[i]!.trimStart().startsWith(close); i++) {
         const chars = [...src[i]!];
-        for (let at = 0; at === 0 || at < chars.length; at += w - 2) out.push(c.cyan(`  ${chars.slice(at, at + w - 2).join("")}`));
+        for (let at = 0; at === 0 || at < chars.length; at += w - 2) out.push(t.green(`  ${chars.slice(at, at + w - 2).join("")}`));
       }
       continue;
     }
@@ -152,16 +153,21 @@ export function markdownLines(text: string, width: number): string[] {
     }
     const heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(raw);
     if (heading) {
-      out.push(...flow(inline(heading[2]!).map((r) => ({ ...r, style: r.style || "bold" })), w, "", ""));
+      const pCode = fgCode(PALETTE.purple);
+      out.push(
+        ...flow(inline(heading[2]!).map((r) => ({ ...r, style: r.style || "bold" })), w, "", "").map((l) =>
+          `${pCode}${l.replace(/\x1b\[39m/g, `\x1b[39m${pCode}`)}\x1b[39m`,
+        ),
+      );
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(raw)) {
-      out.push(c.dim("─".repeat(Math.min(w, 40))));
+      out.push(t.border("─".repeat(Math.min(w, 40))));
       continue;
     }
     const quote = /^\s*>\s?(.*)$/.exec(raw);
     if (quote) {
-      out.push(...flow(inline(quote[1]!), w, c.dim("▎ "), c.dim("▎ ")));
+      out.push(...flow(inline(quote[1]!), w, fg(PALETTE.muted, "▎ "), fg(PALETTE.muted, "▎ ")));
       continue;
     }
     const item = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(raw);
@@ -169,7 +175,7 @@ export function markdownLines(text: string, width: number): string[] {
       const depth = Math.floor(item[1]!.length / 2);
       const bullet = /\d/.test(item[2]!) ? item[2]! : "•";
       const pad = "  ".repeat(depth);
-      out.push(...flow(inline(item[3]!), w, `${pad}${bullet} `, `${pad}${" ".repeat([...bullet].length + 1)}`));
+      out.push(...flow(inline(item[3]!), w, `${pad}${t.pink(bullet)} `, `${pad}${" ".repeat([...bullet].length + 1)}`));
       continue;
     }
     if (!raw.trim()) {

@@ -4,7 +4,7 @@
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan } from "../web/src/logic.ts";
 import type { OpenTarget, Project } from "../web/src/types.ts";
 import type { Api } from "./api.ts";
-import { c, clip } from "./term.ts";
+import { PALETTE, paintRow, selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
 /** What starts in the new window: a plain shell, or the agent the phone's buttons offer. */
@@ -40,14 +40,20 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "back" | null
 
 export function projectsLines(s: ProjectsState, rows: number, w: number): string[] {
   const list = shownProjects(s);
-  const starts = STARTS.map((a, i) => (i === s.start ? c.inverse(` ${a} `) : ` ${a} `)).join("");
-  const out = [c.bold("Open a project") + (openHint(s.opens) ? c.dim(` · ${openHint(s.opens)}`) : ""), `Start: ${starts}`, `${c.cyan("/")}${s.query}${c.inverse(" ")}`];
-  if (!list.length) return [...out, c.dim(s.query.trim() ? "No project matches." : "No project folders found.")];
+  const starts = STARTS.map((a, i) => t.pill(a, i === s.start)).join("");
+  const out = [
+    t.accent("Open a project") + (openHint(s.opens) ? t.muted(` · ${openHint(s.opens)}`) : ""),
+    `${t.muted("Start:")} ${starts}`,
+    paintRow(`${t.cyan("/")}${t.fg(s.query)}${t.cyan("▌")}`, w, PALETTE.darkTitanium),
+  ];
+  if (!list.length) return [...out, t.muted(s.query.trim() ? "  No project matches." : "  No project folders found.")];
   const room = Math.max(1, rows - out.length);
   for (let i = windowStart(s.sel, list.length, room, 1); i < list.length && out.length < rows; i++) {
     const p = list[i]!;
-    const row = `${i === s.sel ? "›" : " "} ${p.name}  ${c.dim([p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : ""].filter(Boolean).join(" · "))}`;
-    out.push(clip(i === s.sel ? c.inverse(row) : row, w));
+    const kind = p.git ? t.pink("git") : t.muted("folder");
+    const open = p.open > 0 ? t.green(`${p.open} pane${p.open === 1 ? "" : "s"} open`) : "";
+    const meta = [kind, open].filter(Boolean).join(t.muted(" · "));
+    out.push(selectRow(`${t.fg(p.name)}  ${meta}`, i === s.sel, w));
   }
   return out;
 }

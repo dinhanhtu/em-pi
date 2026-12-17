@@ -3,7 +3,7 @@
 import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
-import { c, clip, pad } from "./term.ts";
+import { clip } from "./term.ts";
 import { laterPrompt } from "./later.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
@@ -13,6 +13,7 @@ import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { routineNames } from "./routine-filter.ts";
+import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
 
 export function renderApp(app: App): string[] {
@@ -39,43 +40,60 @@ export function renderApp(app: App): string[] {
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
     hint = m.keys ? keysHint : m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : m.ask?.typing != null ? answer.replace(/ · $/, "") : `${answer}↑↓ scroll · i type · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
-    lines = switchLines(m);
+    lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
   } else if (m.k === "queued") {
-    lines = [`${c.bold(m.title)} ${c.dim("· waiting to be sent")}`, ...queuedLines(m.items, m.sel, w)];
+    const raw = queuedLines(m.items, m.sel, w);
+    const styled = m.items.length
+      ? raw.map((l, i) => (i === m.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : t.soft(l)))
+      : raw.map((l) => t.muted(l));
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· waiting to be sent")}`, w, PALETTE.brushedTitanium), ...styled];
     hint = "↑↓ choose · e edit · x take back out · Esc back";
   } else if (m.k === "read") {
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
     m.from = win.from;
     m.at = win.start;
     const openHere = app.openSessions.get(m.id);
-    lines = [openHere ? `${c.bold(m.title)} ${c.green(`· open ${openHere.label}`)}` : c.bold(m.title), ...win.rows];
+    const head = paintRow(
+      `${t.purple("▎")} ${t.bold(m.title)}${openHere ? ` ${t.green(`· open ${openHere.label}`)}` : ""}`,
+      w,
+      PALETTE.brushedTitanium,
+    );
+    lines = [head, ...win.rows];
     hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · q back`;
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
     m.from = win.from;
     m.at = win.start;
     lines = win.rows;
-    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · q back";
+    hint = "↑↓ PgUp/PgDn scroll · h history · o output · p pane · q back";
+  } else if (m.k === "history") {
+    lines = app.historyText(m).slice(0, body);
+    hint = "↑↓ choose · Enter/o output · f flow · p pane · q back";
+  } else if (m.k === "output") {
+    const win = scrollSlice(app.outputText(m), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = win.rows;
+    hint = `↑↓ PgUp/PgDn scroll · m ${m.md ? "raw" : "markdown"} · p pane · f flow · q back`;
   } else if (m.k === "gate") {
     lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
     hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
-  } else if (m.k === "confirm") lines = [m.text];
-  else if (app.tab === "panes") {
+  } else if (m.k === "confirm") {
+    lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
+  } else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
     hint = `↑↓ open · o project · p pin · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · q quit`;
-  }
-  else if (app.tab === "inbox") {
+  } else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
     const ok = okAllHint(app.gates);
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow${ok} · Tab switch · r refresh · A autopilot · q quit`;
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · Tab switch · r refresh · A autopilot · q quit`;
     else if (ok) hint = `↑↓ move · Enter open${ok} · Tab switch · r refresh · A autopilot · q quit`;
-  }
-  else if (app.tab === "stats") {
+  } else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
   } else {
@@ -87,16 +105,16 @@ export function renderApp(app: App): string[] {
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
   const foot = m.k === "list" && app.filtering
-    ? `${c.cyan("/")}${activeFilter}${c.inverse(" ")}`
+    ? paintRow(`${t.cyan("/")}${t.fg(activeFilter)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : app.toast
-      ? (app.toast.bad ? c.red(app.toast.text) : c.green(app.toast.text))
+      ? paintRow(app.toast.bad ? t.red(` ✗ ${app.toast.text}`) : t.green(` ✓ ${app.toast.text}`), w, app.toast.bad ? PALETTE.errBg : PALETTE.okBg)
       : activeFilter
-        ? c.dim(`Filter: ${activeFilter} (Esc clears · o next routine)`)
+        ? paintRow(t.muted(` Filter: ${activeFilter} (Esc clears · o next routine)`), w)
         : m.k === "list" && app.tab === "sessions" && routineNames(app.sessions).length > 0
-          ? c.dim("o: one routine's sessions")
-          : "";
+          ? paintRow(t.muted(" o: one routine's sessions"), w)
+          : paintRow("", w);
   const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body)];
   while (out.length < h - 2) out.push("");
   // Nothing may be longer than the terminal is wide, or it wraps and pushes the header off the top.
-  return [...out, pad(foot, w), c.dim(hint)].map((l) => clip(l, w));
+  return [...out, foot, paintRow(` ${formatHints(hint)}`, w, PALETTE.darkTitanium)].map((l) => clip(l, w));
 }
