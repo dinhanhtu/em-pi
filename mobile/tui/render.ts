@@ -28,10 +28,14 @@ export function renderApp(app: App): string[] {
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (m.typing !== null || m.later ? 2 : 1) - ask.length));
     m.from = win.from;
     m.at = win.start;
-    const head = m.from < Number.MAX_SAFE_INTEGER ? `${c.bold(m.title)} ${c.dim("· scrolled (G bottom)")}` : c.bold(m.title);
-    lines = [head, ...win.rows.map((l) => clip(l, w)), ...ask];
-    if (m.later) lines.push(`${c.cyan(laterPrompt(m.later))}${c.inverse(" ")}`);
-    else if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
+    const head = paintRow(
+      `${t.blue("▎")} ${t.bold(m.title)}${m.from < Number.MAX_SAFE_INTEGER ? ` ${t.orange("· scrolled (G bottom)")}` : ""}`,
+      w,
+      PALETTE.brushedTitanium,
+    );
+    lines = [head, ...win.rows.map((l) => `${clip(l, w)}\x1b[0m`), ...ask]; // colour the agent drew must not run into the next row
+    if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.typing !== null) lines.push(paintRow(`${t.cyan("›")} ${t.fg(m.typing)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
     hint = m.keys ? keysHint : m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : m.ask?.typing != null ? answer.replace(/ · $/, "") : `${answer}↑↓ scroll · i type · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {

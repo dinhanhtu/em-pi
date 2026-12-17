@@ -141,7 +141,7 @@ export class App {
   async peek(): Promise<void> {
     if (this.mode.k !== "pane") return;
     const id = this.mode.id;
-    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80`));
+    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`));
     if (!r || this.mode.k !== "pane" || this.mode.id !== id) return;
     this.mode.lines = r.lines.split("\n");
     this.redraw();
