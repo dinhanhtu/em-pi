@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { micLabel, micTapAction, type MicPhase } from "../micLogic.ts";
 import { MicIcon } from "./icons.tsx";
 
 // What this phone's MediaRecorder can produce; the server decodes whichever it is. Android gives webm/opus, iOS mp4/aac.
@@ -15,7 +16,7 @@ type AppRecorder = { start(): string; stop(): string };
 const appRecorder = (): AppRecorder | undefined => (globalThis as { EmPiRecorder?: AppRecorder }).EmPiRecorder;
 
 type Engines = { whisper?: boolean; gemini?: boolean };
-type Phase = "idle" | "rec" | "work";
+type Phase = MicPhase;
 
 /**
  * A mic that records a few seconds, sends it to /api/stt, and hands the English text back for the message box.
@@ -102,11 +103,15 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
 
   const start = async () => {
     setErr(null);
+    setPhase("start"); // opening the microphone takes a moment; until it answers, more taps must not start it again
     release(); // never stack two capture sessions; a leaked one is what the retry below is guarding against
     const app = appRecorder();
     if (app) {
       const why = app.start();
-      if (why) return setErr(`The microphone would not start (${why}).`);
+      if (why) {
+        setPhase("idle");
+        return setErr(`The microphone would not start (${why}).`);
+      }
       viaApp.current = true;
       return setPhase("rec");
     }
@@ -127,6 +132,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
       setPhase("rec");
     } catch (e) {
       release();
+      setPhase("idle");
       const name = (e as Error)?.name;
       setErr(
         name === "NotReadableError"
@@ -165,11 +171,11 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     setEngine(next);
   };
 
-  const label = phase === "rec" ? "Stop and transcribe" : phase === "work" ? "Transcribing" : "Record a voice message";
+  const label = micLabel(phase);
   return (
     <>
-      <button type="button" className={`mic-btn${phase === "rec" ? " recording" : ""}`} aria-label={label} aria-pressed={phase === "rec"} title={err ?? label} disabled={disabled || phase === "work"} onClick={() => (phase === "rec" ? stop() : phase === "idle" ? void start() : undefined)}>
-        {phase === "work" ? <span className="mic-spin" aria-hidden="true" /> : <MicIcon />}
+      <button type="button" className={`mic-btn${phase === "rec" ? " recording" : ""}`} aria-label={label} aria-pressed={phase === "rec"} title={err ?? label} disabled={disabled || phase === "work" || phase === "start"} onClick={() => { const a = micTapAction(phase); if (a === "start") void start(); else if (a === "stop") stop(); }}>
+        {phase === "work" || phase === "start" ? <span className="mic-spin" aria-hidden="true" /> : <MicIcon />}
       </button>
       {bothOffered && <button type="button" className="mic-engine" aria-label={`Transcribe with ${use === "whisper" ? "Whisper" : "Gemini"}; tap to switch`} title="Switch voice engine" onClick={swap}>{use === "whisper" ? "W" : "G"}</button>}
       {err && <span className="mic-err" role="alert" onClick={() => setErr(null)}>{err}</span>}
