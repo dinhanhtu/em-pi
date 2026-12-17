@@ -5,7 +5,9 @@ import { usePoll } from "../hooks.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { PaperclipIcon, BackIcon } from "../ui/icons.tsx";
-import { useConsoleGhost } from "../ui/useConsoleGhost.ts";
+import { GhostLayer } from "../ui/Ghost.tsx";
+import { shellHistory } from "../ui/ghostSources.ts";
+import { useGhost } from "../ui/useGhost.ts";
 import "../ui/console.css";
 
 interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; shortened: boolean }
@@ -38,7 +40,7 @@ export function ConsoleView({ id }: { id: string }) {
     setAt(null);
     requestAnimationFrame(() => el?.setSelectionRange(out.caret, out.caret));
   };
-  const ghost = useConsoleGhost(line, at === null, field, (command) => {
+  const ghost = useGhost(line, at === null, field, shellHistory, (command) => {
     setLine(command);
     requestAnimationFrame(() => field.current?.setSelectionRange(command.length, command.length));
   });
@@ -115,8 +117,7 @@ export function ConsoleView({ id }: { id: string }) {
         <button type="button" aria-pressed={recent} onClick={() => setRecent(!recent)}>Recent</button>
         <div className="console-field">
           <input ref={field} type="text" value={line} placeholder="command" aria-label="Command" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" onChange={(e) => { setLine(e.target.value); setAt(null); }} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} onScroll={ghost.sync} />
-          <div className="console-ghost" ref={ghost.overlay} aria-hidden="true"><span>{line}</span><em>{ghost.rest}</em></div>
-          {ghost.rest && <button type="button" className="ghost-accept" aria-label="Accept the suggestion" onMouseDown={(e) => e.preventDefault()} onClick={ghost.take}>Accept</button>}
+          <GhostLayer line={line} ghost={ghost} />
         </div>
         <button type="submit" className="primary" disabled={!line.trim()}>Run</button>
       </form>

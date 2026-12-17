@@ -10,7 +10,11 @@ import { takeShare } from "../shareStash.ts";
 import { ArrowPad } from "./ArrowPad.tsx";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
 import { ClearField } from "./ClearField.tsx";
+import { GhostLayer } from "./Ghost.tsx";
+import { fromList } from "./ghostList.ts";
+import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
+import { useGhost } from "./useGhost.ts";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 // One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, Shift-Tab, ^C, y, n) comes first, so it is in view without scrolling.
@@ -157,6 +161,11 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     }
   };
 
+  // A command box suggests from commands sent here, then the host's zsh history; a message box only from messages sent from this phone.
+  const ghostBox = useGhost(text, true, box, shell ? listThenShell(recent) : fromList(recent), (value) => {
+    setText(value);
+    requestAnimationFrame(() => box.current?.setSelectionRange(value.length, value.length));
+  });
   const useSnippet = (s: string) => {
     setText((old) => (old.trim() ? `${old.trimEnd()} ${s}` : s));
     box.current?.focus();
@@ -197,8 +206,13 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
             if (onModKey && combo !== typed) onModKey(combo);
             else setText(value);
           }}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
+          onSelect={ghostBox.sync}
+          onKeyDown={(e) => {
+            ghostBox.onKeyDown(e);
+            if (!e.defaultPrevented && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
+          }}
         />
+        <GhostLayer line={text} ghost={ghostBox} />
         </ClearField>
         {stop ? (
           <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>
