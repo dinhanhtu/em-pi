@@ -17,12 +17,13 @@ const MAX_SENDS = 4;
  * The answer without its SEND lines, and the messages they propose. Only panes in `named` may get one: those the person's
  * own words name, so a model that wanders (or a pane's text that tells it to) cannot aim a message at another agent.
  */
+// Panes of one project share a name, and a model that writes a line for each (worded a little differently each time) would show the same card three times: the first, which the desk lists by need, gets it.
 export function takeSends(raw: string, panes: { paneId: string; name: string }[], named: ReadonlySet<string>): { text: string; sends: Send[] } {
   const sends: Send[] = [];
   for (const m of raw.matchAll(LINE)) {
     const pane = panes[Number(m[1]) - 1];
     const text = m[2]!.slice(0, MAX_LINE_CHARS);
-    if (pane && named.has(pane.paneId) && !sends.some((s) => s.paneId === pane.paneId || (s.name === pane.name && s.text === text)) && sends.length < MAX_SENDS) sends.push({ paneId: pane.paneId, name: pane.name, text });
+    if (pane && named.has(pane.paneId) && !sends.some((s) => s.name === pane.name) && sends.length < MAX_SENDS) sends.push({ paneId: pane.paneId, name: pane.name, text });
   }
   return { text: raw.replace(LINE, "").trim(), sends };
 }
