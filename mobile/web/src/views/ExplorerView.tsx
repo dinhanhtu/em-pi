@@ -8,6 +8,7 @@ import {
   explorerFileHref,
   explorerScrollKey,
   filterExplorerEntries,
+  isChanged,
   isImagePath,
   isMarkdownPath,
   parentDirPath,
@@ -47,6 +48,7 @@ export function ExplorerView({ id }: { id: string }) {
   // Steps left to follow a chain of folders that each hold only one folder; set by tapping a folder, never by going up.
   const chain = useRef(0);
 
+  const [changed, setChanged] = useState<string[]>([]);
   const [recent, remember] = useRecent(`explorer-recent-${id}`);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ExplorerOrder>(recallSort);
@@ -93,6 +95,13 @@ export function ExplorerView({ id }: { id: string }) {
     );
     return () => { alive = false; };
   }, [base, dirPath, reloadTick]);
+
+  // A failed read only means no marks.
+  useEffect(() => {
+    let alive = true;
+    get<{ paths: string[] }>(`${base}/changed`).then((res) => alive && setChanged(res.paths), () => {});
+    return () => { alive = false; };
+  }, [base, reloadTick]);
 
   useEffect(() => {
     setFileData(null);
@@ -311,6 +320,7 @@ export function ExplorerView({ id }: { id: string }) {
                   >
                     <span className="explorer-icon dir"><FolderIcon /></span>
                     <span className="explorer-name"><span>{entry.name}</span></span>
+                    {isChanged(changed, entry) && <span className="explorer-changed" role="img" aria-label="Changed">{"\u25cf"}</span>}
                     <span className="explorer-meta">{entry.symlink ? "link · folder" : "folder"}</span>
                   </button>
                 );
@@ -326,6 +336,7 @@ export function ExplorerView({ id }: { id: string }) {
                 >
                   <span className="explorer-icon"><FileIcon /></span>
                   <span className="explorer-name"><span>{stem}</span>{ext}</span>
+                  {isChanged(changed, entry) && <span className="explorer-changed" role="img" aria-label="Changed">{"\u25cf"}</span>}
                   <span className="explorer-meta">{sizeLabel(entry.size)} · {timeAgo(entry.mtime)}</span>
                 </button>
               );

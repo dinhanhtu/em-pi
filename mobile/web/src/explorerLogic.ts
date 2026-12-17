@@ -69,6 +69,11 @@ export function soleChildDir(res: ExplorerDir): string | null {
   return only?.kind === "dir" ? only.path : null;
 }
 
+/** Whether git reports the file, or something inside the folder, as changed. A path ending in "/" is a new folder git listed whole. */
+export function isChanged(paths: string[], entry: Pick<ExplorerEntry, "path" | "kind">): boolean {
+  return paths.some((p) => p === entry.path || p.startsWith(`${entry.path}/`) || (p.endsWith("/") && entry.path.startsWith(p)));
+}
+
 /** The newest few files to offer again; a file name shared by two of them shows with its folder, so the chips tell them apart. */
 export function recentFileChips(paths: string[], max = 5): { path: string; label: string }[] {
   const picked = paths.slice(0, max);
