@@ -22,7 +22,7 @@ export function takeSends(raw: string, panes: { paneId: string; name: string }[]
   for (const m of raw.matchAll(LINE)) {
     const pane = panes[Number(m[1]) - 1];
     const text = m[2]!.slice(0, MAX_LINE_CHARS);
-    if (pane && named.has(pane.paneId) && !sends.some((s) => s.paneId === pane.paneId) && sends.length < MAX_SENDS) sends.push({ paneId: pane.paneId, name: pane.name, text });
+    if (pane && named.has(pane.paneId) && !sends.some((s) => s.paneId === pane.paneId || (s.name === pane.name && s.text === text)) && sends.length < MAX_SENDS) sends.push({ paneId: pane.paneId, name: pane.name, text });
   }
   return { text: raw.replace(LINE, "").trim(), sends };
 }

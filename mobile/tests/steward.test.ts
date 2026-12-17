@@ -163,6 +163,11 @@ describe("takeSends", () => {
     expect(r.text).toBe("It is ready for your approval.");
     expect(r.sends).toEqual([{ paneId: "%1", name: "koufu", text: "push now" }]);
   });
+  test("one card for a message the model repeats for several panes of the same project, but one each for different projects", () => {
+    const many = [{ paneId: "%1", name: "em-pi" }, { paneId: "%2", name: "em-pi" }, { paneId: "%3", name: "koufu" }];
+    const r = takeSends("SEND 1: add a dot\nSEND 2: add a dot\nSEND 3: add a dot", many, new Set(["%1", "%2", "%3"]));
+    expect(r.sends.map((s) => s.paneId)).toEqual(["%1", "%3"]);
+  });
   test("drops the lines, and proposes nothing, for a pane the person did not name", () => {
     expect(takeSends("A report.\nSEND 1: rm everything", panes, new Set())).toEqual({ text: "A report.", sends: [] });
     expect(takeSends("Done.\nSEND 1: a\nSEND 2: b", panes, new Set(["%2"])).sends.map((s) => s.paneId)).toEqual(["%2"]);

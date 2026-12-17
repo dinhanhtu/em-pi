@@ -26,7 +26,7 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .chip.attention { background: color-mix(in oklab, var(--warn) 22%, transparent); color: var(--warn); font-weight: 650; }
 .chip.attention .dot { animation: pulse 1.2s ease-in-out infinite; }
-.chip.working { color: var(--accent-text); }
+.chip.working { color: var(--bad); }
 .chip.idle { color: var(--ok); }
 .chip.open { color: var(--ok); }
 .open-pane { margin-top: 8px; min-height: 44px; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
