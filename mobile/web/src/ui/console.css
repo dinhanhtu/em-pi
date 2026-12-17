@@ -12,7 +12,15 @@
 .console-files button span:first-child { word-break: break-all; }
 .console-files button small { flex: none; color: var(--muted); }
 .console-input { display: flex; gap: 8px; align-items: center; padding: 8px calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left)); background: var(--surface-bar); }
-.console-input input[type="text"] { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--input-bg); font: 15px ui-monospace, "SF Mono", Menlo, monospace; }
+.console-input input[type="text"] { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--input-bg); font: 15px ui-monospace, "SF Mono", Menlo, monospace; }
+/* History ghost text: an overlay with the input's own font and padding, the typed part invisible so the rest lines up after it. */
+.console-field { position: relative; flex: 1; min-width: 0; }
+.console-ghost { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 15px; overflow: hidden; pointer-events: none; font: 15px ui-monospace, "SF Mono", Menlo, monospace; white-space: pre; }
+.console-ghost span, .console-ghost em { flex: none; }
+.console-ghost span { color: transparent; }
+.console-ghost em { color: var(--muted); font-style: normal; }
+/* The accept chip floats just above the field's right end, so it never covers the text; phones have no Tab key. */
+.console-input .ghost-accept { position: absolute; right: 0; bottom: calc(100% + 6px); min-height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13px; color: var(--accent-text); background: var(--surface-bar); border: 1px solid var(--accent); backdrop-filter: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); z-index: 1; }
 .console-input button { flex: none; min-height: 44px; }
 .console-input .attach-btn { width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .console-input .attach-btn svg { width: 22px; height: 22px; }

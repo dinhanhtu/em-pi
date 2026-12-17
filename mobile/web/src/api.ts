@@ -12,8 +12,8 @@ async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: s
   return (await res.json()) as T & { ok?: boolean; error?: string };
 }
 
-export async function get<T>(url: string): Promise<T> {
-  const res = await send(url);
+export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await send(url, signal ? { signal } : undefined);
   setOffline(savedTime(res.headers));
   reportRequest("GET", url, res.status, gatewayPage(res));
   if (res.status === 401) {
