@@ -108,8 +108,8 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
       ))}
       {desk.waiting.length > SHOWN && <p className="sub">and {desk.waiting.length - SHOWN} more below</p>}
       <StewardReport report={report} open={open} />
-      <StewardSends key={report.at ?? 0} sends={report.sends} />
-      <StewardOpens key={report.at ?? 0} names={report.opens} />
+      <StewardSends key={`sends-${report.at ?? 0}`} sends={report.sends} />
+      <StewardOpens key={`opens-${report.at ?? 0}`} names={report.opens} />
       {open && <StewardTalk report={report} ask={ask} prefs={prefs} tell={tell} autoLabel="Report when a pane needs me" autoTitle="Write a report each time a pane starts waiting for you (one model call each)" voiceTitle="Say who needs you when a pane starts waiting, and read each answer" alerts={canSpeak() ? alerts : undefined} notify={{ ...notify, title: "When an agent finishes or needs you, the notification says it in a sentence a cheap model writes (a few seconds later, even with the app closed)" }} />}
     </section>
   );
