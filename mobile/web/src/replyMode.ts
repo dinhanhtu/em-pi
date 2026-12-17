@@ -9,6 +9,9 @@ export const DEFAULT_REPLY_MODE: ReplyMode = "chat";
 
 export const REPLY_MODE_LABEL: Record<ReplyMode, string> = { explain: "Explain", chat: "Chat", routine: "Routine" };
 
+/** The glyph each mode wears as a chip, in the phone's list and in omp's status line and transcript. */
+export const REPLY_MODE_GLYPH: Record<ReplyMode, string> = { explain: "◆", chat: "●", routine: "▲" };
+
 export const REPLY_MODE_HINT: Record<ReplyMode, string> = {
   explain: "Full answers: sections, lists, reasons, the checks run.",
   chat: "Short plain replies, under 100 words.",
@@ -38,8 +41,17 @@ export function withReplyMode(text: string, mode: ReplyMode): string {
 
 const NOTE_AT_START = /^\[mode: (explain|chat|routine)[^\]]*\]\s*/;
 
-/** A sent message split into the note `withReplyMode` put in front and what the person wrote, so a list can show the note as a chip. */
+/** What omp's input hook leaves of the note in the transcript: the chip's own glyph and label, as the status line shows it. */
+export const replyModeChip = (mode: ReplyMode): string => `${REPLY_MODE_GLYPH[mode]} ${REPLY_MODE_LABEL[mode]}`;
+const CHIP_AT_START = new RegExp(`^(${REPLY_MODES.map((m) => replyModeChip(m)).join("|")})(?=\\s)\\s*`);
+
+/**
+ * A sent message split into the note `withReplyMode` put in front (or the chip omp's input hook swapped for it) and what the
+ * person wrote, so a list can show the note as a chip.
+ */
 export function splitReplyMode(text: string): { mode: ReplyMode | null; body: string } {
   const m = NOTE_AT_START.exec(text);
-  return m ? { mode: m[1] as ReplyMode, body: text.slice(m[0].length) } : { mode: null, body: text };
+  if (m) return { mode: m[1] as ReplyMode, body: text.slice(m[0].length) };
+  const c = CHIP_AT_START.exec(text);
+  return c ? { mode: REPLY_MODES.find((x) => replyModeChip(x) === c[1])!, body: text.slice(c[0].length) } : { mode: null, body: text };
 }

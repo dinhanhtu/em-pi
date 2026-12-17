@@ -1,8 +1,10 @@
 /**
  * The three output modes (explain, chat, routine; AGENTS.md "Output Mode") as a chip in omp's status line, the same names and
  * colours the phone dashboard shows. A message that opens with a `[mode: …]` tag (the dashboard adds one) sets the mode, and
- * `/mode` sets it by hand. A mode the message does not name itself is told to the model as one line of the system prompt, so
- * the chip is never a label the agent has not been given. Chat is what AGENTS.md assumes with no tag, so it adds nothing.
+ * `/mode` sets it by hand. In the terminal the tag is swapped for the same chip (`● Chat`) before the message is sent, because
+ * the bracketed text is noise in the transcript and omp has no hook to restyle a user message; the mode then reaches the model as
+ * one line of the system prompt. A mode the message does not name itself is told the same way, so the chip is never a label the
+ * agent has not been given. Chat is what AGENTS.md assumes with no tag, so on its own it adds nothing.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
@@ -11,11 +13,11 @@ import {
   REPLY_MODE_HINT,
   REPLY_MODE_LABEL,
   type ReplyMode,
+  replyModeChip,
   splitReplyMode,
 } from "../mobile/web/src/replyMode.ts";
 
 const KEY = "reply-mode";
-const GLYPH: Record<ReplyMode, string> = { explain: "◆", chat: "●", routine: "▲" };
 const COLOR: Record<ReplyMode, string> = { explain: "accent", chat: "success", routine: "warning" };
 
 type Paint = { fg(color: string, text: string): string } | undefined;
@@ -30,7 +32,7 @@ export function chips(active: ReplyMode, theme?: Paint): string {
 
 /** The chip as one coloured word; plain when the host gives no theme to paint with. */
 export function chip(mode: ReplyMode, theme?: Paint): string {
-  const text = `${GLYPH[mode]} ${REPLY_MODE_LABEL[mode]}`;
+  const text = replyModeChip(mode);
   return theme ? theme.fg(COLOR[mode], text) : text;
 }
 
@@ -50,6 +52,11 @@ export function modeLine(mode: ReplyMode): string {
   return `Output mode for this session: ${mode}. ${REPLY_MODE_HINT[mode]}`;
 }
 
+/** omp hands the system prompt over as a list of parts and upstream pi as one string; the result must be the same shape. */
+function addLine(base: string | string[], line: string): string | string[] {
+  return Array.isArray(base) ? [...base, line] : `${base}\n\n${line}`;
+}
+
 export default function replyMode(pi: ExtensionAPI): void {
   let mode = startMode();
   const show = (ctx: ExtensionContext) => ctx.ui.setStatus(KEY, chips(mode, ctx.ui.theme));
@@ -57,17 +64,27 @@ export default function replyMode(pi: ExtensionAPI): void {
   pi.on("session_start", (_event, ctx) => show(ctx));
   pi.on("session_shutdown", (_event, ctx) => ctx.ui.setStatus(KEY, undefined));
 
+  // Only a person at the editor: a routine or rpc client sends the tag to a model that reads it as written.
+  pi.on("input", (event, ctx) => {
+    if (event.source !== "interactive" || !ctx.hasUI) return { action: "continue" as const };
+    const text = event.text.trim();
+    const { mode: tagged, body } = splitReplyMode(text);
+    if (!tagged || !text.startsWith("[")) return { action: "continue" as const };
+    return { action: "transform" as const, text: body ? `${replyModeChip(tagged)} ${body}` : text, images: event.images };
+  });
+
   pi.on("before_agent_start", (event, ctx) => {
-    const tagged = splitReplyMode(event.prompt.trim()).mode;
+    const prompt = event.prompt.trim();
+    const tagged = splitReplyMode(prompt).mode;
     if (tagged) {
       mode = tagged;
       show(ctx);
-      return; // the message states its own mode; AGENTS.md reads the tag
+      if (prompt.startsWith("[")) return; // the message states its own mode; AGENTS.md reads the tag
+      // The tag was swapped for its chip, which the model has no reason to read as an instruction.
+      return { systemPrompt: addLine(event.systemPrompt, modeLine(mode)) as never };
     }
     if (mode === DEFAULT_REPLY_MODE) return;
-    // omp hands the system prompt over as a list of parts and upstream pi as one string; the result must be the same shape.
-    const base: string | string[] = event.systemPrompt;
-    return { systemPrompt: (Array.isArray(base) ? [...base, modeLine(mode)] : `${base}\n\n${modeLine(mode)}`) as never };
+    return { systemPrompt: addLine(event.systemPrompt, modeLine(mode)) as never };
   });
 
   pi.registerCommand("mode", {

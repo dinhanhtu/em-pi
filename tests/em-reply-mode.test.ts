@@ -55,6 +55,24 @@ describe("the extension", () => {
     expect(status.at(-1)).toBe("<accent>◆ Explain  ● Chat  ▲ Routine");
   });
 
+  test("a typed tag becomes the chip in the message, and the mode reaches the model through the system prompt", () => {
+    const { on, ctx, turn, status } = setup();
+    const typed = on.input!({ source: "interactive", text: "[mode: explain] why is it slow" }, { ...ctx, hasUI: true });
+    expect(typed).toEqual({ action: "transform", text: "◆ Explain why is it slow", images: undefined });
+    expect(turn("◆ Explain why is it slow")).toEqual({ systemPrompt: ["base", modeLine("explain")] });
+    expect(status.at(-1)).toBe("<accent>◆ Explain  ● Chat  ▲ Routine");
+    expect(turn("● Chat hi")).toEqual({ systemPrompt: ["base", modeLine("chat")] }); // chat too: the chip is the only note now
+  });
+
+  test("the tag is left for the model where nobody is at the editor, and untagged or tag-only input is untouched", () => {
+    const { on, ctx } = setup();
+    const tag = "[mode: routine, no text until the final report] go";
+    expect(on.input!({ source: "interactive", text: tag }, { ...ctx, hasUI: false })).toEqual({ action: "continue" });
+    expect(on.input!({ source: "rpc", text: tag }, { ...ctx, hasUI: true })).toEqual({ action: "continue" });
+    expect(on.input!({ source: "interactive", text: "hello" }, { ...ctx, hasUI: true })).toEqual({ action: "continue" });
+    expect(on.input!({ source: "interactive", text: "[mode: chat]" }, { ...ctx, hasUI: true })).toMatchObject({ text: "[mode: chat]" });
+  });
+
   test("a mode chosen by hand is told to the model on a message that has no tag, except chat", async () => {
     const { turn, run, status } = setup();
     expect(turn("hello")).toBeUndefined();
