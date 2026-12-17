@@ -1,6 +1,6 @@
 @font-face { font-family: "Mona Sans"; src: url("/fonts/mona-sans-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
 /* The phone's notches and bars. The Android app pads the page itself, so it sets these to 0 (`in-app`): a WebView that also reports the insets would leave the bars' height twice. */
-:root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); }
+:root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); --safe-bottom-outer: var(--safe-bottom); }
 :root.in-app { --safe-top: 0px; --safe-right: 0px; --safe-bottom: 0px; --safe-left: 0px; }
 :root {
   color-scheme: dark light;
@@ -107,7 +107,11 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body, #root { height: 100%; }
+html, body { height: 100%; }
+/* A column so the quota bar takes its own row under whichever screen is open instead of floating over its composer or nav. */
+#root { height: 100dvh; display: flex; flex-direction: column; }
+/* The bar sits below the nav and the composer, so it owns the bottom inset (--safe-bottom-outer keeps the real value) and they must not pad for it twice. */
+#root:has(> .quota-bar) { --safe-bottom: 0px; }
 body {
   margin: 0;
   background-color: var(--bg);
@@ -143,7 +147,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 a { color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-.app { display: flex; flex-direction: column; height: 100dvh; }
+.app { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .topbar {
   display: flex; align-items: center; gap: 8px;
   padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left));

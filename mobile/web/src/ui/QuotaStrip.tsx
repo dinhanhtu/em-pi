@@ -1,8 +1,8 @@
-import { usePoll, useStoredFlag } from "../hooks.ts";
+import { useStoredFlag } from "../hooks.ts";
 import { quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
-import type { Quota, QuotaWindow } from "../types.ts";
-import { quotaOpenFlag, type QuotaScreen } from "../quotaOpen.ts";
+import type { QuotaWindow } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
+import { useQuota } from "./useQuota.ts";
 
 export function Meter({ w }: { w: QuotaWindow }) {
   const pct = Math.round(w.remaining);
@@ -19,11 +19,10 @@ export function Meter({ w }: { w: QuotaWindow }) {
   );
 }
 
-/** Remaining 5h / 7d quota per provider, the same numbers the tmux status bar shows. The pane list folds it so the first agent sits above the fold on a phone; Stats opens it. Tap for the meters and every reset time. */
-export function QuotaStrip({ screen }: { screen: QuotaScreen }) {
-  const { data } = usePoll<Quota>("/api/quota", 30000);
-  const flag = quotaOpenFlag(screen);
-  const [open, setOpen] = useStoredFlag(flag.key, flag.initial);
+/** The Stats detail behind the bottom QuotaBar: a summary line that opens to every meter and reset time. Stats exists to read the quota, so it starts open. */
+export function QuotaStrip() {
+  const { data } = useQuota();
+  const [open, setOpen] = useStoredFlag("em-pi.quota.open.stats", true);
   if (!data || data.providers.length === 0) return null;
   const rows = quotaWorst(data.providers);
   if (rows.length === 0) return null;

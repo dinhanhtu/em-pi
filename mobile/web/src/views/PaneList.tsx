@@ -15,7 +15,6 @@ import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { ChevronIcon, PinIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
-import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
@@ -205,7 +204,6 @@ export function PaneList({ panes, error, reload }: Props) {
 
   return (
     <>
-      <QuotaStrip screen="panes" />
       <SystemStrip />
       {panes && panes.some((p) => p.agent) && <StewardDesk panes={panes} />}
       {inProcess && (
