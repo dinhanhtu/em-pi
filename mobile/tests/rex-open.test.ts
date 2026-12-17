@@ -44,6 +44,30 @@ describe("rexOpen", () => {
     expect(await rexOpen("/x", "x", async () => null, "sh", async () => made)).toBe("rx:9ba350");
   });
 
+  test("a busy server that times out the first ls is reused, not replaced by a new session", async () => {
+    withRexOnPath();
+    let asked = 0;
+    const started: string[][] = [];
+    const run = async (a: string[], timeout?: string) => {
+      if (a[0] !== "ls") return CREATED;
+      asked++;
+      return timeout ? LIVE : null;
+    };
+    expect(await rexOpen("/x", "x", run, "sh", async (a) => (started.push(a), null))).toBe("rx:9ba350");
+    expect(asked).toBe(2);
+    expect(started).toEqual([]);
+  });
+
+  test("opens made together start one session, not one each", async () => {
+    withRexOnPath();
+    let sessions = 0;
+    const made = JSON.stringify({ initial_windows: [{ block_ids: ["block:01a27801-20cd-71de-8309-7826249ba350"] }] });
+    const run = async (a: string[]) => (a[0] === "ls" ? JSON.stringify({ sessions: sessions ? [{ label: "s" }] : [] }) : CREATED);
+    const start = async () => (sessions++, made);
+    await Promise.all([rexOpen("/a", "a", run, "sh", start), rexOpen("/b", "b", run, "sh", start)]);
+    expect(sessions).toBe(1);
+  });
+
   test("falls back to tmux (null) when rex cannot start", async () => {
     withRexOnPath();
     expect(await rexOpen("/x", "x", async () => null, "sh", async () => null)).toBeNull();

@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { $ } from "bun";
+import { detachedCommand } from "./detach.ts";
 import { REX_PREFIX, realRun, rexInstalled, shortId, type Run } from "./rex.ts";
 
 /** The shell /etc/passwd lists for `user`; bun's os.userInfo().shell says "unknown", so the file is read directly. */
@@ -30,7 +31,10 @@ const loginShell = (): string => {
 async function liveSession(run: Run): Promise<string | null> {
   if (!rexInstalled()) return null;
   try {
-    return (JSON.parse((await run(["ls", "--json"])) ?? "{}") as { sessions?: { label?: string }[] }).sessions?.[0]?.label ?? null;
+    // A busy server times out the quick ask; a down one fails at once, so the patient retry costs nothing there. Without it a
+    // busy server reads as "no session" and the open would start a second one.
+    const out = (await run(["ls", "--json"])) ?? (await run(["ls", "--json"], "20s"));
+    return (JSON.parse(out ?? "{}") as { sessions?: { label?: string }[] }).sessions?.[0]?.label ?? null;
   } catch {
     return null;
   }
@@ -41,9 +45,14 @@ export async function rexLive(run: Run = realRun): Promise<boolean> {
   return (await liveSession(run)) !== null;
 }
 
-/** `rex new`, which starts the local server when none runs (no --autostart=false here). */
+/**
+ * `rex new`, which starts the local server when none runs (no --autostart=false here). That server is a daemon of whatever
+ * ran `rex new`; run from the dashboard's service it was killed with it, every deploy or OOM kill, and every rex pane
+ * vanished ("This pane has closed"). A scope of its own keeps it up.
+ */
 const realStart: Run = async (args) => {
-  const res = await $`rex ${["--timeout", "10s"]} ${args}`.nothrow().quiet();
+  const [bin, argv] = detachedCommand("rex", ["--timeout", "10s", ...args]);
+  const res = await $`${bin} ${argv}`.nothrow().quiet();
   return res.exitCode === 0 ? res.stdout.toString("utf8") : null;
 };
 
@@ -52,7 +61,16 @@ const realStart: Run = async (args) => {
  * tmux window is opened the same way). Returns its pane id, or null when rex is not installed or could not open it.
  * --interactive makes the shell read its usual startup files, as a terminal the person opens themselves would.
  */
-export async function rexOpen(dir: string, name: string, run: Run = realRun, shell = loginShell(), start: Run = realStart): Promise<string | null> {
+export function rexOpen(dir: string, name: string, run: Run = realRun, shell = loginShell(), start: Run = realStart): Promise<string | null> {
+  // One at a time: two opens racing before any session exists would each start their own.
+  const result = opening.then(() => openOne(dir, name, run, shell, start));
+  opening = result.catch(() => null);
+  return result;
+}
+
+let opening: Promise<unknown> = Promise.resolve();
+
+async function openOne(dir: string, name: string, run: Run, shell: string, start: Run): Promise<string | null> {
   if (!rexInstalled()) return null;
   try {
     const session = await liveSession(run);

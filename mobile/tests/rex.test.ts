@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PANE_ID_RE } from "../agents.ts";
-import { resetRexCache, rexKey, rexPanes, rexCapture, viewToPanes } from "../rex.ts";
+import { resetRexCache, rexKey, rexPanes, rexCapture, rexSendKey, viewToPanes } from "../rex.ts";
 
 const BLOCK = "block:01a273a7-7cec-7b12-9d97-a1aa3bc39dd9";
 const WINDOW = "window:01a273a7-7d08-7300-8d5a-2b8b23f6c4b0";
@@ -79,7 +79,7 @@ describe("rex panes", () => {
       calls.push(args);
       if (args[0] === "ls") return JSON.stringify({ sessions: [{ session_id: "session:x", label: "amber-cove" }] });
       if (args[0] === "api") return JSON.stringify(view);
-      if (args.slice(0, 3).join(" ") === "block call process") return JSON.stringify({ foreground: { pid: 9, name: "zsh" }, child: { pid: 9, cwd: "/tmp/p" } });
+      if (args.join(" ").includes("block call process")) return JSON.stringify({ foreground: { pid: 9, name: "zsh" }, child: { pid: 9, cwd: "/tmp/p" } });
       return null;
     };
     const dir = mkdtempSync(join(tmpdir(), "rexpath-"));
@@ -92,9 +92,10 @@ describe("rex panes", () => {
       const panes = await rexPanes(run, 1_000);
       expect(panes).toHaveLength(1);
       expect(panes[0]).toMatchObject({ paneId: `rx:${BLOCK.slice(-6)}`, command: "zsh", cwd: "/tmp/p" });
-      expect(calls.map((c) => c[0])).toEqual(["ls", "api", "block"]);
+      expect(calls.map((c) => c.find((x) => ["ls", "api", "block"].includes(x)))).toEqual(["ls", "api", "block"]);
+      expect(calls[2]!.slice(0, 2)).toEqual(["--session", "amber-cove"]); // rex resolves a block id only inside the session it names
       expect(calls.find((c) => c[0] === "ls")!.join(" ")).toContain("--json"); // api and block calls answer JSON without it
-      expect(calls.find((c) => c[0] === "block")!.join(" ")).not.toContain("--json");
+      expect(calls.find((c) => c.includes("block"))!.join(" ")).not.toContain("--json");
     } finally {
       process.env.PATH = saved;
       resetRexCache();
@@ -185,5 +186,68 @@ describe("rex keys and capture", () => {
 
   test("a dead block captures as empty text", async () => {
     expect(await rexCapture("rx:deadbe", 30, false, async () => null)).toBe("");
+  });
+
+  test("concurrent captures and listings share one rex call each", async () => {
+    resetRexCache();
+    const calls: string[] = [];
+    // Held open so every caller below arrives while the first rex call is still pending.
+    const gate = Promise.withResolvers<void>();
+    const run = async (args: string[]) => {
+      calls.push(args.join(" "));
+      await gate.promise;
+      return args[0] === "ls" ? JSON.stringify({ sessions: [] }) : args[0] === "capture" ? "a\n" : JSON.stringify({ rows: 5 });
+    };
+    const dir = mkdtempSync(join(tmpdir(), "rexpath-"));
+    writeFileSync(join(dir, "rex"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(dir, "rex"), 0o755);
+    const saved = process.env.PATH;
+    process.env.PATH = dir;
+    try {
+      const all = Promise.all([
+        rexCapture("rx:abc123", 0, false, run),
+        rexCapture("rx:abc123", 0, false, run),
+        rexPanes(run),
+        rexPanes(run),
+        rexPanes(run),
+      ]);
+      gate.resolve();
+      await all;
+      expect(calls.filter((c) => c.includes("call size")).length).toBe(1);
+      expect(calls.filter((c) => c.startsWith("ls")).length).toBe(1);
+    } finally {
+      process.env.PATH = saved;
+      resetRexCache();
+    }
+  });
+});
+
+describe("a pane in a session that is not rex's current one", () => {
+  test("its keys, text and screen go to its own session once the listing has named it", async () => {
+    const calls: string[][] = [];
+    const run = async (args: string[]) => {
+      calls.push(args);
+      if (args[0] === "ls") return JSON.stringify({ sessions: [{ session_id: "session:x", label: "solar-lagoon" }] });
+      if (args[0] === "api") return JSON.stringify(view);
+      return JSON.stringify({ foreground: { pid: 9, name: "fish" } });
+    };
+    const dir = mkdtempSync(join(tmpdir(), "rexpath-"));
+    writeFileSync(join(dir, "rex"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(dir, "rex"), 0o755);
+    const saved = process.env.PATH;
+    process.env.PATH = dir;
+    try {
+      const id = `rx:${BLOCK.slice(-6)}`;
+      await rexSendKey(id, "Enter", run); // before any listing the session is unknown: unchanged
+      expect(calls.at(-1)).toEqual(["send-key", "-b", BLOCK.slice(-6), "enter"]);
+      await rexPanes(run, 1_000);
+      await rexSendKey(id, "Enter", run);
+      expect(calls.at(-1)).toEqual(["--session", "solar-lagoon", "send-key", "-b", BLOCK.slice(-6), "enter"]);
+      await rexCapture(id, 0, false, run);
+      expect(calls.at(-1)!.slice(0, 2)).toEqual(["--session", "solar-lagoon"]);
+    } finally {
+      process.env.PATH = saved;
+      resetRexCache();
+    }
   });
 });

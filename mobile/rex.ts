@@ -10,11 +10,14 @@
 import { $ } from "bun";
 import { existsSync, statSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
+import { memo, resetMemo } from "./rex-memo.ts";
+import { inSession, noteSession, resetSessions } from "./rex-session.ts";
 import { lastGood, resetLastGood } from "./rex-stale.ts";
 import { blankRow, vtToSgr } from "./rex-vt.ts";
 import type { PaneInfo } from "./tmux.ts";
 
 export const REX_PREFIX = "rx:";
+const LIST_TTL_MS = 2_000;
 
 /** Whether this pane id names a rex block rather than a tmux pane or a pty pane. */
 export const isRex = (paneId: string): boolean => paneId.startsWith(REX_PREFIX);
@@ -25,11 +28,11 @@ export const blockOf = (paneId: string): string => paneId.slice(REX_PREFIX.lengt
 /** The short block id rex prints for a full "block:…-a1aa3bc39dd9" id. */
 export const shortId = (blockId: string): string => blockId.slice(-6);
 
-export type Run = (args: string[]) => Promise<string | null>;
+export type Run = (args: string[], timeout?: string) => Promise<string | null>;
 
 // Global flags go before the subcommand: after a `--` separator rex would read them as part of the sent text.
-export const realRun: Run = async (args) => {
-  const res = await $`rex ${["--autostart=false", "--timeout", "5s"]} ${args}`.nothrow().quiet();
+export const realRun: Run = async (args, timeout = "5s") => {
+  const res = await $`rex ${["--autostart=false", "--timeout", timeout]} ${args}`.nothrow().quiet();
   return res.exitCode === 0 ? res.stdout.toString("utf8") : null;
 };
 
@@ -121,19 +124,29 @@ const json = async <T, >(run: Run, args: string[]): Promise<T | null> => {
 };
 
 let sizeMemo = new Map<string, { rows: number; at: number }>();
+// Concurrent callers share one rex process: a slow rex server otherwise gets a new call per poll on top of the pending ones.
+let sizeInflight = new Map<string, Promise<number>>();
 
 /** The block's visible rows, which is what a "no extra scrollback" capture returns. Cached briefly. */
-async function rowsOf(run: Run, short: string, now = Date.now()): Promise<number> {
+export async function rowsOf(run: Run, short: string, now = Date.now()): Promise<number> {
   const hit = sizeMemo.get(short);
   if (hit && now - hit.at < 5_000) return hit.rows;
-  const size = await json<{ rows?: number }>(run, ["block", "call", "size", "--block", short]);
-  const rows = Number(size?.rows) || 24;
-  sizeMemo.set(short, { rows, at: now });
-  return rows;
+  const pending = sizeInflight.get(short);
+  if (pending) return pending;
+  const call = (async () => {
+    const size = await json<{ rows?: number }>(run, inSession(short, ["block", "call", "size", "--block", short]));
+    const rows = Number(size?.rows) || 24;
+    sizeMemo.set(short, { rows, at: now });
+    return rows;
+  })().finally(() => sizeInflight.delete(short));
+  sizeInflight.set(short, call);
+  return call;
 }
 
 /** Every terminal block of every live rex session, as panes. Empty without a rex server. */
-export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> {
+export const rexPanes = (run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> => memo("panes", LIST_TTL_MS, now, () => listRexPanes(run, now));
+
+async function listRexPanes(run: Run, now: number): Promise<PaneInfo[]> {
   if (!rexInstalled(undefined, now)) return [];
   const listing = lastGood("ls", await json<{ sessions?: { session_id: string; label: string }[] }>(run, ["ls", "--json"]), now, 30_000);
   const sessions = listing?.sessions ?? [];
@@ -148,7 +161,8 @@ export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<Pa
       await Promise.all(
         terminals.map(async (b) => {
           const short = shortId(b.block_id);
-          procs.set(short, lastGood(`proc:${short}`, await json<ProcInfo>(run, ["block", "call", "process", "--block", short]), now, 60_000));
+          noteSession(short, s.label);
+          procs.set(short, lastGood(`proc:${short}`, await json<ProcInfo>(run, inSession(short, ["block", "call", "process", "--block", short])), now, 60_000));
         }),
       );
       return viewToPanes(view, s.label, procs);
@@ -160,6 +174,9 @@ export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<Pa
 /** Test hook: forget the cached sizes. */
 export function resetRexCache(): void {
   sizeMemo = new Map();
+  sizeInflight = new Map();
+  resetMemo();
+  resetSessions();
   statusMemo = null;
   resetLastGood();
 }
@@ -169,16 +186,13 @@ export function resetRexCache(): void {
 /** The block's screen plus `lines` above it, as tmux's capture-pane -S -lines; `color` keeps the colour as SGR, as capture-pane -e. */
 export async function rexCapture(paneId: string, lines = 30, color = false, run: Run = realRun): Promise<string> {
   const short = blockOf(paneId);
-  const out = await run(["capture", "-b", short, color ? "--format=vt" : "--format=text", "--trim"]);
+  const out = await run(inSession(short, ["capture", "-b", short, color ? "--format=vt" : "--format=text", "--trim"]));
   if (out === null) return "";
   const want = (await rowsOf(run, short)) + (lines > 0 ? lines : 0);
   const all = (color ? vtToSgr(out) : out).split("\n");
   while (all.length && blankRow(all[all.length - 1]!)) all.pop();
   return all.slice(-want).join("\n") + "\n";
 }
-
-/** rex has no cursor query the CLI exposes; the draft-vs-suggestion check reads "no draft". */
-export const rexCursorOf = async (): Promise<{ x: number; y: number } | null> => null;
 
 // tmux key names -> rex's binding syntax. Single letters and C-/M- pairs are built by rexKey().
 const NAMED: Record<string, string> = {
@@ -208,12 +222,12 @@ export function rexKey(key: string): string | null {
 
 export async function rexSendKey(paneId: string, key: string, run: Run = realRun): Promise<void> {
   const name = rexKey(key);
-  if (name === null) return run(["send", "-b", blockOf(paneId), "--", key]).then(() => undefined);
-  await run(["send-key", "-b", blockOf(paneId), name]);
+  if (name === null) return run(inSession(blockOf(paneId), ["send", "-b", blockOf(paneId), "--", key])).then(() => undefined);
+  await run(inSession(blockOf(paneId), ["send-key", "-b", blockOf(paneId), name]));
 }
 
 export async function rexSendText(paneId: string, text: string, run: Run = realRun): Promise<void> {
-  await run(["send", "-b", blockOf(paneId), "--", text]);
+  await run(inSession(blockOf(paneId), ["send", "-b", blockOf(paneId), "--", text]));
 }
 
 /** Clear the input line, type the text, submit it — the rex shape of tmux's sendLiteralLine. */
@@ -224,10 +238,10 @@ export async function rexSendLiteralLine(paneId: string, text: string, run: Run 
 }
 
 export async function rexClear(paneId: string, run: Run = realRun): Promise<void> {
-  await run(["block", "call", "clear", "--block", blockOf(paneId)]);
+  await run(inSession(blockOf(paneId), ["block", "call", "clear", "--block", blockOf(paneId)]));
 }
 
 /** Close the block: rex ends the program running in it, so this really stops the pane. */
 export async function rexStop(paneId: string, run: Run = realRun): Promise<boolean> {
-  return (await run(["block", "close", blockOf(paneId)])) !== null;
+  return (await run(inSession(blockOf(paneId), ["block", "close", blockOf(paneId)]))) !== null;
 }

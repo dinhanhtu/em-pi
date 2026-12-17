@@ -11,6 +11,7 @@
 import { tmuxStatus } from "./tmux-check.ts";
 import * as pty from "./pty.ts";
 import * as rex from "./rex.ts";
+import { rexCursorOf } from "./rex-cursor.ts";
 import * as tmux from "./tmux.ts";
 import type { PaneInfo } from "./tmux.ts";
 
@@ -44,7 +45,7 @@ export async function capturePane(paneId: string, lines = 30, color = false): Pr
 
 /** Position of the cursor on the visible screen, which tells a draft from a suggestion in an agent's input box. */
 export async function cursorOf(paneId: string): Promise<{ x: number; y: number } | null> {
-  if (rex.isRex(paneId)) return null;
+  if (rex.isRex(paneId)) return rexCursorOf(paneId);
   if (backend() === "tmux") return tmux.cursorOf(paneId);
   const pane = (await pty.ptyPanes()).find((p) => p.paneId === paneId);
   return pane ? pane.cursor : null;

@@ -5,8 +5,11 @@
 const OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 const SGR = /\x1b\[[0-9;:]*m/g;
 
+// A run of blank cells comes as "move right n" instead of spaces. Left as is, a terminal TUI would move its cursor and shift the row.
+const FORWARD = /\x1b\[(\d*)C/g;
+
 export function vtToSgr(vt: string): string {
-  return vt.replace(OSC, "").replace(/\r/g, "");
+  return vt.replace(OSC, "").replace(/\r/g, "").replace(FORWARD, (_, n: string) => " ".repeat(Number(n || 1)));
 }
 
 /** Whether a row shows nothing: spaces and colour resets only. */
