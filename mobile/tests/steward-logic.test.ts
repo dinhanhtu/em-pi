@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { announce, deskGlance, deskPlain, deskSummary, glanceParts, needLine, newlyWaiting, plainReport } from "../web/src/stewardLogic.ts";
+import { announce, cardsLeft, deskGlance, deskPlain, deskSummary, glanceParts, needLine, newlyWaiting, openKey, plainReport, sendKey } from "../web/src/stewardLogic.ts";
 import type { Pane } from "../web/src/types.ts";
 
 describe("glanceParts", () => {
@@ -61,5 +61,13 @@ describe("steward desk", () => {
   test("an empty list is said plainly", () => {
     expect(deskSummary(deskGlance([]))).toBe("No agent panes");
     expect(deskPlain(deskGlance([]))).toBe("Nothing needs you.");
+  });
+});
+
+describe("proposal cards", () => {
+  test("a dismissed card leaves the count; a pane id and a project name that match stay two cards", () => {
+    const sends = [{ paneId: "%1" }, { paneId: "%2" }];
+    expect(cardsLeft(sends, ["%1"], new Set([sendKey("%1")]))).toEqual([sendKey("%2"), openKey("%1")]);
+    expect(cardsLeft(sends, ["a"], new Set([sendKey("%1"), sendKey("%2"), openKey("a")]))).toEqual([]);
   });
 });

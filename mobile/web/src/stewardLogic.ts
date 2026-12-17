@@ -90,3 +90,12 @@ export function needLine(p: Pane): string {
   const lines = p.preview.split("\n").map((l) => l.trim()).filter(Boolean);
   return lines.findLast((l) => l.endsWith("?")) ?? lines.at(-1) ?? "";
 }
+
+/** One key per proposal card; the prefix keeps a pane id and a project name from ever colliding. */
+export const sendKey = (paneId: string): string => `send:${paneId}`;
+export const openKey = (name: string): string => `open:${name}`;
+
+/** The cards still on screen: Dismiss all earns its place only when there is more than one to clear. */
+export function cardsLeft(sends: { paneId: string }[], opens: string[], gone: ReadonlySet<string>): string[] {
+  return [...sends.map((s) => sendKey(s.paneId)), ...opens.map(openKey)].filter((k) => !gone.has(k));
+}
