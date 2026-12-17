@@ -34,3 +34,11 @@ export function withReplyMode(text: string, mode: ReplyMode): string {
   if (!body || /^[/!]/.test(body)) return text;
   return `${note} ${body}`;
 }
+
+const NOTE_AT_START = /^\[mode: (explain|chat|routine)[^\]]*\]\s*/;
+
+/** A sent message split into the note `withReplyMode` put in front and what the person wrote, so a list can show the note as a chip. */
+export function splitReplyMode(text: string): { mode: ReplyMode | null; body: string } {
+  const m = NOTE_AT_START.exec(text);
+  return m ? { mode: m[1] as ReplyMode, body: text.slice(m[0].length) } : { mode: null, body: text };
+}

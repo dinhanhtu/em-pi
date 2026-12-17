@@ -1,5 +1,6 @@
 import { androidShared, clearShared } from "../android.ts";
 import { paneTitle } from "../logic.ts";
+import { splitReplyMode } from "../replyMode.ts";
 import { go, paneHash } from "../router.ts";
 import { stashShare } from "../shareStash.ts";
 import type { Pane } from "../types.ts";
@@ -41,7 +42,7 @@ export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: str
         {shared && agents.map((p) => (
           <button className="card search-hit" key={p.paneId} onClick={() => pick(p)}>
             <span className="sub">{p.agent && <AgentChip agent={p.agent} />} {paneTitle(p)} · {p.status}</span>
-            <span className="snippet">{p.lastPrompt || p.preview.split("\n").filter(Boolean).pop() || p.windowName}</span>
+            <span className="snippet">{(p.lastPrompt && splitReplyMode(p.lastPrompt).body) || p.preview.split("\n").filter(Boolean).pop() || p.windowName}</span>
           </button>
         ))}
       </main>

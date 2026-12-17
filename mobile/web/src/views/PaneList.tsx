@@ -5,6 +5,7 @@ import { groupPanes } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
+import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 import { rememberWalk } from "../walk.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -50,6 +51,7 @@ function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
 function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapseAll: boolean; query: string; onChange: () => void }) {
   const hit = searchHit(pane, query);
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
+  const sent = pane.lastPrompt ? splitReplyMode(pane.lastPrompt) : null;
   const ctx = cardContext(pane.context);
   const [error, setError] = useState<string | null>(null);
   const [override, setOverride] = useState<boolean | null>(null);
@@ -111,7 +113,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
           {pane.agent && <StatusChip status={pane.status} />}
         </div>
-        {pane.lastPrompt ? <div className="prompt">{pane.lastPrompt}</div> : <div className="prompt dim">{last || "(no output)"}</div>}
+        {sent ? <div className="prompt"><span>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}{sent.body}</span></div> : <div className="prompt dim">{last || "(no output)"}</div>}
       </a>
       {hit && (
         <div className="search-found">
