@@ -7,6 +7,7 @@ import { backTabHash } from "../tabMemory.ts";
 import type { Pin } from "../types.ts";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 const SEARCH_FROM = 4;
@@ -43,7 +44,7 @@ export function AllPins() {
       </header>
       {(pins.length >= SEARCH_FROM || query !== "") && (
         <div className="find-bar">
-          <input
+          <SearchField
             type="search"
             value={query}
             placeholder="Search pinned messages"
@@ -51,7 +52,7 @@ export function AllPins() {
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
+            onValue={setQuery} count={shown.length} storeKey="search-recent:pins" names={() => [...projects.map((p) => p.name), ...pins.flatMap((p) => (p.title ? [p.title] : []))]}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}

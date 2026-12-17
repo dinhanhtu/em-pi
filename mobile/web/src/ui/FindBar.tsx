@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { SearchField } from "./SearchField.tsx";
 
 interface Props {
   query: string;
@@ -14,9 +15,9 @@ export function FindBar({ query, onQuery, count, index, onStep, onClose }: Props
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   return (
-    <div className="find-bar" role="search">
-      <input
-        ref={input}
+    <div className="find-bar find-bar-steps" role="search">
+      <SearchField
+        boxRef={input}
         type="search"
         value={query}
         placeholder="Find in screen"
@@ -25,7 +26,9 @@ export function FindBar({ query, onQuery, count, index, onStep, onClose }: Props
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
-        onChange={(e) => onQuery(e.target.value)}
+        onValue={onQuery}
+        count={count}
+        storeKey="search-recent:screen-find"
         onKeyDown={(e) => {
           if (e.key === "Enter") onStep(e.shiftKey ? -1 : 1);
           if (e.key === "Escape") onClose();

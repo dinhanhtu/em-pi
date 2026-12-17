@@ -17,6 +17,7 @@ import { QuickSend } from "../ui/QuickSend.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { RichText } from "../ui/RichText.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 
 function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -240,7 +241,7 @@ export function PaneList({ panes, error, reload }: Props) {
       )}
       {(listed.length >= SEARCH_FROM || query !== "") && (
         <div className="toolbar">
-          <input type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+          <SearchField type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onValue={setQuery} count={visible.length} storeKey="search-recent:panes" names={() => [...listed.map((p) => paneTitle(p)), ...projects.map((g) => g.title)]} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
           {filtering && <span className="sub" role="status">{visible.length} of {listed.length}</span>}
         </div>
       )}

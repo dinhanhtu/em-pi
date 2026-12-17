@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { usePoll } from "../hooks.ts";
+import type { Pane } from "../types.ts";
+import { GhostInput } from "./GhostInput.tsx";
+import { fromLists } from "./ghostList.ts";
 
 const MAX_NAME = 40; // the server refuses anything longer (mobile/pane-names.ts)
 
@@ -9,6 +13,8 @@ const MAX_NAME = 40; // the server refuses anything longer (mobile/pane-names.ts
 export function PaneName({ name, onSave }: { name: string; onSave: (next: string) => Promise<unknown> }) {
   const [on, setOn] = useState(false);
   const [draft, setDraft] = useState(name);
+  // The names the other panes carry: asked only while the box is open.
+  const panes = usePoll<Pane[]>(on ? "/api/panes" : null).data;
   if (!on) {
     return (
       <button data-track="Name a pane" onClick={() => { setDraft(name); setOn(true); }}>
@@ -23,7 +29,7 @@ export function PaneName({ name, onSave }: { name: string; onSave: (next: string
   };
   return (
     <form className="row name-box" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <input
+      <GhostInput
         className="field"
         type="text"
         maxLength={MAX_NAME}
@@ -31,7 +37,8 @@ export function PaneName({ name, onSave }: { name: string; onSave: (next: string
         value={draft}
         placeholder={name ? "Empty clears the name" : "No name yet"}
         aria-label="Name for this pane"
-        onChange={(e) => setDraft(e.target.value)}
+        onValue={setDraft}
+        source={(line, signal) => fromLists([(panes ?? []).flatMap((p) => (p.name && p.name !== name ? [p.name] : []))])(line, signal)}
       />
       <button type="submit" className="primary" data-track="Save the pane name" disabled={draft.trim() === name}>Save</button>
       <button type="button" data-track="Close the pane name box" onClick={() => setOn(false)}>Cancel</button>

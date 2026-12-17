@@ -10,6 +10,7 @@ import type { AlertItem } from "../types.ts";
 import { useAsk } from "../ui/AskBox.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { BackIcon } from "../ui/icons.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 
 const SEARCH_FROM = 4;
 
@@ -52,7 +53,7 @@ export function Alerts() {
       </header>
       {(alerts.length >= SEARCH_FROM || query !== "") && (
         <div className="find-bar">
-          <input
+          <SearchField
             type="search"
             value={query}
             placeholder="Search recent alerts"
@@ -60,7 +61,7 @@ export function Alerts() {
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
+            onValue={setQuery} count={shown.length} storeKey="search-recent:alerts" names={() => alerts.map((a) => a.title)}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{scopedTotal}</span>}

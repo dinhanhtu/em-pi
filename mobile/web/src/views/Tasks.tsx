@@ -5,6 +5,7 @@ import { go } from "../router.ts";
 import type { Task } from "../types.ts";
 import { UsageToday } from "../ui/AgentTotals.tsx";
 import { TaskRow } from "../ui/TaskRow.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 
 const STATUSES = ["todo", "in-progress", "blocked", "failed", "done", "all"] as const;
 
@@ -51,7 +52,7 @@ export function Tasks() {
       </div>
       {list.data && list.data.failed.length > 0 && <div className="error">Could not read the tasks of {list.data.failed.join(", ")}.</div>}
       <div className="find-bar">
-        <input
+        <SearchField
           type="search"
           value={query}
           placeholder="Search tasks"
@@ -59,7 +60,7 @@ export function Tasks() {
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          onChange={(e) => setQuery(e.target.value)}
+          onValue={setQuery} count={shown.length} storeKey="search-recent:tasks" names={() => (list.data?.tasks ?? []).flatMap((x) => [x.feature_slug, x.task_id, x.description])}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
         {filtering && list.data && <span className="select-hint">{shown.length} of {list.data.tasks.length}</span>}

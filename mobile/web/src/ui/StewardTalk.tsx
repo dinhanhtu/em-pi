@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useStoredText, useStoredFlag } from "../hooks.ts";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRecent, useStoredText, useStoredFlag } from "../hooks.ts";
 import { READ_NEW_KEY, READ_OPEN_KEY } from "./useReadOnOpen.ts";
 import { timeAgo } from "../logic.ts";
 import { probeServerVoice } from "../serverVoice.ts";
@@ -9,6 +9,11 @@ import { ClearField } from "./ClearField.tsx";
 import { MicButton } from "./MicButton.tsx";
 import { ModelField } from "./ModelField.tsx";
 import type { Report } from "./useSteward.ts";
+import { GhostInput } from "./GhostInput.tsx";
+import { GhostLayer } from "./Ghost.tsx";
+import { fromList } from "./ghostList.ts";
+import "./inlineGhost.css";
+import { useGhost } from "./useGhost.ts";
 
 /** One set of choices for every steward on this device: the model, what to cover, speaking, writing a report by itself. */
 export function useStewardPrefs() {
@@ -116,6 +121,9 @@ function PaneReadSwitches() {
 export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTitle, notify, alerts, tell, bare }: TalkProps) {
   const [settings, setSettings] = useState(false); // model, focus and toggles: set once, so they stay folded
   const [question, setQuestion] = useState("");
+  const [sent] = useRecent();
+  const box = useRef<HTMLInputElement>(null);
+  const ghost = useGhost(question, true, box, fromList(sent), setQuestion);
   const working = report.state === "working";
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -131,8 +139,9 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
         <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button>
       </div>}
       <form className="steward-ask" onSubmit={submit}>
-        <ClearField value={question} onClear={() => setQuestion("")}>
-          <input aria-label="Ask the steward" placeholder="Ask or tell the steward" value={question} onChange={(e) => setQuestion(e.target.value)} enterKeyHint="send" />
+        <ClearField value={question} onClear={() => setQuestion("")} inlineGhost={!!ghost.rest && !ghost.clipped}>
+          <input ref={box} aria-label="Ask the steward" placeholder="Ask or tell the steward" value={question} onChange={(e) => setQuestion(e.target.value)} onSelect={ghost.sync} onKeyDown={ghost.onKeyDown} enterKeyHint="send" />
+          <GhostLayer line={question} ghost={ghost} />
         </ClearField>
         <MicButton disabled={working} onText={(said) => setQuestion((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
         <button type="submit" disabled={working || !question.trim()}>Ask</button>
@@ -142,7 +151,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
         <>
           <label className="field">
             <span>What every report should cover</span>
-            <input aria-label="What every report should cover" placeholder="for example: failing tests, anything I must decide" value={prefs.focus} onChange={(e) => prefs.setFocus(e.target.value)} maxLength={300} />
+            <GhostInput aria-label="What every report should cover" placeholder="for example: failing tests, anything I must decide" value={prefs.focus} onValue={prefs.setFocus} maxLength={300} />
           </label>
           <ModelField label="Steward's model" placeholder="omp's own default" value={prefs.model} onChange={prefs.setModel} hint={`Suggested ${SUGGESTED_MODEL}: your tiny role, about 3 s a report, none of the Anthropic quota the agents run on. Empty uses omp's default model. The same choice serves every steward on this device.`} />
           {canSpeak() && <VoiceSettings />}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { modelMatches, modelProviders, providerOf } from "../modelLogic.ts";
+import { GhostInput } from "./GhostInput.tsx";
+import { fromLists } from "./ghostList.ts";
 
 // omp's model list is long and slow to build: ask once per page, whichever box asks first.
 let cached: string[] | null = null;
@@ -34,7 +36,7 @@ export function ModelField({ value, onChange, label, placeholder, disabled, hint
     <>
       <label className="field">
         <span>{label}</span>
-        <input aria-label={label} placeholder={placeholder} value={value} disabled={disabled} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ width: "100%", boxSizing: "border-box", minHeight: 44, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg)", color: "inherit", padding: "0 12px", font: "inherit", fontSize: 15 }} onFocus={() => { load(); setOpen(true); }} onBlur={() => setTimeout(() => { if (alive.current) setOpen(false); }, 120)} onChange={(e) => onChange(e.target.value)} />
+        <GhostInput aria-label={label} placeholder={placeholder} value={value} disabled={disabled} source={(line, signal) => fromLists([models ?? []])(line, signal)} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ width: "100%", boxSizing: "border-box", minHeight: 44, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg)", color: "inherit", padding: "0 12px", font: "inherit", fontSize: 15 }} onFocus={() => { load(); setOpen(true); }} onBlur={() => setTimeout(() => { if (alive.current) setOpen(false); }, 120)} onValue={onChange} />
       </label>
       {/* omp lists hundreds of models: a datalist is unreadable on a phone, so the matches for what is typed are rows, with a chip per provider. */}
       {open && models !== null && models.length > 0 && (

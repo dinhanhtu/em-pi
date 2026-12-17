@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { post } from "../api.ts";
 import { answerError, textHint, textMax, textValid } from "../gateLogic.ts";
 import type { GateItem } from "../types.ts";
+import { GhostTextarea } from "./GhostTextarea.tsx";
 
 /** A question answered by typing: a labelled box with its limits written under it, sent as one answer. */
 export function GateText({ gate, onAnswered }: { gate: GateItem; onAnswered: () => void }) {
@@ -33,10 +34,10 @@ export function GateText({ gate, onAnswered }: { gate: GateItem; onAnswered: () 
   return (
     <form onSubmit={(e) => void submit(e)} style={{ marginTop: 10 }}>
       <label htmlFor={field}>Your answer</label>
-      <textarea
+      <GhostTextarea
         id={field}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onValue={setText}
         placeholder={gate.placeholder}
         maxLength={textMax(gate)}
         minLength={gate.min}

@@ -8,6 +8,7 @@ import { ALIBABA } from "../modelLogic.ts";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
 import type { OpenSession, SessionAgent, SessionRow } from "../types.ts";
+import { SearchField } from "../ui/SearchField.tsx";
 
 // "alibaba" is the omp sessions whose model comes from the Alibaba Token Plan, so it overlaps the omp chip.
 type Agent = "all" | SessionAgent | "alibaba";
@@ -56,7 +57,7 @@ export function Sessions() {
     <>
       <ContentSearch />
       <div className="toolbar">
-        <input
+        <SearchField
           type="search"
           value={query}
           placeholder="Search title, project, path"
@@ -64,7 +65,7 @@ export function Sessions() {
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          onChange={(e) => setQuery(e.target.value)}
+          onValue={setQuery} count={shown.length} storeKey="search-recent:sessions" names={() => rows.flatMap((r) => [r.project, r.title])}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
         {filtering && list.data && <span className="find-count" aria-live="polite">{shown.length}/{scoped.length}</span>}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import { useStoredText } from "../hooks.ts";
 import { ModelField } from "./ModelField.tsx";
+import { GhostTextarea } from "./GhostTextarea.tsx";
 
 type Draft = { state: "working" | "done" | "failed"; yaml?: string; summary?: string; problem?: string; error?: string };
 
@@ -59,7 +60,7 @@ export function AskAgent({ current, name, project, label, placeholder, initial, 
     <div className="ask-agent">
       <label className="field">
         <span>{label}</span>
-        <textarea aria-label={label} rows={3} placeholder={placeholder} value={words} disabled={busy} onChange={(e) => setWords(e.target.value)} />
+        <GhostTextarea aria-label={label} rows={3} placeholder={placeholder} value={words} disabled={busy} onValue={setWords} />
       </label>
       <ModelField label="Model that writes it (optional)" placeholder="omp's own default" value={model} onChange={setModel} disabled={busy} />
       {error && <div className="error" role="alert">{error}</div>}

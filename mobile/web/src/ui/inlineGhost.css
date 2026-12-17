@@ -1,0 +1,29 @@
+/* A one-line field: the chip goes inside it at the right, instead of above it over whatever sits in the row or the label. width:0 keeps the input's own default width out of its row's minimum, which pushed the pane name box past the screen. */
+.ghost-inline > input { flex: 1; min-width: 0; width: 0; }
+.ghost-inline .ghost-accept.ghost-accept { bottom: auto; top: 50%; right: 8px; transform: translateY(-50%); width: auto; min-width: 0; min-height: 32px; padding: 0 10px; }
+/* The suggestion stops short of the chip; the field's own text may still run under it. */
+.ghost-inline[data-ghost] .ghost-layer { clip-path: inset(0 86px 0 0) !important; }
+/* A search box also has the browser's clear button at its right end, so both clear it by more. */
+.ghost-inline[data-search] .ghost-accept.ghost-accept { right: 34px; }
+.ghost-inline[data-search][data-ghost] .ghost-layer { clip-path: inset(0 112px 0 0) !important; }
+/* A count beside a search box takes only its own width; at flex:1 it halved the box, leaving no room for a suggestion. */
+.find-bar > .select-hint { flex: none; }
+/* The screen finder also carries a count and three buttons: beside them the box was 174 px wide at 390, too short for a query and its suggestion. The box takes the first row, the count and steppers the second. */
+.find-bar-steps { flex-wrap: wrap; }
+.find-bar-steps > .ghost-field { flex: 1 0 100%; }
+.find-bar-steps > .find-count { flex: 1; text-align: left; padding-left: 4px; }
+/* A pane name runs to 40 characters: the box gets the whole row and Save and Cancel share the next, instead of leaving it 168 px at 360. */
+.name-box { flex-wrap: wrap; }
+.name-box > .ghost-field { flex: 1 0 100%; }
+.name-box > button { flex: 1; }
+/* A folder path is long: the box takes the row, the Add button the next, instead of a 231 px box at 360. */
+.folder-row { flex-wrap: wrap; }
+.folder-row > .ghost-field { flex: 1 0 100%; }
+/* The steward's question shares its row with a mic and Ask: the box takes the whole row so a question and its suggestion fit at 360. */
+.steward-ask > .clearable { order: -1; flex: 1 0 100%; }
+/* ClearField's own clear button is 32 px at right:6, wider than a search box's native one. */
+.clearable.ghost-inline[data-search] .ghost-accept.ghost-accept { right: 44px; }
+.clearable.ghost-inline[data-search][data-ghost] .ghost-layer { clip-path: inset(0 122px 0 0) !important; }
+/* "Note (optional)" took a third of the row beside its box; above the box it leaves the box the full width. */
+.ask-other.ask-note-row { flex-direction: column; align-items: stretch; gap: 4px; }
+.ask-other.ask-note-row > .ghost-field { flex: none; }

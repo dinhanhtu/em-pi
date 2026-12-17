@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import type { AskInfo } from "../types.ts";
+import { GhostInput } from "./GhostInput.tsx";
 
 /** What the form already has ticked: the last radio, every checkbox. */
 function initial(ask: AskInfo): number[][] {
@@ -55,7 +56,7 @@ function AskForm({ paneId, ask, onDone }: { paneId: string; ask: AskInfo; onDone
           {q.other && (
             <label className="ask-other">
               <span>Other</span>
-              <input type="text" value={typed[qi]} maxLength={300} placeholder="Type your own answer" autoCapitalize="sentences" onChange={(e) => type(qi, e.target.value)} />
+              <GhostInput type="text" value={typed[qi] ?? ""} maxLength={300} placeholder="Type your own answer" autoCapitalize="sentences" onValue={(v) => type(qi, v)} />
             </label>
           )}
         </fieldset>

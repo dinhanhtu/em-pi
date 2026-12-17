@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fromList, fromLists, pathCandidates } from "../web/src/ui/ghostList.ts";
+import { fromList, fromLists, pathCandidates, namePrefixes } from "../web/src/ui/ghostList.ts";
 
 const ask = (list: string[], line: string) => fromList(list)(line, new AbortController().signal);
 
@@ -33,5 +33,11 @@ describe("fromLists", () => {
 describe("pathCandidates", () => {
   test("keeps each path and its file name once, in order", () => {
     expect(pathCandidates(["src/App.tsx", "lib/App.tsx", "README.md", "src/"])).toEqual(["src/App.tsx", "App.tsx", "lib/App.tsx", "README.md", "src/"]);
+  });
+});
+
+describe("namePrefixes", () => {
+  test("every folder level once, names without a slash give none", () => {
+    expect(namePrefixes(["feature/a/x", "feature/b", "main", "fix/y", "feature/a/z"])).toEqual(["feature/", "feature/a/", "fix/"]);
   });
 });

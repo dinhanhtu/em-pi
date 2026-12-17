@@ -27,3 +27,10 @@ export function pathCandidates(paths: readonly string[]): string[] {
 /** The first entry of a newest-first list that continues the line; a multi-line entry cannot sit in a one-line ghost. */
 export const fromList = (list: readonly string[]): GhostSource => (line) =>
   Promise.resolve(list.find((t) => t.length > line.length && t.startsWith(line) && !t.includes("\n")) ?? null);
+
+/** The folder part of slash-separated names, `feature/` and `feature/auth/`, once each: what a new branch name usually starts with. */
+export function namePrefixes(names: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const n of names) for (let at = n.indexOf("/"); at !== -1; at = n.indexOf("/", at + 1)) seen.add(n.slice(0, at + 1));
+  return [...seen];
+}

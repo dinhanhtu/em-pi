@@ -100,7 +100,7 @@ export function GitLog({ base }: { base: string }) {
         <button aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>{showFilters ? "Hide filters" : `Filters${n ? ` (${n})` : ""}`}</button>
         {n > 0 && !showFilters && <button onClick={() => setDraft(NO_FILTER)}>Clear</button>}
       </div>
-      {showFilters && <GitLogFilters value={draft} onChange={setDraft} />}
+      {showFilters && <GitLogFilters value={draft} onChange={setDraft} count={commits.length} names={() => commits.flatMap((c) => [c.author, c.subject])} />}
       {error && <div className="error" role="alert">{error}</div>}
       {!loading && !error && !commits.length && <div className="notice">{noMatch(filter)}</div>}
       {activeFilters(filter) > 0 && !loading && commits.length > 0 && <small className="git-log-count" role="status">{commits.length}{more ? "+" : ""} matching{capped ? " (the first 1000 of each kind)" : ""}</small>}

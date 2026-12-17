@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { del, get, post } from "../api.ts";
+import { useRecent } from "../hooks.ts";
 import { projectName } from "../routineLogic.ts";
+import { GhostInput } from "./GhostInput.tsx";
+import { fromLists } from "./ghostList.ts";
 
 export interface Choices {
   /** The folder `em` runs in: its routines are always read, so it is not on the list and cannot be taken off. */
@@ -24,6 +27,7 @@ export function useProjectChoices(): { choices: Choices; reload: () => void } {
 /** Add or drop a project folder: its `.em/routines` files then show up here and are run by the timer. */
 export function ProjectFolders({ choices, onChanged }: { choices: Choices; onChanged: () => void }) {
   const [typed, setTyped] = useState("");
+  const [recent, remember] = useRecent("search-recent:project-folders");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +44,10 @@ export function ProjectFolders({ choices, onChanged }: { choices: Choices; onCha
       setBusy(false);
     }
   };
-  const add = (folder: string) => change(() => post("/api/routines/projects", { folder }));
+  const add = (folder: string) => change(async () => {
+    await post("/api/routines/projects", { folder });
+    remember(folder);
+  });
 
   return (
     <details className="run-steps">
@@ -59,8 +66,8 @@ export function ProjectFolders({ choices, onChanged }: { choices: Choices; onCha
           <button disabled={busy} onClick={() => void add(p)} style={{ minHeight: 44 }}>Add {projectName(p)}</button>
         </div>
       ))}
-      <div className="actions">
-        <input aria-label="Project folder" placeholder="/home/you/code/shop" value={typed} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+      <div className="actions folder-row">
+        <GhostInput aria-label="Project folder" placeholder="/home/you/code/shop" value={typed} autoCapitalize="off" autoCorrect="off" spellCheck={false} onValue={setTyped} source={(line, signal) => fromLists([choices.candidates, recent.filter((f) => !choices.projects.includes(f))])(line, signal)} />
         <button disabled={busy || !typed.trim().startsWith("/")} onClick={() => void add(typed.trim())} style={{ minHeight: 44 }}>Add folder</button>
       </div>
       {error && <div className="error" role="alert">{error}</div>}

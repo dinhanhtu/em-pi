@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { filterPins, pinWho } from "../logic.ts";
 import type { Pin } from "../types.ts";
+import { SearchField } from "./SearchField.tsx";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 const SEARCH_FROM = 4;
@@ -18,7 +19,7 @@ export function PinsPanel({ pins, open, onClose, onPick, onUnpin }: { pins: Pin[
       </div>
       {(pins.length >= SEARCH_FROM || query !== "") && (
         <div className="find-bar">
-          <input
+          <SearchField
             type="search"
             value={query}
             placeholder="Search pinned messages"
@@ -26,7 +27,7 @@ export function PinsPanel({ pins, open, onClose, onPick, onUnpin }: { pins: Pin[
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
+            onValue={setQuery} count={shown.length} storeKey="search-recent:pins-session"
             onKeyDown={(e) => e.key === "Escape" && (query ? setQuery("") : onClose())}
           />
           {filtering && <span className="find-count" aria-live="polite">{shown.length}/{pins.length}</span>}

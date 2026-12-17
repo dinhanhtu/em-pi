@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
+import { useRecent } from "../hooks.ts";
 import { highlightParts, searchedPercent } from "../logic.ts";
 import type { Hit } from "../types.ts";
 import { JumpTime } from "./JumpTime.tsx";
+import { GhostInput } from "./GhostInput.tsx";
+import { fromList } from "./ghostList.ts";
 
 interface Answer {
   hits: Hit[];
@@ -28,6 +31,7 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
   const [searched, setSearched] = useState(false);
   const run = useRef(0); // a newer search makes an older one stop
   const input = useRef<HTMLInputElement>(null);
+  const [past, remember] = useRecent("search-recent:transcript");
 
   useEffect(() => {
     if (open) input.current?.focus();
@@ -52,6 +56,7 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
         setCursor(a.cursor);
         setSize(a.size);
       } while (at !== null && all.length === keep.length);
+      if (all.length) remember(q);
     } catch (err) {
       if (run.current === mine) setError((err as Error).message);
     } finally {
@@ -86,8 +91,8 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
   return (
     <div className="search-panel" hidden={!open} role="dialog" aria-label="Search this session or jump to a time">
       <div className="find-bar">
-        <input
-          ref={input}
+        <GhostInput
+          boxRef={input}
           type="search"
           value={text}
           placeholder="Search the whole session"
@@ -96,7 +101,8 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="search"
-          onChange={(e) => setText(e.target.value)}
+          onValue={setText}
+          source={fromList(past)}
           onKeyDown={(e) => (e.key === "Enter" ? submit() : e.key === "Escape" && onClose())}
         />
         <button aria-label="Search" onClick={submit} disabled={busy}>Go</button>

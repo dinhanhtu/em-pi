@@ -2,7 +2,8 @@ import { useState } from "react";
 import { filterBranches } from "../git.ts";
 import { usePoll } from "../hooks.ts";
 import { SearchField } from "./SearchField.tsx";
-import { pathCandidates } from "./ghostList.ts";
+import { GhostInput } from "./GhostInput.tsx";
+import { fromLists, namePrefixes, pathCandidates } from "./ghostList.ts";
 import type { GitBranch } from "../types.ts";
 
 const SEARCH_FROM = 8;
@@ -19,7 +20,7 @@ export function GitBranches({ base, busy, onSwitch, onCreate }: { base: string; 
   return (
     <section className="git-branches" aria-label="Branches">
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onCreate(name.trim()); }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New branch name" aria-label="New branch name" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+        <GhostInput value={name} onValue={setName} source={(line, signal) => fromLists([namePrefixes(branches.map((b) => b.name))])(line, signal)} placeholder="New branch name" aria-label="New branch name" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         <button type="submit" disabled={busy || !name.trim()}>Create</button>
       </form>
       {(branches.length > SEARCH_FROM || query !== "") && (

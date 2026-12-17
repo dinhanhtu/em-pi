@@ -7,6 +7,8 @@ import { go, paneHash, terminalHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
 import type { OpenTarget, Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
+import { GhostTextarea } from "../ui/GhostTextarea.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 
 const AGENTS = ["omp", "claude", "agy"] as const;
 
@@ -79,7 +81,7 @@ export function Projects() {
         <h1>Open a project</h1>
       </header>
       <div className="find-bar">
-        <input
+        <SearchField
           type="search"
           value={query}
           placeholder="Search projects"
@@ -87,7 +89,7 @@ export function Projects() {
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          onChange={(e) => setQuery(e.target.value)}
+          onValue={setQuery} count={shown.length} storeKey="search-recent:projects" names={() => [...recent, ...all.map((p) => p.name)]}
           onKeyDown={(e) => (e.key === "Escape" ? setQuery("") : e.key === "Enter" && shown.length === 1 && void open(shown[0]!.project))}
         />
         <span className="find-count" aria-live="polite">{list.data ? `${shown.length}/${openOnly ? openCount : all.length}` : ""}</span>
@@ -124,7 +126,7 @@ export function Projects() {
             {failed?.name === p.name && <span className="open-failed" role="alert">{failed.note}</span>}
             {noting === p.name && (
               <form className="snip-add proj-note" onSubmit={(e) => { e.preventDefault(); void sendNote(p); }}>
-                <textarea rows={4} value={noteText} placeholder={`Issues you found in ${p.name}, one per line`} aria-label={`Issues to send to ${p.name}`} onChange={(e) => setNoteText(e.target.value)} />
+                <GhostTextarea rows={4} value={noteText} placeholder={`Issues you found in ${p.name}, one per line`} aria-label={`Issues to send to ${p.name}`} onValue={setNoteText} />
                 <div className="snip-actions">
                   <button type="button" onClick={() => setNoting(null)}>Cancel</button>
                   <button type="submit" className="primary" disabled={noteBusy || !noteText.trim()}>{noteBusy ? "Sending…" : "Send"}</button>
