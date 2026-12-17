@@ -30,7 +30,8 @@ export const replyModeKey = (paneId: string): string => `reply-mode:${paneId}`;
  */
 export function withReplyMode(text: string, mode: ReplyMode): string {
   const note = NOTE[mode];
-  const body = text.trim();
+  // A message recalled from the history (Recent, ghost) already carries the note it was sent with; the chosen mode replaces it.
+  const body = splitReplyMode(text.trim()).body.trim();
   if (!body || /^[/!]/.test(body)) return text;
   return `${note} ${body}`;
 }

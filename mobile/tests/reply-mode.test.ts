@@ -13,6 +13,10 @@ describe("withReplyMode", () => {
   test("chat is the default, as AGENTS.md says", () => {
     expect(DEFAULT_REPLY_MODE).toBe("chat");
   });
+  test("a message that already starts with a note gets the chosen mode's note, not a second one", () => {
+    expect(withReplyMode(withReplyMode("yes push it", "chat"), "chat")).toBe(withReplyMode("yes push it", "chat"));
+    expect(withReplyMode(withReplyMode("yes push it", "chat"), "explain")).toBe("[mode: explain] yes push it");
+  });
   test("a slash or bang command and an empty message are left alone", () => {
     expect(withReplyMode("/compact", "routine")).toBe("/compact");
     expect(withReplyMode("!ls", "chat")).toBe("!ls");
