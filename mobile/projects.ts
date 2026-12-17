@@ -1,4 +1,4 @@
-// The project folders under ~/Develop (or EM_PI_PROJECTS_DIR), and opening one in a new rex window (tmux when rex is not running) so an agent can be
+// The project folders (and the repos one level inside them) under ~/Develop (or EM_PI_PROJECTS_DIR), and opening one in a new rex window (tmux when rex is not running) so an agent can be
 // started there from the dashboard (the pane then shows the open-an-agent buttons, like any shell pane).
 
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -22,6 +22,9 @@ export const projectsRoot = (): string => process.env.EM_PI_PROJECTS_DIR?.trim()
 export const isProjectName = (name: unknown): name is string =>
   typeof name === "string" && name !== "" && name.length <= 200 && !name.startsWith(".") && !/[/\\\0]/.test(name);
 
+/** A top-level folder, or `folder/sub` one level down (a repo inside a folder that is not one itself). */
+export const isProjectPath = (name: unknown): name is string => typeof name === "string" && name.split("/").length <= 2 && name.split("/").every(isProjectName);
+
 const isDir = (path: string): boolean => {
   try {
     return statSync(path).isDirectory(); // a symlink to a folder counts
@@ -39,12 +42,21 @@ export function listProjects(root: string, panes: PaneInfo[]): Project[] {
   } catch {
     return [];
   }
-  return names
-    .filter((n) => isProjectName(n) && isDir(join(root, n)))
+  const hasGit = (dir: string): boolean => existsSync(join(dir, ".git"));
+  const folders = names.filter((n) => isProjectName(n) && isDir(join(root, n)));
+  // One level down only: a folder of repos (Hyprland/NixOS-Hyprland) lists each repo, without walking whole trees.
+  const subRepos = folders.flatMap((parent) => {
+    try {
+      return readdirSync(join(root, parent)).filter((n) => isProjectName(n) && n !== "node_modules" && isDir(join(root, parent, n)) && hasGit(join(root, parent, n))).map((n) => `${parent}/${n}`);
+    } catch {
+      return [];
+    }
+  });
+  return [...folders, ...subRepos]
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
     .map((name) => {
       const dir = join(root, name);
-      return { name, git: existsSync(join(dir, ".git")), open: panes.filter((p) => insideOf(p.cwd, dir)).length };
+      return { name, git: hasGit(dir), open: panes.filter((p) => insideOf(p.cwd, dir)).length };
     });
 }
 
@@ -70,7 +82,7 @@ export const openTarget = async (): Promise<OpenTarget> => openTargetOf(rexInsta
 
 /** A new tmux window in `session` (none: a new session) started in the project, left unselected so nobody's screen jumps. */
 export async function openProject(root: string, name: unknown, session: string | null): Promise<Opened> {
-  if (!isProjectName(name)) return { ok: false, error: "Not a project name.", status: 400 };
+  if (!isProjectPath(name)) return { ok: false, error: "Not a project name.", status: 400 };
   const dir = join(root, name);
   if (!isDir(dir)) return { ok: false, error: "No such project folder.", status: 404 };
   return openWindow(dir, name, session);

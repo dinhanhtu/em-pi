@@ -16,7 +16,7 @@ const pane = (cwd: string): PaneInfo => ({ paneId: "%1", pid: 1, session: "0", w
 let restorePath = (): void => {};
 beforeAll(() => {
   restorePath = hideRex();
-  for (const d of ["zeta", "Alpha", "beta/.git", ".hidden", "node_modules"]) mkdirSync(join(root, d), { recursive: true });
+  for (const d of ["zeta", "Alpha", "beta/.git", ".hidden", "node_modules", "Suite/repo-a/.git", "Suite/plain", "Suite/.hid/.git", "Suite/deep/x/.git"]) mkdirSync(join(root, d), { recursive: true });
   writeFileSync(join(root, "notes.xlsx"), "x"); // a file next to the folders
   mkdirSync(join(root, "real-target"));
   symlinkSync(join(root, "real-target"), join(root, "linked")); // a link to a folder is a project too
@@ -31,9 +31,22 @@ afterAll(() => {
 describe("the project folders", () => {
   test("only visible folders, sorted ignoring case, with whether each is a git repo", () => {
     const names = listProjects(root, []).map((p) => p.name);
-    expect(names).toEqual(["Alpha", "beta", "linked", "node_modules", "real-target", "zeta"]);
+    expect(names).toEqual(["Alpha", "beta", "linked", "node_modules", "real-target", "Suite", "Suite/repo-a", "zeta"]);
     expect(listProjects(root, []).find((p) => p.name === "beta")?.git).toBe(true);
     expect(listProjects(root, []).find((p) => p.name === "zeta")?.git).toBe(false);
+  });
+
+  test("a repo one level inside a folder is listed as folder/repo; plain, hidden and deeper folders are not", () => {
+    const names = listProjects(root, []).map((p) => p.name);
+    expect(names).toContain("Suite/repo-a");
+    expect(listProjects(root, []).find((p) => p.name === "Suite/repo-a")?.git).toBe(true);
+    for (const no of ["Suite/plain", "Suite/.hid", "Suite/deep", "Suite/deep/x"]) expect(names).not.toContain(no);
+  });
+
+  test("a pane in a sub-repo counts for it and for its parent folder", () => {
+    const open = Object.fromEntries(listProjects(root, [pane(join(root, "Suite/repo-a/src"))]).map((p) => [p.name, p.open]));
+    expect(open["Suite/repo-a"]).toBe(1);
+    expect(open.Suite).toBe(1);
   });
 
   test("a pane working in a project or below it counts as open there, a sibling with the same prefix does not", () => {
@@ -76,6 +89,8 @@ describe.skipIf(!hasTmux)("opening a project in a new tmux window", () => {
 
   test("a bad or missing name opens nothing", async () => {
     const count = windows().length;
+    for (const bad of ["Suite/../etc", "Suite/repo-a/src", "/Suite", "Suite/"]) expect(await openProject(root, bad, SESSION)).toMatchObject({ ok: false, status: 400 });
+    expect(await openProject(root, "Suite/nope", SESSION)).toMatchObject({ ok: false, status: 404 });
     expect(await openProject(root, "../etc", SESSION)).toMatchObject({ ok: false, status: 400 });
     expect(await openProject(root, ".hidden", SESSION)).toMatchObject({ ok: false, status: 400 });
     expect(await openProject(root, "notes.xlsx", SESSION)).toMatchObject({ ok: false, status: 404 }); // a file
