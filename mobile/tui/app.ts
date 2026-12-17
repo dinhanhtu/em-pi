@@ -11,6 +11,7 @@ import { flowLines } from "./flow.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
+import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { closeAgent, closePrompt } from "./close.ts";
 import { queuedMove } from "./queued.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
@@ -20,7 +21,7 @@ import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, t
 
 export type Mode =
   | { k: "list" }
-  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; approval?: PaneApproval; from: number; at?: number }
+  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; approval?: PaneApproval; ask?: PaneAsk; from: number; at?: number }
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
@@ -143,8 +144,9 @@ export class App {
     if (!r || this.mode.k !== "pane" || this.mode.id !== id) return;
     this.mode.lines = r.lines.split("\n");
     this.redraw();
-    const approval = await readApproval(this.api, id, this.panes.find((p) => p.paneId === id)?.agent ?? null, this.mode.approval);
-    if (this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), this.redraw();
+    const agent = this.panes.find((p) => p.paneId === id)?.agent ?? null;
+    const [approval, ask] = await Promise.all([readApproval(this.api, id, agent, this.mode.approval), readAsk(this.api, id, agent, this.mode.ask)]);
+    if (this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), this.redraw();
   }
 
   private async older(): Promise<void> {
@@ -428,6 +430,16 @@ export class App {
       } else if (k === "backspace") m.typing = [...m.typing].slice(0, -1).join("");
       else if ([...k].length === 1) m.typing += k;
       return;
+    }
+    if (m.ask?.info && !m.approval?.shown) {
+      const step = askKey(m.ask, k);
+      if (step === "send") {
+        const form = m.ask;
+        const done = await this.run(() => sendAsk(this.api, m.id, form));
+        if (done) m.ask = done;
+        await this.peek();
+      }
+      if (step) return;
     }
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
