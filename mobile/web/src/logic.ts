@@ -432,11 +432,6 @@ export const MAX_BUMP = 12;
 /** The screen's font size once the reader has asked for `bump` px more or less than the default; kept readable and at most 24 px. */
 export const bumpFont = (base: number, bump: number): number => Math.min(24, Math.max(6, base + Math.max(MIN_BUMP, Math.min(MAX_BUMP, bump))));
 
-/** A screen as plain text to paste: colour codes gone, trailing spaces and blank lines at the end cut. */
-export function plainScreen(text: string): string {
-  return text.replace(ANSI, "").split("\n").map((l) => l.trimEnd()).join("\n").replace(/\n+$/, "");
-}
-
 /** Where a scrolled box sits: within `edge` px of its top, or of its bottom (a box that does not overflow is both). */
 export function scrollEnds(scrollTop: number, scrollHeight: number, clientHeight: number, edge = 48): { atTop: boolean; atBottom: boolean } {
   return { atTop: scrollTop < edge, atBottom: scrollHeight - scrollTop - clientHeight < edge };

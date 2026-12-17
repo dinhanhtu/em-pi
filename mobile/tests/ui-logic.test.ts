@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fenceLang, filterPins, isCollapsibleReply, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, piAutoLabel, piAutoRefreshDue, PI_AUTO_MS, PI_TOUCH_HOLD_MS, pinProjects, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
-import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, plainScreen, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
+import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -291,13 +291,6 @@ describe("fitting a terminal screen on a phone", () => {
     expect(fitFont(366, 0)).toBe(12);
     expect(fitFont(0, 80)).toBe(12);
     expect(fitFont(0, 80, 8, 10)).toBe(10);
-  });
-});
-
-describe("screen text to copy", () => {
-  test("colour codes are gone, trailing spaces and the blank lines at the end are cut, inner blank lines stay", () => {
-    expect(plainScreen("\x1b[31mred\x1b[0m   \n\n  indented\n   \n\n")).toBe("red\n\n  indented");
-    expect(plainScreen("")).toBe("");
   });
 });
 

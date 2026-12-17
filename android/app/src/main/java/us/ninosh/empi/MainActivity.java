@@ -319,7 +319,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** What the page can ask of the app: the share sheet and the notifications switch, which a WebView does not offer through the web. */
+    /** What the page can ask of the app: the notifications switch and what was shared to the app, which a WebView does not offer through the web. */
     private final class Bridge {
         @JavascriptInterface
         public boolean notificationsOn() {
@@ -363,16 +363,6 @@ public final class MainActivity extends Activity {
             Shared now = shared;
             shared = null;
             if (now != null) now.clear();
-        }
-
-        @JavascriptInterface
-        public void share(String title, String text) {
-            String body = ShareText.clip(text);
-            if (body == null) return;
-            runOnUiThread(() -> {
-                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, body);
-                startActivity(Intent.createChooser(send, null));
-            });
         }
     }
 

@@ -553,25 +553,17 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   and between lines, lift to dismiss. The same column is shown on the lines above and below, so a column of numbers or
   a path reads straight down. The text is shrunk to fit the pane's width, often to 8 px, which is why a loupe helps. A
   move before the hold is up is an ordinary scroll, and while the loupe shows the screen does not scroll and the system's
-  text selection does not start (*Copy* and *Select* still copy). It is on the pane's screen only, not in transcripts.
-- **Share** (pane toolbar): hands the same plain screen text as Copy to another app through the phone's
-  share sheet (Web Share API, titled with the project and pane). The button only exists where the
-  browser has a share sheet (Chrome and Safari on a phone, over HTTPS); on a desktop browser without
-  one it is not shown. Closing the sheet without choosing an app is not an error.
+  text selection does not start. It is on the pane's screen only, not in transcripts.
 - **Share to em-pi** (Android app only): pictures or text shared from another app open *Send to…* (`#/share`): pick an
   agent pane and the text lands in its message box with the pictures attached, ready for you to add words and press
   Send. See `android/README.md`.
 - **Pane toolbar layout**: one row: **Console**, **Git**, **Search**, **Keys** and **More**. *Keys* shows or hides the
-  quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
+  quick-key rows above the message box (to give the screen more room). *More* shows the rest: Wrap/Fit,
   Clear and Session. Both choices are remembered on the phone; the keys start shown and More starts closed.
   The pane reads through *Screen* / *Transcript* and types through *Console*, so there is no **Terminal** button in the
   row: the live ttyd terminal is opened from *Open a project* → *term*. A rex pane (its id starts `rx:`)
   has no session to attach, so the server refuses a terminal for it, and the message box plus *Keys* are how that pane is
   typed into.
-- **Select** (pane toolbar, under *More*): pauses the screen (a refresh would replace the text and drop your
-  selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
-  whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
-  updates. Search, Copy and Share work on the paused text meanwhile.
 - **Top** in the transcript (next to *Select*): goes to the true first message of the session. A long session
   is read from its end in pages, so older messages sit behind *Load earlier* (or arrive on their own once you
   scroll to the top of the loaded text); when there are some, *Top* is
@@ -853,11 +845,6 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   the last match, where the latest output is. While searching the screen stops following new output
   (matches are re-found on every refresh, so the count can change). It searches the lines the screen
   shows (the last 120); for older text use the Transcript.
-- **Copy** (pane toolbar): puts the screen text on the clipboard as plain text (colour codes removed,
-  trailing spaces and blank lines at the end cut). It uses the browser's clipboard API, which needs the
-  page to be secure (the tunnel is; `localhost` counts), and falls back to the older copy command
-  otherwise. It copies what the screen shows (the last 120 lines); for the whole conversation use the
-  Transcript.
 - **Terminal keys** (`POST /api/panes/:id/termkey {key}` or `{text}`, write token): *term* beside *omp*, *claude* and *agy* on
   *Open a project* opens a plain shell in the project and goes straight to its Terminal view. That view has a *Keys* button
   (on by default) for two rows a phone keyboard lacks: Esc, Enter, arrows, Tab, ^C, y, n, Ctrl and Alt (armed for the next key), brackets,

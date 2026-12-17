@@ -27,8 +27,6 @@ locale and the like) so the picker cannot make the phone recreate it, which woul
 - **Downloads** (*Download .md* on a session): the system download manager fetches the file with the device's cookie
   and saves it to the Downloads folder, with its usual notification. Only URLs on the paired server are fetched
   (`Origins`); anything else gets a toast.
-- **Share**: the page calls `EmPiAndroid.share(title, text)`, which opens Android's share sheet (text is cut to its last
-  100 000 characters, `ShareText`). The *Share* button in a pane's view uses it; in a browser it uses the Web Share API.
 - **Share to em-pi** (`Shared`, `SharedJson`): the app is offered in other apps' share sheets for pictures (one or
   several) and plain text. The pictures are copied into the app's cache (at most 6, 20 MB each; the permission to read
   them ends with the activity) and the dashboard opens its *Send to…* page, which lists the agent panes. Picking one

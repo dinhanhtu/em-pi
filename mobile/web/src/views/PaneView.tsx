@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes } from "../logic.ts";
+import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, explorerHash, gitHash, go, paneHash } from "../router.ts";
 import { walkOrder } from "../walk.ts";
@@ -14,10 +14,7 @@ import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { useForward } from "../ui/useForward.ts";
-import { ShareButton } from "../ui/ShareButton.tsx";
-import { SelectBar } from "../ui/SelectBar.tsx";
 import { FindBar } from "../ui/FindBar.tsx";
-import { CopyButton } from "../ui/CopyButton.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { READ_NEW_KEY, READ_OPEN_KEY } from "../ui/useReadOnOpen.ts";
@@ -50,10 +47,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     void act(() => post(`${base}/clear`, {}));
   };
   const data = screen.data;
-  // While selecting, the screen is a snapshot: a refresh would replace the text and drop the selection.
-  const [frozen, setFrozen] = useState<string | null>(null);
-  const text = frozen ?? data?.lines ?? "";
-  const box = useRef<HTMLPreElement>(null);
+  const text = data?.lines ?? "";
 
   const act = async <T,>(run: () => Promise<T>): Promise<T | undefined> => {
     setMessage(null);
@@ -153,9 +147,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={cycle}>Mini</button>
             {data && <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
             {data && <PaneName name={data.name ?? ""} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />}
-            {!reading && <CopyButton text={() => plainScreen(text)} onError={setMessage} />}
-            {!reading && <ShareButton text={() => plainScreen(text)} title={`${data?.project ?? "Pane"} ${data?.label ?? id}`} onError={setMessage} />}
-            {!reading && <button aria-pressed={frozen !== null} onClick={() => setFrozen(frozen === null ? (data?.lines ?? "") : null)}>Select</button>}
             {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
             {!reading && (
               <span className="text-size" role="group" aria-label="Text size">
@@ -184,9 +175,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
-          {frozen !== null && <SelectBar onAll={() => { setMessage(null); const el = box.current; if (el) window.getSelection()?.selectAllChildren(el); }} onDone={() => { window.getSelection()?.removeAllRanges(); setMessage(null); setFrozen(null); }} onError={setMessage} />}
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}
-          <Screen text={text} wrap={wrap} bump={bump} find={find} boxRef={box} />
+          <Screen text={text} wrap={wrap} bump={bump} find={find} />
         </>
       )}
       {data?.agent && !reading && <PaneImages paneId={id} />}
