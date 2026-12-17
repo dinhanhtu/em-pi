@@ -25,6 +25,7 @@ import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { DownloadLink } from "../ui/DownloadLink.tsx";
+import { GitDiff } from "../ui/GitDiff.tsx";
 import { ExplorerChanged } from "../ui/ExplorerChanged.tsx";
 import { ExplorerFind } from "../ui/ExplorerFind.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
@@ -58,6 +59,7 @@ export function ExplorerView({ id }: { id: string }) {
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
+  const [diffOf, setDiffOf] = useState<string | null>(null);
   const [wrap, setWrap] = useState(recallWrap);
   // The file whose last 200 KB was asked for; naming the file means a different file opens from its start again.
   const [tailOf, setTailOf] = useState<string | null>(null);
@@ -227,6 +229,9 @@ export function ExplorerView({ id }: { id: string }) {
               <div className="explorer-file-meta">
                 <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
                 <span className="explorer-file-actions">
+                  {isChanged(changed, { path: openFile, kind: "file" }) && (
+                    <button className="chip-btn" data-track="Show the file's changes" aria-pressed={diffOf === openFile} onClick={() => setDiffOf(diffOf === openFile ? null : openFile)}>Changes</button>
+                  )}
                   {!(isMarkdownPath(openFile) && !raw) && (
                     <button
                       className="chip-btn"
@@ -241,7 +246,9 @@ export function ExplorerView({ id }: { id: string }) {
                   <DownloadLink base={base} path={openFile} />
                 </span>
               </div>
-              {isMarkdownPath(openFile) && !raw ? (
+              {diffOf === openFile ? (
+                <GitDiff url={`${base}/diff?path=${encodeURIComponent(openFile)}`} path={openFile} />
+              ) : isMarkdownPath(openFile) && !raw ? (
                 <div className="msg assistant md-file">
                   <Markdown text={fileData.text} />
                 </div>

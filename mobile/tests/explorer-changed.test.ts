@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedInFolder, parseChanged } from "../explorer-changed.ts";
+import { changedInFolder, fileChange, parseChanged } from "../explorer-changed.ts";
 import { changedRows, isChanged } from "../web/src/explorerLogic.ts";
 
 describe("parseChanged", () => {
@@ -51,6 +51,16 @@ describe("changedInFolder", () => {
 
   test("from a subfolder: only its files, paths relative to it", async () => {
     expect((await changedInFolder(join(repo, "app"))).sort()).toEqual(["fresh/", "kept.ts"]);
+  });
+
+  test("a file's change counts the staged part too, and an untracked file shows whole", async () => {
+    const app = join(repo, "app");
+    sh(["add", "app/kept.ts"]);
+    writeFileSync(join(app, "kept.ts"), "3\n");
+    const kept = await fileChange(app, "kept.ts", join(app, "kept.ts"));
+    expect(kept.ok && kept.diff).toContain("-1\n+3");
+    const fresh = await fileChange(app, "fresh/x.ts", join(app, "fresh", "x.ts"));
+    expect(fresh.ok && fresh.diff).toContain("+x");
   });
 
   test("a folder outside any repository has nothing changed", async () => {

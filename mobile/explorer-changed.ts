@@ -27,3 +27,15 @@ export async function changedInFolder(cwd: string): Promise<string[]> {
   ]);
   return status.ok && where.ok ? parseChanged(status.out, where.out.trim()) : [];
 }
+
+const MAX_DIFF = 60_000;
+const DIFF_ARGS = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"];
+
+/** One file's change against the last commit (staged and not), or the whole file as added when git does not track it yet. `file` is the real path the caller already checked lies inside `cwd`. */
+export async function fileChange(cwd: string, relPath: string, file: string): Promise<{ ok: true; diff: string; truncated: boolean } | { ok: false; error: string }> {
+  const tracked = await git(cwd, ["ls-files", "--error-unmatch", "--", relPath]);
+  const r = tracked.ok ? await git(cwd, [...DIFF_ARGS, "HEAD", "--", relPath]) : await git(cwd, [...DIFF_ARGS, "--no-index", "--", "/dev/null", file]);
+  // --no-index exits 1 when the files differ.
+  if (!r.ok && !(!tracked.ok && r.out)) return { ok: false, error: r.err.slice(0, 300) || "git diff failed." };
+  return { ok: true, diff: r.out.slice(0, MAX_DIFF), truncated: r.out.length > MAX_DIFF };
+}
