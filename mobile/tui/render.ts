@@ -89,7 +89,7 @@ export function renderApp(app: App): string[] {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
-    hint = `↑↓ open · o project · p pin · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / filter${app.filter.panes ? " · Esc clear" : ""} · q quit`;
+    hint = `↵ open · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.filter.panes ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
@@ -107,7 +107,10 @@ export function renderApp(app: App): string[] {
   }
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
-  const foot = m.k === "list" && app.filtering
+  if (m.k === "list" && app.renaming) hint = "type a name · Enter save · empty clears · Esc cancel";
+  const foot = m.k === "list" && app.renaming
+    ? paintRow(`${t.cyan("Name:")} ${t.fg(app.renaming.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
+    : m.k === "list" && app.filtering
     ? paintRow(`${t.cyan("/")}${t.fg(activeFilter)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : app.toast
       ? paintRow(app.toast.bad ? t.red(` ✗ ${app.toast.text}`) : t.green(` ✓ ${app.toast.text}`), w, app.toast.bad ? PALETTE.errBg : PALETTE.okBg)

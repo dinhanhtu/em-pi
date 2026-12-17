@@ -16,6 +16,7 @@ import { closeAgent, closePrompt } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
+import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
@@ -57,6 +58,7 @@ export class App {
   showAll = false;
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
+  renaming: Renaming | null = null;
   panes: Pane[] = [];
   gates: GateItem[] = [];
   runs: RoutineRun[] = [];
@@ -276,6 +278,14 @@ export class App {
     }
   }
 
+  private async saveName(r: Renaming): Promise<void> {
+    const p = this.panes.find((x) => x.paneId === r.id);
+    if (p && (await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(r.id)}/name`, { name: r.text })))) {
+      this.say(renameToast(r.text, p));
+      await this.poll();
+    }
+  }
+
   private async autopilot(): Promise<void> {
     const on = this.autopilotUntil === null;
     await this.run(() => this.api.post("/api/autopilot", { minutes: on ? 240 : 0 }));
@@ -318,6 +328,13 @@ export class App {
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
     if (m.k === "output") return this.outputKey(m, k);
+    if (this.renaming) {
+      const r = this.renaming;
+      const done = renameKey(r, k);
+      if (done !== "typing") this.renaming = null;
+      if (done === "save") await this.saveName(r);
+      return;
+    }
     if (this.filtering && (this.tab === "panes" || this.tab === "sessions")) {
       if (k === "esc") {
         this.filter[this.tab] = "";
@@ -364,6 +381,10 @@ export class App {
     } else if (k === "o" && this.tab === "panes") await this.showProjects();
     else if (k === "X" && this.tab === "panes") this.closeSelected();
     else if (k === "p" && this.tab === "panes") await this.togglePin();
+    else if (k === "n" && this.tab === "panes") {
+      const p = this.selectedPane();
+      if (p) this.renaming = startRename(p);
+    }
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
