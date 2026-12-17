@@ -41,3 +41,9 @@ export function agentAsk(command: string, exit: number | null, part: string, max
   const kept = log.length > room ? `\u2026${log.slice(Math.max(0, log.length - room + 1))}` : log;
   return `${head}${kept}${tail}`;
 }
+
+/**
+ * Whether a failed console read says the pane is gone (the list's only 404 is the pane that no longer resolves). The log is
+ * polled every second, so a page left open on a closed pane asked 65 times in vain; only the 404 stops it, a blip keeps asking.
+ */
+export const consoleGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;

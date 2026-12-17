@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { agentAsk } from "../web/src/consoleLogic.ts";
+import { agentAsk, consoleGone } from "../web/src/consoleLogic.ts";
 
 describe("console ask agent", () => {
   test("names the command, how it ended, and the selected output", () => {
@@ -23,5 +23,14 @@ describe("console ask agent", () => {
 
   test("says finished, not failed, when the run exited clean", () => {
     expect(agentAsk("ls", 0, "file")).toContain("finished");
+  });
+});
+
+describe("console gone", () => {
+  test("only a 404 (the pane closed) stops the polling; a blip or a restart keeps it", () => {
+    expect(consoleGone(Object.assign(new Error("Pane no longer exists."), { status: 404 }))).toBe(true);
+    expect(consoleGone(Object.assign(new Error("busy"), { status: 429 }))).toBe(false);
+    expect(consoleGone(Object.assign(new Error("down"), { blip: true }))).toBe(false);
+    expect(consoleGone(null)).toBe(false);
   });
 });

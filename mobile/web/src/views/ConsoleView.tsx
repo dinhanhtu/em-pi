@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
-import { agentAsk, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
@@ -31,7 +31,7 @@ const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
 export function ConsoleView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/console`;
-  const list = usePoll<{ cwd: string; runs: Run[] }>(base, 1000);
+  const list = usePoll<{ cwd: string; runs: Run[] }>(base, 1000, consoleGone);
   const [line, setLine] = useState("");
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
