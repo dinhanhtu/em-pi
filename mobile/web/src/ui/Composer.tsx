@@ -15,6 +15,7 @@ import { fromList } from "./ghostList.ts";
 import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
 import { useGhost } from "./useGhost.ts";
+import "./composer.css";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 // One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, Shift-Tab, ^C, y, n) comes first, so it is in view without scrolling.
@@ -185,7 +186,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       )}
       {!shell && modeKey && <ReplyModeBar mode={mode} onChange={setMode} />}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />}
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <form className={shell ? "composer" : "composer composer-stack"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <AttachButton pics={pics} />}
         {!shell && <MicButton onText={useSnippet} disabled={busy || uploading > 0} />}
         <ClearField value={text} label={shell ? "Clear the command" : "Clear the message"} onClear={() => { setText(""); box.current?.focus(); }}>

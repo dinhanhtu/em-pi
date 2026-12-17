@@ -1,0 +1,7 @@
+/* On a phone the message box shares its row with attach, recent, mic and Send and ends up ~120px wide: too narrow
+   for a suggestion to fit. The field takes a row of its own and the controls sit in a second row below it. */
+@media (max-width: 600px) {
+  .composer.composer-stack { flex-wrap: wrap; }
+  .composer.composer-stack > .clearable { order: -1; flex: 1 0 100%; }
+  .composer.composer-stack > :is(button.primary, button.stop) { margin-left: auto; }
+}
