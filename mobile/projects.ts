@@ -6,7 +6,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { backend, listPanes, spawnShell, type Backend, type PaneInfo } from "./panes.ts";
-import { rexLive, rexOpen } from "./rex-open.ts";
+import { rexOpen } from "./rex-open.ts";
+import { rexInstalled } from "./rex.ts";
 import { ensureServer } from "./tmux-server.ts";
 
 export interface Project {
@@ -65,7 +66,7 @@ export type OpenTarget = "rex" | Backend;
 export const openTargetOf = (rexIsLive: boolean, fallback: Backend): OpenTarget => (rexIsLive ? "rex" : fallback);
 
 /** Ask the host where the next opened pane will go, so the phone can say so before a tap. */
-export const openTarget = async (): Promise<OpenTarget> => openTargetOf(await rexLive(), backend());
+export const openTarget = async (): Promise<OpenTarget> => openTargetOf(rexInstalled(), backend());
 
 /** A new tmux window in `session` (none: a new session) started in the project, left unselected so nobody's screen jumps. */
 export async function openProject(root: string, name: unknown, session: string | null): Promise<Opened> {

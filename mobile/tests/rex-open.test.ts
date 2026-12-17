@@ -32,12 +32,20 @@ describe("rexOpen", () => {
     expect(calls[1]).toEqual(["run", "--interactive", "--cwd", "/home/u/proj", "--label", "proj", "--focus=false", "--json", "--", "/bin/fish"]);
   });
 
-  test("opens nothing without a live rex server, so the caller falls back to tmux", async () => {
+  test("starts rex with the folder as its first window when no session exists (after a reboot)", async () => {
     withRexOnPath();
-    const calls: string[][] = [];
-    expect(await rexOpen("/x", "x", async (a) => (calls.push(a), a[0] === "ls" ? JSON.stringify({ sessions: [] }) : CREATED), "sh")).toBeNull();
-    expect(await rexOpen("/x", "x", async () => null, "sh")).toBeNull();
-    expect(calls.every((c) => c[0] === "ls")).toBe(true);
+    const started: string[][] = [];
+    const made = JSON.stringify({ session_id: "s", initial_windows: [{ window_id: "w", block_ids: ["block:01a27801-20cd-71de-8309-7826249ba350"] }] });
+    const none = async () => JSON.stringify({ sessions: [] });
+    expect(await rexOpen("/x", "x", none, "sh", async (a) => (started.push(a), made))).toBe("rx:9ba350");
+    expect(started[0]).toEqual(["new", "--json", "--interactive", "--window", "x", "--cwd", "/x", "--", "sh"]);
+    // A server that is down answers `ls` with an error; that is the same case.
+    expect(await rexOpen("/x", "x", async () => null, "sh", async () => made)).toBe("rx:9ba350");
+  });
+
+  test("falls back to tmux (null) when rex cannot start", async () => {
+    withRexOnPath();
+    expect(await rexOpen("/x", "x", async () => null, "sh", async () => null)).toBeNull();
   });
 
   test("a failed run reads as not opened", async () => {

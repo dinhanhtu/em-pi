@@ -1,9 +1,11 @@
 // A new shell in rex, for the dashboard's open-project / open-agent / resume buttons while a rex server is running.
-// Only a server that is already live is used (--autostart=false, as everywhere in rex.ts): with none, the caller opens
-// a tmux window as before.
+// Reads go only to a server that is already live (--autostart=false, as everywhere in rex.ts). Opening is different: after
+// a reboot rex has no session (its user server exits when empty), and falling back to tmux then would leave every
+// project opened before anyone touches rex in tmux for good, so an open starts rex with its first window.
 
 import { existsSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
+import { $ } from "bun";
 import { REX_PREFIX, realRun, rexInstalled, shortId, type Run } from "./rex.ts";
 
 /** The shell /etc/passwd lists for `user`; bun's os.userInfo().shell says "unknown", so the file is read directly. */
@@ -34,16 +36,28 @@ export async function rexLive(run: Run = realRun): Promise<boolean> {
   }
 }
 
+/** `rex new`, which starts the local server when none runs (no --autostart=false here). */
+const realStart: Run = async (args) => {
+  const res = await $`rex ${["--timeout", "10s"]} ${args}`.nothrow().quiet();
+  return res.exitCode === 0 ? res.stdout.toString("utf8") : null;
+};
+
 /**
  * A new rex window running the login shell in `dir`, labelled `name`, left unfocused so nobody's screen jumps (the
- * tmux window is opened the same way). Returns its pane id, or null when rex is not running or could not open it.
+ * tmux window is opened the same way). Returns its pane id, or null when rex is not installed or could not open it.
  * --interactive makes the shell read its usual startup files, as a terminal the person opens themselves would.
  */
-export async function rexOpen(dir: string, name: string, run: Run = realRun, shell = loginShell()): Promise<string | null> {
-  if (!(await rexLive(run))) return null;
-  const out = await run(["run", "--interactive", "--cwd", dir, "--label", name, "--focus=false", "--json", "--", shell]);
+export async function rexOpen(dir: string, name: string, run: Run = realRun, shell = loginShell(), start: Run = realStart): Promise<string | null> {
+  if (!rexInstalled()) return null;
   try {
-    const block = (JSON.parse(out ?? "{}") as { block_ids?: string[] }).block_ids?.[0];
+    if (!(await rexLive(run))) {
+      const made = JSON.parse((await start(["new", "--json", "--interactive", "--window", name, "--cwd", dir, "--", shell])) ?? "{}") as {
+        initial_windows?: { block_ids?: string[] }[];
+      };
+      const first = made.initial_windows?.[0]?.block_ids?.[0];
+      return first ? REX_PREFIX + shortId(first) : null;
+    }
+    const block = (JSON.parse((await run(["run", "--interactive", "--cwd", dir, "--label", name, "--focus=false", "--json", "--", shell])) ?? "{}") as { block_ids?: string[] }).block_ids?.[0];
     return block ? REX_PREFIX + shortId(block) : null;
   } catch {
     return null;
