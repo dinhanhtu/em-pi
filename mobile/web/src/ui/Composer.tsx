@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDraft, useKeyHold, useRecent, useStoredChoice, useStoredFlag } from "../hooks.ts";
-import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, withReplyMode } from "../replyMode.ts";
+import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, splitReplyMode, withReplyMode } from "../replyMode.ts";
 import { ReplyModeBar } from "./ReplyModeBar.tsx";
 import { clearShared } from "../android.ts";
 import { keepScreenOn } from "../awake.ts";
@@ -96,7 +96,9 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+  // The agent learns from earlier messages, so its offer can start with the mode note it saw; the chosen mode adds its own on send.
+  const ghost = offered ? splitReplyMode(offered).body.trim() || null : null;
   const [text, setText] = useDraft(draftKey);
   const [mode, setMode] = useStoredChoice(replyModeKey(modeKey ?? ""), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [recent, remember, forget] = useRecent(shell ? "shell-recent" : undefined);
