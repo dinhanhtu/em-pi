@@ -20,7 +20,7 @@ afterEach(() => {
   resetRexStatus();
 });
 
-const LIVE = JSON.stringify({ sessions: [{ session_id: "session:1", label: "amber-cove" }] });
+const LIVE = JSON.stringify({ sessions: [{ session_id: "session:1", label: "amber-cove" }, { session_id: "session:2", label: "lively-atoll" }] });
 const CREATED = JSON.stringify({ window_id: "window:1", block_ids: ["block:01a27801-20cd-71de-8309-7826249ba350"] });
 
 describe("rexOpen", () => {
@@ -29,7 +29,8 @@ describe("rexOpen", () => {
     const calls: string[][] = [];
     const run = async (args: string[]) => (calls.push(args), args[0] === "ls" ? LIVE : CREATED);
     expect(await rexOpen("/home/u/proj", "proj", run, "/bin/fish")).toBe("rx:9ba350");
-    expect(calls[1]).toEqual(["run", "--interactive", "--cwd", "/home/u/proj", "--label", "proj", "--focus=false", "--json", "--", "/bin/fish"]);
+    // Two sessions are live, as after a restart that left a second one: rex would answer "ambiguous" without --session.
+    expect(calls[1]).toEqual(["run", "--session", "amber-cove", "--interactive", "--cwd", "/home/u/proj", "--label", "proj", "--focus=false", "--json", "--", "/bin/fish"]);
   });
 
   test("starts rex with the folder as its first window when no session exists (after a reboot)", async () => {

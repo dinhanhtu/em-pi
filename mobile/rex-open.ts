@@ -26,14 +26,19 @@ const loginShell = (): string => {
   }
 };
 
+/** The oldest live rex session's label, or null with no binary, no server or no session; never starts a server. */
+async function liveSession(run: Run): Promise<string | null> {
+  if (!rexInstalled()) return null;
+  try {
+    return (JSON.parse((await run(["ls", "--json"])) ?? "{}") as { sessions?: { label?: string }[] }).sessions?.[0]?.label ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether a rex server is already live (the binary present and at least one session), without starting one. */
 export async function rexLive(run: Run = realRun): Promise<boolean> {
-  if (!rexInstalled()) return false;
-  try {
-    return !!(JSON.parse((await run(["ls", "--json"])) ?? "{}") as { sessions?: unknown[] }).sessions?.length;
-  } catch {
-    return false;
-  }
+  return (await liveSession(run)) !== null;
 }
 
 /** `rex new`, which starts the local server when none runs (no --autostart=false here). */
@@ -50,14 +55,16 @@ const realStart: Run = async (args) => {
 export async function rexOpen(dir: string, name: string, run: Run = realRun, shell = loginShell(), start: Run = realStart): Promise<string | null> {
   if (!rexInstalled()) return null;
   try {
-    if (!(await rexLive(run))) {
+    const session = await liveSession(run);
+    if (!session) {
       const made = JSON.parse((await start(["new", "--json", "--interactive", "--window", name, "--cwd", dir, "--", shell])) ?? "{}") as {
         initial_windows?: { block_ids?: string[] }[];
       };
       const first = made.initial_windows?.[0]?.block_ids?.[0];
       return first ? REX_PREFIX + shortId(first) : null;
     }
-    const block = (JSON.parse((await run(["run", "--interactive", "--cwd", dir, "--label", name, "--focus=false", "--json", "--", shell])) ?? "{}") as { block_ids?: string[] }).block_ids?.[0];
+    // Named because `rex run` refuses to guess once two sessions exist (the dashboard has no REX_SERVER/active session of its own).
+    const block = (JSON.parse((await run(["run", "--session", session, "--interactive", "--cwd", dir, "--label", name, "--focus=false", "--json", "--", shell])) ?? "{}") as { block_ids?: string[] }).block_ids?.[0];
     return block ? REX_PREFIX + shortId(block) : null;
   } catch {
     return null;
