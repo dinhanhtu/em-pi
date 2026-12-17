@@ -561,11 +561,13 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Share to em-pi** (Android app only): pictures or text shared from another app open *Send to…* (`#/share`): pick an
   agent pane and the text lands in its message box with the pictures attached, ready for you to add words and press
   Send. See `android/README.md`.
-- **Pane toolbar layout**: one row: **Terminal**, **Search**, **Keys** and **More**. *Keys* shows or hides the
+- **Pane toolbar layout**: one row: **Console**, **Git**, **Search**, **Keys** and **More**. *Keys* shows or hides the
   quick-key rows above the message box (to give the screen more room). *More* shows the rest: Copy, Share, Wrap/Fit,
   Clear and Session. Both choices are remembered on the phone; the keys start shown and More starts closed.
-  **Terminal** does not appear on a rex pane (its id starts `rx:`): rex has no session to attach, so the
-  server refuses it, and the message box plus *Keys* are how that pane is typed into.
+  The pane reads through *Screen* / *Transcript* and types through *Console*, so there is no **Terminal** button in the
+  row: the live ttyd terminal is opened from *Open a project* → *term*. A rex pane (its id starts `rx:`)
+  has no session to attach, so the server refuses a terminal for it, and the message box plus *Keys* are how that pane is
+  typed into.
 - **Select** (pane toolbar, under *More*): pauses the screen (a refresh would replace the text and drop your
   selection) and shows a bar: touch and hold text to pick it with the phone's own handles, **All** selects the
   whole screen, **Copy** copies the selection (it says so if nothing is selected), **Done** resumes live
@@ -948,7 +950,8 @@ In a pane's Git view, **Docs** lists the Markdown files (`*.md`, `*.markdown`) a
 
 ## Terminal from a pane
 
-The pane view has a **Terminal** button.
+The live **Terminal** view (ttyd) is opened from *Open a project* → *term* (it is not a button in a pane's row,
+since the pane reads through *Screen* / *Transcript* and types through *Console*).
 
 - **Terminal** (`POST /api/panes/:id/terminal`, then `/term/<n>/`): starts `ttyd` for that pane
   and opens it in the page, typeable. ttyd listens on 127.0.0.1 only; the dashboard proxies

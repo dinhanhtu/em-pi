@@ -5,12 +5,12 @@ import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, plainScreen, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
-import { consoleHash, explorerHash, gitHash, go, paneHash, terminalHash } from "../router.ts";
+import { consoleHash, explorerHash, gitHash, go, paneHash } from "../router.ts";
 import { walkOrder } from "../walk.ts";
 import { flipPeek, readsTranscript } from "../peek.ts";
 import { miniHint } from "../mini.ts";
 import { useMini } from "../ui/useMini.ts";
-import type { Pane, Queued, Screen as ScreenData, SystemInfo } from "../types.ts";
+import type { Pane, Queued, Screen as ScreenData } from "../types.ts";
 import { AgentControls } from "../ui/AgentControls.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { useForward } from "../ui/useForward.ts";
@@ -38,10 +38,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const base = `/api/panes/${encodeURIComponent(id)}`;
   const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
-  // A terminal attaches a second client to a tmux session; without tmux it cannot exist, and the composer types into the pane instead.
-  // A rex pane has no attach either: rex has no session to join, so the server refuses it, and the composer plus Keys reaches it.
+  // A rex block has no tmux session, so its agent menu offers Close only; the composer plus Keys is how it is typed into.
   const rex = rexPane(id);
-  const attachable = !(usePoll<SystemInfo>("/api/system", 60_000).data?.panes?.backend === "pty") && !rex;
   if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const { ask, node } = useAsk();
@@ -124,7 +122,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     <>
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
-      {attachable && <button onClick={() => go(terminalHash(id))}>Terminal</button>}
       <button onClick={() => go(consoleHash(id))}>Console</button>
       <button onClick={() => go(gitHash(id))}>Git</button>
       <button data-track="Explorer" onClick={() => go(explorerHash(id))}>Explorer</button>
