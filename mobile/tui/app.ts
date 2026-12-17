@@ -10,6 +10,7 @@ import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
+import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { closeAgent, closePrompt } from "./close.ts";
 import { queuedMove } from "./queued.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
@@ -19,7 +20,7 @@ import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, t
 
 export type Mode =
   | { k: "list" }
-  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; from: number; at?: number }
+  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; approval?: PaneApproval; from: number; at?: number }
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
@@ -139,10 +140,11 @@ export class App {
     if (this.mode.k !== "pane") return;
     const id = this.mode.id;
     const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80`));
-    if (r && this.mode.k === "pane" && this.mode.id === id) {
-      this.mode.lines = r.lines.split("\n");
-      this.redraw();
-    }
+    if (!r || this.mode.k !== "pane" || this.mode.id !== id) return;
+    this.mode.lines = r.lines.split("\n");
+    this.redraw();
+    const approval = await readApproval(this.api, id, this.panes.find((p) => p.paneId === id)?.agent ?? null, this.mode.approval);
+    if (this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), this.redraw();
   }
 
   private async older(): Promise<void> {
@@ -431,7 +433,12 @@ export class App {
     const page = Math.max(3, view - 1);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
-    else if (k === "i") m.typing = "";
+    else if (m.approval?.shown && approvalChoice(m.approval.shown, k) !== null) {
+      const shown = m.approval.shown;
+      const done = await this.run(() => answerApproval(this.api, m.id, shown, approvalChoice(shown, k)!));
+      if (done) m.approval = done;
+      await this.peek();
+    } else if (k === "i") m.typing = "";
     else if (k === "l") this.openLater(m);
     else if (k === "Q") await this.showQueued(m);
     else if (k === "r") await this.peek();

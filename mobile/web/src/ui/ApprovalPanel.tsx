@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
+import { choiceOf, isDeny } from "../approvalLogic.ts";
 import type { Approval } from "../types.ts";
 
 /** How long a tapped dialog is hidden while omp redraws; after that it is shown again if it is still there. */
 const ANSWER_GRACE_MS = 4000;
-
-const isDeny = (label: string) => /^(deny|no|reject)\b/i.test(label);
-const choiceOf = (a: Approval, i: number): "approve" | "deny" | number => (i === 0 ? "approve" : isDeny(a.options[i]!) ? "deny" : i);
 
 /** The permission dialog of an omp, Claude Code, Gemini or opencode pane: what it would run, and a button per choice. The server checks the dialog is still this one; `onAnswered` runs once a choice went through. */
 export function ApprovalPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: () => void }) {

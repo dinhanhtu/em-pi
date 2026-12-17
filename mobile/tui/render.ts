@@ -5,6 +5,7 @@ import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { c, clip, pad } from "./term.ts";
 import { laterPrompt } from "./later.ts";
+import { approvalLines } from "./approval.ts";
 import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
@@ -21,14 +22,16 @@ export function renderApp(app: App): string[] {
   let lines: string[];
   let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
   if (m.k === "pane") {
-    const win = scrollSlice(m.lines, m.from, body - (m.typing !== null || m.later ? 2 : 1));
+    const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : [];
+    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (m.typing !== null || m.later ? 2 : 1) - ask.length));
     m.from = win.from;
     m.at = win.start;
     const head = m.from < Number.MAX_SAFE_INTEGER ? `${c.bold(m.title)} ${c.dim("· scrolled (G bottom)")}` : c.bold(m.title);
-    lines = [head, ...win.rows.map((l) => clip(l, w))];
+    lines = [head, ...win.rows.map((l) => clip(l, w)), ...ask];
     if (m.later) lines.push(`${c.cyan(laterPrompt(m.later))}${c.inverse(" ")}`);
     else if (m.typing !== null) lines.push(`${c.cyan("›")} ${m.typing}${c.inverse(" ")}`);
-    hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : "↑↓ scroll · i type · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back";
+    const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : "";
+    hint = m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : `${answer}↑↓ scroll · i type · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = switchLines(m);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
