@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { OmpTarget } from "../detect.ts";
-import { findOpenSessions, type Deps } from "../open-sessions.ts";
+import { findOpenSessions, forgetOpenSessions, openSessions, type Deps, type OpenSession } from "../open-sessions.ts";
 import type { PaneInfo } from "../tmux.ts";
 
 const pane = (paneId: string, command: string, cwd: string): PaneInfo => ({ paneId, pid: 1, session: "0", window: 1, windowName: "w", index: 1, target: `0:1.${paneId.slice(1)}`, command, cwd, focused: false, isOmp: false, server: "s", cursor: { x: 0, y: 0 } });
@@ -33,5 +33,19 @@ describe("findOpenSessions", () => {
     expect(reads).toBe(0);
     await findOpenSessions(deps([pane("%1", "claude", "/w/a"), pane("%2", "claude", "/w/b")], { claude: () => (reads++, []) }));
     expect(reads).toBe(1);
+  });
+});
+
+describe("openSessions cache", () => {
+  const row = (id: string): OpenSession => ({ id, paneId: "%1", agent: "omp", label: "0:1.1" });
+
+  test("answers from one read inside the window, and looks again once a pane was opened", async () => {
+    forgetOpenSessions();
+    let reads = 0;
+    const find = async () => [row(`s${++reads}`)];
+    expect((await openSessions(1000, find))[0]!.id).toBe("s1");
+    expect((await openSessions(2000, find))[0]!.id).toBe("s1");
+    forgetOpenSessions();
+    expect((await openSessions(2100, find))[0]!.id).toBe("s2");
   });
 });

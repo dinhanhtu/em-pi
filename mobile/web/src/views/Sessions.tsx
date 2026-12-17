@@ -25,7 +25,7 @@ export function Sessions() {
   const [onlyRoutine, setOnlyRoutine] = useStoredFlag(SESSION_FILTER_KEYS.onlyRoutine, false);
   const [rawWhich, setRawWhich] = useStoredText(SESSION_FILTER_KEYS.routine, "");
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
-  const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 10000);
+  const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 5000);
   const openBy = new Map((open.data?.sessions ?? []).map((o) => [o.id, o]));
   const rows = (list.data?.sessions ?? []).map((r) => ({ ...r, agent: r.agent ?? "omp" }));
   const openCount = rows.filter((r) => openBy.has(r.id)).length;

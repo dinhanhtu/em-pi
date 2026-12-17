@@ -56,15 +56,21 @@ export async function findOpenSessions(deps: Deps = live): Promise<OpenSession[]
   return found;
 }
 
-const TTL_MS = 10_000;
+// Short, because the list is read right after a Resume: a long cache kept showing the new pane as closed.
+const TTL_MS = 4_000;
 let cached: { at: number; rows: Promise<OpenSession[]> } | null = null;
 
-/** Shared for 10 s: finding each pane's session scans the process list, and several phones may poll. */
-export function openSessions(now = Date.now()): Promise<OpenSession[]> {
+/** Shared for a few seconds: finding each pane's session scans the process list, and several phones may poll. */
+export function openSessions(now = Date.now(), find: () => Promise<OpenSession[]> = findOpenSessions): Promise<OpenSession[]> {
   if (!cached || now - cached.at > TTL_MS) {
-    const rows = findOpenSessions();
+    const rows = find();
     cached = { at: now, rows };
     rows.catch(() => (cached = null));
   }
   return cached.rows;
+}
+
+/** A pane was just opened: the next read must look again instead of answering from before it. */
+export function forgetOpenSessions(): void {
+  cached = null;
 }
