@@ -20,4 +20,10 @@ describe("filters kept for the visit", () => {
     keep("panes.needsOnly", true);
     expect(keptValue("panes.alibabaOnly", false)).toBe(false);
   });
+
+  test("the Projects list narrows on its own, not through the Panes list's filters", () => {
+    keep("projects.query", "sah");
+    expect(keptValue("panes.query", "")).toBe("");
+    expect(keptValue("projects.query", "")).toBe("sah");
+  });
 });

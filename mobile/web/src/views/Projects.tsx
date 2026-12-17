@@ -9,6 +9,7 @@ import type { OpenTarget, Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
 import { GhostTextarea } from "../ui/GhostTextarea.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
+import { useKept } from "../visitState.ts";
 
 const AGENTS = ["omp", "claude", "agy"] as const;
 
@@ -17,8 +18,8 @@ export function Projects() {
   const place = useScrollPlace("projects");
   const list = usePoll<{ projects: Project[]; opens?: OpenTarget }>("/api/projects");
   const [recent, rememberProject] = useRecent(RECENT_PROJECTS_KEY);
-  const [query, setQuery] = useState("");
-  const [openOnly, setOpenOnly] = useState(false);
+  const [query, setQuery] = useKept("projects.query", "");
+  const [openOnly, setOpenOnly] = useKept("projects.openOnly", false);
   const [opening, setOpening] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ name: string; note: string } | null>(null);
