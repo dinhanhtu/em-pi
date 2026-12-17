@@ -359,6 +359,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .ask-opt input { width: 22px; height: 22px; flex: none; }
 .ask-opt small { display: block; color: var(--muted); font-size: 12px; }
 .ask-note { margin: 0; color: var(--muted); font-size: 12px; }
+.ask-read { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 details.diff > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; word-break: break-all; }
 .diff-lines { margin: 0 0 8px; padding: 6px 8px; overflow-x: auto; border-radius: 8px; background: var(--screen-bg); font: 12px/1.4 ui-monospace, monospace; color: var(--text); }
 .diff-lines span { display: block; white-space: pre; width: max-content; min-width: 100%; }

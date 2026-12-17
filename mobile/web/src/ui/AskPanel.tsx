@@ -71,5 +71,21 @@ export function AskPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: 
   const open = usePoll<{ ask: AskInfo | null }>(`/api/panes/${encodeURIComponent(paneId)}/ask`, 3000);
   const ask = open.data?.ask;
   if (!ask) return null;
-  return ask.supported ? <AskForm key={ask.id} paneId={paneId} ask={ask} onDone={() => { open.reload(); onAnswered?.(); }} /> : <section className="ask-panel"><p className="ask-note">The agent is asking something that needs typing: answer it in the terminal.</p></section>;
+  if (ask.supported) return <AskForm key={ask.id} paneId={paneId} ask={ask} onDone={() => { open.reload(); onAnswered?.(); }} />;
+  // A tap cannot fill it in, but the question and its options are still worth reading on a phone, where there is no terminal to look at.
+  return (
+    <section className="ask-panel" aria-label="The agent is asking">
+      {ask.fields.map((q, qi) => (
+        <fieldset key={qi}>
+          <legend>{q.question}</legend>
+          <ol className="ask-read">
+            {q.options.map((o, oi) => (
+              <li key={oi}>{o.label}</li>
+            ))}
+          </ol>
+        </fieldset>
+      ))}
+      <p className="ask-note">This one needs typing, so it cannot be answered by tapping. Answer it with Keys (Up/Down, Space, Enter) and the message box, or in the terminal.</p>
+    </section>
+  );
 }
