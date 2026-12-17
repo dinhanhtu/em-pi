@@ -20,6 +20,14 @@ const COLOR: Record<ReplyMode, string> = { explain: "accent", chat: "success", r
 
 type Paint = { fg(color: string, text: string): string } | undefined;
 
+/**
+ * All three modes as one row, the active one in its colour and the others plain, so the status line always shows the choice the
+ * phone offers rather than one word that looks like a setting nobody can see the alternatives of.
+ */
+export function chips(active: ReplyMode, theme?: Paint): string {
+  return REPLY_MODES.map((m) => (m === active ? chip(m, theme) : chip(m))).join("  ");
+}
+
 /** The chip as one coloured word; plain when the host gives no theme to paint with. */
 export function chip(mode: ReplyMode, theme?: Paint): string {
   const text = `${GLYPH[mode]} ${REPLY_MODE_LABEL[mode]}`;
@@ -44,7 +52,7 @@ export function modeLine(mode: ReplyMode): string {
 
 export default function replyMode(pi: ExtensionAPI): void {
   let mode = startMode();
-  const show = (ctx: ExtensionContext) => ctx.ui.setStatus(KEY, chip(mode, ctx.ui.theme));
+  const show = (ctx: ExtensionContext) => ctx.ui.setStatus(KEY, chips(mode, ctx.ui.theme));
 
   pi.on("session_start", (_event, ctx) => show(ctx));
   pi.on("session_shutdown", (_event, ctx) => ctx.ui.setStatus(KEY, undefined));

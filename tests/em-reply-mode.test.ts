@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import replyMode, { chip, modeLine, parseMode, startMode } from "../extensions/em-reply-mode.ts";
+import replyMode, { chip, chips, modeLine, parseMode, startMode } from "../extensions/em-reply-mode.ts";
 
 type Call = (...a: unknown[]) => unknown;
 
@@ -34,6 +34,11 @@ describe("helpers", () => {
     expect(chip("chat", theme)).toBe("<success>● Chat");
     expect(chip("routine")).toBe("▲ Routine");
   });
+  test("the row shows all three modes and paints only the active one", () => {
+    const theme = { fg: (c: string, t: string) => `<${c}>${t}` };
+    expect(chips("chat", theme)).toBe("◆ Explain  <success>● Chat  ▲ Routine");
+    expect(chips("routine")).toBe("◆ Explain  ● Chat  ▲ Routine");
+  });
 });
 
 describe("the extension", () => {
@@ -41,20 +46,20 @@ describe("the extension", () => {
     const { on, ctx, status } = setup();
     on.session_start!({}, ctx);
     on.session_shutdown!({}, ctx);
-    expect(status).toEqual(["<success>● Chat", undefined]);
+    expect(status).toEqual(["◆ Explain  <success>● Chat  ▲ Routine", undefined]);
   });
 
   test("a tag in the message sets the mode and the chip, and adds nothing to the prompt", () => {
     const { turn, status } = setup();
     expect(turn("[mode: explain] why is it slow")).toBeUndefined();
-    expect(status.at(-1)).toBe("<accent>◆ Explain");
+    expect(status.at(-1)).toBe("<accent>◆ Explain  ● Chat  ▲ Routine");
   });
 
   test("a mode chosen by hand is told to the model on a message that has no tag, except chat", async () => {
     const { turn, run, status } = setup();
     expect(turn("hello")).toBeUndefined();
     await run("routine");
-    expect(status.at(-1)).toBe("<warning>▲ Routine");
+    expect(status.at(-1)).toBe("◆ Explain  ● Chat  <warning>▲ Routine");
     expect(turn("hello")).toEqual({ systemPrompt: ["base", modeLine("routine")] });
     await run("chat");
     expect(turn("hello")).toBeUndefined();
@@ -76,9 +81,9 @@ describe("the extension", () => {
   test("/mode with no argument steps to the next mode; a bad word is refused", async () => {
     const { run, status, notes } = setup();
     await run("");
-    expect(status.at(-1)).toBe("<warning>▲ Routine");
+    expect(status.at(-1)).toBe("◆ Explain  ● Chat  <warning>▲ Routine");
     await run("");
-    expect(status.at(-1)).toBe("<accent>◆ Explain");
+    expect(status.at(-1)).toBe("<accent>◆ Explain  ● Chat  ▲ Routine");
     await run("sideways");
     expect(notes.at(-1)).toBe("Usage: /mode explain | chat | routine");
     expect(status).toHaveLength(2);
