@@ -71,6 +71,16 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       setError((err as Error).message);
     }
   };
+  const remove = async () => {
+    if (!(await ask(`Remove ${pane.name || pane.target}? Whatever runs in it is stopped.`, "remove the pane"))) return;
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/remove`, {});
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const sendGhost = async () => {
     setError(null);
     try {
@@ -142,7 +152,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
             <ChevronIcon up={!collapsed} />{collapsed ? "Expand" : "Collapse"}
           </button>
         )}
-        {pane.agent && <button className="danger" onClick={() => void close()}>Close</button>}
+        {pane.agent ? <button className="danger" onClick={() => void close()}>Close</button> : <button className="danger" onClick={() => void remove()}>Remove</button>}
       </div>
       {askNode}
       {error && <div className="error" role="alert">{error}</div>}

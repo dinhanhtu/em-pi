@@ -12,7 +12,7 @@ import { relaunchArgs, type Relaunch } from "./relaunch.ts";
 import { ProcessTree, listProcesses } from "./proctree.ts";
 import { isRex, rexStop } from "./rex.ts";
 import { resolve, type Failure, type Resolved } from "./screen.ts";
-import { backend, jobOf, listPanes, respawnPane, sendLiteralLine, stopJob } from "./panes.ts";
+import { backend, jobOf, listPanes, removePane, respawnPane, sendLiteralLine, stopJob } from "./panes.ts";
 
 interface AgentProc {
   paneId: string;
@@ -112,6 +112,13 @@ export async function closeAgent(paneId: string): Promise<{ ok: true; paneClosed
   const f = await locate(paneId);
   if ("ok" in f) return f;
   return (await stop(f.p)) ? { ok: true, paneClosed: f.p.ownsPane } : { ok: false, error: "The agent did not exit.", status: 500 };
+}
+
+/** Closes the pane whatever runs in it: the phone's Remove, for a shell that has no agent for Close to end. */
+export async function removeAnyPane(paneId: string): Promise<{ ok: true } | Failure> {
+  const r = await resolve(paneId);
+  if ("ok" in r) return r;
+  return (await removePane(paneId)) ? { ok: true } : { ok: false, error: "The pane did not close.", status: 502 };
 }
 
 export async function restartAgent(paneId: string, mode: Relaunch = "restart"): Promise<{ ok: true; where: "terminal" | "toggleterm" } | Failure> {

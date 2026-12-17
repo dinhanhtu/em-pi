@@ -88,6 +88,10 @@ export async function sendLiteralLine(paneId: string, text: string): Promise<voi
 export const stopPane = (paneId: string): Promise<boolean> =>
   rex.isRex(paneId) ? rex.rexStop(paneId) : backend() === "tmux" ? Promise.resolve(false) : pty.closePane(paneId);
 
+/** Removes the pane itself, agent or not: stopPane leaves a tmux pane standing, because closing an agent keeps its shell. */
+export const removePane = (paneId: string): Promise<boolean> =>
+  rex.isRex(paneId) ? rex.rexStop(paneId) : backend() === "tmux" ? tmux.killPane(paneId) : pty.closePane(paneId);
+
 /** The process to stop for an agent pane: the pty backend knows it; under tmux the agent is found from the pane's tty. */
 export const jobOf = (paneId: string): Promise<pty.PtyJob | null> => (backend() === "pty" ? pty.jobOf(paneId) : Promise.resolve(null));
 export const stopJob = (pid: number): Promise<boolean> => (backend() === "pty" ? pty.stopJob(pid) : Promise.resolve(false));

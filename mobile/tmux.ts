@@ -136,6 +136,11 @@ export async function sendText(paneId: string, text: string): Promise<void> {
   await $`tmux send-keys -t ${paneId} -l -- ${text}`.nothrow().quiet();
 }
 
+/** Removes the pane and whatever runs in it; tmux drops the window with its last pane. */
+export async function killPane(paneId: string): Promise<boolean> {
+  return (await $`tmux kill-pane -t ${paneId}`.nothrow().quiet()).exitCode === 0;
+}
+
 /**
  * Clears whatever is currently typed on the pane's input line, types `text`
  * literally (so leading `/` isn't reinterpreted by tmux's key-name parser),

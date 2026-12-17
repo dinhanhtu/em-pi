@@ -14,7 +14,7 @@ import { getScreen, sendNamedKey, sendText } from "./screen.ts";
 import { clearScreen } from "./clear.ts";
 import { viewJump, viewScroll } from "./viewscroll.ts";
 import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, attachFile, attachImage } from "./uploads.ts";
-import { closeAgent, restartAgent } from "./lifecycle.ts";
+import { closeAgent, removeAnyPane, restartAgent } from "./lifecycle.ts";
 import { isLaunchAgent, openAgent } from "./launch.ts";
 import { handleAgyMedia } from "./agy-media.ts";
 import { handleRoutes } from "./route-chain.ts";
@@ -59,7 +59,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
   const routed = await handleRoutes(req, url, ctx.token, ctx.store, ctx.digest);
   if (routed) return routed;
 
-  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|file|bottom|top|scroll|clear)$/);
+  const pane = path.match(/^\/api\/panes\/([^/]+)\/(screen|send|key|open|close|restart|new|resume|image|file|bottom|top|scroll|clear|remove)$/);
   if (pane) {
     const [, rawId, action] = pane;
     const paneId = decodePaneId(rawId!);
@@ -68,9 +68,10 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
       return result(await getScreen(paneId, Number(url.searchParams.get("lines") ?? 60), url.searchParams.get("color") === "1"));
     }
-    if (post && (action === "close" || action === "restart" || action === "new" || action === "resume")) {
+    if (post && (action === "close" || action === "remove" || action === "restart" || action === "new" || action === "resume")) {
       const denied = requireWrite(req, ctx.token);
       if (denied) return denied;
+      if (action === "remove") return result(await removeAnyPane(paneId));
       return result(await (action === "close" ? closeAgent(paneId) : restartAgent(paneId, action)));
     }
     if (action === "scroll" && req.method === "GET") {

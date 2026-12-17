@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { closeAgent, restartAgent } from "../lifecycle.ts";
+import { closeAgent, removeAnyPane, restartAgent } from "../lifecycle.ts";
 import { handleApi } from "../routes.ts";
 
 const hasTmux = Bun.which("tmux") !== null;
@@ -99,6 +99,14 @@ describe.skipIf(!hasTmux)("close and restart an agent in a pane", () => {
     expect(await restartAgent(busyPane)).toMatchObject({ ok: false, status: 403 });
     expect(await closeAgent("%999999")).toMatchObject({ ok: false, status: 404 });
     expect(running("600")).toBe(true);
+  });
+
+  test("remove closes a pane with no agent, and refuses a pane that is gone", async () => {
+    const pane = sh(["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}", "-t", SESSION, "sleep 601"]);
+    expect(await until(() => running("601"))).toBe(true);
+    expect(await removeAnyPane(pane)).toEqual({ ok: true });
+    expect(await until(() => !paneExists(pane))).toBe(true);
+    expect(await removeAnyPane(pane)).toMatchObject({ ok: false, status: 404 });
   });
 
   test("the routes need a write token", async () => {
