@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
-import { choiceOf, isDeny } from "../approvalLogic.ts";
+import { approvalGone, choiceOf, isDeny } from "../approvalLogic.ts";
 import type { Approval } from "../types.ts";
 
 /** How long a tapped dialog is hidden while omp redraws; after that it is shown again if it is still there. */
@@ -10,7 +10,7 @@ const ANSWER_GRACE_MS = 4000;
 /** The permission dialog of an omp, Claude Code, Gemini or opencode pane: what it would run, and a button per choice. The server checks the dialog is still this one; `onAnswered` runs once a choice went through. */
 export function ApprovalPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: () => void }) {
   const base = `/api/panes/${encodeURIComponent(paneId)}/approval`;
-  const open = usePoll<{ approval: Approval | null }>(base, 1000);
+  const open = usePoll<{ approval: Approval | null }>(base, 1000, approvalGone);
   const [sending, setSending] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The dialog stays on screen for a moment after a tap (omp has to redraw), so the panel hides at once and comes back only
@@ -21,7 +21,8 @@ export function ApprovalPanel({ paneId, onAnswered }: { paneId: string; onAnswer
     const t = setTimeout(() => setAnswered(null), ANSWER_GRACE_MS);
     return () => clearTimeout(t);
   }, [answered]);
-  const a = open.data?.approval;
+  // A dialog of a pane that has closed is not answerable any more, so it is not offered from the last good read.
+  const a = open.stopped ? null : open.data?.approval;
   if (!a || a.id === answered) return null;
 
   const answer = async (i: number) => {
