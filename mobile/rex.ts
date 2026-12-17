@@ -10,6 +10,7 @@
 import { $ } from "bun";
 import { existsSync, statSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
+import { lastGood, resetLastGood } from "./rex-stale.ts";
 import type { PaneInfo } from "./tmux.ts";
 
 export const REX_PREFIX = "rx:";
@@ -133,12 +134,12 @@ async function rowsOf(run: Run, short: string, now = Date.now()): Promise<number
 /** Every terminal block of every live rex session, as panes. Empty without a rex server. */
 export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> {
   if (!rexInstalled(undefined, now)) return [];
-  const listing = await json<{ sessions?: { session_id: string; label: string }[] }>(run, ["ls", "--json"]);
+  const listing = lastGood("ls", await json<{ sessions?: { session_id: string; label: string }[] }>(run, ["ls", "--json"]), now, 30_000);
   const sessions = listing?.sessions ?? [];
   if (!sessions.length) return [];
   const per = await Promise.all(
     sessions.map(async (s) => {
-      const view = await json<RexView>(run, ["api", "call", "-s", s.label, "session.view"]);
+      const view = lastGood(`view:${s.label}`, await json<RexView>(run, ["api", "call", "-s", s.label, "session.view"]), now, 60_000);
       if (!view?.windows) return [];
       const blocks = view.windows.flatMap((win) => (win.layers ?? []).flatMap((l) => l.blocks ?? []));
       const terminals = blocks.filter((b) => b.flavor?.startsWith(TERMINAL_FLAVOR));
@@ -146,7 +147,7 @@ export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<Pa
       await Promise.all(
         terminals.map(async (b) => {
           const short = shortId(b.block_id);
-          procs.set(short, await json<ProcInfo>(run, ["block", "call", "process", "--block", short]));
+          procs.set(short, lastGood(`proc:${short}`, await json<ProcInfo>(run, ["block", "call", "process", "--block", short]), now, 60_000));
         }),
       );
       return viewToPanes(view, s.label, procs);
@@ -159,6 +160,7 @@ export async function rexPanes(run: Run = realRun, now = Date.now()): Promise<Pa
 export function resetRexCache(): void {
   sizeMemo = new Map();
   statusMemo = null;
+  resetLastGood();
 }
 
 // --- reading and typing --------------------------------------------------------------------------------------

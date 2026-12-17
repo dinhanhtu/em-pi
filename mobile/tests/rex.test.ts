@@ -101,6 +101,31 @@ describe("rex panes", () => {
     }
   });
 
+  test("a poll whose rex calls fail keeps the panes the last poll saw, until they go stale", async () => {
+    let healthy = true;
+    const run = async (args: string[]) => {
+      if (!healthy) return null;
+      if (args[0] === "ls") return JSON.stringify({ sessions: [{ session_id: "session:x", label: "amber-cove" }] });
+      if (args[0] === "api") return JSON.stringify(view);
+      return JSON.stringify({ foreground: { pid: 9, invoked_path: "/bin/omp" }, child: { pid: 9, cwd: "/tmp/p" } });
+    };
+    const dir = mkdtempSync(join(tmpdir(), "rexpath-"));
+    const fake = join(dir, "rex");
+    writeFileSync(fake, "#!/bin/sh\nexit 0\n");
+    chmodSync(fake, 0o755);
+    const saved = process.env.PATH;
+    process.env.PATH = dir;
+    try {
+      expect((await rexPanes(run, 1_000))[0]).toMatchObject({ command: "omp", isOmp: true });
+      healthy = false;
+      expect((await rexPanes(run, 10_000))[0]).toMatchObject({ command: "omp", isOmp: true, cwd: "/tmp/p" });
+      expect(await rexPanes(run, 200_000)).toEqual([]); // a server that stays unreachable is not kept forever
+    } finally {
+      process.env.PATH = saved;
+      resetRexCache();
+    }
+  });
+
   test("no rex on PATH means no rex calls at all", async () => {
     let calls = 0;
     const saved = process.env.PATH;
