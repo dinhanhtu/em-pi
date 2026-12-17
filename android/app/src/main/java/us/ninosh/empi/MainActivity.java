@@ -98,6 +98,17 @@ public final class MainActivity extends Activity {
             else showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE), getIntent().getStringExtra(DashboardLink.EXTRA_VIEW));
             startNotifications();
         } else showPairScreen(null);
+        offerHelper(getIntent());
+    }
+
+    /** A {@code wording-helper://} link (the QR code from the Wording repo): offer to use that Reply helper. False when the intent is something else. */
+    private boolean offerHelper(Intent intent) {
+        Uri data = intent.getData();
+        if (data == null || !WordingHelper.SCHEME.equals(data.getScheme())) return false;
+        WordingHelper helper = WordingHelper.parse(data.toString());
+        if (helper == null) Toast.makeText(this, R.string.wording_bad_link, Toast.LENGTH_LONG).show();
+        else helper.confirm(this, prefs, () -> { if (web != null) web.reload(); });
+        return true;
     }
 
     /** Another app shared pictures or text: copy them off the main thread, then open the dashboard's "send to which pane" page. */
@@ -124,6 +135,7 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (offerHelper(intent)) return;
         String server = prefs.getString(KEY_SERVER, null);
         if (server == null) return;
         if (Shared.isShare(intent)) receiveShare(server, intent);
@@ -259,6 +271,9 @@ public final class MainActivity extends Activity {
                 CookieManager.getInstance().flush();
                 startNotifications();
             }
+            // The assistant runs only in the paired dashboard, never in a page the app was merely sent to.
+            WordingHelper helper = WordingHelper.saved(prefs);
+            if (helper != null && pendingOrigin == null && originOf(uri).equals(server())) helper.inject(MainActivity.this, view);
         }
 
         @Override

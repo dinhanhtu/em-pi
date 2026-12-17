@@ -54,6 +54,21 @@ locale and the like) so the picker cannot make the phone recreate it, which woul
   `dataSync` services after 6 hours). Battery: one idle TCP connection; if a phone's battery saver kills it, exempt
   em-pi from battery optimisation. **Not yet run on a device**; only the line parser, back-off and pane-id check have
   unit tests, the service and notification code are compiled and linted only.
+- **Wording assistant** (`WordingHelper`): inline wording checks, *Reply* on selected text and local-only style learning
+  from the [Wording repo](https://github.com/dinhanhtu/wording-assistant), running inside the paired dashboard page
+  only (`onPageFinished`, same-origin check). The page script is `assets/wording.webview.js`; refresh it with
+  `./sync-wording.sh` after `npm run build` there. The model and project context stay on the computer: the page talks
+  to the Reply helper (`companion/reply-helper.mjs`) over `tailscale serve --bg --https=9322 http://127.0.0.1:9322`,
+  with the helper's token, and wording checks use its token-gated `POST /complete`. The phone holds no model key.
+  To connect, run `npm run helper:link` in the Wording repo and scan the QR code (or open
+  `wording-helper://setup?url=...&token=...`): the app accepts only an https `.ts.net` address and shows its host
+  before it saves the address and token in its private preferences (`WordingHelper.parse`, unit-tested). The learned
+  writing style stays in the dashboard origin's `localStorage` (`wording:style`) on the phone, is never synced, and
+  only a trait summary with up to 3 redacted examples goes into a Reply prompt; the page's own settings panel has
+  *Clear style data*. **Not yet run on a device**: link parsing and the injected script are unit-tested; the WebView
+  injection, the intent filter and the camera-to-app hand-off are compiled and linted only (the bundle itself was
+  driven in headless Chromium against a stub helper). If the camera does not open the link, `adb shell am start -a
+  android.intent.action.VIEW -d '<link>'` does.
 - Not in a WebView: clipboard copy needs https (the dashboard falls back to the old copy command otherwise).
   Plain `http://` servers are blocked by default (`usesCleartextTraffic="false"`); use the https tunnel, or change that
   for a Tailscale address.

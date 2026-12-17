@@ -6,6 +6,10 @@
     <string name="paste_hint">Or paste the pairing link</string>
     <string name="pair_with_link">Pair</string>
     <string name="bad_link">That is not an em-pi pairing link.</string>
+    <string name="wording_title">Wording helper</string>
+    <string name="wording_confirm">Send the text you write in the dashboard, and your Wording token, to %1$s? Only do this for your own computer.</string>
+    <string name="wording_use">Use it</string>
+    <string name="wording_bad_link">That is not a valid Wording helper link: it needs an https address on your tailnet (.ts.net) and a token.</string>
     <string name="mic_settings">Turn on Microphone for em-pi on the next screen.</string>
     <string name="no_picker">This phone has no app that can pick a picture.</string>
     <string name="picker_lost">The app was restarted while you picked the file. Pick it again.</string>
