@@ -74,6 +74,12 @@ export function isChanged(paths: string[], entry: Pick<ExplorerEntry, "path" | "
   return paths.some((p) => p === entry.path || p.startsWith(`${entry.path}/`) || (p.endsWith("/") && entry.path.startsWith(p)));
 }
 
+/** The changed paths as rows to tap, alphabetical; a new folder (ending in "/") is a folder row. `more` counts those cut past `max`. */
+export function changedRows(paths: string[], max = 60): { rows: { path: string; kind: "dir" | "file" }[]; more: number } {
+  const rows = [...paths].sort().map((p) => (p.endsWith("/") ? { path: p.slice(0, -1), kind: "dir" as const } : { path: p, kind: "file" as const }));
+  return { rows: rows.slice(0, max), more: Math.max(0, rows.length - max) };
+}
+
 /** The newest few files to offer again; a file name shared by two of them shows with its folder, so the chips tell them apart. */
 export function recentFileChips(paths: string[], max = 5): { path: string; label: string }[] {
   const picked = paths.slice(0, max);

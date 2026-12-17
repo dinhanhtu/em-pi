@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changedInFolder, parseChanged } from "../explorer-changed.ts";
-import { isChanged } from "../web/src/explorerLogic.ts";
+import { changedRows, isChanged } from "../web/src/explorerLogic.ts";
 
 describe("parseChanged", () => {
   test("keeps modified, added and untracked paths, drops deleted ones and a rename's old name", () => {
@@ -60,5 +60,13 @@ describe("changedInFolder", () => {
     } finally {
       rmSync(plain, { recursive: true, force: true });
     }
+  });
+});
+
+describe("changedRows", () => {
+  test("sorted rows, a new folder becomes a folder row, and the cut is counted", () => {
+    const { rows, more } = changedRows(["z.ts", "fresh/", "a/b.ts"], 2);
+    expect(rows).toEqual([{ path: "a/b.ts", kind: "file" }, { path: "fresh", kind: "dir" }]);
+    expect(more).toBe(1);
   });
 });

@@ -25,6 +25,7 @@ import { sizeLabel, timeAgo } from "../logic.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
 import { DownloadLink } from "../ui/DownloadLink.tsx";
+import { ExplorerChanged } from "../ui/ExplorerChanged.tsx";
 import { ExplorerFind } from "../ui/ExplorerFind.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
@@ -284,6 +285,7 @@ export function ExplorerView({ id }: { id: string }) {
               ))}
             </div>
           )}
+          {!filtering && <ExplorerChanged paths={changed} onDir={(path) => navigateDir(path, true)} onFile={(path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }} />}
           {entries.length >= SEARCH_FROM && (
             <div className="jump-presets">
               <span className="sub">Sort</span>
