@@ -8,7 +8,12 @@ export interface PaneGroup {
   panes: Pane[];
   /** How many of them are waiting on you. */
   waiting: number;
+  /** How many of them are at work. */
+  working: number;
 }
+
+/** What a project chip's dot says: someone needs you, else something is working, else all idle. */
+export const groupState = (g: PaneGroup): "attention" | "working" | "idle" => (g.waiting > 0 ? "attention" : g.working > 0 ? "working" : "idle");
 
 const lastTwo = (cwd: string): string => cwd.split("/").filter(Boolean).slice(-2).join("/") || cwd;
 
@@ -20,9 +25,10 @@ const lastTwo = (cwd: string): string => cwd.split("/").filter(Boolean).slice(-2
 export function groupPanes(panes: Pane[]): PaneGroup[] {
   const groups = new Map<string, PaneGroup>();
   for (const p of panes) {
-    const g = groups.get(p.cwd) ?? { key: p.cwd, title: projectOf(p.cwd), panes: [], waiting: 0 };
+    const g = groups.get(p.cwd) ?? { key: p.cwd, title: projectOf(p.cwd), panes: [], waiting: 0, working: 0 };
     g.panes.push(p);
     if (p.status === "attention") g.waiting++;
+    else if (p.status === "working") g.working++;
     groups.set(p.cwd, g);
   }
   const all = [...groups.values()];

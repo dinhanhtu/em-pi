@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
-import { groupPanes } from "../groupPanes.ts";
+import { groupPanes, groupState } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
@@ -243,7 +243,7 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
           {projects.map((g) => (
             <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
-              {g.waiting > 0 && <span className="dot" aria-hidden="true" />}
+              <span className={`dot ${groupState(g)}`} aria-hidden="true" />
               <span>{g.title} · {g.panes.length}</span>
             </button>
           ))}
