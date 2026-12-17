@@ -26,4 +26,11 @@ describe("filters kept for the visit", () => {
     expect(keptValue("panes.query", "")).toBe("");
     expect(keptValue("projects.query", "")).toBe("sah");
   });
+
+  test("the Sessions list keeps how many it loaded with its search, so a match past the first page is still there", () => {
+    keep("sessions.query", "old refactor");
+    keep("sessions.limit", 300);
+    expect(keptValue("sessions.limit", 100)).toBe(300);
+    expect(keptValue("projects.query", "")).toBe("");
+  });
 });

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { usePoll, useStoredChoice, useStoredFlag, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import { dayHeadings } from "../sessionDays.ts";
@@ -9,6 +9,7 @@ import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
 import type { OpenSession, SessionAgent, SessionRow } from "../types.ts";
 import { SearchField } from "../ui/SearchField.tsx";
+import { useKept } from "../visitState.ts";
 
 // "alibaba" is the omp sessions whose model comes from the Alibaba Token Plan, so it overlaps the omp chip.
 type Agent = "all" | SessionAgent | "alibaba";
@@ -17,10 +18,10 @@ const isAgent = (r: SessionRow, a: Agent): boolean => (a === "alibaba" ? r.provi
 const STEP = 100; // sessions loaded per agent, and how many more each "Load more" adds
 
 export function Sessions() {
-  const [limit, setLimit] = useState(STEP);
+  const [limit, setLimit] = useKept("sessions.limit", STEP);
   const list = usePoll<{ sessions: SessionRow[] }>(`/api/sessions?limit=${limit}`);
   const [agent, setAgent] = useStoredChoice(SESSION_FILTER_KEYS.agent, AGENTS, "all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("sessions.query", "");
   const [onlyOpen, setOnlyOpen] = useStoredFlag(SESSION_FILTER_KEYS.onlyOpen, false);
   const [onlyRoutine, setOnlyRoutine] = useStoredFlag(SESSION_FILTER_KEYS.onlyRoutine, false);
   const [rawWhich, setRawWhich] = useStoredText(SESSION_FILTER_KEYS.routine, "");
