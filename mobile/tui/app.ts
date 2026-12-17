@@ -14,6 +14,7 @@ import { answerApproval, approvalChoice, readApproval, type PaneApproval } from 
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { closeAgent, closePrompt } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
+import { paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
@@ -490,6 +491,11 @@ export class App {
     await this.peek();
   }
 
+  /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */
+  suggestedFor(id: string): string | null {
+    return paneSuggestion(this.panes.find((p) => p.paneId === id));
+  }
+
   private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {
     const id = encodeURIComponent(m.id);
     if (m.later) return this.laterKey(m, m.later, k);
@@ -524,12 +530,17 @@ export class App {
     }
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
+    const offer = this.suggestedFor(m.id);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (m.approval?.shown && approvalChoice(m.approval.shown, k) !== null) {
       const shown = m.approval.shown;
       const done = await this.run(() => answerApproval(this.api, m.id, shown, approvalChoice(shown, k)!));
       if (done) m.approval = done;
+      await this.peek();
+    } else if (k === "s" && offer) {
+      const note = await this.run(() => sendSuggestion(this.api, m.id, offer));
+      if (note) this.say(note);
       await this.peek();
     } else if (k === "i") m.typing = "";
     else if (k === "K") m.keys = true;

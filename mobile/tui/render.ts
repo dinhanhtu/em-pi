@@ -26,7 +26,9 @@ export function renderApp(app: App): string[] {
   let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
-    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (m.typing !== null || m.later ? 2 : 1) - ask.length));
+    const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
+    const box = m.typing !== null || m.later ? 1 : 0;
+    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + (offer ? 1 : 0)) - ask.length));
     m.from = win.from;
     m.at = win.start;
     const head = paintRow(
@@ -35,6 +37,7 @@ export function renderApp(app: App): string[] {
       PALETTE.brushedTitanium,
     );
     lines = [head, ...win.rows.map((l) => `${clip(l, w)}\x1b[0m`), ...ask]; // colour the agent drew must not run into the next row
+    if (offer) lines.push(paintRow(`${t.green("↵")} ${t.fg(offer)} ${t.muted("· s sends it")}`, w, PALETTE.darkTitanium));
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(paintRow(`${t.cyan("›")} ${t.fg(m.typing)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
