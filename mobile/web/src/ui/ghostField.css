@@ -6,4 +6,12 @@
 @media (max-width: 600px) {
   .queue-box { flex-wrap: wrap; }
   .queue-box > .ghost-field { order: -1; flex: 1 0 100%; }
+  /* The note box is the same: 267px beside the Add button clips most suggestions. */
+  .task-detail .send-to { flex-wrap: wrap; }
+  .task-detail .send-to > .ghost-field { flex: 1 0 100%; }
+  .task-detail .send-to > button { flex: 1 0 100%; }
 }
+
+/* In the commit form (a column) the field keeps the textarea's own height instead of stretching, and the chip sits inside its empty lower part: above it would cover the Unstage button of the last staged file. */
+.git-commit > .ghost-field { flex: none; }
+.git-commit .ghost-accept.ghost-accept { bottom: 6px; right: 6px; }

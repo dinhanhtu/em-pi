@@ -17,6 +17,7 @@ import { handleSteward } from "./steward-routes.ts";
 import { handleConsole } from "./console-routes.ts";
 import { handleConsoleHistory } from "./console-history-routes.ts";
 import { handleGit } from "./git-routes.ts";
+import { handleGitSubjects } from "./git-subjects-routes.ts";
 import { handleOpen } from "./open-routes.ts";
 import { handlePcnode } from "./pcnode-routes.ts";
 import { handlePiDash } from "./pi-routes.ts";
@@ -91,6 +92,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handlePcnode(req, url, token)) ??
     (await handleConsoleHistory(req, url, token)) ??
     (await handleConsole(req, url, token)) ??
+    (await handleGitSubjects(req, url, token)) ??
     (await handleGit(req, url, token)) ??
     (await handleDigest(req, url, token, digest)) ??
     (await handlePrefs(req, url, token, store))

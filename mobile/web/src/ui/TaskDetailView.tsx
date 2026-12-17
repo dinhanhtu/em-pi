@@ -4,6 +4,7 @@ import { usePoll } from "../hooks.ts";
 import { taskFacts } from "../logic.ts";
 import type { TaskDetail } from "../types.ts";
 import { CopyButton } from "./CopyButton.tsx";
+import { GhostTextarea } from "./GhostTextarea.tsx";
 
 /** What the board knows about one task, and a box to add a note to it. */
 export function TaskDetailView({ project, id }: { project: string; id: string }) {
@@ -45,7 +46,7 @@ export function TaskDetailView({ project, id }: { project: string; id: string })
         </>
       )}
       <div className="send-to">
-        <textarea aria-label="Add a note" placeholder="Add a note" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <GhostTextarea aria-label="Add a note" placeholder="Add a note" rows={2} maxLength={2000} value={note} onValue={setNote} />
         <button disabled={busy || !note.trim()} onClick={() => void add()}>Add</button>
       </div>
       {error && <div className="error" role="alert">{error}</div>}
