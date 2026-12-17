@@ -15,6 +15,7 @@
 
 import { requireWrite } from "./auth.ts";
 import { keepBundle, keptBundle, pruneBundles } from "./pi-bundle-disk.ts";
+import type { WsData } from "./terminal-routes.ts";
 
 export const PREFIX = "/pi";
 
@@ -184,4 +185,22 @@ export async function handlePiDash(req: Request, url: URL, token: string | null)
   const text = rewrite(await upstream.text());
   if (type.includes("text/html")) warmBundle(base, text);
   return new Response(text, { status: upstream.status, statusText: upstream.statusText, headers: out });
+}
+
+/** The one socket the Pi serves: the level meter's push channel. Only this path is relayed, never an arbitrary one. */
+export const METER_SOCKET = `${PREFIX}/meter/ws`;
+
+/** Where the meter socket lives on the Pi, or null when this request is not for it. */
+export function meterSocketUpstream(base: string, pathname: string): string | null {
+  if (!base || pathname !== METER_SOCKET) return null;
+  return `${base.replace(/^http/i, "ws")}${upstreamPath(pathname)}`;
+}
+
+/** The meter's socket, relayed as a raw pipe (`terminalSocket` carries it). "upgraded": it took over. */
+export function handlePiSocket(req: Request, url: URL, srv: { upgrade(req: Request, opts: { data: WsData }): boolean }, token: string | null): Response | "upgraded" | null {
+  const upstreamUrl = meterSocketUpstream(upstreamBase(), url.pathname);
+  if (!upstreamUrl || req.headers.get("upgrade")?.toLowerCase() !== "websocket") return null;
+  const denied = requireWrite(req, token);
+  if (denied) return denied;
+  return srv.upgrade(req, { data: { n: "", upstreamUrl, pending: [] } }) ? "upgraded" : new Response("Upgrade failed.", { status: 400 });
 }

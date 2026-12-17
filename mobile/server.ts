@@ -38,7 +38,7 @@ import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
-import { warmPi } from "./pi-routes.ts";
+import { handlePiSocket, warmPi } from "./pi-routes.ts";
 
 function parseArgs(argv: string[]): { port: number; host: string } {
   let port = 4790;
@@ -140,6 +140,10 @@ Bun.serve<WsData>({
     const term = await handleTerminal(req, url, srv, TOKEN);
     if (term === "upgraded") return undefined;
     if (term) return term;
+
+    const piSocket = handlePiSocket(req, url, srv, TOKEN);
+    if (piSocket === "upgraded") return undefined;
+    if (piSocket) return piSocket;
 
     const handled = await handleApi(req, url, api);
     if (handled) return handled;

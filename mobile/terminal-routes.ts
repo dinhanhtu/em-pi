@@ -122,7 +122,8 @@ export const terminalSocket = {
     const data = ws.data;
     const term = terminals.get(data.n);
     if (term) term.sockets++;
-    const upstream = new WebSocket(data.upstreamUrl, ["tty"]);
+    // A relayed non-terminal socket (the Pi's meter) names no terminal and speaks no subprotocol.
+    const upstream = data.n ? new WebSocket(data.upstreamUrl, ["tty"]) : new WebSocket(data.upstreamUrl);
     upstream.binaryType = "arraybuffer";
     data.upstream = upstream;
     upstream.addEventListener("open", () => {

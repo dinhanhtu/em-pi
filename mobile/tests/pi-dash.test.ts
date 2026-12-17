@@ -4,7 +4,7 @@
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import type { Server } from "bun";
-import { handlePiDash, inPi, rewriteHtml, rewriteLocation, rewriteManifest, UNREACHABLE, upstreamPath } from "../pi-routes.ts";
+import { handlePiDash, handlePiSocket, inPi, meterSocketUpstream, rewriteHtml, rewriteLocation, rewriteManifest, UNREACHABLE, upstreamPath } from "../pi-routes.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -199,4 +199,20 @@ test("the panel tells the phone the Pi's own address, or that there is none", as
   delete process.env.EM_PI_DIRECT_URL;
   expect(await (await call("/pi/_direct"))!.json()).toEqual({ url: null });
   expect(seen.path).not.toBe("/_direct"); // answered here, never asked of the Pi
+});
+
+test("the meter socket is relayed to the Pi's own socket and nothing else is", () => {
+  expect(meterSocketUpstream("http://pi:8080", "/pi/meter/ws")).toBe("ws://pi:8080/meter/ws");
+  expect(meterSocketUpstream("https://pi.example", "/pi/meter/ws")).toBe("wss://pi.example/meter/ws");
+  expect(meterSocketUpstream("http://pi:8080", "/pi/dx/anything")).toBeNull();
+  expect(meterSocketUpstream("", "/pi/meter/ws")).toBeNull();
+});
+
+test("a plain request for the meter socket is left to the proxy, and an unauthenticated upgrade is refused", () => {
+  const srv = { upgrade: () => true };
+  const url = new URL("http://em/pi/meter/ws");
+  expect(handlePiSocket(new Request(url.href), url, srv, "tok")).toBeNull();
+  const upgrade = new Request(url.href, { headers: { upgrade: "websocket" } });
+  const answer = handlePiSocket(upgrade, url, srv, "tok");
+  expect(answer instanceof Response && answer.status).toBe(401);
 });
