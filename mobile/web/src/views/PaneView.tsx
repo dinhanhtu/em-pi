@@ -91,6 +91,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -136,8 +137,16 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         if (placesOpen) return <>{consoleButton}{gitButton}{explorerButton}</>;
         return <button aria-expanded={false} aria-label="Console, Git and Explorer. Tap to choose" title={gitChipTitle(paneGit)} data-badge={pendingConsole > 0 || undefined} onClick={() => setPlacesOpen(true)}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""} · Git · Explorer {"\u25be"}</button>;
       })()}
-      {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
-      {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
+      {(() => {
+        const searchButton = !reading ? <button aria-pressed={finding} onClick={() => { setFinding((f) => !f); setAlertsOpen(false); }}>Search</button> : null;
+        const notifyButton = data && (data.agent || !data.launch)
+          ? <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => { setAlertsOpen(false); void act(() => post(`${base}/watch`, { on: !data.watching })); }}>{data.watching ? "Watching" : "Notify"}</button>
+          : null;
+        if (!searchButton || !notifyButton) return searchButton ?? notifyButton;
+        // Both are switches, so the shut chip reads as on when either is.
+        if (alertsOpen) return <>{searchButton}{notifyButton}</>;
+        return <button aria-pressed={finding || data!.watching} aria-expanded={false} aria-label="Search and Notify. Tap to change" onClick={() => setAlertsOpen(true)}>Search · {data!.watching ? "Watching" : "Notify"} {"\u25be"}</button>;
+      })()}
       {(() => {
         const hasLater = !!data?.interactive;
         const hasKeys = !!(data?.interactive || data?.launch === "shell");
