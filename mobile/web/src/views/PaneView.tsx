@@ -90,6 +90,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [namingOpen, setNamingOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
+  const [placesOpen, setPlacesOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -126,9 +127,15 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     <>
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
-      <button onClick={() => go(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>
-      <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => go(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>
-      <button data-track="Explorer" onClick={() => go(explorerHash(id))}>Explorer</button>
+      {(() => {
+        const open = (hash: string) => { setPlacesOpen(false); go(hash); };
+        const consoleButton = <button onClick={() => open(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>;
+        const gitButton = <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => open(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>;
+        const explorerButton = <button data-track="Explorer" onClick={() => open(explorerHash(id))}>Explorer</button>;
+        // Three links to other screens share one slot; the unread-command badge stays visible on the shut chip.
+        if (placesOpen) return <>{consoleButton}{gitButton}{explorerButton}</>;
+        return <button aria-expanded={false} aria-label="Console, Git and Explorer. Tap to choose" title={gitChipTitle(paneGit)} data-badge={pendingConsole > 0 || undefined} onClick={() => setPlacesOpen(true)}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""} · Git · Explorer {"\u25be"}</button>;
+      })()}
       {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
       {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
       {(() => {
