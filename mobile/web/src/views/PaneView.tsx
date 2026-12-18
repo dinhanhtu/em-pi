@@ -86,12 +86,10 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const session = usePoll<{ id: string }>(wantsReading && !closed ? `${base}/session` : null, 5000);
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
-  const [namingOpen, setNamingOpen] = useState(false);
-  const [layoutOpen, setLayoutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [textOpen, setTextOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -174,32 +172,24 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             {placesTool}
             {alertsTool}
             {data && <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>}
-            {(() => {
-              const miniButton = <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setLayoutOpen(false); }}>Mini</button>;
-              if (reading) return miniButton;
-              const wrapButton = <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setLayoutOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>;
-              // How the pane is laid out: one slot, a tap shows both switches, and flipping one shuts it again.
-              if (layoutOpen) return <>{miniButton}{wrapButton}</>;
-              return <button aria-expanded={false} aria-pressed={mini || wrap} aria-label="Mini and Wrap. Tap to change" onClick={() => setLayoutOpen(true)}>Mini · Wrap {"\u25be"}</button>;
-            })()}
-            {data && (namingOpen ? (
+            {data && (settingsOpen ? (
               <>
-                <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setNamingOpen(false); }}>Back after send</button>
-                <PaneName name={data.name ?? ""} onClose={() => setNamingOpen(false)} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />
+                <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setSettingsOpen(false); }}>Mini</button>
+                {!reading && <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setSettingsOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>}
+                <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setSettingsOpen(false); }}>Back after send</button>
+                <PaneName name={data.name ?? ""} onClose={() => setSettingsOpen(false)} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />
+                {/* Sizing takes several taps, so unlike the rest it leaves the chip open until the close button. */}
+                {!reading && (
+                  <span className="text-size" role="group" aria-label="Text size">
+                    <button aria-label="Smaller text" disabled={bump <= MIN_BUMP} onClick={() => setBump(bump - 1)}>A{"\u2212"}</button>
+                    <button aria-label="Larger text" disabled={bump >= MAX_BUMP} onClick={() => setBump(bump + 1)}>A+</button>
+                    {bump !== 0 && <button aria-label="Default text size" onClick={() => setBump(0)}>Reset</button>}
+                  </span>
+                )}
+                <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
-              <button aria-expanded={false} aria-pressed={backAfterSend} aria-label="Back after send and Name. Tap to change" onClick={() => setNamingOpen(true)}>Back after send · {data.name ? "Rename" : "Name"} {"\u25be"}</button>
-            ))}
-            {!reading && (textOpen ? (
-              // Sizing takes several taps, so unlike the other pairs it stays open until closed.
-              <span className="text-size" role="group" aria-label="Text size">
-                <button aria-label="Smaller text" disabled={bump <= MIN_BUMP} onClick={() => setBump(bump - 1)}>A{"\u2212"}</button>
-                <button aria-label="Larger text" disabled={bump >= MAX_BUMP} onClick={() => setBump(bump + 1)}>A+</button>
-                {bump !== 0 && <button aria-label="Default text size" onClick={() => setBump(0)}>Reset</button>}
-                <button aria-label="Done with text size" onClick={() => setTextOpen(false)}>{"\u00d7"}</button>
-              </span>
-            ) : (
-              <button aria-expanded={false} aria-pressed={bump !== 0} aria-label="Text size. Tap to change" onClick={() => setTextOpen(true)}>A{"\u2212"} A+{bump !== 0 ? ` (${bump > 0 ? "+" : ""}${bump})` : ""} {"\u25be"}</button>
+              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0} aria-label="Settings: layout, text size, back after send, name. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
             ))}
             {(() => {
               const clearButton = !reading && (data?.agent || data?.launch === "shell")
