@@ -5,9 +5,12 @@
 .composer-tools[hidden] { display: none; }
 @media (max-width: 600px) {
   .composer-more { display: inline-flex; }
-  .composer.composer-stack[data-tools="open"] { flex-wrap: wrap; }
-  .composer.composer-stack[data-tools="open"] > .clearable { order: -1; flex: 1 0 100%; }
-  .composer.composer-stack > :is(button.primary, button.stop) { margin-left: auto; }
+  /* The card's form wraps by default (its buttons used to fill a second row); shut, + the box and Send are one row. */
+  .quick-send.composer-stack[data-tools="shut"] { flex-wrap: nowrap; }
+  .quick-send.composer-stack[data-tools="shut"] > .clearable { order: 0; flex: 1 1 0; }
+  .composer-stack:is(.composer, .quick-send)[data-tools="open"] { flex-wrap: wrap; }
+  .composer-stack:is(.composer, .quick-send)[data-tools="open"] > .clearable { order: -1; flex: 1 0 100%; }
+  .composer-stack:is(.composer, .quick-send) > :is(button.primary, button.stop) { margin-left: auto; }
 }
 @media (min-width: 601px) {
   .composer-tools[hidden] { display: contents; }
@@ -16,12 +19,12 @@
 /* The mic sits inside the message box, left of the clear button. The box makes room only when a mic exists. */
 .clearable > .field-mic { position: absolute; right: 6px; top: 6px; display: inline-flex; align-items: center; z-index: 1; }
 .clearable.filled > .field-mic { right: 42px; }
-.composer .field-mic .mic-btn { width: 32px; height: 32px; min-width: 0; min-height: 0; border-radius: 50%; border: 0; background: transparent; box-shadow: none; }
-.composer .field-mic .mic-btn svg { width: 20px; height: 20px; }
-.composer .field-mic .mic-btn.recording { background: var(--bad); }
-.composer .field-mic .mic-engine { width: 24px; min-width: 24px; height: 32px; min-height: 0; border: 0; background: transparent; box-shadow: none; }
-.composer .field-mic .mic-err { position: absolute; right: 0; bottom: calc(100% + 6px); width: max-content; max-width: 78vw; margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface-bar); border: 1px solid var(--border); }
-.clearable:has(.field-mic .mic-btn) > textarea { padding-right: 46px; }
-.clearable.filled:has(.field-mic .mic-btn) > textarea { padding-right: 84px; }
-.clearable:has(.field-mic .mic-engine) > textarea { padding-right: 70px; }
-.clearable.filled:has(.field-mic .mic-engine) > textarea { padding-right: 108px; }
+:is(.composer, .quick-send) .field-mic .mic-btn { width: 32px; height: 32px; min-width: 0; min-height: 0; border-radius: 50%; border: 0; background: transparent; box-shadow: none; }
+:is(.composer, .quick-send) .field-mic .mic-btn svg { width: 20px; height: 20px; }
+:is(.composer, .quick-send) .field-mic .mic-btn.recording { background: var(--bad); }
+:is(.composer, .quick-send) .field-mic .mic-engine { width: 24px; min-width: 24px; height: 32px; min-height: 0; border: 0; background: transparent; box-shadow: none; }
+:is(.composer, .quick-send) .field-mic .mic-err { position: absolute; right: 0; bottom: calc(100% + 6px); width: max-content; max-width: 78vw; margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface-bar); border: 1px solid var(--border); }
+.clearable:has(.field-mic .mic-btn) > :is(input, textarea) { padding-right: 46px; }
+.clearable.filled:has(.field-mic .mic-btn) > :is(input, textarea) { padding-right: 84px; }
+.clearable:has(.field-mic .mic-engine) > :is(input, textarea) { padding-right: 70px; }
+.clearable.filled:has(.field-mic .mic-engine) > :is(input, textarea) { padding-right: 108px; }

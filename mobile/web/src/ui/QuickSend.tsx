@@ -18,6 +18,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   const [text, setText] = useDraft(`quick:${paneId}`);
   const [mode] = useStoredChoice(replyModeKey(paneId), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [busy, setBusy] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const pics = useAttachments(uploadAttachment);
   const { files, uploading, clear } = pics;
   const [error, setError] = useState<string | null>(null);
@@ -47,13 +48,17 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   };
   return (
     <>
-      <form className="steward-ask quick-send" onSubmit={(e) => void submit(e)}>
+      <form className="steward-ask quick-send composer-stack" data-tools={toolsOpen ? "open" : "shut"} onSubmit={(e) => void submit(e)}>
+        {/* On a phone attach and Recent sit behind +, like the pane's own box, so the card spends one row on the message. */}
+        <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
+        <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
+          <AttachButton pics={pics} />
+        </span>
         <ClearField value={text} onClear={() => { setText(""); box.current?.focus(); }}>
           <input ref={box} aria-label={`Message ${name}`} placeholder={mode === DEFAULT_REPLY_MODE ? "Message this agent" : `Message this agent (${REPLY_MODE_LABEL[mode]})`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} enterKeyHint="send" autoCapitalize="off" />
           <GhostLayer line={text} ghost={ghost} />
+          <span className="field-mic"><MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} /></span>
         </ClearField>
-        <AttachButton pics={pics} />
-        <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
         <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
       </form>
       <AttachmentStrip pics={pics} />

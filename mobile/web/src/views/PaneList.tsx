@@ -56,6 +56,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
   const [error, setError] = useState<string | null>(null);
   const [override, setOverride] = useState<boolean | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   useEffect(() => setOverride(null), [collapseAll]);
   const collapsed = override ?? collapseAll;
   const replyText = pane.lastReplyMd ?? pane.lastReply;
@@ -157,13 +158,23 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
       {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} />}
       <div className="actions">
-        <button aria-pressed={pinned} onClick={() => void togglePin()}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
-        {canCollapse && (
-          <button data-track="Toggle reply" aria-expanded={!collapsed} onClick={() => setOverride(!collapsed)}>
-            <ChevronIcon up={!collapsed} />{collapsed ? "Expand" : "Collapse"}
+        {/* Shut it is one chip naming what is inside; a tap lists them, and using one shuts it again. */}
+        {actionsOpen ? (
+          <>
+            <button aria-pressed={pinned} onClick={() => { setActionsOpen(false); void togglePin(); }}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
+            {canCollapse && (
+              <button data-track="Toggle reply" aria-expanded={!collapsed} onClick={() => { setActionsOpen(false); setOverride(!collapsed); }}>
+                <ChevronIcon up={!collapsed} />{collapsed ? "Expand" : "Collapse"}
+              </button>
+            )}
+            {pane.agent ? <button className="danger" onClick={() => { setActionsOpen(false); void close(); }}>Close</button> : <button className="danger" onClick={() => { setActionsOpen(false); void remove(); }}>Remove</button>}
+            <button aria-label="Hide card actions" onClick={() => setActionsOpen(false)}>{"\u00d7"}</button>
+          </>
+        ) : (
+          <button aria-expanded={false} aria-pressed={pinned} aria-label="Card actions" onClick={() => setActionsOpen(true)}>
+            {[pinned ? "Pinned" : "Pin", ...(canCollapse ? [collapsed ? "Expand" : "Collapse"] : []), pane.agent ? "Close" : "Remove"].join(" \u00b7 ")} {"\u25be"}
           </button>
         )}
-        {pane.agent ? <button className="danger" onClick={() => void close()}>Close</button> : <button className="danger" onClick={() => void remove()}>Remove</button>}
       </div>
       {askNode}
       {error && <div className="error" role="alert">{error}</div>}
