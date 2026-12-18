@@ -58,7 +58,7 @@ export async function paneSnapshot() {
     const lastPrompt = target ? lastPromptCached(p, target) : null;
     const file = target ? sessionFileCached(p.paneId) : null;
     const claudeLog = claudePaneLog(p, agent, now);
-    const busy = agentBusy(agent, screenBusy, file);
+    const busy = agentBusy(agent, screenBusy, file, captured);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     const reply = file ? lastReplyParts(file) : claudeReplyParts(claudeLog);
     out.push({

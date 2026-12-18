@@ -14,7 +14,7 @@ export async function notIdle(r: Resolved): Promise<Failure | null> {
   // omp's session log is awaited, not the list's background lookup: without it a working omp whose screen has not changed yet reads as idle.
   const file = r.target ? ((await sessionForPane(r.pane, r.target))?.file ?? null) : null;
   const watched = stripComposer(r.target ? await captureTarget(r.target, 20) : await capturePane(r.paneId, 20));
-  const working = agentBusy(r.agent, outputWatch.note(r.paneId, watched, Date.now()).busy, file);
+  const working = agentBusy(r.agent, outputWatch.note(r.paneId, watched, Date.now()).busy, file, watched);
   const status = paneStatus(r.agent, watched, working, file);
   return status === "idle" ? null : { ok: false, error: `${r.agent ?? "The agent"} is ${status === "attention" ? "waiting for you" : "working"}: try again when it is idle.`, status: 409 };
 }

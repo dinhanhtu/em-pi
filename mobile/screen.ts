@@ -45,7 +45,7 @@ export async function getScreen(paneId: string, lines: number, color = false) {
   const { busy } = outputWatch.note(paneId, watched, Date.now());
   if (r.target) lastPromptCached(r.pane, r.target); // starts the lookup of the session log, which tells whether an ask form is open
   const file = r.target ? sessionFileCached(paneId) : null;
-  const working = r.agent !== null && agentBusy(r.agent, busy, file);
+  const working = r.agent !== null && agentBusy(r.agent, busy, file, watched);
   return { ok: true as const, lines: text, interactive: r.agent !== null, agent: r.agent, busy: working, agentStatus: paneStatus(r.agent, watched, working, file), since: lastActivity(r.agent, file, outputWatch.changedAt(paneId)), runStart: runningSince(r.agent, file, working), launch: r.agent ? null : launchHost(r.pane.command), project, name: paneNames().nameOf(paneKey(r.pane)), label: r.pane.target, pinnedAt: panePins().pinnedAt(paneKey(r.pane)), mutedUntil: paneMutes().mutedUntil(paneId), watching: paneWatches().mutedUntil(paneId) !== null };
 }
 

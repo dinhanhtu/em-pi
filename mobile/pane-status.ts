@@ -20,10 +20,17 @@ export function paneStatus(agent: string | null, captured: string, busy: boolean
 }
 
 /** Whether the agent is working. An omp's session log knows when its turn has ended; for it the log wins over the screen, which ticks even when idle. Other agents, and an omp whose log cannot be read, use `screenBusy`. */
-export function agentBusy(agent: string | null, screenBusy: boolean, file: string | null): boolean {
+export function agentBusy(agent: string | null, screenBusy: boolean, file: string | null, screen = ""): boolean {
   if (agent !== "omp" || file === null) return screenBusy;
   const turn = ompTurn(file);
+  if (turn === "done") return waitingOnBackground(screen);
   return turn === null ? screenBusy : turn === "running";
+}
+
+/** omp's turn log says "done" while it waits for a background job or subagent; only its own status line says it is still going. Read near the bottom so an old line in scrollback does not count. */
+function waitingOnBackground(screen: string): boolean {
+  const tail = screen.split("\n").filter((l) => l.trim().length > 0).slice(-12);
+  return tail.some((l) => /Waiting for background job/.test(l));
 }
 
 /** When the agent last did anything: for an omp, the last write to its log (its screen ticks, so it says nothing); otherwise when the output last changed. */

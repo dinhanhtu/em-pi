@@ -55,6 +55,13 @@ describe("agentBusy: an omp's log wins over its ticking screen", () => {
   test("a finished turn is idle although the screen keeps changing", () => {
     expect(agentBusy("omp", true, log("done.jsonl", [msg("user"), assistant("stop")]))).toBe(false);
   });
+  test("a finished turn that is waiting on a background job is still working", () => {
+    const done = log("bg.jsonl", [msg("user"), assistant("stop")]);
+    const screen = "Subagents 1 running\n\n  Waiting for background job audit-t2; agent audit\n\n" + "\u2500".repeat(40) + "\n  high Sonnet 5.5";
+    expect(agentBusy("omp", false, done, screen)).toBe(true);
+    expect(agentBusy("omp", false, done, "all done\n" + "x\n".repeat(20))).toBe(false);
+    expect(agentBusy("omp", false, done, "Waiting for background job old\n" + "later output\n".repeat(20))).toBe(false);
+  });
   test("a turn in progress is working although the screen is still", () => {
     expect(agentBusy("omp", false, log("run.jsonl", [msg("user"), assistant("toolUse")]))).toBe(true);
   });
