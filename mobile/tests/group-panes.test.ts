@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupPanes, groupState, holdOrder } from "../web/src/groupPanes.ts";
+import { groupPanes, groupState, holdOrder, suggestedLabel } from "../web/src/groupPanes.ts";
 import type { Pane } from "../web/src/types.ts";
 
 const pane = (paneId: string, cwd: string, status: Pane["status"] = "idle"): Pane => ({
@@ -31,6 +31,16 @@ describe("groupPanes", () => {
   test("two folders with the same last name are told apart by their parent; unique names stay short", () => {
     const groups = groupPanes([pane("%1", "/h/a/app"), pane("%2", "/h/b/app"), pane("%3", "/h/em")]);
     expect(groups.map((g) => g.title)).toEqual(["a/app", "b/app", "em"]);
+  });
+  test("a project counts the idle panes that offer a suggested message, and says so in words", () => {
+    const withGhost = (id: string, cwd: string, busy: boolean, ghost?: string | null): Pane => ({ ...pane(id, cwd), busy, ghost });
+    const groups = groupPanes([
+      withGhost("%1", "/h/a", false, "commit it"), withGhost("%2", "/h/a", false, "push"), withGhost("%3", "/h/a", true, "still typing"),
+      withGhost("%4", "/h/b", false, "go on"), withGhost("%5", "/h/b", false, null),
+      withGhost("%6", "/h/c", false),
+    ]);
+    expect(groups.map((g) => g.suggested)).toEqual([2, 1, 0]);
+    expect(groups.map(suggestedLabel)).toEqual(["2 suggested messages ready", "a suggested message ready", ""]);
   });
   test("no panes, no groups", () => {
     expect(groupPanes([])).toEqual([]);

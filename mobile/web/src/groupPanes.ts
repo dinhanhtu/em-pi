@@ -10,7 +10,12 @@ export interface PaneGroup {
   waiting: number;
   /** How many of them are at work. */
   working: number;
+  /** How many of them offer a suggested message to send in one tap (the card's own button). */
+  suggested: number;
 }
+
+/** The chip's words for the suggestions waiting in a project; empty when there are none. */
+export const suggestedLabel = (g: PaneGroup): string => (g.suggested === 0 ? "" : g.suggested === 1 ? "a suggested message ready" : `${g.suggested} suggested messages ready`);
 
 /** What a project chip's dot says: someone needs you, else something is working, else all idle. */
 export const groupState = (g: PaneGroup): "attention" | "working" | "idle" => (g.waiting > 0 ? "attention" : g.working > 0 ? "working" : "idle");
@@ -25,8 +30,9 @@ const lastTwo = (cwd: string): string => cwd.split("/").filter(Boolean).slice(-2
 export function groupPanes(panes: Pane[]): PaneGroup[] {
   const groups = new Map<string, PaneGroup>();
   for (const p of panes) {
-    const g = groups.get(p.cwd) ?? { key: p.cwd, title: projectOf(p.cwd), panes: [], waiting: 0, working: 0 };
+    const g = groups.get(p.cwd) ?? { key: p.cwd, title: projectOf(p.cwd), panes: [], waiting: 0, working: 0, suggested: 0 };
     g.panes.push(p);
+    if (p.ghost && !p.busy) g.suggested++;
     if (p.status === "attention") g.waiting++;
     else if (p.status === "working") g.working++;
     groups.set(p.cwd, g);

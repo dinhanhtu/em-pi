@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneGone, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
-import { groupPanes, groupState, holdOrder } from "../groupPanes.ts";
+import { groupPanes, groupState, holdOrder, suggestedLabel } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { keep, keptValue, useKept } from "../visitState.ts";
 import { ALIBABA } from "../modelLogic.ts";
@@ -283,6 +283,8 @@ export function PaneList({ panes, error, reload }: Props) {
             <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
               <span className={`dot ${groupState(g)}`} aria-hidden="true" />
               <span>{g.title} · {g.panes.length}</span>
+              {/* The walk from project to project (about half the chip taps, a day's log) was looking for the ones with a suggestion to send. */}
+              {g.suggested > 0 && <span className="chip-ghost" role="img" aria-label={suggestedLabel(g)} title={suggestedLabel(g)}>{"\u21b5"}</span>}
             </button>
           ))}
         </div>
