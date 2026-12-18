@@ -159,7 +159,7 @@ export function QuickKeys({ onKey, mods, onMods, padKey, before, after, children
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods = NO_MODS, onModKey, keyRow }: Pick<Props, "onSend"> & { keyRow?: (slots: KeySlots) => ReactNode; draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods: armed = NO_MODS, onModKey, keyRow, onKeysShut }: Pick<Props, "onSend"> & { keyRow?: (slots: KeySlots) => ReactNode; onKeysShut?: () => void; draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   // The agent learns from earlier messages, so its offer can start with the mode note it saw; the chosen mode adds its own on send.
   const ghost = offered ? splitReplyMode(offered).body.trim() || null : null;
   const [text, setText] = useDraft(draftKey);
@@ -168,6 +168,16 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
   const [busy, setBusy] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  // Shut by default: the keys, saved messages and recent commands are one row that costs the screen a line, so they open from the + tray and stay as left.
+  const [keysOpen, setKeysOpen] = useStoredFlag("pane-keys-open", false);
+  const showKeys = keysOpen && !!keyRow;
+  // An armed Ctrl or Alt belongs to the row that armed it: with the row shut a typed letter is only a letter.
+  const mods = showKeys ? armed : NO_MODS;
+  const toggleKeys = () => {
+    if (showKeys) onKeysShut?.();
+    setKeysOpen(!showKeys);
+  };
+  const keysChip = <button aria-pressed aria-label="Hide the key row" onClick={toggleKeys}>{"\u2328"} {"\u00d7"}</button>;
   const pics = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const { files, uploading, setError, attach, clear } = pics;
   const box = useRef<HTMLTextAreaElement>(null);
@@ -261,17 +271,14 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       <AttachmentStrip pics={pics} />
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
       {/* With the keys shown they own the one row and the chips ride in it; with them hidden the chips keep a row of their own. */}
-      {shell && (keyRow
-        ? keyRow({ after: recentChips && <span className="keys-group recent-cmds" role="group" aria-label="Recent commands">{recentChips}</span> })
-        : recentChips && <div className="keys recent-cmds" role="toolbar" aria-label="Recent commands">{recentChips}</div>)}
-      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} host={keyRow ? (chips) => keyRow({ after: chips }) : undefined} />}
-      <form className={shell ? "composer" : "composer composer-stack"} data-tools={shell ? undefined : toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        {!shell && <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>}
-        {!shell && (
-          <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
-            <AttachButton pics={pics} />
-          </span>
-        )}
+      {shell && showKeys && keyRow!({ before: keysChip, after: recentChips && <span className="keys-group recent-cmds" role="group" aria-label="Recent commands">{recentChips}</span> })}
+      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} host={(chips) => (showKeys ? keyRow!({ before: keysChip, after: chips }) : null)} />}
+      <form className="composer composer-stack" data-tools={toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
+        <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
+          {keyRow && <button type="button" className="attach-btn" aria-pressed={showKeys} aria-label={showKeys ? "Hide the key row" : "Show the key row, saved messages and recent commands"} onClick={toggleKeys}>{"\u2328"}</button>}
+          {!shell && <AttachButton pics={pics} />}
+        </span>
         <ClearField value={text} label={shell ? "Clear the command" : "Clear the message"} onClear={() => { setText(""); box.current?.focus(); }}>
         <textarea
           ref={box}

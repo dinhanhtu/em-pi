@@ -71,7 +71,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const find = finding && query ? { starts, length: query.length, current, focus: at.focus } : undefined;
   const [wrap, setWrap] = useStoredFlag("screen-wrap", false);
   const [bump, setBump] = useStoredInt("screen-bump", 0); // the reader's text size, px more or less than the default
-  const [keys, setKeys] = useStoredFlag("pane-keys", true); // the quick-key rows above the message box
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [readOnOpen] = useStoredFlag(READ_OPEN_KEY, true); // the steward settings hold these two switches; a pane is read on opening only when it needs you
   const [readNew] = useStoredFlag(READ_NEW_KEY, false);
@@ -87,7 +86,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const session = usePoll<{ id: string }>(wantsReading && !closed ? `${base}/session` : null, 5000);
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
-  const [togglesOpen, setTogglesOpen] = useState(false);
   const [namingOpen, setNamingOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
@@ -151,13 +149,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       })()}
       {(() => {
         const hasLater = !!data?.interactive;
-        const hasKeys = !!(data?.interactive || data?.launch === "shell");
-        const laterButton = <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setTogglesOpen(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>;
-        const keysButton = <button aria-pressed={keys} onClick={() => { setKeys(!keys); setTogglesOpen(false); }}>Keys</button>;
-        if (!hasLater || !hasKeys) return hasLater ? laterButton : hasKeys ? keysButton : null;
-        // Two on/off switches for the rows around the message box share one slot: shut it lights up when either is on, a tap shows both, and flipping one shuts it again.
-        if (togglesOpen) return <>{keysButton}{laterButton}</>;
-        return <button aria-expanded={false} aria-pressed={keys || later || waiting.length > 0} aria-label="Keys and Later. Tap to change" onClick={() => setTogglesOpen(true)}>Keys · Later{waiting.length > 0 ? ` (${waiting.length})` : ""} {"\u25be"}</button>;
+        const laterButton = <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>;
+        return hasLater ? laterButton : null;
       })()}
     </>
   );
@@ -252,14 +245,14 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           {canApprove(data.agent) && <ApprovalPanel paneId={id} onAnswered={leave} />}
           {(data.agent === "omp" || data.agent === "claude") && <AskPanel paneId={id} onAnswered={leave} />}
           {notice && <div className="notice" role="status">{notice}</div>}
-          <Composer keyRow={keys ? (slots) => <QuickKeys key={id} padKey={id} mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} {...slots} /> : undefined} draftKey={`draft:${id}:${data.project}`} modeKey={id} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
+          <Composer keyRow={(slots) => <QuickKeys key={id} padKey={id} mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`draft:${id}:${data.project}`} modeKey={id} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={mods} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
         data && (data.launch ? (
           <>
             {data.launch === "shell" && (
               <>
-                <Composer shell keyRow={keys ? (slots) => <TermKeys paneId={id} mods={mods} onMods={setMods} {...slots} /> : undefined} draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} mods={keys ? mods : NO_MODS} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/termkey`, { key })); }} />
+                <Composer shell keyRow={(slots) => <TermKeys paneId={id} mods={mods} onMods={setMods} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/termkey`, { key })); }} />
               </>
             )}
             <OpenAgent where={data.launch} onOpen={(agent, model) => act(() => post(`${base}/open`, { agent, model: model ?? undefined }))} />
