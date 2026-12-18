@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useDraft, useKeyHold, useRecent, useStoredChoice, useStoredFlag } from "../hooks.ts";
+import { useDraft, useKeyHold, useRecent, useStoredChoice, useStoredFlag, useStoredText } from "../hooks.ts";
 import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, splitReplyMode, withReplyMode } from "../replyMode.ts";
 import { ReplyModeBar } from "./ReplyModeBar.tsx";
 import { clearShared } from "../android.ts";
@@ -18,20 +18,12 @@ import { useGhost } from "./useGhost.ts";
 import "./composer.css";
 import { SnippetBar } from "./SnippetBar.tsx";
 
-// One scrolling row: what an agent's prompts need most (Esc, Enter, arrows, Tab, Shift-Tab, ^C, y, n) comes first, so it is in view without scrolling.
+// One scrolling row. Enter, arrows, ^C, y and n are not here: the key pad has the movement keys, and Ctrl then c sends ^C.
 // Shift-Tab (⇧Tab) cycles the permission mode in Claude Code and omp, so it earns a spot in the always-visible row, not the overflow.
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
-  ["\u23ce", "Enter", "Enter"],
-  ["\u2190", "Left", "Left"],
-  ["\u2191", "Up", "Up"],
-  ["\u2193", "Down", "Down"],
-  ["\u2192", "Right", "Right"],
   ["Tab", "Tab", "Tab"],
   ["\u21e7Tab", "BTab", "Shift Tab"],
-  ["^C", "C-c", "Control C"],
-  ["y", "y", "y"],
-  ["n", "n", "n"],
 ];
 const AFTER_MODS: [label: string, key: string, name: string][] = [
   ["[", "[", "Left bracket"],
@@ -72,13 +64,17 @@ interface Props {
   onSend: (text: string) => Promise<void | false>;
 }
 
-/** `shell` drops the y/n answers an agent asks for; `children` are more keys at the end of the same row. Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
-export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void; shell?: boolean; children?: ReactNode }) {
+/** `children` are more keys at the end of the same row. Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
+export function QuickKeys({ onKey, mods, onMods, children }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void; children?: ReactNode }) {
   const arm = (name: keyof Mods, label: string) => (
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
   const [more, setMore] = useStoredFlag("pane-more-keys", false);
-  const [pad, setPad] = useStoredFlag("pane-key-pad", false);
+  const [spot, setSpot] = useStoredText("pane-key-pad-at", "0,0");
+  const padBox = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ x: number; y: number } | null>(null);
+  const [dx, dy] = spot.split(",").map(Number);
+  const [pad, setPad] = useStoredFlag("pane-key-pad", true);
   const row = useRef<HTMLDivElement>(null);
   const open = (on: boolean) => {
     setMore(on);
@@ -93,16 +89,39 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
   return (
     <>
     {pad && (
-      // The few keys a prompt needs, big enough to hit one-handed: the row below has them too, but small and in a scroll.
-      // The zero-height holder lets the pad float over the terminal just above the row instead of pushing the screen up.
-      <div className="key-pad-holder"><div className="key-pad" role="group" aria-label="Key pad" data-keyboard>
-        {PAD.map(([label, key, name], i) => !key ? <span key={i} /> : <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
-      </div></div>
+      // The keys a prompt needs, big enough to hit one-handed. The zero-height holder lets the pad float over the terminal
+      // just above the row instead of pushing the screen up; the grip moves it, and it stays where it was left.
+      <div className="key-pad-holder">
+        <div ref={padBox} className="key-pad" role="group" aria-label="Key pad" data-keyboard style={{ translate: `${dx || 0}px ${dy || 0}px` }}>
+          <div
+            className="key-pad-grip"
+            role="separator"
+            aria-label="Drag to move the key pad"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              grab.current = { x: e.clientX - (dx || 0), y: e.clientY - (dy || 0) };
+            }}
+            onPointerMove={(e) => {
+              if (!grab.current || !padBox.current) return;
+              // Judged against where the pad sits now, so it can never be dragged off the screen where it could not be dragged back.
+              const r = padBox.current.getBoundingClientRect();
+              let x = e.clientX - grab.current.x;
+              let y = e.clientY - grab.current.y;
+              x += Math.max(0, -(r.left + (x - (dx || 0)))) - Math.max(0, r.right + (x - (dx || 0)) - window.innerWidth);
+              y += Math.max(0, -(r.top + (y - (dy || 0)))) - Math.max(0, r.bottom + (y - (dy || 0)) - window.innerHeight);
+              setSpot(`${Math.round(x)},${Math.round(y)}`);
+            }}
+            onPointerUp={() => (grab.current = null)}
+            onPointerCancel={() => (grab.current = null)}
+          />
+          {PAD.map(([label, key, name], i) => !key ? <span key={i} /> : <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
+        </div>
+      </div>
     )}
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
       <ArrowPad onKey={onKey} />
       <button aria-pressed={pad} aria-label="Key pad" data-track="Key pad" onClick={() => setPad(!pad)}>Pad</button>
-      {KEYS.filter(([, key]) => !shell || (key !== "y" && key !== "n")).map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
+      {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
       {AFTER_MODS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
