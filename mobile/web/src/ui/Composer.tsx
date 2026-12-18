@@ -20,12 +20,13 @@ import { SnippetBar } from "./SnippetBar.tsx";
 
 // One scrolling row. Enter, arrows, ^C, y and n are not here: the key pad has the movement keys, and Ctrl then c sends ^C.
 // Shift-Tab (⇧Tab) cycles the permission mode in Claude Code and omp, so it earns a spot in the always-visible row, not the overflow.
+// Shut, the row keeps what a prompt needs most; the \u22ef key opens the rest (and the keys passed as `children`) after it.
 const KEYS: [label: string, key: string, name: string][] = [
   ["Esc", "Escape", "Escape"],
   ["Tab", "Tab", "Tab"],
-  ["\u21e7Tab", "BTab", "Shift Tab"],
 ];
 const AFTER_MODS: [label: string, key: string, name: string][] = [
+  ["\u21e7Tab", "BTab", "Shift Tab"],
   ["[", "[", "Left bracket"],
   ["]", "]", "Right bracket"],
   ["\u232b", "BSpace", "Backspace"],
@@ -49,7 +50,7 @@ const PAD: [label: string, key: string, name: string][] = [
   ["\u2193", "Down", "Down"],
 ];
 
-// Behind the \u22ef key. Names are tmux's, which the server passes straight to `tmux send-keys`.
+// Behind the \u22ef key, after AFTER_MODS. Names are tmux's, which the server passes straight to `tmux send-keys`.
 const MORE: [label: string, key: string, name: string][] = [
   ["Home", "Home", "Home"],
   ["End", "End", "End"],
@@ -124,10 +125,9 @@ export function QuickKeys({ onKey, mods, onMods, padKey, children }: Pick<Props,
       {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
-      {AFTER_MODS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
-      <button aria-pressed={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
-      {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
-      {children}
+      <button aria-pressed={more} aria-expanded={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
+      {more && [...AFTER_MODS, ...MORE].map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
+      {more && children}
     </div>
     </>
   );
