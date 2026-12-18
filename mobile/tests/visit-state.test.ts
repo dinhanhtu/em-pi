@@ -43,4 +43,13 @@ describe("filters kept for the visit", () => {
     expect(keptValue("panes.query", "")).toBe("");
     expect(keptValue("sessions.query", "")).toBe("");
   });
+
+  test("Pinned keeps its search and project apart from the other lists", () => {
+    keep("pins.query", "migration");
+    keep("pins.project", "koufu");
+    expect(keptValue("pins.query", "")).toBe("migration");
+    expect(keptValue("pins.project", "all")).toBe("koufu");
+    expect(keptValue("sessions.query", "")).toBe("");
+    expect(keptValue("projects.query", "")).toBe("");
+  });
 });

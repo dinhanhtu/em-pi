@@ -2,6 +2,7 @@ import { filterPins, pinProjects, pinWho, validChoice } from "../logic.ts";
 import { useState } from "react";
 import { del } from "../api.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
+import { useKept } from "../visitState.ts";
 import { go, sessionHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
 import type { Pin } from "../types.ts";
@@ -16,8 +17,9 @@ const SEARCH_FROM = 4;
 export function AllPins() {
   const place = useScrollPlace("pins");
   const list = usePoll<{ pins: Pin[] }>("/api/pins?all=1");
-  const [query, setQuery] = useState("");
-  const [project, setProject] = useState("all");
+  // Opening a pin leaves this screen, so the search and project chip are kept for the visit: the walk through pins would otherwise start over each time.
+  const [query, setQuery] = useKept("pins.query", "");
+  const [project, setProject] = useKept("pins.project", "all");
   const [error, setError] = useState<string | null>(null);
   const pins = list.data?.pins ?? [];
   const projects = pinProjects(pins);
