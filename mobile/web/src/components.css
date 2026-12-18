@@ -41,6 +41,8 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .keys button { flex: none; min-width: 48px; min-height: 44px; padding: 0; font-family: ui-monospace, monospace; font-size: 14px; }
 .recent-cmds button { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; }
 .keys .arrow-pad { touch-action: none; }
+.key-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 6px; justify-content: center; padding: 8px calc(4px + var(--safe-right)) 4px calc(4px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--border); }
+.key-pad button { min-height: 56px; border-radius: 18px; font-family: ui-monospace, monospace; font-size: 20px; touch-action: manipulation; }
 .reply-modes { align-items: center; }
 .reply-modes button { font-family: inherit; min-width: 72px; padding: 0 12px; }
 .reply-modes .reply-mode-hint { flex: none; padding: 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }

@@ -45,6 +45,18 @@ const AFTER_MODS: [label: string, key: string, name: string][] = [
   ["^W", "C-w", "Erase a word"],
 ];
 
+// The key pad, in grid order (3 columns): backspace, up, erase line / left, enter, right / down. A blank cell has no key.
+const PAD: [label: string, key: string, name: string][] = [
+  ["\u232b", "BSpace", "Backspace"],
+  ["\u2191", "Up", "Up"],
+  ["^U", "C-u", "Erase to line start"],
+  ["\u2190", "Left", "Left"],
+  ["\u23ce", "Enter", "Enter"],
+  ["\u2192", "Right", "Right"],
+  ["", "", ""],
+  ["\u2193", "Down", "Down"],
+];
+
 // Behind the \u22ef key. Names are tmux's, which the server passes straight to `tmux send-keys`.
 const MORE: [label: string, key: string, name: string][] = [
   ["Home", "Home", "Home"],
@@ -66,6 +78,7 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
   const [more, setMore] = useStoredFlag("pane-more-keys", false);
+  const [pad, setPad] = useStoredFlag("pane-key-pad", false);
   const row = useRef<HTMLDivElement>(null);
   const open = (on: boolean) => {
     setMore(on);
@@ -78,8 +91,16 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
     return repeatsOnHold(key) ? hold(resolved) : { onClick: () => onKey(resolved) };
   };
   return (
+    <>
+    {pad && (
+      // The few keys a prompt needs, big enough to hit one-handed: the row below has them too, but small and in a scroll.
+      <div className="key-pad" role="group" aria-label="Key pad" data-keyboard>
+        {PAD.map(([label, key, name], i) => !key ? <span key={i} /> : <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
+      </div>
+    )}
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
       <ArrowPad onKey={onKey} />
+      <button aria-pressed={pad} aria-label="Key pad" data-track="Key pad" onClick={() => setPad(!pad)}>Pad</button>
       {KEYS.filter(([, key]) => !shell || (key !== "y" && key !== "n")).map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
@@ -88,6 +109,7 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
       {more && MORE.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {children}
     </div>
+    </>
   );
 }
 
