@@ -2,11 +2,13 @@
 // GET /api/monitor/plan -> {settings, plan, status}: the saved plan for the next work day and whether one is being written.
 // POST /api/monitor/plan -> starts writing a plan now (a model call, so it needs write access); the phone polls the GET.
 // POST /api/monitor/settings {enabled, time, tz, notify, model}: when the plan is written each day and whether it notifies.
+// POST /api/monitor/plan/discuss {message}: asks the model about the plan (a model call, so write access); it answers in the plan's `chat` and may revise the lines. The phone polls the GET.
+// POST /api/monitor/plan/line {index, stage?, paneId?}: the person's own edit of one line: its stage (lines of one stage may run at the same time) or its pane (null: none).
 // POST /api/monitor/panes {paneIds: string[] | null}: the panes the plan is for (null: all); the daily plan and Plan now both use it.
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { gatherMonitor } from "./monitor.ts";
-import { parsePlanSettings, planService } from "./monitor-plan.ts";
+import { MAX_MESSAGE, parsePlanSettings, planService } from "./monitor-plan.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 
@@ -31,6 +33,26 @@ export async function handleMonitor(req: Request, url: URL, token: string | null
     const input = parsePlanSettings(await req.json().catch(() => null));
     if (!input) return fail(400, "Give a time as HH:MM, a time zone, on or off for the plan and its notification, and a model name omp knows (or none).");
     return Response.json({ ok: true, settings: planService().save(input) });
+  }
+  if (url.pathname === "/api/monitor/plan/discuss" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const message = ((await req.json().catch(() => null)) as { message?: unknown } | null)?.message;
+    if (typeof message !== "string" || !message.trim() || message.length > MAX_MESSAGE) return fail(400, `Write what you want changed, in up to ${MAX_MESSAGE} characters.`);
+    const svc = planService();
+    if (!svc.get().plan) return fail(409, "Write a plan first, then talk about it.");
+    const started = svc.get().status.state !== "working";
+    if (started) void svc.discuss(message.trim());
+    return Response.json({ ok: true, started });
+  }
+  if (url.pathname === "/api/monitor/plan/line" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const b = (await req.json().catch(() => null)) as { index?: unknown; stage?: unknown; paneId?: unknown } | null;
+    const okPane = b?.paneId === undefined || b.paneId === null || (typeof b.paneId === "string" && b.paneId.length > 0 && b.paneId.length <= 80);
+    if (!b || !Number.isInteger(b.index) || (b.index as number) < 0 || !okPane || (b.stage !== undefined && !Number.isInteger(b.stage)) || (b.stage === undefined && b.paneId === undefined)) return fail(400, "Give the line's index and a stage or a pane.");
+    const err = await planService().editLine(b.index as number, { stage: b.stage as number | undefined, paneId: b.paneId as string | null | undefined });
+    return err ? fail(409, err) : Response.json({ ok: true });
   }
   if (url.pathname === "/api/monitor/panes" && req.method === "POST") {
     const denied = requireWrite(req, token);

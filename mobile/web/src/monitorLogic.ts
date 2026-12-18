@@ -56,41 +56,71 @@ export interface PlanLine {
   minutes: number;
   paneId: string | null;
   pane: string | null;
+  /** Lines of one stage may run together; a plan saved before stages existed has none, which reads as stage 1. */
+  stage?: number;
   why: string;
 }
 
+export const stageNo = (l: { stage?: number }): number => l.stage ?? 1;
+
 export interface PlanData {
   settings: { enabled: boolean; time: string; tz: string; notify: boolean; model: string; paneIds: string[] | null };
-  plan: { for: string; madeAt: number; summary: string; lines: PlanLine[] } | null;
+  plan: { for: string; madeAt: number; summary: string; lines: PlanLine[]; chat?: { from: "you" | "plan"; text: string }[] } | null;
   status: { state: "idle" } | { state: "working"; since: number } | { state: "failed"; error: string };
 }
 
 export const hoursLabel = (min: number): string => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
 
+/** A plan line with its place in the saved plan, which the server's line edits address. */
+export type IndexedLine = PlanLine & { index: number };
+
 export interface PaneWork {
   paneId: string | null;
   pane: string;
-  lines: PlanLine[];
+  lines: IndexedLine[];
   minutes: number;
 }
 
-/** The plan by the pane that does it, the busiest first; the lines no pane could take come last, as the panes to open. */
+/** The plan by the pane that does it, the busiest first; the lines no pane could take come last, as the panes to open. Within a pane the earlier stage comes first, then the plan's own order. */
 export function planByPane(lines: PlanLine[]): PaneWork[] {
   const groups = new Map<string, PaneWork>();
-  for (const l of lines) {
-    const key = l.paneId ?? "";
-    const g = groups.get(key) ?? { paneId: l.paneId, pane: l.pane ?? "No pane yet", lines: [], minutes: 0 };
-    g.lines.push(l);
-    g.minutes += l.minutes;
+  lines.forEach((line, index) => {
+    const key = line.paneId ?? "";
+    const g = groups.get(key) ?? { paneId: line.paneId, pane: line.pane ?? "No pane yet", lines: [], minutes: 0 };
+    g.lines.push({ ...line, index });
+    g.minutes += line.minutes;
     groups.set(key, g);
-  }
+  });
+  for (const g of groups.values()) g.lines.sort((a, b) => stageNo(a) - stageNo(b) || a.index - b.index);
   return [...groups.values()].sort((a, b) => Number(a.paneId === null) - Number(b.paneId === null) || b.minutes - a.minutes);
 }
 
-/** What Send types into the pane for a group: its tasks in order, with the board's ids so the agent can find and update them. */
+export interface StageRun {
+  stage: number;
+  tasks: number;
+  panes: number;
+  minutes: number;
+}
+
+/** The run order: each stage with how many tasks start together, on how many panes. A stage's lines with no pane yet count as tasks but not as a pane. */
+export function stageRuns(lines: PlanLine[]): StageRun[] {
+  const by = new Map<number, { tasks: number; panes: Set<string>; minutes: number }>();
+  for (const l of lines) {
+    const s = by.get(stageNo(l)) ?? { tasks: 0, panes: new Set<string>(), minutes: 0 };
+    s.tasks++;
+    s.minutes += l.minutes;
+    if (l.paneId) s.panes.add(l.paneId);
+    by.set(stageNo(l), s);
+  }
+  return [...by].sort((a, b) => a[0] - b[0]).map(([stage, s]) => ({ stage, tasks: s.tasks, panes: s.panes.size, minutes: s.minutes }));
+}
+
+/** What Send types into the pane for a group: its tasks in order of stage, with the board's ids so the agent can find and update them. A later stage waits for the person's word, since the agent cannot see the other panes. */
 export function sendText(g: PaneWork, day: string): string {
-  const rows = g.lines.map((l, i) => `${i + 1}. ${l.task}${l.taskId ? ` (task ${l.taskId})` : ""}, about ${hoursLabel(l.minutes)}`);
-  return `Plan for ${day}, in this order:\n${rows.join("\n")}`;
+  const staged = g.lines.some((l) => stageNo(l) > 1);
+  const rows = g.lines.map((l, i) => `${i + 1}. ${staged ? `[stage ${stageNo(l)}] ` : ""}${l.task}${l.taskId ? ` (task ${l.taskId})` : ""}, about ${hoursLabel(l.minutes)}`);
+  const rule = staged ? "\nStart with the lowest stage. Begin a later stage only when I say the earlier ones are done." : "";
+  return `Plan for ${day}, in this order:\n${rows.join("\n")}${rule}`;
 }
 
 /** A plan's day as "Wed 11 Dec" from its YYYY-MM-DD; the date is read as local, so no zone shifts it. */

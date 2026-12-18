@@ -77,11 +77,16 @@ describe("parsePlan", () => {
 });
 
 describe("assignPanes", () => {
-  const line = (over: Partial<PlanLine>): PlanLine => ({ task: "t", taskId: null, project: "api", minutes: 60, paneId: null, pane: null, why: "", ...over });
+  const line = (over: Partial<PlanLine>): PlanLine => ({ task: "t", taskId: null, project: "api", minutes: 60, paneId: null, pane: null, stage: 1, why: "", ...over });
   const two = [pane({ paneId: "%1", name: "a" }), pane({ paneId: "%2", name: "b" })];
 
   test("spreads one project's work over its panes, least loaded first", () => {
     expect(assignPanes([line({}), line({}), line({}), line({})], two).map((l) => l.paneId)).toEqual(["%1", "%2", "%1", "%2"]);
+  });
+
+  test("keeps a line already on a pane and counts its minutes toward that pane's day", () => {
+    const out = assignPanes([line({ minutes: 60, paneId: "%2", pane: "b" }), line({}), line({})], two);
+    expect(out.map((l) => l.paneId)).toEqual(["%2", "%1", "%1"]);
   });
 
   test("skips a pane that waits, is nearly full, or would pass a day's work; says why when none is left", () => {
@@ -90,6 +95,22 @@ describe("assignPanes", () => {
     expect(out.map((l) => l.paneId)).toEqual(["%3", null, null]);
     expect(out[1]!.why).toBe("No free pane in api; w");
     expect(out[2]!.why).toBe("Open a pane for web");
+  });
+});
+
+describe("stages and named panes", () => {
+  const panes = [pane({ paneId: "%1", name: "a" }), pane({ paneId: "%2", name: "web", folder: "web" }), pane({ paneId: "%3", name: "w", status: "attention" })];
+  const text = (lines: object[]) => JSON.stringify({ summary: "s", lines });
+
+  test("a stage is a whole number from 1 to 9; a missing or odd one is 1", () => {
+    const p = parsePlan(text([{ task: "a", minutes: 30, stage: 2.4 }, { task: "b", minutes: 30, stage: 40 }, { task: "c", minutes: 30, stage: 0 }, { task: "d", minutes: 30, stage: "x" }, { task: "e", minutes: 30 }]), panes, [], "d", 1)!;
+    expect(p.lines.map((l) => l.stage)).toEqual([2, 9, 1, 1, 1]);
+  });
+
+  test("a pane named by number is honoured only in a talk, never across a waiting pane", () => {
+    const raw = text([{ task: "a", project: "api", minutes: 30, pane: 2 }, { task: "b", project: "api", minutes: 30, pane: 3 }]);
+    expect(parsePlan(raw, panes, [], "d", 1)!.lines.map((l) => l.paneId)).toEqual(["%1", "%1"]);
+    expect(parsePlan(raw, panes, [], "d", 1, true)!.lines.map((l) => l.paneId)).toEqual(["%2", "%1"]);
   });
 });
 
@@ -206,6 +227,63 @@ describe("PlanService", () => {
     await svc.generate(false);
     expect(sent[0]).toContain("project web");
     expect(sent[0]).not.toContain("project api");
+  });
+
+  describe("a talk about the plan", () => {
+    const two = async () => ({ ...snapshot(), panes: [pane({}), pane({ paneId: "%2", name: "web", folder: "web" })], open: [task({ task_id: "A" }), task({ task_id: "W", project: "web" })] });
+    const start = async (answer: string) => {
+      const clock = { now: Date.UTC(2026, 11, 11, 9, 0) };
+      const prompts: string[] = [];
+      let out = good;
+      const svc = new PlanService(
+        async () => 1,
+        two,
+        async (text) => (prompts.push(text), out.startsWith("!") ? { ok: false as const, error: out.slice(1) } : { ok: true as const, out }),
+        join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"),
+        () => clock.now,
+      );
+      svc.save(settings);
+      await svc.generate(false);
+      out = answer;
+      return { svc, prompts };
+    };
+
+    test("a revised list replaces the plan: the stage and the named pane stick, and the talk is kept", async () => {
+      const { svc, prompts } = await start(JSON.stringify({ reply: "Moved A to web, second.", lines: [{ task: "A", minutes: 60, stage: 2, pane: 2, why: "w" }] }));
+      expect(await svc.discuss("put A on web, after the rest")).toBe(true);
+      expect(prompts.at(-1)).toContain("put A on web");
+      const p = svc.get().plan!;
+      expect(p.lines[0]).toMatchObject({ taskId: "A", stage: 2, paneId: "%2" });
+      expect(p.chat).toEqual([{ from: "you", text: "put A on web, after the rest" }, { from: "plan", text: "Moved A to web, second." }]);
+      expect(svc.get().status).toEqual({ state: "idle" });
+    });
+
+    test("a plain-text answer keeps the plan and is added to the talk", async () => {
+      const { svc } = await start("It is a day for the API.");
+      const before = svc.get().plan!.lines;
+      await svc.discuss("why?");
+      expect(svc.get().plan!.lines).toEqual(before);
+      expect(svc.get().plan!.chat!.at(-1)).toEqual({ from: "plan", text: "It is a day for the API." });
+    });
+
+    test("needs a plan; a failed call says so and keeps the plan", async () => {
+      const none = new PlanService(async () => 1, two, async () => ({ ok: true as const, out: good }), join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"), () => 0);
+      expect(await none.discuss("hi")).toBe(false);
+      const { svc } = await start("!omp timed out");
+      await svc.discuss("hi");
+      expect(svc.get().status).toEqual({ state: "failed", error: "omp timed out" });
+      expect(svc.get().plan!.chat).toBeUndefined();
+    });
+
+    test("a line edit sets stage and pane, and refuses a missing pane or line", async () => {
+      const { svc } = await start(good);
+      expect(await svc.editLine(0, { stage: 3, paneId: "%2" })).toBeNull();
+      expect(svc.get().plan!.lines[0]).toMatchObject({ stage: 3, paneId: "%2", pane: "web" });
+      expect(await svc.editLine(0, { paneId: "%9" })).toContain("not open");
+      expect(await svc.editLine(5, { stage: 2 })).toContain("no longer");
+      expect(await svc.editLine(0, { paneId: null })).toBeNull();
+      expect(svc.get().plan!.lines[0]).toMatchObject({ paneId: null, pane: null });
+    });
   });
 
   test("turned on after today's time, it waits for tomorrow instead of planning at once", async () => {

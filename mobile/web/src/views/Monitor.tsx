@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
 import { minutesLabel, timeAgo } from "../logic.ts";
-import { dayLabel, hoursLabel, planByPane, sendText, type MonitorData, type MonPane, type PaneWork, type PlanData } from "../monitorLogic.ts";
+import { accountSummary } from "../logic.ts";
+import { dayLabel, hoursLabel, planByPane, sendText, stageNo, stageRuns, type MonitorData, type MonPane, type PaneWork, type PlanData } from "../monitorLogic.ts";
+import type { PaneAccount } from "../types.ts";
+import { ModelField } from "../ui/ModelField.tsx";
 import { go, } from "../router.ts";
 import { paneHash } from "../hash.ts";
 import { backTabHash } from "../tabMemory.ts";
@@ -25,13 +28,22 @@ function PaneRow({ p }: { p: MonPane }) {
   );
 }
 
-function WorkCard({ g, day }: { g: PaneWork; day: string }) {
+type EditLine = (index: number, edit: { stage?: number; paneId?: string | null }) => Promise<void>;
+
+function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; panes: MonPane[]; stages: number; edit: EditLine }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
+  const [model, setModel] = useState("");
   const { ask, node } = useAsk();
+  // Which account the pane is on is the reason to pick a model: a provider prefix (anthropic/…, alibaba-token-plan/…) moves the pane to that plan.
+  const account = usePoll<PaneAccount>(g.paneId ? `/api/panes/${encodeURIComponent(g.paneId)}/account` : null, 60_000);
+  const who = account.data && !("error" in account.data) ? accountSummary(account.data) : null;
   const send = async () => {
-    if (!g.paneId || !(await ask(`Type this day's plan into ${g.pane}?`, `send the plan to ${g.pane}`))) return;
+    const via = model.trim();
+    if (!g.paneId || !(await ask(`Type this day's plan into ${g.pane}${via ? `, on ${via}` : ""}?`, `send the plan to ${g.pane}`))) return;
     setState("sending");
     try {
+      // The model first: a pane that is busy refuses it, and then nothing is typed.
+      if (via) await post(`/api/panes/${encodeURIComponent(g.paneId)}/model`, { model: via });
       await post(`/api/panes/${encodeURIComponent(g.paneId)}/reply`, { text: sendText(g, dayLabel(day)) });
       setState("sent");
     } catch (err) {
@@ -44,14 +56,29 @@ function WorkCard({ g, day }: { g: PaneWork; day: string }) {
         <strong>{g.pane}</strong>
         <span className="chip">{hoursLabel(g.minutes)}</span>
       </div>
+      {who && <small className="muted">{[who.who, ...who.parts.map((p) => p.text)].filter(Boolean).join(" · ")}</small>}
       <ol>
-        {g.lines.map((l, i) => (
-          <li key={`${l.taskId ?? l.task}-${i}`}>
+        {g.lines.map((l) => (
+          <li key={l.index}>
             <span>{l.task}</span>
-            <small>{[l.project, hoursLabel(l.minutes), l.why].filter(Boolean).join(" · ")}</small>
+            <small><strong className={l.paneId ? "mon-to" : "mon-to bad"}>{l.paneId ? `→ ${l.pane}` : "→ no pane yet"}</strong> · {[l.project, hoursLabel(l.minutes), l.why].filter(Boolean).join(" · ")}</small>
+            <div className="mon-line-edit">
+              <label>Stage
+                <select aria-label={`Stage of ${l.task}`} value={stageNo(l)} onChange={(e) => void edit(l.index, { stage: Number(e.target.value) })}>
+                  {Array.from({ length: stages }, (_, k) => k + 1).map((s) => <option key={s} value={s}>{s}{s === 1 ? " (first)" : ""}</option>)}
+                </select>
+              </label>
+              <label>Pane
+                <select aria-label={`Pane of ${l.task}`} value={l.paneId ?? ""} onChange={(e) => void edit(l.index, { paneId: e.target.value || null })}>
+                  <option value="">none yet</option>
+                  {panes.map((p) => <option key={p.paneId} value={p.paneId} disabled={p.status === "attention"}>{p.name}{p.status === "attention" ? " (waiting)" : ""}</option>)}
+                </select>
+              </label>
+            </div>
           </li>
         ))}
       </ol>
+      {g.paneId !== null && state !== "sent" && <ModelField label="Implement with (optional)" placeholder={`keep ${who?.who ?? "its model"}`} value={model} onChange={setModel} disabled={state === "sending"} hint="Typed as /model <name> before the plan. The provider in the name picks the account plan; the pane must be idle." />}
       {g.paneId === null && <small className="muted">No pane fits these: open one for the project.</small>}
       {g.paneId !== null && state !== "sent" && (
         <div className="actions">
@@ -85,6 +112,34 @@ function PaneScope({ panes, chosen, onChange }: { panes: MonPane[]; chosen: stri
   );
 }
 
+/** The talk about the plan: say what to change (what runs first, what in parallel, which pane) and the model answers and may revise it. */
+function DiscussBox({ chat, working, onSent, onError }: { chat: { from: "you" | "plan"; text: string }[]; working: boolean; onSent: () => void; onError: (m: string) => void }) {
+  const [text, setText] = useState("");
+  const send = async () => {
+    const message = text.trim();
+    if (!message) return;
+    try {
+      await post("/api/monitor/plan/discuss", { message });
+      setText("");
+      onSent();
+    } catch (err) {
+      onError((err as Error).message);
+    }
+  };
+  return (
+    <section className="mon-talk" aria-label="Talk about the plan">
+      <h3>Talk about the plan</h3>
+      {chat.length > 0 && (
+        <ol className="mon-chat">
+          {chat.map((t, i) => <li key={i} className={t.from}><small>{t.from === "you" ? "You" : "Plan"}</small><span>{t.text}</span></li>)}
+        </ol>
+      )}
+      <textarea aria-label="What to change in the plan" rows={3} maxLength={1000} placeholder="e.g. run the API tasks first, then the web tasks in parallel on the web pane" value={text} disabled={working} onChange={(e) => setText(e.target.value)} />
+      <div className="actions"><button className="primary" data-track="Monitor discuss" disabled={working || !text.trim()} onClick={() => void send()}>{working ? "Thinking…" : "Send"}</button></div>
+    </section>
+  );
+}
+
 function PlanSection({ panes }: { panes: MonPane[] }) {
   const [fast, setFast] = useState(false);
   const plan = usePoll<PlanData>("/api/monitor/plan", fast ? 3000 : 30_000);
@@ -115,6 +170,15 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
       setError((err as Error).message);
     }
   };
+  const edit: EditLine = async (index, change) => {
+    setError(null);
+    try {
+      await post("/api/monitor/plan/line", { index, ...change });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    plan.reload();
+  };
   const save = async () => {
     if (!form) return;
     setError(null);
@@ -142,7 +206,15 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
       <div className="actions">
         <button className="primary" data-track="Monitor plan now" disabled={working} onClick={() => void now()}>{p ? "Plan again" : "Plan now"}</button>
       </div>
-      {p && planByPane(p.lines).map((g) => <WorkCard key={g.paneId ?? "none"} g={g} day={p.for} />)}
+      {p && (
+        <ol className="mon-stages" aria-label="Run order">
+          {stageRuns(p.lines).map((s) => (
+            <li key={s.stage}><strong>{s.stage === 1 ? "First" : `Stage ${s.stage}`}</strong> {s.tasks} task{s.tasks === 1 ? "" : "s"}{s.panes > 1 ? `, together on ${s.panes} panes` : ""} · {hoursLabel(s.minutes)}</li>
+          ))}
+        </ol>
+      )}
+      {p && planByPane(p.lines).map((g) => <WorkCard key={g.paneId ?? "none"} g={g} day={p.for} panes={panes} stages={Math.min(9, Math.max(...p.lines.map(stageNo)) + 1)} edit={edit} />)}
+      {p && <DiscussBox chat={p.chat ?? []} working={working} onSent={plan.reload} onError={setError} />}
       {form && (
         <details className="mon-settings">
           <summary>Daily plan settings</summary>
