@@ -86,6 +86,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const session = usePoll<{ id: string }>(wantsReading && !closed ? `${base}/session` : null, 5000);
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
+  const [togglesOpen, setTogglesOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -127,8 +128,16 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <button data-track="Explorer" onClick={() => go(explorerHash(id))}>Explorer</button>
       {!reading && <button aria-pressed={finding} onClick={() => setFinding((f) => !f)}>Search</button>}
       {data && (data.agent || !data.launch) && <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => void act(() => post(`${base}/watch`, { on: !data.watching }))}>{data.watching ? "Watching" : "Notify"}</button>}
-      {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
-      {(data?.interactive || data?.launch === "shell") && <button aria-pressed={keys} onClick={() => setKeys(!keys)}>Keys</button>}
+      {(() => {
+        const hasLater = !!data?.interactive;
+        const hasKeys = !!(data?.interactive || data?.launch === "shell");
+        const laterButton = <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setTogglesOpen(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>;
+        const keysButton = <button aria-pressed={keys} onClick={() => { setKeys(!keys); setTogglesOpen(false); }}>Keys</button>;
+        if (!hasLater || !hasKeys) return hasLater ? laterButton : hasKeys ? keysButton : null;
+        // Two on/off switches for the rows around the message box share one slot: shut it lights up when either is on, a tap shows both, and flipping one shuts it again.
+        if (togglesOpen) return <>{keysButton}{laterButton}</>;
+        return <button aria-expanded={false} aria-pressed={keys || later || waiting.length > 0} aria-label="Keys and Later. Tap to change" onClick={() => setTogglesOpen(true)}>Keys · Later{waiting.length > 0 ? ` (${waiting.length})` : ""} {"\u25be"}</button>;
+      })()}
     </>
   );
   return (
