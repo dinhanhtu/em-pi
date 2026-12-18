@@ -28,7 +28,7 @@ import { PaneName } from "../ui/PaneName.tsx";
 import { BackIcon, PinIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { Steward } from "../ui/Steward.tsx";
-import { BarSlotsProvider } from "../ui/barSlots.tsx";
+import { BarSlotsProvider, TopbarSlot } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
@@ -160,6 +160,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
+        <TopbarSlot />
         {data && (
           <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
         )}

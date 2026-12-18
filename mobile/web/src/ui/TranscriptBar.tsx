@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { splitLabel, tokenSplit, totalsLabel } from "../logic.ts";
+import { createPortal } from "react-dom";
+import { compact, money, splitLabel, tokenSplit, totalsLabel } from "../logic.ts";
 import type { SessionRow } from "../types.ts";
 import { ChevronIcon, SearchIcon, SelectIcon, TopIcon } from "./icons.tsx";
 import { useBarSlots } from "./barSlots.tsx";
@@ -15,8 +16,9 @@ interface Totals {
 }
 
 /**
- * One slim row above the messages: what the session cost (tap for the split and its sub-agents) and the three things
- * you do while reading it. They used to float over the text, and the totals, split and sub-agents stacked three lines in it.
+ * What the session cost (tap for the split, its sub-agents and the three things you do while reading it). On the pane page
+ * the chip sits in the top bar's own row, so the page spends no line on it; elsewhere it is one slim row above the messages
+ * with the three actions beside it.
  */
 export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSelect, onTop }: {
   totals?: Totals;
@@ -32,29 +34,51 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
   const subs = children?.length ?? 0;
   const label = totals && totals.tokens > 0 ? totalsLabel(totals) : "Session";
   const io = totals ? tokenSplit(totals) : "";
-  const more = !!io || !!split || subs > 0;
   const slots = useBarSlots();
-  return (
-    <div className="transcript-bar">
-      <div className="bar-row">
+  const docked = slots?.bar ?? null;
+  const more = docked !== null || !!io || !!split || subs > 0;
+  // Docked in the top bar there is room for a figure, not a sentence; the sentence is the first line of the details.
+  const short = totals && totals.tokens > 0 ? (totals.cost ? money(totals.cost) : `${compact(totals.tokens)} tok`) : "Session";
+  const act = (run: () => void) => () => {
+    setOpen(false);
+    run();
+  };
+  const head = (
+    <>
         <span className="bar-lead" ref={slots?.setLead} />
         {more ? (
           <button className="bar-summary" data-track="Session totals" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="bar-text">
-              <span className="bar-total">{label}</span>
+              <span className="bar-total">{docked ? short : label}</span>
             </span>
             <ChevronIcon up={open} />
           </button>
         ) : (
           <span className="bar-summary static"><span className="bar-text"><span className="bar-total">{label}</span></span></span>
         )}
-        {canTop && <button className="icon-btn" aria-label="Go to the first message" disabled={busy} onClick={onTop}><TopIcon /></button>}
-        <button className="icon-btn" aria-label="Search this session" onClick={onSearch}><SearchIcon /></button>
-        <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
-      </div>
+    </>
+  );
+  return (
+    <div className="transcript-bar">
+      {docked ? createPortal(head, docked) : (
+        <div className="bar-row">
+          {head}
+          {canTop && <button className="icon-btn" aria-label="Go to the first message" disabled={busy} onClick={onTop}><TopIcon /></button>}
+          <button className="icon-btn" aria-label="Search this session" onClick={onSearch}><SearchIcon /></button>
+          <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
+        </div>
+      )}
       <div className="bar-steward" ref={slots?.setBody} />
       {open && more && (
         <div className="bar-detail">
+          {docked && (
+            <div className="bar-actions" role="group" aria-label="Reading tools">
+              {canTop && <button disabled={busy} onClick={act(onTop)}>First message</button>}
+              <button onClick={act(onSearch)}>Search</button>
+              <button onClick={act(onSelect)}>Select text</button>
+            </div>
+          )}
+          {docked && <div className="sub">{label}</div>}
           {io && <div className="sub">{io}</div>}
           {split && <div className="sub">{split}</div>}
           {!!children?.length && <SubAgents rows={children} open />}

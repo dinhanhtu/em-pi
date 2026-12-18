@@ -629,6 +629,12 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .steward-docked { border-bottom: 0; background: none; backdrop-filter: none; padding-top: 0; }
 .steward-docked:empty { display: none; }
 .bar-lead:empty { display: none; }
+/* Docked in the top bar: the chip takes only what its figure needs, the pane's address gives way before the name does. */
+.topbar-slot { display: contents; }
+.topbar .bar-summary { flex: 0 1 auto; max-width: 42%; min-height: 44px; }
+.topbar:has(.bar-summary) h1 small { display: none; }
+.bar-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }
+.bar-actions > button { min-height: 44px; }
 .steward-docked .steward-head { justify-content: space-between; }
 .steward-text-col { display: grid; min-width: 0; }
 .steward-hint, .steward-line { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
