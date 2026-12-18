@@ -288,6 +288,21 @@ describe("PlanService", () => {
       expect(svc.get().plan!.lines[0]).toMatchObject({ paneId: null, pane: null });
     });
 
+    test("the talk can skip a line and bring it back; a line it says nothing about keeps its skip", async () => {
+      const { svc } = await start(JSON.stringify({ reply: "Skipped A.", lines: [{ task: "A", minutes: 60, pane: 1, why: "w", skip: true }] }));
+      await svc.discuss("skip task 1");
+      expect(svc.get().plan!.lines[0]!.skip).toBe(true);
+      const again = { reply: "ok", lines: [{ task: "A", minutes: 60, pane: 1, why: "w" }] };
+      const { svc: other } = await start(JSON.stringify(again));
+      await other.editLine(0, { skip: true });
+      await other.discuss("move on");
+      expect(other.get().plan!.lines[0]!.skip).toBe(true);
+      const { svc: back } = await start(JSON.stringify({ ...again, lines: [{ ...again.lines[0], skip: false }] }));
+      await back.editLine(0, { skip: true });
+      await back.discuss("bring task 1 back");
+      expect(back.get().plan!.lines[0]!.skip).toBeUndefined();
+    });
+
     test("a skipped line can be un-skipped, and stays skipped when the model rewrites the list", async () => {
       const { svc } = await start(good);
       expect(await svc.editLine(0, { skip: true })).toBeNull();
