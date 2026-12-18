@@ -122,6 +122,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
 
   const paneGit = panes?.find((p) => p.paneId === id)?.git;
 
+  // What waits under More (unread commands, messages queued for later) shows as a count on it while it is shut.
+  const hidden = pendingConsole + waiting.length;
   // Console, Git and Explorer are links to other screens, so they live under More; the unread-command badge also shows on More itself.
   const placesTool = (() => {
     const open = (hash: string) => { setPlacesOpen(false); go(hash); };
@@ -158,7 +160,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
         <TopbarSlot />
-        {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
         {/* A mini pane has no tool row of its own: Tools sits up here and opens the panel below. */}
         {mini && <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "Tools"}</button>}
       </header>
@@ -169,12 +170,13 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {!mini && (
           <div className="pane-tools-row">
             <div className="pane-tools-scroll">{primaryTools}</div>
-            <button aria-expanded={more} aria-pressed={more} data-badge={(!more && pendingConsole > 0) || undefined} onClick={() => setMore(!more)}>{more ? "Less" : "More"}{!more && pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>
+            <button aria-expanded={more} aria-pressed={more} data-badge={(!more && hidden > 0) || undefined} onClick={() => setMore(!more)}>{more ? "Less" : "More"}{!more && hidden > 0 ? ` (${hidden})` : ""}</button>
           </div>
         )}
         {more && (
           <div className="pane-more">
             {mini && primaryTools}
+            {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setMore(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
             {data?.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
             {placesTool}
             {alertsTool}
