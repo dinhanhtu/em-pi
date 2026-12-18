@@ -8,6 +8,7 @@ import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 import { rememberWalk } from "../walk.ts";
+import { usePressedChipInView } from "../chipScroll.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { useBulkModel } from "../ui/BulkModel.tsx";
@@ -228,6 +229,7 @@ export function PaneList({ panes, error, reload }: Props) {
   // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
   const bulkModel = useBulkModel(modelTargets, reload);
+  const projectRow = usePressedChipInView<HTMLDivElement>(effectiveProject, projects.length >= 2);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const canFind = listed.length >= SEARCH_FROM || query !== "";
@@ -270,7 +272,7 @@ export function PaneList({ panes, error, reload }: Props) {
       </div>
       {bulkModel.panel}
       {(projects.length >= 2 || effectiveProject !== null) && (
-        <div className="toolbar chips project-chips" role="group" aria-label="Filter by project">
+        <div ref={projectRow} className="toolbar chips project-chips" role="group" aria-label="Filter by project">
           <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
           {projects.map((g) => (
             <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
