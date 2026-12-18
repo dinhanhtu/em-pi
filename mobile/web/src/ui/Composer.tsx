@@ -146,6 +146,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
   const [recent, remember, forget] = useRecent(shell ? "shell-recent" : undefined);
   const [busy, setBusy] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const pics = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const { files, uploading, setError, attach, clear } = pics;
   const box = useRef<HTMLTextAreaElement>(null);
@@ -237,9 +238,15 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
         </div>
       )}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={modeKey ? <ReplyModeChips mode={mode} onChange={setMode} /> : undefined} />}
-      <form className={shell ? "composer" : "composer composer-stack"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        {!shell && <AttachButton pics={pics} />}
-        {!shell && <MicButton onText={useSnippet} disabled={busy || uploading > 0} />}
+      <form className={shell ? "composer" : "composer composer-stack"} data-tools={shell ? undefined : toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        {!shell && <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach, recent pictures and voice" : "Show attach, recent pictures and voice"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>}
+        {/* Kept mounted when shut: a recording in progress must not be dropped by hiding its button. */}
+        {!shell && (
+          <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
+            <AttachButton pics={pics} />
+            <MicButton onText={useSnippet} disabled={busy || uploading > 0} />
+          </span>
+        )}
         <ClearField value={text} label={shell ? "Clear the command" : "Clear the message"} onClear={() => { setText(""); box.current?.focus(); }}>
         <textarea
           ref={box}

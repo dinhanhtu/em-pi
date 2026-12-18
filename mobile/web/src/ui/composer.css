@@ -1,7 +1,14 @@
-/* On a phone the message box shares its row with attach, recent, mic and Send and ends up ~120px wide: too narrow
-   for a suggestion to fit. The field takes a row of its own and the controls sit in a second row below it. */
+/* Attach, recent and mic sit behind one + button on a phone, so the shut composer is a single row. Opened, they would
+   leave the box ~120px wide, too narrow for a suggestion: the field then takes a row of its own and they sit below it. */
+.composer-more { display: none; font-size: 24px; line-height: 1; }
+.composer-tools { display: contents; }
+.composer-tools[hidden] { display: none; }
 @media (max-width: 600px) {
-  .composer.composer-stack { flex-wrap: wrap; }
-  .composer.composer-stack > .clearable { order: -1; flex: 1 0 100%; }
+  .composer-more { display: inline-flex; }
+  .composer.composer-stack[data-tools="open"] { flex-wrap: wrap; }
+  .composer.composer-stack[data-tools="open"] > .clearable { order: -1; flex: 1 0 100%; }
   .composer.composer-stack > :is(button.primary, button.stop) { margin-left: auto; }
+}
+@media (min-width: 601px) {
+  .composer-tools[hidden] { display: contents; }
 }
