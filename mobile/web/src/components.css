@@ -222,19 +222,14 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .parent-link { display: block; padding: 6px 14px; background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); font-size: 13px; line-height: 32px; color: var(--accent-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .transcript-bar .subagents { margin: 0; border: 0; }
 .pane-tools { padding: 4px 12px; background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); }
-/* One row: the buttons scroll sideways, More stays in reach at the right. */
-.pane-tools-row { display: flex; align-items: center; gap: 8px; }
-.pane-tools-scroll { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.pane-tools-scroll::-webkit-scrollbar { display: none; }
-.pane-tools-scroll > button, .pane-tools-row > button { flex: none; }
-/* The walk arrows lead the tool strip as a pair, so they read as one control (and the strip scrolls the rest along). */
-.pane-tools-scroll > .walk-btn { width: 40px; min-width: 40px; padding: 0; display: inline-grid; place-items: center; }
-.pane-tools-scroll > .walk-btn svg { width: 20px; height: 20px; }
+/* The walk arrows lead the panel as a pair, so they read as one control. */
+.pane-more > .walk-btn { width: 40px; min-width: 40px; padding: 0; display: inline-grid; place-items: center; }
+.pane-more > .walk-btn svg { width: 20px; height: 20px; }
 .pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
-.pane-tools-scroll > button, .pane-tools-row > button, .pane-more > button, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
+.pane-more > button, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .pane-more .name-box { flex: 1 1 100%; }
 /* A Console command finished unseen: the chip carries its count and a warm tint so it catches the eye on the pane. */
-.pane-tools-scroll > button[data-badge], .pane-tools-row > button[data-badge], .pane-more > button[data-badge] { background: color-mix(in oklab, var(--warn) 22%, transparent); border-color: var(--warn); color: var(--warn); font-weight: 650; }
+.topbar > button[data-badge], .pane-more > button[data-badge] { background: color-mix(in oklab, var(--warn) 22%, transparent); border-color: var(--warn); color: var(--warn); font-weight: 650; }
 /* Mini mode: a desktop window dragged short or narrow. Tighten the stacked bars and shrink the tool buttons so the
    transcript and composer keep the room. Reached only on a small fine-pointer (desktop) window or by the Mini toggle,
    never by a phone, so the tuned mobile layout is left alone. */
@@ -242,7 +237,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-mini .topbar h1 { font-size: 18px; }
 .pane-mini .topbar h1 small { font-size: 12px; margin-left: 6px; }
 .pane-mini .pane-tools { padding: 2px 10px; }
-.pane-mini .pane-tools-row > button, .pane-mini .pane-more > button { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.pane-mini .pane-more > button { min-height: 36px; padding: 0 10px; font-size: 13px; }
 .pane-mini .steward { padding-top: 3px; padding-bottom: 3px; gap: 2px; border-bottom: 0; }
 .pane-mini .pane-account { padding-top: 3px; padding-bottom: 3px; }
 .pane-mini .bar-row { padding-top: 2px; padding-bottom: 2px; }
@@ -681,7 +676,6 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .pane-account-inline .pane-account-line { font-size: 12px; color: var(--muted); }
 
 /* Git chip remote badge & Git view remote summary */
-.pane-tools-scroll > button:focus-visible { outline-offset: -2px; }
 .git-chip { max-width: 240px; min-inline-size: 0; }
 .git-chip > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-remotes { white-space: normal; overflow-wrap: anywhere; margin-top: -6px; }

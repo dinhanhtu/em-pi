@@ -160,22 +160,15 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
         <TopbarSlot />
-        {/* A mini pane has no tool row of its own: Tools sits up here and opens the panel below. */}
-        {mini && <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "Tools"}</button>}
+        {/* Everything but the screen itself lives in this panel; the count shows what waits in it. */}
+        <button aria-expanded={more} aria-pressed={more} data-badge={(!more && hidden > 0) || undefined} onClick={() => setMore(!more)}>{more ? "Less" : mini ? "Tools" : "More"}{!more && hidden > 0 ? ` (${hidden})` : ""}</button>
       </header>
       <StewardBody />
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
-      {(!mini || more) && (
+      {more && (
       <div className="pane-tools">
-        {!mini && (
-          <div className="pane-tools-row">
-            <div className="pane-tools-scroll">{primaryTools}</div>
-            <button aria-expanded={more} aria-pressed={more} data-badge={(!more && hidden > 0) || undefined} onClick={() => setMore(!more)}>{more ? "Less" : "More"}{!more && hidden > 0 ? ` (${hidden})` : ""}</button>
-          </div>
-        )}
-        {more && (
           <div className="pane-more">
-            {mini && primaryTools}
+            {primaryTools}
             {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setMore(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
             {data?.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
             {placesTool}
@@ -221,7 +214,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
               return <button aria-expanded={false} aria-label="Clear and Session. Tap to change" onClick={() => setSessionOpen(true)}>Clear · Session {"\u25be"}</button>;
             })()}
           </div>
-        )}
       </div>
       )}
       {later && data?.interactive && <QueuePanel paneId={id} items={waiting} reload={queued.reload} />}
