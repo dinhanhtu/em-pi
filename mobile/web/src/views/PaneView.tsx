@@ -125,7 +125,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const hidden = pendingConsole + waiting.length;
   // Console, Git and Explorer are links to other screens, so they live under More; the unread-command badge also shows on More itself.
   const placesTool = (() => {
-    const open = (hash: string) => { setPlacesOpen(false); go(hash); };
+    const open = (hash: string) => { setPlacesOpen(false); setSettingsOpen(false); go(hash); };
     const consoleButton = <button onClick={() => open(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>;
     const gitButton = <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => open(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>;
     const explorerButton = <button data-track="Explorer" onClick={() => open(explorerHash(id))}>Explorer</button>;
@@ -168,11 +168,11 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <div className="pane-tools">
           <div className="pane-more">
             {primaryTools}
-            {data?.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
-            {placesTool}
             {alertsTool}
             {data && (settingsOpen ? (
               <>
+                {data.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setSettingsOpen(false); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
+                {placesTool}
                 {data.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setSettingsOpen(false); setMore(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
                 <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => { setSettingsOpen(false); void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null })); }}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>
                 <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setSettingsOpen(false); }}>Mini</button>
@@ -193,7 +193,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
-              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null || later || waiting.length > 0} aria-label="Settings: layout, text size, back after send, name, pin, later, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
+              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null || later || waiting.length > 0} aria-label="Settings: transcript, places, layout, text size, back after send, name, pin, later, clear, session. Tap to change" data-badge={pendingConsole > 0 || undefined} onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
             ))}
           </div>
       </div>
