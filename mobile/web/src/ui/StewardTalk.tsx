@@ -17,15 +17,34 @@ import { fromList } from "./ghostList.ts";
 import "./inlineGhost.css";
 import { useGhost } from "./useGhost.ts";
 
+const VOICE_UPDATES_KEY = "steward-voice";
+const AUTO_REPORT_KEY = "steward-auto";
+
 /** One set of choices for every steward on this device: the model, what to cover, speaking, writing a report by itself. */
 export function useStewardPrefs() {
   const [model, setModel] = useStoredText("steward-model", SUGGESTED_MODEL);
   const [focus, setFocus] = useStoredText("steward-focus", "");
-  const [voice, setVoice] = useStoredFlag("steward-voice", true);
-  const [auto, setAuto] = useStoredFlag("steward-auto", false);
+  const [voice, setVoice] = useStoredFlag(VOICE_UPDATES_KEY, true);
+  const [auto, setAuto] = useStoredFlag(AUTO_REPORT_KEY, false);
   return { model, setModel, focus, setFocus, voice, setVoice, auto, setAuto };
 }
 export type Prefs = ReturnType<typeof useStewardPrefs>;
+
+/** The two switches the pane page keeps in its Settings chip, one shut sub-chip: say updates aloud, write a report when a run ends. `onDone` runs after a switch is used. */
+export function StewardSwitches({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [voice, setVoice] = useStoredFlag(VOICE_UPDATES_KEY, true);
+  const [auto, setAuto] = useStoredFlag(AUTO_REPORT_KEY, false);
+  const speaks = canSpeak();
+  const on = (flip: () => void) => () => { flip(); setOpen(false); onDone(); };
+  if (!open) return <button aria-expanded={false} aria-pressed={auto || (speaks && voice)} aria-label="Reports. Tap to change" onClick={() => setOpen(true)}>Reports {"\u25be"}</button>;
+  return (
+    <>
+      {speaks && <button aria-pressed={voice} title="Say it aloud when a run ends, and read each answer" onClick={on(() => setVoice(!voice))}>Speak updates</button>}
+      <button aria-pressed={auto} title="Write a report each time a run ends (one model call each)" onClick={on(() => setAuto(!auto))}>Report when a run ends</button>
+    </>
+  );
+}
 
 /** Reading aloud, with the button's pressed state; it stops when the view is left. */
 export function useSpeaker() {

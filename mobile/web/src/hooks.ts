@@ -46,6 +46,8 @@ export function usePoll<T>(url: string | null, ms = 0, gone?: (err: unknown) => 
   return { data, error, loading, stopped, reload };
 }
 
+const FLAG_CHANGED = "em-flag-changed";
+
 /** A true/false setting kept in this browser. */
 export function useStoredFlag(key: string, initial: boolean): [boolean, (v: boolean) => void] {
   const [value, setValue] = useState(() => {
@@ -56,11 +58,21 @@ export function useStoredFlag(key: string, initial: boolean): [boolean, (v: bool
       return initial;
     }
   });
+  // Two places can hold the same setting at once (the pane page's Settings chip and the steward it switches): a change reaches both.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const change = (e as CustomEvent<{ key: string; value: boolean }>).detail;
+      if (change.key === key) setValue(change.value);
+    };
+    window.addEventListener(FLAG_CHANGED, on);
+    return () => window.removeEventListener(FLAG_CHANGED, on);
+  }, [key]);
   const set = useCallback((v: boolean) => {
     setValue(v);
     try {
       localStorage.setItem(key, v ? "1" : "0");
     } catch {}
+    window.dispatchEvent(new CustomEvent(FLAG_CHANGED, { detail: { key, value: v } }));
   }, [key]);
   return [value, set];
 }

@@ -24,11 +24,13 @@ import { TermKeys } from "../ui/TermKeys.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
+import { PaneAccountActions } from "../ui/PaneAccountActions.tsx";
 import { PaneModel } from "../ui/PaneModel.tsx";
 import { PaneName } from "../ui/PaneName.tsx";
 import { BackIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { Steward } from "../ui/Steward.tsx";
+import { StewardSwitches } from "../ui/StewardTalk.tsx";
 import { BarSlotsProvider, StewardBody, TopbarSlot } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
@@ -180,6 +182,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 {!reading && <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setSettingsOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>}
                 <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setSettingsOpen(false); }}>Back after send</button>
                 {(data.agent === "omp" || data.agent === "claude") && <PaneModel paneId={id} onDone={() => setSettingsOpen(false)} />}
+                {data.agent && <PaneAccountActions paneId={id} onDone={() => setSettingsOpen(false)} />}
+                {data.interactive && data.agent && <StewardSwitches onDone={() => setSettingsOpen(false)} />}
                 <PaneName name={data.name ?? ""} onClose={() => setSettingsOpen(false)} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />
                 {/* Sizing takes several taps, so unlike the rest it leaves the chip open until the close button. */}
                 {!reading && (
