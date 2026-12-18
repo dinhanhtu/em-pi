@@ -89,6 +89,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [togglesOpen, setTogglesOpen] = useState(false);
   const [namingOpen, setNamingOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [sessionOpen, setSessionOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -189,10 +190,18 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 {bump !== 0 && <button aria-label="Default text size" onClick={() => setBump(0)}>Reset</button>}
               </span>
             )}
-            {!reading && (data?.agent || data?.launch === "shell") && (
-              <button onClick={() => void clearScreen()}>Clear</button>
-            )}
-            {data?.agent && <AgentControls agent={data.agent} closeOnly={rex} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
+            {(() => {
+              const clearButton = !reading && (data?.agent || data?.launch === "shell")
+                ? <button onClick={() => { setSessionOpen(false); void clearScreen(); }}>Clear</button>
+                : null;
+              const controls = data?.agent
+                ? <AgentControls agent={data.agent} closeOnly={rex} onDone={() => setSessionOpen(false)} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />
+                : null;
+              if (!clearButton || !controls) return clearButton ?? controls;
+              // The screen and session resets are rarely wanted: one slot until tapped. Session is itself a menu, so the pair shuts when that menu does.
+              if (sessionOpen) return <>{clearButton}{controls}</>;
+              return <button aria-expanded={false} aria-label="Clear and Session. Tap to change" onClick={() => setSessionOpen(true)}>Clear · Session {"\u25be"}</button>;
+            })()}
           </div>
         )}
       </div>

@@ -20,15 +20,16 @@ const ACT: Record<Action, string> = {
 
 /** `closeOnly` is a Rex pane: the server can end its block but not start the agent again.
  * Replace the agent in this pane with a new or the last session, restart it, or close it. Each ends the running agent, so each asks first. */
-export function AgentControls({ agent, closeOnly, onAct }: { agent: string; closeOnly?: boolean; onAct: (path: Action) => Promise<{ paneClosed?: boolean } | undefined> }) {
+export function AgentControls({ agent, closeOnly, onAct, onDone }: { agent: string; closeOnly?: boolean; onAct: (path: Action) => Promise<{ paneClosed?: boolean } | undefined>; onDone?: () => void }) {
   const { ask, node } = useAsk();
   const run = async (path: Action) => {
     if (!(await ask(ASK[path](agent), ACT[path]))) return;
     const done = await onAct(path);
     if (done?.paneClosed) go("#/panes");
+    onDone?.();
   };
   return (
-    <details className="agent-menu">
+    <details className="agent-menu" onToggle={(e) => { if (!e.currentTarget.open) onDone?.(); }}>
       <summary>Session</summary>
       <div className="agent-menu-grid">
         {!closeOnly && (
