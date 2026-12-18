@@ -319,7 +319,7 @@ Spec: `specs/002-session-transcripts/`.
   kept results. The line under the box says how many sessions were
   covered, and when time ran out, that the list is not complete; pick one agent
   to go further.
-- **Quick keys** are one scrolling row, shared with the reply style and saved messages (on a shell, the recent commands) so a phone spends one bar on them (Esc, Enter, arrows, Tab, ^C, y, n,
+- **Quick keys** are one scrolling row, shared with the saved messages (on a shell, the recent commands) so a phone spends one bar on them (Esc, Enter, arrows, Tab, ^C, y, n,
   Ctrl, Alt, brackets, backspace, then the extra keys behind the dots button).
   Hold an arrow, backspace, the Del or a page key and it keeps sending, as on a keyboard: repeats start after
   half a second of holding, one every 0.12 s, and stop when you let go or slide off. A tap is unchanged, and

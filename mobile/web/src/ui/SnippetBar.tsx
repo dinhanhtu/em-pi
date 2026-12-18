@@ -15,10 +15,10 @@ const sendOnTap = (): boolean => {
 /**
  * Saved messages as chips above the composer. A tap puts the text in the message box (so a stray tap sends nothing),
  * or sends it at once when "Send on tap" is on for this device. The last chip opens the editor.
- * A message kept for one project shows only in that project's panes. `lead` goes first in the same row.
+ * A message kept for one project shows only in that project's panes.
  * With `host` the chips are not given a row here: they are handed to it, so the quick keys can carry them in their own row.
  */
-export function SnippetBar({ onUse, onSend, project, recent = [], lead, host }: { onUse: (text: string) => void; onSend: (text: string) => Promise<unknown>; project?: string; recent?: string[]; lead?: ReactNode; host?: (chips: ReactNode) => ReactNode }) {
+export function SnippetBar({ onUse, onSend, project, recent = [], host }: { onUse: (text: string) => void; onSend: (text: string) => Promise<unknown>; project?: string; recent?: string[]; host?: (chips: ReactNode) => ReactNode }) {
   const [list, setList] = useState<Snippet[] | null>(null);
   const [managing, setManaging] = useState(false);
   const [showRecent, setShowRecent] = useState(false);
@@ -72,7 +72,7 @@ export function SnippetBar({ onUse, onSend, project, recent = [], lead, host }: 
 
   return (
     <>
-      {host ? host(chips) : <div className="snippets" role="toolbar" aria-label="Saved messages">{lead}{chips}</div>}
+      {host ? host(chips) : <div className="snippets" role="toolbar" aria-label="Saved messages">{chips}</div>}
       {showRecent && (
         <div className="recent-list" role="list" aria-label="Messages sent lately">
           {recent.slice(0, 8).map((t) => (

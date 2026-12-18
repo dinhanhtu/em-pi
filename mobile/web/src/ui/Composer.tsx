@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDraft, useKeyHold, useRecent, useStoredChoice, useStoredFlag, useStoredText } from "../hooks.ts";
 import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, splitReplyMode, withReplyMode } from "../replyMode.ts";
-import { ReplyModeChips } from "./ReplyModeChips.tsx";
+import { ReplyModeMini } from "./ReplyModeChips.tsx";
 import { clearShared } from "../android.ts";
 import { keepScreenOn } from "../awake.ts";
 import { browserAwakeEnv } from "../awakeBrowser.ts";
@@ -256,8 +256,6 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     <button aria-pressed aria-expanded={false} aria-label="Recent commands. Tap to list" onClick={() => setRecentOpen(true)}>{"\u21ba"} Recent ({recent.length}) {"\u25be"}</button>
   ));
 
-  const modeChips = modeKey ? <span className="keys-group" role="group" aria-label="Answer style"><ReplyModeChips mode={mode} onChange={setMode} /></span> : undefined;
-
   return (
     <>
       <AttachmentStrip pics={pics} />
@@ -266,7 +264,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       {shell && (keyRow
         ? keyRow({ after: recentChips && <span className="keys-group recent-cmds" role="group" aria-label="Recent commands">{recentChips}</span> })
         : recentChips && <div className="keys recent-cmds" role="toolbar" aria-label="Recent commands">{recentChips}</div>)}
-      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={keyRow ? undefined : modeChips} host={keyRow ? (chips) => keyRow({ before: modeChips, after: chips }) : undefined} />}
+      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} host={keyRow ? (chips) => keyRow({ after: chips }) : undefined} />}
       <form className={shell ? "composer" : "composer composer-stack"} data-tools={shell ? undefined : toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>}
         {!shell && (
@@ -280,7 +278,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
           data-kept={draftKey ? "" : undefined}
           rows={1}
           value={text}
-          placeholder={shell ? "Run a command" : "Message the agent"}
+          placeholder={shell ? "Run a command" : modeKey ? "Message" : "Message the agent"}
           aria-label={shell ? "Command to run" : "Message to the agent"}
           enterKeyHint="send"
           autoCapitalize="off"
@@ -300,6 +298,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
         />
         <GhostLayer line={text} ghost={ghostBox} />
         {/* Inside the box, so a recording in progress is always in view and the row has one control fewer. */}
+        {!shell && modeKey && <ReplyModeMini mode={mode} onChange={setMode} />}
         {!shell && <span className="field-mic"><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
         </ClearField>
         {stop ? (
