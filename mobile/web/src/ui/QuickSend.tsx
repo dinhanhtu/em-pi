@@ -23,7 +23,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   const pics = useAttachments(uploadAttachment);
   const { files, uploading, clear } = pics;
   const [error, setError] = useState<string | null>(null);
-  const box = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const [recent] = useRecent();
   const ghost = useGhost(text, true, box, fromList(recent), (value) => {
     setText(value);
@@ -52,7 +52,12 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
       <form className="steward-ask quick-send" onSubmit={(e) => void submit(e)}>
         <ClearField value={text} onClear={() => { setText(""); box.current?.focus(); }}>
           <ReplyModeMini mode={mode} onChange={setMode} />
-          <input ref={box} aria-label={`Message ${name}`} placeholder="Message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} enterKeyHint="send" autoCapitalize="off" />
+          {/* Enter adds a line, as in the pane's own box; Ctrl+Enter or Send sends. */}
+          <textarea ref={box} rows={1} aria-label={`Message ${name}`} placeholder="Message" value={text} onChange={(e) => setText(e.target.value)} onSelect={ghost.sync} autoCapitalize="off"
+            onKeyDown={(e) => {
+              ghost.onKeyDown(e);
+              if (!e.defaultPrevented && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+            }} />
           <GhostLayer line={text} ghost={ghost} />
           {/* Attach and Recent sit behind the + in the box, so the card spends one row on the message. */}
           <span className="field-mic">
