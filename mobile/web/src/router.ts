@@ -23,6 +23,7 @@ export function adoptDeepLink(): void {
   else if (params.get("share")) history.replaceState(null, "", "/#/share");
   else if (params.get("view") === "stats") history.replaceState(null, "", "/#/stats");
   else if (params.get("view") === "inbox") history.replaceState(null, "", "/#/inbox");
+  else if (params.get("view") === "monitor") history.replaceState(null, "", "/#/monitor");
   else if (!location.hash) {
     const tab = landingTab();
     if (tab && tab !== "panes") history.replaceState(null, "", `/#/${tab}`); // Panes is where an empty hash already goes

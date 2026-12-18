@@ -1202,6 +1202,16 @@ It only reports: the model runs with no tools and nothing is typed into the pane
   `steward-notify.json`; approvals are not delayed, and the plain push goes out if the model fails or takes over 9 s). With *Read needs-you alerts aloud* on, the page reads each needs-you `finish-*` event from `GET /api/events` with the browser's `speechSynthesis`.
 - Voice is the browser's speech synthesis and recognition; the mic is hidden where recognition is missing.
 
+## The Monitor (whole-day view)
+
+The gauge button in the header opens one screen for the day: counts, the issues to settle, each project's panes and em board,
+the host's resources, today's tokens and quota, and the plan for the next work day (see `docs/input/monitor.md`).
+
+- `GET /api/monitor` returns `{panes, projects, issues, openTasks, failedBoards}`; the boards are read by the `em` CLI and cached for a minute.
+- `GET /api/monitor/plan` returns `{settings, plan, status}`; `POST /api/monitor/plan` starts a plan now (write token; poll the GET).
+- `POST /api/monitor/settings` `{enabled, time, tz, notify, model}` sets the daily time (kept with the plan in `monitor.json`).
+- At the set time a headless `omp -p --no-tools` writes the plan once a day and a `digest` push opens `/?view=monitor`.
+
 ## Routine questions (Inbox)
 
 When `em routine` runs a recurring day flow and reaches a step that needs a human decision, it

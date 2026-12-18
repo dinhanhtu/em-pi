@@ -12,6 +12,7 @@
 import { basename } from "node:path";
 import { isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
+import { planService } from "./monitor-plan.ts";
 import { QuotaWatch } from "./quota-watch.ts";
 import { StallWatch } from "./stall-watch.ts";
 import { GateWatch } from "./gate-watch.ts";
@@ -73,6 +74,7 @@ const narrate = narrated(deliver); // finish and question pushes, in the steward
 const notifier = new Notifier(narrate, (paneId) => tracker.cover(paneId), Date.now, undefined, takeWatch);
 const digest = new Digest(deliver);
 digest.start();
+planService(deliver).start(); // the end-of-day plan for tomorrow
 new QuotaWatch(deliver).start();
 new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true)).start();
 startQueueRunner(queue(), deliver);

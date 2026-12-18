@@ -95,4 +95,5 @@ export type Route =
   | { name: "pins" }
   | { name: "alerts" }
   | { name: "inbox" }
+  | { name: "monitor" }
   | { name: "share" };

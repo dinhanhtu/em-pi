@@ -19,7 +19,7 @@ export interface Alert {
   body: string;
   kind: string | null;
   paneId: string | null;
-  view: "stats" | "inbox" | null;
+  view: "stats" | "inbox" | "monitor" | null;
   /** True when a snooze stopped it from being sent. */
   held: boolean;
   /** True when the pane's mute stopped it from being sent (absent in entries written before mutes were recorded). */

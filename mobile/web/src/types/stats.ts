@@ -57,7 +57,7 @@ export interface AlertItem {
   body: string;
   kind: string | null;
   paneId: string | null;
-  view: "stats" | "inbox" | null;
+  view: "stats" | "inbox" | "monitor" | null;
   held: boolean;
   muted?: boolean;
 }

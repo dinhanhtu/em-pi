@@ -9,7 +9,7 @@ import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
-import { MonitorIcon, MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
+import { GaugeIcon, MonitorIcon, MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
 import { SnoozeBar } from "./ui/SnoozeBar.tsx";
 import { AutopilotBanner } from "./ui/AutopilotBanner.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
@@ -17,6 +17,7 @@ import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
 import { AllPins } from "./views/AllPins.tsx";
 import { Alerts } from "./views/Alerts.tsx";
+import { Monitor } from "./views/Monitor.tsx";
 import { Devices } from "./views/Devices.tsx";
 import { ShareTarget } from "./views/ShareTarget.tsx";
 import { Projects } from "./views/Projects.tsx";
@@ -73,6 +74,7 @@ export function App() {
       if (e.data?.type === "open-pane" && e.data.paneId) go(paneHash(e.data.paneId));
       else if (e.data?.type === "open-view" && e.data.view === "stats") go("#/stats");
       else if (e.data?.type === "open-view" && e.data.view === "inbox") go("#/inbox");
+      else if (e.data?.type === "open-view" && e.data.view === "monitor") go("#/monitor");
     };
     navigator.serviceWorker?.addEventListener("message", on);
     return () => navigator.serviceWorker?.removeEventListener("message", on);
@@ -91,6 +93,7 @@ export function App() {
   if (route.name === "pins") return <AllPins />;
   if (route.name === "alerts") return <Alerts />;
   if (route.name === "inbox") return <Inbox />;
+  if (route.name === "monitor") return <Monitor />;
   if (route.name === "share") return <ShareTarget panes={panes.data} error={panes.error} />;
 
   return (
@@ -99,6 +102,7 @@ export function App() {
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
         <button className="icon-btn" data-track="Inbox" aria-label={inboxLabel(openGates, routines.data?.runs ?? [], refused)} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
+        <button className="icon-btn" data-track="Monitor" aria-label="Monitor: every pane, resources, issues and tomorrow's plan" title="Monitor" onClick={() => go("#/monitor")}><GaugeIcon /></button>
         <button className="icon-btn" data-track="This PC" aria-label="This PC: screen, volume, display" title="This PC" onClick={() => go("#/pc")}><MonitorIcon /></button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
         <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>

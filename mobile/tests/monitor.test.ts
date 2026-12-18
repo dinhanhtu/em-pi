@@ -1,0 +1,153 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildIssues, monPanes, type Monitor, type MonPane, type OpenTask, type SnapRow } from "../monitor.ts";
+import { parsePlan, parsePlanSettings, PlanService, planDay } from "../monitor-plan.ts";
+import type { PushPayload } from "../push.ts";
+
+const pane = (over: Partial<MonPane>): MonPane => ({ paneId: "%1", name: "api", folder: "api", agent: "omp", status: "idle", forMs: 5 * 60_000, model: null, contextPercent: null, branch: "main", changed: 0, ahead: 0, lastPrompt: null, ...over });
+const task = (over: Partial<OpenTask>): OpenTask => ({ task_id: "t1", feature_slug: "f", description: "Do it", status: "todo", phase: "build", project: "api", ...over }) as OpenTask;
+
+describe("buildIssues", () => {
+  test("a waiting pane and a failed task are high, and come before the medium ones", () => {
+    const issues = buildIssues([pane({ ahead: 2 }), pane({ paneId: "%2", name: "web", status: "attention" })], [task({ status: "failed" })], []);
+    expect(issues.map((i) => i.kind)).toEqual(["waiting", "task", "unpushed"]);
+    expect(issues[0]!.level).toBe("high");
+  });
+
+  test("many failed tasks of one project make one issue, not one each", () => {
+    const failed = ["a", "b", "c"].map((id) => task({ task_id: id, status: "failed", description: "" }));
+    const out = buildIssues([], [...failed, task({ task_id: "z", status: "failed", project: "web" })], []);
+    expect(out.map((i) => i.text)).toEqual(["api: 3 tasks failed, e.g. f", "web: task failed, Do it"]);
+  });
+
+  test("unpushed commits on a working pane are not an issue yet, and a short run is not long", () => {
+    expect(buildIssues([pane({ status: "working", ahead: 3, forMs: 10 * 60_000 })], [], [])).toEqual([]);
+  });
+
+  test("a run over an hour and a nearly full context are medium", () => {
+    const kinds = buildIssues([pane({ status: "working", forMs: 61 * 60_000, contextPercent: 90 })], [], []).map((i) => i.kind);
+    expect(kinds.sort()).toEqual(["context", "long"]);
+  });
+
+  test("a quota window under 20% is medium, under 10% high; a healthy one is silent", () => {
+    const w = (key: string, remaining: number) => ({ key, label: key, remaining, resetsAt: null });
+    const out = buildIssues([], [], [{ id: "claude", label: "Claude", windows: [w("5h", 15), w("7d", 5), w("month", 80)] }] as never);
+    expect(out.map((i) => [i.level, i.text])).toEqual([["high", "Claude 7d: 5% left"], ["med", "Claude 5h: 15% left"]]);
+  });
+});
+
+describe("monPanes", () => {
+  const row = (over: Partial<SnapRow>): SnapRow => ({ paneId: "%1", name: "", cwd: "/home/t/Develop/api", target: "s:1.0", agent: "omp", status: "working", lastChange: 900, runStart: 400, lastPrompt: null, context: { tokens: 50, window: 200 }, git: null, ...over });
+  test("keeps agent panes only, names them by folder, and measures a working pane from its run start", () => {
+    const [p, ...rest] = monPanes([row({}), row({ paneId: "%2", agent: null })], 1000);
+    expect(rest).toEqual([]);
+    expect([p!.name, p!.folder, p!.forMs, p!.contextPercent]).toEqual(["api", "api", 600, 25]);
+  });
+});
+
+describe("parsePlan", () => {
+  const panes = [pane({ paneId: "%1", name: "api" }), pane({ paneId: "%2", name: "web", folder: "web", status: "attention" })];
+  const open = [task({ task_id: "A", description: "Fix login" })];
+  const text = (lines: unknown[]) => `Here: ${JSON.stringify({ summary: "s", lines })} done`;
+
+  test("maps a known task id to its board title, rounds minutes, and keeps a follow-up that is not on a board", () => {
+    const p = parsePlan(text([{ task: "A", project: "x", minutes: 47, pane: 1, why: "w" }, { task: "Push commits", project: "api", minutes: 3, pane: 1, why: "" }]), panes, open, "2026-12-12", 1)!;
+    expect(p.lines.map((l) => [l.task, l.taskId, l.project, l.minutes, l.paneId])).toEqual([
+      ["Fix login", "A", "api", 45, "%1"],
+      ["Push commits", null, "api", 5, "%1"],
+    ]);
+  });
+
+  test("a pane that waits for the person, or one that does not exist, is never given work", () => {
+    const p = parsePlan(text([{ task: "A", minutes: 30, pane: 2 }, { task: "B", minutes: 30, pane: 9 }]), panes, open, "d", 1)!;
+    expect(p.lines.map((l) => l.paneId)).toEqual([null, null]);
+  });
+
+  test("a pane of another project is not given the task", () => {
+    const p = parsePlan(text([{ task: "A", minutes: 30, pane: 1 }, { task: "Tidy", project: "web", minutes: 30, pane: 1 }]), panes, open, "d", 1)!;
+    expect(p.lines.map((l) => l.paneId)).toEqual(["%1", null]);
+  });
+
+  test("text with no usable line is rejected", () => {
+    expect(parsePlan("no json", panes, open, "d", 1)).toBeNull();
+    expect(parsePlan(text([{ minutes: 5 }]), panes, open, "d", 1)).toBeNull();
+  });
+});
+
+describe("planDay", () => {
+  const at = Date.UTC(2026, 11, 11, 10, 30); // 17:30 in Bangkok
+  test("is tomorrow from midday on and today before it", () => {
+    expect(planDay("Asia/Bangkok", at)).toBe("2026-12-12");
+    expect(planDay("Asia/Bangkok", Date.UTC(2026, 11, 11, 2, 0))).toBe("2026-12-11");
+  });
+});
+
+describe("parsePlanSettings", () => {
+  const ok = { enabled: true, time: "17:30", tz: "Asia/Bangkok", notify: true, model: "" };
+  test("accepts a valid body and refuses a bad time, zone or model", () => {
+    expect(parsePlanSettings(ok)).toEqual(ok);
+    expect(parsePlanSettings({ ...ok, time: "25:00" })).toBeNull();
+    expect(parsePlanSettings({ ...ok, tz: "Mars/Base" })).toBeNull();
+    expect(parsePlanSettings({ ...ok, model: "bad model; rm" })).toBeNull();
+  });
+});
+
+describe("PlanService", () => {
+  const snapshot = (): Monitor => ({ at: 0, panes: [pane({})], projects: [], issues: [], open: [task({ task_id: "A" })], failedBoards: [] });
+  const make = (answer: string, clock: { now: number }) => {
+    const sent: PushPayload[] = [];
+    let asked = 0;
+    const svc = new PlanService(
+      async (p) => (sent.push(p), 1),
+      async () => snapshot(),
+      async () => (asked++, answer.startsWith("!") ? { ok: false as const, error: answer.slice(1) } : { ok: true as const, out: answer }),
+      join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"),
+      () => clock.now,
+    );
+    return { svc, sent, asks: () => asked };
+  };
+  const good = JSON.stringify({ summary: "s", lines: [{ task: "A", minutes: 60, pane: 1, why: "w" }] });
+  const settings = { enabled: true, time: "17:30", tz: "Asia/Bangkok", notify: true, model: "" };
+
+  test("writes one plan a day at its time and notifies once; before the time nothing runs", async () => {
+    const clock = { now: Date.UTC(2026, 11, 11, 9, 0) }; // 16:00 in Bangkok
+    const { svc, sent, asks } = make(good, clock);
+    svc.save(settings);
+    expect(await svc.tick()).toBe(false);
+    clock.now = Date.UTC(2026, 11, 11, 10, 31);
+    expect(await svc.tick()).toBe(true);
+    expect(await svc.tick()).toBe(false);
+    expect(asks()).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ view: "monitor", kind: "digest" });
+    expect(svc.get().plan).toMatchObject({ for: "2026-12-12", lines: [{ taskId: "A", minutes: 60, paneId: "%1" }] });
+  });
+
+  test("a failed scheduled plan is not retried that day and says so; a manual one does not push", async () => {
+    const clock = { now: Date.UTC(2026, 11, 11, 10, 31) };
+    const bad = make("!omp timed out", clock);
+    // saving after the time passed starts tomorrow, so save before it
+    clock.now = Date.UTC(2026, 11, 11, 9, 0);
+    bad.svc.save({ ...settings, time: "17:00" });
+    clock.now = Date.UTC(2026, 11, 11, 10, 31);
+    await bad.svc.tick();
+    await bad.svc.tick();
+    expect(bad.asks()).toBe(1);
+    expect(bad.sent[0]!.title).toContain("could not");
+    expect(bad.svc.get().status).toEqual({ state: "failed", error: "omp timed out" });
+
+    const manual = make(good, clock);
+    expect(await manual.svc.generate(false)).toBe(true);
+    expect(manual.sent).toEqual([]);
+  });
+
+  test("turned on after today's time, it waits for tomorrow instead of planning at once", async () => {
+    const clock = { now: Date.UTC(2026, 11, 11, 12, 0) };
+    const { svc, asks } = make(good, clock);
+    svc.save(settings);
+    expect(await svc.tick()).toBe(false);
+    expect(asks()).toBe(0);
+  });
+});

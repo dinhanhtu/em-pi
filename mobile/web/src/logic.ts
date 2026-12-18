@@ -674,11 +674,12 @@ export function alertSub(a: { kind: string | null; at: number; held: boolean; mu
   return [a.kind ? (ALERT_KINDS[a.kind] ?? a.kind) : "alert", agoLabel(a.at, now), a.held ? "held by snooze" : a.muted ? "pane muted, not sent" : ""].filter(Boolean).join(" · ");
 }
 
-/** Where tapping an alert in Recent alerts opens: its pane, Stats, or Inbox. */
+/** Where tapping an alert in Recent alerts opens: its pane, Stats, Inbox, or Monitor. */
 export function alertRoute(a: Pick<AlertItem, "paneId" | "view">): string | null {
   if (a.paneId) return paneHash(a.paneId);
   if (a.view === "stats") return "#/stats";
   if (a.view === "inbox") return "#/inbox";
+  if (a.view === "monitor") return "#/monitor";
   return null;
 }
 

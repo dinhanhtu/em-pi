@@ -21,6 +21,7 @@ export const BackIcon = () => svg(<path d="m15 18-6-6 6-6" />);
 export const WalkBackIcon = () => svg(<><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></>);
 export const WalkNextIcon = () => svg(<><path d="m13 7 5 5-5 5" /><path d="m6 7 5 5-5 5" /></>);
 export const MonitorIcon = () => svg(<><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M9 20h6M12 16v4" /></>);
+export const GaugeIcon = () => svg(<><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 18 4-6" /></>);
 export const PhoneIcon = () => svg(<><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></>);
 export const SearchIcon = () => svg(<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>);
 export const SelectIcon = () => svg(<><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></>);
