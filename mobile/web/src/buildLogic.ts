@@ -28,6 +28,17 @@ export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText:
 export const reloadsOnMove = (offered: string | null, declined: string | null, screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
   offered !== null && offered !== declined && reloadsQuietly(screen, focusedTag, boxHoldsText);
 
+export const IDLE_RELOAD_MS = 30_000;
+
+/**
+ * A build the banner offered is also taken when the person has touched nothing for 30 s on a quiet screen. The banner was still tapped
+ * about 20 times a day on the list and a pane, where the person stays while agents rebuild (no return to the app, no move to another screen);
+ * a microphone that is recording or transcribing holds its audio in the page, so it is never cut off.
+ */
+export const reloadsWhenIdle = (
+  offered: string | null, declined: string | null, screen: string, focusedTag: string, boxHoldsText: boolean, idleMs: number, micBusy: boolean,
+): boolean => idleMs >= IDLE_RELOAD_MS && !micBusy && reloadsOnMove(offered, declined, screen, focusedTag, boxHoldsText);
+
 /** The reload button's words: after a tap the page takes a second or more to come back through the tunnel, and with nothing changing the button was hit four times in one second (a rage tap in the usage log). */
 export const reloadButton = (reloading: boolean): { label: string; disabled: boolean } =>
   reloading ? { label: "Reloading…", disabled: true } : { label: "Reload", disabled: false };

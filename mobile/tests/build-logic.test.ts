@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bundleOf, holdsUnsavedText, isNewBuild, reloadButton, reloadsOnMove, reloadsQuietly } from "../web/src/buildLogic.ts";
+import { bundleOf, holdsUnsavedText, isNewBuild, reloadButton, reloadsOnMove, reloadsQuietly, reloadsWhenIdle } from "../web/src/buildLogic.ts";
 
 describe("reloadButton", () => {
   test("a reload under way shows it and cannot be tapped again", () => {
@@ -63,6 +63,23 @@ describe("reloadsOnMove", () => {
   test("a screen that loses state or a box holding text keeps the banner", () => {
     expect(reloadsOnMove("/assets/index-B.js", null, "session", "A", false)).toBe(false);
     expect(reloadsOnMove("/assets/index-B.js", null, "pane", "A", true)).toBe(false);
+  });
+});
+
+describe("reloadsWhenIdle", () => {
+  const B = "/assets/index-B.js";
+  test("an offered build is taken after 30 s without a touch on a quiet screen", () => {
+    expect(reloadsWhenIdle(B, null, "pane", "BODY", false, 30_000, false)).toBe(true);
+    expect(reloadsWhenIdle(B, null, "pane", "BODY", false, 29_999, false)).toBe(false);
+  });
+  test("a recording or transcription, a box holding text, a box in use, or Not now keeps the page", () => {
+    expect(reloadsWhenIdle(B, null, "pane", "BODY", false, 60_000, true)).toBe(false);
+    expect(reloadsWhenIdle(B, null, "pane", "BODY", true, 60_000, false)).toBe(false);
+    expect(reloadsWhenIdle(B, null, "pane", "TEXTAREA", false, 60_000, false)).toBe(false);
+    expect(reloadsWhenIdle(B, B, "pane", "BODY", false, 60_000, false)).toBe(false);
+  });
+  test("a screen that loses state keeps the banner however long it is left", () => {
+    expect(reloadsWhenIdle(B, null, "session", "BODY", false, 600_000, false)).toBe(false);
   });
 });
 
