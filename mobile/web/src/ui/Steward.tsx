@@ -67,8 +67,9 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
     </>
   );
 
-  // With a transcript bar on screen the status chip joins its row and the rest opens under it: one row less above the messages.
-  if (slots?.lead && slots.body) {
+  // On the pane page the status chip joins the top bar's row and the rest opens under it; until those spots exist there is nothing to show.
+  if (slots) {
+    if (!slots.lead || !slots.body) return null;
     return (
       <>
         {createPortal(

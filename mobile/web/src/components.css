@@ -631,6 +631,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .bar-lead:empty { display: none; }
 /* Docked in the top bar: the chip takes only what its figure needs, the pane's address gives way before the name does. */
 .topbar-slot { display: contents; }
+.bar-steward:has(.steward-docked:not(:empty)) { padding: 0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); }
 .topbar .bar-summary { flex: 0 1 auto; max-width: 42%; min-height: 44px; }
 .topbar:has(.bar-summary) h1 small { display: none; }
 .bar-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }

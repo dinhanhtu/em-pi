@@ -1,9 +1,9 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 /**
- * Spots the pane page lends to what lives further down: the top bar's slot takes the transcript bar's totals chip (so the
- * two share one row), and the transcript bar has a place for the steward's status chip and one for its details under the
- * row. They are reached through portals; without them each keeps its own row.
+ * Spots the pane page lends to what lives further down: the top bar's slot takes the steward's status chip and the
+ * transcript bar's totals chip (so they share its row), and a place under the top bar takes the steward's details. They are
+ * reached through portals; without them each keeps its own row.
  */
 interface Slots {
   bar: HTMLElement | null;
@@ -26,7 +26,13 @@ export function BarSlotsProvider({ children }: { children: ReactNode }) {
 
 export const useBarSlots = () => useContext(BarSlots);
 
-/** Where the top bar lends room to the transcript bar's chips; empty (and no space) when there is no transcript bar. */
+/** Where the top bar lends room: the steward's status chip first, then whatever the transcript bar docks. Empty, it takes no space. */
 export function TopbarSlot() {
-  return <span className="topbar-slot" ref={useBarSlots()?.setBar} />;
+  const slots = useBarSlots();
+  return <span className="topbar-slot" ref={slots?.setBar}><span className="bar-lead" ref={slots?.setLead} /></span>;
+}
+
+/** Under the top bar: the steward's details open here. */
+export function StewardBody() {
+  return <div className="bar-steward" ref={useBarSlots()?.setBody} />;
 }

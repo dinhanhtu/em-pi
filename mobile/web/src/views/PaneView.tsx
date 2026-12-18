@@ -25,10 +25,10 @@ import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { AskPanel } from "../ui/AskPanel.tsx";
 import { PaneImages } from "../ui/PaneImages.tsx";
 import { PaneName } from "../ui/PaneName.tsx";
-import { BackIcon, PinIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
+import { BackIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { Steward } from "../ui/Steward.tsx";
-import { BarSlotsProvider, TopbarSlot } from "../ui/barSlots.tsx";
+import { BarSlotsProvider, StewardBody, TopbarSlot } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
@@ -147,11 +147,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         if (alertsOpen) return <>{searchButton}{notifyButton}</>;
         return <button aria-pressed={finding || data!.watching} aria-expanded={false} aria-label="Search and Notify. Tap to change" onClick={() => setAlertsOpen(true)}>Search · {data!.watching ? "Watching" : "Notify"} {"\u25be"}</button>;
       })()}
-      {(() => {
-        const hasLater = !!data?.interactive;
-        const laterButton = <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>;
-        return hasLater ? laterButton : null;
-      })()}
     </>
   );
   return (
@@ -161,13 +156,12 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
         <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
         <TopbarSlot />
-        {data && (
-          <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
-        )}
+        {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
         {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
         {/* A mini pane has no tool row of its own: Tools sits up here and opens the panel below. */}
         {mini && <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "Tools"}</button>}
       </header>
+      <StewardBody />
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       {(!mini || more) && (
       <div className="pane-tools">
@@ -180,6 +174,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {more && (
           <div className="pane-more">
             {mini && primaryTools}
+            {data && <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>}
             {(() => {
               const miniButton = <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setLayoutOpen(false); }}>Mini</button>;
               if (reading) return miniButton;

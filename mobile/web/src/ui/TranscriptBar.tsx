@@ -45,7 +45,6 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
   };
   const head = (
     <>
-        <span className="bar-lead" ref={slots?.setLead} />
         {more ? (
           <button className="bar-summary" data-track="Session totals" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="bar-text">
@@ -68,7 +67,6 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
           <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
         </div>
       )}
-      <div className="bar-steward" ref={slots?.setBody} />
       {open && more && (
         <div className="bar-detail">
           {docked && (
