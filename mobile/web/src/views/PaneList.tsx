@@ -55,6 +55,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
   const ctx = cardContext(pane.context);
   const [error, setError] = useState<string | null>(null);
   const [override, setOverride] = useState<boolean | null>(null);
+  const [statsOpen, setStatsOpen] = useState(false);
   useEffect(() => setOverride(null), [collapseAll]);
   const collapsed = override ?? collapseAll;
   const replyText = pane.lastReplyMd ?? pane.lastReply;
@@ -114,10 +115,19 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
             <div className="project">{paneTitle(pane)}</div>
             <div className="sub">{pane.name ? `${projectOf(pane.cwd)} · ` : ""}{pane.target} · {pane.runStart ? `running ${runLength(pane.runStart)}` : timeAgo(pane.lastChange)}</div>
             {gitLabel(pane.git) && <div className="sub">{gitLabel(pane.git)}</div>}
-            {pane.totals && <div className="sub">{totalsLabel(pane.totals)}</div>}
-            {pane.totals && tokenSplit(pane.totals) && <div className="sub">{tokenSplit(pane.totals)}</div>}
-            {pane.context?.last && <div className="sub">{lastSplit(pane.context.last)}</div>}
-            {ctx && <div className="sub"><span className={`ctx ${ctx.tone}`}>{ctx.text}</span></div>}
+            {(pane.totals || pane.context?.last || ctx) && (
+              // Shut it is one line (cost and context, the two worth a glance); a tap lists the rest. The card is a link, so the tap must not follow it.
+              <button type="button" className={`stats-toggle${ctx ? ` ${ctx.tone}` : ""}`} aria-expanded={statsOpen} aria-label={statsOpen ? "Hide usage details" : "Show usage details"} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setStatsOpen(!statsOpen); }}>
+                {[pane.totals && totalsLabel(pane.totals).split(" \u00b7 ")[0], ctx?.text].filter(Boolean).join(" \u00b7 ")} {statsOpen ? "\u25b4" : "\u25be"}
+              </button>
+            )}
+            {statsOpen && (
+              <>
+                {pane.totals && <div className="sub">{totalsLabel(pane.totals)}</div>}
+                {pane.totals && tokenSplit(pane.totals) && <div className="sub">{tokenSplit(pane.totals)}</div>}
+                {pane.context?.last && <div className="sub">{lastSplit(pane.context.last)}</div>}
+              </>
+            )}
           </div>
           {pane.context?.provider === ALIBABA && <span className="chip agent">alibaba</span>}
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
