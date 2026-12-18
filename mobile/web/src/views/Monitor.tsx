@@ -31,11 +31,42 @@ function PaneRow({ p }: { p: MonPane }) {
 
 type EditLine = (index: number, edit: { stage?: number; paneId?: string | null; skip?: boolean }) => Promise<void>;
 
+/** Skip, stage and pane of one task: shut it is one chip, and changing any of them shuts it again. */
+function LineEdit({ l, panes, stages, edit }: { l: PaneWork["lines"][number]; panes: MonPane[]; stages: number; edit: EditLine }) {
+  const [open, setOpen] = useState(false);
+  const change = (c: Parameters<EditLine>[1]) => {
+    setOpen(false);
+    void edit(l.index, c);
+  };
+  if (!open) return <button className="mon-line-chip" aria-expanded={false} aria-pressed={!!l.skip} aria-label={`Change ${l.task}`} onClick={() => setOpen(true)}>{l.skip ? "Skipped" : "Skip"} {"\u00b7"} Stage {stageNo(l)} {"\u00b7"} Pane {"\u25be"}</button>;
+  return (
+    <div className="mon-line-edit">
+      <label className="mon-skip">
+        <input type="checkbox" aria-label={`Skip ${l.task}`} checked={!!l.skip} onChange={(e) => change({ skip: e.target.checked })} />
+        Skip
+      </label>
+      <label>Stage
+        <select aria-label={`Stage of ${l.task}`} value={stageNo(l)} onChange={(e) => change({ stage: Number(e.target.value) })}>
+          {Array.from({ length: stages }, (_, k) => k + 1).map((st) => <option key={st} value={st}>{st}{st === 1 ? " (first)" : ""}</option>)}
+        </select>
+      </label>
+      <label>Pane
+        <select aria-label={`Pane of ${l.task}`} value={l.paneId ?? ""} onChange={(e) => change({ paneId: e.target.value || null })}>
+          <option value="">none yet</option>
+          {panes.map((p) => <option key={p.paneId} value={p.paneId} disabled={p.status === "attention"}>{p.name}{p.status === "attention" ? " (waiting)" : ""}</option>)}
+        </select>
+      </label>
+      <button aria-label="Hide the task options" onClick={() => setOpen(false)}>{"\u00d7"}</button>
+    </div>
+  );
+}
+
 function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; panes: MonPane[]; stages: number; edit: EditLine }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
   const [model, setModel] = useState("");
   const [pinTo, setPinTo] = useState("");
   const [open, setOpen] = useState(true);
+  const [optsOpen, setOptsOpen] = useState(false);
   const { ask, node } = useAsk();
   // Which account the pane is on is the reason to pick a model: a provider prefix (anthropic/…, alibaba-token-plan/…) moves the pane to that plan.
   const account = usePoll<PaneAccount>(g.paneId ? `/api/panes/${encodeURIComponent(g.paneId)}/account` : null, 60_000);
@@ -70,28 +101,12 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
           <li key={l.index} className={l.skip ? "mon-skipped" : undefined}>
             <span>{l.task}</span>
             <small><strong className={l.paneId ? "mon-to" : "mon-to bad"}>{l.paneId ? `→ ${l.pane}` : "→ no pane yet"}</strong> · {[l.project, hoursLabel(l.minutes), l.why].filter(Boolean).join(" · ")}</small>
-            <div className="mon-line-edit">
-              <label className="mon-skip">
-                <input type="checkbox" aria-label={`Skip ${l.task}`} checked={!!l.skip} onChange={(e) => void edit(l.index, { skip: e.target.checked })} />
-                Skip
-              </label>
-              <label>Stage
-                <select aria-label={`Stage of ${l.task}`} value={stageNo(l)} onChange={(e) => void edit(l.index, { stage: Number(e.target.value) })}>
-                  {Array.from({ length: stages }, (_, k) => k + 1).map((s) => <option key={s} value={s}>{s}{s === 1 ? " (first)" : ""}</option>)}
-                </select>
-              </label>
-              <label>Pane
-                <select aria-label={`Pane of ${l.task}`} value={l.paneId ?? ""} onChange={(e) => void edit(l.index, { paneId: e.target.value || null })}>
-                  <option value="">none yet</option>
-                  {panes.map((p) => <option key={p.paneId} value={p.paneId} disabled={p.status === "attention"}>{p.name}{p.status === "attention" ? " (waiting)" : ""}</option>)}
-                </select>
-              </label>
-            </div>
+            <LineEdit l={l} panes={panes} stages={stages} edit={edit} />
           </li>
         ))}
       </ol>
-      {g.paneId !== null && state !== "sent" && <ModelField label="Implement with (optional)" placeholder={`keep ${who?.who ?? "its model"}`} value={model} onChange={setModel} disabled={state === "sending"} hint="Typed as /model <name> before the plan. The provider in the name picks the account plan; the pane must be idle." />}
-      {g.paneId !== null && state !== "sent" && account.data?.pinChoices && (
+      {optsOpen && g.paneId !== null && state !== "sent" && <ModelField label="Implement with (optional)" placeholder={`keep ${who?.who ?? "its model"}`} value={model} onChange={setModel} disabled={state === "sending"} hint="Typed as /model <name> before the plan. The provider in the name picks the account plan; the pane must be idle." />}
+      {optsOpen && g.paneId !== null && state !== "sent" && account.data?.pinChoices && (
         <label>Claude account (optional)
           <select aria-label="Claude account" value={pinTo} disabled={state === "sending"} onChange={(e) => setPinTo(e.target.value)}>
             <option value="">keep {who?.who ?? "its account"}</option>
@@ -103,6 +118,7 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
       {g.paneId !== null && state !== "sent" && (
         <div className="actions">
           <button className="primary" data-track="Monitor send" disabled={state === "sending" || g.lines.every((l) => l.skip)} onClick={() => void send()}>{state === "sending" ? "Sending…" : `Send to ${g.pane}`}</button>
+          <button aria-expanded={optsOpen} aria-pressed={!!model.trim() || !!pinTo} onClick={() => setOptsOpen(!optsOpen)}>{account.data?.pinChoices ? "Model \u00b7 Account" : "Model"} {optsOpen ? "\u25b4" : "\u25be"}</button>
         </div>
       )}
       {state === "sent" && <small className="ok">Sent to {g.pane}.</small>}
@@ -171,6 +187,7 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
   useEffect(() => setFast(working || autoOn), [working, autoOn]);
   const [form, setForm] = useState<PlanData["settings"] | null>(null);
   const [saved, setSaved] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     if (plan.data && !form) setForm(plan.data.settings);
   }, [plan.data, form]);
@@ -240,8 +257,6 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
       {working && <p className="muted" role="status">Writing the plan…</p>}
       {status?.state === "failed" && <div className="error" role="alert">{status.error}</div>}
       {error && <div className="error" role="alert">{error}</div>}
-      <PaneScope panes={panes} chosen={plan.data?.settings.paneIds ?? null} onChange={(ids) => void choose(ids)} />
-      {form && <ModelField label="Plan with (optional)" placeholder="omp's own default" withAgy value={form.model} onChange={(v) => { setSaved(false); setForm({ ...form, model: v }); }} disabled={working || autoOn} hint="The model that writes the plan and answers the talk below, used for Plan now, Auto and the daily plan. Pick agy/… to ask agy instead of omp. If the plan could not be read, try another." />}
       <div className="actions">
         <button className="primary" data-track="Monitor plan now" disabled={working || autoOn} onClick={() => void now()}>{p ? "Plan again" : "Plan now"}</button>
         {autoOn ? (
@@ -249,8 +264,19 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
         ) : (
           <button data-track="Monitor auto start" disabled={working} onClick={() => void runAuto("start")}>Plan and run automatically</button>
         )}
+        {form && <button aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>Plan settings {settingsOpen ? "\u25b4" : "\u25be"}</button>}
       </div>
-      <p className="muted">Plan now, then talk it over and Send each pane yourself. Or run automatically: it plans from the quota left and types each stage into the open panes, and stops with a notification if a pane waits or a quota drops below 20%.</p>
+      {settingsOpen && form && (
+        <div className="mon-settings">
+          <PaneScope panes={panes} chosen={plan.data?.settings.paneIds ?? null} onChange={(ids) => void choose(ids)} />
+          <ModelField label="Plan with (optional)" placeholder="omp's own default" withAgy value={form.model} onChange={(v) => { setSaved(false); setForm({ ...form, model: v }); }} disabled={working || autoOn} hint="The model that writes the plan and answers the talk below, used for Plan now, Auto and the daily plan. Pick agy/… to ask agy instead of omp. If the plan could not be read, try another." />
+          <label><input type="checkbox" checked={form.enabled} onChange={(e) => { setSaved(false); setForm({ ...form, enabled: e.target.checked }); }} /> Write it every day</label>
+          <label>At <input type="time" value={form.time} onChange={(e) => { setSaved(false); setForm({ ...form, time: e.target.value }); }} /></label>
+          <label><input type="checkbox" checked={form.notify} onChange={(e) => { setSaved(false); setForm({ ...form, notify: e.target.checked }); }} /> Notify me when it is ready</label>
+          <div className="actions"><button onClick={() => void save()}>Save</button><button onClick={() => setSettingsOpen(false)}>Close</button>{saved && <small className="ok">Saved.</small>}</div>
+        </div>
+      )}
+      <p className="muted">Plan now, then Send each pane yourself, or run it automatically: it stops with a notification if a pane waits or a quota drops below 20%.</p>
       {auto?.state === "planning" && <p className="muted" role="status">Auto run: writing the plan…</p>}
       {auto?.state === "running" && <p role="status">Auto run: stage {auto.stage} is going.</p>}
       {auto?.state === "stopped" && <div className="error" role="status">Auto run stopped. {auto.message}</div>}
@@ -264,15 +290,6 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
       )}
       {p && planByPane(p.lines).map((g) => <WorkCard key={g.paneId ?? "none"} g={g} day={p.for} panes={panes} stages={Math.min(9, Math.max(...p.lines.map(stageNo)) + 1)} edit={edit} />)}
       {p && <DiscussBox chat={p.chat ?? []} working={working || autoOn} onSent={plan.reload} onError={setError} />}
-      {form && (
-        <details className="mon-settings">
-          <summary>Daily plan settings</summary>
-          <label><input type="checkbox" checked={form.enabled} onChange={(e) => { setSaved(false); setForm({ ...form, enabled: e.target.checked }); }} /> Write it every day</label>
-          <label>At <input type="time" value={form.time} onChange={(e) => { setSaved(false); setForm({ ...form, time: e.target.value }); }} /></label>
-          <label><input type="checkbox" checked={form.notify} onChange={(e) => { setSaved(false); setForm({ ...form, notify: e.target.checked }); }} /> Notify me when it is ready</label>
-          <div className="actions"><button onClick={() => void save()}>Save</button>{saved && <small className="ok">Saved.</small>}</div>
-        </details>
-      )}
     </section>
   );
 }

@@ -742,6 +742,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .mon-to { font-weight: 600; }
 .mon-skipped > span, .mon-skipped > small:first-of-type { text-decoration: line-through; opacity: .55; }
 .mon-skip input { width: 22px; height: 22px; }
+.mon-line-chip { margin-top: 4px; font-size: 13px; }
 .mon-line-edit { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 4px; }
 .mon-line-edit label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .mon-line-edit select { min-height: 36px; max-width: 150px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: inherit; font: inherit; font-size: 14px; }
