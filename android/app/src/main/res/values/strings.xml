@@ -12,6 +12,7 @@
     <string name="wording_bad_link">That is not a valid Wording helper link: it needs an https address on your tailnet (.ts.net) and a token.</string>
     <string name="mic_settings">Turn on Microphone for em-pi on the next screen.</string>
     <string name="no_picker">This phone has no app that can pick a picture.</string>
+    <string name="camera_failed">The camera did not start (%1$s). Pick a picture instead.</string>
     <string name="picker_lost">The app was restarted while you picked the file. Pick it again.</string>
     <string name="picker_empty">The picker returned no file (%1$s). Pick it again.</string>
     <string name="pair_failed">The code expired or was already used. Make a new QR code.</string>

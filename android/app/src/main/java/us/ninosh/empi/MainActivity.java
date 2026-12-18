@@ -452,7 +452,8 @@ public final class MainActivity extends Activity {
                 pickAt = i;
                 return true;
             } catch (RuntimeException e) {
-                // No app handles this request: try the next.
+                // No app handles this request: try the next. A camera that cannot start says why, or the gallery that follows looks like a bug.
+                if (i == 0 && shot != null) Toast.makeText(this, getString(R.string.camera_failed, e.getClass().getSimpleName() + ": " + e.getMessage()), Toast.LENGTH_LONG).show();
             }
         }
         return false;

@@ -166,12 +166,12 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <div className="pane-tools">
           <div className="pane-more">
             {primaryTools}
-            {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setMore(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
             {data?.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
             {placesTool}
             {alertsTool}
             {data && (settingsOpen ? (
               <>
+                {data.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setSettingsOpen(false); setMore(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
                 <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => { setSettingsOpen(false); void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null })); }}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>
                 <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setSettingsOpen(false); }}>Mini</button>
                 {!reading && <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setSettingsOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>}
@@ -191,7 +191,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
-              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null} aria-label="Settings: layout, text size, back after send, name, pin, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
+              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null || later || waiting.length > 0} aria-label="Settings: layout, text size, back after send, name, pin, later, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
             ))}
           </div>
       </div>
