@@ -319,7 +319,7 @@ Spec: `specs/002-session-transcripts/`.
   kept results. The line under the box says how many sessions were
   covered, and when time ran out, that the list is not complete; pick one agent
   to go further.
-- **Quick keys** are one scrolling row (Esc, Enter, arrows, Tab, ^C, y, n,
+- **Quick keys** are one scrolling row, shared with the reply style and saved messages (on a shell, the recent commands) so a phone spends one bar on them (Esc, Enter, arrows, Tab, ^C, y, n,
   Ctrl, Alt, brackets, backspace, then the extra keys behind the dots button).
   Hold an arrow, backspace, the Del or a page key and it keeps sending, as on a keyboard: repeats start after
   half a second of holding, one every 0.12 s, and stop when you let go or slide off. A tap is unchanged, and
@@ -825,7 +825,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   line with the removed and added lines under `@@ line N` headers (context rows dropped; one block per file for a
   multi-file edit; `editResultDiff`). Sessions written before omp recorded that keep the plain result text. A diff is cut at 200 lines or 6 000 characters, saying how many lines
   are left (`tool-diff.ts`, `Entry.diff`). Search, pins and exports still use the one-line text.
-- **Saved messages** (chips above the message box in a pane's view): `continue`, `yes`, `run the tests`,
+- **Saved messages** (chips in the quick keys' row above the message box in a pane's view; a row of their own when the keys are hidden): `continue`, `yes`, `run the tests`,
   `commit and push`, `logwork 8h for this project`, `check the new srs on sharepoint` and
   `update daily report for today, create new file if needed` to begin with. A tap puts the text in the message box
   (added after what is already typed), so you can change it and a stray tap sends nothing. *Edit* at the end of the row

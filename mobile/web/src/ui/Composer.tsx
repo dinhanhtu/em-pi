@@ -16,6 +16,7 @@ import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
 import { useGhost } from "./useGhost.ts";
 import "./composer.css";
+import "./keyrow.css";
 import { SnippetBar } from "./SnippetBar.tsx";
 
 // One scrolling row. Enter, arrows, ^C, y and n are not here: the key pad has the movement keys, and Ctrl then c sends ^C.
@@ -65,8 +66,18 @@ interface Props {
   onSend: (text: string) => Promise<void | false>;
 }
 
-/** `children` are more keys at the end of the same row. Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
-export function QuickKeys({ onKey, mods, onMods, padKey, children }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void; padKey: string; children?: ReactNode }) {
+/** Chips that share the quick keys' row: `before` ahead of the keys, `after` behind them. */
+export interface KeySlots {
+  before?: ReactNode;
+  after?: ReactNode;
+}
+
+/**
+ * `children` are more keys after the \u22ef key. `before` and `after` are other chips that ride in the same one scrolling row (the reply
+ * style and saved messages, or the recent commands), so a phone spends one bar on them instead of two.
+ * Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box.
+ */
+export function QuickKeys({ onKey, mods, onMods, padKey, before, after, children }: Pick<Props, "onKey"> & KeySlots & { mods: Mods; onMods: (m: Mods) => void; padKey: string; children?: ReactNode }) {
   const arm = (name: keyof Mods, label: string) => (
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
@@ -77,9 +88,15 @@ export function QuickKeys({ onKey, mods, onMods, padKey, children }: Pick<Props,
   const [dx, dy] = spot.split(",").map(Number);
   const [pad, setPad] = useStoredFlag("pane-key-pad", true);
   const row = useRef<HTMLDivElement>(null);
+  const moreKey = useRef<HTMLButtonElement>(null);
   const open = (on: boolean) => {
     setMore(on);
-    if (on) requestAnimationFrame(() => row.current?.scrollTo({ left: row.current.scrollWidth, behavior: "smooth" }));
+    // To the \u22ef key, not the row's end: the chips after the keys would otherwise be what the scroll lands on.
+    if (on) requestAnimationFrame(() => {
+      const r = row.current;
+      const b = moreKey.current;
+      if (r && b) r.scrollTo({ left: r.scrollLeft + b.getBoundingClientRect().left - r.getBoundingClientRect().left - 8, behavior: "smooth" });
+    });
   };
   // Movement keys keep sending while held; a tap still sends once, with the modifiers armed at press time.
   const hold = useKeyHold(onKey);
@@ -120,14 +137,18 @@ export function QuickKeys({ onKey, mods, onMods, padKey, children }: Pick<Props,
       </div>
     )}
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
+      {before}
+      {before && <span className="keys-sep" aria-hidden />}
       <ArrowPad onKey={onKey} />
       <button aria-pressed={pad} aria-label="Key pad" data-track="Key pad" onClick={() => setPad(!pad)}>Pad</button>
       {KEYS.map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {arm("ctrl", "Ctrl")}
       {arm("alt", "Alt")}
-      <button aria-pressed={more} aria-expanded={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
+      <button ref={moreKey} aria-pressed={more} aria-expanded={more} aria-label="More keys" onClick={() => open(!more)}>{"\u22ef"}</button>
       {more && [...AFTER_MODS, ...MORE].map(([label, key, name]) => <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
       {more && children}
+      {after && <span className="keys-sep" aria-hidden />}
+      {after}
     </div>
     </>
   );
@@ -138,7 +159,7 @@ export function QuickKeys({ onKey, mods, onMods, padKey, children }: Pick<Props,
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods = NO_MODS, onModKey }: Pick<Props, "onSend"> & { draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods = NO_MODS, onModKey, keyRow }: Pick<Props, "onSend"> & { keyRow?: (slots: KeySlots) => ReactNode; draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   // The agent learns from earlier messages, so its offer can start with the mode note it saw; the chosen mode adds its own on send.
   const ghost = offered ? splitReplyMode(offered).body.trim() || null : null;
   const [text, setText] = useDraft(draftKey);
@@ -220,24 +241,32 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
 
   const stop = working && !text.trim() && files.length === 0 && uploading === 0;
 
+  // Opened, the recent commands are the row's chips after the keys: bring the first into view instead of leaving them off to the right.
+  const firstRecent = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (recentOpen) firstRecent.current?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" });
+  }, [recentOpen]);
+  // Shut it is one chip; a tap lists the commands, and choosing one (or forgetting them) shuts it again.
+  const recentChips = shell && recent.length > 0 && (recentOpen ? (
+    <>
+      {recent.map((cmd, i) => <button key={cmd} ref={i === 0 ? firstRecent : undefined} title={cmd} onClick={() => { setText(cmd); setRecentOpen(false); box.current?.focus(); }}>{cmd}</button>)}
+      <button aria-label="Forget recent commands" onClick={() => { forget(); setRecentOpen(false); }}>{"\u00d7"}</button>
+    </>
+  ) : (
+    <button aria-pressed aria-expanded={false} aria-label="Recent commands. Tap to list" onClick={() => setRecentOpen(true)}>{"\u21ba"} Recent ({recent.length}) {"\u25be"}</button>
+  ));
+
+  const modeChips = modeKey ? <span className="keys-group" role="group" aria-label="Answer style"><ReplyModeChips mode={mode} onChange={setMode} /></span> : undefined;
+
   return (
     <>
       <AttachmentStrip pics={pics} />
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
-      {shell && recent.length > 0 && (
-        <div className="keys recent-cmds" role="toolbar" aria-label="Recent commands">
-          {/* Shut it is one chip; a tap lists the commands, and choosing one (or forgetting them) shuts it again. */}
-          {recentOpen ? (
-            <>
-              {recent.map((cmd) => <button key={cmd} title={cmd} onClick={() => { setText(cmd); setRecentOpen(false); box.current?.focus(); }}>{cmd}</button>)}
-              <button aria-label="Forget recent commands" onClick={() => { forget(); setRecentOpen(false); }}>{"\u00d7"}</button>
-            </>
-          ) : (
-            <button aria-pressed aria-expanded={false} aria-label="Recent commands. Tap to list" onClick={() => setRecentOpen(true)}>{"\u21ba"} Recent ({recent.length}) {"\u25be"}</button>
-          )}
-        </div>
-      )}
-      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={modeKey ? <ReplyModeChips mode={mode} onChange={setMode} /> : undefined} />}
+      {/* With the keys shown they own the one row and the chips ride in it; with them hidden the chips keep a row of their own. */}
+      {shell && (keyRow
+        ? keyRow({ after: recentChips && <span className="keys-group recent-cmds" role="group" aria-label="Recent commands">{recentChips}</span> })
+        : recentChips && <div className="keys recent-cmds" role="toolbar" aria-label="Recent commands">{recentChips}</div>)}
+      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={keyRow ? undefined : modeChips} host={keyRow ? (chips) => keyRow({ before: modeChips, after: chips }) : undefined} />}
       <form className={shell ? "composer" : "composer composer-stack"} data-tools={shell ? undefined : toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>}
         {!shell && (

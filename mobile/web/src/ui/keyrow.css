@@ -1,0 +1,7 @@
+/* The reply style, saved messages and recent commands ride in the quick keys' one scrolling row (.keys, components.css).
+   The groups add no box of their own, so the row stays one flat run of buttons to scroll. */
+.keys-group { display: contents; }
+.keys-sep { flex: none; align-self: center; width: 1px; height: 24px; margin: 0 5px; background: var(--border); }
+/* The keys are monospace and narrow; a chip is a word or a sentence and sizes to it. */
+.keys .chip-btn { min-width: 0; max-width: 70vw; padding: 0 14px; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keys .chip-btn.snippet-edit:not([aria-pressed="true"]) { color: var(--muted); }
