@@ -239,12 +239,10 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       )}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={modeKey ? <ReplyModeChips mode={mode} onChange={setMode} /> : undefined} />}
       <form className={shell ? "composer" : "composer composer-stack"} data-tools={shell ? undefined : toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        {!shell && <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach, recent pictures and voice" : "Show attach, recent pictures and voice"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>}
-        {/* Kept mounted when shut: a recording in progress must not be dropped by hiding its button. */}
+        {!shell && <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>}
         {!shell && (
           <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
             <AttachButton pics={pics} />
-            <MicButton onText={useSnippet} disabled={busy || uploading > 0} />
           </span>
         )}
         <ClearField value={text} label={shell ? "Clear the command" : "Clear the message"} onClear={() => { setText(""); box.current?.focus(); }}>
@@ -272,6 +270,8 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
           }}
         />
         <GhostLayer line={text} ghost={ghostBox} />
+        {/* Inside the box, so a recording in progress is always in view and the row has one control fewer. */}
+        {!shell && <span className="field-mic"><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
         </ClearField>
         {stop ? (
           <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>

@@ -1,4 +1,4 @@
-/* Attach, recent and mic sit behind one + button on a phone, so the shut composer is a single row. Opened, they would
+/* Attach and recent sit behind one + button on a phone, so the shut composer is a single row. Opened, they would
    leave the box ~120px wide, too narrow for a suggestion: the field then takes a row of its own and they sit below it. */
 .composer-more { display: none; font-size: 24px; line-height: 1; }
 .composer-tools { display: contents; }
@@ -12,3 +12,16 @@
 @media (min-width: 601px) {
   .composer-tools[hidden] { display: contents; }
 }
+
+/* The mic sits inside the message box, left of the clear button. The box makes room only when a mic exists. */
+.clearable > .field-mic { position: absolute; right: 6px; top: 6px; display: inline-flex; align-items: center; z-index: 1; }
+.clearable.filled > .field-mic { right: 42px; }
+.composer .field-mic .mic-btn { width: 32px; height: 32px; min-width: 0; min-height: 0; border-radius: 50%; border: 0; background: transparent; box-shadow: none; }
+.composer .field-mic .mic-btn svg { width: 20px; height: 20px; }
+.composer .field-mic .mic-btn.recording { background: var(--bad); }
+.composer .field-mic .mic-engine { width: 24px; min-width: 24px; height: 32px; min-height: 0; border: 0; background: transparent; box-shadow: none; }
+.composer .field-mic .mic-err { position: absolute; right: 0; bottom: calc(100% + 6px); width: max-content; max-width: 78vw; margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface-bar); border: 1px solid var(--border); }
+.clearable:has(.field-mic .mic-btn) > textarea { padding-right: 46px; }
+.clearable.filled:has(.field-mic .mic-btn) > textarea { padding-right: 84px; }
+.clearable:has(.field-mic .mic-engine) > textarea { padding-right: 70px; }
+.clearable.filled:has(.field-mic .mic-engine) > textarea { padding-right: 108px; }
