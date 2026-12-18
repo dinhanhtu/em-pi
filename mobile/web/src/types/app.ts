@@ -24,6 +24,10 @@ export interface AskField {
   options: { label: string; description?: string; checked: boolean; disabled: boolean }[];
   /** The question takes a typed answer (omp's "Other" row). */
   other?: boolean;
+  /** A one-line text box instead of options. */
+  text?: { value: string; placeholder?: string; pattern?: string; required: boolean; minLength?: number; maxLength?: number };
+  /** The sentence above a text box. */
+  hint?: string;
 }
 
 export interface AskDeckCard {

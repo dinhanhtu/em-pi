@@ -644,7 +644,12 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   **Claude Code choices** (`AskUserQuestion`, plan implementation choices, and *Review your answers*, excluding Yes/No
   approvals which stay in the approval card) also appear in `AskPanel` via `parseClaudeAsk`: single-select, multi-select
   checkboxes, and *Type something* / *Other* rows walk the cursor and press `Space`/`Enter`/`Tab`.
-  A form with a text box or dropdown, and per-option notes on radio/checkbox forms, are left to the terminal (the card says so).
+  **Text boxes** (`<input type="text|email|url|tel|search|number" name=…>`, labelled by its `<label>` or the paragraph above)
+  show as a one-line field in the same card, among the other questions in document order. A box is one row on omp's cursor:
+  the server moves to it, clears any starting value (`End`, `Ctrl+U`), types the text, and a lone box is submitted with
+  `Enter`. A value the box's `required`, `pattern`, `minlength` or `maxlength` would refuse is held back in the card and refused by the
+  server, since omp would silently not send the form. Autopilot and the terminal strip leave such a form to you.
+  A form with a dropdown, textarea, password box or unnamed box, and per-option notes on radio/checkbox forms, are left to the terminal (the card says so).
   Verified against omp 19.4.3 / 19.7.0; a different release may move keys.
 - **Approve or deny an omp tool prompt** (omp asks "Allow tool: bash" before running a tool it was not told to trust; it
   shows only on screen, so `approval.ts` reads it from the pane). In an omp pane the card above the keys shows the tool,

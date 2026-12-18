@@ -1,5 +1,5 @@
-// omp's `ask` tool shows an HTML form: radio/checkbox groups and `<booldeck>` swipe cards.
-// Anything else (text boxes, dropdowns, textareas) is marked unsupported and left to the terminal.
+// omp's `ask` tool shows an HTML form: radio/checkbox groups, one-line text boxes and `<booldeck>` swipe cards.
+// Anything else (dropdowns, textareas, password boxes) is marked unsupported and left to the terminal.
 
 export interface AskOption {
   label: string;
@@ -7,10 +7,24 @@ export interface AskOption {
   checked: boolean;
   disabled: boolean;
 }
+/** A one-line text box. */
+export interface AskText {
+  /** What the box holds before anyone types; omp puts the cursor at its start. */
+  value: string;
+  placeholder?: string;
+  pattern?: string;
+  required: boolean;
+  minLength?: number;
+  maxLength?: number;
+}
 export interface AskField {
   question: string;
   multi: boolean;
+  /** Always empty for a text box. */
   options: AskOption[];
+  text?: AskText;
+  /** The sentence above a text box, when the box has a label of its own. */
+  hint?: string;
 }
 export interface AskDeckCard {
   name: string;
@@ -34,6 +48,24 @@ const decode = (s: string) =>
 const clean = (s: string) => decode(s).replace(/\s+/g, " ").trim();
 const FLAT_TAGS = new Set(["select", "textarea"]);
 const IGNORED_INPUTS = new Set(["hidden", "submit", "button", "reset", "image", "file"]);
+const TEXT_INPUTS = new Set(["text", "email", "url", "tel", "search", "number"]);
+
+/** Why `value` would not pass the box's own rules (omp leaves such a form unsent), or null. */
+export function textProblem(t: AskText, value: string): string | null {
+  if (!value) return t.required ? "Required" : null;
+  if (t.minLength !== undefined && value.length < t.minLength) return `At least ${t.minLength} characters`;
+  if (t.maxLength !== undefined && value.length > t.maxLength) return `At most ${t.maxLength} characters`;
+  if (t.pattern) {
+    try {
+      if (!new RegExp(`^(?:${t.pattern})$`, "v").test(value)) return "Does not match the format";
+    } catch {
+      // A pattern the browser would ignore too.
+    }
+  }
+  return null;
+}
+
+const intAttr = (v: string | undefined) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : undefined);
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -108,6 +140,8 @@ export function parseAskForm(html: string): AskForm {
   let lastText = "";
   let label: { text: string; of: string; pending: { option: AskOption; fallback: string }[] } | null = null;
   const loose: { option: AskOption; id: string }[] = [];
+  const looseText: { field: AskField; id: string; before: string }[] = [];
+  let boxes = 0;
 
   for (const t of html.match(/<!--[\s\S]*?-->|<[^>]+>|[^<]+/g) ?? []) {
     if (t.startsWith("<!--")) continue;
@@ -137,6 +171,29 @@ export function parseAskForm(html: string): AskForm {
       const a = attrs(t);
       const type = (a.type ?? "text").toLowerCase();
       if (IGNORED_INPUTS.has(type)) continue;
+      if (TEXT_INPUTS.has(type)) {
+        // omp counts only named fields, which would put "N of M answered" out of step.
+        if (!a.name) supported = false;
+        const own = label ? clean(label.text) : "";
+        const question = own || clean(a["aria-label"] ?? "") || clean(a.placeholder ?? "") || lastText || (a.name ?? "");
+        const field: AskField = {
+          question,
+          multi: false,
+          options: [],
+          text: {
+            value: clean(a.value ?? ""),
+            required: "required" in a,
+            ...(a.placeholder && { placeholder: clean(a.placeholder) }),
+            ...(a.pattern && { pattern: a.pattern }),
+            ...(intAttr(a.minlength) !== undefined && { minLength: intAttr(a.minlength)! }),
+            ...(intAttr(a.maxlength) !== undefined && { maxLength: intAttr(a.maxlength)! }),
+          },
+          ...(lastText && lastText !== question && { hint: lastText }),
+        };
+        fields.set(`text\0${boxes++}`, field);
+        if (!own && a.id) looseText.push({ field, id: a.id, before: lastText });
+        continue;
+      }
       if (type !== "radio" && type !== "checkbox") {
         supported = false;
         continue;
@@ -155,17 +212,24 @@ export function parseAskForm(html: string): AskForm {
     }
   }
   for (const l of loose) l.option.label = forText.get(l.id) ?? l.option.label;
+  for (const l of looseText) {
+    const own = forText.get(l.id);
+    if (!own) continue;
+    l.field.question = own;
+    if (l.before && l.before !== own) l.field.hint = l.before;
+    else delete l.field.hint;
+  }
   const list = [...fields.values()];
   // A field with nothing to choose is skipped by omp's cursor, which would put the keys out of step.
-  return { fields: list, supported: supported && list.length > 0 && list.every((f) => f.options.some((o) => !o.disabled)) };
+  return { fields: list, supported: supported && list.length > 0 && list.every((f) => f.text || f.options.some((o) => !o.disabled)) };
 }
 
 /** omp adds a free-text "Other" row to a group, unless one of the options already says so. */
 export const otherRow = (f: AskField) => f.options.length >= 2 && !f.options.some((o) => /^\s*other\b/i.test(o.label));
 /** The rows omp's cursor visits in a field: its enabled options, then "Other" unless an option already says so. */
-const rowCount = (f: AskField) => f.options.filter((o) => !o.disabled).length + (otherRow(f) ? 1 : 0);
+const rowCount = (f: AskField) => (f.text ? 1 : 0) + f.options.filter((o) => !o.disabled).length + (otherRow(f) ? 1 : 0);
 
-export type AskKey = "Up" | "Down" | "Left" | "Right" | "Enter" | "Space" | "Escape" | "Tab" | "C-u";
+export type AskKey = "Up" | "Down" | "Left" | "Right" | "Enter" | "Space" | "Escape" | "Tab" | "C-u" | "End";
 /** A key, or text typed into the box a row opens. */
 export type AskStep = AskKey | { text: string };
 export type DeckAction = "yes" | "no" | "skip" | "back" | "submit";
@@ -196,6 +260,9 @@ export interface AskPlan {
  * `others` is a typed answer per question (null for none): the cursor goes to the "Other" row, Space opens its box, the text
  * is typed and Enter keeps it, which moves the cursor on to the next question (or Submit). A question answered that way
  * has no option picked, except a multi-choice one, where the typed answer comes in addition.
+ *
+ * A text box is one row; its `others` entry is the whole value (null keeps what the box holds). The cursor goes to the row and the
+ * text is typed after clearing the old one. Enter would move on by itself, so only a lone box is followed by one, which submits it.
  */
 export function askPlan(form: AskForm, picks: unknown, others?: unknown): AskPlan | null {
   const { fields } = form;
@@ -205,7 +272,8 @@ export function askPlan(form: AskForm, picks: unknown, others?: unknown): AskPla
   const rows = fields.map((f) => f.options.flatMap((o, i) => (o.disabled ? [] : [i])));
   const total = fields.reduce((n, f) => n + rowCount(f), 0);
   const sole = fields.length === 1;
-  const keys: AskStep[] = Array(total + 1).fill("Up");
+  // omp opens on the lone box already; an Up there would only scroll.
+  const keys: AskStep[] = fields[0]?.text && sole ? [] : Array(total + 1).fill("Up");
   let offset = 0;
   let at = 0;
   const go = (to: number) => {
@@ -216,6 +284,18 @@ export function askPlan(form: AskForm, picks: unknown, others?: unknown): AskPla
     const want = picks[fi];
     const text = typed[fi] ?? null;
     if (!Array.isArray(want)) return null;
+    if (f.text) {
+      if (want.length !== 0) return null;
+      const value = text ?? f.text.value;
+      if (textProblem(f.text, value)) return null;
+      if (value !== f.text.value) {
+        go(offset);
+        if (f.text.value) keys.push("End", "C-u");
+        if (value) keys.push({ text: value });
+      }
+      offset += 1;
+      continue;
+    }
     if (text === null ? want.length === 0 || (!f.multi && want.length !== 1) : !f.multi && want.length !== 0) return null;
     const set = new Set<number>(want);
     if (set.size !== want.length || want.some((n) => !Number.isInteger(n) || !rows[fi]!.includes(n))) return null;
@@ -234,12 +314,16 @@ export function askPlan(form: AskForm, picks: unknown, others?: unknown): AskPla
     offset += rowCount(f);
   }
   // A lone single-choice question is submitted by the Enter that keeps its typed answer; a lone multi-choice one still rests on Submit.
+  if (sole && fields[0]!.text) return { keys: [...keys, "Enter"], submit: [], answered: null };
   if (sole) return { keys: [...keys, ...(typed[0] !== null && !fields[0]!.multi ? [] : (["Enter"] as const))], submit: [], answered: null };
   go(total);
-  return { keys, submit: ["Enter"], answered: picks.length };
+  // A box left empty is not counted by omp.
+  const answered = fields.filter((f, fi) => !f.text || (typed[fi] ?? f.text.value)).length;
+  return { keys, submit: ["Enter"], answered };
 }
 
 const MAX_TYPED = 300;
+const MAX_BOX = 1000;
 
 /** One typed answer per question: null for none. Null overall when `others` does not fit (not a list of these, or text for a question that has no "Other" row). */
 function typedAnswers(fields: AskField[], others: unknown): (string | null)[] | null {
@@ -252,6 +336,12 @@ function typedAnswers(fields: AskField[], others: unknown): (string | null)[] | 
       continue;
     }
     if (typeof v !== "string") return null;
+    if (fields[i]!.text) {
+      const value = v.replace(/[\r\n]+/g, " ").trim();
+      if (value.length > MAX_BOX) return null;
+      out.push(value);
+      continue;
+    }
     const text = v.replace(/\s+/g, " ").trim();
     if (text.length > MAX_TYPED || (text && !otherRow(fields[i]!))) return null;
     out.push(text || null);

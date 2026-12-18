@@ -24,7 +24,7 @@ export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<v
       }
       const title = ask.form.fields.map((f) => f.question).join(" / ");
       const entry = { source: "pane" as const, id: pane.paneId, title };
-      if (!ask.form.supported) {
+      if (!ask.form.supported || ask.form.fields.some((f) => f.text)) {
         w.note({ ...entry, action: "left", why: "the form needs typing or something a tap cannot fill in: answer it in the terminal" });
         continue;
       }

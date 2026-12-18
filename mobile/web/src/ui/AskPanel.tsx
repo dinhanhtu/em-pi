@@ -12,16 +12,33 @@ function initial(ask: AskInfo): number[][] {
   });
 }
 
+/** Why a text box would refuse `value`, the same rules omp holds it to; null when it takes it. */
+function boxProblem(t: NonNullable<AskInfo["fields"][number]["text"]>, value: string): string | null {
+  if (!value) return t.required ? "Required" : null;
+  if (t.minLength !== undefined && value.length < t.minLength) return `At least ${t.minLength} characters`;
+  if (t.pattern) {
+    try {
+      if (!new RegExp(`^(?:${t.pattern})$`, "v").test(value)) return "Does not match the format asked for";
+    } catch {
+      // A pattern the browser ignores too.
+    }
+  }
+  return null;
+}
+
 type PostAskResult = { ok: boolean; done?: boolean; ask?: AskInfo | null };
 
 function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskInfo; onUpdate: (next: AskInfo | null) => void; onDone: () => void }) {
   const [picks, setPicks] = useState(() => initial(ask));
-  const [typed, setTyped] = useState<string[]>(() => ask.fields.map(() => ""));
+  const [typed, setTyped] = useState<string[]>(() => ask.fields.map((f) => f.text?.value ?? ""));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A typed answer stands in for the pick of a single-choice question, and comes on top of the ticks of a multi-choice one.
   const has = (qi: number) => typed[qi]!.trim().length > 0;
-  const ready = picks.every((p, qi) => p.length > 0 || has(qi));
+  const ready = picks.every((p, qi) => {
+    const box = ask.fields[qi]!.text;
+    return box ? boxProblem(box, typed[qi]!.trim()) === null : p.length > 0 || has(qi);
+  });
 
   const choose = (qi: number, oi: number) => {
     if (!ask.fields[qi]!.multi) setTyped((all) => all.map((t, i) => (i === qi ? "" : t)));
@@ -35,7 +52,7 @@ function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskIn
     setSending(true);
     setError(null);
     try {
-      const res = await post<PostAskResult>(`/api/panes/${encodeURIComponent(paneId)}/ask`, { id: ask.id, answers: picks, others: typed.map((t) => t.trim() || null) });
+      const res = await post<PostAskResult>(`/api/panes/${encodeURIComponent(paneId)}/ask`, { id: ask.id, answers: picks, others: typed.map((t, qi) => (ask.fields[qi]!.text ? t.trim() : t.trim() || null)) });
       if (res.done === false && res.ask) onUpdate(res.ask);
       else onDone();
     } catch (err) {
@@ -50,6 +67,27 @@ function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskIn
       {ask.fields.map((q, qi) => (
         <fieldset key={qi}>
           <legend>{q.question}</legend>
+          {q.text && (
+            <>
+              {q.hint && <p className="ask-note">{q.hint}</p>}
+              <label className="ask-other">
+                <input
+                  type="text"
+                  value={typed[qi] ?? ""}
+                  maxLength={q.text.maxLength ?? 1000}
+                  placeholder={q.text.placeholder}
+                  aria-label={q.question}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint={ask.fields.length === 1 ? "send" : "next"}
+                  onChange={(e) => type(qi, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && ask.fields.length === 1 && ready && !sending) void send(); }}
+                />
+              </label>
+              {typed[qi]!.trim() !== "" && boxProblem(q.text, typed[qi]!.trim()) && <p className="ask-note" role="status">{boxProblem(q.text, typed[qi]!.trim())}</p>}
+            </>
+          )}
           {q.options.map((o, oi) => (
             <label key={oi} className="ask-opt" data-track="Answer option">
               <input type={q.multi ? "checkbox" : "radio"} name={`ask-${qi}`} disabled={o.disabled} checked={picks[qi]!.includes(oi)} onChange={() => choose(qi, oi)} />
@@ -175,7 +213,7 @@ function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone }: {
   );
 }
 
-/** The open ask form, swipe deck, or Claude choice menu of a pane, when there is one. Forms that need typing are left to the terminal. */
+/** The open ask form, swipe deck, or Claude choice menu of a pane, when there is one. Forms with a dropdown, textarea or password box are left to the terminal. */
 export function AskPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: () => void }) {
   const open = usePoll<{ ask: AskInfo | null }>(`/api/panes/${encodeURIComponent(paneId)}/ask`, 3000);
   const [override, setOverride] = useState<{ ask: AskInfo | null; base: AskInfo | null | undefined } | null>(null);

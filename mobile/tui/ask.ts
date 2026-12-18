@@ -29,7 +29,8 @@ export async function readAsk(api: Api, paneId: string, agent: string | null, pr
   if (!r) return prev ?? empty();
   const answered = prev?.answered && prev.answered.until > now ? prev.answered : undefined;
   const info = r.ask;
-  if (!info || !info.supported || info.fields.length === 0 || info.id === answered?.id) return empty(answered);
+  // A text box is typed in the terminal itself; this strip only ticks options.
+  if (!info || !info.supported || info.fields.length === 0 || info.fields.some((f) => f.text) || info.id === answered?.id) return empty(answered);
   if (prev?.info?.id === info.id) return Object.assign(prev, { info, answered });
   return { info, q: 0, picks: info.fields.map(ticked), typed: info.fields.map(() => ""), typing: null, answered };
 }

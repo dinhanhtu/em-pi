@@ -23,11 +23,25 @@ describe("parseAskForm", () => {
     expect(f.fields[0]?.options.map((o) => o.label)).toEqual(["One", "Two"]);
   });
 
-  test("a form with a text box, dropdown or an unchoosable group is left to the terminal", () => {
-    expect(form(radio("a", ["x", "y"]), '<input type="text" name="why">').supported).toBe(false);
+  test("a form with a dropdown, textarea, password or unnamed box, or an unchoosable group, is left to the terminal", () => {
+    expect(form(radio("a", ["x", "y"]), '<input type="password" name="why">').supported).toBe(false);
+    expect(form('<input type="text">').supported).toBe(false);
+    expect(form('<textarea name="t"></textarea>').supported).toBe(false);
     expect(form('<select name="s"><option>a</option></select>').supported).toBe(false);
     expect(form(radio("a", ["x", "y"], () => " disabled")).supported).toBe(false);
     expect(parseAskForm("<form><p>nothing to pick</p></form>").supported).toBe(false);
+  });
+
+  test("a labelled text box is a question of its own, with the paragraph above it as the hint", () => {
+    const f = parseAskForm('<form><p>I need a login code, sent to me@x.sg.</p><label>6-digit code <input type="text" name="code" pattern="[0-9]{6}"></label></form>');
+    expect(f.supported).toBe(true);
+    expect(f.fields).toEqual([{ question: "6-digit code", multi: false, options: [], hint: "I need a login code, sent to me@x.sg.", text: { value: "", required: false, pattern: "[0-9]{6}" } }]);
+  });
+
+  test("a text box keeps its place among the other questions and takes a label from for=", () => {
+    const f = form(radio("a", ["x", "y"]), '<label for="n">Name</label><input id="n" name="n" value="Bo" required maxlength="5">', radio("b", ["p", "q"]));
+    expect(f.fields.map((x) => x.question)).toEqual(["a?", "Name", "b?"]);
+    expect(f.fields[1]?.text).toEqual({ value: "Bo", required: true, maxLength: 5 });
   });
 
   test("parses a <booldeck> swipe deck with intro, per-card labels and image alt text", () => {
@@ -92,6 +106,37 @@ describe("askPlan", () => {
     expect(plan.answered).toBe(2);
     // a multi-choice question takes the typed answer on top of its ticks, and it is last, then rests on Submit
     expect(run(askPlan(f, [[1], [0]], [null, "olives"])!.keys)).toBe("Upx7 Down Space Downx2 Space Downx2 Space \"olives\" Enter");
+  });
+
+  test("a lone text box is typed into and submitted by Enter, with no cursor moves", () => {
+    const f = parseAskForm('<form><label>Code <input name="c" pattern="[0-9]{6}"></label></form>');
+    const plan = askPlan(f, [[]], ["123456"])!;
+    expect(run(plan.keys)).toBe('"123456" Enter');
+    expect(plan.submit).toEqual([]);
+    expect(plan.answered).toBeNull();
+  });
+
+  test("a box holding a value is cleared first, and left alone when the value stands", () => {
+    const f = parseAskForm('<form><label>Name <input name="n" value="Bo"></label></form>');
+    expect(run(askPlan(f, [[]], ["Cy"])!.keys)).toBe('End C-u "Cy" Enter');
+    expect(run(askPlan(f, [[]], [""])!.keys)).toBe("End C-u Enter");
+    expect(run(askPlan(f, [[]])!.keys)).toBe("Enter");
+  });
+
+  test("a value the box would refuse is not sent", () => {
+    const f = parseAskForm('<form><label>Code <input name="c" pattern="[0-9]{6}" required></label></form>');
+    expect(askPlan(f, [[]], ["12345"])).toBeNull();
+    expect(askPlan(f, [[]], ["12345a"])).toBeNull();
+    expect(askPlan(f, [[]])).toBeNull();
+    expect(askPlan(f, [[0]], ["123456"])).toBeNull();
+  });
+
+  test("a box among choices is one row on the cursor's walk, and an empty optional box is not counted answered", () => {
+    const f = form(radio("a", ["x", "y"]), '<label>Why <input name="w"></label>', radio("b", ["p", "q"]));
+    const plan = askPlan(f, [[0], [], [1]], [null, "so", null])!;
+    expect(run(plan.keys)).toBe('Upx8 Space Downx3 "so" Downx2 Space Downx2');
+    expect(plan.answered).toBe(3);
+    expect(askPlan(f, [[0], [], [1]], [null, "", null])!.answered).toBe(2);
   });
 
   test("a lone multi-choice question still needs Enter on Submit after its typed answer", () => {
