@@ -14,7 +14,7 @@ android {
         applicationId = "us.ninosh.empi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
+        versionCode = 16
         versionName = "0.1"
     }
 
