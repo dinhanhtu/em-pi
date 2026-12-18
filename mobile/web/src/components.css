@@ -42,10 +42,10 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .recent-cmds button { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; }
 .keys .arrow-pad { touch-action: none; }
 .key-pad-holder { position: relative; height: 0; z-index: 5; pointer-events: none; }
-.key-pad { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 68px); gap: 6px; pointer-events: auto; }
-.key-pad-grip { grid-column: 1 / -1; height: 28px; margin: -6px 0 -2px; touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; }
+.key-pad { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 52px); gap: 4px; pointer-events: auto; }
+.key-pad-grip { grid-column: 1 / -1; height: 24px; margin: -6px 0 -2px; touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; }
 .key-pad-grip::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: var(--muted); opacity: 0.7; }
-.key-pad button { min-height: 56px; border-radius: 18px; font-family: ui-monospace, monospace; font-size: 20px; touch-action: manipulation; background: color-mix(in oklab, var(--surface-bar) 94%, transparent); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.key-pad button { min-height: 44px; min-width: 0; border-radius: 14px; font-family: ui-monospace, monospace; font-size: 17px; touch-action: manipulation; background: color-mix(in oklab, var(--surface-bar) 94%, transparent); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
 .reply-modes { align-items: center; }
 .reply-modes button { font-family: inherit; min-width: 72px; padding: 0 12px; }
 .reply-modes .reply-mode-hint { flex: none; padding: 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
