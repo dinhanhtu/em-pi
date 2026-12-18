@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { canSpeak } from "../speech.ts";
 import { announce, glanceParts, plainReport } from "../stewardLogic.ts";
 import type { Pane, PaneAccount, Status } from "../types.ts";
+import { useBarSlots } from "./barSlots.tsx";
 import { StatusChip } from "./Chip.tsx";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
 import { statusHint } from "./PaneStatusBar.tsx";
@@ -20,7 +22,8 @@ interface Props {
 }
 
 /**
- * The agent's state at a glance, kept above the transcript: status, model, context fill and git, with a report in plain
+ * The agent's state at a glance, kept above the transcript: status, model, context fill and git on one line (the hint and the
+ * speaker show once it is open), with a report in plain
  * words that a cheap model writes on request (or when a run ends) and that can be read aloud. A typed or spoken question
  * is answered from the same facts. The steward only reports: it types nothing into the pane.
  */
@@ -32,6 +35,7 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
   const { speaking, speak, toggle } = useSpeaker();
   const parts = glanceParts({ model: account.data?.context?.model ?? null, context: account.data?.context, git });
   const hint = statusHint(status, since, runStart);
+  const slots = useBarSlots();
 
   const ask = async (q: string) => {
     const text = await run(q, prefs.model.trim(), prefs.focus.trim());
@@ -50,24 +54,57 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
     else if (latest.current.prefs.voice) latest.current.speak(line);
   }, [status]);
 
+  const readAloud = report.state === "done" && report.text ? report.text : plainReport(name, status, parts);
+  const speaker = open && canSpeak() && (
+    <button className="icon-btn steward-icon" aria-label={speaking ? "Stop reading" : "Read the report aloud"} aria-pressed={speaking} data-track="Steward speak" onClick={() => toggle(readAloud)}><SpeakerIcon stop={speaking} /></button>
+  );
+  const line = <span className="steward-line">{parts.map((p, i) => <span key={p.text}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>)}</span>;
+  const more = (
+    <>
+      {open && <AccountDetails paneId={paneId} inline />}
+      <StewardReport report={report} open={open} />
+      {open && <StewardTalk bare report={report} ask={ask} prefs={prefs} autoLabel="Report when a run ends" autoTitle="Write a report each time a run ends (one model call each)" voiceTitle="Say it aloud when a run ends, and read each answer" />}
+    </>
+  );
+
+  // With a transcript bar on screen the status chip joins its row and the rest opens under it: one row less above the messages.
+  if (slots?.lead && slots.body) {
+    return (
+      <>
+        {createPortal(
+          <button className="steward-chip" aria-expanded={open} aria-label={`Status: ${status}. ${open ? "Hide" : "Show"} the details`} onClick={() => setOpen(!open)}><StatusChip status={status} /></button>,
+          slots.lead,
+        )}
+        {createPortal(
+          <section className="steward steward-docked" aria-label="Steward">
+            {open && (
+              <div className="steward-head">
+                <span className="steward-text-col">{hint && <span className="steward-hint">{hint}</span>}{line}</span>
+                {speaker}
+              </div>
+            )}
+            {more}
+          </section>,
+          slots.body,
+        )}
+      </>
+    );
+  }
+
   return (
     <section className="steward" aria-label="Steward">
       <div className="steward-head">
         <span role="status"><StatusChip status={status} /></span>
         <button className="steward-sum" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the details" : "Show quota, account, model and the steward"}>
           <span className="steward-text-col">
-            {hint && <span className="steward-hint">{hint}</span>}
-            <span className="steward-line">{parts.map((p, i) => <span key={p.text}>{i > 0 && " \u00b7 "}<span className={p.tone === "ok" ? "" : p.tone}>{p.text}</span></span>)}</span>
+            {open && hint && <span className="steward-hint">{hint}</span>}
+            {line}
           </span>
           <ChevronIcon up={open} />
         </button>
-        {canSpeak() && (
-          <button className="icon-btn steward-icon" aria-label={speaking ? "Stop reading" : "Read the report aloud"} aria-pressed={speaking} data-track="Steward speak" onClick={() => toggle(report.state === "done" && report.text ? report.text : plainReport(name, status, parts))}><SpeakerIcon stop={speaking} /></button>
-        )}
+        {speaker}
       </div>
-      {open && <AccountDetails paneId={paneId} inline />}
-      <StewardReport report={report} open={open} />
-      {open && <StewardTalk bare report={report} ask={ask} prefs={prefs} autoLabel="Report when a run ends" autoTitle="Write a report each time a run ends (one model call each)" voiceTitle="Say it aloud when a run ends, and read each answer" />}
+      {more}
     </section>
   );
 }

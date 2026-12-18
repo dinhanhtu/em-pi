@@ -464,13 +464,13 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .task-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; }
 .task-detail textarea { flex: 1; min-width: 0; padding: 8px 10px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 10px; resize: vertical; }
 .transcript-bar { background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-.bar-row { display: flex; align-items: center; gap: 6px; padding: 4px calc(8px + var(--safe-right)) 4px calc(14px + var(--safe-left)); }
+.bar-row { display: flex; align-items: center; gap: 4px; padding: 4px calc(8px + var(--safe-right)) 4px calc(14px + var(--safe-left)); }
 .bar-summary { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13px; text-align: left; }
 .bar-summary.static { min-height: 44px; }
 .bar-summary svg { width: 16px; height: 16px; flex: none; }
 .bar-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .bar-total { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-.bar-row .icon-btn { flex: none; border-color: transparent; background: none; }
+.bar-row .icon-btn { flex: none; min-width: 38px; width: 38px; border-color: transparent; background: none; }
 .bar-detail { padding: 0 14px 6px; }
 .content-search { border-bottom: 1px solid var(--border); margin-bottom: 8px; }
 .content-search .search-hit { text-decoration: none; color: inherit; }
@@ -620,10 +620,16 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .ask-actions button { min-height: 44px; min-width: 64px; }
 
 /* The steward: state, model, context and git at a glance above the transcript, a model's report under it. */
-.steward { padding: 4px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); display: grid; gap: 4px; }
+.steward { padding: 2px calc(12px + var(--safe-right)) 2px calc(12px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--border); display: grid; gap: 4px; }
 .steward-head { display: flex; align-items: center; gap: 8px; }
-.steward-sum { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; border-radius: 0; backdrop-filter: none; box-shadow: none; padding: 0; text-align: left; }
+.steward-sum { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; border-radius: 0; backdrop-filter: none; box-shadow: none; padding: 0; text-align: left; }
 .steward-sum:active { transform: none; }
+/* Docked in the transcript bar: the chip is the bar's first item, and the details sit under the row without a bar of their own. */
+.steward-chip { flex: none; min-height: 44px; min-width: 0; padding: 0 4px 0 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.steward-docked { border-bottom: 0; background: none; backdrop-filter: none; padding-top: 0; }
+.steward-docked:empty { display: none; }
+.bar-lead:empty { display: none; }
+.steward-docked .steward-head { justify-content: space-between; }
 .steward-text-col { display: grid; min-width: 0; }
 .steward-hint, .steward-line { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steward-line .warn { color: var(--warn); }

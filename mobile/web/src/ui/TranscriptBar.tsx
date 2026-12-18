@@ -2,6 +2,7 @@ import { useState } from "react";
 import { splitLabel, tokenSplit, totalsLabel } from "../logic.ts";
 import type { SessionRow } from "../types.ts";
 import { ChevronIcon, SearchIcon, SelectIcon, TopIcon } from "./icons.tsx";
+import { useBarSlots } from "./barSlots.tsx";
 import { SubAgents } from "./SubAgents.tsx";
 
 interface Totals {
@@ -32,9 +33,11 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
   const label = totals && totals.tokens > 0 ? totalsLabel(totals) : "Session";
   const io = totals ? tokenSplit(totals) : "";
   const more = !!io || !!split || subs > 0;
+  const slots = useBarSlots();
   return (
     <div className="transcript-bar">
       <div className="bar-row">
+        <span className="bar-lead" ref={slots?.setLead} />
         {more ? (
           <button className="bar-summary" data-track="Session totals" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="bar-text">
@@ -49,6 +52,7 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
         <button className="icon-btn" aria-label="Search this session" onClick={onSearch}><SearchIcon /></button>
         <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
       </div>
+      <div className="bar-steward" ref={slots?.setBody} />
       {open && more && (
         <div className="bar-detail">
           {io && <div className="sub">{io}</div>}

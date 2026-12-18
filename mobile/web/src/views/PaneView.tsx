@@ -28,6 +28,7 @@ import { PaneName } from "../ui/PaneName.tsx";
 import { BackIcon, PinIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { Steward } from "../ui/Steward.tsx";
+import { BarSlotsProvider } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
@@ -161,6 +162,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     </>
   );
   return (
+    <BarSlotsProvider>
     <div className={mini ? "pane pane-mini" : "pane"}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to panes" onClick={() => go("#/panes")}><BackIcon /></button>
@@ -266,5 +268,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       )}
       {node}
     </div>
+    </BarSlotsProvider>
   );
 }
