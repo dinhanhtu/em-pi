@@ -71,11 +71,24 @@ export function useAttachments(onAttach: (file: Blob, name: string, isImage: boo
 type Pics = ReturnType<typeof useAttachments>;
 
 export function AttachmentStrip({ pics }: { pics: Pick<Pics, "files" | "uploading" | "error" | "drop" | "choose" | "browsing"> }) {
-  const { files, uploading, error, drop, choose, browsing } = pics;
-  if (files.length === 0 && uploading === 0 && !error && !browsing) return null;
   return (
     <>
-    {browsing && <RecentPictures taken={files.map((f) => f.path)} onChoose={choose} />}
+      <RecentStrip pics={pics} />
+      <AttachmentThumbs pics={pics} />
+    </>
+  );
+}
+
+/** The recent-pictures picker alone, for a form that seats the attached thumbnails in a row of its own choosing. */
+export function RecentStrip({ pics }: { pics: Pick<Pics, "files" | "choose" | "browsing"> }) {
+  return pics.browsing ? <RecentPictures taken={pics.files.map((f) => f.path)} onChoose={pics.choose} /> : null;
+}
+
+/** What is attached (and uploading, or failed): a wrapping row of thumbnails, empty when there is nothing to show. */
+export function AttachmentThumbs({ pics }: { pics: Pick<Pics, "files" | "uploading" | "error" | "drop"> }) {
+  const { files, uploading, error, drop } = pics;
+  if (files.length === 0 && uploading === 0 && !error) return null;
+  return (
     <div className="attachments">
       {files.map((f) => (
         <button key={f.path} type="button" className={f.preview ? "attachment" : "attachment file"} aria-label={`Remove ${f.name}`} onClick={() => drop(f)}>
@@ -87,7 +100,6 @@ export function AttachmentStrip({ pics }: { pics: Pick<Pics, "files" | "uploadin
       {error && <span className="attachment-note error" role="alert">{error}</span>}
       {error === PICKER_SILENT && <button type="button" onClick={() => location.reload()}>Reload the app</button>}
     </div>
-    </>
   );
 }
 

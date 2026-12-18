@@ -4,7 +4,7 @@ import { usePoll } from "../hooks.ts";
 import { resetLabel } from "../logic.ts";
 import { dueLabel, editQueuedPrompt, queuedSchedule, resetOfferable, whenToAt, type When } from "../queueTime.ts";
 import type { PaneAccount, Queued } from "../types.ts";
-import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { AttachButton, AttachmentThumbs, RecentStrip, useAttachments } from "./Attachments.tsx";
 import { useAsk } from "./AskBox.tsx";
 import { GhostTextarea } from "./GhostTextarea.tsx";
 
@@ -68,7 +68,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
 
   return (
     <section className="card queue" aria-label="Messages for later">
-      <AttachmentStrip pics={pics} />
+      <RecentStrip pics={pics} />
       <div className="queue-box">
         <AttachButton pics={pics} />
         <GhostTextarea boxRef={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onValue={setText} />
@@ -88,7 +88,8 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
         ))}
       </div>
       {pictures && offered.length < resets.length && <div className="queue-note">With pictures a message can wait at most 5 days, so a farther reset is not offered.</div>}
-      <div className="actions"><button disabled={(!text.trim() && pics.files.length === 0) || pics.uploading > 0} onClick={() => void add()}>Queue message</button></div>
+      {/* What is attached rides in the row with the button that sends it, so it costs no line of its own. */}
+      <div className="actions queue-actions"><AttachmentThumbs pics={pics} /><button disabled={(!text.trim() && pics.files.length === 0) || pics.uploading > 0} onClick={() => void add()}>Queue message</button></div>
       <div className="queue-note">Sent once the agent has been idle for a few seconds: never over a question.</div>
       {error && <div className="error" role="alert">{error}</div>}
       {items.length > 0 && (
