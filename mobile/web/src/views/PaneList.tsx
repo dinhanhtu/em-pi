@@ -21,34 +21,6 @@ import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 
-function Collab({ pane, onDone }: { pane: Pane; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (mode: "collab-stop") => {
-    setBusy(true);
-    setError(null);
-    try {
-      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/${mode}`);
-      onDone();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  // Sharing is started from the terminal; the card only offers to open or stop one that is running.
-  if (!pane.collabLink) return null;
-  return (
-    <>
-      <div className="actions">
-        <a className="chip" href={pane.collabLink} target="_blank" rel="noopener" style={{ minHeight: 44, padding: "0 14px" }}>Open shared session</a>
-        <button className="danger" disabled={busy} onClick={() => run("collab-stop")}>Stop sharing</button>
-      </div>
-      {error && <div className="error">{error}</div>}
-    </>
-  );
-}
-
 function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapseAll: boolean; query: string; onChange: () => void }) {
   const hit = searchHit(pane, query);
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
@@ -64,6 +36,9 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
   const canCollapse = isCollapsibleReply(replyText);
   const clamp = collapsed && canCollapse;
   const pinned = pane.pinnedAt !== null;
+  // Sharing is started from the terminal; the card only offers to open or stop one that is running.
+  const shared = pane.isOmp && !!pane.collabLink;
+  const onAlibaba = pane.context?.provider === ALIBABA;
   const { ask, node: askNode } = useAsk();
   const close = async () => {
     if (!(await ask(`Close ${pane.agent}? It is stopped.`, "close the agent"))) return;
@@ -85,6 +60,15 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       // A pane that is already gone is what Remove was after: refresh the list instead of leaving an error on a dead card.
       if (paneGone((err as Error).message)) onChange();
       else setError((err as Error).message);
+    }
+  };
+  const stopSharing = async () => {
+    setError(null);
+    try {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/collab-stop`);
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
     }
   };
   const sendGhost = async () => {
@@ -119,10 +103,10 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
             <div className="project">{paneTitle(pane)}</div>
             <div className="sub">{pane.name ? `${projectOf(pane.cwd)} · ` : ""}{pane.target} · {pane.runStart ? `running ${runLength(pane.runStart)}` : timeAgo(pane.lastChange)}</div>
             {gitLabel(pane.git) && <div className="sub">{gitLabel(pane.git)}</div>}
-            {(pane.totals || pane.context?.last || ctx) && (
+            {(pane.totals || pane.context?.last || ctx || onAlibaba) && (
               // Shut it is one line (cost and context, the two worth a glance); a tap lists the rest. The card is a link, so the tap must not follow it.
               <button type="button" className={`stats-toggle${ctx ? ` ${ctx.tone}` : ""}`} aria-expanded={statsOpen} aria-label={statsOpen ? "Hide usage details" : "Show usage details"} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setStatsOpen(!statsOpen); }}>
-                {[pane.totals && totalsLabel(pane.totals).split(" \u00b7 ")[0], ctx?.text].filter(Boolean).join(" \u00b7 ")} {statsOpen ? "\u25b4" : "\u25be"}
+                {[pane.totals && totalsLabel(pane.totals).split(" \u00b7 ")[0], ctx?.text, onAlibaba && "alibaba"].filter(Boolean).join(" \u00b7 ")} {statsOpen ? "\u25b4" : "\u25be"}
               </button>
             )}
             {statsOpen && (
@@ -133,7 +117,6 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
               </>
             )}
           </div>
-          {pane.context?.provider === ALIBABA && <span className="chip agent">alibaba</span>}
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
           {pane.agent && <StatusChip status={pane.status} />}
         </div>
@@ -170,18 +153,19 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
                 <ChevronIcon up={!collapsed} />{collapsed ? "Expand" : "Collapse"}
               </button>
             )}
+            {shared && <a className="chip" href={pane.collabLink!} target="_blank" rel="noopener" style={{ minHeight: 44, padding: "0 14px" }} onClick={() => setActionsOpen(false)}>Open shared session</a>}
+            {shared && <button className="danger" onClick={() => { setActionsOpen(false); void stopSharing(); }}>Stop sharing</button>}
             {pane.agent ? <button className="danger" onClick={() => { setActionsOpen(false); void close(); }}>Close</button> : <button className="danger" onClick={() => { setActionsOpen(false); void remove(); }}>Remove</button>}
             <button aria-label="Hide card actions" onClick={() => setActionsOpen(false)}>{"\u00d7"}</button>
           </>
         ) : (
           <button aria-expanded={false} aria-pressed={pinned} aria-label="Card actions" onClick={() => setActionsOpen(true)}>
-            {[pinned ? "Pinned" : "Pin", ...(canCollapse ? [collapsed ? "Expand" : "Collapse"] : []), pane.agent ? "Close" : "Remove"].join(" \u00b7 ")} {"\u25be"}
+            {[pinned ? "Pinned" : "Pin", ...(shared ? ["Sharing"] : []), ...(canCollapse ? [collapsed ? "Expand" : "Collapse"] : []), pane.agent ? "Close" : "Remove"].join(" \u00b7 ")} {"\u25be"}
           </button>
         )}
       </div>
       {askNode}
       {error && <div className="error" role="alert">{error}</div>}
-      {pane.isOmp && <Collab pane={pane} onDone={onChange} />}
     </article>
   );
 }
