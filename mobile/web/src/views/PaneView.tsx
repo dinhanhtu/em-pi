@@ -140,13 +140,18 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <button className="icon-btn" aria-label={data.pinnedAt !== null ? "Unpin pane" : "Pin pane to the top of the list"} title={data.pinnedAt !== null ? "Unpin" : "Pin to the top"} aria-pressed={data.pinnedAt !== null} onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}><PinIcon /></button>
         )}
         {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
+        {/* A mini pane has no tool row of its own: Tools sits up here and opens the panel below. */}
+        {mini && <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "Tools"}</button>}
       </header>
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
+      {(!mini || more) && (
       <div className="pane-tools">
-        <div className="pane-tools-row">
-        {!mini && <div className="pane-tools-scroll">{primaryTools}</div>}
-        <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : mini ? "Tools" : "More"}</button>
-        </div>
+        {!mini && (
+          <div className="pane-tools-row">
+            <div className="pane-tools-scroll">{primaryTools}</div>
+            <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
+          </div>
+        )}
         {more && (
           <div className="pane-more">
             {mini && primaryTools}
@@ -168,6 +173,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           </div>
         )}
       </div>
+      )}
       {later && data?.interactive && <QueuePanel paneId={id} items={waiting} reload={queued.reload} />}
       {otherWaiting && (
         <a className="other-waiting" href={otherWaiting.href} data-track="Open the pane that is waiting">
