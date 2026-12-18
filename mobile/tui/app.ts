@@ -22,10 +22,24 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
+import { findHits, hitAt } from "./find.ts";
 
 export type Mode =
   | { k: "list" }
-  | { k: "pane"; id: string; title: string; lines: string[]; typing: string | null; later?: Later; approval?: PaneApproval; ask?: PaneAsk; keys?: boolean; from: number; at?: number }
+  | {
+      k: "pane";
+      id: string;
+      title: string;
+      lines: string[];
+      typing: string | null;
+      later?: Later;
+      approval?: PaneApproval;
+      ask?: PaneAsk;
+      keys?: boolean;
+      find?: { query: string; index: number; typing: boolean };
+      from: number;
+      at?: number;
+    }
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
@@ -528,6 +542,13 @@ export class App {
       } else if ([...k].length === 1) this.say(keysRefusal);
       return;
     }
+    if (m.find?.typing) {
+      if (k === "esc") m.find = undefined;
+      else if (k === "enter") m.find.typing = false;
+      else if (k === "backspace") this.findText(m, [...m.find.query].slice(0, -1).join(""));
+      else if ([...k].length === 1) this.findText(m, m.find.query + k);
+      return;
+    }
     if (m.typing !== null) {
       if (k === "esc") m.typing = null;
       else if (k === "enter") {
@@ -549,6 +570,12 @@ export class App {
       }
       if (step) return;
     }
+    if (m.find) {
+      if (k === "esc") return void (m.find = undefined);
+      if (k === "n") return this.stepFind(m, 1);
+      if (k === "N") return this.stepFind(m, -1);
+      if (k === "/") return void (m.find.typing = true);
+    }
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
     const offer = this.suggestedFor(m.id);
@@ -563,7 +590,8 @@ export class App {
       const note = await this.run(() => sendSuggestion(this.api, m.id, offer));
       if (note) this.say(note);
       await this.peek();
-    } else if (k === "i") m.typing = "";
+    } else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
+    else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
     else if (k === "l") this.openLater(m);
     else if (k === "Q") await this.showQueued(m);
@@ -641,6 +669,7 @@ export class App {
   }
 
   private openLater(m: Extract<Mode, { k: "pane" }>, text = "", when = ""): void {
+    m.find = undefined;
     const later = startLater(text, when);
     m.later = later;
     void this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`).then((acc) => {
@@ -650,6 +679,33 @@ export class App {
         this.redraw();
       }
     }, () => {});
+  }
+
+  /** Scroll to the match being looked at, mid-screen, so the row it is on is in view. */
+  private scrollToHit(m: Extract<Mode, { k: "pane" }>, hit: { row: number } | undefined): void {
+    if (hit) m.from = Math.max(0, hit.row - Math.floor(Math.max(1, this.size().h - 6) / 2));
+  }
+
+  /** A new query starts at its last match, where the newest output is, as the phone's find bar does. */
+  private findText(m: Extract<Mode, { k: "pane" }>, text: string): void {
+    const find = m.find;
+    if (!find) return;
+    find.query = text;
+    find.index = -1;
+    this.scrollToHit(m, hitAt(findHits(m.lines, text), -1));
+  }
+
+  /** `n` and `N`: the next and previous match, wrapping around, with the screen scrolled to it. */
+  private stepFind(m: Extract<Mode, { k: "pane" }>, by: 1 | -1): void {
+    const find = m.find;
+    if (!find) return;
+    const hits = findHits(m.lines, find.query);
+    if (hits.length === 0) return this.say("No match on this screen.", true);
+    const at = hitAt(hits, find.index);
+    const from = at ? hits.indexOf(at) : hits.length - 1;
+    find.index = (from + by + hits.length) % hits.length;
+    this.scrollToHit(m, hitAt(hits, find.index));
+    this.redraw();
   }
 
   /** The message for later, then its time: the server sends it once that has come and the agent is idle. */

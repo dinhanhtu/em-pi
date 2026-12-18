@@ -4,6 +4,7 @@ import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { clip } from "./term.ts";
+import { findHits, hitAt, markRow } from "./find.ts";
 import { laterPrompt } from "./later.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
@@ -27,7 +28,10 @@ export function renderApp(app: App): string[] {
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
-    const box = m.typing !== null || m.later ? 1 : 0;
+    const find = m.find; // searching the captured screen, as the phone's find bar does
+    const hits = find ? findHits(m.lines, find.query) : [];
+    const hit = find ? hitAt(hits, find.index) : undefined;
+    const box = m.typing !== null || m.later || find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + (offer ? 1 : 0)) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -36,12 +40,28 @@ export function renderApp(app: App): string[] {
       w,
       PALETTE.brushedTitanium,
     );
-    lines = [head, ...win.rows.map((l) => `${clip(l, w)}\x1b[0m`), ...ask]; // colour the agent drew must not run into the next row
+    const rows = win.rows.map((l, i) => `${clip(find ? markRow(l, find.query, hit?.row === win.start + i ? hit.at : -1) : l, w)}\x1b[0m`); // colour the agent drew must not run into the next row
+    lines = [head, ...rows, ...ask];
     if (offer) lines.push(paintRow(`${t.green("↵")} ${t.fg(offer)} ${t.muted("· s sends it")}`, w, PALETTE.darkTitanium));
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(paintRow(`${t.cyan("›")} ${t.fg(m.typing)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (find) {
+      const count = !find.query ? "" : hits.length ? t.muted(` ${hits.indexOf(hit!) + 1}/${hits.length}`) : t.red(" no match");
+      lines.push(paintRow(`${t.cyan("/")} ${t.fg(find.query)}${find.typing ? t.cyan("▌") : ""}${count}`, w, PALETTE.darkTitanium));
+    }
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
-    hint = m.keys ? keysHint : m.later ? "Enter next · Esc cancel" : m.typing !== null ? "Enter send · Esc cancel" : m.ask?.typing != null ? answer.replace(/ · $/, "") : `${answer}↑↓ scroll · i type · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+    const hintForFind = find ? (find.typing ? "type to find · Enter keep · Esc close" : "n next · N previous · / edit · Esc close") : "";
+    hint = m.keys
+      ? keysHint
+      : find
+        ? hintForFind
+        : m.later
+          ? "Enter next · Esc cancel"
+          : m.typing !== null
+            ? "Enter send · Esc cancel"
+            : m.ask?.typing != null
+              ? answer.replace(/ · $/, "")
+              : `${answer}↑↓ scroll · i type · / find · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
