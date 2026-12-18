@@ -128,6 +128,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     <>
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
+      {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
       {(() => {
         const open = (hash: string) => { setPlacesOpen(false); go(hash); };
         const consoleButton = <button onClick={() => open(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>;
@@ -157,7 +158,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         <h1>{data?.name ?? data?.project ?? "Pane"}<small>{data?.label ?? id}</small></h1>
         <TopbarSlot />
         {data?.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => setLater(!later)}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
-        {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
         {/* A mini pane has no tool row of its own: Tools sits up here and opens the panel below. */}
         {mini && <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "Tools"}</button>}
       </header>
