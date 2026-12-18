@@ -42,13 +42,10 @@ input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding:
 .recent-cmds button { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; }
 .keys .arrow-pad { touch-action: none; }
 .key-pad-holder { position: relative; height: 0; z-index: 5; pointer-events: none; }
-.key-pad { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 52px); gap: 4px; pointer-events: auto; }
-.key-pad-grip { grid-column: 1 / -1; height: 24px; margin: -6px 0 -2px; touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; }
+.key-pad { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 42px); gap: 3px; pointer-events: auto; }
+.key-pad-grip { grid-column: 1 / -1; height: 20px; margin: -6px 0 -2px; touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; }
 .key-pad-grip::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: var(--muted); opacity: 0.7; }
-.key-pad button { min-height: 44px; min-width: 0; border-radius: 14px; font-family: ui-monospace, monospace; font-size: 17px; touch-action: manipulation; background: color-mix(in oklab, var(--surface-bar) 94%, transparent); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
-.reply-modes { align-items: center; }
-.reply-modes button { font-family: inherit; min-width: 72px; padding: 0 12px; }
-.reply-modes .reply-mode-hint { flex: none; padding: 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.key-pad button { min-height: 36px; min-width: 0; padding: 0; border-radius: 12px; font-family: ui-monospace, monospace; font-size: 15px; touch-action: manipulation; background: color-mix(in oklab, var(--surface-bar) 94%, transparent); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
 .keys button[aria-pressed="true"] { background: var(--accent-grad); border-color: color-mix(in oklab, var(--accent) 75%, white 25%); color: var(--accent-fg); box-shadow: var(--glow); }
 .composer { display: flex; gap: 8px; align-items: flex-end; padding: 8px calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); }
 .composer textarea { flex: 1; field-sizing: content; min-height: 44px; max-height: 120px; resize: none; padding: 10px 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--input-bg); line-height: 1.3; }

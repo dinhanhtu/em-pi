@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { del, get, post, put } from "../api.ts";
 import type { Snippet } from "../types.ts";
 import { SnippetsPanel } from "./SnippetsPanel.tsx";
@@ -15,9 +15,9 @@ const sendOnTap = (): boolean => {
 /**
  * Saved messages as chips above the composer. A tap puts the text in the message box (so a stray tap sends nothing),
  * or sends it at once when "Send on tap" is on for this device. The last chip opens the editor.
- * A message kept for one project shows only in that project's panes.
+ * A message kept for one project shows only in that project's panes. `lead` goes first in the same row.
  */
-export function SnippetBar({ onUse, onSend, project, recent = [] }: { onUse: (text: string) => void; onSend: (text: string) => Promise<unknown>; project?: string; recent?: string[] }) {
+export function SnippetBar({ onUse, onSend, project, recent = [], lead }: { onUse: (text: string) => void; onSend: (text: string) => Promise<unknown>; project?: string; recent?: string[]; lead?: ReactNode }) {
   const [list, setList] = useState<Snippet[] | null>(null);
   const [managing, setManaging] = useState(false);
   const [showRecent, setShowRecent] = useState(false);
@@ -62,6 +62,7 @@ export function SnippetBar({ onUse, onSend, project, recent = [] }: { onUse: (te
   return (
     <>
       <div className="snippets" role="toolbar" aria-label="Saved messages">
+        {lead}
         {recent.length > 0 && <button className="chip-btn snippet-edit" aria-pressed={showRecent} aria-label="Messages sent lately" onClick={() => setShowRecent(!showRecent)}>{"\u21ba"} Recent</button>}
         {list?.filter((s) => !s.project || s.project === project).map((s) => (
           <button key={s.id} className="chip-btn" data-track="Saved message" title={s.text} onClick={() => void use(s)}>{s.text}</button>

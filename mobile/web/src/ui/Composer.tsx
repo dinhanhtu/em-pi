@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDraft, useKeyHold, useRecent, useStoredChoice, useStoredFlag, useStoredText } from "../hooks.ts";
 import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, splitReplyMode, withReplyMode } from "../replyMode.ts";
-import { ReplyModeBar } from "./ReplyModeBar.tsx";
+import { ReplyModeChips } from "./ReplyModeChips.tsx";
 import { clearShared } from "../android.ts";
 import { keepScreenOn } from "../awake.ts";
 import { browserAwakeEnv } from "../awakeBrowser.ts";
@@ -228,8 +228,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
           <button aria-label="Forget recent commands" onClick={forget}>{"\u00d7"}</button>
         </div>
       )}
-      {!shell && modeKey && <ReplyModeBar mode={mode} onChange={setMode} />}
-      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} />}
+      {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={modeKey ? <ReplyModeChips mode={mode} onChange={setMode} /> : undefined} />}
       <form className={shell ? "composer" : "composer composer-stack"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
         {!shell && <AttachButton pics={pics} />}
         {!shell && <MicButton onText={useSnippet} disabled={busy || uploading > 0} />}
