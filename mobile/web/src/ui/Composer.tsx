@@ -145,6 +145,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
   const [mode, setMode] = useStoredChoice(replyModeKey(modeKey ?? ""), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [recent, remember, forget] = useRecent(shell ? "shell-recent" : undefined);
   const [busy, setBusy] = useState(false);
+  const [recentOpen, setRecentOpen] = useState(false);
   const pics = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const { files, uploading, setError, attach, clear } = pics;
   const box = useRef<HTMLTextAreaElement>(null);
@@ -224,8 +225,15 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
       {shell && recent.length > 0 && (
         <div className="keys recent-cmds" role="toolbar" aria-label="Recent commands">
-          {recent.map((cmd) => <button key={cmd} title={cmd} onClick={() => { setText(cmd); box.current?.focus(); }}>{cmd}</button>)}
-          <button aria-label="Forget recent commands" onClick={forget}>{"\u00d7"}</button>
+          {/* Shut it is one chip; a tap lists the commands, and choosing one (or forgetting them) shuts it again. */}
+          {recentOpen ? (
+            <>
+              {recent.map((cmd) => <button key={cmd} title={cmd} onClick={() => { setText(cmd); setRecentOpen(false); box.current?.focus(); }}>{cmd}</button>)}
+              <button aria-label="Forget recent commands" onClick={() => { forget(); setRecentOpen(false); }}>{"\u00d7"}</button>
+            </>
+          ) : (
+            <button aria-pressed aria-expanded={false} aria-label="Recent commands. Tap to list" onClick={() => setRecentOpen(true)}>{"\u21ba"} Recent ({recent.length}) {"\u25be"}</button>
+          )}
         </div>
       )}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} lead={modeKey ? <ReplyModeChips mode={mode} onChange={setMode} /> : undefined} />}
