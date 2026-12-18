@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupPanes, groupState } from "../web/src/groupPanes.ts";
+import { groupPanes, groupState, holdOrder } from "../web/src/groupPanes.ts";
 import type { Pane } from "../web/src/types.ts";
 
 const pane = (paneId: string, cwd: string, status: Pane["status"] = "idle"): Pane => ({
@@ -34,5 +34,19 @@ describe("groupPanes", () => {
   });
   test("no panes, no groups", () => {
     expect(groupPanes([])).toEqual([]);
+  });
+});
+
+describe("holdOrder", () => {
+  test("a project keeps its chip place when a pane's state would send it to the back of the list", () => {
+    const first = groupPanes([pane("%1", "/h/a", "attention"), pane("%2", "/h/b"), pane("%3", "/h/c", "working")]);
+    const held = first.map((g) => g.key);
+    const later = groupPanes([pane("%2", "/h/b"), pane("%3", "/h/c", "working"), pane("%1", "/h/a", "working")]);
+    expect(later.map((g) => g.title)).toEqual(["b", "c", "a"]);
+    expect(holdOrder(held, later).map((g) => g.title)).toEqual(["a", "b", "c"]);
+  });
+  test("a new project goes after the held ones in list order, and a gone one leaves no gap", () => {
+    const groups = groupPanes([pane("%1", "/h/n1"), pane("%2", "/h/b"), pane("%3", "/h/n2")]);
+    expect(holdOrder(["/h/gone", "/h/b"], groups).map((g) => g.title)).toEqual(["b", "n1", "n2"]);
   });
 });

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
-import { groupPanes, groupState } from "../groupPanes.ts";
+import { groupPanes, groupState, holdOrder } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
-import { useKept } from "../visitState.ts";
+import { keep, keptValue, useKept } from "../visitState.ts";
 import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
@@ -206,6 +206,9 @@ export function PaneList({ panes, error, reload }: Props) {
   const [collapseReplies, setCollapseReplies] = useStoredFlag("em-pi.panes.collapseReplies", true);
   const listed = useMemo(() => (panes ? filterPanes(panes, showAll) : []), [panes, showAll]);
   const projects = useMemo(() => groupPanes(sortPanes(listed)), [listed]);
+  // The chip row keeps the order it first had this visit, also across opening a pane and coming back.
+  const chips = useMemo(() => holdOrder(keptValue<string[]>("panes.chipOrder", []), projects), [projects]);
+  useEffect(() => keep("panes.chipOrder", chips.map((g) => g.key)), [chips]);
   const effectiveProject = projectFilter && projects.some((g) => g.key === projectFilter) ? projectFilter : null;
   const waiting = listed.filter((p) => p.status === "attention").length;
   const onAlibaba = listed.filter((p) => p.context?.provider === ALIBABA).length;
@@ -274,7 +277,7 @@ export function PaneList({ panes, error, reload }: Props) {
       {(projects.length >= 2 || effectiveProject !== null) && (
         <div ref={projectRow} className="toolbar chips project-chips" role="group" aria-label="Filter by project">
           <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
-          {projects.map((g) => (
+          {chips.map((g) => (
             <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
               <span className={`dot ${groupState(g)}`} aria-hidden="true" />
               <span>{g.title} · {g.panes.length}</span>

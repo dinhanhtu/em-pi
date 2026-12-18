@@ -37,3 +37,14 @@ export function groupPanes(panes: Pane[]): PaneGroup[] {
   for (const g of all) if ((count.get(g.title) ?? 0) > 1) g.title = lastTwo(g.key);
   return all;
 }
+
+/**
+ * `groups` in the order `held` named their folders; a folder not named there goes after them in its list order. The project
+ * chips use it so a chip does not move under the thumb when a pane's state changes (a sent message turns its project to
+ * working and the list order sends it to the back); the dots say who needs you.
+ */
+export function holdOrder(held: string[], groups: PaneGroup[]): PaneGroup[] {
+  const at = new Map(held.map((key, i) => [key, i]));
+  const rank = (g: PaneGroup): number => at.get(g.key) ?? held.length;
+  return groups.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i).map(({ g }) => g);
+}
