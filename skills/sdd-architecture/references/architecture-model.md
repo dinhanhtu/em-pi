@@ -50,5 +50,26 @@ the plan, relationships from the contracts (`{PROJ}-{FEAT}-CT-*`).
    Scope: <project | feature {slug}>
    C1: <n>  ·  C2: <n>  ·  C3: <n>  ·  C4: <n | omitted>  ·  relationships: <n>
    Renderer warnings: <0 | list>   NEEDS CLARIFICATION: <count>
+   archify: <pages finalized | not installed / no node / no Chrome — json only>  (<docs/>architecture.archify*.html)
 ✅ View on the dashboard → Architecture (or /api/architecture/view?path=<rel>)
 ```
+
+## §4 archify hand-off
+
+`--archify` writes one diagram per level because archify frames are flat and may not enclose non-members
+(C4 nests). Reading the pages: C1 person/system/external · C2 containers/db/queue inside a frame per
+system, with C1 neighbours · C3 components, a frame per container · C4 code, a frame per component. Empty
+levels are skipped; the shallowest present level is the entry page. Click-through is `drilldowns`; child
+pages have a Back control.
+
+- **Edges are lifted** to each page's level through `parent` (a component edge shows between its containers
+  on C2), same-element edges vanish, duplicate pairs merge as `a / b`. Author C3/C4 `relationships` between
+  components/code or those pages show boxes with no arrows.
+- **Warned, never silent:** unknown type, dangling relationship, renamed id (archify ids are `[A-Za-z][A-Za-z0-9_-]*`),
+  bad parent, edge onto a frame, connection label over 64 chars (full text goes to a "Relationship details"
+  card), description+evidence over 1200 chars. `evidence` is appended to the card text — archify `sources`
+  need a pinned repository so em does not emit them.
+- **Files:** `architecture.html` = em renderer (dashboard Architecture page, `/api/architecture`);
+  `architecture.archify*.html` = archify pages, discovered by their generator marker (~0.9 MB each);
+  `architecture.archify*.json` = generated sources, `*.delivery.json` = archify receipts; commit or ignore.
+- archify is found via `$ARCHIFY_HOME`, then `~/.agents|.claude/skills/archify`, `~/.gemini/antigravity-cli/skills/archify`.

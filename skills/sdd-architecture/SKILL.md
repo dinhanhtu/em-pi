@@ -1,6 +1,6 @@
 ---
 name: sdd-architecture
-description: Scan a project with `em search` and the shell and generate a C4 architecture model (architecture.json) + a rendered, self-contained architecture.html (4 levels — Context/Container/Component/Code, with typed relationships) in the PRESENTATION.html style — project-wide (docs/) or per-feature (specs/{slug}/)
+description: Scan a project with `em search` and the shell and generate a C4 architecture model (architecture.json) + a rendered, self-contained architecture.html (4 levels — Context/Container/Component/Code, with typed relationships) in the PRESENTATION.html style — project-wide (docs/) or per-feature (specs/{slug}/); then hands the model to archify for interactive per-level pages
 tags: [sdd, architecture, c4, diagram, documentation]
 ---
 
@@ -63,7 +63,19 @@ em render-architecture specs/{slug}/architecture.json    # → specs/{slug}/arch
 The renderer writes the sibling `.html`, embeds the styles (self-contained for the iframe), and prints
 validation warnings to stderr. **Never hand-edit the `.html`** — change the `.json` and re-render.
 
-### Step 5 — Verify
+### Step 5 — Hand off to archify (interactive pages)
+
+```bash
+em render-architecture docs/architecture.json docs/architecture.archify.html --archify
+```
+Converts the model into one archify page per C4 level (`architecture.archify.html` entry, `.c2/.c3/.c4`
+siblings, drilldowns between them) and finalizes each through the archify CLI incl. its browser check.
+These pages — not `architecture.html` — appear under Artifacts and em-pi Docs. `--no-finalize` writes the
+JSON only. If archify, node or Chrome is missing the command says so and keeps going; report it and
+leave `architecture.html` as the diagram — never install anything. Read `references/architecture-model.md`
+§4 for the level mapping, what is warned about, and the file roles.
+
+### Step 6 — Verify
 
 ```bash
 em render-architecture <model>.json -  >/dev/null        # re-run: 0 warnings expected
@@ -73,14 +85,15 @@ Resolve every warning (dangling relationship, unknown type, undefined parent, mi
 the dashboard **Architecture** page (auto-lists the file via `/api/architecture/list`) or
 `/api/architecture/view?path=<rel>` and confirm all four levels + the relationship tables render.
 
-### Step 6 — Report
+### Step 7 — Report
 
 Read `references/architecture-model.md` §3 for the exact report block (scope, C1–C4 counts, relationships, renderer warnings, NEEDS CLARIFICATION count, dashboard link).
 
 ## RULES
 
 - **The `.json` is the source of truth; the `.html` is generated.** Edit the model and re-render — never
-  hand-edit the HTML (it carries a "do not hand-edit" banner).
+  hand-edit either HTML (`architecture.html` or the archify pages); re-run Steps 4–5. `em render-architecture`
+  stays the offline fallback.
 - **Describe reality.** Every node traces to a real process/file/dependency/route; no aspirational boxes.
   Use `evidence` to cite the file. Name only patterns actually present.
 - Scan with `em search` and the shell so it works on any machine; don't rely on

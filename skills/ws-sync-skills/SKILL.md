@@ -8,8 +8,11 @@ Sync skills from `.claude/skills/` (source of truth) to every agent target.
 
 ## How it works
 
-`em sync-skills` (Rust, cross-platform) writes every target and removes stale ones; the
-`sync_skills` MCP tool is the same code. It runs the skill lint first and refuses to write when
+`em sync-skills` (Rust, cross-platform) writes every target and removes the skills em wrote
+earlier that no longer have a source; the `sync_skills` MCP tool is the same code. Each target
+keeps a `.em-managed-skills.json` listing what em wrote there, and only those names are ever
+pruned: foreign skills (for example a globally installed `archify`) are never touched, and a
+target without a manifest prunes nothing on its first run, it only records the manifest. It runs the skill lint first and refuses to write when
 the lint reports errors. Then rebuild the binary so the updated templates are embedded.
 
 ## Instructions
