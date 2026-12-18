@@ -54,6 +54,8 @@ function formatAskPayload(ask: ActiveAsk, screen?: string) {
   };
 }
 
+const REDRAW_MS = 2400;
+
 const DECK_ACTIONS = new Set<DeckAction>(["yes", "no", "skip", "back", "submit"]);
 
 export async function handleAsk(req: Request, url: URL, token: string | null): Promise<Response | null> {
@@ -113,8 +115,13 @@ export async function handleAsk(req: Request, url: URL, token: string | null): P
   if (!dialogShowsForm(await look(r, 80), ask)) return fail(409, "The question is not showing in the terminal; answer it there.");
   if (!(await press(r, plan.keys))) return fail(502, "Delivery to nvim terminal failed.");
   if (plan.answered !== null) {
-    await Bun.sleep(400);
-    if (!restsOnSubmit(await look(r, 80), plan.answered, ask.form.fields.length)) return fail(409, "The terminal did not take the answers as expected; check it and finish there.");
+    // A busy agent redraws slowly, so look again for a while before giving up; the Enter is only sent once the screen shows every answer taken.
+    let rested = false;
+    for (let waited = 0; !rested && waited <= REDRAW_MS; waited += 300) {
+      await Bun.sleep(waited === 0 ? 400 : 300);
+      rested = restsOnSubmit(await look(r, 80), plan.answered, ask.form.fields.length);
+    }
+    if (!rested) return fail(409, "The terminal did not take the answers as expected; check it and finish there.");
   }
   return (await press(r, plan.submit)) ? Response.json({ ok: true, done: true }) : fail(502, "Delivery to nvim terminal failed.");
 }
