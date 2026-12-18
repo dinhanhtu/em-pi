@@ -6,11 +6,10 @@ import { accountSummary, contextLabel, contextPercent, contextTone, shortModel, 
 import type { PaneAccount as Account } from "../types.ts";
 import { useAsk } from "./AskBox.tsx";
 import { ChevronIcon } from "./icons.tsx";
-import { ModelField } from "./ModelField.tsx";
 import { Meter } from "./QuotaStrip.tsx";
 
 /** The commands this box types into the pane: one at a time, each waiting for the agent to be idle. */
-type Command = "model" | "compact" | "ask" | "pin";
+type Command = "compact" | "ask" | "pin";
 
 /** " · 5h 97% · 7d 29%" left on an account, for its row in the picker. */
 export function pinLeft(windows: { key: string; remaining: number }[]): string {
@@ -27,8 +26,6 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
   const url = `/api/panes/${encodeURIComponent(paneId)}/account`;
   const { data, reload } = usePoll<Account>(url, 30000);
   const [askError, setAskError] = useState<string | null>(null);
-  const [modelOpen, setModelOpen] = useState(false);
-  const [wanted, setWanted] = useState("");
   const [pinWanted, setPinWanted] = useState("");
   // Which command is on its way, and whether it is still posting or already waiting for the agent to be idle.
   const [pending, setPending] = useState<{ kind: Command; waiting: boolean } | null>(null);
@@ -62,18 +59,6 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
     if (!(await ask("Compact this agent's context? It summarises the conversation to free space, and is busy while it does.", "compact this agent's context"))) return;
     void typed("compact", () => post(`/api/panes/${encodeURIComponent(paneId)}/compact`), reload, "The agent stayed busy for 10 minutes: tap Compact context again when it is idle.");
   };
-  const changeModel = () =>
-    void typed(
-      "model",
-      () => post(`/api/panes/${encodeURIComponent(paneId)}/model`, { model: wanted.trim() }),
-      () => {
-        setModelOpen(false);
-        // The account's provider moves at once (omp's log), but the model name is read from the log at most every 10 s.
-        setTimeout(reload, 2000);
-        setTimeout(reload, 12000);
-      },
-      "The agent stayed busy for 10 minutes: tap Change model again when it is idle.",
-    );
   const pin = () =>
     void typed(
       "pin",
@@ -139,21 +124,6 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
           </button>
         </div>
       )}
-      {(data.agent === "omp" || data.agent === "claude") && (modelOpen ? (
-        <div className="pane-model">
-          <ModelField label="Model for this pane" placeholder="its model now" value={wanted} onChange={setWanted} disabled={pending !== null} hint="Typed as /model <name>: omp takes a listed name, claude takes sonnet, opus or haiku." />
-          <div className="actions">
-            <button className="primary" data-track="Change model" disabled={held("model") || !wanted.trim()} onClick={() => changeModel()}>
-              {pending?.kind === "model" ? (pending.waiting ? "Waiting for the agent… tap to cancel" : "Changing…") : "Change model"}
-            </button>
-            <button onClick={() => { if (pending?.kind === "model") stop.current = true; setModelOpen(false); }}>Cancel</button>
-          </div>
-        </div>
-      ) : (
-        <button className="pane-account-ask" data-track="Open the model box" onClick={() => { setWanted(ctx?.model ?? ""); setModelOpen(true); }} title="Types /model <name> in this pane when the agent is idle: it waits for the run to end.">
-          {ctx?.model ? `Model: ${shortModel(ctx.model)}` : "Change model"}
-        </button>
-      ))}
       {canCompact && (
         <button className="pane-account-ask" data-track="Compact context" disabled={held("compact")} onClick={() => compact()} title="Types /compact in this pane when the agent is idle: it waits for the run to end.">
           {pending?.kind === "compact" ? (pending.waiting ? "Waiting for the agent… tap to cancel" : "Compacting…") : "Compact context"}
