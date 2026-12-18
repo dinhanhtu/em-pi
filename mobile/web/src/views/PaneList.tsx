@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
-import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
+import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneGone, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
 import { groupPanes, groupState, holdOrder } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { keep, keptValue, useKept } from "../visitState.ts";
@@ -82,7 +82,9 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       await post(`/api/panes/${encodeURIComponent(pane.paneId)}/remove`, {});
       onChange();
     } catch (err) {
-      setError((err as Error).message);
+      // A pane that is already gone is what Remove was after: refresh the list instead of leaving an error on a dead card.
+      if (paneGone((err as Error).message)) onChange();
+      else setError((err as Error).message);
     }
   };
   const sendGhost = async () => {
