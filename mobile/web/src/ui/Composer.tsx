@@ -65,12 +65,12 @@ interface Props {
 }
 
 /** `children` are more keys at the end of the same row. Ctrl and Alt are armed with a tap and apply to the next key: one of these, or a letter typed in the message box. */
-export function QuickKeys({ onKey, mods, onMods, children }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void; children?: ReactNode }) {
+export function QuickKeys({ onKey, mods, onMods, padKey, children }: Pick<Props, "onKey"> & { mods: Mods; onMods: (m: Mods) => void; padKey: string; children?: ReactNode }) {
   const arm = (name: keyof Mods, label: string) => (
     <button aria-pressed={mods[name]} aria-label={`${label} for the next key`} onClick={() => onMods({ ...mods, [name]: !mods[name] })}>{label}</button>
   );
   const [more, setMore] = useStoredFlag("pane-more-keys", false);
-  const [spot, setSpot] = useStoredText("pane-key-pad-at", "0,0");
+  const [spot, setSpot] = useStoredText(`pane-key-pad-at:${padKey}`, "0,0");
   const padBox = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number } | null>(null);
   const [dx, dy] = spot.split(",").map(Number);
