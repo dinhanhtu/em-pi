@@ -1,5 +1,8 @@
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips.scroll-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
+.chips.scroll-row .chip-btn { flex: none; }
+.chips.scroll-row .open-project { margin-left: 0; }
 .chip-btn { border-radius: 999px; font-size: 14px; }
 .chip-btn[aria-pressed="true"] { background: var(--accent-grad); border-color: color-mix(in oklab, var(--accent) 75%, white 25%); color: var(--accent-fg); font-weight: 600; box-shadow: var(--glow); }
 input[type="search"], .field { flex: 1; min-width: 0; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--input-bg); backdrop-filter: blur(8px); }
@@ -644,8 +647,6 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .desk:has(> :nth-child(2)) { gap: 6px; padding-bottom: 10px; }
 .desk .steward-head { gap: 2px; }
 .desk .steward-title { font-size: 13px; }
-.toolbar-end { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; }
-.toolbar-end .open-project { margin-left: 0; }
 .project-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 @media (min-width: 640px) { .project-chips { flex-wrap: wrap; overflow-x: visible; } }
 .project-chips .chip-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }

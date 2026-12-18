@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { post } from "../api.ts";
 import { paneTitle } from "../logic.ts";
 import type { Pane } from "../types.ts";
@@ -9,8 +9,10 @@ type Result = { paneId: string; ok: true } | { paneId: string; ok: false; error:
 /**
  * One model for every pane the list shows: moving panes off a spent plan was the same pick typed into one pane after
  * another. The server types `/model <name>` into each and answers per pane; a pane that is working is left alone.
+ * The chip goes in a scrolling row of chips; the box and the result are wider than a chip, so they come apart as `panel`
+ * to sit below that row.
  */
-export function BulkModel({ panes, onDone }: { panes: Pane[]; onDone: () => void }) {
+export function useBulkModel(panes: Pane[], onDone: () => void): { chip: ReactNode; panel: ReactNode } {
   const [open, setOpen] = useState(false);
   const [wanted, setWanted] = useState("");
   const [running, setRunning] = useState(false);
@@ -35,11 +37,11 @@ export function BulkModel({ panes, onDone }: { panes: Pane[]; onDone: () => void
       setRunning(false);
     }
   };
-  return (
+  const chip = (
+    <button className="chip-btn" data-track="Open the model box for listed panes" aria-pressed={open} onClick={() => setOpen(!open)} title="Types /model <name> into every pane listed here; a pane that is working is left alone.">Model · {panes.length}</button>
+  );
+  const panel = (
     <>
-      <button className="chip-btn" data-track="Open the model box for listed panes" aria-pressed={open} onClick={() => setOpen(!open)} title="Types /model <name> into every pane listed here; a pane that is working is left alone.">
-        Change model on {panes.length} {panes.length === 1 ? "pane" : "panes"}
-      </button>
       {open && (
         <section className="card" aria-label="One model for every listed pane" style={{ width: "100%" }}>
           {panes.map((p) => <div key={p.paneId} className="sub" style={{ whiteSpace: "normal" }}>{paneTitle(p)}</div>)}
@@ -55,4 +57,5 @@ export function BulkModel({ panes, onDone }: { panes: Pane[]; onDone: () => void
       {summary && !open && <div className="notice" role="status" style={{ width: "100%" }}>{summary}</div>}
     </>
   );
+  return { chip, panel };
 }

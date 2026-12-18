@@ -10,7 +10,7 @@ import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 import { rememberWalk } from "../walk.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
-import { BulkModel } from "../ui/BulkModel.tsx";
+import { useBulkModel } from "../ui/BulkModel.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { ChevronIcon, PinIcon } from "../ui/icons.tsx";
@@ -206,6 +206,8 @@ export function PaneList({ panes, error, reload }: Props) {
   const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && !effectiveProject && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
   // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
+  const bulkModel = useBulkModel(modelTargets, reload);
+  const [scopeOpen, setScopeOpen] = useState(false);
   const clearFilters = () => {
     setNeedsOnly(false);
     setAlibabaOnly(false);
@@ -222,23 +224,27 @@ export function PaneList({ panes, error, reload }: Props) {
           <strong>Panes run inside this dashboard: tmux is not installed.</strong> They stop when it restarts, and no desktop terminal can attach. Install tmux to keep panes across restarts.
         </section>
       )}
-      <div className="toolbar">
-        <div className="chips">
-          <button className="chip-btn" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Agents</button>
-          <button className="chip-btn" aria-pressed={showAll} onClick={() => setShowAll(true)}>All panes</button>
-          {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
-          {(onAlibaba > 0 || alibabaOnly) && <button className="chip-btn" data-track="Alibaba panes" aria-pressed={alibabaOnly} onClick={() => setAlibabaOnly(!alibabaOnly)} title="Panes whose model comes from the Alibaba Token Plan">Alibaba · {onAlibaba}</button>}
-          {(projects.length >= 2 || byProject) && effectiveProject === null && (
-            <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
-          )}
-          <button className="chip-btn" data-track="Collapse replies" aria-pressed={collapseReplies} onClick={() => setCollapseReplies(!collapseReplies)} title="Collapse long replies on pane cards">Collapse</button>
-          {filtered && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
-        </div>
-        <div className="toolbar-end">
-          {modelTargets.length > 0 && <BulkModel panes={modelTargets} onDone={reload} />}
-          <a className="chip-btn open-project" href="#/projects">+ Project</a>
-        </div>
+      <div className="chips scroll-row">
+        {/* Agents or All panes: shut it shows the one in force, a tap shows both, and picking one shuts it again. */}
+        {scopeOpen ? (
+          <>
+            <button className="chip-btn" aria-pressed={!showAll} onClick={() => { setShowAll(false); setScopeOpen(false); }}>Agents</button>
+            <button className="chip-btn" aria-pressed={showAll} onClick={() => { setShowAll(true); setScopeOpen(false); }}>All panes</button>
+          </>
+        ) : (
+          <button className="chip-btn" aria-pressed aria-expanded={false} aria-label={`Showing ${showAll ? "all panes" : "agents"}. Tap to change`} onClick={() => setScopeOpen(true)}>{showAll ? "All panes" : "Agents"} ▾</button>
+        )}
+        {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
+        {(onAlibaba > 0 || alibabaOnly) && <button className="chip-btn" data-track="Alibaba panes" aria-pressed={alibabaOnly} onClick={() => setAlibabaOnly(!alibabaOnly)} title="Panes whose model comes from the Alibaba Token Plan">Alibaba · {onAlibaba}</button>}
+        {(projects.length >= 2 || byProject) && effectiveProject === null && (
+          <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
+        )}
+        <button className="chip-btn" data-track="Collapse replies" aria-pressed={collapseReplies} onClick={() => setCollapseReplies(!collapseReplies)} title="Collapse long replies on pane cards">Collapse</button>
+        {filtered && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
+        {modelTargets.length > 0 && bulkModel.chip}
+        <a className="chip-btn open-project" href="#/projects">+ Project</a>
       </div>
+      {bulkModel.panel}
       {(projects.length >= 2 || effectiveProject !== null) && (
         <div className="toolbar chips project-chips" role="group" aria-label="Filter by project">
           <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
