@@ -74,7 +74,9 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [mods, setMods] = useState<Mods>(NO_MODS); // Ctrl / Alt armed for the next key
   const [readOnOpen] = useStoredFlag(READ_OPEN_KEY, true); // the steward settings hold these two switches; a pane is read on opening only when it needs you
   const [readNew] = useStoredFlag(READ_NEW_KEY, false);
-  const [more, setMore] = useStoredFlag("pane-more", false); // the less-used toolbar buttons
+  // The less-used toolbar buttons. Each pane opens with them shut: a remembered open panel cost a tap to shut on arriving
+  // (15 of 63 Less taps in 3 days) and another before leaving (16 went straight to Back to panes).
+  const [more, setMore] = useState(false);
   const { mini, mode, cycle } = useMini(); // compact layout for a small desktop window; folds the tool row into More
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
   const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
