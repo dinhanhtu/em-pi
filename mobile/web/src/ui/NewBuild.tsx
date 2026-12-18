@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { bundleOf, holdsUnsavedText, isNewBuild, reloadsOnMove, reloadsQuietly } from "../buildLogic.ts";
+import { bundleOf, holdsUnsavedText, isNewBuild, reloadButton, reloadsOnMove, reloadsQuietly } from "../buildLogic.ts";
 import { screenName } from "../usageLogic.ts";
 
 const CHECK_MS = 300_000;
@@ -15,6 +15,7 @@ const boxHoldsText = (): boolean =>
 export function NewBuild() {
   const [served, setServed] = useState<string | null>(null);
   const [later, setLater] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   useEffect(() => {
     const running = bundleOf(document.head.innerHTML);
     if (!running) return;
@@ -47,10 +48,11 @@ export function NewBuild() {
     return () => removeEventListener("hashchange", moved);
   }, [served, later]);
   if (!served || later === served) return null;
+  const reload = reloadButton(reloading);
   return (
     <div className="new-build" role="status">
       <span>A new version is ready.</span>
-      <button type="button" data-track="Reload for new version" onClick={() => location.reload()}>Reload</button>
+      <button type="button" data-track="Reload for new version" disabled={reload.disabled} onClick={() => { setReloading(true); location.reload(); }}>{reload.label}</button>
       <button type="button" data-track="Not now for new version" onClick={() => setLater(served)}>Not now</button>
     </div>
   );

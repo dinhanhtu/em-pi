@@ -28,6 +28,10 @@ export const reloadsQuietly = (screen: string, focusedTag: string, boxHoldsText:
 export const reloadsOnMove = (offered: string | null, declined: string | null, screen: string, focusedTag: string, boxHoldsText: boolean): boolean =>
   offered !== null && offered !== declined && reloadsQuietly(screen, focusedTag, boxHoldsText);
 
+/** The reload button's words: after a tap the page takes a second or more to come back through the tunnel, and with nothing changing the button was hit four times in one second (a rage tap in the usage log). */
+export const reloadButton = (reloading: boolean): { label: string; disabled: boolean } =>
+  reloading ? { label: "Reloading…", disabled: true } : { label: "Reload", disabled: false };
+
 /**
  * Whether a reload would drop what a box holds. A box whose text is also saved on the phone (the pane composer's draft) loses nothing:
  * counting it kept the banner on nearly every pane, where an agent's suggested message fills the box.

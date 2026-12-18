@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { bundleOf, holdsUnsavedText, isNewBuild, reloadsOnMove, reloadsQuietly } from "../web/src/buildLogic.ts";
+import { bundleOf, holdsUnsavedText, isNewBuild, reloadButton, reloadsOnMove, reloadsQuietly } from "../web/src/buildLogic.ts";
+
+describe("reloadButton", () => {
+  test("a reload under way shows it and cannot be tapped again", () => {
+    expect(reloadButton(true)).toEqual({ label: "Reloading…", disabled: true });
+  });
+  test("before the tap it reads Reload and is live", () => {
+    expect(reloadButton(false)).toEqual({ label: "Reload", disabled: false });
+  });
+});
 
 const page = (name: string) => `<head><script type="module" crossorigin src="/assets/${name}"></script><link rel="stylesheet" href="/assets/index-AAA.css"></head>`;
 
