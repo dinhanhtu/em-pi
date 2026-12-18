@@ -8,7 +8,7 @@ import { ALIBABA } from "../modelLogic.ts";
 import { paneHash } from "../router.ts";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 import { rememberWalk } from "../walk.ts";
-import { usePressedChipInView } from "../chipScroll.ts";
+import { usePressedChipInView } from "../usePressedChip.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { useBulkModel } from "../ui/BulkModel.tsx";
@@ -229,7 +229,7 @@ export function PaneList({ panes, error, reload }: Props) {
   // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
   const bulkModel = useBulkModel(modelTargets, reload);
-  const projectRow = usePressedChipInView<HTMLDivElement>(effectiveProject, projects.length >= 2);
+  const projectRow = usePressedChipInView(effectiveProject, projects.length >= 2);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const canFind = listed.length >= SEARCH_FROM || query !== "";
