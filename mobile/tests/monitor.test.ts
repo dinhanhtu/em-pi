@@ -212,6 +212,17 @@ describe("PlanService", () => {
     expect(manual.sent).toEqual([]);
   });
 
+  test("the plan keeps the model that wrote it; a talk that revises the lines names the model then in use", async () => {
+    const clock = { now: Date.UTC(2026, 11, 11, 10, 31) };
+    const { svc } = make(good, clock);
+    svc.save({ ...settings, model: "agy/gemini-4-hydrogen-low" });
+    await svc.generate(false);
+    expect(svc.get().plan?.model).toBe("agy/gemini-4-hydrogen-low");
+    svc.save({ ...settings, model: "" });
+    await svc.discuss("same please"); // the fake answers with a whole plan again, so the lines count as revised
+    expect(svc.get().plan?.model).toBe("");
+  });
+
   test("a valid answer with no lines says there is nothing to plan, with the model's reason; garbage still says unreadable", async () => {
     const clock = { now: Date.UTC(2026, 11, 11, 10, 31) };
     const none = make(JSON.stringify({ summary: "No open tasks.", lines: [] }), clock);

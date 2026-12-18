@@ -234,7 +234,7 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
   return (
     <section className="mon-section" aria-label="Plan">
       <h2>{p ? `Plan for ${dayLabel(p.for)}` : "Plan"}</h2>
-      {p && <p className="muted">{p.lines.length} task{p.lines.length === 1 ? "" : "s"}, {hoursLabel(total)}, made {timeAgo(p.madeAt)}</p>}
+      {p && <p className="muted">{p.lines.length} task{p.lines.length === 1 ? "" : "s"}, {hoursLabel(total)}, made {timeAgo(p.madeAt)}{p.model !== undefined && <> by <strong>{p.model || "omp's default model"}</strong></>}</p>}
       {p?.summary && <p>{p.summary}</p>}
       {!p && !working && <p className="muted">No plan yet. It is written each day at {plan.data?.settings.time ?? "17:30"}, or tap Plan now.</p>}
       {working && <p className="muted" role="status">Writing the plan…</p>}

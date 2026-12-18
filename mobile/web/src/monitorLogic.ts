@@ -67,7 +67,7 @@ export const stageNo = (l: { stage?: number }): number => l.stage ?? 1;
 
 export interface PlanData {
   settings: { enabled: boolean; time: string; tz: string; notify: boolean; model: string; paneIds: string[] | null };
-  plan: { for: string; madeAt: number; summary: string; lines: PlanLine[]; chat?: { from: "you" | "plan"; text: string }[] } | null;
+  plan: { for: string; madeAt: number; summary: string; model?: string; lines: PlanLine[]; chat?: { from: "you" | "plan"; text: string }[] } | null;
   status: { state: "idle" } | { state: "working"; since: number } | { state: "failed"; error: string };
   auto: { state: "off" | "planning" | "running" | "stopped" | "done"; at: number; stage: number; message: string };
 }

@@ -52,6 +52,8 @@ export interface Plan {
   madeAt: number;
   summary: string;
   lines: PlanLine[];
+  /** The model that last wrote the lines, as it was set then ("agy/…", "provider/name"); "" is omp's own default. Plans made before this was kept have none. */
+  model?: string;
   /** The talk about this plan, oldest first; a new plan starts a new talk. */
   chat?: ChatTurn[];
 }
@@ -355,7 +357,7 @@ export class PlanService {
       if (!r.ok) throw new Error(r.error);
       const revised = parsePlan(r.out, m.panes, m.open, old.for, this.now(), true);
       const chat = [...(old.chat ?? []), { from: "you" as const, text: cut(message, MAX_MESSAGE) }, { from: "plan" as const, text: replyOf(r.out) }].slice(-MAX_CHAT);
-      const next: Plan = revised ? { ...carrySkips(revised, old), summary: revised.summary || old.summary, chat } : { ...old, chat };
+      const next: Plan = revised ? { ...carrySkips(revised, old), summary: revised.summary || old.summary, model: saved.settings.model, chat } : { ...old, chat };
       // A plan written again while the model answered is not overwritten by this answer.
       const now = this.read();
       if (now.plan?.madeAt === old.madeAt) this.write({ settings: now.settings, plan: next });
@@ -403,7 +405,8 @@ export class PlanService {
       const day = planDay(settings.tz, at);
       const r = await this.ask(planPrompt(m, day, await this.quota(), at), settings.model || null, ASK_MS);
       if (!r.ok) throw new Error(r.error);
-      const plan = parsePlan(r.out, m.panes, m.open, day, at);
+      const parsed = parsePlan(r.out, m.panes, m.open, day, at);
+      const plan = parsed && { ...parsed, model: settings.model };
       if (!plan) {
         const none = nothingToPlan(r.out);
         throw new Error(none === null ? "The model's plan could not be read: try again." : `Nothing to plan for the chosen panes${none ? `: ${none}` : "."} Tick other panes, or open tasks for them.`);
