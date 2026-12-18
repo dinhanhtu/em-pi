@@ -173,6 +173,7 @@ describe("PlanService", () => {
       async () => (asked++, answer.startsWith("!") ? { ok: false as const, error: answer.slice(1) } : { ok: true as const, out: answer }),
       join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"),
       () => clock.now,
+      async () => [],
     );
     return { svc, sent, asks: () => asked };
   };
@@ -220,6 +221,7 @@ describe("PlanService", () => {
       async (text) => (sent.push(text), { ok: true as const, out: good }),
       join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"),
       () => clock.now,
+      async () => [],
     );
     svc.setPanes(["%2"]);
     svc.save(settings);
@@ -241,6 +243,7 @@ describe("PlanService", () => {
         async (text) => (prompts.push(text), out.startsWith("!") ? { ok: false as const, error: out.slice(1) } : { ok: true as const, out }),
         join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"),
         () => clock.now,
+        async () => [],
       );
       svc.save(settings);
       await svc.generate(false);
@@ -267,7 +270,7 @@ describe("PlanService", () => {
     });
 
     test("needs a plan; a failed call says so and keeps the plan", async () => {
-      const none = new PlanService(async () => 1, two, async () => ({ ok: true as const, out: good }), join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"), () => 0);
+      const none = new PlanService(async () => 1, two, async () => ({ ok: true as const, out: good }), join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"), () => 0, async () => []);
       expect(await none.discuss("hi")).toBe(false);
       const { svc } = await start("!omp timed out");
       await svc.discuss("hi");

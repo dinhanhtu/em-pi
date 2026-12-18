@@ -1,5 +1,6 @@
 // GET /api/monitor -> the day as it stands: panes by project, boards, the issues that need the person (monitor.ts).
-// GET /api/monitor/plan -> {settings, plan, status}: the saved plan for the next work day and whether one is being written.
+// GET /api/monitor/plan -> {settings, plan, status, auto}: the saved plan for the next work day, whether one is being written, and the automatic run (monitor-auto.ts: {state: off|planning|running|stopped|done, stage, message}).
+// POST /api/monitor/auto {action: "start" | "stop"}: Auto mode. Start writes a plan sized to the quota left and types it into the open panes stage by stage; it stops and notifies when a pane waits or an account is under 20 %. Stop ends the run.
 // POST /api/monitor/plan -> starts writing a plan now (a model call, so it needs write access); the phone polls the GET.
 // POST /api/monitor/settings {enabled, time, tz, notify, model}: when the plan is written each day and whether it notifies.
 // POST /api/monitor/plan/discuss {message}: asks the model about the plan (a model call, so write access); it answers in the plan's `chat` and may revise the lines. The phone polls the GET.
@@ -8,6 +9,7 @@
 
 import { isAuthed, requireWrite } from "./auth.ts";
 import { gatherMonitor } from "./monitor.ts";
+import { autoRunner } from "./monitor-auto.ts";
 import { MAX_MESSAGE, parsePlanSettings, planService } from "./monitor-plan.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
@@ -19,13 +21,28 @@ export async function handleMonitor(req: Request, url: URL, token: string | null
     return Response.json({ ok: true, ...rest, openTasks: _open.length });
   }
   if (url.pathname === "/api/monitor/plan") {
-    if (req.method === "GET") return isAuthed(req, token) ? Response.json({ ok: true, ...planService().get() }) : fail(401, "unauthorized");
+    if (req.method === "GET") return isAuthed(req, token) ? Response.json({ ok: true, ...planService().get(), auto: autoRunner().get() }) : fail(401, "unauthorized");
     if (req.method !== "POST") return null;
     const denied = requireWrite(req, token);
     if (denied) return denied;
     const started = planService().get().status.state !== "working";
     if (started) void planService().generate(false);
     return Response.json({ ok: true, started });
+  }
+  if (url.pathname === "/api/monitor/auto" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const action = ((await req.json().catch(() => null)) as { action?: unknown } | null)?.action;
+    if (action !== "start" && action !== "stop") return fail(400, "Give action as start or stop.");
+    const auto = autoRunner();
+    if (action === "stop") {
+      await auto.halt();
+      return Response.json({ ok: true, auto: auto.get() });
+    }
+    if (planService().get().status.state === "working") return fail(409, "A plan is being written: wait for it.");
+    if (["planning", "running"].includes(auto.get().state)) return fail(409, "A run is going already.");
+    void auto.start();
+    return Response.json({ ok: true, auto: auto.get() });
   }
   if (url.pathname === "/api/monitor/settings" && req.method === "POST") {
     const denied = requireWrite(req, token);

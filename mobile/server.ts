@@ -12,6 +12,7 @@
 import { basename } from "node:path";
 import { isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
+import { autoRunner } from "./monitor-auto.ts";
 import { planService } from "./monitor-plan.ts";
 import { QuotaWatch } from "./quota-watch.ts";
 import { StallWatch } from "./stall-watch.ts";
@@ -75,6 +76,7 @@ const notifier = new Notifier(narrate, (paneId) => tracker.cover(paneId), Date.n
 const digest = new Digest(deliver);
 digest.start();
 planService(deliver).start(); // the end-of-day plan for tomorrow
+autoRunner(deliver).watch(); // Auto mode: runs a started plan stage by stage
 new QuotaWatch(deliver).start();
 new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true)).start();
 startQueueRunner(queue(), deliver);

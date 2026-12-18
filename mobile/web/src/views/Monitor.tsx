@@ -144,8 +144,10 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
   const [fast, setFast] = useState(false);
   const plan = usePoll<PlanData>("/api/monitor/plan", fast ? 3000 : 30_000);
   const [error, setError] = useState<string | null>(null);
+  const auto = plan.data?.auto;
+  const autoOn = auto?.state === "planning" || auto?.state === "running";
   const working = plan.data?.status.state === "working";
-  useEffect(() => setFast(working), [working]);
+  useEffect(() => setFast(working || autoOn), [working, autoOn]);
   const [form, setForm] = useState<PlanData["settings"] | null>(null);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
@@ -160,6 +162,15 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
     } catch (err) {
       setError((err as Error).message);
     }
+  };
+  const runAuto = async (action: "start" | "stop") => {
+    setError(null);
+    try {
+      await post("/api/monitor/auto", { action });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    plan.reload();
   };
   const choose = async (ids: string[] | null) => {
     setError(null);
@@ -204,8 +215,18 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
       {error && <div className="error" role="alert">{error}</div>}
       <PaneScope panes={panes} chosen={plan.data?.settings.paneIds ?? null} onChange={(ids) => void choose(ids)} />
       <div className="actions">
-        <button className="primary" data-track="Monitor plan now" disabled={working} onClick={() => void now()}>{p ? "Plan again" : "Plan now"}</button>
+        <button className="primary" data-track="Monitor plan now" disabled={working || autoOn} onClick={() => void now()}>{p ? "Plan again" : "Plan now"}</button>
+        {autoOn ? (
+          <button data-track="Monitor auto stop" onClick={() => void runAuto("stop")}>Stop auto run</button>
+        ) : (
+          <button data-track="Monitor auto start" disabled={working} onClick={() => void runAuto("start")}>Plan and run automatically</button>
+        )}
       </div>
+      <p className="muted">Plan now, then talk it over and Send each pane yourself. Or run automatically: it plans from the quota left and types each stage into the open panes, and stops with a notification if a pane waits or a quota drops below 20%.</p>
+      {auto?.state === "planning" && <p className="muted" role="status">Auto run: writing the plan…</p>}
+      {auto?.state === "running" && <p role="status">Auto run: stage {auto.stage} is going.</p>}
+      {auto?.state === "stopped" && <div className="error" role="status">Auto run stopped. {auto.message}</div>}
+      {auto?.state === "done" && <p className="ok" role="status">Auto run finished. {auto.message}</p>}
       {p && (
         <ol className="mon-stages" aria-label="Run order">
           {stageRuns(p.lines).map((s) => (
@@ -214,7 +235,7 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
         </ol>
       )}
       {p && planByPane(p.lines).map((g) => <WorkCard key={g.paneId ?? "none"} g={g} day={p.for} panes={panes} stages={Math.min(9, Math.max(...p.lines.map(stageNo)) + 1)} edit={edit} />)}
-      {p && <DiscussBox chat={p.chat ?? []} working={working} onSent={plan.reload} onError={setError} />}
+      {p && <DiscussBox chat={p.chat ?? []} working={working || autoOn} onSent={plan.reload} onError={setError} />}
       {form && (
         <details className="mon-settings">
           <summary>Daily plan settings</summary>
