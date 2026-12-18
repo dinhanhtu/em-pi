@@ -149,7 +149,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     <>
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
-      {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
     </>
   );
   return (
@@ -176,6 +175,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {more && (
           <div className="pane-more">
             {mini && primaryTools}
+            {data?.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
             {placesTool}
             {alertsTool}
             {data && <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>}
