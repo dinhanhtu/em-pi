@@ -94,9 +94,10 @@ export function QuickKeys({ onKey, mods, onMods, shell = false, children }: Pick
     <>
     {pad && (
       // The few keys a prompt needs, big enough to hit one-handed: the row below has them too, but small and in a scroll.
-      <div className="key-pad" role="group" aria-label="Key pad" data-keyboard>
+      // The zero-height holder lets the pad float over the terminal just above the row instead of pushing the screen up.
+      <div className="key-pad-holder"><div className="key-pad" role="group" aria-label="Key pad" data-keyboard>
         {PAD.map(([label, key, name], i) => !key ? <span key={i} /> : <button key={key} aria-label={name} {...press(key)}>{label}</button>)}
-      </div>
+      </div></div>
     )}
     <div ref={row} className="keys" role="toolbar" aria-label="Quick keys" data-keyboard>
       <ArrowPad onKey={onKey} />
