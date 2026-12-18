@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { usePoll, useStoredChoice, useStoredFlag, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import { dayHeadings } from "../sessionDays.ts";
@@ -25,6 +25,7 @@ export function Sessions() {
   const [onlyOpen, setOnlyOpen] = useStoredFlag(SESSION_FILTER_KEYS.onlyOpen, false);
   const [onlyRoutine, setOnlyRoutine] = useStoredFlag(SESSION_FILTER_KEYS.onlyRoutine, false);
   const [rawWhich, setRawWhich] = useStoredText(SESSION_FILTER_KEYS.routine, "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
   const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 5000);
   const openBy = new Map((open.data?.sessions ?? []).map((o) => [o.id, o]));
@@ -46,6 +47,9 @@ export function Sessions() {
   const capped = (["omp", "agy", "claude"] as const).some((a) => shown.some((r) => r.agent === a) && rows.filter((r) => r.agent === a).length >= limit);
   const count = (a: Agent) => (a === "all" ? rows.length : rows.filter((r) => isAgent(r, a)).length);
   const hasFilters = agent !== "all" || effectiveOpen || effectiveRoutine || filtering;
+  // The search box is its own control, so the chip names only the list filters.
+  const listFilters = [agent !== "all" ? agent : null, effectiveOpen ? "Open now" : null, effectiveRoutine ? (which ?? "Routines") : null].filter(Boolean);
+  const filterLabel = listFilters.length ? listFilters.join(" \u00b7 ") : `All \u00b7 ${rows.length}`;
   const clearFilters = () => {
     setQuery("");
     setAgent("all");
@@ -72,17 +76,25 @@ export function Sessions() {
         {filtering && list.data && <span className="find-count" aria-live="polite">{shown.length}/{scoped.length}</span>}
       </div>
       <div className="toolbar chips">
-        {AGENTS.map((a) => (
-          <button key={a} data-track="Agent filter" className="chip-btn" aria-pressed={agent === a} onClick={() => setAgent(a)}>{a === "all" ? "All" : a} · {count(a)}</button>
-        ))}
-        {openCount > 0 && <button className="chip-btn" data-track="Open now filter" aria-pressed={effectiveOpen} onClick={() => setOnlyOpen(!effectiveOpen)}>Open now · {openCount}</button>}
-        {routineCount > 0 && <button className="chip-btn" data-track="Routines filter" aria-pressed={effectiveRoutine} onClick={() => (setOnlyRoutine(!effectiveRoutine), setRawWhich(""))}>Routines · {routineCount}</button>}
-        {hasFilters && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
+        {/* Shut it is one chip naming the filters on; a tap lists them, and picking one shuts it (Routines stays open when it brings its names). */}
+        {filtersOpen ? (
+          <>
+            {AGENTS.map((a) => (
+              <button key={a} data-track="Agent filter" className="chip-btn" aria-pressed={agent === a} onClick={() => { setAgent(a); setFiltersOpen(false); }}>{a === "all" ? "All" : a} · {count(a)}</button>
+            ))}
+            {openCount > 0 && <button className="chip-btn" data-track="Open now filter" aria-pressed={effectiveOpen} onClick={() => { setOnlyOpen(!effectiveOpen); setFiltersOpen(false); }}>Open now · {openCount}</button>}
+            {routineCount > 0 && <button className="chip-btn" data-track="Routines filter" aria-pressed={effectiveRoutine} onClick={() => { setOnlyRoutine(!effectiveRoutine); setRawWhich(""); if (effectiveRoutine || routineNames.length < 2) setFiltersOpen(false); }}>Routines · {routineCount}</button>}
+            {hasFilters && <button type="button" className="chip-btn" onClick={() => { clearFilters(); setFiltersOpen(false); }}>Clear filters</button>}
+            <button className="chip-btn" aria-label="Hide the filters" onClick={() => setFiltersOpen(false)}>{"\u00d7"}</button>
+          </>
+        ) : (
+          <button className="chip-btn" data-track="Filters" aria-expanded={false} aria-pressed={listFilters.length > 0} aria-label={`Filter sessions: ${filterLabel}`} onClick={() => setFiltersOpen(true)}>{filterLabel} {"\u25be"}</button>
+        )}
       </div>
-      {effectiveRoutine && routineNames.length > 1 && (
+      {filtersOpen && effectiveRoutine && routineNames.length > 1 && (
         <div className="toolbar chips" role="group" aria-label="Routine">
           {routineNames.map((n) => (
-            <button key={n} data-track="Routine filter" className="chip-btn" aria-pressed={which === n} onClick={() => setRawWhich(which === n ? "" : n)}>{n} · {rows.filter((r) => r.routine === n).length}</button>
+            <button key={n} data-track="Routine filter" className="chip-btn" aria-pressed={which === n} onClick={() => { setRawWhich(which === n ? "" : n); setFiltersOpen(false); }}>{n} · {rows.filter((r) => r.routine === n).length}</button>
           ))}
         </div>
       )}
@@ -114,8 +126,7 @@ export function Sessions() {
               <div className="row">
                 <div className="project grow">{s.project}</div>
                 {openBy.has(s.id) && <span className="chip open"><span className="dot" />open now</span>}
-                {s.provider === ALIBABA && <span className="chip agent">alibaba</span>}
-                <span className="chip agent">{s.agent}</span>
+                <span className="chip agent">{s.agent}{s.provider === ALIBABA ? " \u00b7 alibaba" : ""}</span>
               </div>
               <div className="prompt">{s.title}</div>
               <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}{s.tokens ? ` · ${compact(s.tokens)} tokens` : ""}</div>
