@@ -220,6 +220,19 @@ export function parsePlan(raw: string, panes: MonPane[], open: OpenTask[], day: 
   return { for: day, madeAt: now, summary: typeof j.summary === "string" ? cut(j.summary.trim(), 400) : "", lines: assignPanes(lines, panes) };
 }
 
+/** The model's reason when it answered, validly, with no lines at all (nothing open for the chosen panes); null when the answer is something else. */
+export function nothingToPlan(raw: string): string | null {
+  const from = raw.indexOf("{");
+  const to = raw.lastIndexOf("}");
+  if (from < 0 || to <= from) return null;
+  try {
+    const j = JSON.parse(raw.slice(from, to + 1)) as { summary?: unknown; lines?: unknown };
+    return Array.isArray(j.lines) && j.lines.length === 0 ? (typeof j.summary === "string" ? cut(j.summary.trim(), 200) : "") : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The prompt for a talk about the plan: the person says what to change, and the model answers and, when the plan should change, gives the whole revised list. */
 export function discussPrompt(m: Monitor, plan: Plan, message: string, quota: QuotaProvider[] = [], now = Date.now()): string {
   const panes = m.panes.map((p, i) => `${i + 1}. ${p.name} (project ${p.folder}${p.status === "attention" ? ", WAITING for the person: give it nothing" : ""})`);
@@ -391,7 +404,10 @@ export class PlanService {
       const r = await this.ask(planPrompt(m, day, await this.quota(), at), settings.model || null, ASK_MS);
       if (!r.ok) throw new Error(r.error);
       const plan = parsePlan(r.out, m.panes, m.open, day, at);
-      if (!plan) throw new Error("The model's plan could not be read: try again.");
+      if (!plan) {
+        const none = nothingToPlan(r.out);
+        throw new Error(none === null ? "The model's plan could not be read: try again." : `Nothing to plan for the chosen panes${none ? `: ${none}` : "."} Tick other panes, or open tasks for them.`);
+      }
       this.write({ settings: this.read().settings, plan });
       this.status = { state: "idle" };
       if (scheduled && settings.notify) await this.deliver(planPayload(plan));

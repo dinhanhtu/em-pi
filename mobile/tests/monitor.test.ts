@@ -212,6 +212,16 @@ describe("PlanService", () => {
     expect(manual.sent).toEqual([]);
   });
 
+  test("a valid answer with no lines says there is nothing to plan, with the model's reason; garbage still says unreadable", async () => {
+    const clock = { now: Date.UTC(2026, 11, 11, 10, 31) };
+    const none = make(JSON.stringify({ summary: "No open tasks.", lines: [] }), clock);
+    await none.svc.generate(false);
+    expect(none.svc.get().status).toEqual({ state: "failed", error: expect.stringContaining("Nothing to plan for the chosen panes: No open tasks.") });
+    const junk = make("I could not do it", clock);
+    await junk.svc.generate(false);
+    expect(junk.svc.get().status).toEqual({ state: "failed", error: "The model's plan could not be read: try again." });
+  });
+
   test("the chosen panes survive saving the settings, and the plan is made for them only", async () => {
     const clock = { now: Date.UTC(2026, 11, 11, 9, 0) };
     const sent: string[] = [];
