@@ -199,6 +199,11 @@ describe("what the page names", () => {
     expect(worthReporting(404, "/api/panes/%251/screen?lines=120&color=1", "GET")).toBe(false);
     expect(worthReporting(404, "/api/panes/%251/ghost", "GET")).toBe(false);
     expect(worthReporting(502, "/api/panes/%251/ghost", "GET")).toBe(true);
+    expect(worthReporting(404, "/api/panes/%251/approval", "GET")).toBe(false);
+    expect(worthReporting(404, "/api/panes/%251/console", "GET")).toBe(false);
+    expect(worthReporting(404, "/api/panes/%251/console/badge", "GET")).toBe(false);
+    expect(worthReporting(404, "/api/panes/%251/console/runs", "POST")).toBe(true);
+    expect(worthReporting(502, "/api/panes/%251/console/badge", "GET")).toBe(true);
     expect(worthReporting(400, "/api/panes/%251/screen?lines=120", "GET")).toBe(true);
     expect(worthReporting(403, "/api/panes/%251/screen", "GET")).toBe(true);
     expect(worthReporting(409, "/api/routines/em-pi-features/stop", "POST")).toBe(true);
