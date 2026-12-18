@@ -87,7 +87,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sessionOpen, setSessionOpen] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
@@ -186,23 +185,14 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                     {bump !== 0 && <button aria-label="Default text size" onClick={() => setBump(0)}>Reset</button>}
                   </span>
                 )}
+                {/* The screen and session resets are rarely wanted, so they wait in here with the other settings. */}
+                {!reading && (data.agent || data.launch === "shell") && <button onClick={() => { setSettingsOpen(false); void clearScreen(); }}>Clear</button>}
+                {data.agent && <AgentControls agent={data.agent} closeOnly={rex} onDone={() => setSettingsOpen(false)} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
                 <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
-              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0} aria-label="Settings: layout, text size, back after send, name. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
+              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0} aria-label="Settings: layout, text size, back after send, name, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
             ))}
-            {(() => {
-              const clearButton = !reading && (data?.agent || data?.launch === "shell")
-                ? <button onClick={() => { setSessionOpen(false); void clearScreen(); }}>Clear</button>
-                : null;
-              const controls = data?.agent
-                ? <AgentControls agent={data.agent} closeOnly={rex} onDone={() => setSessionOpen(false)} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />
-                : null;
-              if (!clearButton || !controls) return clearButton ?? controls;
-              // The screen and session resets are rarely wanted: one slot until tapped. Session is itself a menu, so the pair shuts when that menu does.
-              if (sessionOpen) return <>{clearButton}{controls}</>;
-              return <button aria-expanded={false} aria-label="Clear and Session. Tap to change" onClick={() => setSessionOpen(true)}>Clear · Session {"\u25be"}</button>;
-            })()}
           </div>
       </div>
       )}
