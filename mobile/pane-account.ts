@@ -25,6 +25,21 @@ export interface PaneAccount {
   candidates?: { label: string; windows: QuotaWindow[] }[];
 }
 
+/** An Anthropic account omp can pin to a session: `value` is what `/session pin` takes, an email or an account id (omp matches either exactly). */
+export interface PinChoice {
+  value: string;
+  label: string;
+  windows: QuotaWindow[];
+}
+
+export function pinChoices(snap: QuotaSnapshot): PinChoice[] {
+  // The "claude" entry has an account id but no email.
+  return snap.providers.filter((p) => p.id === "claude" || p.id.startsWith("omp-")).flatMap((p) => {
+    const value = p.email || p.accountId;
+    return value ? [{ value, label: p.label, windows: p.windows }] : [];
+  });
+}
+
 export const activeDir = (env: Record<string, string | undefined> = process.env): string =>
   env.MOBILE_OMP_ACTIVE_DIR || join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "omp-active");
 

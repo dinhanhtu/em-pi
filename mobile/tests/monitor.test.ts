@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildIssues, monPanes, projectOf, type Monitor, type MonPane, type OpenTask, type SnapRow } from "../monitor.ts";
-import { assignPanes, parsePlan, parsePlanSettings, PlanService, planDay, planTasks, scopeMonitor, type PlanLine } from "../monitor-plan.ts";
+import { assignPanes, carrySkips, parsePlan, parsePlanSettings, PlanService, planDay, planTasks, scopeMonitor, type PlanLine } from "../monitor-plan.ts";
 import type { PushPayload } from "../push.ts";
 
 const pane = (over: Partial<MonPane>): MonPane => ({ paneId: "%1", name: "api", folder: "api", agent: "omp", status: "idle", forMs: 5 * 60_000, model: null, contextPercent: null, branch: "main", changed: 0, ahead: 0, lastPrompt: null, ...over });
@@ -286,6 +286,17 @@ describe("PlanService", () => {
       expect(await svc.editLine(5, { stage: 2 })).toContain("no longer");
       expect(await svc.editLine(0, { paneId: null })).toBeNull();
       expect(svc.get().plan!.lines[0]).toMatchObject({ paneId: null, pane: null });
+    });
+
+    test("a skipped line can be un-skipped, and stays skipped when the model rewrites the list", async () => {
+      const { svc } = await start(good);
+      expect(await svc.editLine(0, { skip: true })).toBeNull();
+      expect(svc.get().plan!.lines[0]!.skip).toBe(true);
+      const plan = svc.get().plan!;
+      const rewritten = { ...plan, lines: plan.lines.map(({ skip: _skip, ...l }) => l) };
+      expect(carrySkips(rewritten, plan).lines.map((l) => !!l.skip)).toEqual(plan.lines.map((_, i) => i === 0));
+      expect(await svc.editLine(0, { skip: false })).toBeNull();
+      expect("skip" in svc.get().plan!.lines[0]!).toBe(false);
     });
   });
 

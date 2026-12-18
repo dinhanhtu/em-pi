@@ -65,10 +65,10 @@ export async function handleMonitor(req: Request, url: URL, token: string | null
   if (url.pathname === "/api/monitor/plan/line" && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
-    const b = (await req.json().catch(() => null)) as { index?: unknown; stage?: unknown; paneId?: unknown } | null;
+    const b = (await req.json().catch(() => null)) as { index?: unknown; stage?: unknown; paneId?: unknown; skip?: unknown } | null;
     const okPane = b?.paneId === undefined || b.paneId === null || (typeof b.paneId === "string" && b.paneId.length > 0 && b.paneId.length <= 80);
-    if (!b || !Number.isInteger(b.index) || (b.index as number) < 0 || !okPane || (b.stage !== undefined && !Number.isInteger(b.stage)) || (b.stage === undefined && b.paneId === undefined)) return fail(400, "Give the line's index and a stage or a pane.");
-    const err = await planService().editLine(b.index as number, { stage: b.stage as number | undefined, paneId: b.paneId as string | null | undefined });
+    if (!b || !Number.isInteger(b.index) || (b.index as number) < 0 || !okPane || (b.stage !== undefined && !Number.isInteger(b.stage)) || (b.skip !== undefined && typeof b.skip !== "boolean") || (b.stage === undefined && b.paneId === undefined && b.skip === undefined)) return fail(400, "Give the line's index and a stage, a pane or skip.");
+    const err = await planService().editLine(b.index as number, { stage: b.stage as number | undefined, paneId: b.paneId as string | null | undefined, skip: b.skip as boolean | undefined });
     return err ? fail(409, err) : Response.json({ ok: true });
   }
   if (url.pathname === "/api/monitor/panes" && req.method === "POST") {

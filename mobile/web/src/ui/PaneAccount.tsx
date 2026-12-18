@@ -9,8 +9,14 @@ import { ChevronIcon } from "./icons.tsx";
 import { ModelField } from "./ModelField.tsx";
 import { Meter } from "./QuotaStrip.tsx";
 
-/** The three commands this box types into the pane: one at a time, each waiting for the agent to be idle. */
-type Command = "model" | "compact" | "ask";
+/** The commands this box types into the pane: one at a time, each waiting for the agent to be idle. */
+type Command = "model" | "compact" | "ask" | "pin";
+
+/** " · 5h 97% · 7d 29%" left on an account, for its row in the picker. */
+export function pinLeft(windows: { key: string; remaining: number }[]): string {
+  const parts = windows.filter((w) => w.key !== "month").map((w) => `${w.key} ${Math.round(w.remaining)}%`);
+  return parts.length ? ` · ${parts.join(" · ")}` : "";
+}
 
 /**
  * Above a pane's transcript: which agent this is, the account it is signed in with (for omp, the one pinned to the
@@ -23,6 +29,7 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
   const [askError, setAskError] = useState<string | null>(null);
   const [modelOpen, setModelOpen] = useState(false);
   const [wanted, setWanted] = useState("");
+  const [pinWanted, setPinWanted] = useState("");
   // Which command is on its way, and whether it is still posting or already waiting for the agent to be idle.
   const [pending, setPending] = useState<{ kind: Command; waiting: boolean } | null>(null);
   const [open, setOpen] = useStoredFlag("pane-account-open", false); // closed: two lines, so the transcript gets the screen
@@ -67,6 +74,17 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
       },
       "The agent stayed busy for 10 minutes: tap Change model again when it is idle.",
     );
+  const pin = () =>
+    void typed(
+      "pin",
+      () => post(`/api/panes/${encodeURIComponent(paneId)}/pin-account`, { account: pinWanted }),
+      () => {
+        // omp publishes its account on a 10 s poll.
+        setTimeout(reload, 2000);
+        setTimeout(reload, 12000);
+      },
+      "The agent stayed busy for 10 minutes: tap Use this account again when it is idle.",
+    );
   const detect = () => void typed("ask", () => post(`/api/panes/${encodeURIComponent(paneId)}/detect-account`), reload, "omp stayed busy for 10 minutes: tap again when it is idle.");
   const sum = accountSummary(data);
   const shown = data.windows.length > 0 || !!data.candidates?.length;
@@ -106,6 +124,19 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
               <span className="meter-pct meter-wide">{contextLabel(ctx)}</span>
             </>
           )}
+        </div>
+      )}
+      {data.pinChoices && (
+        <div className="pane-model">
+          <label>Claude account for this pane
+            <select aria-label="Claude account for this pane" value={pinWanted} disabled={pending !== null} onChange={(e) => setPinWanted(e.target.value)}>
+              <option value="">choose an account</option>
+              {data.pinChoices.map((c) => <option key={c.value} value={c.value}>{c.label}{pinLeft(c.windows)}</option>)}
+            </select>
+          </label>
+          <button className="pane-account-ask" data-track="Use this account" disabled={held("pin") || !pinWanted} onClick={() => pin()} title="Types /session pin <account> in this pane when the agent is idle. Pick the model first: the pin is for the provider of the model in use.">
+            {pending?.kind === "pin" ? (pending.waiting ? "Waiting for the agent… tap to cancel" : "Pinning…") : "Use this account"}
+          </button>
         </div>
       )}
       {(data.agent === "omp" || data.agent === "claude") && (modelOpen ? (

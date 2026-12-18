@@ -6,6 +6,7 @@ import { accountSummary } from "../logic.ts";
 import { dayLabel, hoursLabel, planByPane, sendText, stageNo, stageRuns, type MonitorData, type MonPane, type PaneWork, type PlanData } from "../monitorLogic.ts";
 import type { PaneAccount } from "../types.ts";
 import { ModelField } from "../ui/ModelField.tsx";
+import { pinLeft } from "../ui/PaneAccount.tsx";
 import { go, } from "../router.ts";
 import { paneHash } from "../hash.ts";
 import { backTabHash } from "../tabMemory.ts";
@@ -28,22 +29,26 @@ function PaneRow({ p }: { p: MonPane }) {
   );
 }
 
-type EditLine = (index: number, edit: { stage?: number; paneId?: string | null }) => Promise<void>;
+type EditLine = (index: number, edit: { stage?: number; paneId?: string | null; skip?: boolean }) => Promise<void>;
 
 function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; panes: MonPane[]; stages: number; edit: EditLine }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
   const [model, setModel] = useState("");
+  const [pinTo, setPinTo] = useState("");
   const { ask, node } = useAsk();
   // Which account the pane is on is the reason to pick a model: a provider prefix (anthropic/…, alibaba-token-plan/…) moves the pane to that plan.
   const account = usePoll<PaneAccount>(g.paneId ? `/api/panes/${encodeURIComponent(g.paneId)}/account` : null, 60_000);
   const who = account.data && !("error" in account.data) ? accountSummary(account.data) : null;
   const send = async () => {
     const via = model.trim();
-    if (!g.paneId || !(await ask(`Type this day's plan into ${g.pane}${via ? `, on ${via}` : ""}?`, `send the plan to ${g.pane}`))) return;
+    const pinLabel = account.data?.pinChoices?.find((c) => c.value === pinTo)?.label;
+    if (!g.paneId || !(await ask(`Type this day's plan into ${g.pane}${via ? `, on ${via}` : ""}${pinLabel ? `, on account ${pinLabel}` : ""}?`, `send the plan to ${g.pane}`))) return;
     setState("sending");
     try {
       // The model first: a pane that is busy refuses it, and then nothing is typed.
       if (via) await post(`/api/panes/${encodeURIComponent(g.paneId)}/model`, { model: via });
+      // The pin is for the provider of the model in use, so it comes after the model.
+      if (pinTo) await post(`/api/panes/${encodeURIComponent(g.paneId)}/pin-account`, { account: pinTo });
       await post(`/api/panes/${encodeURIComponent(g.paneId)}/reply`, { text: sendText(g, dayLabel(day)) });
       setState("sent");
     } catch (err) {
@@ -59,10 +64,14 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
       {who && <small className="muted">{[who.who, ...who.parts.map((p) => p.text)].filter(Boolean).join(" · ")}</small>}
       <ol>
         {g.lines.map((l) => (
-          <li key={l.index}>
+          <li key={l.index} className={l.skip ? "mon-skipped" : undefined}>
             <span>{l.task}</span>
             <small><strong className={l.paneId ? "mon-to" : "mon-to bad"}>{l.paneId ? `→ ${l.pane}` : "→ no pane yet"}</strong> · {[l.project, hoursLabel(l.minutes), l.why].filter(Boolean).join(" · ")}</small>
             <div className="mon-line-edit">
+              <label className="mon-skip">
+                <input type="checkbox" aria-label={`Skip ${l.task}`} checked={!!l.skip} onChange={(e) => void edit(l.index, { skip: e.target.checked })} />
+                Skip
+              </label>
               <label>Stage
                 <select aria-label={`Stage of ${l.task}`} value={stageNo(l)} onChange={(e) => void edit(l.index, { stage: Number(e.target.value) })}>
                   {Array.from({ length: stages }, (_, k) => k + 1).map((s) => <option key={s} value={s}>{s}{s === 1 ? " (first)" : ""}</option>)}
@@ -79,10 +88,18 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
         ))}
       </ol>
       {g.paneId !== null && state !== "sent" && <ModelField label="Implement with (optional)" placeholder={`keep ${who?.who ?? "its model"}`} value={model} onChange={setModel} disabled={state === "sending"} hint="Typed as /model <name> before the plan. The provider in the name picks the account plan; the pane must be idle." />}
+      {g.paneId !== null && state !== "sent" && account.data?.pinChoices && (
+        <label>Claude account (optional)
+          <select aria-label="Claude account" value={pinTo} disabled={state === "sending"} onChange={(e) => setPinTo(e.target.value)}>
+            <option value="">keep {who?.who ?? "its account"}</option>
+            {account.data.pinChoices.map((c) => <option key={c.value} value={c.value}>{c.label}{pinLeft(c.windows)}</option>)}
+          </select>
+        </label>
+      )}
       {g.paneId === null && <small className="muted">No pane fits these: open one for the project.</small>}
       {g.paneId !== null && state !== "sent" && (
         <div className="actions">
-          <button className="primary" data-track="Monitor send" disabled={state === "sending"} onClick={() => void send()}>{state === "sending" ? "Sending…" : `Send to ${g.pane}`}</button>
+          <button className="primary" data-track="Monitor send" disabled={state === "sending" || g.lines.every((l) => l.skip)} onClick={() => void send()}>{state === "sending" ? "Sending…" : `Send to ${g.pane}`}</button>
         </div>
       )}
       {state === "sent" && <small className="ok">Sent to {g.pane}.</small>}
@@ -202,7 +219,7 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
   };
 
   const p = plan.data?.plan ?? null;
-  const total = p ? p.lines.reduce((n, l) => n + l.minutes, 0) : 0;
+  const total = p ? p.lines.reduce((n, l) => n + (l.skip ? 0 : l.minutes), 0) : 0;
   const status = plan.data?.status;
   return (
     <section className="mon-section" aria-label="Plan">

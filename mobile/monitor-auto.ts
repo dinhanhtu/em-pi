@@ -66,7 +66,7 @@ export function autoText(lines: PlanLine[], day: string, stage: number): string 
   return `Plan for ${day}, stage ${stage}, in this order:\n${rows.join("\n")}\nWhen these are done, stop and wait: the next stage comes later.`.slice(0, MAX_LINE_CHARS);
 }
 
-const stagesOf = (plan: Plan): number[] => [...new Set(plan.lines.filter((l) => l.paneId).map((l) => stageOf(l.stage)))].sort((a, b) => a - b);
+const stagesOf = (plan: Plan): number[] => [...new Set(plan.lines.filter((l) => l.paneId && !l.skip).map((l) => stageOf(l.stage)))].sort((a, b) => a - b);
 
 export class AutoRunner {
   private busy = false;
@@ -153,7 +153,7 @@ export class AutoRunner {
     if (!plan || plan.madeAt !== run.planMadeAt) return this.stop("The plan was written again: the run ended.", "needs", false);
     const at = this.now();
     const panes = new Map((await this.monitor()).panes.map((p) => [p.paneId, p]));
-    const mine = plan.lines.filter((l) => l.paneId && stageOf(l.stage) === run.stage);
+    const mine = plan.lines.filter((l) => l.paneId && !l.skip && stageOf(l.stage) === run.stage);
     const groups = new Map<string, PlanLine[]>();
     for (const l of mine) groups.set(l.paneId!, [...(groups.get(l.paneId!) ?? []), l]);
 
@@ -188,7 +188,7 @@ export class AutoRunner {
     if (!allDone) return this.write({ ...run, sent });
     const next = stagesOf(plan).find((s) => s > run.stage);
     if (next === undefined) {
-      const loose = plan.lines.filter((l) => !l.paneId).length;
+      const loose = plan.lines.filter((l) => !l.paneId && !l.skip).length;
       this.write({ ...run, sent, state: "done", at, message: `All stages ran${loose ? `; ${loose} task${loose === 1 ? " has" : "s have"} no pane yet` : ""}.` });
       await this.deliver({ title: "Auto run finished", body: this.get().message, paneId: null, view: "monitor", tag: "monitor-auto", kind: "finish" }).catch(() => 0);
       return;

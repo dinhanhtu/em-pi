@@ -5,7 +5,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed } from "./auth.ts";
 import { detectAccount, detectKey, detectedFor, stillAnswers } from "./detect-account.ts";
-import { accountFor, readActive } from "./pane-account.ts";
+import { accountFor, pinChoices, readActive } from "./pane-account.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import { lastModelProvider } from "./omp-model.ts";
 import { paneContext } from "./pane-context.ts";
@@ -34,6 +34,8 @@ export async function handleAccount(req: Request, url: URL, token: string | null
   // An answer given before a switch of provider is a different account's: it is not shown, and asking again replaces it.
   const detected = saved && stillAnswers(saved, modelProvider) ? saved : null;
   const context = await paneContext(r.pane, r.target, r.agent);
-  const account = accountFor(r.agent, active, await freshQuota(), modelProvider, detected);
-  return Response.json({ ok: true, ...account, ...(context ? { context } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active ? { canDetect: true } : {}) });
+  const snap = await freshQuota();
+  const account = accountFor(r.agent, active, snap, modelProvider, detected);
+  const pins = r.agent === "omp" ? pinChoices(snap) : [];
+  return Response.json({ ok: true, ...account, ...(pins.length ? { pinChoices: pins } : {}), ...(context ? { context } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active ? { canDetect: true } : {}) });
 }

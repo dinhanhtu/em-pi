@@ -27,6 +27,15 @@ export interface PlanLine {
   /** Lines of one stage may run at the same time (on different panes); a later stage starts once the earlier ones are done. */
   stage: number;
   why: string;
+  /** The person ticked it off the plan: it stays listed, but no pane is sent it and Auto passes it by. */
+  skip?: boolean;
+}
+
+/** A revised plan is the model's whole list, so a task the person skipped is skipped again by matching it to the old list. */
+export function carrySkips(revised: Plan, old: Plan): Plan {
+  const key = (l: PlanLine) => (l.taskId ?? l.task).trim().toLowerCase();
+  const skipped = new Set(old.lines.filter((l) => l.skip).map(key));
+  return skipped.size ? { ...revised, lines: revised.lines.map((l) => (skipped.has(key(l)) ? { ...l, skip: true } : l)) } : revised;
 }
 
 export interface ChatTurn {
@@ -211,7 +220,7 @@ export function discussPrompt(m: Monitor, plan: Plan, message: string, quota: Qu
   const panes = m.panes.map((p, i) => `${i + 1}. ${p.name} (project ${p.folder}${p.status === "attention" ? ", WAITING for the person: give it nothing" : ""})`);
   const lines = plan.lines.map((l, i) => {
     const at = m.panes.findIndex((p) => p.paneId === l.paneId);
-    return `${i + 1}. [stage ${l.stage}] ${l.taskId ? `${l.taskId} ` : ""}${l.task} (project ${l.project}, ${l.minutes} min, pane ${at >= 0 ? at + 1 : "none"})${l.why ? `: ${l.why}` : ""}`;
+    return `${i + 1}. [stage ${l.stage}]${l.skip ? " [SKIPPED by the person: keep it in the list, unchanged]" : ""} ${l.taskId ? `${l.taskId} ` : ""}${l.task} (project ${l.project}, ${l.minutes} min, pane ${at >= 0 ? at + 1 : "none"})${l.why ? `: ${l.why}` : ""}`;
   });
   const talk = (plan.chat ?? []).slice(-8).map((t) => `${t.from === "you" ? "Person" : "You"}: ${cut(t.text, 300)}`);
   return `You are talking with a person about the plan for ${plan.for}, which they will give to coding agents in tmux panes. You only talk and revise the plan: you cannot run commands or message any agent.
@@ -327,7 +336,7 @@ export class PlanService {
       if (!r.ok) throw new Error(r.error);
       const revised = parsePlan(r.out, m.panes, m.open, old.for, this.now(), true);
       const chat = [...(old.chat ?? []), { from: "you" as const, text: cut(message, MAX_MESSAGE) }, { from: "plan" as const, text: replyOf(r.out) }].slice(-MAX_CHAT);
-      const next: Plan = revised ? { ...revised, summary: revised.summary || old.summary, chat } : { ...old, chat };
+      const next: Plan = revised ? { ...carrySkips(revised, old), summary: revised.summary || old.summary, chat } : { ...old, chat };
       // A plan written again while the model answered is not overwritten by this answer.
       const now = this.read();
       if (now.plan?.madeAt === old.madeAt) this.write({ settings: now.settings, plan: next });
@@ -339,7 +348,7 @@ export class PlanService {
   }
 
   /** The person's own edit of one line: its stage and/or its pane (null: none yet). A pane that waits on the person, or is gone, is refused. */
-  async editLine(index: number, edit: { stage?: number; paneId?: string | null }): Promise<string | null> {
+  async editLine(index: number, edit: { stage?: number; paneId?: string | null; skip?: boolean }): Promise<string | null> {
     const pane = typeof edit.paneId === "string" ? (await this.monitor()).panes.find((p) => p.paneId === edit.paneId) : undefined;
     if (typeof edit.paneId === "string") {
       if (!pane) return "That pane is not open any more.";
@@ -350,6 +359,8 @@ export class PlanService {
     if (!saved.plan || !line) return "That line is no longer in the plan.";
     const next: PlanLine = { ...line };
     if (edit.stage !== undefined) next.stage = stageOf(edit.stage);
+    if (edit.skip === true) next.skip = true;
+    else if (edit.skip === false) delete next.skip;
     if (edit.paneId === null) Object.assign(next, { paneId: null, pane: null });
     else if (pane) Object.assign(next, { paneId: pane.paneId, pane: pane.name });
     this.write({ settings: saved.settings, plan: { ...saved.plan, lines: saved.plan.lines.map((l, i) => (i === index ? next : l)) } });

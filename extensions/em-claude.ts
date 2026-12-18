@@ -42,6 +42,7 @@ const NAME_OVERRIDES: Record<string, string> = {
   "claude-sonnet-4-5-20250929": "Claude Sonnet 4.5 (via Claude)",
   "claude-sonnet-4-6": "Claude Sonnet 4.6 (via Claude)",
   "claude-sonnet-5": "Claude Sonnet 5 (via Claude)",
+  "claude-sonnet-5-5": "Claude Sonnet 5.5 (via Claude)",
 };
 
 function readModels(): Record<string, any> {

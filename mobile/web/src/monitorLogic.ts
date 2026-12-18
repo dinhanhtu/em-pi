@@ -59,6 +59,8 @@ export interface PlanLine {
   /** Lines of one stage may run together; a plan saved before stages existed has none, which reads as stage 1. */
   stage?: number;
   why: string;
+  /** Ticked off by the person: listed, but not sent and not counted. */
+  skip?: boolean;
 }
 
 export const stageNo = (l: { stage?: number }): number => l.stage ?? 1;
@@ -89,7 +91,7 @@ export function planByPane(lines: PlanLine[]): PaneWork[] {
     const key = line.paneId ?? "";
     const g = groups.get(key) ?? { paneId: line.paneId, pane: line.pane ?? "No pane yet", lines: [], minutes: 0 };
     g.lines.push({ ...line, index });
-    g.minutes += line.minutes;
+    if (!line.skip) g.minutes += line.minutes;
     groups.set(key, g);
   });
   for (const g of groups.values()) g.lines.sort((a, b) => stageNo(a) - stageNo(b) || a.index - b.index);
@@ -107,6 +109,7 @@ export interface StageRun {
 export function stageRuns(lines: PlanLine[]): StageRun[] {
   const by = new Map<number, { tasks: number; panes: Set<string>; minutes: number }>();
   for (const l of lines) {
+    if (l.skip) continue;
     const s = by.get(stageNo(l)) ?? { tasks: 0, panes: new Set<string>(), minutes: 0 };
     s.tasks++;
     s.minutes += l.minutes;
@@ -117,7 +120,8 @@ export function stageRuns(lines: PlanLine[]): StageRun[] {
 }
 
 /** What Send types into the pane for a group: its tasks in order of stage, with the board's ids so the agent can find and update them. A later stage waits for the person's word, since the agent cannot see the other panes. */
-export function sendText(g: PaneWork, day: string): string {
+export function sendText(group: PaneWork, day: string): string {
+  const g = { ...group, lines: group.lines.filter((l) => !l.skip) };
   const staged = g.lines.some((l) => stageNo(l) > 1);
   const rows = g.lines.map((l, i) => `${i + 1}. ${staged ? `[stage ${stageNo(l)}] ` : ""}${l.task}${l.taskId ? ` (task ${l.taskId})` : ""}, about ${hoursLabel(l.minutes)}`);
   const rule = staged ? "\nStart with the lowest stage. Begin a later stage only when I say the earlier ones are done." : "";

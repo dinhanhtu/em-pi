@@ -82,6 +82,17 @@ describe("AutoRunner", () => {
     expect(pushed.map((p) => p.kind)).toEqual(["finish"]);
   });
 
+  test("a skipped task is not typed, and a stage with only skipped tasks is passed by", async () => {
+    const { run, typed, set } = rig([line({ task: "A", stage: 1, skip: true }), line({ task: "B", stage: 2 }), line({ task: "C", stage: 2, skip: true })]);
+    await run.start();
+    expect(run.get().stage).toBe(2);
+    expect(typed).toHaveLength(1);
+    expect(typed[0]![1]).toContain("B");
+    expect(typed[0]![1]).not.toContain("A");
+    expect(typed[0]![1]).not.toContain("C");
+    set("%1", { status: "idle" });
+  });
+
   test("a pane that was never seen working is given 90 s before an idle screen counts as finished", async () => {
     const { run, world } = rig([line({ stage: 1 }), line({ stage: 2 })]);
     await run.start();
