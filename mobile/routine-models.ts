@@ -2,6 +2,7 @@
 // `--model` accepts. The list is long and slow to build, so one answer is kept for a while.
 
 import { execFile } from "node:child_process";
+import { agyBin } from "./oneshot.ts";
 
 const TTL_MS = 10 * 60_000;
 let cached: { at: number; bin: string; models: string[] } | null = null;
@@ -18,6 +19,25 @@ export function parseModels(raw: string): string[] | null {
   } catch {
     return null;
   }
+}
+
+/** What `agy models` prints is "<id>\t<label>" per line after a progress line; the ids come back as "agy/<id>", the name a planner picks agy by. */
+export function parseAgyModels(raw: string): string[] {
+  const ids = raw.split("\n").map((l) => l.split("\t")).filter((c) => c.length > 1 && MODEL_RE.test(c[0]!.trim())).map((c) => `agy/${c[0]!.trim()}`);
+  return [...new Set(ids)];
+}
+
+let agyCached: { at: number; models: string[] } | null = null;
+
+export async function agyModels(now = Date.now()): Promise<string[]> {
+  if (agyCached && now - agyCached.at < TTL_MS) return agyCached.models;
+  const raw = await new Promise<string>((resolve) => {
+    const child = execFile(agyBin(), ["models"], { timeout: 30_000, maxBuffer: 1 << 20 }, (err, out) => resolve(err ? "" : String(out)));
+    child.stdin?.end();
+  });
+  const models = parseAgyModels(raw);
+  if (models.length) agyCached = { at: now, models };
+  return models;
 }
 
 export async function ompModels(now = Date.now()): Promise<string[]> {

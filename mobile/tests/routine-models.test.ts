@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ompModels, parseModels } from "../routine-models.ts";
+import { ompModels, parseAgyModels, parseModels } from "../routine-models.ts";
 import { handleRoutines } from "../routine-routes.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "em-routine-models-"));
@@ -38,5 +38,13 @@ describe("the models omp offers", () => {
     expect((await Bun.file(`${good}.count`).text()).trim().split("\n")).toHaveLength(1);
     const anon = await handleRoutines(new Request("http://x/api/routines/models"), new URL("http://x/api/routines/models"), "t");
     expect(anon!.status).toBe(401);
+  });
+});
+
+describe("the models agy offers", () => {
+  test("ids come back as agy/<id> once each; the progress line and a name that could be a flag are left out", () => {
+    const raw = "Fetching available models...\ngemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\ngemini-4-hydrogen-high\tagain\n--api-key=x\tbad\n";
+    expect(parseAgyModels(raw)).toEqual(["agy/gemini-4-hydrogen-high"]);
+    expect(parseAgyModels("")).toEqual([]);
   });
 });

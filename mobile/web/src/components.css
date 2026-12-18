@@ -705,7 +705,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .mon-issue { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 14px; overflow-wrap: anywhere; }
 .mon-issue .dot { flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: var(--warn); }
 .mon-issue .dot.high { background: var(--bad); }
-.mon-work-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mon-work-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .mon-work ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 8px; }
 .mon-work li span { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .mon-work li small, .mon-project small { color: var(--muted); font-size: 12px; }

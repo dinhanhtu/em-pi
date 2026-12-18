@@ -7,6 +7,16 @@ import { fromLists } from "./ghostList.ts";
 // omp's model list is long and slow to build: ask once per page, whichever box asks first.
 let cached: string[] | null = null;
 let inflight: Promise<void> | null = null;
+// agy's models are a separate, optional ask, so the boxes that cannot use agy never wait for it.
+let agyCached: string[] | null = null;
+let agyInflight: Promise<void> | null = null;
+function askAgy(onModels: (m: string[]) => void): void {
+  if (agyCached) return;
+  agyInflight ??= get<{ models: string[] }>("/api/routines/agy-models")
+    .then((r) => { agyCached = r.models; }, () => {})
+    .finally(() => { agyInflight = null; });
+  void agyInflight.then(() => { if (agyCached) onModels(agyCached); });
+}
 function askOmp(onModels: (m: string[]) => void): void {
   if (cached) return;
   inflight ??= get<{ models: string[] }>("/api/routines/models")
@@ -16,21 +26,25 @@ function askOmp(onModels: (m: string[]) => void): void {
 }
 
 /** A model name (`provider/name`), free text: the list only saves typing. Tapping a row fills it; the chips jump to a provider. */
-export function ModelField({ value, onChange, label, placeholder, disabled, hint }: {
+export function ModelField({ value, onChange, label, placeholder, disabled, hint, withAgy }: {
   value: string;
   onChange: (v: string) => void;
   label: string;
   placeholder: string;
   disabled?: boolean;
   hint?: string;
+  /** Also offer agy's models, named "agy/<model>". */
+  withAgy?: boolean;
 }) {
-  const [models, setModels] = useState<string[] | null>(cached);
+  const [omp, setModels] = useState<string[] | null>(cached);
+  const [agy, setAgy] = useState<string[]>(agyCached ?? []);
+  const models = omp === null ? null : withAgy ? [...omp, ...agy] : omp;
   const [open, setOpen] = useState(false);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
   const load = () => {
-    if (models !== null) return;
-    askOmp((m) => alive.current && setModels(m));
+    if (omp === null) askOmp((m) => alive.current && setModels(m));
+    if (withAgy) askAgy((m) => alive.current && setAgy(m));
   };
   return (
     <>

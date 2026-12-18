@@ -35,6 +35,7 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
   const [state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
   const [model, setModel] = useState("");
   const [pinTo, setPinTo] = useState("");
+  const [open, setOpen] = useState(true);
   const { ask, node } = useAsk();
   // Which account the pane is on is the reason to pick a model: a provider prefix (anthropic/…, alibaba-token-plan/…) moves the pane to that plan.
   const account = usePoll<PaneAccount>(g.paneId ? `/api/panes/${encodeURIComponent(g.paneId)}/account` : null, 60_000);
@@ -57,10 +58,12 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
   };
   return (
     <div className="card mon-work">
-      <div className="mon-work-head">
-        <strong>{g.pane}</strong>
-        <span className="chip">{hoursLabel(g.minutes)}</span>
-      </div>
+      <button type="button" className="mon-work-head" aria-expanded={open} aria-label={`${g.pane}, ${g.lines.length} task${g.lines.length === 1 ? "" : "s"}`} data-track="Monitor card toggle" onClick={() => setOpen(!open)}>
+        <strong><span aria-hidden="true">{open ? "▾" : "▸"}</span> {g.pane}</strong>
+        <span className="chip">{open ? "" : `${g.lines.length} · `}{hoursLabel(g.minutes)}</span>
+      </button>
+      {/* hidden, not unmounted: a model or account chosen for Send survives a collapse. */}
+      <div hidden={!open}>
       {who && <small className="muted">{[who.who, ...who.parts.map((p) => p.text)].filter(Boolean).join(" · ")}</small>}
       <ol>
         {g.lines.map((l) => (
@@ -104,6 +107,7 @@ function WorkCard({ g, day, panes, stages, edit }: { g: PaneWork; day: string; p
       )}
       {state === "sent" && <small className="ok">Sent to {g.pane}.</small>}
       {state !== "idle" && state !== "sending" && state !== "sent" && <small className="bad" role="alert">{state}</small>}
+      </div>
       {node}
     </div>
   );
@@ -171,9 +175,14 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
     if (plan.data && !form) setForm(plan.data.settings);
   }, [plan.data, form]);
 
+  // The model is saved with the other settings, so a tap on Plan now or Auto uses what is typed without a separate Save.
+  const keepModel = async () => {
+    if (form && plan.data && form.model.trim() !== plan.data.settings.model) await post("/api/monitor/settings", form);
+  };
   const now = async () => {
     setError(null);
     try {
+      await keepModel();
       await post("/api/monitor/plan");
       plan.reload();
     } catch (err) {
@@ -183,6 +192,7 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
   const runAuto = async (action: "start" | "stop") => {
     setError(null);
     try {
+      if (action === "start") await keepModel();
       await post("/api/monitor/auto", { action });
     } catch (err) {
       setError((err as Error).message);
@@ -231,6 +241,7 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
       {status?.state === "failed" && <div className="error" role="alert">{status.error}</div>}
       {error && <div className="error" role="alert">{error}</div>}
       <PaneScope panes={panes} chosen={plan.data?.settings.paneIds ?? null} onChange={(ids) => void choose(ids)} />
+      {form && <ModelField label="Plan with (optional)" placeholder="omp's own default" withAgy value={form.model} onChange={(v) => { setSaved(false); setForm({ ...form, model: v }); }} disabled={working || autoOn} hint="The model that writes the plan and answers the talk below, used for Plan now, Auto and the daily plan. Pick agy/… to ask agy instead of omp. If the plan could not be read, try another." />}
       <div className="actions">
         <button className="primary" data-track="Monitor plan now" disabled={working || autoOn} onClick={() => void now()}>{p ? "Plan again" : "Plan now"}</button>
         {autoOn ? (

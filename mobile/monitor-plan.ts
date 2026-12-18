@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { CONFIG_DIR } from "./auth.ts";
 import { localDay } from "./digest.ts";
 import { CONTEXT_HIGH, gatherMonitor, type Monitor, type MonPane, type OpenTask } from "./monitor.ts";
-import { askOmp, type OneShot } from "./oneshot.ts";
+import { askPlanner, type OneShot } from "./oneshot.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import type { QuotaProvider } from "./quota.ts";
 import { localMinutes, minutes as hhmm } from "./push-prefs.ts";
@@ -294,7 +294,7 @@ export class PlanService {
   constructor(
     private readonly deliver: (p: PushPayload) => Promise<number>,
     private readonly monitor: () => Promise<Monitor> = gatherMonitor,
-    private readonly ask: (text: string, model: string | null, ms: number) => Promise<OneShot> = askOmp,
+    private readonly ask: (text: string, model: string | null, ms: number) => Promise<OneShot> = askPlanner,
     private readonly file = join(CONFIG_DIR, "monitor.json"),
     private readonly now: () => number = Date.now,
     private readonly quota: () => Promise<QuotaProvider[]> = async () => (await freshQuota()).providers,

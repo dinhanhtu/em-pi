@@ -19,7 +19,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { forgetKnownRoutines, knownRoutines, listUnavailable } from "./routine-known.ts";
 import { routineDiff, routineGit } from "./routine-git.ts";
 import { clearRuns } from "./routine-clear.ts";
-import { ompModels } from "./routine-models.ts";
+import { agyModels, ompModels } from "./routine-models.ts";
 import { setRoutineOption } from "./routine-option.ts";
 import { runOutput } from "./routine-output.ts";
 import { runSessions } from "./routine-sessions.ts";
@@ -76,6 +76,10 @@ export async function handleRoutines(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/routines/models" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     return Response.json({ ok: true, models: await ompModels() });
+  }
+  if (url.pathname === "/api/routines/agy-models" && req.method === "GET") {
+    if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    return Response.json({ ok: true, models: await agyModels() });
   }
   const drafted = url.pathname.match(/^\/api\/routines\/draft\/([\w-]+)$/);
   if (drafted && req.method === "GET") {
