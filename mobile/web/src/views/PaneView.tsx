@@ -87,6 +87,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
   const [togglesOpen, setTogglesOpen] = useState(false);
+  const [namingOpen, setNamingOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -165,8 +166,14 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <div className="pane-more">
             {mini && primaryTools}
             <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={cycle}>Mini</button>
-            {data && <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => setBackAfterSend(!backAfterSend)}>Back after send</button>}
-            {data && <PaneName name={data.name ?? ""} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />}
+            {data && (namingOpen ? (
+              <>
+                <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setNamingOpen(false); }}>Back after send</button>
+                <PaneName name={data.name ?? ""} onClose={() => setNamingOpen(false)} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />
+              </>
+            ) : (
+              <button aria-expanded={false} aria-pressed={backAfterSend} aria-label="Back after send and Name. Tap to change" onClick={() => setNamingOpen(true)}>Back after send · {data.name ? "Rename" : "Name"} {"\u25be"}</button>
+            ))}
             {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
             {!reading && (
               <span className="text-size" role="group" aria-label="Text size">
