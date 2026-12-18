@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildIssues, monPanes, type Monitor, type MonPane, type OpenTask, type SnapRow } from "../monitor.ts";
-import { parsePlan, parsePlanSettings, PlanService, planDay } from "../monitor-plan.ts";
+import { buildIssues, monPanes, projectOf, type Monitor, type MonPane, type OpenTask, type SnapRow } from "../monitor.ts";
+import { assignPanes, parsePlan, parsePlanSettings, PlanService, planDay, planTasks, scopeMonitor, type PlanLine } from "../monitor-plan.ts";
 import type { PushPayload } from "../push.ts";
 
 const pane = (over: Partial<MonPane>): MonPane => ({ paneId: "%1", name: "api", folder: "api", agent: "omp", status: "idle", forMs: 5 * 60_000, model: null, contextPercent: null, branch: "main", changed: 0, ahead: 0, lastPrompt: null, ...over });
@@ -40,6 +40,11 @@ describe("buildIssues", () => {
 
 describe("monPanes", () => {
   const row = (over: Partial<SnapRow>): SnapRow => ({ paneId: "%1", name: "", cwd: "/home/t/Develop/api", target: "s:1.0", agent: "omp", status: "working", lastChange: 900, runStart: 400, lastPrompt: null, context: { tokens: 50, window: 200 }, git: null, ...over });
+  test("a pane deep in a project counts for the project, and a path outside the root for its folder", () => {
+    expect(projectOf("/home/t/Develop/em/rust-core/src", "/home/t/Develop/")).toBe("em");
+    expect(projectOf("/srv/other/app", "/home/t/Develop")).toBe("app");
+  });
+
   test("keeps agent panes only, names them by folder, and measures a working pane from its run start", () => {
     const [p, ...rest] = monPanes([row({}), row({ paneId: "%2", agent: null })], 1000);
     expect(rest).toEqual([]);
@@ -53,26 +58,68 @@ describe("parsePlan", () => {
   const text = (lines: unknown[]) => `Here: ${JSON.stringify({ summary: "s", lines })} done`;
 
   test("maps a known task id to its board title, rounds minutes, and keeps a follow-up that is not on a board", () => {
-    const p = parsePlan(text([{ task: "A", project: "x", minutes: 47, pane: 1, why: "w" }, { task: "Push commits", project: "api", minutes: 3, pane: 1, why: "" }]), panes, open, "2026-12-12", 1)!;
+    const p = parsePlan(text([{ task: "A", project: "x", minutes: 47, why: "w" }, { task: "Push commits", project: "api", minutes: 3, why: "" }]), panes, open, "2026-12-12", 1)!;
     expect(p.lines.map((l) => [l.task, l.taskId, l.project, l.minutes, l.paneId])).toEqual([
       ["Fix login", "A", "api", 45, "%1"],
       ["Push commits", null, "api", 5, "%1"],
     ]);
   });
 
-  test("a pane that waits for the person, or one that does not exist, is never given work", () => {
-    const p = parsePlan(text([{ task: "A", minutes: 30, pane: 2 }, { task: "B", minutes: 30, pane: 9 }]), panes, open, "d", 1)!;
-    expect(p.lines.map((l) => l.paneId)).toEqual([null, null]);
-  });
-
-  test("a pane of another project is not given the task", () => {
-    const p = parsePlan(text([{ task: "A", minutes: 30, pane: 1 }, { task: "Tidy", project: "web", minutes: 30, pane: 1 }]), panes, open, "d", 1)!;
+  test("a pane the model names is ignored: the line goes to its own project's pane", () => {
+    const p = parsePlan(text([{ task: "A", minutes: 30, pane: 2 }, { task: "Tidy", project: "web", minutes: 30, pane: 1 }]), panes, open, "d", 1)!;
     expect(p.lines.map((l) => l.paneId)).toEqual(["%1", null]);
   });
 
   test("text with no usable line is rejected", () => {
     expect(parsePlan("no json", panes, open, "d", 1)).toBeNull();
     expect(parsePlan(text([{ minutes: 5 }]), panes, open, "d", 1)).toBeNull();
+  });
+});
+
+describe("assignPanes", () => {
+  const line = (over: Partial<PlanLine>): PlanLine => ({ task: "t", taskId: null, project: "api", minutes: 60, paneId: null, pane: null, why: "", ...over });
+  const two = [pane({ paneId: "%1", name: "a" }), pane({ paneId: "%2", name: "b" })];
+
+  test("spreads one project's work over its panes, least loaded first", () => {
+    expect(assignPanes([line({}), line({}), line({}), line({})], two).map((l) => l.paneId)).toEqual(["%1", "%2", "%1", "%2"]);
+  });
+
+  test("skips a pane that waits, is nearly full, or would pass a day's work; says why when none is left", () => {
+    const panes = [pane({ paneId: "%1", status: "attention" }), pane({ paneId: "%2", contextPercent: 90 }), pane({ paneId: "%3" })];
+    const out = assignPanes([line({ minutes: 300 }), line({ minutes: 200, why: "w" }), line({ project: "web" })], panes);
+    expect(out.map((l) => l.paneId)).toEqual(["%3", null, null]);
+    expect(out[1]!.why).toBe("No free pane in api; w");
+    expect(out[2]!.why).toBe("Open a pane for web");
+  });
+});
+
+describe("scopeMonitor", () => {
+  const m = (): Monitor => ({
+    at: 0,
+    panes: [pane({ paneId: "%1", folder: "api" }), pane({ paneId: "%2", name: "web", folder: "web" })],
+    projects: [],
+    issues: [{ kind: "waiting", level: "high", text: "web waits", paneId: "%2" }, { kind: "task", level: "high", text: "api failed", project: "api" }, { kind: "quota", level: "med", text: "low" }],
+    open: [task({ task_id: "a", project: "api" }), task({ task_id: "w", project: "web" })],
+    failedBoards: [],
+  });
+
+  test("keeps only the chosen panes, their projects' tasks, and the issues that concern them or nobody in particular", () => {
+    const s = scopeMonitor(m(), ["%1"]);
+    expect(s.panes.map((p) => p.paneId)).toEqual(["%1"]);
+    expect(s.open.map((t) => t.task_id)).toEqual(["a"]);
+    expect(s.issues.map((i) => i.text)).toEqual(["api failed", "low"]);
+  });
+
+  test("no choice, or a choice of panes that are gone, plans for every pane", () => {
+    expect(scopeMonitor(m(), null).panes).toHaveLength(2);
+    expect(scopeMonitor(m(), ["%9"]).panes).toHaveLength(2);
+  });
+});
+
+describe("planTasks", () => {
+  test("tasks of a project with a pane come first, then unfinished work before to-dos", () => {
+    const open = [task({ task_id: "w", project: "web", status: "failed" }), task({ task_id: "a1", status: "todo" }), task({ task_id: "a2", status: "in-progress" })];
+    expect(planTasks(open, [pane({})]).map((t) => t.task_id)).toEqual(["a2", "a1", "w"]);
   });
 });
 
@@ -141,6 +188,24 @@ describe("PlanService", () => {
     const manual = make(good, clock);
     expect(await manual.svc.generate(false)).toBe(true);
     expect(manual.sent).toEqual([]);
+  });
+
+  test("the chosen panes survive saving the settings, and the plan is made for them only", async () => {
+    const clock = { now: Date.UTC(2026, 11, 11, 9, 0) };
+    const sent: string[] = [];
+    const svc = new PlanService(
+      async () => 1,
+      async () => ({ ...snapshot(), panes: [pane({}), pane({ paneId: "%2", name: "web", folder: "web" })], open: [task({ task_id: "A" }), task({ task_id: "W", project: "web" })] }),
+      async (text) => (sent.push(text), { ok: true as const, out: good }),
+      join(mkdtempSync(join(tmpdir(), "mon-")), "monitor.json"),
+      () => clock.now,
+    );
+    svc.setPanes(["%2"]);
+    svc.save(settings);
+    expect(svc.get().settings.paneIds).toEqual(["%2"]);
+    await svc.generate(false);
+    expect(sent[0]).toContain("project web");
+    expect(sent[0]).not.toContain("project api");
   });
 
   test("turned on after today's time, it waits for tomorrow instead of planning at once", async () => {

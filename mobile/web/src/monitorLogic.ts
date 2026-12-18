@@ -60,7 +60,7 @@ export interface PlanLine {
 }
 
 export interface PlanData {
-  settings: { enabled: boolean; time: string; tz: string; notify: boolean; model: string };
+  settings: { enabled: boolean; time: string; tz: string; notify: boolean; model: string; paneIds: string[] | null };
   plan: { for: string; madeAt: number; summary: string; lines: PlanLine[] } | null;
   status: { state: "idle" } | { state: "working"; since: number } | { state: "failed"; error: string };
 }

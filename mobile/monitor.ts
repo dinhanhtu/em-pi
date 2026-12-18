@@ -2,6 +2,7 @@
 // task board, and the issues that need the person today. No model is involved, so the numbers are never late or invented.
 
 import { listAllTasks, taskProjects, type EmTask } from "./emtasks.ts";
+import { projectsRoot } from "./projects.ts";
 import { readQuota, type QuotaProvider } from "./quota.ts";
 import { paneSnapshot } from "./snapshot.ts";
 
@@ -82,11 +83,18 @@ export const LONG_RUN_MS = 60 * 60_000;
 export const QUOTA_LOW = 20;
 const OPEN = new Set(["todo", "in-progress", "blocked", "failed"]);
 
-export function monPanes(rows: SnapRow[], now: number): MonPane[] {
+/** The project a working directory belongs to: the first folder under the projects root, so a pane in `em/rust-core` still counts for `em`. */
+export function projectOf(cwd: string, root: string): string {
+  const base = root.replace(/\/+$/, "");
+  if (cwd.startsWith(`${base}/`)) return cwd.slice(base.length + 1).split("/")[0] ?? "";
+  return cwd.split("/").filter(Boolean).pop() ?? "";
+}
+
+export function monPanes(rows: SnapRow[], now: number, root: string = projectsRoot()): MonPane[] {
   return rows
     .filter((p) => p.agent !== null)
     .map((p) => {
-      const folder = p.cwd.split("/").filter(Boolean).pop() ?? "";
+      const folder = projectOf(p.cwd, root);
       const since = p.status === "working" ? (p.runStart ?? p.lastChange) : p.lastChange;
       return {
         paneId: p.paneId,

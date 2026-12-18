@@ -65,7 +65,27 @@ function WorkCard({ g, day }: { g: PaneWork; day: string }) {
   );
 }
 
-function PlanSection() {
+/** Which panes the plan is for. Ticking all of them saves null, so a pane opened later is planned too. */
+function PaneScope({ panes, chosen, onChange }: { panes: MonPane[]; chosen: string[] | null; onChange: (ids: string[] | null) => void }) {
+  if (panes.length < 2) return null;
+  // A saved choice whose panes are all gone plans for every pane (as the server does), so the boxes show that.
+  const live = chosen?.some((id) => panes.some((p) => p.paneId === id)) ? chosen : null;
+  const on = (id: string) => live === null || live.includes(id);
+  const flip = (id: string) => {
+    const now = panes.filter((p) => on(p.paneId) !== (p.paneId === id)).map((p) => p.paneId);
+    if (now.length) onChange(now.length === panes.length ? null : now);
+  };
+  return (
+    <fieldset className="mon-scope">
+      <legend>Plan for these panes</legend>
+      {panes.map((p) => (
+        <label key={p.paneId}><input type="checkbox" checked={on(p.paneId)} onChange={() => flip(p.paneId)} /> {p.name} <small className="muted">{p.folder}</small></label>
+      ))}
+    </fieldset>
+  );
+}
+
+function PlanSection({ panes }: { panes: MonPane[] }) {
   const [fast, setFast] = useState(false);
   const plan = usePoll<PlanData>("/api/monitor/plan", fast ? 3000 : 30_000);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +101,15 @@ function PlanSection() {
     setError(null);
     try {
       await post("/api/monitor/plan");
+      plan.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const choose = async (ids: string[] | null) => {
+    setError(null);
+    try {
+      await post("/api/monitor/panes", { paneIds: ids });
       plan.reload();
     } catch (err) {
       setError((err as Error).message);
@@ -109,6 +138,7 @@ function PlanSection() {
       {working && <p className="muted" role="status">Writing the plan…</p>}
       {status?.state === "failed" && <div className="error" role="alert">{status.error}</div>}
       {error && <div className="error" role="alert">{error}</div>}
+      <PaneScope panes={panes} chosen={plan.data?.settings.paneIds ?? null} onChange={(ids) => void choose(ids)} />
       <div className="actions">
         <button className="primary" data-track="Monitor plan now" disabled={working} onClick={() => void now()}>{p ? "Plan again" : "Plan now"}</button>
       </div>
@@ -164,7 +194,7 @@ export function Monitor() {
             })}
           </section>
         )}
-        <PlanSection />
+        <PlanSection panes={d?.panes ?? []} />
         {d && (
           <section className="mon-section" aria-label="Projects">
             <h2>Projects</h2>
