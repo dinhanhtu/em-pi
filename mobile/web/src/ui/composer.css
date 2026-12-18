@@ -5,12 +5,9 @@
 .composer-tools[hidden] { display: none; }
 @media (max-width: 600px) {
   .composer-more { display: inline-flex; }
-  /* The card's form wraps by default (its buttons used to fill a second row); shut, + the box and Send are one row. */
-  .quick-send.composer-stack[data-tools="shut"] { flex-wrap: nowrap; }
-  .quick-send.composer-stack[data-tools="shut"] > .clearable { order: 0; flex: 1 1 0; }
-  .composer-stack:is(.composer, .quick-send)[data-tools="open"] { flex-wrap: wrap; }
-  .composer-stack:is(.composer, .quick-send)[data-tools="open"] > .clearable { order: -1; flex: 1 0 100%; }
-  .composer-stack:is(.composer, .quick-send) > :is(button.primary, button.stop) { margin-left: auto; }
+  .composer.composer-stack[data-tools="open"] { flex-wrap: wrap; }
+  .composer.composer-stack[data-tools="open"] > .clearable { order: -1; flex: 1 0 100%; }
+  .composer.composer-stack > :is(button.primary, button.stop) { margin-left: auto; }
 }
 @media (min-width: 601px) {
   .composer-tools[hidden] { display: contents; }
@@ -28,3 +25,13 @@
 .clearable.filled:has(.field-mic .mic-btn) > :is(input, textarea) { padding-right: 84px; }
 .clearable:has(.field-mic .mic-engine) > :is(input, textarea) { padding-right: 70px; }
 .clearable.filled:has(.field-mic .mic-engine) > :is(input, textarea) { padding-right: 108px; }
+
+/* A pane card's message box: the box and Send share one row (its steward-ask wrap would put the box alone on top), and attach/Recent open below. */
+.steward-ask.quick-send { flex-wrap: nowrap; }
+.steward-ask.quick-send > .clearable { order: 0; flex: 1 1 0; }
+.quick-tools { display: flex; gap: 8px; margin-top: 8px; }
+.quick-tools[hidden] { display: none; }
+.quick-send .field-mode-chip { min-width: 0; min-height: 0; height: 30px; }
+.quick-send .field-plus { width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
+.clearable.clearable:has(.field-plus) > :is(input, textarea) { padding-right: 78px; }
+.clearable.clearable.filled:has(.field-plus) > :is(input, textarea) { padding-right: 116px; }

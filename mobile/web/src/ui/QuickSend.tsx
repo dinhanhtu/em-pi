@@ -2,8 +2,9 @@ import { useRef, useState, type FormEvent } from "react";
 import { post } from "../api.ts";
 import { uploadAttachment } from "../attachUpload.ts";
 import { useDraft, useRecent, useStoredChoice } from "../hooks.ts";
-import { DEFAULT_REPLY_MODE, REPLY_MODES, REPLY_MODE_LABEL, replyModeKey, withReplyMode } from "../replyMode.ts";
+import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, withReplyMode } from "../replyMode.ts";
 import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { ReplyModeMini } from "./ReplyModeChips.tsx";
 import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
@@ -16,7 +17,7 @@ import { useGhost } from "./useGhost.ts";
  */
 export function QuickSend({ paneId, name, onSent }: { paneId: string; name: string; onSent: () => void }) {
   const [text, setText] = useDraft(`quick:${paneId}`);
-  const [mode] = useStoredChoice(replyModeKey(paneId), REPLY_MODES, DEFAULT_REPLY_MODE);
+  const [mode, setMode] = useStoredChoice(replyModeKey(paneId), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [busy, setBusy] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const pics = useAttachments(uploadAttachment);
@@ -48,19 +49,23 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   };
   return (
     <>
-      <form className="steward-ask quick-send composer-stack" data-tools={toolsOpen ? "open" : "shut"} onSubmit={(e) => void submit(e)}>
-        {/* On a phone attach and Recent sit behind +, like the pane's own box, so the card spends one row on the message. */}
-        <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
-        <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
-          <AttachButton pics={pics} />
-        </span>
+      <form className="steward-ask quick-send" onSubmit={(e) => void submit(e)}>
         <ClearField value={text} onClear={() => { setText(""); box.current?.focus(); }}>
-          <input ref={box} aria-label={`Message ${name}`} placeholder={mode === DEFAULT_REPLY_MODE ? "Message this agent" : `Message this agent (${REPLY_MODE_LABEL[mode]})`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} enterKeyHint="send" autoCapitalize="off" />
+          <ReplyModeMini mode={mode} onChange={setMode} />
+          <input ref={box} aria-label={`Message ${name}`} placeholder="Message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} enterKeyHint="send" autoCapitalize="off" />
           <GhostLayer line={text} ghost={ghost} />
-          <span className="field-mic"><MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} /></span>
+          {/* Attach and Recent sit behind the + in the box, so the card spends one row on the message. */}
+          <span className="field-mic">
+            <button type="button" className="field-plus" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
+            <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
+          </span>
         </ClearField>
         <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
       </form>
+      {/* Kept mounted while shut: the file input must outlive the click that opens the picker. */}
+      <div className="quick-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
+        <AttachButton pics={pics} />
+      </div>
       <AttachmentStrip pics={pics} />
       {error && <div className="error" role="alert">{error}</div>}
     </>

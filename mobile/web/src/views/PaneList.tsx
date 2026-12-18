@@ -13,7 +13,7 @@ import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { useBulkModel } from "../ui/BulkModel.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
-import { ChevronIcon, PinIcon } from "../ui/icons.tsx";
+import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
@@ -229,6 +229,8 @@ export function PaneList({ panes, error, reload }: Props) {
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
   const bulkModel = useBulkModel(modelTargets, reload);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const canFind = listed.length >= SEARCH_FROM || query !== "";
   const clearFilters = () => {
     setNeedsOnly(false);
     setAlibabaOnly(false);
@@ -260,6 +262,7 @@ export function PaneList({ panes, error, reload }: Props) {
         {(projects.length >= 2 || byProject) && effectiveProject === null && (
           <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
         )}
+        {canFind && <button className="chip-btn" data-track="Find a pane" aria-pressed={findOpen || filtering} aria-expanded={findOpen || filtering} aria-label="Find a pane" onClick={() => { if (findOpen || filtering) { setQuery(""); setFindOpen(false); } else setFindOpen(true); }}><SearchIcon /></button>}
         <button className="chip-btn" data-track="Collapse replies" aria-pressed={collapseReplies} onClick={() => setCollapseReplies(!collapseReplies)} title="Collapse long replies on pane cards">Collapse</button>
         {filtered && <button type="button" className="chip-btn" onClick={clearFilters}>Clear filters</button>}
         {modelTargets.length > 0 && bulkModel.chip}
@@ -277,9 +280,9 @@ export function PaneList({ panes, error, reload }: Props) {
           ))}
         </div>
       )}
-      {(listed.length >= SEARCH_FROM || query !== "") && (
+      {canFind && (findOpen || filtering) && (
         <div className="toolbar">
-          <SearchField type="search" value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onValue={setQuery} count={visible.length} storeKey="search-recent:panes" names={() => [...listed.map((p) => paneTitle(p)), ...projects.map((g) => g.title)]} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+          <SearchField type="search" autoFocus={!filtering} value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onValue={setQuery} count={visible.length} storeKey="search-recent:panes" names={() => [...listed.map((p) => paneTitle(p)), ...projects.map((g) => g.title)]} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
           {filtering && <span className="sub" role="status">{visible.length} of {listed.length}</span>}
         </div>
       )}

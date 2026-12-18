@@ -12,4 +12,4 @@
 .field-mode-menu { position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; background: var(--surface-bar); border: 1px solid var(--border); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 .field-mode-menu button { min-width: 96px; min-height: 40px; padding: 0 14px; text-align: left; }
 .field-mode-menu button[aria-checked="true"] { background: var(--accent-grad); border-color: color-mix(in oklab, var(--accent) 75%, white 25%); color: var(--accent-fg); }
-.clearable.clearable:has(.field-mode) > textarea { padding-left: 78px; }
+.clearable.clearable:has(.field-mode) > :is(input, textarea) { padding-left: 78px; }
