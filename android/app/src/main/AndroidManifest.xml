@@ -64,6 +64,13 @@
                 android:value="Keeps a connection to the user's own em-pi server to show its notifications" />
         </service>
 
+        <!-- The photo the camera takes for the page's file picker: one cache folder, handed to the camera and the WebView by grant. -->
+        <provider
+            android:name=".CameraShots"
+            android:authorities="${applicationId}.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver android:name=".AnswerReceiver" android:exported="false" />
 
         <receiver android:name=".BootReceiver" android:exported="true">

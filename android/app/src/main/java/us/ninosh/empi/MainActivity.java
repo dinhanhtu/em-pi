@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private Intent[] picks; // the pickers to try for the pending file request, in order
     private int pickAt;
+    private Uri shot; // where the camera is writing the photo for the pending request, when it was asked
     private PermissionRequest pendingMic; // a page's mic request held while the OS asks for RECORD_AUDIO
     private volatile Shared shared; // what another app last shared to us, until the dashboard has taken it
 
@@ -391,11 +392,22 @@ public final class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
-            picks = new Intent[] {
+            Intent[] pickers = {
                     params.createIntent(),
                     new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
                             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
             };
+            // The page's capture hint (its Take a photo button): the camera first, the pickers when no camera app answers.
+            shot = params.isCaptureEnabled() ? CameraShots.create(MainActivity.this) : null;
+            if (shot == null) {
+                picks = pickers;
+            } else {
+                Intent camera = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                        .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, shot)
+                        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                camera.setClipData(android.content.ClipData.newRawUri("", shot)); // the clip is what carries the grant to the camera app
+                picks = new Intent[] {camera, pickers[0], pickers[1]};
+            }
             if (launchPick(0)) return true;
             fileCallback = null;
             Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_LONG).show();
@@ -468,7 +480,9 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, R.string.picker_lost, Toast.LENGTH_LONG).show();
             return;
         }
-        Uri[] picked = resultCode == RESULT_OK ? urisOf(data) : null;
+        // The camera answers with no data: the photo is the file it was told to write.
+        boolean fromCamera = shot != null && pickAt == 0;
+        Uri[] picked = resultCode != RESULT_OK ? null : fromCamera ? (CameraShots.taken(this, shot) ? new Uri[] {shot} : new Uri[0]) : urisOf(data);
         if (resultCode == RESULT_OK && picked.length == 0) {
             // OK but nothing in it: try the next picker; after the last, say what came back so a report can name it.
             if (picks != null && launchPick(pickAt + 1)) return;

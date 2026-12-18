@@ -170,9 +170,9 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             {data?.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
             {placesTool}
             {alertsTool}
-            {data && <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>}
             {data && (settingsOpen ? (
               <>
+                <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => { setSettingsOpen(false); void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null })); }}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>
                 <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setSettingsOpen(false); }}>Mini</button>
                 {!reading && <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setSettingsOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>}
                 <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setSettingsOpen(false); }}>Back after send</button>
@@ -191,7 +191,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
-              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0} aria-label="Settings: layout, text size, back after send, name, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
+              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null} aria-label="Settings: layout, text size, back after send, name, pin, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
             ))}
           </div>
       </div>

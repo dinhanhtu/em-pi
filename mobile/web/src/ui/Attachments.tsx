@@ -3,7 +3,7 @@ import { attachFailure } from "../logic.ts";
 import { prepareImage } from "../image.ts";
 import { PICKER_SILENT, watchPicker } from "../pickerWatch.ts";
 import { takePicked } from "../picked.ts";
-import { PaperclipIcon } from "./icons.tsx";
+import { CameraIcon, PaperclipIcon } from "./icons.tsx";
 import { RecentPictures, type Picture } from "./RecentPictures.tsx";
 
 export interface Attached {
@@ -18,6 +18,7 @@ export function useAttachments(onAttach: (file: Blob, name: string, isImage: boo
   const [error, setError] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
 
   const attach = async (picked: ArrayLike<File>) => {
     setError(null);
@@ -48,13 +49,14 @@ export function useAttachments(onAttach: (file: Blob, name: string, isImage: boo
     setFiles((old) => (old.some((f) => f.path === p.path) ? old : [...old, { path: p.path, name, preview: p.url }]));
     setBrowsing(false);
   };
-  const open = () => {
-    const input = picker.current;
+  const openWith = (input: HTMLInputElement | null) => {
     if (!input) return;
     setError(null);
     watchPicker({ win: window, doc: document, input }, 1500, () => setError(PICKER_SILENT));
     input.click();
   };
+  const open = () => openWith(picker.current);
+  const shoot = () => openWith(camera.current);
   const drop = (f: Attached) => {
     if (f.preview?.startsWith("blob:")) URL.revokeObjectURL(f.preview);
     setFiles((old) => old.filter((x) => x !== f));
@@ -65,7 +67,7 @@ export function useAttachments(onAttach: (file: Blob, name: string, isImage: boo
     });
     setFiles([]);
   };
-  return { files, uploading, error, setError, picker, open, attach, drop, clear, choose, browsing, toggleBrowse: () => setBrowsing((on) => !on) };
+  return { files, uploading, error, setError, picker, camera, open, shoot, attach, drop, clear, choose, browsing, toggleBrowse: () => setBrowsing((on) => !on) };
 }
 
 type Pics = ReturnType<typeof useAttachments>;
@@ -103,12 +105,15 @@ export function AttachmentThumbs({ pics }: { pics: Pick<Pics, "files" | "uploadi
   );
 }
 
-export function AttachButton({ pics }: { pics: Pick<Pics, "picker" | "open" | "attach" | "browsing" | "toggleBrowse"> }) {
-  const { picker, open, attach, browsing, toggleBrowse } = pics;
+export function AttachButton({ pics }: { pics: Pick<Pics, "picker" | "camera" | "open" | "shoot" | "attach" | "browsing" | "toggleBrowse"> }) {
+  const { picker, camera, open, shoot, attach, browsing, toggleBrowse } = pics;
   return (
     <>
       <input ref={picker} type="file" accept="image/*,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.pdf,.txt,.md,.csv,.json,.log" multiple hidden onChange={(e) => void attach(takePicked(e.target))} />
       <button type="button" className="attach-btn" aria-label="Attach a picture or file" onClick={open}><PaperclipIcon /></button>
+      {/* capture asks the phone for its camera straight away; a browser without one shows the ordinary picker. */}
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void attach(takePicked(e.target))} />
+      <button type="button" className="attach-btn" data-track="Take a photo" aria-label="Take a photo" onClick={shoot}><CameraIcon /></button>
       <button type="button" className="attach-recent" data-track="Recent pictures" aria-label="Pick a recent picture" aria-expanded={browsing} onClick={toggleBrowse}>Recent</button>
     </>
   );
