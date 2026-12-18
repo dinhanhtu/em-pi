@@ -132,6 +132,17 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     if (placesOpen) return <>{consoleButton}{gitButton}{explorerButton}</>;
     return <button aria-expanded={false} aria-label="Console, Git and Explorer. Tap to choose" title={gitChipTitle(paneGit)} data-badge={pendingConsole > 0 || undefined} onClick={() => setPlacesOpen(true)}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""} · Git · Explorer {"\u25be"}</button>;
   })();
+  // Search and Notify are switches, so they sit under More too: one shut chip, a tap shows both.
+  const alertsTool = (() => {
+    const searchButton = !reading ? <button aria-pressed={finding} onClick={() => { setFinding((f) => !f); setAlertsOpen(false); }}>Search</button> : null;
+    const notifyButton = data && (data.agent || !data.launch)
+      ? <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => { setAlertsOpen(false); void act(() => post(`${base}/watch`, { on: !data.watching })); }}>{data.watching ? "Watching" : "Notify"}</button>
+      : null;
+    if (!searchButton || !notifyButton) return searchButton ?? notifyButton;
+    // Both are switches, so the shut chip reads as on when either is.
+    if (alertsOpen) return <>{searchButton}{notifyButton}</>;
+    return <button aria-pressed={finding || data!.watching} aria-expanded={false} aria-label="Search and Notify. Tap to change" onClick={() => setAlertsOpen(true)}>Search · {data!.watching ? "Watching" : "Notify"} {"\u25be"}</button>;
+  })();
   // The always-shown tools. Full width keeps them in a scroll row; a mini pane folds them into the More panel so
   // the row stops costing a line of its own.
   const primaryTools = (
@@ -139,16 +150,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
       {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
-      {(() => {
-        const searchButton = !reading ? <button aria-pressed={finding} onClick={() => { setFinding((f) => !f); setAlertsOpen(false); }}>Search</button> : null;
-        const notifyButton = data && (data.agent || !data.launch)
-          ? <button aria-pressed={data.watching} title={data.agent ? "One notification when its current run ends" : "One notification when this command ends"} onClick={() => { setAlertsOpen(false); void act(() => post(`${base}/watch`, { on: !data.watching })); }}>{data.watching ? "Watching" : "Notify"}</button>
-          : null;
-        if (!searchButton || !notifyButton) return searchButton ?? notifyButton;
-        // Both are switches, so the shut chip reads as on when either is.
-        if (alertsOpen) return <>{searchButton}{notifyButton}</>;
-        return <button aria-pressed={finding || data!.watching} aria-expanded={false} aria-label="Search and Notify. Tap to change" onClick={() => setAlertsOpen(true)}>Search · {data!.watching ? "Watching" : "Notify"} {"\u25be"}</button>;
-      })()}
     </>
   );
   return (
@@ -176,6 +177,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <div className="pane-more">
             {mini && primaryTools}
             {placesTool}
+            {alertsTool}
             {data && <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>}
             {(() => {
               const miniButton = <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setLayoutOpen(false); }}>Mini</button>;
