@@ -122,6 +122,16 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
 
   const paneGit = panes?.find((p) => p.paneId === id)?.git;
 
+  // Console, Git and Explorer are links to other screens, so they live under More; the unread-command badge also shows on More itself.
+  const placesTool = (() => {
+    const open = (hash: string) => { setPlacesOpen(false); go(hash); };
+    const consoleButton = <button onClick={() => open(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>;
+    const gitButton = <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => open(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>;
+    const explorerButton = <button data-track="Explorer" onClick={() => open(explorerHash(id))}>Explorer</button>;
+    // Three links to other screens share one slot; the unread-command badge stays visible on the shut chip.
+    if (placesOpen) return <>{consoleButton}{gitButton}{explorerButton}</>;
+    return <button aria-expanded={false} aria-label="Console, Git and Explorer. Tap to choose" title={gitChipTitle(paneGit)} data-badge={pendingConsole > 0 || undefined} onClick={() => setPlacesOpen(true)}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""} · Git · Explorer {"\u25be"}</button>;
+  })();
   // The always-shown tools. Full width keeps them in a scroll row; a mini pane folds them into the More panel so
   // the row stops costing a line of its own.
   const primaryTools = (
@@ -129,15 +139,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {before && <button className="icon-btn walk-btn" aria-label="Previous pane" title="Previous pane" data-track="Previous pane" onClick={() => go(paneHash(before))}><WalkBackIcon /></button>}
       {after && <button className="icon-btn walk-btn" aria-label="Next pane" title="Next pane" data-track="Next pane" onClick={() => go(paneHash(after))}><WalkNextIcon /></button>}
       {data?.agent && <button onClick={() => setPeeking(flipPeek(peeking, id))}>{transcript ? "Screen" : "Transcript"}</button>}
-      {(() => {
-        const open = (hash: string) => { setPlacesOpen(false); go(hash); };
-        const consoleButton = <button onClick={() => open(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>;
-        const gitButton = <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => open(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>;
-        const explorerButton = <button data-track="Explorer" onClick={() => open(explorerHash(id))}>Explorer</button>;
-        // Three links to other screens share one slot; the unread-command badge stays visible on the shut chip.
-        if (placesOpen) return <>{consoleButton}{gitButton}{explorerButton}</>;
-        return <button aria-expanded={false} aria-label="Console, Git and Explorer. Tap to choose" title={gitChipTitle(paneGit)} data-badge={pendingConsole > 0 || undefined} onClick={() => setPlacesOpen(true)}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""} · Git · Explorer {"\u25be"}</button>;
-      })()}
       {(() => {
         const searchButton = !reading ? <button aria-pressed={finding} onClick={() => { setFinding((f) => !f); setAlertsOpen(false); }}>Search</button> : null;
         const notifyButton = data && (data.agent || !data.launch)
@@ -168,12 +169,13 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {!mini && (
           <div className="pane-tools-row">
             <div className="pane-tools-scroll">{primaryTools}</div>
-            <button aria-expanded={more} aria-pressed={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
+            <button aria-expanded={more} aria-pressed={more} data-badge={(!more && pendingConsole > 0) || undefined} onClick={() => setMore(!more)}>{more ? "Less" : "More"}{!more && pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>
           </div>
         )}
         {more && (
           <div className="pane-more">
             {mini && primaryTools}
+            {placesTool}
             {data && <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null }))}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>}
             {(() => {
               const miniButton = <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setLayoutOpen(false); }}>Mini</button>;
