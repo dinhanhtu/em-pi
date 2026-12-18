@@ -92,6 +92,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [sessionOpen, setSessionOpen] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [textOpen, setTextOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -199,13 +200,17 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             ) : (
               <button aria-expanded={false} aria-pressed={backAfterSend} aria-label="Back after send and Name. Tap to change" onClick={() => setNamingOpen(true)}>Back after send · {data.name ? "Rename" : "Name"} {"\u25be"}</button>
             ))}
-            {!reading && (
+            {!reading && (textOpen ? (
+              // Sizing takes several taps, so unlike the other pairs it stays open until closed.
               <span className="text-size" role="group" aria-label="Text size">
                 <button aria-label="Smaller text" disabled={bump <= MIN_BUMP} onClick={() => setBump(bump - 1)}>A{"\u2212"}</button>
                 <button aria-label="Larger text" disabled={bump >= MAX_BUMP} onClick={() => setBump(bump + 1)}>A+</button>
                 {bump !== 0 && <button aria-label="Default text size" onClick={() => setBump(0)}>Reset</button>}
+                <button aria-label="Done with text size" onClick={() => setTextOpen(false)}>{"\u00d7"}</button>
               </span>
-            )}
+            ) : (
+              <button aria-expanded={false} aria-pressed={bump !== 0} aria-label="Text size. Tap to change" onClick={() => setTextOpen(true)}>A{"\u2212"} A+{bump !== 0 ? ` (${bump > 0 ? "+" : ""}${bump})` : ""} {"\u25be"}</button>
+            ))}
             {(() => {
               const clearButton = !reading && (data?.agent || data?.launch === "shell")
                 ? <button onClick={() => { setSessionOpen(false); void clearScreen(); }}>Clear</button>
