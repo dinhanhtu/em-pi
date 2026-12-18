@@ -32,9 +32,13 @@ describe("mini mode resolution", () => {
 });
 
 describe("the Mini toggle cycle", () => {
-  test("auto pins on, then off, then releases back to auto", () => {
-    expect(nextMode("auto")).toBe("on");
-    expect(nextMode("on")).toBe("off");
-    expect(nextMode("off")).toBe("auto");
+  test("auto in a small window pins off, as its hint says; in a large one it pins on", () => {
+    expect(nextMode("auto", true)).toBe("off");
+    expect(nextMode("auto", false)).toBe("on");
+  });
+
+  test("a pinned layout flips off, and off releases back to auto", () => {
+    expect(nextMode("on", true)).toBe("off");
+    expect(nextMode("off", false)).toBe("auto");
   });
 });

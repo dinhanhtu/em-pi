@@ -30,5 +30,6 @@ export function useMini(): { mini: boolean; mode: MiniMode; cycle: () => void } 
       mq?.removeEventListener?.("change", check);
     };
   }, []);
-  return { mini: miniActive(mode, auto && isDesktop()), mode, cycle: () => setMode(nextMode(mode)) };
+  const mini = miniActive(mode, auto && isDesktop());
+  return { mini, mode, cycle: () => setMode(nextMode(mode, mini)) };
 }

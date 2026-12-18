@@ -17,9 +17,9 @@ export function miniActive(mode: MiniMode, auto: boolean): boolean {
   return mode === "on" || (mode === "auto" && auto);
 }
 
-/** The next mode for the toggle: auto pins compact on, that pins it off, and that releases back to auto. */
-export function nextMode(mode: MiniMode): MiniMode {
-  return mode === "auto" ? "on" : mode === "on" ? "off" : "auto";
+/** The next mode for the toggle: auto pins the opposite of what it shows now (pinning what is already shown changes nothing on screen, and the hint promises the opposite), on pins off, and off releases back to auto. */
+export function nextMode(mode: MiniMode, active: boolean): MiniMode {
+  return mode === "auto" ? (active ? "off" : "on") : mode === "on" ? "off" : "auto";
 }
 
 /** Why the button reads the way it does, so a long-press/title can explain the tri-state. */
