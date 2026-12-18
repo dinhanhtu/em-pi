@@ -88,6 +88,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [later, setLater] = useState(false);
   const [togglesOpen, setTogglesOpen] = useState(false);
   const [namingOpen, setNamingOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
   // A long Console command that finished while you were away badges the Console chip until you open it.
@@ -165,7 +166,14 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         {more && (
           <div className="pane-more">
             {mini && primaryTools}
-            <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={cycle}>Mini</button>
+            {(() => {
+              const miniButton = <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setLayoutOpen(false); }}>Mini</button>;
+              if (reading) return miniButton;
+              const wrapButton = <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setLayoutOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>;
+              // How the pane is laid out: one slot, a tap shows both switches, and flipping one shuts it again.
+              if (layoutOpen) return <>{miniButton}{wrapButton}</>;
+              return <button aria-expanded={false} aria-pressed={mini || wrap} aria-label="Mini and Wrap. Tap to change" onClick={() => setLayoutOpen(true)}>Mini · Wrap {"\u25be"}</button>;
+            })()}
             {data && (namingOpen ? (
               <>
                 <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setNamingOpen(false); }}>Back after send</button>
@@ -174,7 +182,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
             ) : (
               <button aria-expanded={false} aria-pressed={backAfterSend} aria-label="Back after send and Name. Tap to change" onClick={() => setNamingOpen(true)}>Back after send · {data.name ? "Rename" : "Name"} {"\u25be"}</button>
             ))}
-            {!reading && <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Fit" : "Wrap"}</button>}
             {!reading && (
               <span className="text-size" role="group" aria-label="Text size">
                 <button aria-label="Smaller text" disabled={bump <= MIN_BUMP} onClick={() => setBump(bump - 1)}>A{"\u2212"}</button>
