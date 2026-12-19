@@ -141,7 +141,7 @@ describe("the project routes", () => {
 describe("opening a project with an agent", () => {
   const typed: [string, string][] = [];
   const deps = {
-    open: async (name: unknown) => (name === "ghost" ? ({ ok: false, error: "No such project folder.", status: 404 } as const) : ({ ok: true, paneId: "%77" } as const)),
+    open: async (name: unknown, _session: string | null, tmuxOnly?: boolean) => (name === "ghost" ? ({ ok: false, error: "No such project folder.", status: 404 } as const) : ({ ok: true, paneId: tmuxOnly ? "%tmux" : "%77" } as const)),
     type: async (paneId: string, text: string) => void typed.push([paneId, text]),
   };
   const call = async (body: unknown, auth = "Bearer tok") => {
@@ -162,6 +162,11 @@ describe("opening a project with an agent", () => {
     typed.length = 0;
     expect(await call({ name: "beta" })).toEqual({ status: 200, json: { ok: true, paneId: "%77" } });
     expect(typed).toEqual([]);
+  });
+
+  test("tmux asks for a tmux window, which only a literal true does", async () => {
+    expect((await call({ name: "beta", tmux: true })).json.paneId).toBe("%tmux");
+    expect((await call({ name: "beta", tmux: "yes" })).json.paneId).toBe("%77");
   });
 
   test("an unknown agent is refused before anything is opened or typed, even a shell command", async () => {
