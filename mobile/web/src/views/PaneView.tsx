@@ -215,7 +215,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       )}
       {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={paneGit} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
-        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<CodeRunTarget.Provider value={{ paneId: id, project: data.project }}><TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></CodeRunTarget.Provider></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<CodeRunTarget.Provider value={{ paneId: id }}><TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></CodeRunTarget.Provider></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}

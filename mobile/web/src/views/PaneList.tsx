@@ -134,7 +134,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           title={canCollapse ? (collapsed ? "Tap to expand reply" : "Tap to collapse reply") : undefined}
           onClick={onReplyClick}
         >
-          <CodeRunTarget.Provider value={{ paneId: pane.paneId, project: projectOf(pane.cwd) }}><RichText text={replyText} /></CodeRunTarget.Provider>
+          <CodeRunTarget.Provider value={{ paneId: pane.paneId }}><RichText text={replyText} /></CodeRunTarget.Provider>
         </div>
       )}
       {pane.ghost && !pane.busy && (

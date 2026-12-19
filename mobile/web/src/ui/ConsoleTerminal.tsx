@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
-import { paneGone } from "../logic.ts";
+import { packDraft, paneGone } from "../logic.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { Composer } from "./Composer.tsx";
 import { Screen } from "./Screen.tsx";
@@ -12,8 +12,19 @@ import { TermKeys } from "./TermKeys.tsx";
 const shells = new Map<string, string>();
 
 /** A real shell in the project folder, its screen above its keys and input line: for what asks a question, as sudo does. */
-export function ConsoleTerminal({ project }: { project: string }) {
-  const [paneId, setPaneId] = useState<string | null>(shells.get(project) ?? null);
+export function ConsoleTerminal({ project, draft }: { project: string; draft: RefObject<string | null> }) {
+  // The input line keeps its text under this key; written before the line mounts, and only once.
+  const stage = (id: string) => {
+    const raw = draft.current === null ? null : packDraft(draft.current, Date.now());
+    draft.current = null;
+    if (raw === null) return;
+    try { localStorage.setItem(`cmd:${id}`, raw); } catch {}
+  };
+  const [paneId, setPaneId] = useState<string | null>(() => {
+    const known = shells.get(project) ?? null;
+    if (known) stage(known);
+    return known;
+  });
   const [error, setError] = useState<string | null>(null);
   const [mods, setMods] = useState<Mods>(NO_MODS);
   const opening = useRef(false);
@@ -25,7 +36,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
     opening.current = true;
     setError(null);
     post<{ paneId: string }>("/api/projects/open", { name: project }).then(
-      (r) => { shells.set(project, r.paneId); setPaneId(r.paneId); },
+      (r) => { shells.set(project, r.paneId); stage(r.paneId); setPaneId(r.paneId); },
       (err: Error) => setError(err.message),
     ).finally(() => { opening.current = false; });
   };

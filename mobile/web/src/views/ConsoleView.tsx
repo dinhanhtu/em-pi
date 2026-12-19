@@ -44,10 +44,11 @@ export function ConsoleView({ id }: { id: string }) {
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
-  // A real shell instead of the log: commands that ask something need one. The choice is kept, except that a command sent
-  // here from a reply opens the log, where it waits in the input line.
+  // A real shell instead of the log: commands that ask something need one. The choice is kept, except that several lines sent
+  // here from a reply open the log: a shell would run every line but the last as it was typed.
   const [shellChosen, setShellChosen] = useStoredFlag("console-terminal", false);
-  const [logForced, setLogForced] = useState(sent0 !== null);
+  const [logForced, setLogForced] = useState(sent0 !== null && /[\r\n]/.test(sent0));
+  const shellDraft = useRef(logForced ? null : sent0); // typed into the shell's input line once
   const terminal = shellChosen && !logForced;
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -115,7 +116,7 @@ export function ConsoleView({ id }: { id: string }) {
         {!terminal && runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
-      {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
+      {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} draft={shellDraft} /> : <>
       {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
       {sent && <div className="notice" role="status">{sent}</div>}
       <div className="console-log">
