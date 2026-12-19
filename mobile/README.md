@@ -46,7 +46,7 @@ collab-relay-proxy`).
 
 ```bash
 bun run mobile/server.ts                     # http://127.0.0.1:4790
-bun run mobile/server.ts --port 4790 --host 0.0.0.0   # LAN-reachable
+bun run mobile/server.ts --port 4790 --host 0.0.0.0   # LAN-reachable; refuses to start without an access token
 ```
 
 Or via `just` from the `em-pi` root: `just mobile`.
@@ -207,7 +207,11 @@ The dashboard has three views: **Panes** (existing), **Tasks** and a per-pane
 
 ### Access token (required for anything that writes)
 
-Send, subscribe and notify routes return 403 when no token is configured.
+Send, subscribe and notify routes return 403 when no token is configured. With no token the server also
+only starts on a loopback address (`127.0.0.1`, `localhost`, `::1`): a `--host` that anyone else can reach exits with
+an error naming this setting. On loopback the read routes answer requests made directly on this machine, but not
+one that came through the tunnel or a proxy (it carries `cf-connecting-ip` or `x-forwarded-for`, because the tunnel
+also connects from loopback): those get 401 until a token is set.
 Set `MOBILE_DASHBOARD_TOKEN`, or put the token in `~/.config/em-pi/mobile-token`
 (the omp hook below reads the same file, since omp does not inherit the
 server's environment):

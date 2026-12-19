@@ -48,9 +48,11 @@ export function authedDevice(req: Request): Device | null {
 /**
  * The shared token as a Bearer header (scripts and agents), or the token of a paired device that has not been
  * revoked (the browser cookie). The cookie never holds the shared token: signing in swaps it for a device token.
+ * With no token configured only a direct request (see isDirect) passes: the tunnel and proxies reach us from
+ * loopback too, so "the peer is local" says nothing about who is asking.
  */
 export function isAuthed(req: Request, token: string | null): boolean {
-  if (!token) return true;
+  if (!token) return isDirect(req);
   const bearer = bearerOf(req);
   return (bearer !== "" && matchesMaster(bearer, token)) || authedDevice(req) !== null;
 }
@@ -62,6 +64,14 @@ export function requireWrite(req: Request, token: string | null): Response | nul
   if (!token) return deny(403, "No access token configured; write actions are disabled.");
   if (!isAuthed(req, token)) return deny(401, "unauthorized");
   return null;
+}
+
+const LOOPBACK_HOST = /^(localhost|127(\.\d{1,3}){3}|\[?::1\]?)$/i;
+
+/** Why the server must not start, or null. Without a token every direct request is trusted, so only a loopback bind is safe. */
+export function bindRefusal(host: string, token: string | null): string | null {
+  if (token || LOOPBACK_HOST.test(host)) return null;
+  return `Refusing to listen on ${host} without an access token: set MOBILE_DASHBOARD_TOKEN or put one in ${join(CONFIG_DIR, "mobile-token")} (openssl rand -hex 24).`;
 }
 
 /** A request that reached us through a proxy or tunnel carries one of these. */

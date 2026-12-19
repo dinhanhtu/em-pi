@@ -10,7 +10,7 @@
 // before exposing this beyond localhost. See mobile/README.md.
 
 import { basename } from "node:path";
-import { isAuthed, loadToken } from "./auth.ts";
+import { bindRefusal, isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
 import { autoRunner } from "./monitor-auto.ts";
 import { planService } from "./monitor-plan.ts";
@@ -55,6 +55,11 @@ function parseArgs(argv: string[]): { port: number; host: string } {
 
 const { port, host } = parseArgs(Bun.argv.slice(2));
 const TOKEN = loadToken();
+const refusal = bindRefusal(host, TOKEN);
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
 
 const vapid = loadVapid();
 const store = new SubscriptionStore();
@@ -142,6 +147,6 @@ console.log(`em-pi mobile dashboard listening on http://${host}:${port}`);
 if (!TOKEN) {
   console.warn(
     "No access token set (MOBILE_DASHBOARD_TOKEN or ~/.config/em-pi/mobile-token): " +
-      "read-only routes are open and every write route (send keys, push, notify) is disabled.",
+      "read-only routes are open to direct requests from this machine only (anything through a tunnel or proxy is refused) and every write route (send keys, push, notify) is disabled.",
   );
 }

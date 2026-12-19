@@ -102,11 +102,11 @@ const ctx: ApiContext = {
 };
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
-async function probe(path: string): Promise<{ method: string; status: number }[]> {
+async function probe(path: string, api: ApiContext = ctx, via: Record<string, string> = {}): Promise<{ method: string; status: number }[]> {
   const answers: { method: string; status: number }[] = [];
   for (const method of METHODS) {
-    const init: RequestInit = method === "GET" ? {} : { method, headers: { "content-type": "application/json" }, body: "{}" };
-    const res = await handleApi(new Request(`http://localhost:4790${path}`, { method, ...init }), new URL(`http://localhost:4790${path}`), ctx);
+    const init: RequestInit = method === "GET" ? { headers: via } : { method, headers: { "content-type": "application/json", ...via }, body: "{}" };
+    const res = await handleApi(new Request(`http://localhost:4790${path}`, { method, ...init }), new URL(`http://localhost:4790${path}`), api);
     if (res) answers.push({ method, status: res.status });
   }
   return answers;
@@ -129,6 +129,22 @@ describe("route auth", () => {
     expect(open).toEqual([]);
     const silent = handlerFiles().filter((f) => f !== "routes.ts" && !(answered.get(f) ?? 0) && !(f in NOT_ENUMERABLE));
     expect(silent).toEqual([]); // a handler no probe reached is a handler this test cannot vouch for
+  });
+
+  // The tunnel connects from loopback, so with no token the peer address cannot be what makes a request trusted.
+  test("with no token configured, a request that came through the tunnel or a proxy is refused on every route", async () => {
+    const open: string[] = [];
+    for (const via of [{ "cf-connecting-ip": "203.0.113.9" }, { "x-forwarded-for": "203.0.113.9" }] as Record<string, string>[]) {
+      for (const file of handlerFiles()) {
+        for (const path of probePaths(readFileSync(join(MOBILE, file), "utf8"))) {
+          for (const { method, status } of await probe(path, { ...ctx, token: null }, via)) {
+            const allowed = PUBLIC.some(([prefix]) => path.startsWith(prefix));
+            if (!allowed && status !== 401 && status !== 403) open.push(`${method} ${path} ${Object.keys(via)[0]} -> ${status} (${file})`);
+          }
+        }
+      }
+    }
+    expect(open).toEqual([]);
   });
 
   test("the probe reader finds routes and expands optional and alternative groups", () => {
