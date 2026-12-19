@@ -3,7 +3,7 @@
 // POST /api/panes/<id>/console {command}     -> {run}
 // GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
 // POST /api/panes/<id>/console/<run>/stop    -> {ok}
-// POST /api/panes/<id>/console/<run>/input {line | eof:true} -> {ok}   (an answer typed to the running command; 409 once it ended)
+// POST /api/panes/<id>/console/<run>/input {line | eof:true | interrupt:true} -> {ok}   (an answer typed to the running command; 409 once it ended)
 // DELETE /api/panes/<id>/console/<run>       -> {ok}   (a finished run; 409 while it runs)
 // DELETE /api/panes/<id>/console             -> {ok}   (every finished run of the folder)
 // GET  /api/panes/<id>/console/recent        -> {files: [{path, mtime, size}]}   (relative to cwd, newest first)
@@ -71,10 +71,11 @@ export async function handleConsole(req: Request, url: URL, token: string | null
     if (!run) return fail(404, "That run is no longer kept.");
     if (sub.endsWith("/input")) {
       if (run.ended !== null) return fail(409, "That command has finished.");
-      const typed = (await req.json().catch(() => null)) as { line?: unknown; eof?: unknown } | null;
-      if (typed?.eof === true) run.input(null);
+      const typed = (await req.json().catch(() => null)) as { line?: unknown; eof?: unknown; interrupt?: unknown } | null;
+      if (typed?.interrupt === true) run.interrupt();
+      else if (typed?.eof === true) run.input(null);
       else if (typeof typed?.line === "string" && typed.line.length <= MAX_COMMAND_CHARS && !/[\r\n]/.test(typed.line)) run.input(`${typed.line}\n`);
-      else return fail(400, `An answer is one line of up to ${MAX_COMMAND_CHARS} characters, or {eof:true}.`);
+      else return fail(400, `An answer is one line of up to ${MAX_COMMAND_CHARS} characters, or {eof:true} or {interrupt:true}.`);
       return Response.json({ ok: true });
     }
     run.stop();

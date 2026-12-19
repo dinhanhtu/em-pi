@@ -176,6 +176,7 @@ export function ConsoleView({ id }: { id: string }) {
         </div>
       )}
       <div className="keys" role="toolbar" aria-label="Command keys" onMouseDown={(e) => e.preventDefault()}>
+        {running && <button className="interrupt" aria-label="Interrupt the running command (Ctrl-C)" onClick={() => void post(`${base}/${running.id}/input`, { interrupt: true }).then(() => undefined, (e: Error) => setError(e.message))}>^C</button>}
         <button aria-label="Previous command" onClick={() => step(-1)}>{"\u2191"}</button>
         <button aria-label="Next command" onClick={() => step(1)}>{"\u2193"}</button>
         {SNIPPETS.map((s) => <button key={s} aria-label={`Type ${s}`} onClick={() => put(s)}>{s}</button>)}

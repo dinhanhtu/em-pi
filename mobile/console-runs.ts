@@ -76,6 +76,8 @@ export interface Run {
   /** A long run that has finished and not been opened since: it badges the Console chip until seen. */
   unseen: boolean;
   stop: () => void;
+  /** Ctrl-C: SIGINT to the whole command, which a program may catch and clean up after, unlike stop. */
+  interrupt: () => void;
   /** Types text to the command (no newline is added); null ends its input, as Ctrl-D does. */
   input: (text: string | null) => void;
 }
@@ -177,7 +179,7 @@ export function startRun(cwd: string, command: string, paneId = "", notifyAfterM
       // The command closed its input or exited between the check and the write: nothing is left to answer.
     }
   };
-  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, stop: () => signal("SIGTERM"), input: (text) => feed(text) };
+  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, stop: () => signal("SIGTERM"), interrupt: () => signal("SIGINT"), input: (text) => feed(text) };
   runs.push(r);
   while (runs.length > KEEP_RUNS) {
     const old = runs.findIndex((x) => x.ended !== null);
