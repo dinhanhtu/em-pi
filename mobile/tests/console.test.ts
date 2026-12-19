@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
 import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
-import { findAll, insertAt, keepLines, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
+import { findAll, firstErrorLine, insertAt, keepLines, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
 beforeAll(() => {
@@ -182,6 +182,20 @@ describe("console only matching lines", () => {
   test("a line split across spans matches as one, and nothing matching leaves nothing", () => {
     expect(keepLines([span("an er"), span("ror here\nno\n")], "error").map((s) => s.text).join("")).toBe("an error here\n");
     expect(keepLines([span("a\nb\n")], "zzz")).toEqual([]);
+  });
+});
+
+describe("console first error line", () => {
+  const at = (t: string) => { const h = firstErrorLine(t); return h && t.slice(h.start, h.end); };
+  test("finds the first line that reads like an error", () => {
+    expect(at("building\nwarning: unused\nerror[E0425]: cannot find x\nerror: aborting\n")).toBe("error[E0425]: cannot find x");
+    expect(at("ok\nnpm ERR! code ELIFECYCLE")).toBe("npm ERR! code ELIFECYCLE");
+    expect(at("a\n FAIL src/a.test.ts\n")).toBe(" FAIL src/a.test.ts");
+  });
+  test("a clean summary is not an error, and clean output has none", () => {
+    expect(at("Done: 0 errors, 2 warnings\nno failures\n")).toBeNull();
+    expect(at("")).toBeNull();
+    expect(at("all good\n")).toBeNull();
   });
 });
 

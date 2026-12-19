@@ -56,6 +56,23 @@ export function findAll(text: string, query: string, cap = 5000): number[] {
   return out;
 }
 
+const ERROR_LINE = /\b(error|fatal|panic|exception|traceback|failed|failure)\b|\berr!|^\s*FAIL\b/i;
+const NOT_AN_ERROR = /\b(0|no|zero|without)\s+(errors?|failures?|failed)\b/i;
+
+/** Where the first line that reads like an error sits in `text` (start of the line, and its end before the line break), or null. A summary such as "0 errors" is not one. */
+export function firstErrorLine(text: string): { start: number; end: number } | null {
+  let start = 0;
+  while (start <= text.length) {
+    const nl = text.indexOf("\n", start);
+    const end = nl < 0 ? text.length : nl;
+    const line = text.slice(start, end);
+    if (ERROR_LINE.test(line) && !NOT_AN_ERROR.test(line)) return { start, end };
+    if (nl < 0) break;
+    start = nl + 1;
+  }
+  return null;
+}
+
 /** The lines of coloured output that contain `query` (ignoring case), still coloured: a span is cut at each line break so a colour carries across lines it started on. */
 export function keepLines<S extends { text: string }>(spans: S[], query: string): S[] {
   const needle = query.toLowerCase();

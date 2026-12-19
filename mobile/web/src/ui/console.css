@@ -30,3 +30,4 @@
 .console-run header a.dl { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; text-decoration: none; }
 .find-bar button.only { width: auto; padding: 0 12px; }
 .console-run pre .no-lines { color: var(--muted); font-style: italic; }
+::highlight(err-line) { background: color-mix(in srgb, var(--bad) 35%, transparent); }

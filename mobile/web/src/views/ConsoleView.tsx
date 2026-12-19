@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
-import { agentAsk, consoleGone, findAll, insertAt, keepLines, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, findAll, firstErrorLine, insertAt, keepLines, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { copyText } from "../clipboard.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
@@ -185,6 +185,45 @@ export function ConsoleView({ id }: { id: string }) {
       setError((err as Error).message);
     }
   };
+  const [jump, setJump] = useState<{ id: string; n: number } | null>(null); // a run whose output is to be scrolled to its first error line
+  // A run's header "Error" button: show the whole output (the list carries only the end), open it if folded, then scroll there once it is drawn.
+  const toError = async (r: Run) => {
+    try {
+      if (r.shortened && full[r.id] === undefined) {
+        const x = await get<{ run: Run }>(`${base}/${r.id}`);
+        setFull((f) => ({ ...f, [r.id]: x.run.output }));
+      }
+      setFolded((s) => { if (!s.has(r.id)) return s; const n = new Set(s); n.delete(r.id); return n; });
+      setSent(null);
+      setJump({ id: r.id, n: Date.now() });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  useEffect(() => {
+    if (!jump) return;
+    const sec = log.current?.querySelector<HTMLElement>(`section[data-run="${jump.id}"]`);
+    const pre = sec?.querySelector("pre");
+    const hit = pre && firstErrorLine(pre.textContent ?? "");
+    if (!sec || !pre || !hit) return setSent("No line in this output reads like an error.");
+    // The text nodes are cut at every colour and match, so the line's ends are found by counting through them.
+    const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let seen = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const len = node.nodeValue?.length ?? 0;
+      if (seen <= hit.start && hit.start < seen + len) range.setStart(node, hit.start - seen);
+      if (seen < hit.end && hit.end <= seen + len) { range.setEnd(node, hit.end - seen); break; }
+      seen += len;
+    }
+    sec.scrollIntoView({ block: "start" });
+    pre.scrollTop += range.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientHeight / 3;
+    // Where the browser has the highlight API, the line is tinted so it can be told from its neighbours.
+    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+    const Hl = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+    if (reg && Hl) reg.set("err-line", new Hl(range));
+  }, [jump]);
+  useEffect(() => () => void (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete("err-line"), []);
   const askAgent = (r: Run) => {
     const part = (sel[r.id] ?? "").trim() || (full[r.id] ?? r.output).trim();
     if (!part) return setError("Select some of the output first, or the whole of it, to send.");
@@ -219,12 +258,13 @@ export function ConsoleView({ id }: { id: string }) {
       <div className="console-log" ref={log} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }}>
         {runs.length === 0 && !list.error && <div className="notice">Run a command in {list.data?.cwd ?? "the project folder"}. Its output stays here.</div>}
         {runs.map((r, i) => (
-          <section key={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
+          <section key={r.id} data-run={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
             <header>
               {(full[r.id] ?? r.output) && <button className="fold" aria-expanded={!folded.has(r.id)} aria-label={folded.has(r.id) ? "Show this output" : "Hide this output"} onClick={() => setFolded((s) => { const n = new Set(s); if (!n.delete(r.id)) n.add(r.id); return n; })}>{folded.has(r.id) ? "\u25b8" : "\u25be"}</button>}
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}{r.pinned ? " · pinned" : ""}</small>
               {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
+              {r.ended !== null && r.exit !== 0 && (full[r.id] ?? r.output) && <button aria-label="Scroll to the first error line" onClick={() => void toError(r)}>Error</button>}
               {r.ended === null ? (
                 <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
               ) : menu !== r.id ? (
