@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { post } from "../api.ts";
 import { gitTabScrollKey } from "../docMemory.ts";
 import { authorLine, branchLine, filterGitFiles, gitSections, remoteUrls } from "../git.ts";
-import { GIT_TAB_KEY, parseGitTab, toggleGitTab } from "../gitTab.ts";
+import { GIT_TAB_KEY, parseGitTab, type GitTab } from "../gitTab.ts";
 import { usePoll, useScrollTarget, useStoredText } from "../hooks.ts";
 import { go, paneHash } from "../router.ts";
 import type { GitRepo } from "../types.ts";
@@ -18,6 +18,46 @@ import { useAsk } from "../ui/AskBox.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
 const SEARCH_FROM = 8;
+const TAB_LABEL: Record<GitTab, string> = { changes: "Changes", history: "History", docs: "Docs" };
+
+/** One chip naming the view; open it lists the three views, and picking one shuts it. */
+function ViewChoice({ tab, onPick }: { tab: GitTab; onPick: (t: GitTab) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button aria-expanded={false} aria-label={`Showing ${TAB_LABEL[tab]}. Tap to change`} onClick={() => setOpen(true)}>{TAB_LABEL[tab]} {"\u25be"}</button>;
+  return (
+    <>
+      {(["changes", "history", "docs"] as const).map((t) => (
+        <button key={t} aria-pressed={tab === t} onClick={() => { setOpen(false); onPick(t); }}>{TAB_LABEL[t]}</button>
+      ))}
+      <button aria-label="Hide the views" onClick={() => setOpen(false)}>{"\u00d7"}</button>
+    </>
+  );
+}
+
+/** Remote and commit identity, each with its copy button, behind one chip. */
+function RemoteInfo({ r, onError }: { r: GitRepo; onError: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const who = r.author && (r.author.name || r.author.email) ? r.author : null;
+  if (!r.remotes && !who) return null;
+  if (!open) return <div className="git-remotes"><button aria-expanded={false} onClick={() => setOpen(true)}>Remote {"\u25be"}</button></div>;
+  return (
+    <>
+      {r.remotes && (
+        <div className="git-remotes sub">
+          {remoteUrls(r.remotes)}
+          {r.remotes.length > 0 && <CopyButton className="git-meta-copy" label="Copy url" text={() => r.remotes!.map((x) => x.url).join("\n")} onError={onError} />}
+        </div>
+      )}
+      {who && (
+        <div className="git-remotes sub" title="The identity git commits with here">
+          commits as {authorLine(who)}
+          <CopyButton className="git-meta-copy" label="Copy" text={() => authorLine(who)} onError={onError} />
+        </div>
+      )}
+      <div className="git-remotes"><button aria-label="Hide the remote details" onClick={() => setOpen(false)}>{"\u00d7"}</button></div>
+    </>
+  );
+}
 
 /** The pane's project as git sees it: branch, what is staged, what is not, and the buttons to move files between. */
 export function GitView({ id }: { id: string }) {
@@ -87,22 +127,10 @@ export function GitView({ id }: { id: string }) {
         <div className="git-body" ref={body}>
           <div className="git-branch-bar">
             <strong>{branchLine(r)}</strong>
-            <button aria-expanded={history} onClick={() => setStoredTab(toggleGitTab(tab, "history"))}>{history ? "Changes" : "History"}</button>
-            <button aria-expanded={docs} onClick={() => setStoredTab(toggleGitTab(tab, "docs"))}>{docs ? "Changes" : "Docs"}</button>
+            <ViewChoice tab={tab} onPick={setStoredTab} />
             <button aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Branches"}</button>
           </div>
-          {r.remotes && (
-            <div className="git-remotes sub">
-              {remoteUrls(r.remotes)}
-              {r.remotes.length > 0 && <CopyButton className="git-meta-copy" label="Copy url" text={() => r.remotes!.map((x) => x.url).join("\n")} onError={(m) => setError(m)} />}
-            </div>
-          )}
-          {r.author && (r.author.name || r.author.email) && (
-            <div className="git-remotes sub" title="The identity git commits with here">
-              commits as {authorLine(r.author)}
-              <CopyButton className="git-meta-copy" label="Copy" text={() => authorLine(r.author!)} onError={(m) => setError(m)} />
-            </div>
-          )}
+          <RemoteInfo r={r} onError={setError} />
           <div className="git-sync">
             <button disabled={busy} onClick={() => void run({ action: "fetch" })}>Fetch</button>
             <button data-track="Pull" disabled={busy || !r.branch} onClick={() => sync("pull")}>Pull{r.behind ? ` ↓${r.behind}` : ""}</button>
