@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
             else showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE), getIntent().getStringExtra(DashboardLink.EXTRA_VIEW));
             startNotifications();
         } else showPairScreen(null);
-        offerHelper(getIntent());
+        if (!offerHelper(getIntent())) MessageListener.offerOnce(this);
     }
 
     /** A {@code wording-helper://} link (the QR code from the Wording repo): offer to use that Reply helper. False when the intent is something else. */
@@ -108,7 +108,10 @@ public final class MainActivity extends Activity {
         if (data == null || !WordingHelper.SCHEME.equals(data.getScheme())) return false;
         WordingHelper helper = WordingHelper.parse(data.toString());
         if (helper == null) Toast.makeText(this, R.string.wording_bad_link, Toast.LENGTH_LONG).show();
-        else helper.confirm(this, prefs, () -> { if (web != null) web.reload(); });
+        else helper.confirm(this, prefs, () -> {
+            if (web != null) web.reload();
+            MessageListener.offerAccess(this);
+        });
         return true;
     }
 

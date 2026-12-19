@@ -67,6 +67,15 @@ locale and the like) so the picker cannot make the phone recreate it, which woul
   injection, the intent filter and the camera-to-app hand-off are compiled and linted only (the bundle itself was
   driven in headless Chromium against a stub helper). If the camera does not open the link, `adb shell am start -a
   android.intent.action.VIEW -d '<link>'` does.
+- **Wording in other apps** (same paired helper, `POST /complete`): select text anywhere and pick *Wording* in the
+  selection menu (`WordingActionActivity`, `ACTION_PROCESS_TEXT`) to translate, improve or draft a reply; *Replace*
+  writes the result back into an editable field. With *Notification access* granted in Settings (offered after
+  pairing, and once on a later launch for an already-paired phone; sideloaded builds may need *Allow restricted
+  settings* in the app info first), `MessageListener` posts a quiet "Draft a reply" notification for each message
+  that has a reply box (channel *Reply drafts*, mute it in system settings). The message text stays in memory until that
+  offer is tapped; *Send* then fires the messaging app's own reply button (`PendingReplies`), and never without the tap.
+  Unit-tested: prompts, helper answers, offer filter. **Not run on a device**: the listener, the menu entry and the send
+  path are compiled and linted only.
 - Not in a WebView: clipboard copy needs https (the dashboard falls back to the old copy command otherwise).
   Plain `http://` servers are blocked by default (`usesCleartextTraffic="false"`); use the https tunnel, or change that
   for a Tailscale address.

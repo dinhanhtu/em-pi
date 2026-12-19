@@ -55,6 +55,40 @@
             </intent-filter>
         </activity>
 
+        <!-- "Wording" in the text-selection menu of other apps. -->
+        <activity
+            android:name=".WordingActionActivity"
+            android:exported="true"
+            android:label="@string/wording_menu"
+            android:taskAffinity=""
+            android:theme="@style/WordingTheme"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opened by the "Draft a reply" notification only. -->
+        <activity
+            android:name=".ReplyDraftActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/WordingTheme"
+            android:excludeFromRecents="true" />
+
+        <!-- Needs the user's "Notification access" grant in Settings. -->
+        <service
+            android:name=".MessageListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".EventService"
             android:exported="false"
