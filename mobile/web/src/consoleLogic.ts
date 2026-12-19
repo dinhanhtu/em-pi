@@ -56,6 +56,39 @@ export function findAll(text: string, query: string, cap = 5000): number[] {
   return out;
 }
 
+/** A line of output told apart from the rest by its text and by how many identical lines come before it (its own text is cut to 300 characters). */
+export interface LineRef { text: string; nth: number }
+const LINE_KEY = 300;
+
+/** The line `offset` falls on in `text`, or null for a blank one. */
+export function lineAt(text: string, offset: number): LineRef | null {
+  const start = offset <= 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
+  const nl = text.indexOf("\n", start);
+  const line = text.slice(start, nl < 0 ? text.length : nl);
+  if (!line.trim()) return null;
+  const key = line.slice(0, LINE_KEY);
+  const nth = text.slice(0, start).split("\n").filter((l) => l.slice(0, LINE_KEY) === key).length;
+  return { text: key, nth };
+}
+
+/** Where `ref`'s line is in `text`. Output slides and gets filtered, so when fewer identical lines remain than `nth` asks for, the last of them stands in. */
+export function findLine(text: string, ref: LineRef): { start: number; end: number } | null {
+  let start = 0;
+  let seen = 0;
+  let last: { start: number; end: number } | null = null;
+  while (start <= text.length) {
+    const nl = text.indexOf("\n", start);
+    const end = nl < 0 ? text.length : nl;
+    if (text.slice(start, end).slice(0, LINE_KEY) === ref.text) {
+      last = { start, end };
+      if (seen++ === ref.nth) return last;
+    }
+    if (nl < 0) break;
+    start = nl + 1;
+  }
+  return last;
+}
+
 const ERROR_LINE = /\b(error|fatal|panic|exception|traceback|failed|failure)\b|\berr!|^\s*FAIL\b/i;
 const NOT_AN_ERROR = /\b(0|no|zero|without)\s+(errors?|failures?|failed)\b/i;
 

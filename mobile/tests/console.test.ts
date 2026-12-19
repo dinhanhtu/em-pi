@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
 import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
-import { findAll, firstErrorLine, insertAt, keepLines, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
+import { findAll, findLine, firstErrorLine, insertAt, lineAt, keepLines, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
 beforeAll(() => {
@@ -196,6 +196,25 @@ describe("console first error line", () => {
     expect(at("Done: 0 errors, 2 warnings\nno failures\n")).toBeNull();
     expect(at("")).toBeNull();
     expect(at("all good\n")).toBeNull();
+  });
+});
+
+describe("console marked lines", () => {
+  const text = "start\nretry\nok\nretry\nend";
+  test("a line is told apart from identical ones before it, and found again", () => {
+    const first = lineAt(text, 8)!;
+    const second = lineAt(text, 18)!;
+    expect(first).toEqual({ text: "retry", nth: 0 });
+    expect(second).toEqual({ text: "retry", nth: 1 });
+    expect(findLine(text, second)).toEqual({ start: 15, end: 20 });
+    expect(findLine(text, first)).toEqual({ start: 6, end: 11 });
+  });
+  test("blank lines and the very start are handled; a vanished or thinned-out line degrades", () => {
+    expect(lineAt("a\n\nb", 2)).toBeNull();
+    expect(lineAt("\nfirst", 0)).toBeNull();
+    expect(lineAt("first\nb", 0)).toEqual({ text: "first", nth: 0 });
+    expect(findLine("x\ny", { text: "gone", nth: 0 })).toBeNull();
+    expect(findLine("retry\nok", { text: "retry", nth: 3 })).toEqual({ start: 0, end: 5 });
   });
 });
 

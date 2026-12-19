@@ -31,3 +31,8 @@
 .find-bar button.only { width: auto; padding: 0 12px; }
 .console-run pre .no-lines { color: var(--muted); font-style: italic; }
 ::highlight(err-line) { background: color-mix(in srgb, var(--bad) 35%, transparent); }
+::highlight(mark-line) { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.console-run .marks { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); }
+.console-run .mark-chip { display: inline-flex; max-width: 100%; }
+.console-run .mark-chip button:first-child { min-width: 0; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px 0 0 999px; font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
+.console-run .mark-chip button:last-child { border-radius: 0 999px 999px 0; border-left: 0; }

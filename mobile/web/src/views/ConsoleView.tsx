@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
-import { agentAsk, consoleGone, findAll, firstErrorLine, insertAt, keepLines, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, findAll, findLine, firstErrorLine, insertAt, keepLines, lineAt, markPieces, type LineRef, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { copyText } from "../clipboard.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
@@ -48,7 +48,7 @@ const Ansi = memo(({ text, query, cur, only }: { text: string; query: string; cu
 });
 
 /** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
-function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: () => void; query: string; cur: number; only: boolean }) {
+function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -56,7 +56,7 @@ function RunOutput({ text, running, onLift, query, cur, only }: { text: string; 
     if (el && running && follow.current) el.scrollTop = el.scrollHeight;
   }, [text, running]);
   return (
-    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={onLift} onTouchEnd={onLift}><Ansi text={text} query={query} cur={cur} only={only} /></pre>
+    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={(e) => onLift(e.currentTarget)} onTouchEnd={(e) => onLift(e.currentTarget)}><Ansi text={text} query={query} cur={cur} only={only} /></pre>
   );
 }
 
@@ -89,6 +89,8 @@ export function ConsoleView({ id }: { id: string }) {
   const [uploading, setUploading] = useState(0);
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
+  const [selLine, setSelLine] = useState<Record<string, LineRef | null>>({}); // the line each run's held selection starts on
+  const [marks, setMarks] = useState<Record<string, LineRef[]>>({}); // lines marked to come back to, per run
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set()); // runs shown as their header only
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
   const [find, setFind] = useState<string | null>(null); // the text being looked for in the outputs; null while the bar is shut
@@ -169,9 +171,19 @@ export function ConsoleView({ id }: { id: string }) {
     if (picker.current) picker.current.value = "";
   };
   // A phone keeps the selection only until the next tap, so it is remembered per run when the finger lifts off its output.
-  const keepSel = (rid: string) => {
-    const t = window.getSelection()?.toString() ?? "";
+  // The line the selection starts on is kept with it, so "Mark this line" still knows it after the tap that clears the selection.
+  const keepSel = (rid: string, pre: HTMLPreElement) => {
+    const s = window.getSelection();
+    const t = s?.toString() ?? "";
     setSel((m) => (m[rid] === t ? m : { ...m, [rid]: t }));
+    let ref: LineRef | null = null;
+    if (t && s && s.rangeCount > 0 && pre.contains(s.getRangeAt(0).startContainer)) {
+      const upto = document.createRange();
+      upto.selectNodeContents(pre);
+      upto.setEnd(s.getRangeAt(0).startContainer, s.getRangeAt(0).startOffset);
+      ref = lineAt(pre.textContent ?? "", upto.toString().length);
+    }
+    setSelLine((m) => (m[rid] === ref || (!m[rid] && !ref) ? m : { ...m, [rid]: ref }));
   };
   const [copied, setCopied] = useState<string | null>(null); // the run whose output was just copied
   // All the output the server kept, as the plain text a terminal would show (no colour codes), not only the end the list carries.
@@ -185,9 +197,9 @@ export function ConsoleView({ id }: { id: string }) {
       setError((err as Error).message);
     }
   };
-  const [jump, setJump] = useState<{ id: string; n: number } | null>(null); // a run whose output is to be scrolled to its first error line
-  // A run's header "Error" button: show the whole output (the list carries only the end), open it if folded, then scroll there once it is drawn.
-  const toError = async (r: Run) => {
+  const [jump, setJump] = useState<{ id: string; n: number; mark?: LineRef } | null>(null); // a run whose output is to be scrolled to a line: a marked one, else its first error
+  // Show the whole output (the list carries only the end), open the run if folded, then scroll there once it is drawn.
+  const jumpTo = async (r: Run, mark?: LineRef) => {
     try {
       if (r.shortened && full[r.id] === undefined) {
         const x = await get<{ run: Run }>(`${base}/${r.id}`);
@@ -195,7 +207,7 @@ export function ConsoleView({ id }: { id: string }) {
       }
       setFolded((s) => { if (!s.has(r.id)) return s; const n = new Set(s); n.delete(r.id); return n; });
       setSent(null);
-      setJump({ id: r.id, n: Date.now() });
+      setJump({ id: r.id, n: Date.now(), mark });
     } catch (err) {
       setError((err as Error).message);
     }
@@ -204,8 +216,8 @@ export function ConsoleView({ id }: { id: string }) {
     if (!jump) return;
     const sec = log.current?.querySelector<HTMLElement>(`section[data-run="${jump.id}"]`);
     const pre = sec?.querySelector("pre");
-    const hit = pre && firstErrorLine(pre.textContent ?? "");
-    if (!sec || !pre || !hit) return setSent("No line in this output reads like an error.");
+    const hit = pre && (jump.mark ? findLine(pre.textContent ?? "", jump.mark) : firstErrorLine(pre.textContent ?? ""));
+    if (!sec || !pre || !hit) return setSent(jump.mark ? "That line is no longer in this output." : "No line in this output reads like an error.");
     // The text nodes are cut at every colour and match, so the line's ends are found by counting through them.
     const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
@@ -221,9 +233,21 @@ export function ConsoleView({ id }: { id: string }) {
     // Where the browser has the highlight API, the line is tinted so it can be told from its neighbours.
     const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
     const Hl = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
-    if (reg && Hl) reg.set("err-line", new Hl(range));
+    if (reg && Hl) {
+      reg.delete(jump.mark ? "err-line" : "mark-line");
+      reg.set(jump.mark ? "mark-line" : "err-line", new Hl(range));
+    }
   }, [jump]);
-  useEffect(() => () => void (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete("err-line"), []);
+  useEffect(() => () => void ["err-line", "mark-line"].forEach((n) => (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete(n)), []);
+  const addMark = (rid: string) => {
+    const ref = selLine[rid];
+    if (!ref) return;
+    setMarks((m) => {
+      const have = m[rid] ?? [];
+      return have.some((x) => x.text === ref.text && x.nth === ref.nth) || have.length >= 10 ? m : { ...m, [rid]: [...have, ref] };
+    });
+    setSelLine((m) => ({ ...m, [rid]: null }));
+  };
   const askAgent = (r: Run) => {
     const part = (sel[r.id] ?? "").trim() || (full[r.id] ?? r.output).trim();
     if (!part) return setError("Select some of the output first, or the whole of it, to send.");
@@ -264,7 +288,7 @@ export function ConsoleView({ id }: { id: string }) {
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}{r.pinned ? " · pinned" : ""}</small>
               {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
-              {r.ended !== null && r.exit !== 0 && (full[r.id] ?? r.output) && <button aria-label="Scroll to the first error line" onClick={() => void toError(r)}>Error</button>}
+              {r.ended !== null && r.exit !== 0 && (full[r.id] ?? r.output) && <button aria-label="Scroll to the first error line" onClick={() => void jumpTo(r)}>Error</button>}
               {r.ended === null ? (
                 <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
               ) : menu !== r.id ? (
@@ -284,7 +308,18 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
-            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
+            {!folded.has(r.id) && (selLine[r.id] || (marks[r.id]?.length ?? 0) > 0) && (
+              <div className="marks">
+                {selLine[r.id] && <button aria-label="Mark the line the selection starts on" onClick={() => addMark(r.id)}>Mark line</button>}
+                {marks[r.id]?.map((m, k) => (
+                  <span key={`${m.nth}:${m.text}`} className="mark-chip">
+                    <button aria-label={`Go to the marked line: ${m.text}`} onClick={() => void jumpTo(r, m)}>{m.text}</button>
+                    <button aria-label="Remove this mark" onClick={() => setMarks((all) => ({ ...all, [r.id]: (all[r.id] ?? []).filter((_, j) => j !== k) }))}>{"\u00d7"}</button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={(pre) => keepSel(r.id, pre)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
             {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
             {r.shortened && full[r.id] === undefined && !folded.has(r.id) && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
