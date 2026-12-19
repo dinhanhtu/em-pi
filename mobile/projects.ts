@@ -81,19 +81,16 @@ export const openTargetOf = (rexIsLive: boolean, fallback: Backend): OpenTarget 
 export const openTarget = async (): Promise<OpenTarget> => openTargetOf(rexInstalled(), backend());
 
 /** A new tmux window in `session` (none: a new session) started in the project, left unselected so nobody's screen jumps. */
-export async function openProject(root: string, name: unknown, session: string | null, tmuxOnly = false): Promise<Opened> {
+export async function openProject(root: string, name: unknown, session: string | null): Promise<Opened> {
   if (!isProjectPath(name)) return { ok: false, error: "Not a project name.", status: 400 };
   const dir = join(root, name);
   if (!isDir(dir)) return { ok: false, error: "No such project folder.", status: 404 };
-  return openWindow(dir, name, session, tmuxOnly);
+  return openWindow(dir, name, session);
 }
 
-/**
- * A new pane named `name`, started in the existing folder `dir`, left unselected: a rex window while a rex server runs, else a tmux window, or a pty pane with no tmux.
- * `tmuxOnly` skips rex: only a tmux pane can have a browser terminal.
- */
-export async function openWindow(dir: string, name: string, session: string | null, tmuxOnly = false): Promise<Opened> {
-  const inRex = tmuxOnly ? null : await rexOpen(dir, name);
+/** A new pane named `name`, started in the existing folder `dir`, left unselected: a rex window while a rex server runs, else a tmux window, or a pty pane with no tmux. */
+export async function openWindow(dir: string, name: string, session: string | null): Promise<Opened> {
+  const inRex = await rexOpen(dir, name);
   if (inRex) {
     await rexWaitListed(inRex);
     return { ok: true, paneId: inRex };

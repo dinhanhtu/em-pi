@@ -1,4 +1,4 @@
-// GET /api/projects lists the project folders; POST /api/projects/open {name, agent?, tmux?} opens one in a new rex window (tmux when rex is not running, or when `tmux` asks for one) and, with
+// GET /api/projects lists the project folders; POST /api/projects/open {name, agent?} opens one in a new rex window (tmux when rex is not running) and, with
 // an agent ("omp", "claude" or "agy"), starts it there with the same command as the pane's open-an-agent buttons.
 // POST /api/projects/note {name, text} hands a list of issues to a project's agent: it types the note into a live agent
 // pane there, and when the project has none it opens one with omp and answers sent:false — the phone then leaves the
@@ -17,10 +17,10 @@ import { currentAsk } from "./ask-routes.ts";
 import { resolve, sendText, type Failure, type Resolved } from "./screen.ts";
 
 export interface ProjectDeps {
-  open(name: unknown, session: string | null, tmuxOnly?: boolean): Promise<Opened>;
+  open(name: unknown, session: string | null): Promise<Opened>;
   type(paneId: string, text: string): Promise<void>;
 }
-const real: ProjectDeps = { open: (name, session, tmuxOnly) => openProject(projectsRoot(), name, session, tmuxOnly), type: sendLiteralLine };
+const real: ProjectDeps = { open: (name, session) => openProject(projectsRoot(), name, session), type: sendLiteralLine };
 
 export interface NoteDeps {
   agentPane(dir: string): Promise<string | null>;
@@ -75,9 +75,9 @@ export async function handleProjects(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/projects/open" && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
-    const body = (await req.json().catch(() => ({}))) as { name?: unknown; agent?: unknown; tmux?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { name?: unknown; agent?: unknown };
     if (body.agent !== undefined && !isLaunchAgent(body.agent)) return Response.json({ ok: false, error: "Unknown agent." }, { status: 400 });
-    const opened = await deps.open(body.name, await pickSession(), body.tmux === true);
+    const opened = await deps.open(body.name, await pickSession());
     if (!opened.ok) return Response.json({ ok: false, error: opened.error }, { status: opened.status });
     // The new shell reads what is typed once it starts, as resuming a session relies on.
     if (body.agent !== undefined) await deps.type(opened.paneId, LAUNCH_AGENTS[body.agent]);

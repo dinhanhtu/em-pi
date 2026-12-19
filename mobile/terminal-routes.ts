@@ -77,15 +77,12 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
     if (!pane) return fail(404, "Pane not found.");
     if (isRexPane && api[2] !== "termkey") return fail(400, "The browser terminal opens tmux panes; this is a rex block.");
     if (api[2] === "termkey") {
-      const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown; line?: unknown; draft?: unknown } | null);
+      const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown; line?: unknown } | null);
       if (!k) return fail(400, "That key is not offered.");
       if ("line" in k) {
         // A program that asks something (sudo's password, a REPL) takes a line; an editor would take it as keystrokes in whatever mode it is in.
         if (launchHost(pane.command) === "nvim") return fail(409, "This pane is in an editor.");
         await sendLiteralLine(paneId, k.line);
-      } else if ("draft" in k) {
-        if (launchHost(pane.command) === "nvim") return fail(409, "This pane is in an editor.");
-        await sendText(paneId, k.draft);
       } else await ("named" in k ? sendKey(paneId, k.named) : sendText(paneId, k.literal));
       return Response.json({ ok: true });
     }
