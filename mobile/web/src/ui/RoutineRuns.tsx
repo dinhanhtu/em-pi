@@ -28,12 +28,15 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
   const [view, setView] = useStoredChoice(`em-pi.inbox.${name}.plan-view`, ["list", "flow", "time"] as const, "list");
   const [planOpen, setPlanOpen] = useStoredFlag(`em-pi.inbox.${name}.plan`, false);
   const [stepsOpen, setStepsOpen] = useStoredFlag(`em-pi.inbox.${name}.steps`, false);
+  const [moreOpen, setMoreOpen] = useState(false);
   // The Time view needs a run to draw.
   const shown = view === "time" && !run ? "list" : view;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"run" | "stop" | "clear" | null>(null);
   const [editing, setEditing] = useState(false);
+  const canEdit = Boolean(k?.file) && !editing;
+  const hasMore = canEdit || !paused;
   const [hint, setHint] = useState<string | undefined>(undefined);
   // em's answer to a stop, kept until the run's status actually changes: a stop that only asked the tick can take a while to land.
   const [stopNote, setStopNote] = useState<{ text: string; status: string } | null>(null);
@@ -143,18 +146,26 @@ function RunCard({ name, sub, run, k, listed, onStarted }: { name: string; sub: 
         </div>
       )}
       {editing && k?.file && <RoutineEditor file={k.file} hint={hint} onClose={() => (setEditing(false), setHint(undefined))} onSaved={onStarted} onRetry={run && canRetry(run) ? () => void start("retry") : undefined} />}
-      {!gone && <div className="actions">
-        {k?.file && !editing && <button disabled={busy} onClick={() => setEditing(true)} style={{ minHeight: 44 }}>Edit</button>}
-        {k?.file && !editing && run && fixRequest(run) && <button disabled={busy} onClick={() => (setHint(fixRequest(run) ?? undefined), setEditing(true))} style={{ minHeight: 44 }}>Fix with words</button>}
-        {paused ? (
-          <button disabled={busy} onClick={() => void start("resume")} style={{ minHeight: 44 }}>Resume</button>
-        ) : (
-          <>
-            <button disabled={busy} onClick={() => void start("pause", "1d")} style={{ minHeight: 44 }}>Pause 1 day</button>
-            <button disabled={busy} onClick={() => void start("pause", "7d")} style={{ minHeight: 44 }}>Pause 1 week</button>
-          </>
-        )}
-      </div>}
+      {!gone && (
+        <div className="actions">
+          {paused && <button disabled={busy} onClick={() => void start("resume")} style={{ minHeight: 44 }}>Resume</button>}
+          {/* Run, Retry, Stop and Resume stay out; the rarer ones share one chip, and using one shuts it. */}
+          {hasMore && !moreOpen && <button disabled={busy} aria-expanded={false} data-track="Routine more" onClick={() => setMoreOpen(true)} style={{ minHeight: 44 }}>More {"\u25be"}</button>}
+          {hasMore && moreOpen && (
+            <>
+              {canEdit && <button disabled={busy} onClick={() => (setMoreOpen(false), setEditing(true))} style={{ minHeight: 44 }}>Edit</button>}
+              {canEdit && run && fixRequest(run) && <button disabled={busy} onClick={() => (setMoreOpen(false), setHint(fixRequest(run) ?? undefined), setEditing(true))} style={{ minHeight: 44 }}>Fix with words</button>}
+              {!paused && (
+                <>
+                  <button disabled={busy} onClick={() => (setMoreOpen(false), void start("pause", "1d"))} style={{ minHeight: 44 }}>Pause 1 day</button>
+                  <button disabled={busy} onClick={() => (setMoreOpen(false), void start("pause", "7d"))} style={{ minHeight: 44 }}>Pause 1 week</button>
+                </>
+              )}
+              <button aria-label="Hide" onClick={() => setMoreOpen(false)} style={{ minHeight: 44 }}>{"\u00d7"}</button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

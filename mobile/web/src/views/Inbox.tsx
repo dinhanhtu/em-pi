@@ -133,6 +133,12 @@ export function Inbox() {
   const openAll = (list.data?.gates ?? []).filter((g) => g.status === "open");
   const open = openAll.filter(mine);
   const done = (list.data?.gates ?? []).filter((g) => g.status !== "open" && mine(g));
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const pickName = pick === null ? "All" : (chips.find((c) => c.folder === pick)?.name ?? "All");
+  const pickCount = projectAttention(pick, openAll, runs, known);
+  const allCount = projectAttention(null, openAll, runs, known);
+  // What waits in the other projects must not hide behind the shut chip.
+  const pickLabel = `${pickName}${pickCount > 0 ? ` \u00b7 ${pickCount}` : ""}${allCount > pickCount ? ` (${allCount} in all)` : ""}`;
 
   return (
     <div className="app">
@@ -149,12 +155,20 @@ export function Inbox() {
         )}
         {chips.length > 0 && (
           <div className="actions" role="group" aria-label="Project">
-            {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => {
-              const count = projectAttention(c.folder, openAll, runs, known);
-              return (
-                <button key={c.folder ?? "all"} data-track="Project filter" aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => setRawPick(c.folder ?? INBOX_ALL)} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` · ${count}` : ""}</button>
-              );
-            })}
+            {/* Shut it is one chip naming the project with what waits there; a tap lists them, and picking one shuts it. */}
+            {projectsOpen ? (
+              <>
+                {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => {
+                  const count = projectAttention(c.folder, openAll, runs, known);
+                  return (
+                    <button key={c.folder ?? "all"} data-track="Project filter" aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => { setRawPick(c.folder ?? INBOX_ALL); setProjectsOpen(false); }} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` \u00b7 ${count}` : ""}</button>
+                  );
+                })}
+                <button aria-label="Hide the projects" onClick={() => setProjectsOpen(false)} style={{ minHeight: 44 }}>{"\u00d7"}</button>
+              </>
+            ) : (
+              <button data-track="Project filter" aria-expanded={false} aria-label={`Project: ${pickLabel}`} onClick={() => setProjectsOpen(true)} style={{ minHeight: 44 }}>{pickLabel} {"\u25be"}</button>
+            )}
           </div>
         )}
         <AckAll gates={ackGates(open)} onDone={list.reload} />
