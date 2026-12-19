@@ -80,8 +80,8 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
       const k = termKey((await req.json().catch(() => null)) as { key?: unknown; text?: unknown; line?: unknown } | null);
       if (!k) return fail(400, "That key is not offered.");
       if ("line" in k) {
-        // Typed at a prompt only: into an editor or any other program it would be keystrokes, not a command.
-        if (launchHost(pane.command) !== "shell") return fail(409, "This pane is not at a shell prompt.");
+        // A program that asks something (sudo's password, a REPL) takes a line; an editor would take it as keystrokes in whatever mode it is in.
+        if (launchHost(pane.command) === "nvim") return fail(409, "This pane is in an editor.");
         await sendLiteralLine(paneId, k.line);
       } else await ("named" in k ? sendKey(paneId, k.named) : sendText(paneId, k.literal));
       return Response.json({ ok: true });

@@ -4,8 +4,9 @@ import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
-import { sizeLabel, timeAgo } from "../logic.ts";
+import { projectOf, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
+import { ConsoleTerminal } from "../ui/ConsoleTerminal.tsx";
 import { PaperclipIcon, BackIcon } from "../ui/icons.tsx";
 import { GhostLayer } from "../ui/Ghost.tsx";
 import { shellHistory } from "../ui/ghostSources.ts";
@@ -42,6 +43,7 @@ export function ConsoleView({ id }: { id: string }) {
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
+  const [terminal, setTerminal] = useState(false); // a real shell instead of the log: commands that ask something need one
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const runs = list.data?.runs ?? [];
@@ -104,9 +106,11 @@ export function ConsoleView({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
         <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
-        {runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
-        {running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
+        <button aria-pressed={terminal} onClick={() => setTerminal(!terminal)}>Terminal</button>
+        {!terminal && runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
+        {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
+      {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
       {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
       {sent && <div className="notice" role="status">{sent}</div>}
       <div className="console-log">
@@ -161,6 +165,7 @@ export function ConsoleView({ id }: { id: string }) {
         </div>
         <button type="submit" className="primary" disabled={!line.trim()}>Run</button>
       </form>
+      </>}
     </div>
   );
 }

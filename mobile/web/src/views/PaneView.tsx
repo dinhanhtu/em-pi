@@ -231,16 +231,16 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <Composer keyRow={(slots) => <QuickKeys key={id} padKey={id} mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); return act(() => post(`${base}/key`, { key })); }} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`draft:${id}:${data.project}`} modeKey={id} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={mods} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
-        data && (data.launch ? (
+        data && (
           <>
-            {data.launch === "shell" && (
+            {(!data.launch || data.launch === "shell") && (
               <>
                 <Composer shell keyRow={(slots) => <TermKeys paneId={id} mods={mods} onMods={setMods} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/termkey`, { key })); }} />
               </>
             )}
-            <OpenAgent where={data.launch} onOpen={(agent, model) => act(() => post(`${base}/open`, { agent, model: model ?? undefined }))} />
+            {data.launch && <OpenAgent where={data.launch} onOpen={(agent, model) => act(() => post(`${base}/open`, { agent, model: model ?? undefined }))} />}
           </>
-        ) : <div className="readonly">This pane is not running an agent: view only.</div>)
+        )
       )}
       {node}
     </div>
