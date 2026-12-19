@@ -86,6 +86,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .msg code, .msg strong { word-break: break-word; }
 .msg strong, .msg .md-h { color: var(--accent-text); }
 .msg code { font: 0.9em ui-monospace, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; color: var(--ansi-2); }
+.msg code.path { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .md-callout { --c: var(--ansi-4); margin: 6px 0 8px; padding: 6px 10px; border-left: 3px solid var(--c); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--c) 10%, transparent); }
 /* The title is the tap target: a long callout folds to its title so it does not fill a phone screen. */
 .md-callout-title { font-weight: 650; color: var(--c); padding: 4px 0; margin-bottom: 2px; cursor: pointer; list-style: none; display: flex; gap: 6px; align-items: baseline; }

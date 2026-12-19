@@ -5,6 +5,8 @@ import { diagramOf } from "../diagrams.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { MathBlock, MathInline } from "./Math.tsx";
+import { openInExplorer } from "../pathLinks.ts";
+import { chatPane, pathOfCode } from "../pathLogic.ts";
 
 // A small subset on purpose: fenced code, math, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
@@ -28,7 +30,13 @@ function tinted(tex: string, key: string): ReactNode | null {
 function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     const k = `${key}${i}`;
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) return <code key={k}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      const code = part.slice(1, -1);
+      const pane = chatPane(location.hash);
+      const path = pane ? pathOfCode(code) : null;
+      if (pane && path) return <code key={k} className="path" role="link" tabIndex={0} onClick={() => openInExplorer(pane, path)} onKeyDown={(e) => e.key === "Enter" && openInExplorer(pane, path)}>{code}</code>;
+      return <code key={k}>{code}</code>;
+    }
     if (part.startsWith("$$") && part.endsWith("$$") && part.length > 4) {
       const tex = part.slice(2, -2).trim();
       if (tex) return <MathInline key={k} tex={tex} />;
