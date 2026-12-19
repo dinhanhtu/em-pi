@@ -140,25 +140,15 @@ describe("the project routes", () => {
 
 describe("opening a project with an agent", () => {
   const typed: [string, string][] = [];
-  const drafted: [string, string][] = [];
   const deps = {
     open: async (name: unknown) => (name === "ghost" ? ({ ok: false, error: "No such project folder.", status: 404 } as const) : ({ ok: true, paneId: "%77" } as const)),
     type: async (paneId: string, text: string) => void typed.push([paneId, text]),
-    draft: async (paneId: string, text: string) => void drafted.push([paneId, text]),
   };
   const call = async (body: unknown, auth = "Bearer tok") => {
     const u = new URL("http://dash.test/api/projects/open");
     const r = await handleProjects(new Request(u.href, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) }), u, "tok", deps);
     return { status: r!.status, json: (await r!.json()) as Record<string, unknown> };
   };
-
-  test("a draft is typed into the new shell, one line, and never reaches a window when it is refused", async () => {
-    drafted.length = 0;
-    expect(await call({ name: "beta", draft: "sudo tailscale serve --bg --http=9323 http://127.0.0.1:9322" })).toEqual({ status: 200, json: { ok: true, paneId: "%77" } });
-    expect(drafted).toEqual([["%77", "sudo tailscale serve --bg --http=9323 http://127.0.0.1:9322"]]);
-    for (const draft of ["a\nb", "", 5]) expect((await call({ name: "beta", draft })).status).toBe(400);
-    expect(drafted.length).toBe(1);
-  });
 
   test("each agent is started with the command the pane's own buttons use", async () => {
     typed.length = 0;
@@ -205,7 +195,7 @@ describe("handing a list of issues to another project's agent", () => {
       type: async () => {},
       ...note,
     };
-    const r = await handleProjects(new Request(u.href, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) }), u, "tok", { open: async () => ({ ok: true as const, paneId: "%9" }), type: async () => {}, draft: async () => {} }, deps);
+    const r = await handleProjects(new Request(u.href, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) }), u, "tok", { open: async () => ({ ok: true as const, paneId: "%9" }), type: async () => {} }, deps);
     return { status: r!.status, json: (await r!.json()) as Record<string, unknown> };
   };
 
