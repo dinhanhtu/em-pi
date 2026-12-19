@@ -76,6 +76,8 @@ export interface Run {
   /** A long run that has finished and not been opened since: it badges the Console chip until seen. */
   unseen: boolean;
   stop: () => void;
+  /** Types text to the command (no newline is added); null ends its input, as Ctrl-D does. */
+  input: (text: string | null) => void;
 }
 
 const runs: Run[] = [];
@@ -146,7 +148,7 @@ export function startRun(cwd: string, command: string, paneId = "", notifyAfterM
   if (runs.filter((r) => r.ended === null).length >= MAX_RUNNING) return `Only ${MAX_RUNNING} commands can run at once: stop one first.`;
   const proc = Bun.spawn(["setsid", execShell(), "-c", withDirenv(cwd, command)], {
     cwd,
-    stdin: "ignore",
+    stdin: "pipe", // a command that asks (y/n) can be answered; Ctrl-D ends the input of one that reads until end of file
     stdout: "pipe",
     stderr: "pipe",
     // PATH comes from the person's interactive shell, so the Console finds the same commands as kitty/ghostty. Colour
@@ -161,7 +163,21 @@ export function startRun(cwd: string, command: string, paneId = "", notifyAfterM
       proc.kill(sig);
     }
   };
-  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, stop: () => signal("SIGTERM") };
+  // A pipe, not a terminal: typed text is not echoed back, so it is added to the log where a terminal would show it.
+  const feed = (text: string | null) => {
+    if (r.ended !== null) return;
+    try {
+      if (text === null) void proc.stdin.end();
+      else {
+        void proc.stdin.write(text);
+        void proc.stdin.flush();
+        append(r, text);
+      }
+    } catch {
+      // The command closed its input or exited between the check and the write: nothing is left to answer.
+    }
+  };
+  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, stop: () => signal("SIGTERM"), input: (text) => feed(text) };
   runs.push(r);
   while (runs.length > KEEP_RUNS) {
     const old = runs.findIndex((x) => x.ended !== null);

@@ -17,3 +17,6 @@
 .console-input button { flex: none; min-height: 44px; }
 .console-input .attach-btn { width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .console-input .attach-btn svg { width: 22px; height: 22px; }
+.run-input { display: flex; gap: 6px; padding: 6px 10px 8px; border-top: 1px solid var(--border); background: var(--surface); }
+.run-input input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--border); background: var(--input-bg); font: 15px ui-monospace, "SF Mono", Menlo, monospace; }
+.run-input button { flex: none; min-height: 44px; min-width: 44px; }

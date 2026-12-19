@@ -30,6 +30,21 @@ const ansiStyle = (s: Style): CSSProperties => ({
 /** Command output kept with its ANSI codes: rendered as coloured spans, never raw HTML. */
 const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>;
 
+/** An answer to the command that is running: a prompt such as y/n waits on it, and Ctrl-D ends a command that reads until the end. */
+function RunInput({ url, onError }: { url: string; onError: (m: string) => void }) {
+  const [line, setLine] = useState("");
+  const send = (body: { line: string } | { eof: true }) => post(url, body).then(() => undefined, (e: Error) => onError(e.message));
+  return (
+    <form className="run-input" onSubmit={(e) => { e.preventDefault(); void send({ line }).then(() => setLine("")); }}>
+      <input type="text" aria-label="Answer the running command" placeholder="Answer…" value={line} onChange={(e) => setLine(e.target.value)} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />
+      <button type="button" onClick={() => void send({ line: "y" })}>y</button>
+      <button type="button" onClick={() => void send({ line: "n" })}>n</button>
+      <button type="submit">Send</button>
+      <button type="button" aria-label="End the input (Ctrl-D)" onClick={() => void send({ eof: true })}>^D</button>
+    </form>
+  );
+}
+
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
 export function ConsoleView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/console`;
@@ -144,6 +159,7 @@ export function ConsoleView({ id }: { id: string }) {
               )}
             </header>
             {(full[r.id] ?? r.output) && <pre onMouseUp={() => keepSel(r.id)} onTouchEnd={() => keepSel(r.id)}><Ansi text={full[r.id] ?? r.output} /></pre>}
+            {r.ended === null && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
             {r.shortened && full[r.id] === undefined && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
             )}

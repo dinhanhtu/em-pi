@@ -3,6 +3,7 @@
 // POST /api/panes/<id>/console {command}     -> {run}
 // GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
 // POST /api/panes/<id>/console/<run>/stop    -> {ok}
+// POST /api/panes/<id>/console/<run>/input {line | eof:true} -> {ok}   (an answer typed to the running command; 409 once it ended)
 // DELETE /api/panes/<id>/console/<run>       -> {ok}   (a finished run; 409 while it runs)
 // DELETE /api/panes/<id>/console             -> {ok}   (every finished run of the folder)
 // GET  /api/panes/<id>/console/recent        -> {files: [{path, mtime, size}]}   (relative to cwd, newest first)
@@ -19,17 +20,19 @@ import { resolve } from "./screen.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 export const MAX_COMMAND_CHARS = 4000;
+/** A run's id and what is done to it: `<id>/stop`, `<id>/input`. */
+const ACTION = /\/(stop|input)$/;
 
 export async function handleConsole(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/stop)?))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input))?))?$/);
   if (!m) return null;
   const sub = m[2];
   const remove = req.method === "DELETE";
   const write = req.method === "POST" || remove;
   if (!write && req.method !== "GET") return null;
   if (remove && sub !== undefined && !/^[0-9a-f]{8}$/.test(sub)) return null;
-  if (!remove && write && (sub === "recent" || (sub !== undefined && sub !== "upload" && !sub.endsWith("/stop")))) return null;
-  if (!write && (sub === "upload" || sub?.endsWith("/stop"))) return null;
+  if (!remove && write && (sub === "recent" || (sub !== undefined && sub !== "upload" && !ACTION.test(sub)))) return null;
+  if (!write && (sub === "upload" || (sub !== undefined && ACTION.test(sub)))) return null;
   if (sub === "badge" && req.method !== "GET") return null;
   const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
   if (denied) return denied;
@@ -66,6 +69,14 @@ export async function handleConsole(req: Request, url: URL, token: string | null
   if (sub) {
     const run = findRun(cwd, sub.slice(0, 8));
     if (!run) return fail(404, "That run is no longer kept.");
+    if (sub.endsWith("/input")) {
+      if (run.ended !== null) return fail(409, "That command has finished.");
+      const typed = (await req.json().catch(() => null)) as { line?: unknown; eof?: unknown } | null;
+      if (typed?.eof === true) run.input(null);
+      else if (typeof typed?.line === "string" && typed.line.length <= MAX_COMMAND_CHARS && !/[\r\n]/.test(typed.line)) run.input(`${typed.line}\n`);
+      else return fail(400, `An answer is one line of up to ${MAX_COMMAND_CHARS} characters, or {eof:true}.`);
+      return Response.json({ ok: true });
+    }
     run.stop();
     return Response.json({ ok: true });
   }

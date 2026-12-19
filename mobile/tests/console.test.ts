@@ -78,6 +78,32 @@ describe("console runs", () => {
   });
 });
 
+describe("console input", () => {
+  test("a running command can be answered, and the answer shows in the log", async () => {
+    const r = startRun(dir, 'printf "go? "; read a; echo "got $a"');
+    if (typeof r === "string") throw new Error(r);
+    await Bun.sleep(150);
+    r.input("y\n");
+    const done = await finish(r.id);
+    expect(done.output).toBe("go? y\ngot y\n");
+    expect(done.exit).toBe(0);
+  });
+  test("ending the input lets a command that reads to the end finish", async () => {
+    const r = startRun(dir, "wc -c");
+    if (typeof r === "string") throw new Error(r);
+    r.input("abc\n");
+    r.input(null);
+    expect((await finish(r.id)).output).toContain("4");
+  });
+  test("input to a finished command is ignored", async () => {
+    const r = startRun(dir, "true");
+    if (typeof r === "string") throw new Error(r);
+    const done = await finish(r.id);
+    done.input("late\n");
+    expect(done.output).toBe("");
+  });
+});
+
 describe("console finish notice", () => {
   test("a long finish flags the run unseen and announces it once", async () => {
     const seen: Run[] = [];
@@ -106,7 +132,7 @@ describe("console finish notice", () => {
     clearRuns(dir);
   });
   test("the note carries the exit code and the last line printed", () => {
-    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, stop: () => {} });
+    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, stop: () => {}, input: () => {} });
     expect(finishNote(mk(0, "one\ntwo\n"))).toBe("two");
     expect(finishNote(mk(3, "boom\n"))).toBe("exit 3: boom");
     expect(finishNote(mk(0, ""))).toBe("(no output)");
