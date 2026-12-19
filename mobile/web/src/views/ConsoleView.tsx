@@ -143,11 +143,13 @@ export function ConsoleView({ id }: { id: string }) {
     setAt(next);
     setLine(history[next] ?? "");
   };
+  const start = (command: string, fromBar: boolean) => {
+    setError(null);
+    post(base, { command }).then(() => { follow.current = true; if (fromBar) { setLine(""); setAt(null); } list.reload(); }, (err: Error) => setError(err.message));
+  };
   const run = () => {
     const command = line.trim();
-    if (!command) return;
-    setError(null);
-    post(base, { command }).then(() => { follow.current = true; setLine(""); setAt(null); list.reload(); }, (err: Error) => setError(err.message));
+    if (command) start(command, true);
   };
   const attach = async (picked: FileList | null) => {
     for (const file of Array.from(picked ?? [])) {
@@ -221,7 +223,10 @@ export function ConsoleView({ id }: { id: string }) {
               {r.ended === null ? (
                 <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
               ) : menu !== r.id ? (
-                <button aria-expanded={false} aria-label="Actions for this run" onClick={() => setMenu(r.id)}>More {"\u25be"}</button>
+                <>
+                  <button aria-label="Run this command again" onClick={() => start(r.command, false)}>Rerun</button>
+                  <button aria-expanded={false} aria-label="Actions for this run" onClick={() => setMenu(r.id)}>More {"\u25be"}</button>
+                </>
               ) : (
                 <>
                   {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
