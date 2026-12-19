@@ -4,7 +4,7 @@ import { activeFilters, commitAge, logQuery, NO_FILTER, noMatch, statusWord, typ
 import { usePoll } from "../hooks.ts";
 import { dayHeadings } from "../sessionDays.ts";
 import type { GitCommit, GitCommitDetail } from "../types.ts";
-import { CopyButton } from "./CopyButton.tsx";
+import { copyText } from "../clipboard.ts";
 import { GitDiff } from "./GitDiff.tsx";
 import { GitLogFilters } from "./GitLogFilters.tsx";
 
@@ -14,15 +14,38 @@ const PAGE = 30;
 function CommitFiles({ base, hash, subject, onPath }: { base: string; hash: string; subject: string; onPath: (path: string) => void }) {
   const d = usePoll<{ commit: GitCommitDetail }>(`${base}/commit?hash=${hash}`);
   const [open, setOpen] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   if (d.error) return <div className="error" role="alert">{d.error}</div>;
   if (!d.data) return <div className="notice">Loading…</div>;
   const { body, files } = d.data.commit;
+  const message = body ? `${subject}\n\n${body}` : subject;
+  // Shut it is one chip; a tap lists the two copies, and using one shuts it and says "Copied" on the chip.
+  const copy = async (text: string) => {
+    setCopying(false);
+    try {
+      await copyText(text);
+      setCopied(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      window.alert((err as Error).message);
+    }
+  };
   return (
     <div className="git-commit-open">
       {body && <p className="git-commit-body">{body}</p>}
       <div className="actions">
-        <CopyButton className="chip-btn" text={() => hash} label="Copy hash" onError={(m) => window.alert(m)} />
-        {(subject || body) && <CopyButton className="chip-btn" text={() => (body ? `${subject}\n\n${body}` : subject)} label="Copy message" onError={(m) => window.alert(m)} />}
+        {!copying && <button className="chip-btn" aria-expanded={false} aria-live="polite" onClick={() => (subject || body ? setCopying(true) : void copy(hash))}>{copied ? "Copied" : subject || body ? `Copy \u25be` : "Copy hash"}</button>}
+        {copying && (
+          <>
+            <button className="chip-btn" onClick={() => void copy(hash)}>Copy hash</button>
+            <button className="chip-btn" onClick={() => void copy(message)}>Copy message</button>
+            <button className="chip-btn" aria-label="Hide the list" onClick={() => setCopying(false)}>{"\u00d7"}</button>
+          </>
+        )}
       </div>
       {!files.length && <div className="notice">No file changes (an empty or merge commit).</div>}
       {files.map((f) => (
