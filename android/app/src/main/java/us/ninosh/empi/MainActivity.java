@@ -15,6 +15,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -76,18 +77,23 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
-        // Targeting API 35+ draws edge to edge, so keep the page clear of the system bars and the keyboard.
+        // The page runs full screen: the status bar is hidden (a swipe down brings it back for a moment) and the window
+        // reaches into the camera cut-out, so only the cut-out's own height is kept clear at the top. The sides and the
+        // bottom stay clear of the navigation bar and the keyboard.
+        if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                int top = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+                v.setPadding(insets.getSystemWindowInsetLeft(), top,
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             }
             return insets;
         });
         setContentView(root);
+        hideStatusBar();
 
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
@@ -100,6 +106,27 @@ public final class MainActivity extends Activity {
             startNotifications();
         } else showPairScreen(null);
         if (!offerHelper(getIntent())) MessageListener.offerOnce(this);
+    }
+
+    /** Hides the status bar; it comes back only as a transient overlay on a swipe from the top edge. */
+    @SuppressWarnings("deprecation") // the flags are the only way below API 30
+    private void hideStatusBar() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            c.hide(WindowInsets.Type.statusBars());
+            c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    // A dialog, the keyboard or another app shows the bar again; hide it as the window gets the focus back.
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideStatusBar();
     }
 
     /** A {@code wording-helper://} link (the QR code from the Wording repo): offer to use that Reply helper. False when the intent is something else. */
