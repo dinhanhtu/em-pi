@@ -40,6 +40,7 @@ export function ConsoleView({ id }: { id: string }) {
   const [uploading, setUploading] = useState(0);
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const runs = list.data?.runs ?? [];
@@ -114,9 +115,18 @@ export function ConsoleView({ id }: { id: string }) {
             <header>
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}</small>
-              {r.ended !== null && (full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => askAgent(r)}>Ask agent</button>}
-              <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
-              {r.ended !== null && <button aria-label="Remove this run" onClick={() => void del(`${base}/${r.id}`).then(list.reload, (e: Error) => setError(e.message))}>{"\u00d7"}</button>}
+              {r.ended === null ? (
+                <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
+              ) : menu !== r.id ? (
+                <button aria-expanded={false} aria-label="Actions for this run" onClick={() => setMenu(r.id)}>More {"\u25be"}</button>
+              ) : (
+                <>
+                  {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
+                  <button aria-label="Run again" onClick={() => { setMenu(null); setLine(r.command); }}>Edit</button>
+                  <button aria-label="Remove this run" onClick={() => { setMenu(null); void del(`${base}/${r.id}`).then(list.reload, (e: Error) => setError(e.message)); }}>Remove</button>
+                  <button aria-label="Hide the list" onClick={() => setMenu(null)}>{"\u00d7"}</button>
+                </>
+              )}
             </header>
             {(full[r.id] ?? r.output) && <pre onMouseUp={() => keepSel(r.id)} onTouchEnd={() => keepSel(r.id)}><Ansi text={full[r.id] ?? r.output} /></pre>}
             {r.shortened && full[r.id] === undefined && (
