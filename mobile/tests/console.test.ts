@@ -71,10 +71,10 @@ describe("console runs", () => {
     expect(done.output).toBe("\x1b[31mred\x1b[0m\n");
     expect(finishNote(done)).toBe("red");
   });
-  test("a carriage-return progress overwrite does not pile up", async () => {
-    const r = startRun(dir, "printf 'a\\rb\\n'");
+  test("a carriage-return progress overwrite replaces its line, as on a terminal", async () => {
+    const r = startRun(dir, "printf 'top\\n10%%\\r50%%\\r100%%\\nend\\r\\n'");
     if (typeof r === "string") throw new Error(r);
-    expect((await finish(r.id)).output).toBe("ab\n");
+    expect((await finish(r.id)).output).toBe("top\n100%\nend\n");
   });
 });
 
@@ -106,7 +106,7 @@ describe("console finish notice", () => {
     clearRuns(dir);
   });
   test("the note carries the exit code and the last line printed", () => {
-    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, unseen: false, stop: () => {} });
+    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, stop: () => {} });
     expect(finishNote(mk(0, "one\ntwo\n"))).toBe("two");
     expect(finishNote(mk(3, "boom\n"))).toBe("exit 3: boom");
     expect(finishNote(mk(0, ""))).toBe("(no output)");

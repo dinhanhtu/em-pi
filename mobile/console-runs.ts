@@ -14,8 +14,6 @@ export const NOTIFY_AFTER_MS = 10_000;
 export const TAIL_CHARS = 8000;
 /** Full escape strip, for the plain text a notification or the finish note carries. */
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r(?!\n)/g;
-/** A bare carriage return (a progress overwrite): dropped so it does not pile up, but colour codes are kept for the view. */
-const CR = /\r(?!\n)/g;
 
 // A service starts with a minimal PATH, so a tool the person has in their terminal (fly, the ai-w shims, ~/.local/bin,
 // ~/bin) is "not found" in the Console. Those dirs are added by the shell's *interactive* rc, which a plain shell run
@@ -73,6 +71,8 @@ export interface Run {
   output: string;
   /** Characters cut from the front once the output passed its cap. */
   cut: number;
+  /** The last chunk ended on a carriage return, whose meaning (a line break or an overwrite) the next chunk decides. */
+  pendingCr: boolean;
   /** A long run that has finished and not been opened since: it badges the Console chip until seen. */
   unseen: boolean;
   stop: () => void;
@@ -121,8 +121,15 @@ export function summary(r: Run, full = false) {
   return { id: r.id, command: r.command, started: r.started, ended: r.ended, exit: r.exit, output: text, shortened: r.cut > 0 || text.length < r.output.length };
 }
 
+/** A bare carriage return sends the cursor back to the line's start, so what follows replaces the line (a progress bar
+ *  stays one line, as on a terminal). Colour codes are kept for the view. */
 const append = (r: Run, chunk: string) => {
-  r.output += chunk.replace(CR, "");
+  let text = (r.pendingCr ? "\r" : "") + chunk;
+  r.pendingCr = text.endsWith("\r");
+  if (r.pendingCr) text = text.slice(0, -1);
+  const [first, ...rest] = text.replace(/\r\n/g, "\n").split("\r");
+  r.output += first;
+  for (const part of rest) r.output = r.output.slice(0, r.output.lastIndexOf("\n") + 1) + part;
   if (r.output.length > MAX_OUTPUT) {
     r.cut += r.output.length - MAX_OUTPUT;
     r.output = r.output.slice(-MAX_OUTPUT);
@@ -154,7 +161,7 @@ export function startRun(cwd: string, command: string, paneId = "", notifyAfterM
       proc.kill(sig);
     }
   };
-  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, unseen: false, stop: () => signal("SIGTERM") };
+  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, stop: () => signal("SIGTERM") };
   runs.push(r);
   while (runs.length > KEEP_RUNS) {
     const old = runs.findIndex((x) => x.ended !== null);

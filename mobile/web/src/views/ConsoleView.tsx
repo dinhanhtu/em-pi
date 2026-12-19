@@ -1,10 +1,10 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
-import { projectOf, sizeLabel, timeAgo } from "../logic.ts";
+import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { ConsoleTerminal } from "../ui/ConsoleTerminal.tsx";
 import { PaperclipIcon, BackIcon } from "../ui/icons.tsx";
@@ -33,7 +33,9 @@ const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
 export function ConsoleView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/console`;
-  const list = usePoll<{ cwd: string; runs: Run[] }>(base, 1000, consoleGone);
+  // A command that is running is read often enough for its output to arrive as it is printed.
+  const [live, setLive] = useState(false);
+  const list = usePoll<{ cwd: string; runs: Run[] }>(base, live ? 300 : 1000, consoleGone);
   const [line, setLine] = useState(() => takeConsoleDraft() ?? ""); // a command sent here from a reply's code block
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +50,14 @@ export function ConsoleView({ id }: { id: string }) {
   const picker = useRef<HTMLInputElement>(null);
   const runs = list.data?.runs ?? [];
   const running = runs.find((r) => r.ended === null);
+  useEffect(() => setLive(running !== undefined), [running !== undefined]);
+  // The log follows its end while the reader is at the end; scrolling up to read holds it still.
+  const log = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
+  }, [list.data, terminal]);
   const history = runs.map((r) => r.command).reverse().filter((c, i, all) => all.indexOf(c) === i);
   const files = usePoll<{ files: RecentFile[] }>(recent ? `${base}/recent` : null);
 
@@ -71,7 +81,7 @@ export function ConsoleView({ id }: { id: string }) {
     const command = line.trim();
     if (!command) return;
     setError(null);
-    post(base, { command }).then(() => { setLine(""); setAt(null); list.reload(); }, (err: Error) => setError(err.message));
+    post(base, { command }).then(() => { follow.current = true; setLine(""); setAt(null); list.reload(); }, (err: Error) => setError(err.message));
   };
   const attach = async (picked: FileList | null) => {
     for (const file of Array.from(picked ?? [])) {
@@ -113,7 +123,7 @@ export function ConsoleView({ id }: { id: string }) {
       {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
       {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
       {sent && <div className="notice" role="status">{sent}</div>}
-      <div className="console-log">
+      <div className="console-log" ref={log} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }}>
         {runs.length === 0 && !list.error && <div className="notice">Run a command in {list.data?.cwd ?? "the project folder"}. Its output stays here.</div>}
         {runs.map((r) => (
           <section key={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
