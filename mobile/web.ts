@@ -14,7 +14,7 @@ h2{font:600 24px "Mona Sans",system-ui,sans-serif;margin:0 0 12px}
 input{font-family:inherit;width:100%;padding:12px 16px;margin:8px 0 16px;border-radius:999px;border:1px solid var(--border);background:var(--input);color:var(--text);font-size:16px;box-sizing:border-box}
 button{font-family:inherit;width:100%;min-height:44px;padding:12px;border-radius:999px;border:0;background:linear-gradient(135deg,#99ff82,#5eead4);color:#0d1a0a;font-weight:600;font-size:16px;cursor:pointer}
 p.err{color:#ff6568}</style></head><body>
-<form method="GET" action="/login">
+<form method="POST" action="/login">
 <h2>em-pi dashboard</h2>
 ${error ? `<p class="err">${error}</p>` : ""}
 <input type="password" name="token" placeholder="Access token" autofocus required>

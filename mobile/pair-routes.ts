@@ -20,6 +20,12 @@ export function publicBase(req: Request, url: URL, dir = CONFIG_DIR): string {
   return `${proto}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host}`;
 }
 
+/** The cookie that signs a browser in as one device; Secure whenever the request came in over https (behind the tunnel too). */
+export function sessionCookie(deviceToken: string, req: Request, url: URL, maxAgeS: number): string {
+  const secure = (req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")) === "https" ? "; Secure" : "";
+  return `dash_token=${deviceToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeS}${secure}`;
+}
+
 /** A readable name for a device that did not give one. */
 export function deviceName(given: string | null, userAgent: string): string {
   const name = (given ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40);
@@ -36,8 +42,7 @@ export async function handlePairing(req: Request, url: URL, token: string | null
     const code = url.searchParams.get("code") ?? "";
     if (!token || !codes.consume(code)) return loginPage("This pairing code has expired or was already used. Make a new QR code.", 410);
     const { token: own } = devices().add(deviceName(url.searchParams.get("name"), req.headers.get("user-agent") ?? ""));
-    const secure = (req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")) === "https" ? "; Secure" : "";
-    return new Response(null, { status: 302, headers: { location: "/", "set-cookie": `dash_token=${own}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${YEAR_S}${secure}` } });
+    return new Response(null, { status: 302, headers: { location: "/", "set-cookie": sessionCookie(own, req, url, YEAR_S) } });
   }
 
   if (path === "/api/pair" && req.method === "POST") {

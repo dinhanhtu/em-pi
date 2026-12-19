@@ -23,7 +23,7 @@ describe("write gate", () => {
   test("write routes need the token once configured", () => {
     expect(requireWrite(req("/x"), "t")?.status).toBe(401);
     expect(requireWrite(req("/x", { headers: { authorization: "Bearer t" } }), "t")).toBeNull();
-    expect(requireWrite(req("/x", { headers: { cookie: "a=b; dash_token=t" } }), "t")).toBeNull();
+    expect(requireWrite(req("/x", { headers: { cookie: "a=b; dash_token=t" } }), "t")?.status).toBe(401); // the shared token is not a cookie
     expect(isAuthed(req("/x", { headers: { authorization: "Bearer tt" } }), "t")).toBe(false);
   });
   test("proxy headers mark a request as not direct", () => {

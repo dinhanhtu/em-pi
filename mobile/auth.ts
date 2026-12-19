@@ -1,7 +1,7 @@
 // Token auth shared by every route. Write routes fail closed: with no token
 // configured, anyone who can reach the port could type into an agent session.
 
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -21,17 +21,19 @@ export function loadToken(env: Record<string, string | undefined> = process.env,
   }
 }
 
-function safeEq(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
+/** The one place the shared token is compared. Digests have a fixed length, so neither the contents nor the length of the token leaks through timing. */
+export function matchesMaster(given: string, token: string): boolean {
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(given), digest(token));
 }
+
+/** The Bearer header's value, empty when there is none. */
+export const bearerOf = (req: Request): string => req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
 
 /** What the request presents as its token: a Bearer header, then the cookie. */
 function presented(req: Request): string[] {
-  const bearer = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
   const cookie = (req.headers.get("cookie") ?? "").split(";").map((c) => c.trim()).find((c) => c.startsWith("dash_token="));
-  return [bearer, cookie?.slice("dash_token=".length) ?? ""].filter(Boolean);
+  return [bearerOf(req), cookie?.slice("dash_token=".length) ?? ""].filter(Boolean);
 }
 
 /** The paired device this request signs in as; null for the shared token or no sign-in. */
@@ -43,10 +45,14 @@ export function authedDevice(req: Request): Device | null {
   return null;
 }
 
-/** The shared token, or the token of a paired device that has not been revoked. */
+/**
+ * The shared token as a Bearer header (scripts and agents), or the token of a paired device that has not been
+ * revoked (the browser cookie). The cookie never holds the shared token: signing in swaps it for a device token.
+ */
 export function isAuthed(req: Request, token: string | null): boolean {
   if (!token) return true;
-  return presented(req).some((t) => safeEq(t, token)) || authedDevice(req) !== null;
+  const bearer = bearerOf(req);
+  return (bearer !== "" && matchesMaster(bearer, token)) || authedDevice(req) !== null;
 }
 
 const deny = (status: number, error: string) => Response.json({ ok: false, error }, { status });

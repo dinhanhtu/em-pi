@@ -17,8 +17,9 @@ publicly reachable at `https://em-pi.ninosh.us/` via the existing
 `em-tunnel` systemd service (ingress rule added to
 `~/.config/em/cloudflared-config.yml`, DNS routed with `cloudflared tunnel
 route dns em-master em-pi.ninosh.us`) — no separate tunnel process needed.
-Token lives in `/tmp/em-pi-dashboard-token.txt`; visit
-`https://em-pi.ninosh.us/login?token=<token>` once to set the cookie.
+Token lives in `/tmp/em-pi-dashboard-token.txt`; open
+`https://em-pi.ninosh.us/login`, paste it into the form and sign in once (the token is
+not accepted in a URL). The cookie that sets is a revocable device token, not the token itself.
 Tailscale Serve is not yet enabled on this tailnet (see Option A below for
 the one-time admin step).
 
@@ -75,8 +76,10 @@ bun run mobile/server.ts
 
 Without a token, anyone who can reach the port can start a **full-control**
 `/collab` session (bash + write access) in any listed pane. With a token set,
-`/` requires it once (`/login?token=...` sets an HttpOnly cookie); `/api/*`
-requires it on every request. Required for the Cloudflare Tunnel option
+`/` requires it once (the `/login` form, a POST, sets an HttpOnly device-token cookie
+for 30 days; the shared token is never put in a URL or a cookie); `/api/*` requires it on every
+request, as `Authorization: Bearer <token>` or that cookie. Ten wrong tokens in ten minutes from
+one client get `429` with `Retry-After`. Phones are better paired with `bun run mobile:pair` (a QR code). Required for the Cloudflare Tunnel option
 below; optional but still recommended on Tailscale.
 
 ## Reaching it from your phone

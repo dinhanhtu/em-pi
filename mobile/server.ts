@@ -39,6 +39,7 @@ import { alertLog, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
+import { handleLogin, throttleGuesses } from "./login-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
 
 function parseArgs(argv: string[]): { port: number; host: string } {
@@ -100,22 +101,15 @@ Bun.serve<WsData>({
   async fetch(req, srv) {
     const url = new URL(req.url);
 
+    const peer = srv.requestIP(req)?.address;
+    const throttled = throttleGuesses(req, TOKEN, peer);
+    if (throttled) return throttled;
+
+    const login = await handleLogin(req, url, TOKEN, peer);
+    if (login) return login;
+
     const pairing = await handlePairing(req, url, TOKEN);
     if (pairing) return pairing;
-
-    if (url.pathname === "/login") {
-      const token = url.searchParams.get("token") ?? "";
-      if (TOKEN && token === TOKEN) {
-        return new Response(null, {
-          status: 302,
-          headers: {
-            location: "/",
-            "set-cookie": `dash_token=${TOKEN}; Path=/; HttpOnly; SameSite=Lax`,
-          },
-        });
-      }
-      return loginPage(TOKEN ? "Wrong token." : undefined);
-    }
 
     if (url.pathname === "/" && !isAuthed(req, TOKEN)) return loginPage();
 
