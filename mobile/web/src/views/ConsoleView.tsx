@@ -1,8 +1,8 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
-import { agentAsk, consoleGone, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, findAll, insertAt, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
@@ -28,10 +28,25 @@ const ansiStyle = (s: Style): CSSProperties => ({
 });
 
 /** Command output kept with its ANSI codes: rendered as coloured spans, never raw HTML. */
-const Ansi = memo(({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>);
+const plainOf = (text: string): string => parseAnsi(text).map((sp) => sp.text).join("");
+
+/** `query` matches are marked; `cur` is the one (of this output's) being looked at, or -1. */
+const Ansi = memo(({ text, query, cur }: { text: string; query: string; cur: number }) => {
+  const spans = useMemo(() => parseAnsi(text), [text]);
+  const starts = useMemo(() => findAll(spans.map((sp) => sp.text).join(""), query), [spans, query]);
+  if (starts.length === 0) return <>{spans.map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>;
+  let pos = 0;
+  let k = 0;
+  return <>{spans.map((sp, i) => {
+    while (k < starts.length && starts[k]! + query.length <= pos) k++;
+    const pieces = markPieces(sp.text, pos, starts, query.length, k);
+    pos += sp.text.length;
+    return <span key={i} style={ansiStyle(sp.style)}>{pieces.map((p, j) => p.hit < 0 ? p.text : <mark key={j} className={p.hit === cur ? "cur" : undefined}>{p.text}</mark>)}</span>;
+  })}</>;
+});
 
 /** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
-function RunOutput({ text, running, onLift }: { text: string; running: boolean; onLift: () => void }) {
+function RunOutput({ text, running, onLift, query, cur }: { text: string; running: boolean; onLift: () => void; query: string; cur: number }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -39,7 +54,7 @@ function RunOutput({ text, running, onLift }: { text: string; running: boolean; 
     if (el && running && follow.current) el.scrollTop = el.scrollHeight;
   }, [text, running]);
   return (
-    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={onLift} onTouchEnd={onLift}><Ansi text={text} /></pre>
+    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={onLift} onTouchEnd={onLift}><Ansi text={text} query={query} cur={cur} /></pre>
   );
 }
 
@@ -73,6 +88,8 @@ export function ConsoleView({ id }: { id: string }) {
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
+  const [find, setFind] = useState<string | null>(null); // the text being looked for in the outputs; null while the bar is shut
+  const [look, setAtMatch] = useState(Infinity); // the match looked at, counted over every run's output from the top; past the end means the last
   const [terminal, setTerminal] = useState(false); // a real shell instead of the log: commands that ask something need one; the log is where the page opens
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -91,6 +108,14 @@ export function ConsoleView({ id }: { id: string }) {
     const t = setInterval(() => running.forEach((rid) => void fetchWhole(rid)), 1000);
     return () => clearInterval(t);
   }, [wholeKey, base]);
+  const query = find ?? "";
+  const counts = useMemo(() => runs.map((r) => (query ? findAll(plainOf(full[r.id] ?? r.output), query).length : 0)), [runs, full, query]);
+  const total = counts.reduce((a, b) => a + b, 0);
+  const here = Math.min(look, total - 1);
+  const step1 = (d: 1 | -1) => setAtMatch(total === 0 ? 0 : (here + d + total) % total);
+  useEffect(() => {
+    if (query && total > 0) log.current?.querySelector("mark.cur")?.scrollIntoView({ block: "center" });
+  }, [query, here, total > 0]);
   // The log follows its end while the reader is at the end; scrolling up to read holds it still.
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -157,15 +182,24 @@ export function ConsoleView({ id }: { id: string }) {
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
         <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
         <button aria-pressed={terminal} onClick={() => setTerminal(!terminal)}>Terminal</button>
+        {!terminal && <button aria-pressed={find !== null} onClick={() => { setFind(find === null ? "" : null); setAtMatch(Infinity); }}>Find</button>}
         {!terminal && runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
       {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
       {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+      {find !== null && (
+        <form className="find-bar" role="search" onSubmit={(e) => { e.preventDefault(); step1(1); }}>
+          <input type="search" aria-label="Find in the output" placeholder="Find in output…" value={find} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => { setFind(e.target.value); setAtMatch(Infinity); }} />
+          <small aria-live="polite">{query ? (total === 0 ? "none" : `${here + 1} of ${total}`) : ""}</small>
+          <button type="button" aria-label="Earlier match" disabled={total === 0} onClick={() => step1(-1)}>{"\u25b2"}</button>
+          <button type="button" aria-label="Later match" disabled={total === 0} onClick={() => step1(1)}>{"\u25bc"}</button>
+        </form>
+      )}
       {sent && <div className="notice" role="status">{sent}</div>}
       <div className="console-log" ref={log} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }}>
         {runs.length === 0 && !list.error && <div className="notice">Run a command in {list.data?.cwd ?? "the project folder"}. Its output stays here.</div>}
-        {runs.map((r) => (
+        {runs.map((r, i) => (
           <section key={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
             <header>
               <code>$ {r.command}</code>
@@ -183,7 +217,7 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
-            {(full[r.id] ?? r.output) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} />}
+            {(full[r.id] ?? r.output) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
             {r.ended === null && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
             {r.shortened && full[r.id] === undefined && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>

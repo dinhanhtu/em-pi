@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
 import { clearRuns, findRun, finishNote, markSeen, onRunFinish, pendingRuns, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
-import { insertAt, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
+import { findAll, insertAt, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
 beforeAll(() => {
@@ -110,6 +110,22 @@ describe("console input", () => {
     const done = await finish(r.id);
     done.input("late\n");
     expect(done.output).toBe("");
+  });
+});
+
+describe("console find", () => {
+  test("finds every match, ignoring case, without overlap", () => {
+    expect(findAll("Error: error ERROR", "error")).toEqual([0, 7, 13]);
+    expect(findAll("aaaa", "aa")).toEqual([0, 2]);
+    expect(findAll("abc", "")).toEqual([]);
+  });
+  test("a match that runs across two coloured spans is cut at the span edge and keeps its index", () => {
+    const starts = findAll("ab cd", "b c"); // 1..4, across the spans "ab " and "cd"
+    expect(markPieces("ab ", 0, starts, 3)).toEqual([{ text: "a", hit: -1 }, { text: "b ", hit: 0 }]);
+    expect(markPieces("cd", 3, starts, 3)).toEqual([{ text: "c", hit: 0 }, { text: "d", hit: -1 }]);
+  });
+  test("a span without a match comes back whole", () => {
+    expect(markPieces("plain", 10, [0, 20], 2)).toEqual([{ text: "plain", hit: -1 }]);
   });
 });
 

@@ -46,4 +46,32 @@ export function agentAsk(command: string, exit: number | null, part: string, max
  * Whether a failed console read says the pane is gone (the list's only 404 is the pane that no longer resolves). The log is
  * polled every second, so a page left open on a closed pane asked 65 times in vain; only the 404 stops it, a blip keeps asking.
  */
+/** Where `query` occurs in `text`, ignoring case, without overlap: the start of each match. Capped so a one-letter search of a huge log stays cheap. */
+export function findAll(text: string, query: string, cap = 5000): number[] {
+  const out: number[] = [];
+  if (!query) return out;
+  const hay = text.toLowerCase();
+  const needle = query.toLowerCase();
+  for (let at = hay.indexOf(needle); at >= 0 && out.length < cap; at = hay.indexOf(needle, at + needle.length)) out.push(at);
+  return out;
+}
+
+/** One coloured span (`text`, starting at `pos` of the whole output) cut at the matches inside it. `hit` is the index of the match a piece belongs to, or -1. */
+export function markPieces(text: string, pos: number, starts: number[], len: number, from = 0): { text: string; hit: number }[] {
+  const out: { text: string; hit: number }[] = [];
+  const end = pos + text.length;
+  let at = pos;
+  for (let i = from; i < starts.length && starts[i]! < end; i++) {
+    const s = starts[i]!;
+    const e = s + len;
+    if (e <= pos) continue;
+    if (s > at) out.push({ text: text.slice(at - pos, s - pos), hit: -1 });
+    const from2 = Math.max(s, at);
+    out.push({ text: text.slice(from2 - pos, Math.min(e, end) - pos), hit: i });
+    at = Math.min(e, end);
+  }
+  if (at < end) out.push({ text: text.slice(at - pos), hit: -1 });
+  return out;
+}
+
 export const consoleGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;
