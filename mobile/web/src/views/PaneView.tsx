@@ -17,6 +17,7 @@ import { useAsk } from "../ui/AskBox.tsx";
 import { useForward } from "../ui/useForward.ts";
 import { FindBar } from "../ui/FindBar.tsx";
 import { Composer, QuickKeys } from "../ui/Composer.tsx";
+import { CodeRunTarget } from "../ui/CodeRun.tsx";
 import { TranscriptBody } from "../ui/TranscriptBody.tsx";
 import { READ_NEW_KEY, READ_OPEN_KEY } from "../ui/useReadOnOpen.ts";
 import { OpenAgent } from "../ui/OpenAgent.tsx";
@@ -214,7 +215,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       )}
       {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={paneGit} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
-        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<CodeRunTarget.Provider value={{ paneId: id, project: data.project }}><TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></CodeRunTarget.Provider></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}

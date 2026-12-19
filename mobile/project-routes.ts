@@ -1,5 +1,6 @@
 // GET /api/projects lists the project folders; POST /api/projects/open {name, agent?} opens one in a new rex window (tmux when rex is not running) and, with
-// an agent ("omp", "claude" or "agy"), starts it there with the same command as the pane's open-an-agent buttons.
+// an agent ("omp", "claude" or "agy"), starts it there with the same command as the pane's open-an-agent buttons. `draft` (one line) is typed into the
+// new shell without Enter, for a command that needs a real tty.
 // POST /api/projects/note {name, text} hands a list of issues to a project's agent: it types the note into a live agent
 // pane there, and when the project has none it opens one with omp and answers sent:false — the phone then leaves the
 // note in that pane's input box as a draft, so nothing is typed while the agent is still booting.
@@ -11,7 +12,7 @@ import { approvalOf, DEEP_LINES } from "./approval-deep.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { LAUNCH_AGENTS, isLaunchAgent } from "./launch.ts";
 import { look } from "./pane-press.ts";
-import { listPanes, sendLiteralLine, type PaneInfo } from "./panes.ts";
+import { listPanes, sendLiteralLine, sendText as typeUnsent, type PaneInfo } from "./panes.ts";
 import { insideOf, isProjectPath, openProject, openTarget, pickSession, projectList, projectsRoot, type Opened } from "./projects.ts";
 import { currentAsk } from "./ask-routes.ts";
 import { resolve, sendText, type Failure, type Resolved } from "./screen.ts";
@@ -19,8 +20,9 @@ import { resolve, sendText, type Failure, type Resolved } from "./screen.ts";
 export interface ProjectDeps {
   open(name: unknown, session: string | null): Promise<Opened>;
   type(paneId: string, text: string): Promise<void>;
+  draft(paneId: string, text: string): Promise<void>;
 }
-const real: ProjectDeps = { open: (name, session) => openProject(projectsRoot(), name, session), type: sendLiteralLine };
+const real: ProjectDeps = { open: (name, session) => openProject(projectsRoot(), name, session), type: sendLiteralLine, draft: typeUnsent };
 
 export interface NoteDeps {
   agentPane(dir: string): Promise<string | null>;
@@ -75,12 +77,15 @@ export async function handleProjects(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/projects/open" && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
-    const body = (await req.json().catch(() => ({}))) as { name?: unknown; agent?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { name?: unknown; agent?: unknown; draft?: unknown };
     if (body.agent !== undefined && !isLaunchAgent(body.agent)) return Response.json({ ok: false, error: "Unknown agent." }, { status: 400 });
+    // Typed without Enter, so one line only: a newline would run every line before the last.
+    if (body.draft !== undefined && (typeof body.draft !== "string" || !body.draft || body.draft.length > MAX_LINE_CHARS || /[\r\n]/.test(body.draft))) return Response.json({ ok: false, error: `A draft is one line of 1-${MAX_LINE_CHARS} characters.` }, { status: 400 });
     const opened = await deps.open(body.name, await pickSession());
     if (!opened.ok) return Response.json({ ok: false, error: opened.error }, { status: opened.status });
     // The new shell reads what is typed once it starts, as resuming a session relies on.
     if (body.agent !== undefined) await deps.type(opened.paneId, LAUNCH_AGENTS[body.agent]);
+    if (body.draft !== undefined) await deps.draft(opened.paneId, body.draft as string);
     return Response.json({ ok: true, paneId: opened.paneId, ...(body.agent !== undefined && { agent: body.agent }) });
   }
   if (url.pathname === "/api/projects/note" && req.method === "POST") {

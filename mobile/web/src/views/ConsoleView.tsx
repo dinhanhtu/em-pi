@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
+import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { usePoll } from "../hooks.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
@@ -32,7 +33,7 @@ const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <
 export function ConsoleView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/console`;
   const list = usePoll<{ cwd: string; runs: Run[] }>(base, 1000, consoleGone);
-  const [line, setLine] = useState("");
+  const [line, setLine] = useState(() => takeConsoleDraft() ?? ""); // a command sent here from a reply's code block
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState(false);

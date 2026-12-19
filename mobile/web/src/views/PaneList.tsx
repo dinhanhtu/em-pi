@@ -18,6 +18,7 @@ import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
+import { CodeRunTarget } from "../ui/CodeRun.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 
@@ -133,7 +134,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           title={canCollapse ? (collapsed ? "Tap to expand reply" : "Tap to collapse reply") : undefined}
           onClick={onReplyClick}
         >
-          <RichText text={replyText} />
+          <CodeRunTarget.Provider value={{ paneId: pane.paneId, project: projectOf(pane.cwd) }}><RichText text={replyText} /></CodeRunTarget.Provider>
         </div>
       )}
       {pane.ghost && !pane.busy && (
