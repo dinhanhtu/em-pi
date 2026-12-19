@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import { go } from "../router.ts";
@@ -16,15 +17,9 @@ const RANGES = [
   { id: "all", label: "All" },
 ] as const satisfies readonly { id: StatsRange; label: string }[];
 
-const SOURCES = [
-  { id: "omp", label: "omp" },
-  { id: "agy", label: "agy" },
-  { id: "claude", label: "Claude" },
-  { id: "alibaba", label: "Alibaba" },
-] as const satisfies readonly { id: StatsSource; label: string }[];
-
 const RANGE_IDS: readonly StatsRange[] = RANGES.map((r) => r.id);
-const SOURCE_IDS: readonly StatsSource[] = SOURCES.map((s) => s.id);
+// The per-agent table above the numbers is how a source is picked.
+const SOURCE_IDS: readonly StatsSource[] = ["omp", "agy", "claude", "alibaba"];
 
 const FOOT: Record<StatsSource, (ago: string) => string> = {
   omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
@@ -93,24 +88,25 @@ export function Stats() {
   const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
   const shown = data?.range === range && data.source === source ? data : null;
+  const [rangeOpen, setRangeOpen] = useState(false);
   const m = source === "agy" || source === "alibaba" ? TOKENS : COST;
 
   return (
     <>
       <div className="toolbar chips" role="group" aria-label="Time range">
-        {RANGES.map((r) => (
-          <button key={r.id} data-track="Stats range" className="chip-btn" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
-        ))}
+        {/* Shut it is one chip naming the range; a tap lists them, and picking one shuts it. */}
+        {rangeOpen ? (
+          RANGES.map((r) => (
+            <button key={r.id} data-track="Stats range" className="chip-btn" aria-pressed={range === r.id} onClick={() => { setRange(r.id); setRangeOpen(false); }}>{r.label}</button>
+          ))
+        ) : (
+          <button className="chip-btn" data-track="Stats range" aria-expanded={false} aria-label={`Time range: ${RANGES.find((r) => r.id === range)?.label}. Tap to change`} onClick={() => setRangeOpen(true)}>{RANGES.find((r) => r.id === range)?.label} {"\u25be"}</button>
+        )}
       </div>
       <AgentTotals range={range} selected={source} onSelect={setSource} />
       <RoutineSpend range={range} onSelect={(routine) => { saveRoutineFilter(routine); go("#/sessions"); }} />
       <QuotaStrip />
       <SystemStrip screen="stats" />
-      <div className="toolbar chips source-switch" role="group" aria-label="Usage source">
-        {SOURCES.map((x) => (
-          <button key={x.id} data-track="Stats source" className="chip-btn" aria-pressed={source === x.id} onClick={() => setSource(x.id)}>{x.label}</button>
-        ))}
-      </div>
       {error && <div className="error">Could not load stats: {error}</div>}
       {loading && !shown && <div className="notice">Reading {source} stats…</div>}
       {shown && o && (

@@ -32,6 +32,19 @@ function Rows({ title, rows, unit }: { title: string; rows: Ranked[]; unit: stri
 
 /** How this dashboard is used, from its own log, so what to improve next is a count and not a guess. */
 export function UsageCard() {
+  const [open, setOpen] = useState(false);
+  // The report is read only once it is opened.
+  return (
+    <>
+      <div className="toolbar chips">
+        <button className="chip-btn" data-track="App usage" aria-expanded={open} onClick={() => setOpen(!open)}>App usage {open ? "\u25b4" : "\u25be"}</button>
+      </div>
+      {open && <UsageReport />}
+    </>
+  );
+}
+
+function UsageReport() {
   const { data } = usePoll<Report>("/api/usage?days=7", 0);
   const [on, setOn] = useState(usageOn());
   const s = data?.summary;
