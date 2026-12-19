@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
@@ -28,7 +28,20 @@ const ansiStyle = (s: Style): CSSProperties => ({
 });
 
 /** Command output kept with its ANSI codes: rendered as coloured spans, never raw HTML. */
-const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>;
+const Ansi = memo(({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>);
+
+/** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
+function RunOutput({ text, running, onLift }: { text: string; running: boolean; onLift: () => void }) {
+  const box = useRef<HTMLPreElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && running && follow.current) el.scrollTop = el.scrollHeight;
+  }, [text, running]);
+  return (
+    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={onLift} onTouchEnd={onLift}><Ansi text={text} /></pre>
+  );
+}
 
 /** An answer to the command that is running: a prompt such as y/n waits on it, and Ctrl-D ends a command that reads until the end. */
 function RunInput({ url, onError }: { url: string; onError: (m: string) => void }) {
@@ -66,6 +79,18 @@ export function ConsoleView({ id }: { id: string }) {
   const runs = list.data?.runs ?? [];
   const running = runs.find((r) => r.ended === null);
   useEffect(() => setLive(running !== undefined), [running !== undefined]);
+  // The list carries only the end of a run's output, which slides as a running command prints: to read back through it
+  // without the top moving, a running command's whole output is fetched and kept current (and once more when it ends).
+  const wholeKey = runs.filter((r) => full[r.id] !== undefined || (r.ended === null && r.shortened)).map((r) => `${r.id}:${r.ended ?? ""}`).join();
+  useEffect(() => {
+    const ids = wholeKey.split(",").filter(Boolean).map((k) => k.split(":") as [string, string]);
+    const fetchWhole = (rid: string) => get<{ run: Run }>(`${base}/${rid}`).then((x) => setFull((f) => (f[rid] === x.run.output ? f : { ...f, [rid]: x.run.output })), () => undefined);
+    ids.forEach(([rid]) => void fetchWhole(rid));
+    const running = ids.filter(([, ended]) => ended === "").map(([rid]) => rid);
+    if (running.length === 0) return;
+    const t = setInterval(() => running.forEach((rid) => void fetchWhole(rid)), 1000);
+    return () => clearInterval(t);
+  }, [wholeKey, base]);
   // The log follows its end while the reader is at the end; scrolling up to read holds it still.
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -158,7 +183,7 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
-            {(full[r.id] ?? r.output) && <pre onMouseUp={() => keepSel(r.id)} onTouchEnd={() => keepSel(r.id)}><Ansi text={full[r.id] ?? r.output} /></pre>}
+            {(full[r.id] ?? r.output) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} />}
             {r.ended === null && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
             {r.shortened && full[r.id] === undefined && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
