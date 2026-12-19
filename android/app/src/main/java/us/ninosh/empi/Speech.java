@@ -1,13 +1,9 @@
 package us.ninosh.empi;
 
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -16,22 +12,24 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * The phone's own voice for the dashboard: an Android WebView has no speechSynthesis, so the page's reports and alerts
- * would stay silent. The page side is web/src/speech.ts; the end of each utterance reaches it as an "empi-speech" DOM event.
+ * would stay silent. The page side is web/src/speech.ts, reached through {@link AppBridge}; the end of each utterance is pushed to it as a "speech" event.
  */
 final class Speech extends UtteranceProgressListener implements TextToSpeech.OnInitListener {
-    static final String NAME = "EmPiSpeech";
-
-    private final WebView web;
-    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Consumer<String> push;
+    private final CountDownLatch started = new CountDownLatch(1);
     private final TextToSpeech tts;
     private volatile String state = "pending";
     private volatile boolean closed;
 
-    Speech(Context ctx, WebView web) {
-        this.web = web;
+    /** `push` takes the JSON of an event for the page. */
+    Speech(Context ctx, Consumer<String> push) {
+        this.push = push;
         tts = new TextToSpeech(ctx, this);
     }
 
@@ -40,17 +38,21 @@ final class Speech extends UtteranceProgressListener implements TextToSpeech.OnI
         boolean ok = status == TextToSpeech.SUCCESS;
         if (ok) tts.setOnUtteranceProgressListener(this);
         state = ok ? "ready" : "unavailable";
+        started.countDown();
     }
 
-    /** "pending" until the engine has started, then "ready" or "unavailable" (no engine on the phone). */
-    @JavascriptInterface
-    public String state() {
+    /** "ready" or "unavailable" (no engine on the phone) once the engine has started; "pending" if it is still starting after a few seconds. */
+    String awaitState() {
+        try {
+            started.await(3, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         return state;
     }
 
     /** The installed voices for `lang` (a language tag), best first, as JSON: [{name, label}]. The name goes back to speak(). */
-    @JavascriptInterface
-    public String voices(String lang) {
+    String voices(String lang) {
         JSONArray out = new JSONArray();
         if (!"ready".equals(state)) return out.toString();
         for (Voice v : forLanguage(lang)) {
@@ -69,8 +71,7 @@ final class Speech extends UtteranceProgressListener implements TextToSpeech.OnI
      * often its plainest one), else the engine's own. It replaces what is being read, or follows it when `append` is set.
      * The page hears "done" or "error" with `id` when it ends or is cut.
      */
-    @JavascriptInterface
-    public void speak(String text, String lang, boolean append, String id, String voice) {
+    void speak(String text, String lang, boolean append, String id, String voice) {
         if (!"ready".equals(state) || text == null || text.isEmpty()) return;
         // One call takes a bounded length; a report is a paragraph, so clipping is the rare case.
         int max = TextToSpeech.getMaxSpeechInputLength();
@@ -105,13 +106,11 @@ final class Speech extends UtteranceProgressListener implements TextToSpeech.OnI
     }
 
     /** How fast to read, as a multiple of normal (1 is the engine's own pace); it applies to what is spoken next. */
-    @JavascriptInterface
-    public void setRate(float rate) {
+    void setRate(float rate) {
         if (rate >= 0.5f && rate <= 3f) tts.setSpeechRate(rate);
     }
 
-    @JavascriptInterface
-    public void stop() {
+    void stop() {
         tts.stop();
     }
 
@@ -139,12 +138,7 @@ final class Speech extends UtteranceProgressListener implements TextToSpeech.OnI
         emit("error", id);
     }
 
-    // Callbacks arrive on a TTS binder thread; a WebView must be touched on the main thread. The id is the page's own
-    // counter ("s12"), so it is safe to put in the script.
     private void emit(String type, String id) {
-        main.post(() -> {
-            if (closed) return;
-            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('empi-speech',{detail:{type:'" + type + "',id:'" + id.replaceAll("[^A-Za-z0-9]", "") + "'}}))", null);
-        });
+        if (!closed) push.accept(AppMessage.event("speech", type, id));
     }
 }

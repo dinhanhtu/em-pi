@@ -2,7 +2,7 @@ package us.ninosh.empi;
 
 import java.util.List;
 
-/** What another app shared, as the JSON the dashboard reads (`EmPiAndroid.sharedPending`). Pictures are fetched from {@link #PATH}`/<n>`. */
+/** What another app shared, as the JSON the dashboard reads (the `shared.pending` request of the app bridge). Pictures are fetched from {@link #PATH}`/<n>`. */
 final class SharedJson {
     static final String PATH = "/__shared/";
 

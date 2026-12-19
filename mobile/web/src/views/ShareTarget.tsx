@@ -1,4 +1,5 @@
-import { androidShared, clearShared } from "../android.ts";
+import { useEffect, useState } from "react";
+import { androidShared, clearShared, type Shared } from "../android.ts";
 import { paneTitle } from "../logic.ts";
 import { splitReplyMode } from "../replyMode.ts";
 import { go, paneHash } from "../router.ts";
@@ -8,7 +9,9 @@ import { AgentChip } from "../ui/Chip.tsx";
 
 /** Where another app's "Share to em-pi" lands: pick the agent whose message box gets the pictures and text. Nothing is sent from here. */
 export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: string | null }) {
-  const shared = androidShared();
+  // undefined while the app is asked; null when it holds nothing.
+  const [shared, setShared] = useState<Shared | null | undefined>(undefined);
+  useEffect(() => void androidShared().then(setShared), []);
   const agents = (panes ?? []).filter((p) => p.agent);
   const leave = () => {
     clearShared();
@@ -26,7 +29,7 @@ export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: str
       </header>
       <main className="content">
         {error && <div className="error" role="alert">{error}</div>}
-        {!shared && <div className="notice">Nothing is waiting. Share a picture or text to em-pi from another app.</div>}
+        {shared === null && <div className="notice">Nothing is waiting. Share a picture or text to em-pi from another app.</div>}
         {shared && (
           <div className="card share-preview">
             {shared.files.length > 0 && (

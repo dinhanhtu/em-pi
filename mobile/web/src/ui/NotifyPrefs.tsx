@@ -30,9 +30,8 @@ export function NotifyPrefs() {
     (async (): Promise<State> => {
       // The app's WebView has no web push: it keeps the choices itself and applies them to the events it receives.
       if (androidNotify()) {
-        const app = androidPrefs();
-        if (!app) return { kind: "off", why: "This version of the app cannot hold these choices: install the newest one. Until then, choose kinds in Android's notification settings for em-pi." };
-        return { kind: "ready", prefs: app.get(), store: async (next) => app.set(next) };
+        const app = androidPrefs()!;
+        return { kind: "ready", prefs: await app.get(), store: async (next) => app.set(next) };
       }
       if (!pushSupported) return { kind: "off", why: "This browser cannot receive notifications." };
       const sub = await currentSubscription();

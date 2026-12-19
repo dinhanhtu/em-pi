@@ -274,8 +274,8 @@ which is off until you turn it on) and set *Quiet hours* (from and to, may cross
 to hold every notification back. In a browser they are saved at once with that browser's subscription in
 `push-subs.json` (`POST /api/push/prefs {endpoint[, prefs]}`); a browser that has not turned notifications on shows a
 *Turn on notifications* button in place of the list. In the Android app the same list is kept in the app
-(`EmPiAndroid.notifyPrefs` / `setNotifyPrefs`, `NotifyFilter.java`) and applied to each event as it arrives, so the
-server needs nothing for it; an older app build shows a note to update. A device that never chose gets everything, and the
+(`prefs.get` / `prefs.set` over the app bridge, `NotifyFilter.java`) and applied to each event as it arrives, so the
+server needs nothing for it; an app build from before the bridge change shows no app switches at all: reinstall it. A device that never chose gets everything, and the
 bell's test notification always goes through.
 
 **Daily summary.** *Devices* has a *Daily summary* section: switch it on, choose a time, and once a day the server sends

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { appBridge } from "../appBridge.ts";
 import { micLabel, micTapAction, type MicPhase } from "../micLogic.ts";
 import { MicIcon } from "./icons.tsx";
 
@@ -11,9 +12,8 @@ const mimeOf = (): string => {
 };
 
 // The Android app records with the phone's own recorder (android/.../Recorder.java) because the WebView's getUserMedia can fail
-// there with "Could not start audio source". start() returns "" when recording, else why not; stop() returns the clip as base64, or "!" and why not.
-type AppRecorder = { start(): string; stop(): string };
-const appRecorder = (): AppRecorder | undefined => (globalThis as { EmPiRecorder?: AppRecorder }).EmPiRecorder;
+// there with "Could not start audio source". It is reached over the app's message channel (appBridge.ts): "rec.start" answers
+// "" when recording, else why not; "rec.stop" answers the clip as base64, or "!" and why not.
 
 type Engines = { whisper?: boolean; gemini?: boolean };
 type Phase = MicPhase;
@@ -38,7 +38,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     if (viaApp.current) {
       viaApp.current = false;
       try {
-        appRecorder()?.stop(); // the clip is dropped
+        appBridge()?.call("rec.stop").catch(() => {}); // the clip is dropped
       } catch {
         /* nothing was recording */
       }
@@ -105,9 +105,9 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     setErr(null);
     setPhase("start"); // opening the microphone takes a moment; until it answers, more taps must not start it again
     release(); // never stack two capture sessions; a leaked one is what the retry below is guarding against
-    const app = appRecorder();
+    const app = appBridge();
     if (app) {
-      const why = app.start();
+      const why = await app.call<string>("rec.start").catch((e: Error) => e.message);
       if (why) {
         setPhase("idle");
         return setErr(`The microphone would not start (${why}).`);
@@ -146,11 +146,11 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     }
   };
 
-  const stop = () => {
+  const stop = async () => {
     if (viaApp.current) {
       viaApp.current = false;
       setPhase("work");
-      const out = appRecorder()?.stop() ?? "!Not recording.";
+      const out = await (appBridge()?.call<string>("rec.stop") ?? Promise.resolve("!Not recording.")).catch((e: Error) => `!${e.message}`);
       if (out.startsWith("!")) {
         setErr(out.slice(1));
         return setPhase("idle");

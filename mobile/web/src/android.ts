@@ -1,37 +1,38 @@
+import { appBridge } from "./appBridge.ts";
 import type { NotifyPrefs } from "./types.ts";
 
-// The Android app's notification switch. Only the app's WebView has `EmPiAndroid.setNotifications`; a browser does not.
+// The Android app's notification switch, its notification choices and what other apps shared to it. They come from the app
+// over its message channel (appBridge.ts), which only exists inside the app's WebView; a browser has none.
 
-interface Env {
-  EmPiAndroid?: { notificationsOn?: () => boolean; setNotifications?: (on: boolean) => void; notifyPrefs?: () => string; setNotifyPrefs?: (json: string) => void; sharedPending?: () => string; clearShared?: () => void };
-}
+type Env = Parameters<typeof appBridge>[0];
 
 export interface AndroidNotify {
-  on: boolean;
+  get: () => Promise<boolean>;
   set: (on: boolean) => void;
 }
 
 /** The switch when running inside the Android app, else null. */
-export function androidNotify(env: Env = globalThis as Env): AndroidNotify | null {
-  const app = env.EmPiAndroid;
-  if (typeof app?.setNotifications !== "function" || typeof app.notificationsOn !== "function") return null;
-  return { on: app.notificationsOn(), set: (on) => app.setNotifications!(on) };
+export function androidNotify(env?: Env): AndroidNotify | null {
+  const app = appBridge(env);
+  return app && { get: () => app.call<boolean>("notify.get"), set: (on) => app.send("notify.set", on) };
 }
 
-/** Which kinds this app shows and its quiet hours, kept in the app and applied there. Null in a browser and in an app too old to hold them. */
-export function androidPrefs(env: Env = globalThis as Env): { get: () => NotifyPrefs; set: (p: NotifyPrefs) => void } | null {
-  const app = env.EmPiAndroid;
-  if (typeof app?.notifyPrefs !== "function" || typeof app.setNotifyPrefs !== "function") return null;
+const DEFAULT_PREFS: NotifyPrefs = { finish: true, needs: true, idle: true, quiet: null };
+
+/** Which kinds this app shows and its quiet hours, kept in the app and applied there. Null in a browser. */
+export function androidPrefs(env?: Env): { get: () => Promise<NotifyPrefs>; set: (p: NotifyPrefs) => void } | null {
+  const app = appBridge(env);
+  if (!app) return null;
   return {
-    get: () => {
+    get: async () => {
       try {
-        const saved: unknown = JSON.parse(app.notifyPrefs!() || "null");
-        return typeof saved === "object" && saved !== null ? { finish: true, needs: true, idle: true, quiet: null, ...saved } : { finish: true, needs: true, idle: true, quiet: null };
+        const saved: unknown = JSON.parse((await app.call<string>("prefs.get")) || "null");
+        return typeof saved === "object" && saved !== null ? { ...DEFAULT_PREFS, ...saved } : { ...DEFAULT_PREFS };
       } catch {
-        return { finish: true, needs: true, idle: true, quiet: null };
+        return { ...DEFAULT_PREFS };
       }
     },
-    set: (p) => app.setNotifyPrefs!(JSON.stringify(p)),
+    set: (p) => app.send("prefs.set", JSON.stringify(p)),
   };
 }
 
@@ -60,13 +61,19 @@ export function parseShared(json: string): Shared | null {
   return text || files.length ? { text, files } : null;
 }
 
-/** What was shared to the app and is still waiting for a pane, or null (also in a browser, or in an app without the feature). */
-export function androidShared(env: Env = globalThis as Env): Shared | null {
-  const json = env.EmPiAndroid?.sharedPending?.();
-  return json ? parseShared(json) : null;
+/** What was shared to the app and is still waiting for a pane, or null (also in a browser). */
+export async function androidShared(env?: Env): Promise<Shared | null> {
+  const app = appBridge(env);
+  if (!app) return null;
+  try {
+    const json = await app.call<string>("shared.pending");
+    return json ? parseShared(json) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Tells the app it may delete the shared copies. */
-export function clearShared(env: Env = globalThis as Env): void {
-  env.EmPiAndroid?.clearShared?.();
+export function clearShared(env?: Env): void {
+  appBridge(env)?.send("shared.clear");
 }

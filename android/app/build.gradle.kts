@@ -44,6 +44,7 @@ android {
 dependencies {
     // Scans the pairing QR code in a Google Play services screen: no camera permission or camera code in this app.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("androidx.webkit:webkit:1.18.0") // WebViewCompat.addWebMessageListener: the page bridge answers only to the paired server's origin
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // the real org.json: the android.jar one is a stub that throws in unit tests
 }

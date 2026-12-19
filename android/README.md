@@ -2,7 +2,7 @@
 
 A thin shell around the em-pi mobile dashboard: a WebView plus a pairing screen. Plain Java, no AppCompat; the only
 library is Google's code scanner (`play-services-code-scanner`), which scans in a Play services screen, so the app
-needs no camera permission and has no camera code. Needs Google Play services.
+needs no camera permission and has no camera code. Needs Google Play services. The other library is `androidx.webkit`, for the page bridge below.
 
 ## How it pairs
 
@@ -24,6 +24,7 @@ do) hands over to the next picker by itself; when none returns a file, a toast s
 arrives after the phone restarted the app says so in a toast too. The activity handles every configuration change itself (density, font size,
 locale and the like) so the picker cannot make the phone recreate it, which would drop the pending pick.
 
+- **Page bridge** (`AppBridge`, `AppMessage`; page side `mobile/web/src/appBridge.ts`): the notification switch and choices, what was shared, the phone's voice (`Speech`) and the recorder (`Recorder`) reach the page as one message channel, `EmPiApp`, added with `WebViewCompat.addWebMessageListener` and an origin rule of the paired server only. It replaces `addJavascriptInterface`, which hands its objects to every frame: a sandboxed preview of an agent's HTML, or the terminal's frame, would have had the microphone. Now a frame of any other origin has no `EmPiApp`, and a request is checked again against the paired server and must come from the main frame. Requests are JSON `{id, op, args}`; answers `{id, ok, value|error}`; the app pushes `{event:"speech", type, id}`. The bridge is rebound before every page load, so it follows a re-pair, and is dropped when the device is revoked. The WebView component needs WebMessageListener support (WebView 74+); without it the page has no app features. The mic permission prompt (`onPermissionRequest`) was already limited to the paired origin and audio-only. **Not run on a device**: the message parsing and origin check have unit tests, the rest is compiled and linted only.
 - **Downloads** (*Download .md* on a session): the system download manager fetches the file with the device's cookie
   and saves it to the Downloads folder, with its usual notification. Only URLs on the paired server are fetched
   (`Origins`); anything else gets a toast.
@@ -32,8 +33,8 @@ locale and the like) so the picker cannot make the phone recreate it, which woul
   them ends with the activity) and the dashboard opens its *Send to…* page, which lists the agent panes. Picking one
   opens that pane with the text in the message box and the pictures attached (the same upload as the paperclip, so
   large photos are scaled down); nothing is sent until you press Send. *Discard* throws the share away. The page reads
-  it through `EmPiAndroid.sharedPending()` and fetches each picture from `/__shared/<n>`, which the app answers itself
-  (`shouldInterceptRequest`, only for a page on the paired server) and deletes after use (`clearShared()`). Other
+  it through the app bridge (`shared.pending`) and fetches each picture from `/__shared/<n>`, which the app answers itself
+  (`shouldInterceptRequest`, only for a page on the paired server) and deletes after use (`shared.clear`). Other
   file types are not accepted. **Not yet run on a device**: the JSON and URL parsing have unit tests, the intent
   handling is compiled and linted only; the web side was checked in a browser against a mocked bridge.
 - **Notifications** (`EventService`): a WebView cannot receive web push and Firebase would need a Google account and a
@@ -48,7 +49,7 @@ locale and the like) so the picker cannot make the phone recreate it, which woul
   still checks the question is on screen (and is that dialog) first. It reconnects with a 2 s to 60 s back-off (`Backoff`), treats 45 s of silence as a
   dead connection (the server pings every 15 s), stops on 401/403 (revoked), and restarts after a reboot or app update
   (`BootReceiver`). Android 13+ asks for the notification permission at first start. The Devices view has a switch for
-  it (`EmPiAndroid.setNotifications`). The service type is `specialUse`, which has no time limit (Android 15 cuts
+  it (`notify.set`). The service type is `specialUse`, which has no time limit (Android 15 cuts
   `dataSync` services after 6 hours). Battery: one idle TCP connection; if a phone's battery saver kills it, exempt
   em-pi from battery optimisation. **Not yet run on a device**; only the line parser, back-off and pane-id check have
   unit tests, the service and notification code are compiled and linted only.

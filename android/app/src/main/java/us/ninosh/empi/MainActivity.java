@@ -16,7 +16,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -61,6 +60,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private Speech speech;
     private Recorder recorder;
+    private AppBridge bridge;
     private View pairScreen;
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
@@ -204,9 +204,13 @@ public final class MainActivity extends Activity {
         web.loadUrl(DashboardLink.of(server, pane, view));
     }
 
+    /** The WebView; every page it loads next gets the app bridge only if it is of the paired server's origin. */
     @SuppressLint("SetJavaScriptEnabled") // the app is only a shell for the paired server: navigation is host-checked below
     private WebView webView() {
-        if (web != null) return web;
+        if (web != null) {
+            bridge.bind(web, server());
+            return web;
+        }
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.bg));
         WebSettings settings = web.getSettings();
@@ -217,12 +221,11 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chooser());
         web.setDownloadListener((url, agent, disposition, mime, length) -> download(url, agent, disposition, mime));
-        web.addJavascriptInterface(new Bridge(), "EmPiAndroid");
-        speech = new Speech(this, web);
-        web.addJavascriptInterface(speech, Speech.NAME);
+        speech = new Speech(this, event -> bridge.push(event));
         recorder = new Recorder(this, () -> runOnUiThread(() ->
                 requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC)));
-        web.addJavascriptInterface(recorder, Recorder.NAME);
+        bridge = new AppBridge(new Pages(), speech, recorder);
+        bridge.bind(web, server());
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return web;
     }
@@ -323,14 +326,17 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** What the page can ask of the app: the notifications switch and what was shared to the app, which a WebView does not offer through the web. */
-    private final class Bridge {
-        @JavascriptInterface
+    /** What the page can ask of the app (see AppBridge): the notifications switch and what was shared to the app, which a WebView does not offer through the web. */
+    private final class Pages implements AppBridge.Host {
+        @Override
+        public String server() {
+            return MainActivity.this.server();
+        }
+
         public boolean notificationsOn() {
             return Session.notificationsOn(MainActivity.this);
         }
 
-        @JavascriptInterface
         public void setNotifications(boolean on) {
             prefs.edit().putBoolean(Session.KEY_NOTIFY, on).apply();
             runOnUiThread(() -> {
@@ -339,13 +345,11 @@ public final class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public String notifyPrefs() {
             String saved = Session.notifyPrefs(MainActivity.this);
             return saved == null ? "" : saved;
         }
 
-        @JavascriptInterface
         public void setNotifyPrefs(String json) {
             try {
                 new JSONObject(json); // only an object the filter can read is kept
@@ -356,13 +360,11 @@ public final class MainActivity extends Activity {
         }
 
         /** The pictures and text another app shared, as JSON, or "" when there are none (see SharedJson). */
-        @JavascriptInterface
         public String sharedPending() {
             Shared now = shared;
             return now == null || now.isEmpty() ? "" : now.json();
         }
 
-        @JavascriptInterface
         public void clearShared() {
             Shared now = shared;
             shared = null;
@@ -520,6 +522,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (bridge != null) bridge.shutdown();
         if (speech != null) speech.shutdown();
         if (recorder != null) recorder.release();
         if (web != null) web.destroy();

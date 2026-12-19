@@ -1,20 +1,40 @@
+import { appBridge, type AppBridge } from "./appBridge.ts";
 import { SERVER_VOICE, serverVoiceReady, speakServer, stopServer } from "./serverVoice.ts";
 import { chunks } from "./speechText.ts";
 
 // The device's own voice, so the steward costs the server nothing. A browser reads with speechSynthesis; an Android WebView
-// has none, so the app (android/.../Speech.java) offers the phone's TextToSpeech as `EmPiSpeech`. Where neither exists the
-// callers hide their speaker button instead of showing one that does nothing.
+// has none, so the app (android/.../Speech.java) offers the phone's TextToSpeech over its message channel (appBridge.ts).
+// Where neither exists the callers hide their speaker button instead of showing one that does nothing.
 
-interface NativeSpeech {
-  state: () => string;
-  speak: (text: string, lang: string, append: boolean, id: string, voice: string) => void;
-  voices: (lang: string) => string;
-  setRate?: (rate: number) => void; // an older app has no speed
-  stop: () => void;
+// What the app said about its engine and voices, asked once; "pending" counts as able until it says otherwise.
+let appState = "pending";
+let appVoices: VoiceChoice[] = [];
+let probedFor: AppBridge | null = null;
+function probeApp(app: AppBridge): void {
+  if (probedFor === app) return;
+  probedFor = app;
+  appState = "pending";
+  appVoices = [];
+  app.onEvent((e) => {
+    if (e.event !== "speech") return;
+    const id = String(e.id ?? "");
+    const done = ends.get(id);
+    ends.delete(id);
+    done?.();
+  });
+  app.call<string>("speech.state").then(
+    async (state) => {
+      appState = state;
+      if (state === "ready") appVoices = JSON.parse(await app.call<string>("speech.voices", language())) as VoiceChoice[];
+    },
+    () => void (appState = "unavailable"),
+  );
 }
-const nativeVoice = (): NativeSpeech | null => {
-  const app = (globalThis as { EmPiSpeech?: NativeSpeech }).EmPiSpeech;
-  return typeof app?.speak === "function" && app.state() !== "unavailable" ? app : null;
+const nativeVoice = (): AppBridge | null => {
+  const app = appBridge();
+  if (!app) return null;
+  probeApp(app);
+  return appState === "unavailable" ? null : app;
 };
 // Typed here, not from the DOM lib, because the server's type check reads this file through its tests.
 interface Voice { name: string; lang: string; localService?: boolean }
@@ -65,13 +85,7 @@ export function voiceChoices(): VoiceChoice[] {
 
 function deviceChoices(): VoiceChoice[] {
   if (!browserVoice()) {
-    const app = nativeVoice();
-    if (!app) return [];
-    try {
-      return JSON.parse(app.voices(language())) as VoiceChoice[];
-    } catch {
-      return [];
-    }
+    return nativeVoice() ? appVoices : [];
   }
   const voices = sameLanguage().map((v) => ({ name: v.name, label: `${v.name}${v.localService === false ? " \u00b7 online" : ""}` }));
   return [...voices.filter((v) => NATURAL.test(v.name)), ...voices.filter((v) => !NATURAL.test(v.name))];
@@ -87,27 +101,17 @@ export const canSpeak = (): boolean => browserVoice() || nativeVoice() !== null 
 
 // The app tells the page when each utterance ends or is cut; a listener per utterance id runs once.
 const ends = new Map<string, () => void>();
-let listening = false;
 let counter = 0;
 function nativeSay(text: string, append: boolean, onEnd?: () => void): void {
   const app = nativeVoice();
   if (!app) return;
-  if (!listening) {
-    listening = true;
-    (globalThis as { addEventListener: (type: string, fn: (e: { detail?: { id?: string } }) => void) => void }).addEventListener("empi-speech", (e) => {
-      const id = e.detail?.id ?? "";
-      const done = ends.get(id);
-      ends.delete(id);
-      done?.();
-    });
-  }
-  app.setRate?.(rate());
+  app.send("speech.rate", rate());
   // The phone's voice takes a bounded length per call; a long message is queued in pieces, and only the last one reports the end.
   const pieces = chunks(text);
   pieces.forEach((piece, i) => {
     const id = `s${++counter}`;
     if (onEnd && i === pieces.length - 1) ends.set(id, onEnd);
-    app.speak(piece, language(), append || i > 0, id, chosen());
+    app.send("speech.speak", piece, language(), append || i > 0, id, chosen());
   });
 }
 
@@ -162,5 +166,5 @@ export function stopSpeaking(): void {
 
 function stopDevice(): void {
   if (browserVoice()) env.speechSynthesis!.cancel();
-  else nativeVoice()?.stop();
+  else nativeVoice()?.send("speech.stop");
 }

@@ -14,7 +14,13 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
   const [on, setOn] = useState(false);
   // The app's WebView cannot receive web push: its bell flips the app's own notification connection instead.
   const app = androidNotify();
-  const [appOn, setAppOn] = useState(app?.on ?? false);
+  const [appOn, setAppOn] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void app?.get().then((v) => live && setAppOn(v), () => {});
+    return () => void (live = false);
+  }, []);
 
   useEffect(() => {
     if (!supported || app) return;

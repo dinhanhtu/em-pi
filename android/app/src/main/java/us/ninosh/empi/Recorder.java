@@ -6,7 +6,6 @@ import android.content.pm.PackageManager;
 import android.media.MediaRecorder;
 import android.os.Build;
 import android.util.Base64;
-import android.webkit.JavascriptInterface;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -15,11 +14,9 @@ import java.io.IOException;
 /**
  * The composer's mic, recorded by the app instead of by the WebView. Chromium's own capture can fail on a phone with
  * "Could not start audio source" while the plain Android recorder works, so the page prefers this when it exists
- * (web/src/ui/MicButton.tsx). The clip is AAC in an MP4 container; the host's ffmpeg decodes it like any phone recording.
+ * (web/src/ui/MicButton.tsx, through {@link AppBridge}). The clip is AAC in an MP4 container; the host's ffmpeg decodes it like any phone recording.
  */
 final class Recorder {
-    static final String NAME = "EmPiRecorder";
-
     private final Context ctx;
     private final Runnable askPermission;
     private MediaRecorder rec;
@@ -32,8 +29,7 @@ final class Recorder {
     }
 
     /** Starts recording; "" when it is running, else the reason it is not. */
-    @JavascriptInterface
-    public synchronized String start() {
+    synchronized String start() {
         release();
         if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             askPermission.run();
@@ -60,8 +56,7 @@ final class Recorder {
     }
 
     /** Stops and returns the clip as base64, or "!" and the reason when there is none. */
-    @JavascriptInterface
-    public synchronized String stop() {
+    synchronized String stop() {
         MediaRecorder r = rec;
         File f = file;
         rec = null;
