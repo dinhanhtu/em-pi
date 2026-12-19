@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
-import { clearRuns, findRun, finishNote, markSeen, onRunFinish, pendingRuns, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
+import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, pendingRuns, pinRun, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
 import { findAll, insertAt, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
@@ -113,6 +113,48 @@ describe("console input", () => {
   });
 });
 
+describe("console pin", () => {
+  const quick = async (command: string) => {
+    const r = startRun(dir, command);
+    if (typeof r === "string") throw new Error(r);
+    return finish(r.id);
+  };
+  test("Clear log keeps a pinned run and drops the rest; unpinned, it goes too", async () => {
+    clearRuns(dir);
+    const keep = await quick("echo keep");
+    const drop = await quick("echo drop");
+    expect(pinRun(dir, keep.id, true)).toBe("ok");
+    clearRuns(dir);
+    expect(findRun(dir, keep.id)).toBeDefined();
+    expect(findRun(dir, drop.id)).toBeUndefined();
+    expect(summary(keep).pinned).toBe(true);
+    pinRun(dir, keep.id, false);
+    clearRuns(dir);
+    expect(findRun(dir, keep.id)).toBeUndefined();
+  });
+  test("a pinned run older than the last 8 stays listed", async () => {
+    clearRuns(dir);
+    const old = await quick("echo old");
+    pinRun(dir, old.id, true);
+    for (let i = 0; i < 9; i++) await quick(`echo ${i}`);
+    expect(listRuns(dir).some((r) => r.id === old.id)).toBe(true);
+    expect(listRuns(dir).length).toBe(9);
+    pinRun(dir, old.id, false);
+    clearRuns(dir);
+  });
+  test("only MAX_PINNED can be pinned, and an unknown run is gone", async () => {
+    clearRuns(dir);
+    const ids: string[] = [];
+    for (let i = 0; i < MAX_PINNED + 1; i++) ids.push((await quick(`echo ${i}`)).id);
+    for (const id of ids.slice(0, MAX_PINNED)) expect(pinRun(dir, id, true)).toBe("ok");
+    expect(pinRun(dir, ids[MAX_PINNED]!, true)).toBe("full");
+    expect(pinRun(dir, ids[0]!, true)).toBe("ok"); // already pinned: not a new pin
+    expect(pinRun(dir, "nope", true)).toBe("gone");
+    for (const id of ids) pinRun(dir, id, false);
+    clearRuns(dir);
+  });
+});
+
 describe("console find", () => {
   test("finds every match, ignoring case, without overlap", () => {
     expect(findAll("Error: error ERROR", "error")).toEqual([0, 7, 13]);
@@ -157,7 +199,7 @@ describe("console finish notice", () => {
     clearRuns(dir);
   });
   test("the note carries the exit code and the last line printed", () => {
-    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, stop: () => {}, interrupt: () => {}, input: () => {} });
+    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, pinned: false, stop: () => {}, interrupt: () => {}, input: () => {} });
     expect(finishNote(mk(0, "one\ntwo\n"))).toBe("two");
     expect(finishNote(mk(3, "boom\n"))).toBe("exit 3: boom");
     expect(finishNote(mk(0, ""))).toBe("(no output)");

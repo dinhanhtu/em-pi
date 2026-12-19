@@ -3,9 +3,10 @@
 // POST /api/panes/<id>/console {command}     -> {run}
 // GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
 // POST /api/panes/<id>/console/<run>/stop    -> {ok}
+// POST /api/panes/<id>/console/<run>/pin {pinned:boolean} -> {ok}   (a pinned run survives Clear log; 429 past 5 pinned per folder)
 // POST /api/panes/<id>/console/<run>/input {line | eof:true | interrupt:true} -> {ok}   (an answer typed to the running command; 409 once it ended)
 // DELETE /api/panes/<id>/console/<run>       -> {ok}   (a finished run; 409 while it runs)
-// DELETE /api/panes/<id>/console             -> {ok}   (every finished run of the folder)
+// DELETE /api/panes/<id>/console             -> {ok}   (every finished run of the folder that is not pinned)
 // GET  /api/panes/<id>/console/recent        -> {files: [{path, mtime, size}]}   (relative to cwd, newest first)
 // POST /api/panes/<id>/console/upload?name=  raw body -> {path}   (a file to name in a command)
 // The folder is the pane's project; the browser never names a directory.
@@ -14,17 +15,17 @@ import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
-import { clearRuns, findRun, listRuns, markSeen, pendingRuns, removeRun, startRun, summary } from "./console-runs.ts";
+import { clearRuns, findRun, listRuns, markSeen, MAX_PINNED, pendingRuns, pinRun, removeRun, startRun, summary } from "./console-runs.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 export const MAX_COMMAND_CHARS = 4000;
-/** A run's id and what is done to it: `<id>/stop`, `<id>/input`. */
-const ACTION = /\/(stop|input)$/;
+/** A run's id and what is done to it: `<id>/stop`, `<id>/input`, `<id>/pin`. */
+const ACTION = /\/(stop|input|pin)$/;
 
 export async function handleConsole(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input))?))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input|pin))?))?$/);
   if (!m) return null;
   const sub = m[2];
   const remove = req.method === "DELETE";
@@ -69,6 +70,12 @@ export async function handleConsole(req: Request, url: URL, token: string | null
   if (sub) {
     const run = findRun(cwd, sub.slice(0, 8));
     if (!run) return fail(404, "That run is no longer kept.");
+    if (sub.endsWith("/pin")) {
+      const typed = (await req.json().catch(() => null)) as { pinned?: unknown } | null;
+      if (typeof typed?.pinned !== "boolean") return fail(400, "Say {pinned:true} or {pinned:false}.");
+      const done = pinRun(cwd, run.id, typed.pinned);
+      return done === "full" ? fail(429, `Only ${MAX_PINNED} runs can be pinned: unpin one first.`) : Response.json({ ok: true });
+    }
     if (sub.endsWith("/input")) {
       if (run.ended !== null) return fail(409, "That command has finished.");
       const typed = (await req.json().catch(() => null)) as { line?: unknown; eof?: unknown; interrupt?: unknown } | null;

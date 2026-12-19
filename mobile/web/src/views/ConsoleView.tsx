@@ -14,7 +14,7 @@ import { shellHistory } from "../ui/ghostSources.ts";
 import { useGhost } from "../ui/useGhost.ts";
 import "../ui/console.css";
 
-interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; shortened: boolean }
+interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; pinned: boolean; shortened: boolean }
 interface RecentFile { path: string; mtime: number; size: number }
 
 // Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
@@ -196,7 +196,7 @@ export function ConsoleView({ id }: { id: string }) {
         <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
         <button aria-pressed={terminal} onClick={() => setTerminal(!terminal)}>Terminal</button>
         {!terminal && <button aria-pressed={find !== null} onClick={() => { setFind(find === null ? "" : null); setAtMatch(Infinity); }}>Find</button>}
-        {!terminal && runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
+        {!terminal && runs.some((r) => r.ended !== null && !r.pinned) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
       {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
@@ -216,7 +216,7 @@ export function ConsoleView({ id }: { id: string }) {
           <section key={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
             <header>
               <code>$ {r.command}</code>
-              <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}</small>
+              <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}{r.pinned ? " · pinned" : ""}</small>
               {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
               {r.ended === null ? (
                 <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
@@ -226,6 +226,7 @@ export function ConsoleView({ id }: { id: string }) {
                 <>
                   {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
                   <button aria-label="Run again" onClick={() => { setMenu(null); setLine(r.command); }}>Edit</button>
+                  <button aria-pressed={r.pinned} aria-label={r.pinned ? "Let Clear log remove this run" : "Keep this run when the log is cleared"} onClick={() => { setMenu(null); void post(`${base}/${r.id}/pin`, { pinned: !r.pinned }).then(list.reload, (e: Error) => setError(e.message)); }}>{r.pinned ? "Unpin" : "Pin"}</button>
                   <button aria-label="Remove this run" onClick={() => { setMenu(null); void del(`${base}/${r.id}`).then(list.reload, (e: Error) => setError(e.message)); }}>Remove</button>
                   <button aria-label="Hide the list" onClick={() => setMenu(null)}>{"\u00d7"}</button>
                 </>
