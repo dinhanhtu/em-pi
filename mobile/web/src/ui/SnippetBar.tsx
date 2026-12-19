@@ -22,6 +22,7 @@ export function SnippetBar({ onUse, onSend, project, recent = [], host }: { onUs
   const [list, setList] = useState<Snippet[] | null>(null);
   const [managing, setManaging] = useState(false);
   const [showRecent, setShowRecent] = useState(false);
+  const [listed, setListed] = useState(false);
   const [direct, setDirect] = useState(sendOnTap);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +36,7 @@ export function SnippetBar({ onUse, onSend, project, recent = [], host }: { onUs
   useEffect(() => void reload(), [reload]);
 
   const use = async (s: Snippet) => {
+    setListed(false);
     if (!direct) return onUse(s.text);
     try {
       await onSend(s.text);
@@ -60,23 +62,32 @@ export function SnippetBar({ onUse, onSend, project, recent = [], host }: { onUs
     }
   };
 
+  const mine = list?.filter((s) => !s.project || s.project === project) ?? [];
+  // Shut it is one chip, whatever is saved; a tap lists the messages below and using one shuts the list.
   const chips = (
     <span className="keys-group" role="group" aria-label="Saved messages">
-      {recent.length > 0 && <button className="chip-btn snippet-edit" aria-pressed={showRecent} aria-label="Messages sent lately" onClick={() => setShowRecent(!showRecent)}>{"\u21ba"} Recent</button>}
-      {list?.filter((s) => !s.project || s.project === project).map((s) => (
-        <button key={s.id} className="chip-btn" data-track="Saved message" title={s.text} onClick={() => void use(s)}>{s.text}</button>
-      ))}
-      <button className="chip-btn snippet-edit" aria-label="Add or edit saved messages" onClick={() => setManaging(true)}>{list?.length ? "Edit" : "+ Add"}</button>
+      {mine.length + recent.length > 0
+        ? <button className="chip-btn snippet-edit" data-track="Saved messages" aria-expanded={listed} onClick={() => { setListed(!listed); setShowRecent(false); }}>Saved {listed ? "\u25b4" : "\u25be"}</button>
+        : <button className="chip-btn snippet-edit" aria-label="Add saved messages" onClick={() => setManaging(true)}>+ Add</button>}
     </span>
   );
 
   return (
     <>
       {host ? host(chips) : <div className="snippets" role="toolbar" aria-label="Saved messages">{chips}</div>}
-      {showRecent && (
+      {listed && !showRecent && (
+        <div className="recent-list" role="list" aria-label="Saved messages">
+          {mine.map((s) => (
+            <button key={s.id} role="listitem" className="chip-btn" data-track="Saved message" title={s.text} onClick={() => void use(s)}>{s.text}</button>
+          ))}
+          {recent.length > 0 && <button role="listitem" className="chip-btn snippet-edit" aria-label="Messages sent lately" onClick={() => setShowRecent(true)}>{"\u21ba"} Recent</button>}
+          <button role="listitem" className="chip-btn snippet-edit" aria-label="Add or edit saved messages" onClick={() => { setListed(false); setManaging(true); }}>{list?.length ? "Edit" : "+ Add"}</button>
+        </div>
+      )}
+      {listed && showRecent && (
         <div className="recent-list" role="list" aria-label="Messages sent lately">
           {recent.slice(0, 8).map((t) => (
-            <button key={t} role="listitem" className="chip-btn" data-track="Recent message" onClick={() => { onUse(t); setShowRecent(false); }}>{t}</button>
+            <button key={t} role="listitem" className="chip-btn" data-track="Recent message" onClick={() => { onUse(t); setShowRecent(false); setListed(false); }}>{t}</button>
           ))}
         </div>
       )}
