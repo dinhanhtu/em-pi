@@ -515,6 +515,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .project-row .project-open { flex: 1 1 auto; } /* auto, not 0: a name too long for the room left drops the agent buttons under it */
 .project-open .project { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .project-agents { display: flex; gap: 6px; flex: none; }
+.project-agents.open { flex: 1 1 100%; flex-wrap: wrap; }
 .project-agents button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; }
 .chip-btn.warn { color: var(--warn); border-color: var(--warn); }
 .ctx.warn { color: var(--warn); font-weight: 600; }

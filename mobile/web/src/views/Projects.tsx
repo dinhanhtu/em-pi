@@ -26,6 +26,8 @@ export function Projects() {
   const [noting, setNoting] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const all = list.data?.projects ?? [];
   const openCount = all.filter((p) => p.open > 0).length;
   const shown = useMemo(() => orderProjects(filterProjects(openOnly ? all.filter((p) => p.open > 0) : all, query), recent), [all, openOnly, query, recent]);
@@ -33,6 +35,7 @@ export function Projects() {
   const filtered = openOnly || filtering;
 
   const open = async (p: Project, agent?: string, terminal = false) => {
+    setMenu(null);
     setOpening(p.name);
     setFailed(null);
     const before = p.open;
@@ -101,13 +104,21 @@ export function Projects() {
         {list.error && <div className="error" role="alert">{list.error}</div>}
         {(openCount > 0 || filtered) && (
           <div className="toolbar chips" role="group" aria-label="Filter projects">
-            {(openCount > 0 || openOnly) && (
+            {/* Shut it is one chip naming the filter; a tap lists the choices, and picking one shuts it. */}
+            {filtersOpen ? (
               <>
-                <button className="chip-btn" data-track="All projects filter" aria-pressed={!openOnly} onClick={() => setOpenOnly(false)}>All · {all.length}</button>
-                <button className="chip-btn" data-track="Open now filter" aria-pressed={openOnly} onClick={() => setOpenOnly(true)}>Open now · {openCount}</button>
+                {(openCount > 0 || openOnly) && (
+                  <>
+                    <button className="chip-btn" data-track="All projects filter" aria-pressed={!openOnly} onClick={() => { setOpenOnly(false); setFiltersOpen(false); }}>All · {all.length}</button>
+                    <button className="chip-btn" data-track="Open now filter" aria-pressed={openOnly} onClick={() => { setOpenOnly(true); setFiltersOpen(false); }}>Open now · {openCount}</button>
+                  </>
+                )}
+                {filtered && <button type="button" className="chip-btn" onClick={() => { setOpenOnly(false); setQuery(""); setFiltersOpen(false); }}>Clear filters</button>}
+                <button type="button" className="chip-btn" aria-label="Hide the filters" onClick={() => setFiltersOpen(false)}>{"\u00d7"}</button>
               </>
+            ) : (
+              <button type="button" className="chip-btn" aria-pressed={filtered} aria-expanded={false} aria-label={`Filter projects: ${openOnly ? "Open now" : "All"}`} onClick={() => setFiltersOpen(true)}>{openOnly ? `Open now \u00b7 ${openCount}` : `All \u00b7 ${all.length}`} {"\u25be"}</button>
             )}
-            {filtered && <button type="button" className="chip-btn" onClick={() => (setOpenOnly(false), setQuery(""))}>Clear filters</button>}
           </div>
         )}
         {!list.data && !list.error && <div className="notice">Loading projects…</div>}
@@ -119,11 +130,18 @@ export function Projects() {
               <span className="sub">{[isRecent ? "recent" : null, p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
             </button>
             {opening === p.name ? <span className="open-label">Opening…</span> : checking === p.name ? <span className="open-label">Checking…</span> : (
-              <span className="project-agents">
+              menu !== p.name ? (
+                <span className="project-agents">
+                  <button disabled={opening !== null || checking !== null} data-track="Start in a project" aria-expanded={false} aria-label={`Start something in ${p.name}`} onClick={() => setMenu(p.name)}>Start {"\u25be"}</button>
+                </span>
+              ) : (
+              <span className="project-agents open">
                 <button disabled={opening !== null || checking !== null} data-track="Open project in a terminal" aria-label={`Open ${p.name} in a terminal`} onClick={() => void open(p, undefined, true)}>console</button>
                 {AGENTS.map((a) => <button key={a} disabled={opening !== null || checking !== null} data-track={`Open project and start ${a}`} aria-label={`Open ${p.name} and start ${a}`} onClick={() => void open(p, a)}>{a}</button>)}
-                <button disabled={opening !== null || checking !== null} data-track="Send issues to a project" aria-label={`Send issues to ${p.name}`} onClick={() => { setNoting(noting === p.name ? null : p.name); setNoteText(""); setFailed(null); }}>issues</button>
+                <button disabled={opening !== null || checking !== null} data-track="Send issues to a project" aria-label={`Send issues to ${p.name}`} onClick={() => { setMenu(null); setNoting(noting === p.name ? null : p.name); setNoteText(""); setFailed(null); }}>issues</button>
+                <button aria-label="Hide the list" onClick={() => setMenu(null)}>{"\u00d7"}</button>
               </span>
+              )
             )}
             {failed?.name === p.name && <span className="open-failed" role="alert">{failed.note}</span>}
             {noting === p.name && (
