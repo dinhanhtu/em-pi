@@ -3,7 +3,7 @@ import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, insertAt, shellWord, stepHistory, took } from "../consoleLogic.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
 import { projectOf, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { ConsoleTerminal } from "../ui/ConsoleTerminal.tsx";
@@ -34,7 +34,8 @@ const Ansi = ({ text }: { text: string }) => <>{parseAnsi(text).map((sp, i) => <
 export function ConsoleView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/console`;
   const list = usePoll<{ cwd: string; runs: Run[] }>(base, 1000, consoleGone);
-  const [line, setLine] = useState(() => takeConsoleDraft() ?? ""); // a command sent here from a reply's code block
+  const [sent0] = useState(takeConsoleDraft); // a command sent here from a reply's code block
+  const [line, setLine] = useState(sent0 ?? "");
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState(false);
@@ -43,7 +44,11 @@ export function ConsoleView({ id }: { id: string }) {
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
-  const [terminal, setTerminal] = useState(false); // a real shell instead of the log: commands that ask something need one
+  // A real shell instead of the log: commands that ask something need one. The choice is kept, except that a command sent
+  // here from a reply opens the log, where it waits in the input line.
+  const [shellChosen, setShellChosen] = useStoredFlag("console-terminal", false);
+  const [logForced, setLogForced] = useState(sent0 !== null);
+  const terminal = shellChosen && !logForced;
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const runs = list.data?.runs ?? [];
@@ -106,7 +111,7 @@ export function ConsoleView({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
         <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
-        <button aria-pressed={terminal} onClick={() => setTerminal(!terminal)}>Terminal</button>
+        <button aria-pressed={terminal} onClick={() => { setLogForced(false); setShellChosen(!terminal); }}>Terminal</button>
         {!terminal && runs.some((r) => r.ended !== null) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
