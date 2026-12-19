@@ -23,6 +23,7 @@ interface Device {
 export function Devices() {
   const list = usePoll<{ devices: Device[] }>("/api/devices");
   const [error, setError] = useState<string | null>(null);
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const { ask, node } = useAsk();
 
   const revoke = async (d: Device) => {
@@ -45,9 +46,16 @@ export function Devices() {
       <main className="content">
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         <PairQr onPaired={list.reload} />
-        <AndroidNotify />
-        <DigestSettings />
-        <NotifyPrefs />
+        <div className="toolbar chips">
+          <button className="chip-btn" data-track="Notification settings" aria-expanded={notifyOpen} onClick={() => setNotifyOpen(!notifyOpen)}>Notifications {notifyOpen ? "\u25b4" : "\u25be"}</button>
+        </div>
+        {notifyOpen && (
+          <>
+            <AndroidNotify />
+            <DigestSettings />
+            <NotifyPrefs />
+          </>
+        )}
         <h2 className="section">Paired devices</h2>
         {list.data?.devices.length === 0 && <div className="notice">No paired devices yet. This browser signed in with the access token.</div>}
         {list.data?.devices.map((d) => (

@@ -47,6 +47,16 @@ export function PairQr({ onPaired }: { onPaired: () => void }) {
     return () => clearInterval(t);
   }, [live, onPaired]);
 
+  // Until a code is made this is one chip; the QR card appears with the code.
+  if (!code) {
+    return (
+      <div className="toolbar chips">
+        <button className="chip-btn" data-track="Pair a device" disabled={busy} title="Show a QR code that signs another phone in with a device of its own" onClick={() => void make()}>Pair a device</button>
+        {error && <div className="error" role="alert">{error}</div>}
+      </div>
+    );
+  }
+
   return (
     <section className="card pair">
       <h2>Pair a device</h2>
@@ -62,8 +72,8 @@ export function PairQr({ onPaired }: { onPaired: () => void }) {
         </>
       ) : (
         <>
-          <div className="sub">{code ? "That code has expired." : "Show a QR code that signs another phone in with a device of its own. You can revoke it below."}</div>
-          <button className="primary" disabled={busy} onClick={() => void make()}>{code ? "Make a new code" : "Show QR code"}</button>
+          <div className="sub">That code has expired.</div>
+          <button className="primary" disabled={busy} onClick={() => void make()}>Make a new code</button>
         </>
       )}
     </section>
