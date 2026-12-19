@@ -36,6 +36,50 @@ const SEARCH_FROM = 8;
 // A symlink back into its own folder would otherwise be followed for ever.
 const MAX_CHAIN = 12;
 
+const SORT_LABEL: Record<ExplorerOrder, string> = { name: "Name", newest: "Newest", largest: "Largest" };
+
+/** One chip shut; open it lists the choices in its place, and picking one shuts it. */
+function RecentFiles({ recent, onOpen }: { recent: string[]; onOpen: (path: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="chip-btn" data-track="Recent files" aria-expanded={false} onClick={() => setOpen(true)}>Recent {"\u25be"}</button>;
+  return (
+    <>
+      {recentFileChips(recent).map((f) => (
+        <button key={f.path} className="chip-btn" data-track="Open a recent file" title={f.path} onClick={() => { setOpen(false); onOpen(f.path); }}>{f.label}</button>
+      ))}
+      <button className="chip-btn" aria-label="Hide the recent files" onClick={() => setOpen(false)}>{"\u00d7"}</button>
+    </>
+  );
+}
+
+function SortChoice({ order, onPick }: { order: ExplorerOrder; onPick: (o: ExplorerOrder) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="chip-btn" data-track="Sort folder" aria-expanded={false} aria-label={`Sorted by ${SORT_LABEL[order]}. Tap to change`} onClick={() => setOpen(true)}>{SORT_LABEL[order]} {"\u25be"}</button>;
+  return (
+    <>
+      {(["name", "newest", "largest"] as const).map((o) => (
+        <button key={o} className="chip-btn" data-track={`Sort folder by ${o}`} aria-pressed={order === o} onClick={() => { setOpen(false); onPick(o); }}>{SORT_LABEL[o]}</button>
+      ))}
+      <button className="chip-btn" aria-label="Hide the sort choices" onClick={() => setOpen(false)}>{"\u00d7"}</button>
+    </>
+  );
+}
+
+/** Copy the path or the text, or download: shut it is one chip, and using one shuts it once its "Copied" has shown. */
+function FileActions({ base, path, absolute, text }: { base: string; path: string; absolute: string | null; text: string | null }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="chip-btn" data-track="File actions" aria-expanded={false} onClick={() => setOpen(true)}>Actions {"\u25be"}</button>;
+  const shutIn = (ms: number) => () => void setTimeout(() => setOpen(false), ms);
+  return (
+    <>
+      {absolute && <span onClick={shutIn(1200)}><CopyButton className="chip-btn" label="Copy path" text={() => absolute} onError={(m) => window.alert(m)} /></span>}
+      {text !== null && <span onClick={shutIn(1200)}><CopyButton className="chip-btn" label="Copy text" text={() => text} onError={(m) => window.alert(m)} /></span>}
+      <span onClick={shutIn(400)}><DownloadLink base={base} path={path} /></span>
+      <button className="chip-btn" aria-label="Hide the actions" onClick={() => setOpen(false)}>{"\u00d7"}</button>
+    </>
+  );
+}
+
 /** Browse the pane project's folders and files, and inspect file contents on tap. */
 export function ExplorerView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/explorer`;
@@ -197,7 +241,7 @@ export function ExplorerView({ id }: { id: string }) {
           <div className="git-section-head">
             <button data-track="Back to folder" onClick={() => { setOpenFile(null); setFileError(null); }}>{"\u2039"} Folder</button>
             <h2 className="doc-path">{openFile}</h2>
-            {dir && <CopyButton label="Copy path" text={() => absolutePath(dir.root, openFile)} onError={(m) => window.alert(m)} />}
+            <FileActions base={base} path={openFile} absolute={dir ? absolutePath(dir.root, openFile) : null} text={fileData && !fileData.binary ? fileData.text : null} />
             {fileData && isMarkdownPath(openFile) && !fileData.binary && (
               <button aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? "Preview" : "Raw"}</button>
             )}
@@ -214,7 +258,6 @@ export function ExplorerView({ id }: { id: string }) {
               />
               <div className="explorer-file-meta">
                 <span>{sizeLabel(fileData.size)} · {timeAgo(fileData.mtime)}</span>
-                <DownloadLink base={base} path={openFile} />
               </div>
             </div>
           )}
@@ -242,8 +285,6 @@ export function ExplorerView({ id }: { id: string }) {
                       Wrap
                     </button>
                   )}
-                  <CopyButton className="chip-btn" text={() => fileData.text} onError={(m) => window.alert(m)} />
-                  <DownloadLink base={base} path={openFile} />
                 </span>
               </div>
               {diffOf === openFile ? (
@@ -284,30 +325,14 @@ export function ExplorerView({ id }: { id: string }) {
             />
             {filtering && <span className="find-count" aria-live="polite">{shown.length}/{entries.length}</span>}
           </div>
-          {!filtering && recent.length > 0 && (
-            <div className="jump-presets" role="group" aria-label="Recently opened files">
-              <span className="sub">Recent</span>
-              {recentFileChips(recent).map((f) => (
-                <button key={f.path} className="chip-btn" data-track="Open a recent file" title={f.path} onClick={() => setOpenFile(f.path)}>{f.label}</button>
-              ))}
-            </div>
-          )}
-          {!filtering && <ExplorerChanged paths={changed} onDir={(path) => navigateDir(path, true)} onFile={(path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }} />}
-          {entries.length >= SEARCH_FROM && (
-            <div className="jump-presets">
-              <span className="sub">Sort</span>
-              {(["name", "newest", "largest"] as const).map((o) => (
-                <button
-                  key={o}
-                  className="chip-btn"
-                  data-track={`Sort folder by ${o}`}
-                  aria-pressed={order === o}
-                  onClick={() => { setOrder(o); rememberSort(o); }}
-                >
-                  {o === "name" ? "Name" : o === "newest" ? "Newest" : "Largest"}
-                </button>
-              ))}
-            </div>
+          {!filtering && (
+            <ExplorerChanged
+              paths={changed}
+              onDir={(path) => navigateDir(path, true)}
+              onFile={(path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }}
+              lead={recent.length > 0 ? <RecentFiles recent={recent} onOpen={setOpenFile} /> : undefined}
+              trail={entries.length >= SEARCH_FROM ? <SortChoice order={order} onPick={(o) => { setOrder(o); rememberSort(o); }} /> : undefined}
+            />
           )}
           {loadingDir && stale && <div className="notice">Reading folder…</div>}
           {!loadingDir && !dirError && !stale && entries.length === 0 && <div className="notice">This folder is empty.</div>}

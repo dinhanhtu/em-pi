@@ -706,6 +706,7 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .explorer-meta { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .explorer-file-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
 .explorer-file-actions { display: flex; align-items: center; gap: 8px; }
+.explorer-body .git-section-head { flex-wrap: wrap; }
 .explorer-image-wrap { display: grid; gap: 8px; }
 .explorer-image { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
 .explorer-code { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--screen-bg); color: var(--screen-fg); font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; overflow: auto; white-space: pre; }
