@@ -27,3 +27,4 @@
 .console-run pre mark { background: var(--user-bg); color: inherit; border-radius: 2px; }
 .console-run pre mark.cur { background: var(--accent); color: var(--bg); }
 .console-run header .fold { min-width: 44px; padding: 0; }
+.console-run header a.dl { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; text-decoration: none; }

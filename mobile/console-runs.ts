@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseAnsi } from "./web/src/ansi.ts";
 
 // Commands run from the phone's Console view: a shell command in a project folder, its output captured (no terminal screen),
 // kept in memory for this server's life. One shared list per folder, so two panes in a project see the same runs.
@@ -136,6 +137,15 @@ export function removeRun(cwd: string, id: string): boolean {
 export function clearRuns(cwd: string): void {
   for (let i = runs.length - 1; i >= 0; i--) if (runs[i]!.cwd === cwd && runs[i]!.ended !== null && !runs[i]!.pinned) runs.splice(i, 1);
 }
+
+/** A name for the saved output, from the command: `npm test -- --run` -> `npm-test-run.txt`. */
+export function outputFileName(command: string): string {
+  const slug = command.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+  return `${slug || "output"}.txt`;
+}
+
+/** What a terminal would show of the run's output, without the colour codes. */
+export const plainOutput = (r: Run): string => parseAnsi(r.output).map((sp) => sp.text).join("");
 
 export function summary(r: Run, full = false) {
   const text = full || r.output.length <= TAIL_CHARS ? r.output : r.output.slice(-TAIL_CHARS);

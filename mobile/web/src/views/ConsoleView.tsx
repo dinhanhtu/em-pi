@@ -233,6 +233,8 @@ export function ConsoleView({ id }: { id: string }) {
                 <>
                   {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
                   <button aria-label="Run again" onClick={() => { setMenu(null); setLine(r.command); }}>Edit</button>
+                  {/* Shut after the click has run: removing the link mid-click could drop the download. */}
+                  {(full[r.id] ?? r.output) && <a className="dl" data-track="Download this output" aria-label="Save this output as a text file" href={`${base}/${r.id}?download=1`} download onClick={() => setTimeout(() => setMenu(null), 0)}>Download</a>}
                   <button aria-pressed={r.pinned} aria-label={r.pinned ? "Let Clear log remove this run" : "Keep this run when the log is cleared"} onClick={() => { setMenu(null); void post(`${base}/${r.id}/pin`, { pinned: !r.pinned }).then(list.reload, (e: Error) => setError(e.message)); }}>{r.pinned ? "Unpin" : "Pin"}</button>
                   <button aria-label="Remove this run" onClick={() => { setMenu(null); void del(`${base}/${r.id}`).then(list.reload, (e: Error) => setError(e.message)); }}>Remove</button>
                   <button aria-label="Hide the list" onClick={() => setMenu(null)}>{"\u00d7"}</button>

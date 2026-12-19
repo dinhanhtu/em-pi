@@ -2,6 +2,7 @@
 // GET  /api/panes/<id>/console               -> {cwd, runs: [{id, command, started, ended, exit, output (the end of it), shortened}]}  (newest first)
 // POST /api/panes/<id>/console {command}     -> {run}
 // GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
+// GET  /api/panes/<id>/console/<run>?download=1 -> the output as a plain-text attachment (no colour codes; a running run gives what it has printed so far)
 // POST /api/panes/<id>/console/<run>/stop    -> {ok}
 // POST /api/panes/<id>/console/<run>/pin {pinned:boolean} -> {ok}   (a pinned run survives Clear log; 429 past 5 pinned per folder)
 // POST /api/panes/<id>/console/<run>/input {line | eof:true | interrupt:true} -> {ok}   (an answer typed to the running command; 409 once it ended)
@@ -15,7 +16,7 @@ import { basename } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
-import { clearRuns, findRun, listRuns, markSeen, MAX_PINNED, pendingRuns, pinRun, removeRun, startRun, summary } from "./console-runs.ts";
+import { clearRuns, findRun, listRuns, markSeen, MAX_PINNED, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary } from "./console-runs.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
@@ -49,7 +50,13 @@ export async function handleConsole(req: Request, url: URL, token: string | null
     if (sub === "badge") return Response.json({ ok: true, pending: pendingRuns(cwd).length });
     if (sub) {
       const run = findRun(cwd, sub);
-      return run ? Response.json({ ok: true, run: summary(run, true) }) : fail(404, "That run is no longer kept.");
+      if (!run) return fail(404, "That run is no longer kept.");
+      if (url.searchParams.get("download") === "1") {
+        return new Response(plainOutput(run), {
+          headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename="${outputFileName(run.command)}"`, "cache-control": "no-store" },
+        });
+      }
+      return Response.json({ ok: true, run: summary(run, true) });
     }
     // Reading the list is reading the results: clear the chip badge the Console view polls this for.
     const listed = listRuns(cwd).map((x) => summary(x));

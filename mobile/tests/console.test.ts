@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
-import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, pendingRuns, pinRun, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
+import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
 import { findAll, insertAt, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
@@ -110,6 +110,23 @@ describe("console input", () => {
     const done = await finish(r.id);
     done.input("late\n");
     expect(done.output).toBe("");
+  });
+});
+
+describe("console download", () => {
+  test("the saved text has no colour codes and the name comes from the command", async () => {
+    const r = startRun(dir, "printf '\\033[31mred\\033[0m plain\\n'");
+    if (typeof r === "string") throw new Error(r);
+    const done = await finish(r.id);
+    expect(done.output).toContain("\x1b[31m");
+    expect(plainOutput(done)).toBe("red plain\n");
+    removeRun(dir, r.id);
+  });
+  test("file names are safe and never empty", () => {
+    expect(outputFileName("npm test -- --run")).toBe("npm-test-run.txt");
+    expect(outputFileName('echo "a/b" > ../x.txt')).toBe("echo-a-b-x-txt.txt");
+    expect(outputFileName("!!!")).toBe("output.txt");
+    expect(outputFileName("x".repeat(100)).length).toBe(44);
   });
 });
 
