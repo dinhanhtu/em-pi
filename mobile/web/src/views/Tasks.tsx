@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { usePoll, useStoredChoice, useStoredText } from "../hooks.ts";
 import { useKept } from "../visitState.ts";
 import { filterTasks } from "../logic.ts";
@@ -20,6 +21,7 @@ export function Tasks() {
   const [status, setStatus] = useStoredChoice("tasks-status", STATUSES, "todo");
   const [query, setQuery] = useKept("tasks.query", "");
   const [asked, setProject] = useStoredText("tasks-project", "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const list = usePoll<TaskList>(`/api/em/tasks?status=${status}&project=${encodeURIComponent(asked)}`);
   const projects = list.data?.projects ?? [];
   const project = list.data?.project ?? asked; // the server's answer: a project that no longer exists falls back to the first
@@ -33,22 +35,32 @@ export function Tasks() {
     groups.set(t.project ?? "", features);
   }
 
+  const filterLabel = projects.length > 1 ? `${status} \u00b7 ${project === "all" ? "All projects" : project}` : status;
+
   return (
     <>
       <UsageToday onOpen={() => go("#/stats")} />
-      {projects.length > 1 && (
-        <label className="project-pick">
-          <span>Project</span>
-          <select value={project} onChange={(e) => setProject(e.target.value)}>
-            <option value="all">All projects</option>
-            {projects.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
-      )}
-      <div className="toolbar chips" role="group" aria-label="Task status">
-        {STATUSES.map((s) => (
-          <button key={s} className="chip-btn" aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</button>
-        ))}
+      <div className="toolbar chips" role="group" aria-label="Task filters">
+        {/* Shut it is one chip naming the status and project; a tap lists them, and picking one shuts it. */}
+        {filtersOpen ? (
+          <>
+            {projects.length > 1 && (
+              <label className="project-pick">
+                <span>Project</span>
+                <select value={project} onChange={(e) => { setProject(e.target.value); setFiltersOpen(false); }}>
+                  <option value="all">All projects</option>
+                  {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </label>
+            )}
+            {STATUSES.map((s) => (
+              <button key={s} className="chip-btn" aria-pressed={status === s} onClick={() => { setStatus(s); setFiltersOpen(false); }}>{s}</button>
+            ))}
+            <button className="chip-btn" aria-label="Hide the filters" onClick={() => setFiltersOpen(false)}>{"\u00d7"}</button>
+          </>
+        ) : (
+          <button className="chip-btn" aria-expanded={false} aria-label={`Task filters: ${filterLabel}`} onClick={() => setFiltersOpen(true)}>{filterLabel} {"\u25be"}</button>
+        )}
       </div>
       {list.data && list.data.failed.length > 0 && <div className="error">Could not read the tasks of {list.data.failed.join(", ")}.</div>}
       <div className="find-bar">
