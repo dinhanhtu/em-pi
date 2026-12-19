@@ -21,6 +21,7 @@ export function AllPins() {
   const [query, setQuery] = useKept("pins.query", "");
   const [project, setProject] = useKept("pins.project", "all");
   const [error, setError] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const pins = list.data?.pins ?? [];
   const projects = pinProjects(pins);
   const picked = validChoice(project, ["all", ...projects.map((p) => p.name)], "all");
@@ -65,15 +66,23 @@ export function AllPins() {
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {(projects.length >= 2 || filtered) && (
           <div className="toolbar chips" role="group" aria-label="Filter pinned messages">
-            {projects.length >= 2 && (
+            {/* Shut it is one chip naming the project; a tap lists the choices, and picking one shuts it. */}
+            {filtersOpen ? (
               <>
-                <button className="chip-btn" data-track="All pins filter" aria-pressed={picked === "all"} onClick={() => setProject("all")}>All · {pins.length}</button>
-                {projects.map((p) => (
-                  <button key={p.name} data-track="Project filter" className="chip-btn" aria-pressed={picked === p.name} onClick={() => setProject(p.name)}>{p.name} · {p.count}</button>
-                ))}
+                {projects.length >= 2 && (
+                  <>
+                    <button className="chip-btn" data-track="All pins filter" aria-pressed={picked === "all"} onClick={() => { setProject("all"); setFiltersOpen(false); }}>All · {pins.length}</button>
+                    {projects.map((p) => (
+                      <button key={p.name} data-track="Project filter" className="chip-btn" aria-pressed={picked === p.name} onClick={() => { setProject(p.name); setFiltersOpen(false); }}>{p.name} · {p.count}</button>
+                    ))}
+                  </>
+                )}
+                {filtered && <button type="button" className="chip-btn" onClick={() => { setProject("all"); setQuery(""); setFiltersOpen(false); }}>Clear filters</button>}
+                <button type="button" className="chip-btn" aria-label="Hide the filters" onClick={() => setFiltersOpen(false)}>{"\u00d7"}</button>
               </>
+            ) : (
+              <button type="button" className="chip-btn" aria-pressed={filtered} aria-expanded={false} aria-label={`Filter pinned messages: ${picked === "all" ? "All" : picked}`} onClick={() => setFiltersOpen(true)}>{picked === "all" ? `All \u00b7 ${pins.length}` : `${picked} \u00b7 ${scopedTotal}`} {"\u25be"}</button>
             )}
-            {filtered && <button type="button" className="chip-btn" onClick={() => (setProject("all"), setQuery(""))}>Clear filters</button>}
           </div>
         )}
         {list.data && pins.length === 0 && <div className="notice">Nothing pinned yet. Tap Pin under a message in a transcript.</div>}
