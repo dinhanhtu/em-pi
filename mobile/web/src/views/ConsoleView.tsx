@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
-import { agentAsk, consoleGone, findAll, insertAt, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, findAll, insertAt, keepLines, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { copyText } from "../clipboard.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
@@ -31,9 +31,10 @@ const ansiStyle = (s: Style): CSSProperties => ({
 /** Command output kept with its ANSI codes: rendered as coloured spans, never raw HTML. */
 const plainOf = (text: string): string => parseAnsi(text).map((sp) => sp.text).join("");
 
-/** `query` matches are marked; `cur` is the one (of this output's) being looked at, or -1. */
-const Ansi = memo(({ text, query, cur }: { text: string; query: string; cur: number }) => {
-  const spans = useMemo(() => parseAnsi(text), [text]);
+/** `query` matches are marked; `cur` is the one (of this output's) being looked at, or -1. `only` keeps just the lines that match. */
+const Ansi = memo(({ text, query, cur, only }: { text: string; query: string; cur: number; only: boolean }) => {
+  const spans = useMemo(() => (only && query ? keepLines(parseAnsi(text), query) : parseAnsi(text)), [text, query, only]);
+  if (only && query && spans.length === 0) return <span className="no-lines">No line matches.</span>;
   const starts = useMemo(() => findAll(spans.map((sp) => sp.text).join(""), query), [spans, query]);
   if (starts.length === 0) return <>{spans.map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>;
   let pos = 0;
@@ -47,7 +48,7 @@ const Ansi = memo(({ text, query, cur }: { text: string; query: string; cur: num
 });
 
 /** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
-function RunOutput({ text, running, onLift, query, cur }: { text: string; running: boolean; onLift: () => void; query: string; cur: number }) {
+function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: () => void; query: string; cur: number; only: boolean }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -55,7 +56,7 @@ function RunOutput({ text, running, onLift, query, cur }: { text: string; runnin
     if (el && running && follow.current) el.scrollTop = el.scrollHeight;
   }, [text, running]);
   return (
-    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={onLift} onTouchEnd={onLift}><Ansi text={text} query={query} cur={cur} /></pre>
+    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={onLift} onTouchEnd={onLift}><Ansi text={text} query={query} cur={cur} only={only} /></pre>
   );
 }
 
@@ -111,13 +112,14 @@ export function ConsoleView({ id }: { id: string }) {
     return () => clearInterval(t);
   }, [wholeKey, base]);
   const query = find ?? "";
+  const [only, setOnly] = useState(false); // the output cut to the lines that match the search
   const counts = useMemo(() => runs.map((r) => (query && !folded.has(r.id) ? findAll(plainOf(full[r.id] ?? r.output), query).length : 0)), [runs, full, query, folded]);
   const total = counts.reduce((a, b) => a + b, 0);
   const here = Math.min(look, total - 1);
   const step1 = (d: 1 | -1) => setAtMatch(total === 0 ? 0 : (here + d + total) % total);
   useEffect(() => {
     if (query && total > 0) log.current?.querySelector("mark.cur")?.scrollIntoView({ block: "center" });
-  }, [query, here, total > 0]);
+  }, [query, here, total > 0, only]);
   // The log follows its end while the reader is at the end; scrolling up to read holds it still.
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -208,6 +210,7 @@ export function ConsoleView({ id }: { id: string }) {
         <form className="find-bar" role="search" onSubmit={(e) => { e.preventDefault(); step1(1); }}>
           <input type="search" aria-label="Find in the output" placeholder="Find in output…" value={find} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => { setFind(e.target.value); setAtMatch(Infinity); }} />
           <small aria-live="polite">{query ? (total === 0 ? "none" : `${here + 1} of ${total}`) : ""}</small>
+          <button type="button" className="only" aria-pressed={only} aria-label="Show only the lines that match" onClick={() => setOnly(!only)}>Only</button>
           <button type="button" aria-label="Earlier match" disabled={total === 0} onClick={() => step1(-1)}>{"\u25b2"}</button>
           <button type="button" aria-label="Later match" disabled={total === 0} onClick={() => step1(1)}>{"\u25bc"}</button>
         </form>
@@ -241,7 +244,7 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
-            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
+            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
             {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
             {r.shortened && full[r.id] === undefined && !folded.has(r.id) && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>

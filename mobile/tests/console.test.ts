@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
 import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
-import { findAll, insertAt, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
+import { findAll, insertAt, keepLines, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
 beforeAll(() => {
@@ -169,6 +169,19 @@ describe("console pin", () => {
     expect(pinRun(dir, "nope", true)).toBe("gone");
     for (const id of ids) pinRun(dir, id, false);
     clearRuns(dir);
+  });
+});
+
+describe("console only matching lines", () => {
+  const span = (text: string, c?: string) => ({ text, c });
+  test("keeps whole matching lines and their colour, ignoring case", () => {
+    const out = keepLines([span("ok a\nERR b\n", "r"), span("fine\nerr c"), span("!\n", "g")], "err");
+    expect(out.map((s) => s.text).join("")).toBe("ERR b\nerr c!\n");
+    expect(out[0]!.c).toBe("r");
+  });
+  test("a line split across spans matches as one, and nothing matching leaves nothing", () => {
+    expect(keepLines([span("an er"), span("ror here\nno\n")], "error").map((s) => s.text).join("")).toBe("an error here\n");
+    expect(keepLines([span("a\nb\n")], "zzz")).toEqual([]);
   });
 });
 

@@ -56,6 +56,19 @@ export function findAll(text: string, query: string, cap = 5000): number[] {
   return out;
 }
 
+/** The lines of coloured output that contain `query` (ignoring case), still coloured: a span is cut at each line break so a colour carries across lines it started on. */
+export function keepLines<S extends { text: string }>(spans: S[], query: string): S[] {
+  const needle = query.toLowerCase();
+  const lines: S[][] = [[]];
+  for (const sp of spans) {
+    sp.text.split(/(?<=\n)/).forEach((part) => {
+      lines[lines.length - 1]!.push({ ...sp, text: part });
+      if (part.endsWith("\n")) lines.push([]);
+    });
+  }
+  return lines.filter((l) => l.map((sp) => sp.text).join("").toLowerCase().includes(needle)).flat();
+}
+
 /** One coloured span (`text`, starting at `pos` of the whole output) cut at the matches inside it. `hit` is the index of the match a piece belongs to, or -1. */
 export function markPieces(text: string, pos: number, starts: number[], len: number, from = 0): { text: string; hit: number }[] {
   const out: { text: string; hit: number }[] = [];
