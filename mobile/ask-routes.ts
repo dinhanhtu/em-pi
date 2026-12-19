@@ -5,7 +5,7 @@
 
 import { PANE_ID_RE } from "./agents.ts";
 import { askPlan, deckPlan, deckScreenState, otherRow, type DeckAction } from "./ask-form.ts";
-import { requireWrite } from "./auth.ts";
+import { isAuthed, requireWrite } from "./auth.ts";
 import { claudeAskPlan, parseClaudeAsk, type ClaudeAsk } from "./claude-ask.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { openAsk, type AskInfo } from "./pending-ask.ts";
@@ -62,10 +62,8 @@ export async function handleAsk(req: Request, url: URL, token: string | null): P
   const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/ask$/);
   if (!m || (req.method !== "GET" && req.method !== "POST")) return null;
   const write = req.method === "POST";
-  if (write) {
-    const denied = requireWrite(req, token);
-    if (denied) return denied;
-  }
+  const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
+  if (denied) return denied;
   const paneId = decodeURIComponent(m[1]!);
   if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
   const r = await resolve(paneId);

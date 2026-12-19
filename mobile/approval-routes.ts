@@ -6,7 +6,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { APPROVAL_AGENTS, approvalKeys } from "./approval.ts";
 import { approvalOf, DEEP_LINES } from "./approval-deep.ts";
-import { requireWrite } from "./auth.ts";
+import { isAuthed, requireWrite } from "./auth.ts";
 import { look, press } from "./pane-press.ts";
 import { resolve } from "./screen.ts";
 
@@ -17,10 +17,8 @@ export async function handleApproval(req: Request, url: URL, token: string | nul
   const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/approval$/);
   if (!m || (req.method !== "GET" && req.method !== "POST")) return null;
   const write = req.method === "POST";
-  if (write) {
-    const denied = requireWrite(req, token);
-    if (denied) return denied;
-  }
+  const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
+  if (denied) return denied;
   const paneId = decodeURIComponent(m[1]!);
   if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
   const r = await resolve(paneId);
