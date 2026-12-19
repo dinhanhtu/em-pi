@@ -10,6 +10,7 @@
 // before exposing this beyond localhost. See mobile/README.md.
 
 import { basename } from "node:path";
+import { handleShare } from "./console-share.ts";
 import { bindRefusal, isAuthed, loadToken } from "./auth.ts";
 import { Digest } from "./digest-service.ts";
 import { autoRunner } from "./monitor-auto.ts";
@@ -112,6 +113,10 @@ Bun.serve<WsData>({
 
     const login = await handleLogin(req, url, TOKEN, peer);
     if (login) return login;
+
+    // The one route that needs no sign-in: a link someone made for one run's output.
+    const shared = handleShare(req, url);
+    if (shared) return shared;
 
     const pairing = await handlePairing(req, url, TOKEN);
     if (pairing) return pairing;

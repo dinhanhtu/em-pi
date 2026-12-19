@@ -301,3 +301,30 @@ describe("console input helpers", () => {
     expect(stepHistory(["a", "b"], 2, 1)).toBe(2);
   });
 });
+
+describe("console share links", () => {
+  const run = (output: string): Run => ({ cwd: dir, id: "abcd1234", command: "echo hi", output, ended: 1, exit: 0 }) as Run;
+  test("a link serves a copy of the output as plain text, until it expires", async () => {
+    const { createLink, handleShare, SHARE_TTL_MS } = await import("../console-share.ts");
+    const r = run("hello\n");
+    const link = createLink(r, "echo-hi.txt", 1000);
+    const get = (t: string, now: number, method = "GET") => handleShare(new Request(`http://x/s/${t}`, { method }), new URL(`http://x/s/${t}`), now)!;
+    r.output = "changed later";
+    const ok = get(link.token, 1000 + SHARE_TTL_MS - 1);
+    expect(await ok.text()).toBe("hello\n");
+    expect(ok.headers.get("content-type")).toContain("text/plain");
+    expect(ok.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(get(link.token, 1000 + SHARE_TTL_MS).status).toBe(404);
+    expect(handleShare(new Request("http://x/s/short"), new URL("http://x/s/short"))).toBeNull();
+  });
+  test("making a new link or revoking removes the old one, and tokens are not reused", async () => {
+    const { createLink, linkFor, revokeLinks } = await import("../console-share.ts");
+    const r = run("x");
+    const a = createLink(r, "a.txt");
+    const b = createLink(r, "a.txt");
+    expect(b.token).not.toBe(a.token);
+    expect(linkFor(dir, r.id)?.token).toBe(b.token);
+    expect(revokeLinks(dir, r.id)).toBe(1);
+    expect(linkFor(dir, r.id)).toBeNull();
+  });
+});

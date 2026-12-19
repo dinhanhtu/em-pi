@@ -14,7 +14,7 @@ import { shellHistory } from "../ui/ghostSources.ts";
 import { useGhost } from "../ui/useGhost.ts";
 import "../ui/console.css";
 
-interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; pinned: boolean; shortened: boolean }
+interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; pinned: boolean; shortened: boolean; share?: { token: string; expires: number } | null }
 interface RecentFile { path: string; mtime: number; size: number }
 
 // Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
@@ -48,6 +48,32 @@ const Ansi = memo(({ text, query, cur, only }: { text: string; query: string; cu
 });
 
 /** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
+/** The strip under a run's header for its public link: the warning before one is made, then the link with Copy, Send and Revoke. */
+function ShareBar({ share, asking, onCreate, onCancel, onRevoke }: { share: { token: string; expires: number } | null; asking: boolean; onCreate: () => void; onCancel: () => void; onRevoke: () => void }) {
+  const [copied, setCopied] = useState(false);
+  if (share) {
+    const url = `${location.origin}/s/${share.token}`;
+    const mins = Math.max(1, Math.ceil((share.expires - Date.now()) / 60_000));
+    return (
+      <div className="share-bar">
+        <input readOnly aria-label="Link to this output" value={url} onFocus={(e) => e.currentTarget.select()} />
+        <small>Anyone with this link can read the output for {mins} more min.</small>
+        <button onClick={() => void copyText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? "Copied" : "Copy link"}</button>
+        {typeof navigator.share === "function" && <button onClick={() => void navigator.share({ url }).catch(() => undefined)}>Send{"\u2026"}</button>}
+        <button onClick={onRevoke}>Revoke</button>
+      </div>
+    );
+  }
+  if (!asking) return null;
+  return (
+    <div className="share-bar">
+      <small>Anyone with the link can read this output for 1 hour, without signing in. Check it for passwords and keys first.</small>
+      <button onClick={onCreate}>Create link</button>
+      <button onClick={onCancel}>Cancel</button>
+    </div>
+  );
+}
+
 function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
@@ -90,6 +116,7 @@ export function ConsoleView({ id }: { id: string }) {
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
   const [selLine, setSelLine] = useState<Record<string, LineRef | null>>({}); // the line each run's held selection starts on
+  const [sharing, setSharing] = useState<string | null>(null); // the run asked about making a public link, before it is made
   const [marks, setMarks] = useState<Record<string, LineRef[]>>({}); // lines marked to come back to, per run
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set()); // runs shown as their header only
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
@@ -239,6 +266,9 @@ export function ConsoleView({ id }: { id: string }) {
     }
   }, [jump]);
   useEffect(() => () => void ["err-line", "mark-line"].forEach((n) => (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete(n)), []);
+  const makeShare = (r: Run) => {
+    post(`${base}/${r.id}/share`, {}).then(() => { setSharing(null); list.reload(); }, (e: Error) => setError(e.message));
+  };
   const addMark = (rid: string) => {
     const ref = selLine[rid];
     if (!ref) return;
@@ -300,6 +330,7 @@ export function ConsoleView({ id }: { id: string }) {
                 <>
                   {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
                   <button aria-label="Run again" onClick={() => { setMenu(null); setLine(r.command); }}>Edit</button>
+                  {(full[r.id] ?? r.output) && <button aria-label="Make a link to this output that anyone can open" onClick={() => { setMenu(null); setSharing(r.id); }}>Share link</button>}
                   {/* Shut after the click has run: removing the link mid-click could drop the download. */}
                   {(full[r.id] ?? r.output) && <a className="dl" data-track="Download this output" aria-label="Save this output as a text file" href={`${base}/${r.id}?download=1`} download onClick={() => setTimeout(() => setMenu(null), 0)}>Download</a>}
                   <button aria-pressed={r.pinned} aria-label={r.pinned ? "Let Clear log remove this run" : "Keep this run when the log is cleared"} onClick={() => { setMenu(null); void post(`${base}/${r.id}/pin`, { pinned: !r.pinned }).then(list.reload, (e: Error) => setError(e.message)); }}>{r.pinned ? "Unpin" : "Pin"}</button>
@@ -308,6 +339,13 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
+            <ShareBar
+              share={r.share && r.share.expires > Date.now() ? r.share : null}
+              asking={sharing === r.id}
+              onCreate={() => makeShare(r)}
+              onCancel={() => setSharing(null)}
+              onRevoke={() => void del(`${base}/${r.id}/share`).then(list.reload, (e: Error) => setError(e.message))}
+            />
             {!folded.has(r.id) && (selLine[r.id] || (marks[r.id]?.length ?? 0) > 0) && (
               <div className="marks">
                 {selLine[r.id] && <button aria-label="Mark the line the selection starts on" onClick={() => addMark(r.id)}>Mark line</button>}
