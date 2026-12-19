@@ -14,7 +14,7 @@ import { shellHistory } from "../ui/ghostSources.ts";
 import { useGhost } from "../ui/useGhost.ts";
 import "../ui/console.css";
 
-interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; pinned: boolean; shortened: boolean; share?: { token: string; expires: number } | null }
+interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; label: string; pinned: boolean; shortened: boolean; share?: { token: string; expires: number } | null }
 interface RecentFile { path: string; mtime: number; size: number }
 
 // Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
@@ -74,6 +74,18 @@ function ShareBar({ share, asking, onCreate, onCancel, onRevoke }: { share: { to
   );
 }
 
+/** The strip for naming a run: a field with the current label, Save (an empty field takes the name away) and Cancel. */
+function LabelBar({ initial, onSave, onCancel }: { initial: string; onSave: (label: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial);
+  return (
+    <form className="label-bar" onSubmit={(e) => { e.preventDefault(); onSave(text.trim()); }}>
+      <input aria-label="Name for this run" placeholder="Name this run" value={text} maxLength={80} autoFocus onChange={(e) => setText(e.target.value)} />
+      <button type="submit">Save</button>
+      <button type="button" onClick={onCancel}>Cancel</button>
+    </form>
+  );
+}
+
 function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
@@ -116,6 +128,7 @@ export function ConsoleView({ id }: { id: string }) {
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
   const [selLine, setSelLine] = useState<Record<string, LineRef | null>>({}); // the line each run's held selection starts on
+  const [naming, setNaming] = useState<string | null>(null); // the run whose label is being typed
   const [sharing, setSharing] = useState<string | null>(null); // the run asked about making a public link, before it is made
   const [marks, setMarks] = useState<Record<string, LineRef[]>>({}); // lines marked to come back to, per run
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set()); // runs shown as their header only
@@ -266,6 +279,9 @@ export function ConsoleView({ id }: { id: string }) {
     }
   }, [jump]);
   useEffect(() => () => void ["err-line", "mark-line"].forEach((n) => (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete(n)), []);
+  const saveLabel = (r: Run, label: string) => {
+    post(`${base}/${r.id}/label`, { label }).then(() => { setNaming(null); list.reload(); }, (e: Error) => setError(e.message));
+  };
   const makeShare = (r: Run) => {
     post(`${base}/${r.id}/share`, {}).then(() => { setSharing(null); list.reload(); }, (e: Error) => setError(e.message));
   };
@@ -315,6 +331,7 @@ export function ConsoleView({ id }: { id: string }) {
           <section key={r.id} data-run={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
             <header>
               {(full[r.id] ?? r.output) && <button className="fold" aria-expanded={!folded.has(r.id)} aria-label={folded.has(r.id) ? "Show this output" : "Hide this output"} onClick={() => setFolded((s) => { const n = new Set(s); if (!n.delete(r.id)) n.add(r.id); return n; })}>{folded.has(r.id) ? "\u25b8" : "\u25be"}</button>}
+              {r.label && <b className="run-label">{r.label}</b>}
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}{r.pinned ? " · pinned" : ""}</small>
               {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
@@ -330,6 +347,7 @@ export function ConsoleView({ id }: { id: string }) {
                 <>
                   {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
                   <button aria-label="Run again" onClick={() => { setMenu(null); setLine(r.command); }}>Edit</button>
+                  <button aria-label={r.label ? "Rename this run" : "Give this run a name"} onClick={() => { setMenu(null); setNaming(r.id); }}>{r.label ? "Rename" : "Label"}</button>
                   {(full[r.id] ?? r.output) && <button aria-label="Make a link to this output that anyone can open" onClick={() => { setMenu(null); setSharing(r.id); }}>Share link</button>}
                   {/* Shut after the click has run: removing the link mid-click could drop the download. */}
                   {(full[r.id] ?? r.output) && <a className="dl" data-track="Download this output" aria-label="Save this output as a text file" href={`${base}/${r.id}?download=1`} download onClick={() => setTimeout(() => setMenu(null), 0)}>Download</a>}
@@ -339,6 +357,7 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
+            {naming === r.id && <LabelBar initial={r.label} onSave={(label) => saveLabel(r, label)} onCancel={() => setNaming(null)} />}
             <ShareBar
               share={r.share && r.share.expires > Date.now() ? r.share : null}
               asking={sharing === r.id}

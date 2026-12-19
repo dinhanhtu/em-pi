@@ -39,3 +39,6 @@
 .console-run .share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); }
 .console-run .share-bar input { flex: 1 1 100%; min-width: 0; font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
 .console-run .share-bar small { flex: 1 1 100%; color: var(--muted); }
+.console-run .run-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-text); }
+.console-run .label-bar { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); }
+.console-run .label-bar input { flex: 1; min-width: 0; }

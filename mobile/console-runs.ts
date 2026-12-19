@@ -8,6 +8,7 @@ import { parseAnsi } from "./web/src/ansi.ts";
 const MAX_OUTPUT = 200_000;
 const KEEP_RUNS = 30;
 export const MAX_PINNED = 5;
+export const MAX_LABEL = 80;
 const MAX_RUNNING = 3;
 const TIMEOUT_MS = 10 * 60_000;
 /** A command that ran at least this long is worth a notification: a quick one is over before you look away. */
@@ -75,6 +76,8 @@ export interface Run {
   cut: number;
   /** The last chunk ended on a carriage return, whose meaning (a line break or an overwrite) the next chunk decides. */
   pendingCr: boolean;
+  /** A name the person gave the run, shown beside its command; empty when it has none. */
+  label: string;
   /** A long run that has finished and not been opened since: it badges the Console chip until seen. */
   unseen: boolean;
   /** Kept through Clear log and the cap on kept runs, until unpinned or removed by hand. */
@@ -93,6 +96,13 @@ export function listRuns(cwd: string): Run[] {
   const mine = runs.filter((r) => r.cwd === cwd);
   const recent = new Set(mine.slice(-8));
   return mine.filter((r) => r.pinned || recent.has(r)).reverse();
+}
+
+/** Names a run (an empty label takes the name away); false when it is not kept. */
+export function labelRun(cwd: string, id: string, label: string): boolean {
+  const r = findRun(cwd, id);
+  if (r) r.label = label;
+  return r !== undefined;
 }
 
 /** Pins or unpins a run; false when it is not kept, or the folder already has MAX_PINNED pinned. */
@@ -149,7 +159,7 @@ export const plainOutput = (r: Run): string => parseAnsi(r.output).map((sp) => s
 
 export function summary(r: Run, full = false) {
   const text = full || r.output.length <= TAIL_CHARS ? r.output : r.output.slice(-TAIL_CHARS);
-  return { id: r.id, command: r.command, started: r.started, ended: r.ended, exit: r.exit, output: text, pinned: r.pinned, shortened: r.cut > 0 || text.length < r.output.length };
+  return { id: r.id, command: r.command, started: r.started, ended: r.ended, exit: r.exit, output: text, label: r.label, pinned: r.pinned, shortened: r.cut > 0 || text.length < r.output.length };
 }
 
 /** A bare carriage return sends the cursor back to the line's start, so what follows replaces the line (a progress bar
@@ -206,7 +216,7 @@ export function startRun(cwd: string, command: string, paneId = "", notifyAfterM
       // The command closed its input or exited between the check and the write: nothing is left to answer.
     }
   };
-  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, pinned: false, stop: () => signal("SIGTERM"), interrupt: () => signal("SIGINT"), input: (text) => feed(text) };
+  const r: Run = { id: crypto.randomUUID().slice(0, 8), cwd, paneId, command, started: Date.now(), ended: null, exit: null, output: "", cut: 0, pendingCr: false, unseen: false, label: "", pinned: false, stop: () => signal("SIGTERM"), interrupt: () => signal("SIGINT"), input: (text) => feed(text) };
   runs.push(r);
   while (runs.length > KEEP_RUNS) {
     const old = runs.findIndex((x) => x.ended !== null && !x.pinned);

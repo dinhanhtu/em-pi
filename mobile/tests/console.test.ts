@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recentFiles } from "../console-files.ts";
-import { clearRuns, findRun, finishNote, listRuns, markSeen, MAX_PINNED, onRunFinish, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
+import { clearRuns, findRun, finishNote, labelRun, listRuns, markSeen, MAX_PINNED, onRunFinish, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary, TAIL_CHARS, type Run } from "../console-runs.ts";
 import { findAll, findLine, firstErrorLine, insertAt, lineAt, keepLines, markPieces, shellWord, stepHistory } from "../web/src/consoleLogic.ts";
 
 let dir = "";
@@ -262,7 +262,7 @@ describe("console finish notice", () => {
     clearRuns(dir);
   });
   test("the note carries the exit code and the last line printed", () => {
-    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, pinned: false, stop: () => {}, interrupt: () => {}, input: () => {} });
+    const mk = (exit: number | null, output: string): Run => ({ id: "x", cwd: dir, paneId: "p1", command: "c", started: 0, ended: 1, exit, output, cut: 0, pendingCr: false, unseen: false, label: "", pinned: false, stop: () => {}, interrupt: () => {}, input: () => {} });
     expect(finishNote(mk(0, "one\ntwo\n"))).toBe("two");
     expect(finishNote(mk(3, "boom\n"))).toBe("exit 3: boom");
     expect(finishNote(mk(0, ""))).toBe("(no output)");
@@ -326,5 +326,19 @@ describe("console share links", () => {
     expect(linkFor(dir, r.id)?.token).toBe(b.token);
     expect(revokeLinks(dir, r.id)).toBe(1);
     expect(linkFor(dir, r.id)).toBeNull();
+  });
+});
+
+describe("console run labels", () => {
+  test("a label is kept with the run, shown in its summary and can be taken away", async () => {
+    const r = startRun(dir, "echo labelled");
+    if (typeof r === "string") throw new Error(r);
+    const done = await finish(r.id);
+    expect(summary(done).label).toBe("");
+    expect(labelRun(dir, r.id, "build step")).toBe(true);
+    expect(summary(findRun(dir, r.id)!).label).toBe("build step");
+    labelRun(dir, r.id, "");
+    expect(summary(findRun(dir, r.id)!).label).toBe("");
+    expect(labelRun(dir, "ffffffff", "x")).toBe(false);
   });
 });

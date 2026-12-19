@@ -7,6 +7,7 @@
 // POST /api/panes/<id>/console/<run>/pin {pinned:boolean} -> {ok}   (a pinned run survives Clear log; 429 past 5 pinned per folder)
 // POST /api/panes/<id>/console/<run>/share   -> {share: {token, expires}}   (a finished run's output as a link anyone can open at /s/<token> for an hour; replaces the run's earlier link)
 // DELETE /api/panes/<id>/console/<run>/share -> {ok}   (the link stops working)
+// POST /api/panes/<id>/console/<run>/label {label:string} -> {ok}   (a name shown beside the command; "" removes it; 80 characters at most)
 // POST /api/panes/<id>/console/<run>/input {line | eof:true | interrupt:true} -> {ok}   (an answer typed to the running command; 409 once it ended)
 // DELETE /api/panes/<id>/console/<run>       -> {ok}   (a finished run; 409 while it runs)
 // DELETE /api/panes/<id>/console             -> {ok}   (every finished run of the folder that is not pinned)
@@ -19,17 +20,17 @@ import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
 import { createLink, linkFor, revokeLinks } from "./console-share.ts";
-import { clearRuns, findRun, listRuns, markSeen, MAX_PINNED, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary } from "./console-runs.ts";
+import { clearRuns, findRun, labelRun, listRuns, markSeen, MAX_LABEL, MAX_PINNED, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary } from "./console-runs.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 export const MAX_COMMAND_CHARS = 4000;
 /** A run's id and what is done to it: `<id>/stop`, `<id>/input`, `<id>/pin`. */
-const ACTION = /\/(stop|input|pin|share)$/;
+const ACTION = /\/(stop|input|pin|share|label)$/;
 
 export async function handleConsole(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input|pin|share))?))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input|pin|share|label))?))?$/);
   if (!m) return null;
   const sub = m[2];
   const remove = req.method === "DELETE";
@@ -86,6 +87,13 @@ export async function handleConsole(req: Request, url: URL, token: string | null
       if (!plainOutput(run).trim()) return fail(400, "There is no output to share.");
       const link = createLink(run, outputFileName(run.command));
       return Response.json({ ok: true, share: { token: link.token, expires: link.expires } });
+    }
+    if (sub.endsWith("/label")) {
+      const typed = (await req.json().catch(() => null)) as { label?: unknown } | null;
+      const label = typeof typed?.label === "string" ? typed.label.trim() : null;
+      if (label === null || label.length > MAX_LABEL || /[\r\n]/.test(label)) return fail(400, `A label is one line of up to ${MAX_LABEL} characters.`);
+      labelRun(cwd, run.id, label);
+      return Response.json({ ok: true });
     }
     if (sub.endsWith("/pin")) {
       const typed = (await req.json().catch(() => null)) as { pinned?: unknown } | null;
