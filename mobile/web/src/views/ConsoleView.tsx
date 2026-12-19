@@ -3,6 +3,7 @@ import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, findAll, insertAt, markPieces, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { copyText } from "../clipboard.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
@@ -167,6 +168,18 @@ export function ConsoleView({ id }: { id: string }) {
     const t = window.getSelection()?.toString() ?? "";
     setSel((m) => (m[rid] === t ? m : { ...m, [rid]: t }));
   };
+  const [copied, setCopied] = useState<string | null>(null); // the run whose output was just copied
+  // All the output the server kept, as the plain text a terminal would show (no colour codes), not only the end the list carries.
+  const copyOutput = async (r: Run) => {
+    try {
+      const whole = full[r.id] ?? (r.shortened ? (await get<{ run: Run }>(`${base}/${r.id}`)).run.output : r.output);
+      await copyText(plainOf(whole));
+      setCopied(r.id);
+      setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 1500);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const askAgent = (r: Run) => {
     const part = (sel[r.id] ?? "").trim() || (full[r.id] ?? r.output).trim();
     if (!part) return setError("Select some of the output first, or the whole of it, to send.");
@@ -204,6 +217,7 @@ export function ConsoleView({ id }: { id: string }) {
             <header>
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}</small>
+              {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
               {r.ended === null ? (
                 <button aria-label="Run again" onClick={() => setLine(r.command)}>Edit</button>
               ) : menu !== r.id ? (
