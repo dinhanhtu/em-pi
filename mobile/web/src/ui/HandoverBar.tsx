@@ -11,6 +11,7 @@ const OTHERS: Record<string, ("omp" | "agy")[]> = { omp: ["agy"], agy: ["omp"], 
  */
 export function HandoverBar({ id, agent, onError }: { id: string; agent: string; onError: (message: string | null) => void }) {
   const [state, setState] = useState<{ to: string; step: "ask" | "busy" } | null>(null);
+  const [listed, setListed] = useState(false);
   useEffect(() => {
     if (state?.step !== "ask") return;
     const t = setTimeout(() => setState(null), 4000);
@@ -32,13 +33,17 @@ export function HandoverBar({ id, agent, onError }: { id: string; agent: string;
     }
   };
 
+  // Several agents to hand over to: shut it is one chip, a tap lists them, and the second tap on one does it.
+  const folded = targets.length > 1 && !listed && state === null;
   return (
     <div className="toolbar chips" role="group" aria-label="Continue in another agent">
-      {targets.map((to) => (
+      {folded && <button className="chip-btn" aria-expanded={false} onClick={() => setListed(true)}>Continue in {"\u25be"}</button>}
+      {!folded && targets.map((to) => (
         <button key={to} className="chip-btn" aria-pressed={state?.to === to} disabled={state?.step === "busy"} onClick={() => void press(to)}>
           {state?.to !== to ? `Continue in ${to}` : state.step === "ask" ? `Hand over to ${to}?` : "Starting…"}
         </button>
       ))}
+      {!folded && targets.length > 1 && state === null && <button className="chip-btn" aria-label="Hide the list" onClick={() => setListed(false)}>{"\u00d7"}</button>}
     </div>
   );
 }
