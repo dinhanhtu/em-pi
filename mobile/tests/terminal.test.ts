@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { attachArgs, Terminals, termPath, ttydArgs, type Launched } from "../terminal.ts";
 import { handleTerminal } from "../terminal-routes.ts";
+import { originAllowed } from "../terminal-origin.ts";
 
 const pane = { paneId: "%7", session: "work" };
 
 describe("terminal commands", () => {
   test("a web terminal joins the pane's session as its own client and lands on the pane", () => {
     expect(attachArgs("work", "%7").join(" ")).toBe("tmux new-session -t work ; set-option destroy-unattached on ; select-window -t %7 ; select-pane -t %7");
-    const args = ttydArgs(4000, "%7", "work");
-    expect(args.slice(0, 8)).toEqual(["ttyd", "-W", "-i", "127.0.0.1", "-p", "4000", "-b", "/term/7"]);
+    const args = ttydArgs("/run/t/7.sock", "%7", "work");
+    expect(args.slice(0, 6)).toEqual(["ttyd", "-W", "-i", "/run/t/7.sock", "-b", "/term/7"]);
     expect(args.slice(-attachArgs("work", "%7").length)).toEqual(attachArgs("work", "%7"));
     expect(termPath("%12")).toBe("/term/12");
   });
@@ -18,7 +19,6 @@ describe("Terminals", () => {
   const killed: string[] = [];
   const made: { args: string[]; exit: () => void }[] = [];
   let clock = 0;
-  let nextPort = 5000;
   let readyFails = false;
   const make = (max = 2) =>
     new Terminals({
@@ -26,12 +26,12 @@ describe("Terminals", () => {
         let exit!: () => void;
         const exited = new Promise<void>((r) => (exit = r));
         made.push({ args, exit });
-        return { kill: () => killed.push(args[5]!), exited };
+        return { kill: () => killed.push(args[3]!), exited };
       },
       ready: async () => {
         if (readyFails) throw new Error("did not start");
       },
-      freePort: async () => nextPort++,
+      socketPath: (n) => `/s/${n}.sock`,
       now: () => clock,
       idleMs: 1000,
       max,
@@ -40,15 +40,14 @@ describe("Terminals", () => {
     killed.length = 0;
     made.length = 0;
     clock = 0;
-    nextPort = 5000;
     readyFails = false;
   });
 
   test("opening a pane twice reuses its ttyd; another pane gets its own", async () => {
     const t = make();
     const a = await t.open(pane);
-    expect((await t.open(pane)).port).toBe(a.port);
-    expect((await t.open({ paneId: "%8", session: "work" })).port).not.toBe(a.port);
+    expect((await t.open(pane)).sock).toBe(a.sock);
+    expect((await t.open({ paneId: "%8", session: "work" })).sock).not.toBe(a.sock);
     expect(made).toHaveLength(2);
     t.closeAll();
   });
@@ -67,7 +66,7 @@ describe("Terminals", () => {
     busy.sockets = 1;
     clock = 5000;
     t.reap();
-    expect(killed).toEqual(["5001"]);
+    expect(killed).toEqual(["/s/8.sock"]);
     expect(t.get("7")).toBeDefined();
     expect(t.get("8")).toBeUndefined();
     t.closeAll();
@@ -77,7 +76,7 @@ describe("Terminals", () => {
     const t = make();
     readyFails = true;
     await expect(t.open(pane)).rejects.toThrow("did not start");
-    expect(killed).toEqual(["5000"]);
+    expect(killed).toEqual(["/s/7.sock"]);
     expect(t.get("7")).toBeUndefined();
   });
 
@@ -87,7 +86,8 @@ describe("Terminals", () => {
     made[0]!.exit();
     await Bun.sleep(0);
     expect(t.get("7")).toBeUndefined();
-    expect((await t.open(pane)).port).toBe(5001);
+    await t.open(pane);
+    expect(made).toHaveLength(2);
     t.closeAll();
   });
 });
@@ -111,5 +111,35 @@ describe("terminal routes", () => {
     expect(((await call("/term/7/", "t", auth)) as Response).status).toBe(404);
     expect(((await call("/api/panes/nope/terminal", "t", { ...auth, method: "POST" })) as Response).status).toBe(400);
     expect(((await call("/api/panes/%257/terminal", "t", auth)) as Response).status).toBe(405); // GET on a POST route
+  });
+});
+
+describe("terminal websocket origin", () => {
+  const upgrade = (origin: string | null, extra: Record<string, string> = {}) =>
+    new Request("http://dash.local:4790/term/7/ws", { headers: { upgrade: "websocket", host: "dash.local:4790", ...(origin ? { origin } : {}), ...extra } });
+  const allowed = (r: Request, pub = "") => originAllowed(r, new URL(r.url), pub);
+
+  test("the dashboard's own page, the public address and a tunnel host are allowed", () => {
+    expect(allowed(upgrade("http://dash.local:4790"))).toBe(true);
+    expect(allowed(upgrade("https://em.example.com"), "https://em.example.com")).toBe(true);
+    expect(allowed(upgrade("https://em.example.com", { "x-forwarded-host": "em.example.com" }))).toBe(true);
+  });
+
+  test("another site is refused, and so is a malformed Origin", () => {
+    expect(allowed(upgrade("https://evil.example"))).toBe(false);
+    expect(allowed(upgrade("http://dash.local:4791"))).toBe(false);
+    expect(allowed(upgrade("null"))).toBe(false);
+  });
+
+  test("a client that sends no Origin is not a browser page and passes", () => {
+    expect(allowed(upgrade(null))).toBe(true);
+  });
+
+  test("the route answers 403 to a cross-site upgrade before it looks for a terminal", async () => {
+    const r = upgrade("https://evil.example", { authorization: "Bearer t" });
+    const res = (await handleTerminal(r, new URL(r.url), {} as never, "t")) as Response;
+    expect(res.status).toBe(403);
+    const same = upgrade("http://dash.local:4790", { authorization: "Bearer t" });
+    expect(((await handleTerminal(same, new URL(same.url), {} as never, "t")) as Response).status).toBe(404);
   });
 });

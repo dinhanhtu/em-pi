@@ -960,9 +960,9 @@ The live **Terminal** view (ttyd) is opened from *Open a project* → *term* (it
 since the pane reads through *Screen* / *Transcript* and types through *Console*).
 
 - **Terminal** (`POST /api/panes/:id/terminal`, then `/term/<n>/`): starts `ttyd` for that pane
-  and opens it in the page, typeable. ttyd listens on 127.0.0.1 only; the dashboard proxies
-  HTTP and the websocket and requires the same token as every write route, so it works through
-  the tunnel. It runs `tmux new-session -t <session>` (a second client in the pane's session
+  and opens it in the page, typeable. ttyd listens on a unix socket in a private (0700) directory, not on a TCP port; the dashboard
+  proxies HTTP and the websocket, requires the same token as every write route and refuses a
+  websocket whose `Origin` is another site, so it works through the tunnel. It runs `tmux new-session -t <session>` (a second client in the pane's session
   group, so the desktop client's current window does not move), selects the pane's window and
   pane, and drops that client when the page closes. tmux sizes a window to its smallest client:
   while the phone is attached, the desktop window shrinks to the phone's width, and returns on

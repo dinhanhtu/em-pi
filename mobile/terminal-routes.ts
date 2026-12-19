@@ -1,11 +1,15 @@
-// HTTP and websocket routes for pane terminals. ttyd listens on loopback only; everything
-// reaches it through here, behind the same token as the rest of the dashboard.
+// HTTP and websocket routes for pane terminals. ttyd listens on a unix socket in a private directory;
+// everything reaches it through here, behind the same token as the rest of the dashboard.
 // POST /api/panes/:id/termkey {key|text|line} sends a key a phone keyboard lacks, or a command line to a shell prompt (term-keys.ts).
 
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { PANE_ID_RE, launchHost } from "./agents.ts";
 import { requireWrite } from "./auth.ts";
 import { Terminals, termPath, type Launcher } from "./terminal.ts";
+import { originAllowed } from "./terminal-origin.ts";
 import { termKey } from "./term-keys.ts";
 import { tmuxStatus } from "./tmux-check.ts";
 import { backend, listPanes, sendKey, sendLiteralLine, sendText } from "./panes.ts";
@@ -15,17 +19,22 @@ const ttydBin = (): string => process.env.TTYD_BIN ?? "ttyd";
 
 const launch: Launcher = (args) => Bun.spawn(args, { stdout: "ignore", stderr: "ignore", stdin: "ignore" });
 
-async function freePort(): Promise<number> {
-  const probe = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
-  const port = probe.port;
-  probe.stop(true);
-  return port;
+// mkdtemp makes the directory 0700, so only this user can reach the sockets inside it.
+let sockDir: string | null = null;
+function socketPath(n: string): string {
+  sockDir ??= mkdtempSync(join(process.env.XDG_RUNTIME_DIR ?? tmpdir(), "em-pi-term-"));
+  const sock = join(sockDir, `${n}.sock`);
+  rmSync(sock, { force: true }); // a socket left by an earlier ttyd of this pane would make the new one fail to bind
+  return sock;
 }
 
-async function ready(port: number, path: string): Promise<void> {
+async function ready(sock: string, path: string): Promise<void> {
   for (let i = 0; i < 30; i++) {
     try {
-      if ((await fetch(`http://127.0.0.1:${port}${path}/`)).ok) return;
+      if ((await fetch(`http://localhost${path}/`, { unix: sock } as RequestInit)).ok) {
+        chmodSync(sock, 0o600); // ttyd creates it group-writable
+        return;
+      }
     } catch {
       // Not listening yet.
     }
@@ -34,8 +43,11 @@ async function ready(port: number, path: string): Promise<void> {
   throw new Error("The terminal did not start (is ttyd installed?).");
 }
 
-export const terminals = new Terminals({ launch, ready, freePort, ttyd: ttydBin() });
-process.on("exit", () => terminals.closeAll());
+export const terminals = new Terminals({ launch, ready, socketPath, ttyd: ttydBin() });
+process.on("exit", () => {
+  terminals.closeAll();
+  if (sockDir) rmSync(sockDir, { recursive: true, force: true });
+});
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
     terminals.closeAll();
@@ -94,17 +106,19 @@ export async function handleTerminal(req: Request, url: URL, srv: Server<WsData>
     }
   }
 
+  const upgrading = req.headers.get("upgrade")?.toLowerCase() === "websocket";
+  if (upgrading && !originAllowed(req, url)) return fail(403, "Cross-site terminal connections are refused.");
   const term = terminals.get(proxied![1]!);
   if (!term) return fail(404, "No terminal is open for this pane.");
   term.lastSeen = Date.now();
   const suffix = `${url.pathname}${url.search}`;
-  if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
-    const ok = srv.upgrade(req, { data: { n: term.n, upstreamUrl: `ws://127.0.0.1:${term.port}${suffix}`, pending: [] } });
+  if (upgrading) {
+    const ok = srv.upgrade(req, { data: { n: term.n, upstreamUrl: `ws+unix://${term.sock}:${suffix}`, pending: [] } });
     return ok ? "upgraded" : fail(400, "Upgrade failed.");
   }
   const body = req.method === "GET" || req.method === "HEAD" ? undefined : req.body;
   try {
-    const res = await fetch(`http://127.0.0.1:${term.port}${suffix}`, { method: req.method, headers: copy(req.headers, STRIP_REQUEST), body, ...(body ? { duplex: "half" } : {}) } as RequestInit);
+    const res = await fetch(`http://localhost${suffix}`, { unix: term.sock, method: req.method, headers: copy(req.headers, STRIP_REQUEST), body, ...(body ? { duplex: "half" } : {}) } as RequestInit);
     return new Response(res.body, { status: res.status, headers: copy(res.headers, STRIP_RESPONSE) });
   } catch (err) {
     return fail(502, `Terminal unreachable: ${(err as Error).message}`);
