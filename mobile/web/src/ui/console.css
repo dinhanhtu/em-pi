@@ -26,3 +26,4 @@
 .find-bar button { flex: none; min-height: 44px; min-width: 44px; }
 .console-run pre mark { background: var(--user-bg); color: inherit; border-radius: 2px; }
 .console-run pre mark.cur { background: var(--accent); color: var(--bg); }
+.console-run header .fold { min-width: 44px; padding: 0; }

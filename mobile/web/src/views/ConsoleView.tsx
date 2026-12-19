@@ -88,6 +88,7 @@ export function ConsoleView({ id }: { id: string }) {
   const [uploading, setUploading] = useState(0);
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
   const [sent, setSent] = useState<string | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set()); // runs shown as their header only
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
   const [find, setFind] = useState<string | null>(null); // the text being looked for in the outputs; null while the bar is shut
   const [look, setAtMatch] = useState(Infinity); // the match looked at, counted over every run's output from the top; past the end means the last
@@ -110,7 +111,7 @@ export function ConsoleView({ id }: { id: string }) {
     return () => clearInterval(t);
   }, [wholeKey, base]);
   const query = find ?? "";
-  const counts = useMemo(() => runs.map((r) => (query ? findAll(plainOf(full[r.id] ?? r.output), query).length : 0)), [runs, full, query]);
+  const counts = useMemo(() => runs.map((r) => (query && !folded.has(r.id) ? findAll(plainOf(full[r.id] ?? r.output), query).length : 0)), [runs, full, query, folded]);
   const total = counts.reduce((a, b) => a + b, 0);
   const here = Math.min(look, total - 1);
   const step1 = (d: 1 | -1) => setAtMatch(total === 0 ? 0 : (here + d + total) % total);
@@ -217,6 +218,7 @@ export function ConsoleView({ id }: { id: string }) {
         {runs.map((r, i) => (
           <section key={r.id} className={`console-run${r.exit ? " failed" : ""}`}>
             <header>
+              {(full[r.id] ?? r.output) && <button className="fold" aria-expanded={!folded.has(r.id)} aria-label={folded.has(r.id) ? "Show this output" : "Hide this output"} onClick={() => setFolded((s) => { const n = new Set(s); if (!n.delete(r.id)) n.add(r.id); return n; })}>{folded.has(r.id) ? "\u25b8" : "\u25be"}</button>}
               <code>$ {r.command}</code>
               <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}{r.pinned ? " · pinned" : ""}</small>
               {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
@@ -237,9 +239,9 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               )}
             </header>
-            {(full[r.id] ?? r.output) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
-            {r.ended === null && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
-            {r.shortened && full[r.id] === undefined && (
+            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={() => keepSel(r.id)} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
+            {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
+            {r.shortened && full[r.id] === undefined && !folded.has(r.id) && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
             )}
           </section>
