@@ -6,7 +6,7 @@ import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { MathBlock, MathInline } from "./Math.tsx";
 import { PathCode } from "./PathCode.tsx";
-import { chatPane, pathOfCode } from "../pathLogic.ts";
+import { chatPane, pathOfCode, splitPaths } from "../pathLogic.ts";
 
 // A small subset on purpose: fenced code, math, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
@@ -55,7 +55,8 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
       return <a key={k} href="#" className="md-doc" onClick={(e) => (e.preventDefault(), go())}>{rel[1]}</a>;
     }
     if (part.length > 2 && part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <em key={k}>{inline(part.slice(1, -1), k, files)}</em>;
-    return part;
+    const pane = chatPane(location.hash);
+    return pane ? splitPaths(part).map((t, j) => (t.path ? <PathCode key={`${k}p${j}`} pane={pane} code={t.text} path={t.path} /> : t.text)) : part;
   });
 }
 

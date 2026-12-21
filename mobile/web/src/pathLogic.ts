@@ -3,7 +3,8 @@
 import { parseHash } from "./hash.ts";
 
 /** A bare file name (no folder) is only taken for a path with one of these endings, so `e.g.` or `example.com` stay text. */
-const BARE_EXT = /\.(?:ts|tsx|js|jsx|mjs|json|md|java|kt|kts|css|html|rs|py|sh|ya?ml|toml|xml|txt|lock|apk|png|jpe?g|svg|log)$/i;
+const EXTENSIONS = "ts|tsx|js|jsx|mjs|json|md|java|kt|kts|css|html|rs|py|sh|ya?ml|toml|xml|txt|lock|apk|png|jpe?g|svg|log";
+const BARE_EXT = new RegExp(`\\.(?:${EXTENSIONS})$`, "i");
 const SEGMENT = /^[\w@+.-]+$/;
 
 export interface CodePath {
@@ -40,4 +41,28 @@ export function relativeTo(root: string, p: CodePath): CodePath | null {
   const base = root.replace(/\/+$/, "");
   if (p.path === base) return { path: "", dir: true };
   return p.path.startsWith(`${base}/`) ? { path: p.path.slice(base.length + 1), dir: p.dir } : null;
+}
+
+// A folder path, or a bare file name with a known ending, standing apart from other words and not part of a URL or an e-mail address.
+const IN_TEXT = new RegExp(
+  `(?<![\\w/.:@+-])(?:\\.?/)?(?:[\\w@+.-]+(?:/[\\w@+.-]+)+/?|[\\w+-][\\w+.-]*\\.(?:${EXTENSIONS}))(?::\\d+(?::\\d+)?)?(?![\\w@/-])`,
+  "gi",
+);
+
+export type TextPart = { text: string; path?: CodePath };
+
+/** Prose cut into plain text and the project paths it names. A path in prose must end in a real extension (`.ts`, not `.5`), or in `/`, so "and/or" and "1/2.5" stay words; a full stop that ends the sentence is not part of the path. */
+export function splitPaths(text: string): TextPart[] {
+  const out: TextPart[] = [];
+  let at = 0;
+  for (const m of text.matchAll(IN_TEXT)) {
+    const trimmed = m[0].replace(/[.,;]+$/, "");
+    const path = /(?:^|\/)[^/]*\.[A-Za-z]\w{0,7}(?::\d+(?::\d+)?)?$|\/$/.test(trimmed) ? pathOfCode(trimmed) : null;
+    if (!path) continue;
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    out.push({ text: trimmed, path });
+    at = m.index + trimmed.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
 }
