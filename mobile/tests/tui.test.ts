@@ -4,7 +4,7 @@ import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
 import { answerOf, openForm, toggle } from "../tui/gate-form.ts";
 import { renderApp } from "../tui/render.ts";
-import { clip, frame, pad, parseKeys, visible, wrap } from "../tui/term.ts";
+import { Screen, clip, frame, pad, parseKeys, visible, wrap } from "../tui/term.ts";
 import { windowStart } from "../tui/views.ts";
 
 const gate = (over: Partial<GateItem> = {}): GateItem => ({ id: "g1", routine: "r", run: "k", step: "s", title: "Which?", body: "b", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], multi: false, min: 1, created: new Date().toISOString(), expires: null, status: "open", answer: null, ...over });
@@ -31,6 +31,21 @@ describe("keys and text fitting", () => {
     expect(wrap("x".repeat(25), 10).map((l) => l.length)).toEqual([10, 10, 5]);
   });
 
+  test("the screen sends only the rows that changed, nothing for an equal frame, and everything again at a new size", () => {
+    const screen = new Screen();
+    const first = screen.paint(["one", "two", "three"], 80, 24);
+    expect(first).toContain("one");
+    expect(first).toContain("three");
+    expect(screen.paint(["one", "two", "three"], 80, 24)).toBe("");
+    const second = screen.paint(["one", "TWO", "three"], 80, 24);
+    expect(second).toContain("\x1b[2;1H");
+    expect(second).toContain("TWO");
+    expect(second).not.toContain("one");
+    expect(second).not.toContain("three");
+    // A shorter frame blanks the rows it no longer has.
+    expect(screen.paint(["one", "TWO"], 80, 24)).toContain("\x1b[3;1H\x1b[K");
+    expect(screen.paint(["one", "TWO"], 100, 24)).toContain("one");
+  });
   test("a frame never has more lines than the screen", () => {
     expect(frame(["a", "b", "c"], 2).match(/\r\n/g)).toHaveLength(1);
   });

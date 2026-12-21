@@ -98,3 +98,33 @@ export const LEAVE_SCREEN = "\x1b[?25h\x1b[?1049l";
 
 /** A frame of lines as one write: each line cleared to its end, the rest of the screen cleared. */
 export const frame = (lines: string[], height: number): string => `\x1b[H${lines.slice(0, height).map((l) => `${l}\x1b[K`).join("\r\n")}\x1b[J`;
+
+const SYNC_ON = "\x1b[?2026h";
+const SYNC_OFF = "\x1b[?2026l";
+
+/**
+ * Paints frames without the flicker of rewriting the whole screen on every poll: only the rows that changed are sent, a frame
+ * equal to the last is not sent at all, and each write is one synchronized update (terminals that lack it ignore the markers).
+ * A new size repaints everything, since the terminal may have reflowed what was on it. Every row starts from a plain style so
+ * a row left unwritten cannot inherit a colour from one that changed.
+ */
+export class Screen {
+  private shown: string[] | null = null;
+  private size = "";
+
+  paint(lines: string[], width: number, height: number): string {
+    const next = lines.slice(0, height).map((l) => `\x1b[0m${l}`);
+    const prev = this.shown;
+    const size = `${width}x${height}`;
+    this.shown = next;
+    if (!prev || size !== this.size) {
+      this.size = size;
+      return SYNC_ON + frame(next, height) + SYNC_OFF;
+    }
+    let out = "";
+    for (let row = 0; row < Math.max(next.length, prev.length); row++) {
+      if (next[row] !== prev[row]) out += `\x1b[${row + 1};1H${next[row] ?? ""}\x1b[K`;
+    }
+    return out ? SYNC_ON + out + SYNC_OFF : "";
+  }
+}

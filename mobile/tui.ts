@@ -6,7 +6,7 @@ import { loadToken } from "./auth.ts";
 import { Api } from "./tui/api.ts";
 import { App } from "./tui/app.ts";
 import { renderApp } from "./tui/render.ts";
-import { ENTER_SCREEN, LEAVE_SCREEN, frame, parseKeys } from "./tui/term.ts";
+import { ENTER_SCREEN, LEAVE_SCREEN, Screen, parseKeys } from "./tui/term.ts";
 
 function option(name: string): string | undefined {
   const i = Bun.argv.indexOf(name);
@@ -25,9 +25,12 @@ if (!process.stdin.isTTY || !process.stdout.isTTY) {
 const api = new Api((option("--url") ?? process.env.EM_PI_URL ?? "http://127.0.0.1:4790").replace(/\/$/, ""), option("--token") ?? loadToken());
 const size = () => ({ w: process.stdout.columns || 80, h: process.stdout.rows || 24 });
 let dirty = false;
+const screen = new Screen();
 const draw = () => {
   dirty = false;
-  process.stdout.write(frame(renderApp(app), size().h));
+  const { w, h } = size();
+  const out = screen.paint(renderApp(app), w, h);
+  if (out) process.stdout.write(out);
 };
 const redraw = () => {
   // Several changes in one turn are one write.
