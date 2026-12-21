@@ -5,7 +5,7 @@ import { diagramOf } from "../diagrams.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { MathBlock, MathInline } from "./Math.tsx";
-import { openInExplorer } from "../pathLinks.ts";
+import { PathCode } from "./PathCode.tsx";
 import { chatPane, pathOfCode } from "../pathLogic.ts";
 
 // A small subset on purpose: fenced code, math, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
@@ -34,7 +34,7 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
       const code = part.slice(1, -1);
       const pane = chatPane(location.hash);
       const path = pane ? pathOfCode(code) : null;
-      if (pane && path) return <code key={k} className="path" role="link" tabIndex={0} onClick={() => openInExplorer(pane, path)} onKeyDown={(e) => e.key === "Enter" && openInExplorer(pane, path)}>{code}</code>;
+      if (pane && path) return <PathCode key={k} pane={pane} code={code} path={path} />;
       return <code key={k}>{code}</code>;
     }
     if (part.startsWith("$$") && part.endsWith("$$") && part.length > 4) {
