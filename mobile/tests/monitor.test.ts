@@ -45,6 +45,11 @@ describe("monPanes", () => {
     expect(projectOf("/srv/other/app", "/home/t/Develop")).toBe("app");
   });
 
+  test("an unnamed pane carries its session title, a named one does not", () => {
+    const [bare, named] = monPanes([row({ sessionTitle: "PKF86: Review the SRS" }), row({ paneId: "%2", name: "mine", sessionTitle: "PKF86: Review the SRS" })], 1000);
+    expect([bare!.title, named!.title]).toEqual(["PKF86: Review the SRS", null]);
+  });
+
   test("keeps agent panes only, names them by folder, and measures a working pane from its run start", () => {
     const [p, ...rest] = monPanes([row({}), row({ paneId: "%2", agent: null })], 1000);
     expect(rest).toEqual([]);

@@ -24,6 +24,7 @@ function PaneRow({ p }: { p: MonPane }) {
   return (
     <button className={`mon-pane ${p.status}`} onClick={() => go(paneHash(p.paneId))}>
       <strong>{p.name}</strong>
+      {p.title && <span className="mon-title">{p.title}</span>}
       <small>{bits.join(" · ")}</small>
     </button>
   );

@@ -13,6 +13,7 @@ export interface MonPane {
   changed: number;
   ahead: number;
   lastPrompt: string | null;
+  title?: string | null;
 }
 
 export interface MonIssue {

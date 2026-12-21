@@ -20,6 +20,8 @@ export interface MonPane {
   changed: number;
   ahead: number;
   lastPrompt: string | null;
+  /** What omp titled the session of a pane that has no name of its own; a name already says what the pane is. */
+  title?: string | null;
 }
 
 export type IssueKind = "waiting" | "task" | "context" | "unpushed" | "long" | "quota";
@@ -74,6 +76,7 @@ export interface SnapRow {
   lastChange: number;
   runStart: number | null;
   lastPrompt: string | null;
+  sessionTitle?: string | null;
   context: { tokens: number; window?: number | null; model?: string | null } | null;
   git: { branch: string | null; changed: number; ahead: number } | null;
 }
@@ -109,6 +112,7 @@ export function monPanes(rows: SnapRow[], now: number, root: string = projectsRo
         changed: p.git?.changed ?? 0,
         ahead: p.git?.ahead ?? 0,
         lastPrompt: p.lastPrompt,
+        title: p.name ? null : p.sessionTitle ?? null,
       };
     });
 }
