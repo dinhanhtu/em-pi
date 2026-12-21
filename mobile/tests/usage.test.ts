@@ -193,6 +193,7 @@ describe("what the page names", () => {
     expect(worthReporting(410, "/api/panes/%251/ask", "POST")).toBe(false);
     expect(worthReporting(409, "/api/panes/%251/ask", "POST")).toBe(true);
     expect(worthReporting(403, "/api/panes/%251/account", "GET")).toBe(false);
+    expect(worthReporting(404, "/api/panes/%251/account", "GET")).toBe(false);
     expect(worthReporting(404, "/api/sessions/019e12ab-4c", "GET")).toBe(false);
     expect(worthReporting(404, "/api/panes/%251/explorer/file?path=a%2Fb.md", "GET")).toBe(false);
     expect(worthReporting(500, "/api/panes/%251/explorer/file?path=a%2Fb.md", "GET")).toBe(true);
