@@ -30,3 +30,9 @@ test("the line under a pane wraps over two rows, ends in an ellipsis past that, 
   }
   expect(paneItems(many, 3, 7, 40).map(plain).join("\n")).toMatch(/em-pi/);
 });
+
+test("an unnamed pane lists its session title under its project, a named one does not", () => {
+  const titled = { ...pane(null), sessionTitle: "CMPT: Update em-autocompact extension" } as Pane;
+  expect(paneItems([titled], 0, 10, 80).map(plain).join("\n")).toContain("CMPT: Update em-autocompact extension");
+  expect(paneItems([{ ...titled, name: "mine" } as Pane], 0, 10, 80).map(plain).join("\n")).not.toContain("CMPT");
+});

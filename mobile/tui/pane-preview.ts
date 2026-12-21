@@ -1,6 +1,10 @@
 import { clip, wrap } from "./term.ts";
 import { PALETTE, paintRow, t } from "./theme.ts";
 
+/** What omp titled an unnamed pane's session, one row under its title as on the phone's card; a name already says what the pane is. */
+export const sessionTitleRow = (title: string, on: boolean, w: number): string =>
+  on ? paintRow(`${t.blue("│")}   ${t.cyan(title)}`, w, PALETTE.brushedTitanium) : clip(`    ${t.cyan(title)}`, w);
+
 /**
  * The line under a pane in the list, over up to two rows instead of cut at the edge: what was last asked or answered is a sentence.
  * The selected pane's rows are lit and `mark` leads them, as `s` does for the message it can send.

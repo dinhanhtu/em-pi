@@ -5,7 +5,7 @@ import { sortRuns } from "../web/src/routineLogic.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
-import { previewRows } from "./pane-preview.ts";
+import { previewRows, sessionTitleRow } from "./pane-preview.ts";
 import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
 import { fillBg, fg, PALETTE, paintRow, selectRow, t } from "./theme.ts";
@@ -87,6 +87,7 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
       .filter(Boolean)
       .join(t.muted(" · "));
     const out = [selectRow(`${DOT[p.status]} ${pin}${t.bold(paneTitle(p))}  ${facts}`, on, w)];
+    if (!p.name && p.sessionTitle) out.push(sessionTitleRow(p.sessionTitle, on, w));
     const preview = (p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ").trim();
     const offer = on ? paneSuggestion(p) : null; // the agent's own next message, sent from here with `s`
     out.push(...previewRows(offer ?? preview, offer ? "s" : "", on, w));
