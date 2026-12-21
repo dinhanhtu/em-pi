@@ -53,6 +53,13 @@
             android:layout_height="48dp"
             android:text="@string/pair_with_link" />
 
+        <Button
+            android:id="@+id/access"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/sign_in_access" />
+
         <TextView
             android:id="@+id/status"
             android:layout_width="match_parent"

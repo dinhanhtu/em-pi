@@ -3,6 +3,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { accessConfig, accessEmail } from "./access-login.ts";
 import { CONFIG_DIR, authedDevice, isAuthed, requireWrite } from "./auth.ts";
 import { devices } from "./devices.ts";
 import { PairingCodes } from "./pairing.ts";
@@ -41,6 +42,15 @@ export async function handlePairing(req: Request, url: URL, token: string | null
   if (path === "/pair" && req.method === "GET") {
     const code = url.searchParams.get("code") ?? "";
     if (!token || !codes.consume(code)) return loginPage("This pairing code has expired or was already used. Make a new QR code.", 410);
+    const { token: own } = devices().add(deviceName(url.searchParams.get("name"), req.headers.get("user-agent") ?? ""));
+    return new Response(null, { status: 302, headers: { location: "/", "set-cookie": sessionCookie(own, req, url, YEAR_S) } });
+  }
+
+  // Cloudflare Access has already asked for the owner's email PIN by the time a request reaches this path.
+  if (path === "/access-login" && req.method === "GET") {
+    const config = accessConfig(configDir);
+    if (!config) return json(404, { ok: false, error: "not found" });
+    if (!(await accessEmail(req, config))) return loginPage("Cloudflare Access did not vouch for this request.", 403);
     const { token: own } = devices().add(deviceName(url.searchParams.get("name"), req.headers.get("user-agent") ?? ""));
     return new Response(null, { status: 302, headers: { location: "/", "set-cookie": sessionCookie(own, req, url, YEAR_S) } });
   }

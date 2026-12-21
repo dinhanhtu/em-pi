@@ -14,6 +14,11 @@ needs no camera permission and has no camera code. Needs Google Play services. T
 4. Revoking the device in **Devices** makes the dashboard answer 401: the app forgets the server and shows the
    pairing screen again.
 
+**No other device.** Type the server's address (`em-pi.ninosh.us`) in the link box and tap **Sign in with Cloudflare Access**
+(`AccessLink`). Cloudflare Access asks for the owner's email PIN on `/access-login` only, and the server signs the phone in
+after checking Access's signed token (`mobile/access-login.ts`). It needs `~/.config/em-pi/access.json`
+(`{"team": "<org>.cloudflareaccess.com", "aud": "<application AUD tag>", "emails": ["owner@example.com"]}`); without it the route is a 404.
+
 **Second address.** A phone paired on a Tailscale (or https) address asks the server for its public URL (`/api/public-url`,
 `~/.config/em-pi/public-url`) and keeps it as a fallback, only when it is https and was learned over https or the
 tailnet (`Fallback.accept`). When the paired address does not answer (launch, a tapped notification, or while the page

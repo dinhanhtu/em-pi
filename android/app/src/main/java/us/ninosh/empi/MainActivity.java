@@ -241,6 +241,10 @@ public final class MainActivity extends Activity {
                 EditText link = pairScreen.findViewById(R.id.link);
                 handleLink(link.getText().toString());
             });
+            pairScreen.findViewById(R.id.access).setOnClickListener(v -> {
+                EditText link = pairScreen.findViewById(R.id.link);
+                signInWithAccess(link.getText().toString());
+            });
             root.addView(pairScreen, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         pairScreen.setVisibility(View.VISIBLE);
@@ -269,6 +273,19 @@ public final class MainActivity extends Activity {
         pairScreen.setVisibility(View.GONE);
         webView().setVisibility(View.VISIBLE);
         web.loadUrl(link.withName(Build.MANUFACTURER + " " + Build.MODEL));
+    }
+
+    /** No second device to scan from: Cloudflare Access asks for the owner's email PIN, then the server signs this phone in. */
+    private void signInWithAccess(String raw) {
+        AccessLink link = AccessLink.parse(raw);
+        if (link == null) {
+            showPairScreen(getString(R.string.bad_address));
+            return;
+        }
+        pendingOrigin = link.origin;
+        pairScreen.setVisibility(View.GONE);
+        webView().setVisibility(View.VISIBLE);
+        web.loadUrl(link.url(Build.MANUFACTURER + " " + Build.MODEL));
     }
 
     // ---- dashboard ------------------------------------------------------------------------------------------
@@ -321,6 +338,9 @@ public final class MainActivity extends Activity {
             // leaving it. Sending it to the browser would leave a blank frame in a page that stays ours.
             if (!request.isForMainFrame()) return false;
             if (originOf(request.getUrl()).equals(server())) return false;
+            // Signing in through Access passes through its own page (the email PIN), which must stay in this WebView
+            // for the cookie it sets to come back to the server's sign-in.
+            if (pendingOrigin != null && "https".equals(request.getUrl().getScheme()) && AccessLink.isAccessHost(request.getUrl().getHost())) return false;
             // The page is only ours on the paired server: everything else opens in the browser.
             startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
             return true;
@@ -377,7 +397,8 @@ public final class MainActivity extends Activity {
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
             if (!request.isForMainFrame()) return;
             int status = response.getStatusCode();
-            if ("/pair".equals(request.getUrl().getPath()) && status >= 400) {
+            String path = request.getUrl().getPath();
+            if (("/pair".equals(path) || "/access-login".equals(path)) && status >= 400) {
                 pendingOrigin = null;
                 showPairScreen(getString(R.string.pair_failed));
             } else if (status == 401 && pendingOrigin == null) {
@@ -607,6 +628,11 @@ public final class MainActivity extends Activity {
     }
 
     private void goBackOrFinish() {
+        if (pendingOrigin != null) { // a sign-in that is not finished: back to the choices, not out of the app
+            pendingOrigin = null;
+            showPairScreen(null);
+            return;
+        }
         if (web != null && web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack();
         else finish();
     }

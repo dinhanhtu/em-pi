@@ -1,10 +1,12 @@
 <resources>
     <string name="app_name">em-pi</string>
     <string name="pair_title">Pair with em-pi</string>
-    <string name="pair_help">On the computer run <b>bun run mobile:pair</b>, or open <b>Devices</b> in the dashboard and tap <b>Show QR code</b>. Then scan it here.</string>
+    <string name="pair_help">On the computer run <b>bun run mobile:pair</b>, or open <b>Devices</b> in the dashboard and tap <b>Show QR code</b>. Then scan it here. With no other device, type the server\'s address (like em-pi.ninosh.us) below and sign in with Cloudflare Access.</string>
     <string name="scan">Scan QR code</string>
-    <string name="paste_hint">Or paste the pairing link</string>
+    <string name="paste_hint">Pairing link, or the server address</string>
     <string name="pair_with_link">Pair</string>
+    <string name="sign_in_access">Sign in with Cloudflare Access</string>
+    <string name="bad_address">That is not an https server address, like em-pi.ninosh.us.</string>
     <string name="bad_link">That is not an em-pi pairing link.</string>
     <string name="wording_title">Wording helper</string>
     <string name="wording_confirm">Send the text you write in the dashboard, and your Wording token, to %1$s? Only do this for your own computer.</string>
