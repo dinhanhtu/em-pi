@@ -312,6 +312,8 @@ Tests: `bun test mobile/tests`.
 
 An agent's replies are shown as Markdown: tables (scrolling sideways when wide, with column alignment), `##` headings, bullet and numbered lists, `>` quotes, rules, `[links](https://…)` and bare `https://…` addresses (http and https only; a trailing full stop or comma stays outside the link; your own messages link them too), `code` (green), **bold**, *italic* and fenced code, plus colour: `:::note|tip|important|warning|caution|insight Title` … `:::` callouts (each its own colour, folding to its title when the title is tapped; a nested one takes more colons, one may hold code fences, and an unclosed one stays text until its `:::` arrives), and inline `$\textcolor{red}{words}$`, `\colorbox` and `\fcolorbox` as coloured text (bare colour names or hex; other `$…$` TeX goes to KaTeX; money like `$5 and $6` stays text). It is built as React nodes, never HTML, so agent output cannot inject markup; *Copy* still copies the text as the agent wrote it.
 
+In a pane's chat a project path (`mobile/server.ts`, `src/a.ts:12`, a folder ending in `/`, or an absolute path inside the pane's project) is a tap that opens it in that pane's Explorer, in a reply, in `code`, and in your own messages. A bare name needs a known ending (`.ts`, `.md` …) and a path outside the project stays text.
+
 Spec: `specs/002-session-transcripts/`.
 
 - **Project label.** Every pane card and the pane view header show the project
