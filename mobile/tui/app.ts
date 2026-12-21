@@ -14,6 +14,7 @@ import { answerApproval, approvalChoice, readApproval, type PaneApproval } from 
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { closeAgent, closePrompt } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
+import { paneSession } from "./pane-transcript.ts";
 import { paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
@@ -43,7 +44,7 @@ export type Mode =
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
-  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number }
+  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
   | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
@@ -180,6 +181,11 @@ export class App {
       m.from = 0;
       this.redraw();
     }
+  }
+
+  /** The agent in a pane, if any: only those have a transcript, as only those show the phone's Transcript button. */
+  paneAgent(id: string): string | null {
+    return this.panes.find((p) => p.paneId === id)?.agent ?? null;
   }
 
   private selectedPane(): Pane | undefined {
@@ -439,10 +445,34 @@ export class App {
   private async readKey(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
-    if (k === "q" || k === "esc") this.mode = { k: "list" };
-    else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
-    else if (k === "p") await this.openSessionPane(m.id);
+    if (m.typing != null) return this.readTyping(m, k);
+    if (k === "i" && m.back?.k === "pane") m.typing = "";
+    else if (k === "q" || k === "esc") {
+      this.mode = m.back ?? { k: "list" };
+      if (this.mode.k === "pane") await this.peek(); // the pane went on while the transcript was open
+    } else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
+    else if (k === "p" && !m.back) await this.openSessionPane(m.id);
     else if (k === "o") await this.older();
+  }
+
+  /** Typing in a pane's transcript sends to that pane, as typing on its screen does. */
+  private async readTyping(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
+    const text = m.typing ?? "";
+    if (k === "esc") m.typing = null;
+    else if (k === "enter") {
+      m.typing = null;
+      const pane = m.back?.k === "pane" ? m.back.id : null;
+      if (pane && text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text })))) this.say("Sent to the pane.");
+    } else if (k === "backspace") m.typing = [...text].slice(0, -1).join("");
+    else if ([...k].length === 1) m.typing = text + k;
+  }
+
+  /** `T` in an agent pane: its conversation as a transcript, the view the phone opens a pane on. `q` goes back to the screen. */
+  private async openTranscript(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const s = await paneSession(this.api, m.id);
+    if ("note" in s) return this.say(s.note, true);
+    const r = await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(`/api/sessions/${encodeURIComponent(s.id)}?limit=60`));
+    if (r && this.mode === m) this.mode = { k: "read", id: s.id, title: `${m.title} · transcript`, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
   /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, h history, o output, p pane, Esc back. */
@@ -594,6 +624,10 @@ export class App {
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
     else if (k === "l") this.openLater(m);
+    else if (k === "T") {
+      if (this.paneAgent(m.id)) await this.openTranscript(m);
+      else this.say("Only a pane running an agent has a transcript.", true);
+    }
     else if (k === "Q") await this.showQueued(m);
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {

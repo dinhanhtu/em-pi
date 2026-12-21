@@ -67,7 +67,7 @@ export function renderApp(app: App): string[] {
             ? "Enter send · Esc cancel"
             : m.ask?.typing != null
               ? answer.replace(/ · $/, "")
-              : `${answer}↑↓ scroll · i type · / find · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+              : `${answer}↑↓ scroll · i type · / find${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
@@ -82,17 +82,20 @@ export function renderApp(app: App): string[] {
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· waiting to be sent")}`, w, PALETTE.brushedTitanium), ...styled];
     hint = "↑↓ choose · e edit · x take back out · Esc back";
   } else if (m.k === "read") {
-    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1);
+    const typed = m.typing != null ? inputRows(m.typing, w) : [];
+    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length);
     m.from = win.from;
     m.at = win.start;
-    const openHere = app.openSessions.get(m.id);
+    const openHere = m.back ? undefined : app.openSessions.get(m.id); // a pane's own transcript needs no way back to it
     const head = paintRow(
       `${t.purple("▎")} ${t.bold(m.title)}${openHere ? ` ${t.green(`· open ${openHere.label}`)}` : ""}`,
       w,
       PALETTE.brushedTitanium,
     );
-    lines = [head, ...win.rows];
-    hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · q back`;
+    lines = [head, ...win.rows, ...typedLines(typed, w)];
+    hint = m.typing != null
+      ? "Enter send · Esc cancel"
+      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${m.back ? " · i type" : ""} · q back`;
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
     m.from = win.from;
