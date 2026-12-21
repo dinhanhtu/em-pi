@@ -15,7 +15,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -61,7 +60,6 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private FrameLayout root;
     private WebView web;
-    private int topInsetPx; // the camera cut-out's height, which the page itself pads for so its header paints behind it
     private Speech speech;
     private Recorder recorder;
     private AppBridge bridge;
@@ -81,26 +79,21 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
-        // The page runs full screen: the status bar is hidden (a swipe down brings it back for a moment) and the window
-        // reaches into the camera cut-out: the page pads its own header by the cut-out's height (`--safe-top`), so the
-        // header paints behind the cut-out instead of leaving a strip of another colour with a line under it. The
-        // sides and the bottom stay clear of the navigation bar and the keyboard.
-        if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        // The status bar stays (clock, network, battery). On a recent Android the window runs under it, so the root pads
+        // itself by the bars' height and its own dark background shows in that strip, where the bar's light icons are
+        // readable whichever theme the page is in. The sides and bottom stay clear of the navigation bar and keyboard.
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-                v.setPadding(bars.left, 0, bars.right, bars.bottom);
-                setTopInset(bars.top);
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             } else {
-                int top = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
-                v.setPadding(insets.getSystemWindowInsetLeft(), 0,
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-                setTopInset(top);
             }
             return insets;
         });
         setContentView(root);
-        hideStatusBar();
 
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
@@ -116,39 +109,6 @@ public final class MainActivity extends Activity {
             startNotifications();
         } else showPairScreen(null);
         if (!offerHelper(getIntent())) MessageListener.offerOnce(this);
-    }
-
-    /** Hides the status bar; it comes back only as a transient overlay on a swipe from the top edge. */
-    @SuppressWarnings("deprecation") // the flags are the only way below API 30
-    /** Tells the page how tall the cut-out is; it resets on every full page load, so onPageFinished repeats it. */
-    private void setTopInset(int px) {
-        topInsetPx = px;
-        applyTopInset();
-    }
-
-    private void applyTopInset() {
-        if (web == null) return;
-        float css = topInsetPx / getResources().getDisplayMetrics().density;
-        web.evaluateJavascript("document.documentElement.style.setProperty('--safe-top','" + css + "px')", null);
-    }
-
-    private void hideStatusBar() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowInsetsController c = getWindow().getInsetsController();
-            if (c == null) return;
-            c.hide(WindowInsets.Type.statusBars());
-            c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        }
-    }
-
-    // A dialog, the keyboard or another app shows the bar again; hide it as the window gets the focus back.
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideStatusBar();
     }
 
     /** A {@code wording-helper://} link (the QR code from the Wording repo): offer to use that Reply helper. False when the intent is something else. */
@@ -366,7 +326,6 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            applyTopInset();
             Uri uri = Uri.parse(url);
             // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
             if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
