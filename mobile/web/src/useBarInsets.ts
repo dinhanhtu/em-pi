@@ -17,11 +17,19 @@ export function useBarInsets(screen = ""): RefObject<HTMLDivElement | null> {
       el.style.setProperty("--bar-bottom", `${height(el, ".bottom-nav")}px`);
       root.style.setProperty("--quota-h", `${height(root, ".quota-bar")}px`);
     };
-    update();
-    const ro = new ResizeObserver(update);
-    for (const bar of root.querySelectorAll(":scope > .quota-bar, :scope > .app > .topbar, :scope > .app > .bottom-nav")) ro.observe(bar);
+    const sizes = new ResizeObserver(update);
+    // The quota strip is not there until its numbers arrive, so a bar added later must be measured too.
+    const watch = () => {
+      sizes.disconnect();
+      for (const bar of root.querySelectorAll(":scope > .quota-bar, :scope > .app > .topbar, :scope > .app > .bottom-nav")) sizes.observe(bar);
+      update();
+    };
+    const added = new MutationObserver(watch);
+    added.observe(root, { childList: true });
+    watch();
     return () => {
-      ro.disconnect();
+      sizes.disconnect();
+      added.disconnect();
       root.style.removeProperty("--quota-h");
     };
   }, [screen]);
