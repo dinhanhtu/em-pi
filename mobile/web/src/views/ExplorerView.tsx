@@ -114,6 +114,9 @@ export function ExplorerView({ id }: { id: string }) {
   const [openFile, setOpenFile] = useState<string | null>(start.file);
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // The file the place memory reopened; if it was deleted since, the folder is shown with a word, not an error on a file nobody chose.
+  const keptFile = useRef(start.file);
+  const [goneFile, setGoneFile] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
   const [diffOf, setDiffOf] = useState<string | null>(null);
   const [wrap, setWrap] = useState(recallWrap);
@@ -168,10 +171,19 @@ export function ExplorerView({ id }: { id: string }) {
     setFileError(null);
     setRaw(false);
     if (!openFile) return;
+    setGoneFile(null);
     let alive = true;
+    const kept = keptFile.current === openFile;
+    keptFile.current = null;
     get<ExplorerFile>(`${base}/file?path=${encodeURIComponent(openFile)}${wantTail ? "&tail=1" : ""}`).then(
       (res) => alive && setFileData(res),
-      (err: Error) => alive && setFileError(err.message),
+      (err: Error & { status?: number }) => {
+        if (!alive) return;
+        if (kept && err.status === 404) {
+          setGoneFile(openFile);
+          setOpenFile(null);
+        } else setFileError(err.message);
+      },
     );
     return () => { alive = false; };
   }, [base, openFile, wantTail, reloadTick]);
@@ -187,6 +199,7 @@ export function ExplorerView({ id }: { id: string }) {
   const navigateDir = (nextPath: string, descend = false) => {
     chain.current = descend ? MAX_CHAIN : 0;
     setOpenFile(null);
+    setGoneFile(null);
     setQuery("");
     setDirPath(nextPath);
   };
@@ -346,6 +359,7 @@ export function ExplorerView({ id }: { id: string }) {
               trail={entries.length >= SEARCH_FROM ? <SortChoice order={order} onPick={(o) => { setOrder(o); rememberSort(o); }} /> : undefined}
             />
           )}
+          {goneFile && <div className="notice">{goneFile.split("/").pop()} is no longer there.</div>}
           {loadingDir && stale && <div className="notice">Reading folder…</div>}
           {!loadingDir && !dirError && !stale && entries.length === 0 && <div className="notice">This folder is empty.</div>}
           {entries.length > 0 && filtering && shown.length === 0 && <div className="notice">Nothing in this folder matches.</div>}
