@@ -5,6 +5,7 @@ import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { clip } from "./term.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
+import { inputRows } from "./input-box.ts";
 import { laterPrompt } from "./later.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
@@ -16,6 +17,10 @@ import { routineSpendLines } from "./routine-spend.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
+
+/** The rows of a message being typed, with the cursor after the last one. */
+const typedLines = (rows: string[], w: number): string[] =>
+  rows.map((r, i) => paintRow(`${t.cyan(r.slice(0, 1))}${t.fg(r.slice(1))}${i === rows.length - 1 ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
 
 export function renderApp(app: App): string[] {
   const { w, h } = app.size();
@@ -31,7 +36,8 @@ export function renderApp(app: App): string[] {
     const find = m.find; // searching the captured screen, as the phone's find bar does
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
-    const box = m.typing !== null || m.later || find ? 1 : 0;
+    const typed = m.typing !== null && !m.later ? inputRows(m.typing, w) : [];
+    const box = m.later ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + (offer ? 1 : 0)) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -44,7 +50,7 @@ export function renderApp(app: App): string[] {
     lines = [head, ...rows, ...ask];
     if (offer) lines.push(paintRow(`${t.green("↵")} ${t.fg(offer)} ${t.muted("· s sends it")}`, w, PALETTE.darkTitanium));
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
-    else if (m.typing !== null) lines.push(paintRow(`${t.cyan("›")} ${t.fg(m.typing)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.typing !== null) lines.push(...typedLines(typed, w));
     else if (find) {
       const count = !find.query ? "" : hits.length ? t.muted(` ${hits.indexOf(hit!) + 1}/${hits.length}`) : t.red(" no match");
       lines.push(paintRow(`${t.cyan("/")} ${t.fg(find.query)}${find.typing ? t.cyan("▌") : ""}${count}`, w, PALETTE.darkTitanium));
