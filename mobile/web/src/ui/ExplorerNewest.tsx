@@ -11,6 +11,11 @@ interface Newest {
   mtime: number;
 }
 
+interface NewestReply {
+  files: Newest[];
+  truncated: boolean;
+}
+
 function NewestRows({ base, files, onFile }: { base: string; files: Newest[]; onFile: (path: string) => void }) {
   return (
     <div className="explorer-list">
@@ -35,16 +40,16 @@ function NewestRows({ base, files, onFile }: { base: string; files: Newest[]; on
  */
 export function useNewestFiles(base: string, onFile: (path: string) => void): { chip: ReactNode; list: ReactNode } {
   const [open, setOpen] = useState(false);
-  const [files, setFiles] = useState<Newest[] | null>(null);
+  const [reply, setReply] = useState<NewestReply | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    setFiles(null);
+    setReply(null);
     setError(null);
-    get<{ files: Newest[] }>(`${base}/newest`).then(
-      (res) => alive && setFiles(res.files),
+    get<NewestReply>(`${base}/newest`).then(
+      (res) => alive && setReply(res),
       (err: Error) => alive && setError(err.message),
     );
     return () => { alive = false; };
@@ -52,14 +57,16 @@ export function useNewestFiles(base: string, onFile: (path: string) => void): { 
 
   const chip = <button className="chip-btn" data-track="Show newest files" aria-pressed={open} onClick={() => setOpen(!open)}>Newest</button>;
   if (!open) return { chip, list: null };
+  const files = reply?.files;
   const list = (
     <section aria-label="Newest files in the project">
       {error && <div className="error" role="alert">{error}</div>}
-      {!error && !files && <div className="sub">Looking through the project…</div>}
+      {!error && !reply && <div className="sub">Looking through the project…</div>}
       {files?.length === 0 && <div className="sub">No files in the project.</div>}
       {files && files.length > 0 && (
         <NewestRows base={base} files={files} onFile={(path) => { setOpen(false); onFile(path); }} />
       )}
+      {reply?.truncated && <div className="sub">The project is large: only the first 30,000 files were looked at, so a newer one may be missing.</div>}
     </section>
   );
   return { chip, list };
