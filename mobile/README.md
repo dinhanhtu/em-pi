@@ -641,7 +641,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   When it is made of radio-button and checkbox groups, the pane shows each question with its options as tappable
   rows (what the form already ticks starts ticked) and **Send answer**. `GET /api/panes/<id>/ask` gives
   `{ask: {id, fields, supported} | null}` (a field has `other: true` when omp gives it an *Other* row);
-  `POST /api/panes/<id>/ask {id, answers: number[][], others?: (string|null)[]}` takes one list of option
+  `POST /api/panes/<id>/ask {id, answers: number[][], others?: (string|null)[]}` answers 410 when that question is no longer
+  open (answered in the terminal first); the pane then reads what is open now instead of showing an error. It takes one list of option
   numbers per question and, for a question with an *Other* row, a typed answer (collapsed whitespace, at most 300 characters;
   a single-choice question answered that way has no option picked, a multi-choice one takes it on top of its ticks). A typed
   answer is sent as: cursor to the *Other* row, Space (opens its box), the text, Enter (keeps it and moves the cursor on to

@@ -28,7 +28,10 @@ function boxProblem(t: NonNullable<AskInfo["fields"][number]["text"]>, value: st
 
 type PostAskResult = { ok: boolean; done?: boolean; ask?: AskInfo | null };
 
-function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskInfo; onUpdate: (next: AskInfo | null) => void; onDone: () => void }) {
+/** The server answers 410 when the question was answered or withdrawn in the terminal before the tap arrived; reading the pane again shows what is open now, which says more than an error would. */
+const questionGone = (err: unknown): boolean => err instanceof Error && "status" in err && err.status === 410;
+
+function AskForm({ paneId, ask, onUpdate, onDone, onGone }: { paneId: string; ask: AskInfo; onUpdate: (next: AskInfo | null) => void; onDone: () => void; onGone: () => void }) {
   const [picks, setPicks] = useState(() => initial(ask));
   const [typed, setTyped] = useState<string[]>(() => ask.fields.map((f) => f.text?.value ?? ""));
   const [sending, setSending] = useState(false);
@@ -56,7 +59,8 @@ function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskIn
       if (res.done === false && res.ask) onUpdate(res.ask);
       else onDone();
     } catch (err) {
-      setError((err as Error).message);
+      if (questionGone(err)) onGone();
+      else setError((err as Error).message);
     } finally {
       setSending(false);
     }
@@ -111,13 +115,14 @@ function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskIn
   );
 }
 
-function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone }: {
+function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone, onGone }: {
   paneId: string;
   askId: string;
   deck: AskDeck;
   state: AskDeckState | null | undefined;
   onUpdate: (next: AskInfo | null) => void;
   onDone: () => void;
+  onGone: () => void;
 }) {
   const [note, setNote] = useState(state?.note ?? "");
   const [noteDirty, setNoteDirty] = useState(false);
@@ -152,7 +157,8 @@ function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone }: {
         onUpdate(res.ask);
       }
     } catch (err) {
-      setError((err as Error).message);
+      if (questionGone(err)) onGone();
+      else setError((err as Error).message);
     } finally {
       setSending(null);
     }
@@ -251,6 +257,7 @@ export function AskPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: 
         state={ask.deckState}
         onUpdate={(next) => { setOverride({ ask: next, base: polled }); open.reload(); }}
         onDone={() => { setOverride(null); open.reload(); onAnswered?.(); }}
+        onGone={() => { setOverride(null); open.reload(); }}
       />
     );
   }
@@ -261,6 +268,7 @@ export function AskPanel({ paneId, onAnswered }: { paneId: string; onAnswered?: 
       ask={ask}
       onUpdate={(next) => { setOverride({ ask: next, base: polled }); open.reload(); }}
       onDone={() => { setOverride(null); open.reload(); onAnswered?.(); }}
+      onGone={() => { setOverride(null); open.reload(); }}
     />
   );
 }

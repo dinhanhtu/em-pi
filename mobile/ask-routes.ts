@@ -79,7 +79,7 @@ export async function handleAsk(req: Request, url: URL, token: string | null): P
   }
 
   const body = (await req.json().catch(() => null)) as { id?: unknown; answers?: unknown; others?: unknown; deck?: { index?: unknown; action?: unknown; note?: unknown } } | null;
-  if (!ask || ask.id !== body?.id) return fail(409, "That question is no longer open.");
+  if (!ask || ask.id !== body?.id) return fail(410, "That question is no longer open.");
 
   if (ask.form.deck) {
     const d = body?.deck;
