@@ -70,7 +70,7 @@ export function renderApp(app: App): string[] {
             ? "Enter send · Esc cancel"
             : m.ask?.typing != null
               ? answer.replace(/ · $/, "")
-              : `${answer}↑↓ scroll · i type · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+              : `${answer}↑↓ scroll · i type · b git · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
@@ -99,6 +99,12 @@ export function renderApp(app: App): string[] {
     hint = m.typing != null
       ? "Enter send · Esc cancel"
       : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${m.back ? " · i type" : ""} · q back`;
+  } else if (m.k === "git") {
+    const win = scrollSlice(app.gitText(m), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...win.rows];
+    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · r read again · q back";
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
     m.from = win.from;

@@ -3,11 +3,12 @@
 
 import { paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
+import { gitLines } from "./git.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
@@ -44,6 +45,7 @@ export type Mode =
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
+  | { k: "git"; id: string; title: string; repo: GitRepo | null; from: number; at?: number; back: Mode }
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
@@ -350,6 +352,7 @@ export class App {
     if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
+    if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
     if (m.k === "output") return this.outputKey(m, k);
@@ -473,6 +476,29 @@ export class App {
       if (pane && text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text })))) this.say("Sent to the pane.");
     } else if (k === "backspace") m.typing = [...text].slice(0, -1).join("");
     else if ([...k].length === 1) m.typing = text + k;
+  }
+
+  /** `b` in an open pane: its project as git sees it, the view the phone's Git chip opens. The state is read, not changed here. */
+  private async openGit(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
+    if (r && this.mode === m) this.mode = { k: "git", id: m.id, title: m.title, repo: r.repo, from: 0, back: m };
+  }
+
+  /** The Git screen: scrolling, `r` reading it again, `q` back to the pane, which shows what the agent did meanwhile. */
+  private async gitKey(m: Extract<Mode, { k: "git" }>, k: string): Promise<void> {
+    const view = Math.max(1, this.size().h - 5);
+    const page = Math.max(3, view - 1);
+    if (k === "q" || k === "esc" || k === "backspace") {
+      this.mode = m.back;
+      if (this.mode.k === "pane") await this.peek();
+    } else if (k === "r") {
+      const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
+      if (r) m.repo = r.repo;
+    } else scrollKey(m, Math.max(0, this.gitText(m).length - view), page, k);
+  }
+
+  gitText(m: Extract<Mode, { k: "git" }>): string[] {
+    return gitLines(m.repo, this.size().w);
   }
 
   /** `T` in an agent pane: its conversation as a transcript, the view the phone opens a pane on. `q` goes back to the screen. */
@@ -675,6 +701,7 @@ export class App {
     else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
+    else if (k === "b") await this.openGit(m);
     else if (k === "l") this.openLater(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
