@@ -102,6 +102,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
       {desk.waiting.slice(0, SHOWN).map((p) => (
         <a key={p.paneId} className="desk-need" data-track="Open pane" href={paneHash(p.paneId)}>
           <strong>{paneTitle(p)}</strong>
+          {!p.name && p.sessionTitle && <small>{p.sessionTitle}</small>}
           <span>{needLine(p)}</span>
         </a>
       ))}

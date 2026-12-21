@@ -766,3 +766,4 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .mon-scope label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .session-title { white-space: normal; color: var(--fg); }
 .mon-pane .mon-title { font-size: 13px; overflow-wrap: anywhere; }
+.desk-need small { font-size: 13px; overflow-wrap: anywhere; }
