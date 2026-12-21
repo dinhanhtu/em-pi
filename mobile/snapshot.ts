@@ -15,6 +15,7 @@ import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReplyParts } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
+import { sessionTitleCached } from "./session-title.ts";
 import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, cursorOf, listPanes, type PaneInfo } from "./panes.ts";
@@ -83,6 +84,7 @@ async function buildSnapshot() {
       lastChange,
       runStart: runningSince(agent, file, busy),
       lastPrompt,
+      sessionTitle: sessionTitleCached(file),
       lastReply: reply?.plain ?? null,
       lastReplyMd: reply?.md ?? null,
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),

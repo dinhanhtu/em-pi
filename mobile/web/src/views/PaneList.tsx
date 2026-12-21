@@ -104,6 +104,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
         <div className="row">
           <div className="grow">
             <div className="project">{paneTitle(pane)}</div>
+            {!pane.name && pane.sessionTitle && <div className="sub session-title">{pane.sessionTitle}</div>}
             <div className="sub">{pane.name ? `${projectOf(pane.cwd)} · ` : ""}{pane.target} · {pane.runStart ? `running ${runLength(pane.runStart)}` : timeAgo(pane.lastChange)}</div>
             {gitLabel(pane.git) && <div className="sub">{gitLabel(pane.git)}</div>}
             {(pane.totals || pane.context?.last || ctx || onAlibaba) && (

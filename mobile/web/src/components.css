@@ -764,3 +764,4 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .mon-scope { border: 0; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
 .mon-scope legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
 .mon-scope label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.session-title { white-space: normal; color: var(--fg); }

@@ -30,6 +30,8 @@ export interface Pane {
   /** When the run that is going on began (ms), for a working omp whose log reaches back to it. */
   runStart?: number | null;
   lastPrompt?: string | null;
+  /** What omp titled the session in this pane, once it has. */
+  sessionTitle?: string | null;
   /** The first words of what an omp agent last said. */
   lastReply?: string | null;
   /** Preserved markdown of the agent's last reply for card preview. */
