@@ -107,3 +107,15 @@ describe("finding text in a captured screen", () => {
     expect(app.toast).toEqual({ text: "No match on this screen.", bad: true });
   });
 });
+describe("Backspace leaves a pane", () => {
+  test("goes back to the list, but while typing a search it only deletes a letter", async () => {
+    const { app, press } = setup();
+    await app.poll();
+    await press("enter");
+    expect(app.mode.k).toBe("pane");
+    await press("/", "a", "b", "backspace");
+    expect(app.mode.k).toBe("pane");
+    await press("esc", "backspace");
+    expect(app.mode.k).toBe("list");
+  });
+});

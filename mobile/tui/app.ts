@@ -448,6 +448,7 @@ export class App {
     const page = Math.max(3, view - 1);
     if (m.typing != null) return this.readTyping(m, k);
     if (k === "i" && m.back?.k === "pane") m.typing = "";
+    else if (k === "backspace") this.mode = { k: "list" }; // straight to the list, past the pane the transcript was opened from
     else if (k === "q" || k === "esc") {
       this.mode = m.back ?? { k: "list" };
       if (this.mode.k === "pane") await this.peek(); // the pane went on while the transcript was open
@@ -626,7 +627,7 @@ export class App {
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
     const offer = this.suggestedFor(m.id);
-    if (k === "q" || k === "esc") this.mode = { k: "list" };
+    if (k === "q" || k === "esc" || k === "backspace") this.mode = { k: "list" }; // typing and find consumed Backspace above
     else if (scrollKey(m, Math.max(0, m.lines.length - view), page, k)) return;
     else if (m.approval?.shown && approvalChoice(m.approval.shown, k) !== null) {
       const shown = m.approval.shown;
