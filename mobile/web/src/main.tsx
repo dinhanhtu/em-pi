@@ -10,6 +10,7 @@ import { QuotaBar } from "./ui/QuotaBar.tsx";
 import "./base.css";
 import "./components.css";
 import "./codeblock.css";
+import "./floatingBars.css";
 
 initTheme();
 if (androidNotify()) document.documentElement.classList.add("in-app");
