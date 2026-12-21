@@ -57,6 +57,7 @@ describe("ApifailForward", () => {
     expect(reportable("Dashboard unreachable 502")).toBe(false); // restart gateway page
     expect(reportable("GET /api/x 503")).toBe(false);
     expect(reportable("GET /api/x 504")).toBe(false);
+    expect(reportable("GET /api/panes/:id/console 530")).toBe(false); // Cloudflare: no tunnel connected
     expect(reportable("GET /api/panes/:id/ghost 404")).toBe(false); // caller's
     expect(reportable("POST /api/x 409")).toBe(false);
     expect(reportable("GET /api/x 401")).toBe(false);

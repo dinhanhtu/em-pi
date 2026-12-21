@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fenceLang, filterPins, isCollapsibleReply, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, pinProjects, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
-import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, afterSendHash, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
+import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, afterSendHash, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, gatewayStatus, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -476,6 +476,14 @@ describe("quietMiss", () => {
     expect(quietMiss(down, 1, false)).toBe(false);
     expect(quietMiss(new Error("Request failed"), 1, true)).toBe(false);
     expect(quietMiss(Object.assign(new Error(badReply(500)), { blip: false }), 1, true)).toBe(false);
+  });
+});
+
+describe("gatewayStatus", () => {
+  test("a Cloudflare tunnel with no dashboard behind it counts as down, a handler's own 500 does not", () => {
+    for (const s of [502, 503, 504, 521, 522, 523, 524, 530]) expect(gatewayStatus(s)).toBe(true);
+    for (const s of [200, 401, 404, 500, 501, 520, 525, 526]) expect(gatewayStatus(s)).toBe(false);
+    expect(badReply(530)).toContain("can't be reached (530)");
   });
 });
 

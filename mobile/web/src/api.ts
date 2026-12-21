@@ -1,10 +1,10 @@
-import { badReply } from "./logic.ts";
+import { badReply, gatewayStatus } from "./logic.ts";
 import { send } from "./send.ts";
 import { savedTime, setOffline } from "./offline.ts";
 import { reportRequest } from "./usage.ts";
 
 /** The tunnel's error page while the dashboard is down; the dashboard's own 502s carry a JSON body with its words. */
-const gatewayPage = (res: Response): boolean => res.status >= 502 && res.status <= 504 && !(res.headers.get("content-type") ?? "").includes("json");
+const gatewayPage = (res: Response): boolean => gatewayStatus(res.status) && !(res.headers.get("content-type") ?? "").includes("json");
 
 /** The JSON body of an answer; a page or an empty reply (a proxy error, an app older than the server) becomes a readable error. */
 async function readBody<T>(res: Response): Promise<T & { ok?: boolean; error?: string }> {

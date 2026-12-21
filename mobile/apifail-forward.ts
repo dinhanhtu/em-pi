@@ -11,7 +11,7 @@ const COOLDOWN_MS = 30 * 60_000; // the same endpoint is reported at most once t
 const ATTEMPT_GAP_MS = 60_000; // and the panes are walked at most this often, whatever comes in
 const MAX_LABELS = 5; // a note names at most this many endpoints, so it stays short
 const TARGET_FOLDER = "em-pi";
-const GATEWAY = new Set([502, 503, 504]); // the backend was down or restarting, not a route whose handler failed
+const GATEWAY = new Set([502, 503, 504, 521, 522, 523, 524, 530]); // the backend was down or restarting (530: Cloudflare's tunnel has no connection), not a route whose handler failed
 
 const folderOf = (cwd: string): string => cwd.split("/").filter(Boolean).pop() ?? "";
 

@@ -554,11 +554,14 @@ export const rexPane = (id: string): boolean => id.startsWith("rx:");
 /** Whether a failed transcript read says the session file itself is gone (its 404). A blip or an unreachable dashboard says the phone blinked: the next read may still work, so only the 404 stops the asking. */
 export const sessionGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;
 
+/** The statuses the tunnel answers with while the dashboard is down: 502-504, and Cloudflare's own 521-524 and 530 (its error 1033, no tunnel connected), which the log showed as one failed Console poll a second for 40 s. */
+export const gatewayStatus = (status: number): boolean => (status >= 502 && status <= 504) || (status >= 521 && status <= 524) || status === 530;
+
 /** What to tell the reader when the server answered with something that is not JSON, or (status 0) did not answer at all: the browser's own text for that ("Failed to fetch", "Load failed") says nothing a person can act on. */
 export function badReply(status: number): string {
   if (status === 0) return "The dashboard can't be reached. Check the connection and try again.";
   if (status === 401 || status === 403) return "Signed out. Reload the page to sign in again.";
-  if (status >= 502 && status <= 504) return `The dashboard can't be reached (${status}). Try again in a moment.`;
+  if (gatewayStatus(status)) return `The dashboard can't be reached (${status}). Try again in a moment.`;
   if (status >= 200 && status < 300) return "The server sent a page instead of data. Reload the app to update it.";
   return `The server sent an unexpected reply (${status}).`;
 }
