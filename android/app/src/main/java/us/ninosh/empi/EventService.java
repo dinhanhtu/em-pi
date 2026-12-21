@@ -53,9 +53,15 @@ public final class EventService extends Service {
         int failures = 0;
         while (!stopped) {
             try {
-                if (listen()) failures = 0;
+                if (listen(Session.server(this))) failures = 0;
             } catch (IOException e) {
-                // the network dropped or the server restarted: wait and reconnect
+                // The paired address did not answer (away from the tailnet, say): try the public one before waiting.
+                String fallback = Session.fallback(this);
+                try {
+                    if (fallback != null && listen(fallback)) failures = 0;
+                } catch (IOException again) {
+                    // the network dropped or the server restarted: wait and reconnect
+                }
             }
             if (stopped) break;
             try {
@@ -67,9 +73,8 @@ public final class EventService extends Service {
     }
 
     /** One connection. True when it was established (so the next failure starts the back-off over). */
-    private boolean listen() throws IOException {
-        String server = Session.server(this);
-        String cookie = Session.cookie(this);
+    private boolean listen(String server) throws IOException {
+        String cookie = Session.cookie(this, server);
         if (server == null || cookie == null) return false;
         HttpURLConnection c = (HttpURLConnection) new URL(server + "/api/events").openConnection();
         try {

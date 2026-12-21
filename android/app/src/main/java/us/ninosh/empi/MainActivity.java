@@ -20,6 +20,7 @@ import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -36,6 +37,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -63,6 +65,7 @@ public final class MainActivity extends Activity {
     private Recorder recorder;
     private AppBridge bridge;
     private View pairScreen;
+    private String active; // the server's fallback address while the paired one cannot be reached; null otherwise
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
     private Intent[] picks; // the pickers to try for the pending file request, in order
@@ -101,8 +104,11 @@ public final class MainActivity extends Activity {
 
         String server = prefs.getString(KEY_SERVER, null);
         if (server != null) {
-            if (Shared.isShare(getIntent())) receiveShare(server, getIntent());
-            else showDashboard(server, getIntent().getStringExtra(Notices.EXTRA_PANE), getIntent().getStringExtra(DashboardLink.EXTRA_VIEW));
+            Intent launch = getIntent();
+            withReachableServer(server, at -> {
+                if (Shared.isShare(launch)) receiveShare(at, launch);
+                else showDashboard(at, launch.getStringExtra(Notices.EXTRA_PANE), launch.getStringExtra(DashboardLink.EXTRA_VIEW));
+            });
             startNotifications();
         } else showPairScreen(null);
         if (!offerHelper(getIntent())) MessageListener.offerOnce(this);
@@ -169,8 +175,33 @@ public final class MainActivity extends Activity {
         if (offerHelper(intent)) return;
         String server = prefs.getString(KEY_SERVER, null);
         if (server == null) return;
-        if (Shared.isShare(intent)) receiveShare(server, intent);
-        else showDashboard(server, intent.getStringExtra(Notices.EXTRA_PANE), intent.getStringExtra(DashboardLink.EXTRA_VIEW));
+        withReachableServer(server, at -> {
+            if (Shared.isShare(intent)) receiveShare(at, intent);
+            else showDashboard(at, intent.getStringExtra(Notices.EXTRA_PANE), intent.getStringExtra(DashboardLink.EXTRA_VIEW));
+        });
+    }
+
+    /**
+     * Opens the dashboard at the paired address, or at the server's public one when the paired address does not answer
+     * (a phone away from the tailnet). Without a known fallback it opens at once and, in the background, learns whether
+     * the server has a public address, for next time.
+     */
+    private void withReachableServer(String server, Consumer<String> open) {
+        String fallback = Session.fallback(this);
+        if (fallback == null) {
+            active = null;
+            open.accept(server);
+            new Thread(() -> Fallback.learn(this, server), "em-pi-fallback").start();
+            return;
+        }
+        new Thread(() -> {
+            String at = Fallback.pick(server, fallback, Fallback::reachable);
+            runOnUiThread(() -> {
+                active = at.equals(server) ? null : at;
+                if (active != null) Session.mirrorCookie(this);
+                open.accept(at);
+            });
+        }, "em-pi-reach").start();
     }
 
     /** Starts the background connection that shows notifications (asking for the permission first on Android 13+). */
@@ -259,7 +290,8 @@ public final class MainActivity extends Activity {
 
     /** The server this app is paired with, or is being paired with. */
     private String server() {
-        return pendingOrigin != null ? pendingOrigin : prefs.getString(KEY_SERVER, null);
+        if (pendingOrigin != null) return pendingOrigin;
+        return active != null ? active : prefs.getString(KEY_SERVER, null);
     }
 
     private static String originOf(Uri uri) {
@@ -300,7 +332,7 @@ public final class MainActivity extends Activity {
             // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
             if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
                     && String.valueOf(CookieManager.getInstance().getCookie(pendingOrigin)).contains("dash_token=")) {
-                prefs.edit().putString(KEY_SERVER, pendingOrigin).apply();
+                prefs.edit().putString(KEY_SERVER, pendingOrigin).remove(Session.KEY_FALLBACK).apply(); // a new server has its own other address
                 pendingOrigin = null;
                 CookieManager.getInstance().flush();
                 startNotifications();
@@ -308,6 +340,20 @@ public final class MainActivity extends Activity {
             // The assistant runs only in the paired dashboard, never in a page the app was merely sent to.
             WordingHelper helper = WordingHelper.saved(prefs);
             if (helper != null && pendingOrigin == null && originOf(uri).equals(server())) helper.inject(MainActivity.this, view);
+        }
+
+        /** The paired address stopped answering while the dashboard was open: carry on at the public address. */
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            String fallback = Session.fallback(MainActivity.this);
+            String url = request.getUrl().toString();
+            String current = server();
+            if (!request.isForMainFrame() || pendingOrigin != null || fallback == null || current == null
+                    || current.equals(fallback) || !originOf(request.getUrl()).equals(current)) return;
+            active = fallback;
+            Session.mirrorCookie(MainActivity.this);
+            bridge.bind(view, fallback);
+            view.loadUrl(fallback + url.substring(current.length()));
         }
 
         @Override
@@ -319,7 +365,8 @@ public final class MainActivity extends Activity {
                 showPairScreen(getString(R.string.pair_failed));
             } else if (status == 401 && pendingOrigin == null) {
                 // The dashboard no longer knows this device: it was revoked.
-                prefs.edit().remove(KEY_SERVER).apply();
+                prefs.edit().remove(KEY_SERVER).remove(Session.KEY_FALLBACK).apply();
+                active = null;
                 CookieManager.getInstance().removeAllCookies(null);
                 EventService.stop(MainActivity.this);
                 showPairScreen(getString(R.string.signed_out));

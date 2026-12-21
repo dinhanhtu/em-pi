@@ -8,6 +8,7 @@ import android.webkit.CookieManager;
 final class Session {
     static final String PREFS = "empi";
     static final String KEY_SERVER = "server";
+    static final String KEY_FALLBACK = "fallback";
     static final String KEY_NOTIFY = "notify";
     static final String KEY_NOTIFY_PREFS = "notify_prefs";
 
@@ -21,6 +22,11 @@ final class Session {
         return prefs(ctx).getString(KEY_SERVER, null);
     }
 
+    /** The server's other address (its public one), learned while paired; null when it has none. */
+    static String fallback(Context ctx) {
+        return prefs(ctx).getString(KEY_FALLBACK, null);
+    }
+
     static boolean notificationsOn(Context ctx) {
         return prefs(ctx).getBoolean(KEY_NOTIFY, true);
     }
@@ -32,8 +38,26 @@ final class Session {
 
     /** The device's cookie for the paired server, as the dashboard's WebView holds it; null when there is none. */
     static String cookie(Context ctx) {
+        return cookie(ctx, server(ctx));
+    }
+
+    /** The device's cookie for one of the server's addresses; the fallback gets the paired address's device token first. */
+    static String cookie(Context ctx, String origin) {
+        if (origin == null) return null;
+        if (origin.equals(fallback(ctx))) mirrorCookie(ctx);
+        return CookieManager.getInstance().getCookie(origin);
+    }
+
+    /** Copies the device token to the fallback address: a cookie belongs to one host, but it is one server and one device. */
+    static void mirrorCookie(Context ctx) {
+        String fallback = fallback(ctx);
         String server = server(ctx);
-        return server == null ? null : CookieManager.getInstance().getCookie(server);
+        if (fallback == null || server == null) return;
+        CookieManager cookies = CookieManager.getInstance();
+        String token = Fallback.cookieValue(cookies.getCookie(server), "dash_token");
+        if (token == null || token.equals(Fallback.cookieValue(cookies.getCookie(fallback), "dash_token"))) return;
+        cookies.setCookie(fallback, "dash_token=" + token + "; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax");
+        cookies.flush();
     }
 
     /** Whether the service should be running: paired and switched on. */

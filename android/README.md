@@ -14,6 +14,12 @@ needs no camera permission and has no camera code. Needs Google Play services. T
 4. Revoking the device in **Devices** makes the dashboard answer 401: the app forgets the server and shows the
    pairing screen again.
 
+**Second address.** A phone paired on a Tailscale (or https) address asks the server for its public URL (`/api/public-url`,
+`~/.config/em-pi/public-url`) and keeps it as a fallback, only when it is https and was learned over https or the
+tailnet (`Fallback.accept`). When the paired address does not answer (launch, a tapped notification, or while the page
+is open), the app carries on at the fallback with the same device token copied to it, and the notification stream and
+notification replies do the same. A new pairing clears the fallback.
+
 The WebView may only show the paired server; links to other sites open in the browser. Subframes are the exception
 (`shouldOverrideUrlLoading` lets `!isForMainFrame()` through): a panel inside our own page — the *Pi* panel frames the
 Pi's own origin — is not the app leaving it, and sending it to the browser would leave a blank frame in a page that
