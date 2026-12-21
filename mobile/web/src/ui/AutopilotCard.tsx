@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useStoredText } from "../hooks.ts";
-import { agoLabel } from "../logic.ts";
+import { agoLabel, projectOf } from "../logic.ts";
+import type { Pane } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 
 interface Entry { at: number; source: "routine" | "pane"; id: string; title: string; action: "answered" | "left" | "resolved"; answer?: string; why: string }
@@ -17,6 +18,7 @@ export function AutopilotCard() {
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const routines = usePoll<{ known?: { name: string }[] }>("/api/routines", 30_000);
+  const panes = usePoll<Pane[]>("/api/panes", 30_000);
   // Until tapped, open while it is on and closed while it is off; after a tap the last choice is kept on the phone.
   const [askedRaw, setAskedRaw] = useStoredText("em-pi.inbox.autopilot-open", "");
   const asked = askedRaw === "" ? null : askedRaw === "1";
@@ -33,7 +35,10 @@ export function AutopilotCard() {
     }
   };
   const skip = s.skip ?? [];
-  const names = [...new Set([...(routines.data?.known ?? []).map((k) => k.name), ...skip])].sort();
+  const names = [...new Set([...(routines.data?.known ?? []).map((k) => k.name), ...skip.filter((n) => !n.startsWith("project:"))])].sort();
+  const PROJECT = "project:";
+  const projects = [...new Set([...(panes.data ?? []).map((p) => PROJECT + projectOf(p.cwd)), ...skip.filter((n) => n.startsWith(PROJECT))])].sort();
+  const toggle = (n: string) => (e: { target: { checked: boolean } }) => void change({ skip: e.target.checked ? [...skip, n] : skip.filter((x) => x !== n) });
   const shown = showAll ? log : log.slice(0, LOG_SHOWN);
   return (
     <section className="card" aria-label="Autopilot">
@@ -59,6 +64,14 @@ export function AutopilotCard() {
           <div className="stats-foot">Leave these routines' questions to you:</div>
           {names.map((n) => (
             <label className="snip-opt" data-track="Autopilot option" key={n}><input type="checkbox" checked={skip.includes(n)} onChange={(e) => void change({ skip: e.target.checked ? [...skip, n] : skip.filter((x) => x !== n) })} /> {n}</label>
+          ))}
+        </div>
+      )}
+      {projects.length > 0 && (
+        <div role="group" aria-label="Projects autopilot leaves to you">
+          <div className="stats-foot">Leave these projects' panes to you:</div>
+          {projects.map((n) => (
+            <label className="snip-opt" data-track="Autopilot option" key={n}><input type="checkbox" checked={skip.includes(n)} onChange={toggle(n)} /> {n.slice(PROJECT.length)}</label>
           ))}
         </div>
       )}

@@ -2,6 +2,8 @@
 // the option the agent itself marked recommended, approve a commit-and-push, give a typed question "do the best"; leave
 // anything else, and never approve a command the guard refused.
 
+import { basename } from "node:path";
+
 export interface AutopilotSettings {
   /** When autopilot ends (unix ms); null when it is off. */
   until: number | null;
@@ -11,7 +13,7 @@ export interface AutopilotSettings {
   commit: boolean;
   /** Take the recommended option; type "do the best" where a question needs typing. */
   choices: boolean;
-  /** Routines whose questions it never answers, however safe they look. */
+  /** Routines (and, with `project:` in front, projects) whose questions it never answers, however safe they look. */
   skip: string[];
   /** Minutes a question must wait unanswered by a person before autopilot may answer it; 0: at once. */
   wait: number;
@@ -30,6 +32,10 @@ export type Decision =
   | { kind: "choose"; ids: string[]; labels: string[]; why: string }
   | { kind: "text"; text: string; why: string }
   | { kind: "leave"; why: string };
+
+/** A `skip` entry with this prefix names a project (the folder an agent pane runs in) instead of a routine. */
+export const PROJECT_PREFIX = "project:";
+export const skipsProject = (s: Pick<AutopilotSettings, "skip">, cwd: string): boolean => s.skip.includes(PROJECT_PREFIX + (basename(cwd) || cwd));
 
 export const DO_THE_BEST = "Do the best you can: take the safest reasonable choice, say in one line what you assumed, and carry on.";
 

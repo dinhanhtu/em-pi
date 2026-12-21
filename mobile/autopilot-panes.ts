@@ -3,7 +3,7 @@
 // checked against the screen before any key is sent. Anything else stays for a person and is logged once.
 
 import { currentAsk, handleAsk } from "./ask-routes.ts";
-import { decide, type Decision } from "./autopilot-rules.ts";
+import { decide, skipsProject, type Decision } from "./autopilot-rules.ts";
 import type { AutopilotWatch } from "./autopilot-watch.ts";
 import { resolveOmpTargets } from "./detect.ts";
 import type { Resolved } from "./screen.ts";
@@ -39,6 +39,10 @@ export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<v
       }
       const title = ask.form.fields.map((f) => f.question).join(" / ");
       const entry = { source: "pane" as const, id: pane.paneId, title };
+      if (skipsProject(w.settings, pane.cwd)) {
+        w.leave(key, { ...entry, why: "you told autopilot to leave this project to you" });
+        continue;
+      }
       if (!ask.form.supported || ask.form.fields.some((f) => f.text)) {
         w.leave(key, { ...entry, why: `the form needs typing or something a tap cannot fill in: answer it in the terminal${suggestion(ask.form.fields)}` });
         continue;

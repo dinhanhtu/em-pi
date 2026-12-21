@@ -5,6 +5,7 @@
 import { APPROVAL_AGENTS, approvalKeys } from "./approval.ts";
 import { approvalOf, DEEP_LINES } from "./approval-deep.ts";
 import { decideApproval } from "./autopilot-approval-rules.ts";
+import { skipsProject } from "./autopilot-rules.ts";
 import type { AutopilotWatch } from "./autopilot-watch.ts";
 import { look, press } from "./pane-press.ts";
 import { resolve } from "./screen.ts";
@@ -27,6 +28,10 @@ export function paneApprovals(): (w: AutopilotWatch) => Promise<void> {
       if (!w.due(key) || !w.fresh(key)) continue;
       const title = `${approval.question} ${approval.detail.split("\n")[0] ?? ""}`.trim();
       const entry = { source: "pane" as const, id: pane.paneId, title };
+      if (skipsProject(w.settings, pane.cwd)) {
+        w.leave(key, { ...entry, why: "you told autopilot to leave this project to you" });
+        continue;
+      }
       const d = decideApproval(approval, w.settings);
       if (d.kind === "leave") {
         w.leave(key, { ...entry, why: d.why });

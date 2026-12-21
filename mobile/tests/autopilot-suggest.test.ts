@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AutopilotLog, AutopilotStore } from "../autopilot.ts";
 import type { AutopilotSettings } from "../autopilot-rules.ts";
+import { skipsProject } from "../autopilot-rules.ts";
 import { decideSuggestion, paneSuggestions } from "../autopilot-suggest.ts";
 import { AutopilotWatch } from "../autopilot-watch.ts";
 
@@ -17,6 +18,11 @@ describe("what autopilot sends of a suggested reply", () => {
     expect(decideSuggestion("Yes, do it.", { ...ON, choices: false }).kind).toBe("leave");
   });
 
+  test("a project is skipped by its folder name, not by a routine of the same name", () => {
+    expect(skipsProject({ skip: ["project:phisio"] }, "/home/u/phisio")).toBe(true);
+    expect(skipsProject({ skip: ["phisio"] }, "/home/u/phisio")).toBe(false);
+  });
+
   test("a commit-and-push suggestion needs the commit switch", () => {
     expect(decideSuggestion("Yes, commit and push.", ON).kind).toBe("send");
     expect(decideSuggestion("Yes, commit and push.", { ...ON, commit: false }).kind).toBe("leave");
@@ -24,7 +30,7 @@ describe("what autopilot sends of a suggested reply", () => {
 });
 
 describe("the suggestion watch", () => {
-  const rig = (panes: () => { paneId: string; busy: boolean; ghost: string | null }[]) => {
+  const rig = (panes: () => { paneId: string; cwd: string; busy: boolean; ghost: string | null }[]) => {
     const d = mkdtempSync(join(tmpdir(), "aps-"));
     const store = new AutopilotStore(join(d, "a.json"));
     const log = new AutopilotLog(join(d, "l.jsonl"));
@@ -37,7 +43,7 @@ describe("the suggestion watch", () => {
   };
 
   test("waits for you first, then sends it once, and logs it", async () => {
-    const r = rig(() => [{ paneId: "%1", busy: false, ghost: "Yes, do BE-012 next." }]);
+    const r = rig(() => [{ paneId: "%1", cwd: "/p/em-pi", busy: false, ghost: "Yes, do BE-012 next." }]);
     await r.run(r.watch);
     expect(r.sent).toEqual([]);
     r.tick(2 * 60_000);
@@ -49,7 +55,7 @@ describe("the suggestion watch", () => {
 
   test("does not send to a busy pane, or one whose suggestion went away during the wait", async () => {
     let ghost: string | null = "Yes, go on.";
-    const r = rig(() => [{ paneId: "%1", busy: false, ghost }, { paneId: "%2", busy: true, ghost: "Yes." }]);
+    const r = rig(() => [{ paneId: "%1", cwd: "/p/em-pi", busy: false, ghost }, { paneId: "%2", cwd: "/p/em-pi", busy: true, ghost: "Yes." }]);
     await r.run(r.watch);
     r.tick(2 * 60_000);
     ghost = null;
@@ -57,8 +63,19 @@ describe("the suggestion watch", () => {
     expect(r.sent).toEqual([]);
   });
 
+  test("a project you told it to leave is never sent to, and is logged once", async () => {
+    const r = rig(() => [{ paneId: "%1", cwd: "/home/u/phisio", busy: false, ghost: "Yes, go on." }, { paneId: "%2", cwd: "/home/u/em-pi", busy: false, ghost: "Yes, go on." }]);
+    r.store.set({ skip: ["project:phisio"] });
+    await r.run(r.watch);
+    r.tick(2 * 60_000);
+    await r.run(r.watch);
+    await r.run(r.watch);
+    expect(r.sent).toEqual([["%2", "Yes, go on."]]);
+    expect(r.log.recent(5).filter((e) => e.action === "left")).toMatchObject([{ id: "%1", why: expect.stringContaining("leave this project") }]);
+  });
+
   test("a risky suggestion is left, logged once", async () => {
-    const r = rig(() => [{ paneId: "%1", busy: false, ghost: "Yes, git reset --hard and retry." }]);
+    const r = rig(() => [{ paneId: "%1", cwd: "/p/em-pi", busy: false, ghost: "Yes, git reset --hard and retry." }]);
     await r.run(r.watch);
     r.tick(2 * 60_000);
     await r.run(r.watch);

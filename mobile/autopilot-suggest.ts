@@ -3,7 +3,7 @@
 // same line as the other rules holds: a suggestion that looks destructive, or a commit-and-push with that switch off, stays
 // for you (the card keeps showing it), and each suggestion is judged once.
 
-import { COMMIT_PUSH, type AutopilotSettings } from "./autopilot-rules.ts";
+import { COMMIT_PUSH, skipsProject, type AutopilotSettings } from "./autopilot-rules.ts";
 import { RISKY } from "./autopilot-approval-rules.ts";
 import type { AutopilotWatch } from "./autopilot-watch.ts";
 import { sendText } from "./screen.ts";
@@ -20,6 +20,7 @@ export function decideSuggestion(text: string, s: AutopilotSettings): Suggestion
 
 interface Pane {
   paneId: string;
+  cwd: string;
   busy: boolean;
   ghost: string | null;
 }
@@ -39,7 +40,7 @@ export function paneSuggestions(deps: SuggestDeps = { snapshot: paneSnapshot, se
       open.add(key);
       if (!w.due(key) || !w.fresh(key)) continue;
       const entry = { source: "pane" as const, id: pane.paneId, title: `Suggested reply: ${text}` };
-      const d = decideSuggestion(text, w.settings);
+      const d = skipsProject(w.settings, pane.cwd) ? { kind: "leave" as const, why: "you told autopilot to leave this project to you" } : decideSuggestion(text, w.settings);
       if (d.kind === "leave") {
         w.leave(key, { ...entry, why: d.why });
         continue;
