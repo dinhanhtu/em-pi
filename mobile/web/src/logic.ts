@@ -32,6 +32,12 @@ export function paneNeighbour(order: string[], id: string, by: 1 | -1): string |
   return order[at + by] ?? null;
 }
 
+/** Where a sent message or answered prompt leaves to: nowhere, the list, or the next pane of the walk (the list at its end). */
+export function afterSendHash(back: boolean, next: boolean, nextId: string | null): string | null {
+  if (!back) return null;
+  return next && nextId ? paneHash(nextId) : "#/panes";
+}
+
 /** What to call a pane: the name it was given, else its project folder. */
 export const paneTitle = (p: { name?: string | null; cwd: string }): string => p.name || projectOf(p.cwd);
 

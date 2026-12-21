@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fenceLang, filterPins, isCollapsibleReply, otherWaitingNotice, panesPollMs, panelHealthAnswer, PANEL_RELOAD_SETTLE_MS, panelReloadHint, panelRetryHint, pcPanelNote, pinProjects, validChoice } from "../web/src/logic.ts";
 import { parseAnsi } from "../web/src/ansi.ts";
 import { parseHash } from "../web/src/hash.ts";
-import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
+import { paneGone, badPaneId, sessionGone, totalsNote, tokenSplit, lastSplit, countdownLabel, filterProjects, highlightParts, searchedPercent, scrollEnds, olderOnTop, fitFont, fitWithin, recentImages, screenCols, mergeLatest, totalsLabel, totalsSummary, sessionsLine, summarizeSessions, compact, filterPanes, filterSessions, folderLabel, recentSubAgents, countRows, shortModel, usageLine, money, projectOf, sizeLabel, sortPanes, paneNeighbour, afterSendHash, sumTotals, timeAgo, pinSnippet, pinWho, rankSub, bumpFont, filterTasks, taskPrompt, agentTargets, badReply, quietMiss, taskFacts, attachFailure, openFailNote, mayStillRun, openBlipNote, openRan, openHint } from "../web/src/logic.ts";
 import type { Pane, SessionRow, Task } from "../web/src/types.ts";
 import { inferStatus } from "../status.ts";
 import { APPROVAL_AGENTS } from "../approval.ts";
@@ -57,6 +57,13 @@ describe("pane list logic", () => {
   test("project is the last path segment", () => {
     expect(projectOf("/home/u/Develop/em")).toBe("em");
     expect(projectOf("/")).toBe("/");
+  });
+  test("a sent message stays, goes to the list, or goes to the next pane and falls back to the list at the walk's end", () => {
+    expect(afterSendHash(false, false, "%b")).toBeNull();
+    expect(afterSendHash(false, true, "%b")).toBeNull();
+    expect(afterSendHash(true, false, "%b")).toBe("#/panes");
+    expect(afterSendHash(true, true, "%b")).toBe("#/pane/%25b");
+    expect(afterSendHash(true, true, null)).toBe("#/panes");
   });
   test("the arrows step to the pane beside this one, and none at either end or off the list", () => {
     const order = ["%pin", "%ask", "%idle"];

@@ -3,7 +3,7 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
-import { badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, rexPane, sortPanes } from "../logic.ts";
+import { afterSendHash, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, explorerHash, gitHash, go, paneHash } from "../router.ts";
 import { gitChipText, gitChipTitle } from "../git.ts";
@@ -83,7 +83,10 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const [more, setMore] = useState(false);
   const { mini, mode, cycle } = useMini(); // compact layout for a small desktop window; folds the tool row into More
   const [backAfterSend, setBackAfterSend] = useStoredFlag("pane-back-after-send", false); // a message sent, back to the list: a third of sends were followed by Back within 5 s
-  const leave = () => { if (backAfterSend) go("#/panes"); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
+  // 803 Open pane taps against 100 Next/Previous in a week: the walk went through the list, so "next" goes straight to the
+  // following pane of the walk, and to the list only when there is none.
+  const [nextAfterSend, setNextAfterSend] = useStoredFlag("pane-next-after-send", false);
+  const leave = () => { const to = afterSendHash(backAfterSend, nextAfterSend, after); if (to) go(to); }; // also after an approval or ask answer: 14 of 20 Approve taps were followed by Back
   // An agent pane opens on its transcript; Screen is a peek that ends on leaving the pane (see peek.ts). The pane's current
   // session is followed so a new session replaces the old one; an agent with no session to read (Codex, Gemini...) shows its screen instead.
   const [peeking, setPeeking] = useState<string | null>(null);
@@ -182,7 +185,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => { setSettingsOpen(false); void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null })); }}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>
                 <button aria-pressed={mini} title={miniHint(mode, mini)} onClick={() => { cycle(); setSettingsOpen(false); }}>Mini</button>
                 {!reading && <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setSettingsOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>}
-                <button aria-pressed={backAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!backAfterSend); setSettingsOpen(false); }}>Back after send</button>
+                <button aria-pressed={backAfterSend && !nextAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!(backAfterSend && !nextAfterSend)); setNextAfterSend(false); setSettingsOpen(false); }}>Back after send</button>
+                <button aria-pressed={backAfterSend && nextAfterSend} title="After a message is sent or a prompt answered, open the next pane of the list" onClick={() => { setBackAfterSend(!(backAfterSend && nextAfterSend)); setNextAfterSend(true); setSettingsOpen(false); }}>Next after send</button>
                 {(data.agent === "omp" || data.agent === "claude") && <PaneModel paneId={id} onDone={() => setSettingsOpen(false)} />}
                 {data.agent && <PaneAccountActions paneId={id} onDone={() => setSettingsOpen(false)} />}
                 {data.interactive && data.agent && <StewardSwitches onDone={() => setSettingsOpen(false)} />}
