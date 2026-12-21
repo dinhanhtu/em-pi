@@ -18,6 +18,15 @@ describe("what autopilot sends of a suggested reply", () => {
     expect(decideSuggestion("Yes, do it.", { ...ON, choices: false }).kind).toBe("leave");
   });
 
+  test("leaves a sign-off or a wait-for-me, but sends one that gives the agent work", () => {
+    for (const text of ["Thanks, that's all for now. I'll message you when the Gemini key arrives.", "Thanks.", "Nothing else for now.", "I'll tell you when the build is ready."]) {
+      expect(decideSuggestion(text, ON).kind).toBe("leave");
+    }
+    for (const text of ["Yes, do BE-012 and BE-013 next.", "Thanks, now run the tests.", "Yes, merge !8 first, then !9 once its pipeline is green."]) {
+      expect(decideSuggestion(text, ON).kind).toBe("send");
+    }
+  });
+
   test("a project is skipped by its folder name, not by a routine of the same name", () => {
     expect(skipsProject({ skip: ["project:phisio"] }, "/home/u/phisio")).toBe(true);
     expect(skipsProject({ skip: ["phisio"] }, "/home/u/phisio")).toBe(false);

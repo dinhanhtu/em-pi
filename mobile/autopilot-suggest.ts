@@ -9,10 +9,15 @@ import type { AutopilotWatch } from "./autopilot-watch.ts";
 import { sendText } from "./screen.ts";
 import { paneSnapshot } from "./snapshot.ts";
 
+/** A sign-off or a "wait for me" ("Thanks, that's all for now. I'll message you when the key arrives."): it gives the agent nothing to do, and sending it only starts a pointless exchange. */
+const SIGN_OFF =
+  /^(thanks|thank you|ok|okay|sounds good|great|got it|cheers)\W*$|that'?s all|nothing (else|more)\b|\bi'?ll (message|ping|tell|let|get back|come back)|\bi will (message|ping|tell|let|get back|come back)|\b(message|ping|tell) you when|\bwhen (it|the \w+( \w+)?|i|you) (arrives?|is ready|are ready|have|get|got)\b|\bno (further|more) (action|work)\b/i;
+
 export type SuggestionDecision = { kind: "send"; why: string } | { kind: "leave"; why: string };
 
 export function decideSuggestion(text: string, s: AutopilotSettings): SuggestionDecision {
   if (!s.choices) return { kind: "leave", why: "answering by itself is switched off" };
+  if (SIGN_OFF.test(text)) return { kind: "leave", why: "the suggestion is a sign-off or says you will come back, not something for the agent to do" };
   if (RISKY.test(text)) return { kind: "leave", why: "the suggestion looks destructive or hard to undo, so it needs your call" };
   if (COMMIT_PUSH.test(text) && !s.commit) return { kind: "leave", why: "the suggestion commits and pushes and that switch is off" };
   return { kind: "send", why: `nobody replied for ${s.wait} min; sent the agent's own suggestion` };
