@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private FrameLayout root;
     private WebView web;
+    private int topInsetPx; // the status bar's height (the cut-out's, when taller), which the page pads its header by
     private Speech speech;
     private Recorder recorder;
     private AppBridge bridge;
@@ -79,17 +80,18 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
-        // The status bar stays (clock, network, battery). On a recent Android the window runs under it, so the root pads
-        // itself by the bars' height and its own dark background shows in that strip, where the bar's light icons are
-        // readable whichever theme the page is in. The sides and bottom stay clear of the navigation bar and keyboard.
+        // The status bar stays (clock, network, battery) and the window runs under it, so the page's header paints behind
+        // it instead of leaving a strip of another colour. The page pads its own header by the bar's height (`--safe-top`,
+        // set below) so no text sits under the bar's icons. The sides and bottom stay clear of the navigation bar and keyboard.
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                v.setPadding(bars.left, 0, bars.right, bars.bottom);
+                setTopInset(bars.top);
             } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                v.setPadding(insets.getSystemWindowInsetLeft(), 0, insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                setTopInset(insets.getSystemWindowInsetTop());
             }
             return insets;
         });
@@ -109,6 +111,18 @@ public final class MainActivity extends Activity {
             startNotifications();
         } else showPairScreen(null);
         if (!offerHelper(getIntent())) MessageListener.offerOnce(this);
+    }
+
+    /** Tells the page how tall the status bar is; it resets on every full page load, so onPageFinished repeats it. */
+    private void setTopInset(int px) {
+        topInsetPx = px;
+        applyTopInset();
+    }
+
+    private void applyTopInset() {
+        if (web == null) return;
+        float css = topInsetPx / getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("document.documentElement.style.setProperty('--safe-top','" + css + "px')", null);
     }
 
     /** A {@code wording-helper://} link (the QR code from the Wording repo): offer to use that Reply helper. False when the intent is something else. */
@@ -326,6 +340,7 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            applyTopInset();
             Uri uri = Uri.parse(url);
             // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
             if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
