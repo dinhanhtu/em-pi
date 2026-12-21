@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { totalsVersus } from "../tui/stats-compare.ts";
+import { totalsVersus } from "../web/src/statsCompare.ts";
 import type { AgentTotal } from "../web/src/types.ts";
 
 const row = (source: AgentTotal["source"], cost: number | null, tokens: number, before: AgentTotal["before"], available = true): AgentTotal => ({ source, available, requests: 1, cost, tokens, asOf: null, before });

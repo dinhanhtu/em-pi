@@ -1,5 +1,6 @@
 import { usePoll } from "../hooks.ts";
 import { compact, money, sumTotals, totalsNote, totalsSummary } from "../logic.ts";
+import { totalsVersus } from "../statsCompare.ts";
 import { ChevronIcon } from "./icons.tsx";
 import type { AgentTotal, StatsRange, StatsSource } from "../types.ts";
 
@@ -17,6 +18,7 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
   const agents = data?.range === range ? data.agents : null;
   if (!agents) return null;
   const all = sumTotals(agents);
+  const versus = totalsVersus(agents, range);
   return (
     <section className="agent-totals" aria-label="Totals per agent">
       <div className="agent-totals-row head" aria-hidden="true">
@@ -50,6 +52,7 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
           <span>{compact(all.tokens)}</span>
         </div>
       )}
+      {versus && <div className="agent-totals-note">{versus}</div>}
       <div className="agent-totals-note">{totalsNote(all.costMissing)}</div>
     </section>
   );

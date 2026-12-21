@@ -1,4 +1,4 @@
-import type { StatsRange, StatsReport } from "./types.ts";
+import type { AgentTotal, StatsRange, StatsReport } from "./types.ts";
 
 const AGAINST: Record<StatsRange, string | null> = { today: "yesterday so far", "7d": "the 7 days before", "30d": "the 30 days before", all: null };
 
@@ -14,4 +14,19 @@ export function versusBefore(range: StatsRange, current: number, before: StatsRe
   if (ratio >= 3) return `${Math.round(ratio)}\u00d7 ${against}`;
   const change = Math.round((ratio - 1) * 100);
   return `${change === 0 ? "same as" : `${change > 0 ? "+" : "\u2212"}${Math.abs(change)}% vs`} ${against}`;
+}
+
+/**
+ * "Cost +25% vs the 7 days before" for every agent in the totals table together. Cost leads; it falls back to tokens when no agent
+ * shown records a price. Null when the range has no earlier stretch or nothing in it.
+ */
+export function totalsVersus(agents: AgentTotal[], range: StatsRange): string | null {
+  const live = agents.filter((a) => a.available && a.before);
+  if (live.length === 0) return null;
+  const priced = live.filter((a) => a.cost !== null);
+  const sum = (rows: AgentTotal[], pick: (a: AgentTotal) => number) => rows.reduce((n, a) => n + pick(a), 0);
+  const cost = versusBefore(range, sum(priced, (a) => a.cost ?? 0), { requests: 0, cost: sum(priced, (a) => a.before!.cost ?? 0), tokens: 0 }, "cost");
+  if (cost) return `Cost ${cost}`;
+  const tokens = versusBefore(range, sum(live, (a) => a.tokens), { requests: 0, cost: 0, tokens: sum(live, (a) => a.before!.tokens) }, "tokens");
+  return tokens && `Tokens ${tokens}`;
 }

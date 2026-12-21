@@ -2,7 +2,7 @@
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
-import { totalsVersus } from "./stats-compare.ts";
+import { totalsVersus } from "../web/src/statsCompare.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
