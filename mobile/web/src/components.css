@@ -701,6 +701,9 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .explorer-list { display: flex; flex-direction: column; }
 .explorer-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; backdrop-filter: none; text-align: left; }
 .explorer-row:active { transform: none; }
+.explorer-newest { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); }
+.explorer-newest .explorer-row { flex: 1; min-width: 0; width: auto; border-bottom: 0; }
+.explorer-newest .icon-btn { flex: none; width: 44px; min-height: 44px; color: var(--accent-text); }
 .explorer-icon { flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .explorer-icon.dir { color: var(--accent-text); }
 .explorer-icon svg { width: 18px; height: 18px; }

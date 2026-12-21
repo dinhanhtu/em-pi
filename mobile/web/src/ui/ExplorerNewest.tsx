@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { sizeLabel, timeAgo } from "../logic.ts";
+import { DownloadLink } from "./DownloadLink.tsx";
 import { FileIcon } from "./icons.tsx";
 
 interface Newest {
@@ -10,9 +11,27 @@ interface Newest {
   mtime: number;
 }
 
+function NewestRows({ base, files, onFile }: { base: string; files: Newest[]; onFile: (path: string) => void }) {
+  return (
+    <div className="explorer-list">
+      {files.map((f) => (
+        <div key={f.path} className="explorer-newest">
+          <button className="explorer-row" data-track="Open a newest file" title={f.path} onClick={() => onFile(f.path)}>
+            <span className="explorer-icon"><FileIcon /></span>
+            <span className="explorer-name"><span>{f.path}</span></span>
+            <span className="explorer-meta">{sizeLabel(f.size)} · {timeAgo(f.mtime)}</span>
+          </button>
+          <DownloadLink base={base} path={f.path} compact />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The chip and the list for the files written last anywhere in the project, build output included: what a build just made (an APK six
  * folders down) is otherwise found by tapping through every folder. It is read again each time it opens, since a build may have finished.
+ * Each row also saves its file, because the file just built is usually wanted on the phone rather than read there.
  */
 export function useNewestFiles(base: string, onFile: (path: string) => void): { chip: ReactNode; list: ReactNode } {
   const [open, setOpen] = useState(false);
@@ -39,15 +58,7 @@ export function useNewestFiles(base: string, onFile: (path: string) => void): { 
       {!error && !files && <div className="sub">Looking through the project…</div>}
       {files?.length === 0 && <div className="sub">No files in the project.</div>}
       {files && files.length > 0 && (
-        <div className="explorer-list">
-          {files.map((f) => (
-            <button key={f.path} className="explorer-row" data-track="Open a newest file" title={f.path} onClick={() => { setOpen(false); onFile(f.path); }}>
-              <span className="explorer-icon"><FileIcon /></span>
-              <span className="explorer-name"><span>{f.path}</span></span>
-              <span className="explorer-meta">{sizeLabel(f.size)} · {timeAgo(f.mtime)}</span>
-            </button>
-          ))}
-        </div>
+        <NewestRows base={base} files={files} onFile={(path) => { setOpen(false); onFile(path); }} />
       )}
     </section>
   );
