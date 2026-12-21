@@ -62,3 +62,52 @@ describe("the message an agent suggests", () => {
     if (app.mode.k === "pane") expect(app.mode.typing).toBe("");
   });
 });
+describe("sending the offer from the Panes list", () => {
+  test("s sends the selected pane's suggestion without opening it, and the row shows what s will send", async () => {
+    const { app, sent, press } = setup([pane("run the tests")]);
+    await app.poll();
+    expect(plain(renderApp(app).join("\n"))).toContain("s run the tests");
+    expect(plain(renderApp(app).join("\n"))).toContain("s send");
+    await press("s");
+    expect(sent).toEqual([{ path: "/api/panes/rx%3Aa1b2c3/send", body: { text: "run the tests" } }]);
+    expect(app.mode.k).toBe("list");
+  });
+
+  test("s on a pane with nothing suggested sends nothing and says so", async () => {
+    const { app, sent, press } = setup([pane(null)]);
+    await app.poll();
+    await press("s");
+    expect(sent).toEqual([]);
+    expect(app.toast?.bad).toBe(true);
+  });
+});
+
+describe("a dropped connection", () => {
+  test("a read that hit a stale kept-alive socket is retried once; a send is not", async () => {
+    const real = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      if (calls === 1) throw new Error("The socket connection was closed unexpectedly.");
+      return Response.json({ ok: true, panes: [] });
+    }) as unknown as typeof fetch;
+    try {
+      expect(await new Api("http://x", "t").get<{ ok: boolean; panes: unknown[] }>("/api/panes")).toEqual({ ok: true, panes: [] });
+      calls = 0;
+      await expect(new Api("http://x", "t").post("/api/panes/a/send", { text: "x" })).rejects.toThrow("Lost the connection");
+      expect(calls).toBe(1);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  test("reads as the server being away, not as Bun's socket message", async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = (async () => { throw new Error("The socket connection was closed unexpectedly. For more information, pass `verbose: true`"); }) as unknown as typeof fetch;
+    try {
+      await expect(new Api("http://x", "t").get("/api/panes")).rejects.toThrow("Lost the connection to the server");
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});

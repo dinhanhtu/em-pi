@@ -20,12 +20,23 @@ export class Api {
     return body;
   }
 
+  /** A dropped connection says nothing useful in Bun's words ("pass `verbose: true`"); what it means here is that the server is away. */
+  private async send(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(`${this.base}${path}`, init);
+    } catch {
+      throw new ApiError("Lost the connection to the server (it may be restarting). Try again in a few seconds.");
+    }
+  }
+
+  /** A read is retried once: a kept-alive connection the server or tunnel closed while idle fails on first use, and the next one is fresh. */
   async get<T>(path: string): Promise<T> {
-    return this.read<T>(await fetch(`${this.base}${path}`, { headers: this.headers() }));
+    const res = await this.send(path, { headers: this.headers() }).catch(() => this.send(path, { headers: this.headers() }));
+    return this.read<T>(res);
   }
 
   async post<T = { ok: boolean }>(path: string, data?: unknown): Promise<T> {
-    return this.read<T>(await fetch(`${this.base}${path}`, { method: "POST", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
+    return this.read<T>(await this.send(path, { method: "POST", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
   }
 
   /** The notifications the server would push, as they happen; reconnects until `signal` aborts. */

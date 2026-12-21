@@ -406,6 +406,7 @@ export class App {
       if (p) this.renaming = startRename(p);
     }
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
+    else if (k === "s" && this.tab === "panes") await this.sendOffer();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "p" && this.tab === "sessions") {
@@ -554,6 +555,22 @@ export class App {
     const title = pane ? (pane.name ?? pane.cwd.split("/").pop() ?? pane.paneId) : open.label;
     this.mode = { k: "pane", id: open.paneId, title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
     await this.peek();
+  }
+
+  /** The suggestion of the pane selected on the Panes list, if it has one. */
+  selectedOffer(): string | null {
+    const p = this.selectedPane();
+    return p ? paneSuggestion(p) : null;
+  }
+
+  /** `s` on the Panes list: send the selected pane's suggested message without opening it. */
+  private async sendOffer(): Promise<void> {
+    const p = this.selectedPane();
+    const offer = p ? paneSuggestion(p) : null;
+    if (!p || !offer) return this.say("This pane has no suggested message.", true);
+    const note = await this.run(() => sendSuggestion(this.api, p.paneId, offer));
+    if (note) this.say(note);
+    await this.poll();
   }
 
   /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */

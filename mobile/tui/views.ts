@@ -5,6 +5,7 @@ import { sortRuns } from "../web/src/routineLogic.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
+import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
 import { fillBg, fg, PALETTE, paintRow, selectRow, t } from "./theme.ts";
 
@@ -88,7 +89,14 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
       .join(t.muted(" · "));
     out.push(selectRow(`${DOT[p.status]} ${pin}${t.bold(paneTitle(p))}  ${facts}`, on, w));
     const preview = (p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ").trim();
-    out.push(on ? paintRow(`${t.blue("│")}   ${t.soft(preview)}`, w, PALETTE.brushedTitanium) : clip(`    ${t.muted(preview)}`, w));
+    const offer = on ? paneSuggestion(p) : null; // the agent's own next message, sent from here with `s`
+    out.push(
+      offer
+        ? paintRow(`${t.blue("│")}   ${t.green("s")} ${t.fg(offer)}`, w, PALETTE.brushedTitanium)
+        : on
+          ? paintRow(`${t.blue("│")}   ${t.soft(preview)}`, w, PALETTE.brushedTitanium)
+          : clip(`    ${t.muted(preview)}`, w),
+    );
   }
   return out;
 }
