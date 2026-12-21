@@ -8,7 +8,7 @@ import { browserAwakeEnv } from "../awakeBrowser.ts";
 import { NO_MODS, repeatsOnHold, withMods, type Mods } from "../keys.ts";
 import { takeShare } from "../shareStash.ts";
 import { ArrowPad } from "./ArrowPad.tsx";
-import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { AttachMore, AttachmentStrip, PaperclipButton, useAttachments } from "./Attachments.tsx";
 import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
@@ -278,10 +278,10 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       {shell && showKeys && keyRow!({ before: keysChip, after: recentChips && <span className="keys-group recent-cmds" role="group" aria-label="Recent commands">{recentChips}</span> })}
       {!shell && <SnippetBar onUse={useSnippet} onSend={onSend} project={project} recent={recent} host={(chips) => (showKeys ? keyRow!({ before: keysChip, after: chips }) : null)} />}
       <form className="composer composer-stack" data-tools={toolsOpen ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
+        <button type="button" className="attach-btn composer-more" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide camera and recent pictures" : "Show camera and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
         <span className="composer-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
           {keyRow && <button type="button" className="attach-btn" aria-pressed={showKeys} aria-label={showKeys ? "Hide the key row" : "Show the key row, saved messages and recent commands"} onClick={toggleKeys}>{"\u2328"}</button>}
-          {!shell && <AttachButton pics={pics} />}
+          {!shell && <AttachMore pics={pics} />}
         </span>
         <ClearField value={text} label={shell ? "Clear the command" : "Clear the message"} onClear={() => { setText(""); box.current?.focus(); }}>
         <textarea
@@ -310,7 +310,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
         <GhostLayer line={text} ghost={ghostBox} />
         {/* Inside the box, so a recording in progress is always in view and the row has one control fewer. */}
         {!shell && modeKey && <ReplyModeMini mode={mode} onChange={setMode} />}
-        {!shell && <span className="field-mic"><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
+        {!shell && <span className="field-mic"><PaperclipButton pics={pics} className="field-clip" /><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
         </ClearField>
         {stop ? (
           <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>

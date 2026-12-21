@@ -3,7 +3,7 @@ import { post } from "../api.ts";
 import { uploadAttachment } from "../attachUpload.ts";
 import { useDraft, useRecent, useStoredChoice } from "../hooks.ts";
 import { DEFAULT_REPLY_MODE, REPLY_MODES, replyModeKey, withReplyMode } from "../replyMode.ts";
-import { AttachButton, AttachmentStrip, useAttachments } from "./Attachments.tsx";
+import { AttachMore, AttachmentStrip, PaperclipButton, useAttachments } from "./Attachments.tsx";
 import { ReplyModeMini } from "./ReplyModeChips.tsx";
 import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
@@ -61,9 +61,10 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
               if (!e.defaultPrevented && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
             }} />
           <GhostLayer line={text} ghost={ghost} />
-          {/* Attach and Recent sit behind the + in the box, so the card spends one row on the message. */}
+          {/* The paperclip sits in the box; camera and Recent are behind the +, so the card spends one row on the message. */}
           <span className="field-mic">
-            <button type="button" className="field-plus" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide attach and recent pictures" : "Show attach and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
+            <PaperclipButton pics={pics} className="field-clip" />
+            <button type="button" className="field-plus" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide camera and recent pictures" : "Show camera and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
             <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
           </span>
         </ClearField>
@@ -71,7 +72,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
       </form>
       {/* Kept mounted while shut: the file input must outlive the click that opens the picker. */}
       <div className="quick-tools" hidden={!toolsOpen} onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".attach-btn, .attach-recent")) setToolsOpen(false); }}>
-        <AttachButton pics={pics} />
+        <AttachMore pics={pics} />
       </div>
       <AttachmentStrip pics={pics} />
       {error && <div className="error" role="alert">{error}</div>}

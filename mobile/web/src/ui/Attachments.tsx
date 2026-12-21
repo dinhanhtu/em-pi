@@ -105,16 +105,37 @@ export function AttachmentThumbs({ pics }: { pics: Pick<Pics, "files" | "uploadi
   );
 }
 
-export function AttachButton({ pics }: { pics: Pick<Pics, "picker" | "camera" | "open" | "shoot" | "attach" | "browsing" | "toggleBrowse"> }) {
-  const { picker, camera, open, shoot, attach, browsing, toggleBrowse } = pics;
+type PickProps = { pics: Pick<Pics, "picker" | "camera" | "open" | "shoot" | "attach" | "browsing" | "toggleBrowse"> };
+
+// The file picker alone: the composer keeps it inside the message box, one tap from a file, since it was the tool nearly every + opened for.
+export function PaperclipButton({ pics, className = "attach-btn" }: PickProps & { className?: string }) {
+  const { picker, open, attach } = pics;
   return (
     <>
       <input ref={picker} type="file" accept="image/*,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.pdf,.txt,.md,.csv,.json,.log" multiple hidden onChange={(e) => void attach(takePicked(e.target))} />
-      <button type="button" className="attach-btn" aria-label="Attach a picture or file" onClick={open}><PaperclipIcon /></button>
+      <button type="button" className={className} aria-label="Attach a picture or file" onClick={open}><PaperclipIcon /></button>
+    </>
+  );
+}
+
+// What is left behind the +: the camera and the recent pictures.
+export function AttachMore({ pics }: PickProps) {
+  const { camera, shoot, attach, browsing, toggleBrowse } = pics;
+  return (
+    <>
       {/* capture asks the phone for its camera straight away; a browser without one shows the ordinary picker. */}
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void attach(takePicked(e.target))} />
       <button type="button" className="attach-btn" data-track="Take a photo" aria-label="Take a photo" onClick={shoot}><CameraIcon /></button>
       <button type="button" className="attach-recent" data-track="Recent pictures" aria-label="Pick a recent picture" aria-expanded={browsing} onClick={toggleBrowse}>Recent</button>
+    </>
+  );
+}
+
+export function AttachButton({ pics }: PickProps) {
+  return (
+    <>
+      <PaperclipButton pics={pics} />
+      <AttachMore pics={pics} />
     </>
   );
 }
