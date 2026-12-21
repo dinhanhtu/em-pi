@@ -8,7 +8,6 @@ import { ReplyModeMini } from "./ReplyModeChips.tsx";
 import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
-import { PinIcon } from "./icons.tsx";
 import { MicButton } from "./MicButton.tsx";
 import { useGhost } from "./useGhost.ts";
 
@@ -16,7 +15,7 @@ import { useGhost } from "./useGhost.ts";
  * A message to one agent from the pane list, typed or spoken, so answering it does not mean opening the pane. The text stays
  * until it is sent (a refused send keeps it), and a sent one closes the keyboard on a touch screen like the pane's own box.
  */
-export function QuickSend({ paneId, name, onSent, pinned, onPin }: { paneId: string; name: string; onSent: () => void; pinned: boolean; onPin: () => void }) {
+export function QuickSend({ paneId, name, onSent }: { paneId: string; name: string; onSent: () => void }) {
   const [text, setText] = useDraft(`quick:${paneId}`);
   const [mode, setMode] = useStoredChoice(replyModeKey(paneId), REPLY_MODES, DEFAULT_REPLY_MODE);
   const [busy, setBusy] = useState(false);
@@ -66,8 +65,6 @@ export function QuickSend({ paneId, name, onSent, pinned, onPin }: { paneId: str
             <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
           </span>
         </ClearField>
-        {/* The pane's own Pin, one tap from the message box instead of behind the card's actions. */}
-        <button type="button" className="quick-pin" aria-pressed={pinned} aria-label={pinned ? `Unpin ${name}` : `Pin ${name} to the top`} title="Keep this pane at the top of the list" onClick={onPin}><PinIcon /></button>
         <button type="submit" className="primary" disabled={busy || uploading > 0 || (!text.trim() && files.length === 0)}>Send</button>
       </form>
       {/* Kept mounted while shut: the file input must outlive the click that opens the picker. */}

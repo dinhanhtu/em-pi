@@ -17,6 +17,7 @@ import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
+import { ReplyFoot } from "../ui/ReplyFoot.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { CodeRunTarget } from "../ui/CodeRun.tsx";
 import { RichText } from "../ui/RichText.tsx";
@@ -137,13 +138,14 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           <CodeRunTarget.Provider value={{ paneId: pane.paneId }}><RichText text={replyText} /></CodeRunTarget.Provider>
         </div>
       )}
+      {replyText && <ReplyFoot paneId={pane.paneId} text={replyText} />}
       {pane.ghost && !pane.busy && (
         <div className="actions">
           <button className="primary ghost-send" onClick={() => void sendGhost()} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {pane.ghost}</button>
         </div>
       )}
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
-      {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} pinned={pinned} onPin={() => void togglePin()} />}
+      {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} />}
       <div className="actions">
         {/* Shut it is one chip naming what is inside; a tap lists them, and using one shuts it again. */}
         {actionsOpen ? (
