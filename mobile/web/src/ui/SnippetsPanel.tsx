@@ -48,14 +48,14 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
       </div>
       <div className="search-results">
         {error && <div className="error" role="alert">{error}</div>}
-        <label className="snip-opt">
+        <label className="snip-opt" data-track="Saved message option">
           <input type="checkbox" checked={direct} onChange={(e) => onDirect(e.target.checked)} />
           Send on tap (this device). Off: a tap fills the message box.
         </label>
         <form className="snip-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
           <GhostTextarea rows={2} value={adding} placeholder="New saved message" aria-label="New saved message" onValue={setAdding} />
           {project && (
-            <label className="snip-opt">
+            <label className="snip-opt" data-track="Saved message option">
               <input type="checkbox" checked={addScoped} onChange={(e) => setAddScoped(e.target.checked)} />
               Only in {project}
             </label>
@@ -68,7 +68,7 @@ export function SnippetsPanel({ list, project, direct, error, onDirect, onAdd, o
             <form className="card snip-edit" key={s.id} onSubmit={(e) => { e.preventDefault(); void save(); }}>
               <GhostTextarea rows={3} autoFocus value={editing.text} aria-label="Edit saved message" onValue={(text) => setEditing({ ...editing, text })} />
               {project && (s.project === undefined || s.project === project) && (
-                <label className="snip-opt">
+                <label className="snip-opt" data-track="Saved message option">
                   <input type="checkbox" checked={editing.scoped} onChange={(e) => setEditing({ ...editing, scoped: e.target.checked })} />
                   Only in {project}
                 </label>

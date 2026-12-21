@@ -84,17 +84,17 @@ export function NotifyPrefs() {
       <h2 className="section">Notifications on this device</h2>
       {error && <div className="error" role="alert">{error}</div>}
       {KINDS.map(([key, label, hint]) => (
-        <label className="snip-opt" key={key}>
+        <label className="snip-opt" data-track="Notification option" key={key}>
           <input type="checkbox" checked={prefs[key] !== false} onChange={(e) => void save({ ...prefs, [key]: e.target.checked })} />
           <span><strong>{label}</strong> · {hint}</span>
         </label>
       ))}
-      <label className="snip-opt">
+      <label className="snip-opt" data-track="Notification option">
         <input type="checkbox" checked={prefs.stalled === true} onChange={(e) => void save({ ...prefs, stalled: e.target.checked })} />
         <span><strong>Quiet mid-run</strong> · an omp run wrote nothing for 15 minutes (off unless you turn it on; a slow command looks the same)</span>
       </label>
       <QuotaLevel onError={setError} />
-      <label className="snip-opt">
+      <label className="snip-opt" data-track="Notification option">
         <input
           type="checkbox"
           checked={quiet !== null}

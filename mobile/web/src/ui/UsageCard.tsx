@@ -51,7 +51,7 @@ function UsageReport() {
   return (
     <>
       <section className="card">
-        <label className="snip-opt">
+        <label className="snip-opt" data-track="Usage log option">
           <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); setUsageOn(e.target.checked); }} />
           Record which screens and buttons I use, on this device only, to improve the app. No typed text or agent output is kept.
         </label>

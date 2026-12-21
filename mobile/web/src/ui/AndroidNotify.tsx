@@ -13,7 +13,7 @@ export function AndroidNotify() {
   if (!app) return null;
   return (
     <section className="card">
-      <label className="snip-opt">
+      <label className="snip-opt" data-track="Android notification option">
         <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); app.set(e.target.checked); }} />
         Notifications in this app. Choose which kinds below.
       </label>

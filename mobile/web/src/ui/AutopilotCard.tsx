@@ -51,14 +51,14 @@ export function AutopilotCard() {
         {FOR.map((f) => <button key={f.minutes} onClick={() => void change({ minutes: f.minutes })} style={{ minHeight: 44 }}>{active ? "Extend to" : "On for"} {f.label}</button>)}
         {active && <button className="danger" onClick={() => void change({ minutes: 0 })} style={{ minHeight: 44 }}>Turn off</button>}
       </div>
-      <label className="snip-opt">Answer after nobody has for <select value={s.wait} aria-label="Minutes to wait for you" onChange={(e) => void change({ wait: Number(e.target.value) })}>{WAITS.map((w) => <option key={w} value={w}>{w === 0 ? "no wait" : `${w} min`}</option>)}</select></label>
-      <label className="snip-opt"><input type="checkbox" checked={s.commit} onChange={(e) => void change({ commit: e.target.checked })} /> Approve commit and push</label>
-      <label className="snip-opt"><input type="checkbox" checked={s.choices} onChange={(e) => void change({ choices: e.target.checked })} /> Take the recommended option, and answer "do the best" where typing is needed</label>
+      <label className="snip-opt" data-track="Autopilot option">Answer after nobody has for <select value={s.wait} aria-label="Minutes to wait for you" onChange={(e) => void change({ wait: Number(e.target.value) })}>{WAITS.map((w) => <option key={w} value={w}>{w === 0 ? "no wait" : `${w} min`}</option>)}</select></label>
+      <label className="snip-opt" data-track="Autopilot option"><input type="checkbox" checked={s.commit} onChange={(e) => void change({ commit: e.target.checked })} /> Approve commit and push</label>
+      <label className="snip-opt" data-track="Autopilot option"><input type="checkbox" checked={s.choices} onChange={(e) => void change({ choices: e.target.checked })} /> Take the recommended option, and answer "do the best" where typing is needed</label>
       {names.length > 0 && (
         <div role="group" aria-label="Routines autopilot leaves to you">
           <div className="stats-foot">Leave these routines' questions to you:</div>
           {names.map((n) => (
-            <label className="snip-opt" key={n}><input type="checkbox" checked={skip.includes(n)} onChange={(e) => void change({ skip: e.target.checked ? [...skip, n] : skip.filter((x) => x !== n) })} /> {n}</label>
+            <label className="snip-opt" data-track="Autopilot option" key={n}><input type="checkbox" checked={skip.includes(n)} onChange={(e) => void change({ skip: e.target.checked ? [...skip, n] : skip.filter((x) => x !== n) })} /> {n}</label>
           ))}
         </div>
       )}

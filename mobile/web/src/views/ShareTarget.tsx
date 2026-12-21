@@ -45,7 +45,7 @@ export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: str
         )}
         {shared && panes && agents.length === 0 && <div className="notice">No agent is running in tmux right now.</div>}
         {shared && agents.map((p) => (
-          <button className="card search-hit" key={p.paneId} onClick={() => pick(p)}>
+          <button className="card search-hit" data-track="Share to a pane" key={p.paneId} onClick={() => pick(p)}>
             <span className="sub">{p.agent && <AgentChip agent={p.agent} />} {paneTitle(p)} · {p.status}</span>
             {!p.name && p.sessionTitle && <span className="sub">{p.sessionTitle}</span>}
             <span className="snippet">{(p.lastPrompt && splitReplyMode(p.lastPrompt).body) || p.preview.split("\n").filter(Boolean).pop() || p.windowName}</span>

@@ -52,7 +52,7 @@ export function DigestSettings() {
     <section aria-label="Daily summary">
       <h2 className="section">Daily summary</h2>
       {note && <div className={note.bad ? "error" : "notice"} role="alert">{note.text}</div>}
-      <label className="snip-opt">
+      <label className="snip-opt" data-track="Digest option">
         <input type="checkbox" checked={digest.enabled} onChange={(e) => void save({ enabled: e.target.checked })} />
         <span><strong>Send a summary every day</strong> · today's cost, tokens and requests per agent</span>
       </label>

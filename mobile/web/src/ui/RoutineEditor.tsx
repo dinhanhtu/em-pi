@@ -144,7 +144,7 @@ export function NewRoutine({ choices, onCreated }: { choices: Choices; onCreated
   return (
     <div className="card routine-editor">
       <input aria-label="Routine name" placeholder="Name, e.g. koufu daily tasks" value={name} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
-      <label className="field">
+      <label className="field" data-track="Routine field">
         <span>For project</span>
         <select aria-label="For project" value={project} disabled={draft !== null} onChange={(e) => setProject(e.target.value)}>
           <option value="">None (a personal routine)</option>

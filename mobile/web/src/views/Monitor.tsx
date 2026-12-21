@@ -328,7 +328,7 @@ export function Monitor() {
             {d.issues.map((i, n) => {
               const text = <><span className={`dot ${i.level}`} aria-hidden="true" /> {i.text}</>;
               return i.paneId ? (
-                <button key={n} className="mon-issue" onClick={() => go(paneHash(i.paneId!))}>{text}</button>
+                <button key={n} className="mon-issue" data-track="Open a monitor issue" onClick={() => go(paneHash(i.paneId!))}>{text}</button>
               ) : (
                 <div key={n} className="mon-issue">{text}</div>
               );

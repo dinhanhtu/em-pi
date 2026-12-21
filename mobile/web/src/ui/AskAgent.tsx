@@ -58,7 +58,7 @@ export function AskAgent({ current, name, project, label, placeholder, initial, 
 
   return (
     <div className="ask-agent">
-      <label className="field">
+      <label className="field" data-track="Ask the agent field">
         <span>{label}</span>
         <GhostTextarea aria-label={label} rows={3} placeholder={placeholder} value={words} disabled={busy} onValue={setWords} />
       </label>

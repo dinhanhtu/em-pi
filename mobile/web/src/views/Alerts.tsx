@@ -91,7 +91,7 @@ export function Alerts() {
           return (
             <Fragment key={a.id}>
               {days.has(a.id) && <h3 className="sessions-sum day-head">{days.get(a.id)}</h3>}
-              <button className={`card search-hit alert-row${a.held || a.muted ? " held" : ""}`} disabled={!target} onClick={() => target && go(target)}>
+              <button data-track="Open an alert" className={`card search-hit alert-row${a.held || a.muted ? " held" : ""}`} disabled={!target} onClick={() => target && go(target)}>
                 <span className="sub">{alertSub(a)}</span>
                 <span className="snippet"><strong>{a.title}</strong>{a.body ? ` · ${a.body}` : ""}</span>
               </button>

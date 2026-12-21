@@ -91,7 +91,7 @@ export function AllPins() {
         {pins.length > 0 && shown.length === 0 && <div className="notice">No pinned message matches.</div>}
         {shown.map((p) => (
           <div className="pin-row" key={`${p.session}/${p.id}`}>
-            <button className="card search-hit" onClick={() => go(sessionHash(p.session, p.at, p.id))}>
+            <button className="card search-hit" data-track="Open a pin" onClick={() => go(sessionHash(p.session, p.at, p.id))}>
               <span className="sub">{[p.project ?? p.session.slice(0, 8), p.title, pinWho(p.kind), stamp(p.ts)].filter(Boolean).join(" · ")}</span>
               <span className="snippet">{p.snippet || "(no text)"}</span>
             </button>

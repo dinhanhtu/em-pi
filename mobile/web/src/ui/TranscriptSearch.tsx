@@ -118,7 +118,7 @@ export function TranscriptSearch({ id, open, onClose, onPick }: { id: string; op
         )}
         {error && <div className="error" role="alert">{error}</div>}
         {hits.map((h) => (
-          <button className="card search-hit" key={`${h.id}@${h.at}`} onClick={() => onPick(h, query)}>
+          <button className="card search-hit" data-track="Open a transcript hit" key={`${h.id}@${h.at}`} onClick={() => onPick(h, query)}>
             <span className="sub">{[KIND[h.kind], h.tool, stamp(h.ts)].filter(Boolean).join(" · ")}</span>
             <span className="snippet">{highlightParts(h.snippet, query).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</span>
           </button>

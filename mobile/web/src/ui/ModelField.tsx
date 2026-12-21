@@ -48,7 +48,7 @@ export function ModelField({ value, onChange, label, placeholder, disabled, hint
   };
   return (
     <>
-      <label className="field">
+      <label className="field" data-track="Model field">
         <span>{label}</span>
         <GhostInput aria-label={label} placeholder={placeholder} value={value} disabled={disabled} source={(line, signal) => fromLists([models ?? []])(line, signal)} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ width: "100%", boxSizing: "border-box", minHeight: 44, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg)", color: "inherit", padding: "0 12px", font: "inherit", fontSize: 15 }} onFocus={() => { load(); setOpen(true); }} onBlur={() => setTimeout(() => { if (alive.current) setOpen(false); }, 120)} onValue={onChange} />
       </label>

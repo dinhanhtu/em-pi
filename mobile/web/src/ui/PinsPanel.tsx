@@ -38,7 +38,7 @@ export function PinsPanel({ pins, open, onClose, onPick, onUnpin }: { pins: Pin[
         {pins.length > 0 && shown.length === 0 && <div className="notice">No pinned message matches.</div>}
         {shown.map((p) => (
           <div className="pin-row" key={p.id}>
-            <button className="card search-hit" onClick={() => onPick(p)}>
+            <button className="card search-hit" data-track="Open a pin" onClick={() => onPick(p)}>
               <span className="sub">{[pinWho(p.kind), stamp(p.ts)].filter(Boolean).join(" · ")}</span>
               <span className="snippet">{p.snippet || "(no text)"}</span>
             </button>

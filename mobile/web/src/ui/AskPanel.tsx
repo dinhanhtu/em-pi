@@ -70,7 +70,7 @@ function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskIn
           {q.text && (
             <>
               {q.hint && <p className="ask-note">{q.hint}</p>}
-              <label className="ask-other">
+              <label className="ask-other" data-track="Type an answer">
                 <input
                   type="text"
                   value={typed[qi] ?? ""}
@@ -98,7 +98,7 @@ function AskForm({ paneId, ask, onUpdate, onDone }: { paneId: string; ask: AskIn
             </label>
           ))}
           {q.other && (
-            <label className="ask-other">
+            <label className="ask-other" data-track="Type an answer">
               <span>Other</span>
               <GhostInput type="text" value={typed[qi] ?? ""} maxLength={300} placeholder="Type your own answer" autoCapitalize="sentences" onValue={(v) => type(qi, v)} />
             </label>
@@ -187,7 +187,7 @@ function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone }: {
       ) : card ? (
         <>
           <div className="ask-deck-card">{card.body}</div>
-          <label className="ask-other ask-note-row">
+          <label className="ask-other ask-note-row" data-track="Type a note">
             <span>Note (optional)</span>
             <GhostInput
               type="text"
@@ -205,7 +205,7 @@ function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone }: {
             <button className="primary" disabled={sending !== null} onClick={() => void act("yes")}>{sending === "yes" ? "…" : `${card.yes} →`}</button>
           </div>
           {state.index > 0 && (
-            <button className="ask-deck-back" disabled={sending !== null} onClick={() => void act("back")}>{sending === "back" ? "Going back…" : "↓ Back to previous card"}</button>
+            <button className="ask-deck-back" data-track="Back to previous card" disabled={sending !== null} onClick={() => void act("back")}>{sending === "back" ? "Going back…" : "↓ Back to previous card"}</button>
           )}
         </>
       ) : null}
