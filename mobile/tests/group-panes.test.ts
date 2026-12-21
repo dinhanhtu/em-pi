@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupPanes, groupState, holdOrder, suggestedLabel } from "../web/src/groupPanes.ts";
+import { groupPanes, groupState, hasSuggestion, holdOrder, suggestedLabel } from "../web/src/groupPanes.ts";
 import type { Pane } from "../web/src/types.ts";
 
 const pane = (paneId: string, cwd: string, status: Pane["status"] = "idle"): Pane => ({
@@ -58,5 +58,12 @@ describe("holdOrder", () => {
   test("a new project goes after the held ones in list order, and a gone one leaves no gap", () => {
     const groups = groupPanes([pane("%1", "/h/n1"), pane("%2", "/h/b"), pane("%3", "/h/n2")]);
     expect(holdOrder(["/h/gone", "/h/b"], groups).map((g) => g.title)).toEqual(["b", "n1", "n2"]);
+  });
+
+  test("only an idle pane with text in its box counts as having a suggestion", () => {
+    expect(hasSuggestion({ ghost: "commit and push", busy: false })).toBe(true);
+    expect(hasSuggestion({ ghost: "commit and push", busy: true })).toBe(false);
+    expect(hasSuggestion({ ghost: "", busy: false })).toBe(false);
+    expect(hasSuggestion({ ghost: null })).toBe(false);
   });
 });

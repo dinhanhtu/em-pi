@@ -383,6 +383,8 @@ Spec: `specs/002-session-transcripts/`.
 - **Needs you filter.** While any listed pane is waiting on you, a *Needs you · N* chip sits beside *Agents* and *All
   panes*; it narrows the list to those panes (and works with the search box). It stays visible while on, so it can be
   turned off when nothing is waiting any more.
+- **Suggested filter.** While any idle pane has a suggested message ready, a *Suggested ↵ N* chip sits beside it and narrows the
+  list to those panes, so each is one tap on the card's ↵ button; a pane drops out of the list once it starts working.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when
   its current run ends. It goes through a mute, the dedupe window and a device that turned *Finished* off, and is used up
   by that notification; it lapses after 12 hours. Snooze and quiet hours still hold it back.

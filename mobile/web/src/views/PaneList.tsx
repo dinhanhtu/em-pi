@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneGone, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
-import { groupPanes, groupState, holdOrder, suggestedLabel } from "../groupPanes.ts";
+import { groupPanes, groupState, hasSuggestion, holdOrder, suggestedLabel } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { keep, keptValue, useKept } from "../visitState.ts";
 import { ALIBABA } from "../modelLogic.ts";
@@ -210,6 +210,7 @@ export function PaneList({ panes, error, reload }: Props) {
   const [query, setQuery] = useKept("panes.query", "");
   const [needsOnly, setNeedsOnly] = useKept("panes.needsOnly", false);
   const [alibabaOnly, setAlibabaOnly] = useKept("panes.alibabaOnly", false);
+  const [suggestedOnly, setSuggestedOnly] = useKept("panes.suggestedOnly", false);
   const [projectFilter, setProjectFilter] = useKept<string | null>("panes.project", null);
   const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);
   const [collapseReplies, setCollapseReplies] = useStoredFlag("em-pi.panes.collapseReplies", true);
@@ -220,11 +221,13 @@ export function PaneList({ panes, error, reload }: Props) {
   useEffect(() => keep("panes.chipOrder", chips.map((g) => g.key)), [chips]);
   const effectiveProject = projectFilter && projects.some((g) => g.key === projectFilter) ? projectFilter : null;
   const waiting = listed.filter((p) => p.status === "attention").length;
+  const suggestions = listed.filter(hasSuggestion).length;
   const onAlibaba = listed.filter((p) => p.context?.provider === ALIBABA).length;
   const narrowed = listed.filter(
     (p) =>
       (!needsOnly || p.status === "attention") &&
       (!alibabaOnly || p.context?.provider === ALIBABA) &&
+      (!suggestedOnly || hasSuggestion(p)) &&
       (!effectiveProject || p.cwd === effectiveProject),
   );
   const visible = sortPanes(searchPanes(narrowed, query));
@@ -236,8 +239,8 @@ export function PaneList({ panes, error, reload }: Props) {
     rememberWalk(shownKey ? shown : []);
   }, [shownKey]);
   const filtering = query.trim() !== "";
-  const filtered = needsOnly || alibabaOnly || effectiveProject !== null || filtering;
-  const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && !effectiveProject && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
+  const filtered = needsOnly || alibabaOnly || suggestedOnly || effectiveProject !== null || filtering;
+  const hiddenShellHits = panes && !showAll && !needsOnly && !alibabaOnly && !suggestedOnly && !effectiveProject && filtering && visible.length === 0 ? searchPanes(panes, query).length : 0;
   // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
   const bulkModel = useBulkModel(modelTargets, reload);
@@ -248,6 +251,7 @@ export function PaneList({ panes, error, reload }: Props) {
   const clearFilters = () => {
     setNeedsOnly(false);
     setAlibabaOnly(false);
+    setSuggestedOnly(false);
     setProjectFilter(null);
     setQuery("");
   };
@@ -272,6 +276,7 @@ export function PaneList({ panes, error, reload }: Props) {
           <button className="chip-btn" aria-pressed aria-expanded={false} aria-label={`Showing ${showAll ? "all panes" : "agents"}. Tap to change`} onClick={() => setScopeOpen(true)}>{showAll ? "All panes" : "Agents"} ▾</button>
         )}
         {(waiting > 0 || needsOnly) && <button className="chip-btn" data-track="Needs you" aria-pressed={needsOnly} onClick={() => setNeedsOnly(!needsOnly)}>Needs you · {waiting}</button>}
+        {(suggestions > 0 || suggestedOnly) && <button className="chip-btn" data-track="Suggested panes" aria-pressed={suggestedOnly} onClick={() => setSuggestedOnly(!suggestedOnly)} title="Idle panes with a suggested message ready to send">Suggested {"\u21b5"} {suggestions}</button>}
         {(onAlibaba > 0 || alibabaOnly) && <button className="chip-btn" data-track="Alibaba panes" aria-pressed={alibabaOnly} onClick={() => setAlibabaOnly(!alibabaOnly)} title="Panes whose model comes from the Alibaba Token Plan">Alibaba · {onAlibaba}</button>}
         {(projects.length >= 2 || byProject) && effectiveProject === null && (
           <button className="chip-btn" aria-pressed={byProject} onClick={() => setByProject(!byProject)} title="Gather the panes of one folder under its name">By project</button>
@@ -306,7 +311,7 @@ export function PaneList({ panes, error, reload }: Props) {
       {!panes && !error && <div className="notice">Loading panes…</div>}
       {panes && visible.length === 0 && (
         <div className="notice">
-          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : alibabaOnly ? "No pane is on the Alibaba Token Plan." : effectiveProject ? "No pane in that project matches." : showAll ? "No tmux panes found." : "No agent panes running."}
+          {filtering ? `No pane matches "${query.trim()}".` : needsOnly ? "Nothing needs you right now." : suggestedOnly ? "No pane has a suggested message ready." : alibabaOnly ? "No pane is on the Alibaba Token Plan." : effectiveProject ? "No pane in that project matches." : showAll ? "No tmux panes found." : "No agent panes running."}
           {hiddenShellHits > 0 && (
             <div style={{ marginTop: 8 }}>
               <button type="button" className="chip-btn" data-track="Show shell panes" onClick={() => setShowAll(true)}>Show {hiddenShellHits} shell {hiddenShellHits === 1 ? "pane" : "panes"}</button>
