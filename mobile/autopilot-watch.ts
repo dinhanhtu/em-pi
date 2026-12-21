@@ -1,5 +1,6 @@
 // Every few seconds, while autopilot is on, answers the routine questions it may (see autopilot-rules.ts) and logs each one it
-// answers or leaves. A question is looked at once: left ones stay in the Inbox and are not logged again and again.
+// answers or leaves. A question is answered only after it has waited the set time (2 minutes by default) for a person, and is
+// judged once: left ones stay in the Inbox and are not logged again and again.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +18,10 @@ export const questionOf = (g: GateFile): Question => ({ title: g.title, options:
 
 export class AutopilotWatch {
   private readonly seen = new Set<string>();
+  /** When each question was first seen waiting, for the wait before autopilot answers. */
+  private readonly firstSeen = new Map<string, number>();
+  /** Questions it left for you, until they are no longer waiting. */
+  private readonly waiting = new Map<string, { source: "routine" | "pane"; id: string; title: string; at: number }>();
   private busy = false;
 
   constructor(
@@ -43,6 +48,29 @@ export class AutopilotWatch {
     if (this.seen.has(key)) return false;
     this.seen.add(key);
     return true;
+  }
+
+  /** True once this question has waited the set time with nobody answering it. Asking again later keeps the first sighting. */
+  due(key: string): boolean {
+    const first = this.firstSeen.get(key) ?? this.now();
+    this.firstSeen.set(key, first);
+    return this.now() - first >= this.store.get().wait * 60_000;
+  }
+
+  /** Logs a question it will not answer and remembers it, so `settle` can log when it stops waiting. */
+  leave(key: string, e: Omit<Parameters<AutopilotLog["record"]>[0], "action">): void {
+    this.note({ ...e, action: "left" });
+    this.waiting.set(key, { source: e.source, id: e.id, title: e.title, at: this.now() });
+  }
+
+  /** Of the questions under `prefix`, `open` are the ones still on screen: the rest were answered (by you) or withdrawn. */
+  settle(prefix: string, open: ReadonlySet<string>): void {
+    for (const key of [...this.firstSeen.keys()]) if (key.startsWith(prefix) && !open.has(key)) this.firstSeen.delete(key);
+    for (const [key, w] of [...this.waiting]) {
+      if (!key.startsWith(prefix) || open.has(key)) continue;
+      this.waiting.delete(key);
+      this.note({ source: w.source, id: w.id, title: w.title, action: "resolved", why: `no longer waiting after ${Math.max(1, Math.round((this.now() - w.at) / 60_000))} min` });
+    }
   }
 
   get settings() {
@@ -114,6 +142,7 @@ export class AutopilotWatch {
         continue;
       }
       if (!g || g.status !== "open" || (g.expires !== null && Date.parse(g.expires) <= this.now())) continue;
+      if (!this.due(`g:${id}`)) continue; // a person gets the wait time to answer it first
       this.seen.add(`g:${id}`);
       const entry = { source: "routine" as const, id, title: g.title };
       if (s.skip.includes(g.routine)) {

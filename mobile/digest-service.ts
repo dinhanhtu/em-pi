@@ -15,7 +15,7 @@ import { buildSummary, type AgentTotal } from "./stats-summary.ts";
 function autopilotDay(tz: string, now: number): AutopilotDay {
   const day = localDay(tz, now);
   const today = autopilotLog().recent(500).filter((e) => localDay(tz, e.at) === day);
-  return { answered: today.filter((e) => e.action === "answered").length, left: today.filter((e) => e.action === "left").length };
+  return { answered: today.filter((e) => e.action === "answered").length, left: today.filter((e) => e.action === "left").length, resolved: today.filter((e) => e.action === "resolved").length };
 }
 
 /** What each routine's agents cost today; a stats database that cannot be read leaves the line out. */

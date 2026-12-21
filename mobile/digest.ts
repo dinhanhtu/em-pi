@@ -64,6 +64,8 @@ export const hasActivity = (totals: AgentTotal[]): boolean => totals.some((t) =>
 export interface AutopilotDay {
   answered: number;
   left: number;
+  /** Of those left, how many stopped waiting later (you answered them), so the rest are still open. */
+  resolved?: number;
 }
 
 /** One routine's cost today, for the summary's routine line. */
@@ -83,7 +85,10 @@ export function routinesLine(rows: RoutineDay[]): string | null {
   return `routines \u00b7 ${money(total)} (${shown.join(", ")}${priced.length > MAX_ROUTINES ? `, ${priced.length - MAX_ROUTINES} more` : ""})`;
 }
 
-const autopilotLine = (a: AutopilotDay): string => `autopilot · answered ${a.answered}${a.left ? `, left ${a.left} for you` : ""}`;
+const autopilotLine = (a: AutopilotDay): string => {
+  const open = Math.max(0, a.left - (a.resolved ?? 0));
+  return `autopilot · answered ${a.answered}${a.left ? `, left ${a.left} for you${a.resolved !== undefined ? ` (${open} still open)` : ""}` : ""}`;
+};
 
 /** The notification for today's totals. The headline cost leaves out an agent that records no price; the lines say which. */
 export function digestPayload(totals: AgentTotal[], autopilot: AutopilotDay | null = null, routines: RoutineDay[] = []): PushPayload {

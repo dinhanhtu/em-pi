@@ -13,6 +13,8 @@ export interface AutopilotSettings {
   choices: boolean;
   /** Routines whose questions it never answers, however safe they look. */
   skip: string[];
+  /** Minutes a question must wait unanswered by a person before autopilot may answer it; 0: at once. */
+  wait: number;
 }
 
 export interface Question {

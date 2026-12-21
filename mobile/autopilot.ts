@@ -7,6 +7,9 @@ import { CONFIG_DIR } from "./auth.ts";
 import type { AutopilotSettings } from "./autopilot-rules.ts";
 
 export const AUTOPILOT_MINUTES = [60, 240, 720] as const;
+/** How long a question waits for a person before autopilot answers it. */
+export const WAIT_MINUTES = [0, 1, 2, 5, 10] as const;
+export const DEFAULT_WAIT = 2;
 
 export class AutopilotStore {
   private cache: AutopilotSettings | null = null;
@@ -21,11 +24,11 @@ export class AutopilotStore {
     } catch {
       // never set
     }
-    return (this.cache = { until: typeof s.until === "number" && Number.isFinite(s.until) ? s.until : null, ...(typeof s.since === "number" && { since: s.since }), commit: s.commit !== false, choices: s.choices !== false, skip: Array.isArray(s.skip) ? s.skip.filter((n): n is string => typeof n === "string") : [] });
+    return (this.cache = { until: typeof s.until === "number" && Number.isFinite(s.until) ? s.until : null, ...(typeof s.since === "number" && { since: s.since }), commit: s.commit !== false, choices: s.choices !== false, skip: Array.isArray(s.skip) ? s.skip.filter((n): n is string => typeof n === "string") : [], wait: (WAIT_MINUTES as readonly unknown[]).includes(s.wait) ? (s.wait as number) : DEFAULT_WAIT });
   }
 
   /** `minutes` starts it for that long (0 ends it); the two switches change what it answers. */
-  set(patch: { minutes?: number; commit?: boolean; choices?: boolean; skip?: string[] }, now = Date.now()): AutopilotSettings {
+  set(patch: { minutes?: number; commit?: boolean; choices?: boolean; skip?: string[]; wait?: number }, now = Date.now()): AutopilotSettings {
     const cur = this.get();
     const until = patch.minutes === undefined ? cur.until : patch.minutes > 0 ? now + patch.minutes * 60_000 : null;
     this.cache = {
@@ -35,6 +38,7 @@ export class AutopilotStore {
       commit: patch.commit ?? cur.commit,
       choices: patch.choices ?? cur.choices,
       skip: patch.skip ?? cur.skip,
+      wait: patch.wait ?? cur.wait,
     };
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.${process.pid}.tmp`;
@@ -50,7 +54,8 @@ export interface AutopilotEntry {
   source: "routine" | "pane";
   id: string;
   title: string;
-  action: "answered" | "left";
+  /** "resolved": a question it left for you is no longer waiting (you answered it, or the agent moved on). */
+  action: "answered" | "left" | "resolved";
   /** What it chose or typed. */
   answer?: string;
   why: string;

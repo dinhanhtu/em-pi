@@ -104,6 +104,7 @@ describe("digestPayload", () => {
     const t = [total({})];
     expect(digestPayload(t, { answered: 3, left: 1 }).body.split("\n").at(-1)).toBe("autopilot · answered 3, left 1 for you");
     expect(digestPayload(t, { answered: 2, left: 0 }).body.split("\n").at(-1)).toBe("autopilot · answered 2");
+    expect(digestPayload(t, { answered: 3, left: 2, resolved: 1 }).body.split("\n").at(-1)).toBe("autopilot · answered 3, left 2 for you (1 still open)");
     expect(digestPayload(t, { answered: 0, left: 0 }).body).toBe(digestPayload(t).body);
   });
   test("says so when nothing ran", () => {

@@ -10,7 +10,7 @@ import { AutopilotWatch, HOURLY_CAP } from "../autopilot-watch.ts";
 process.env.EM_ROUTINE_TICK = "true"; // answering a gate asks the engine to tick; here that is a no-op command
 
 const NOW = 1_800_000_000_000;
-const ON: AutopilotSettings = { until: NOW + 3600_000, commit: true, choices: true, skip: [] };
+const ON: AutopilotSettings = { until: NOW + 3600_000, commit: true, choices: true, skip: [], wait: 0 };
 const q = (over: Partial<Question> = {}): Question => ({ title: "Which colour?", options: [{ id: "o1", label: "Red" }, { id: "o2", label: "Blue (Recommended)" }, { id: "other", label: "Something else (I will type it)" }], multi: false, min: 1, ...over });
 
 describe("what autopilot answers", () => {
@@ -67,7 +67,7 @@ describe("the watch", () => {
     const gates = join(d, "gates");
     mkdirSync(gates);
     const store = new AutopilotStore(join(d, "autopilot.json"));
-    store.set({ minutes: 60, ...settings }, Date.now());
+    store.set({ minutes: 60, wait: 0, ...settings }, Date.now());
     const log = new AutopilotLog(join(d, "log.jsonl"));
     const put = (id: string, over?: Record<string, unknown>) => writeFileSync(join(gates, `${id}.json`), JSON.stringify(gate(id, over)));
     const read = (id: string) => JSON.parse(readFileSync(join(gates, `${id}.json`), "utf8")) as { status: string; answer: { selected: string[]; text?: string; by: string } | null };
@@ -171,6 +171,7 @@ describe("telling you it ended", () => {
     const gates = join(d, "gates");
     mkdirSync(gates);
     const store = new AutopilotStore(join(d, "a.json"));
+    store.set({ wait: 0 });
     const log = new AutopilotLog(join(d, "l.jsonl"));
     const sent: { title: string; body: string; view?: string }[] = [];
     let now = Date.now();

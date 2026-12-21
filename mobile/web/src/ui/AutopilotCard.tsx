@@ -4,10 +4,11 @@ import { usePoll, useStoredText } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
 import { ChevronIcon } from "./icons.tsx";
 
-interface Entry { at: number; source: "routine" | "pane"; id: string; title: string; action: "answered" | "left"; answer?: string; why: string }
-interface State { settings: { until: number | null; commit: boolean; choices: boolean; skip?: string[] }; active: boolean; log: Entry[] }
+interface Entry { at: number; source: "routine" | "pane"; id: string; title: string; action: "answered" | "left" | "resolved"; answer?: string; why: string }
+interface State { settings: { until: number | null; commit: boolean; choices: boolean; skip?: string[]; wait: number }; active: boolean; log: Entry[] }
 
 const FOR = [{ minutes: 60, label: "1 hour" }, { minutes: 240, label: "4 hours" }, { minutes: 720, label: "12 hours" }];
+const WAITS = [0, 1, 2, 5, 10];
 const LOG_SHOWN = 8;
 
 /** Lets autopilot approve commit-and-push and take the agent's recommended option for a while; shows what it did and what it left for you. */
@@ -45,11 +46,12 @@ export function AutopilotCard() {
         <ChevronIcon up={open} />
       </button>
       {open && <>
-      <div className="stats-foot">While on, it approves a "commit and push?" question and takes the option an agent marked recommended, in routines and in agent panes. A question that needs typing gets "do the best". It never approves a command the guard refused, and leaves anything with no recommendation here for you.</div>
+      <div className="stats-foot">While on, a question nobody has answered for the wait time below is answered: "commit and push?" is approved, the option an agent marked recommended is taken, and a permission dialog gets a plain Yes (not "always" or "for this session"). Routines' typed questions get "do the best"; a pane that needs typing is only logged, with the best option suggested. Everything it does goes in the log and the end-of-day summary. It never approves a command the guard refused or anything destructive; those, and anything with no recommendation, stay for you and are logged as left, then noted again once they stop waiting.</div>
       <div className="actions" role="group" aria-label="Turn autopilot on for">
         {FOR.map((f) => <button key={f.minutes} onClick={() => void change({ minutes: f.minutes })} style={{ minHeight: 44 }}>{active ? "Extend to" : "On for"} {f.label}</button>)}
         {active && <button className="danger" onClick={() => void change({ minutes: 0 })} style={{ minHeight: 44 }}>Turn off</button>}
       </div>
+      <label className="snip-opt">Answer after nobody has for <select value={s.wait} aria-label="Minutes to wait for you" onChange={(e) => void change({ wait: Number(e.target.value) })}>{WAITS.map((w) => <option key={w} value={w}>{w === 0 ? "no wait" : `${w} min`}</option>)}</select></label>
       <label className="snip-opt"><input type="checkbox" checked={s.commit} onChange={(e) => void change({ commit: e.target.checked })} /> Approve commit and push</label>
       <label className="snip-opt"><input type="checkbox" checked={s.choices} onChange={(e) => void change({ choices: e.target.checked })} /> Take the recommended option, and answer "do the best" where typing is needed</label>
       {names.length > 0 && (
@@ -69,7 +71,7 @@ export function AutopilotCard() {
                 <span className="rank-name">{e.title}</span>
                 <span className="rank-sub">{agoLabel(e.at)}</span>
               </div>
-              <div className="rank-sub">{e.action === "answered" ? `Autopilot answered: ${e.answer ?? ""} (${e.why})` : `Left for you: ${e.why}`}</div>
+              <div className="rank-sub">{e.action === "answered" ? `Autopilot answered: ${e.answer ?? ""} (${e.why})` : e.action === "resolved" ? `Not waiting any more: ${e.why}` : `Left for you: ${e.why}`}</div>
             </div>
           ))}
           {log.length > LOG_SHOWN && <button data-track="Autopilot log more or fewer" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${log.length}`}</button>}

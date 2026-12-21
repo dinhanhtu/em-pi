@@ -9,23 +9,38 @@ import { resolveOmpTargets } from "./detect.ts";
 import type { Resolved } from "./screen.ts";
 import { listPanes } from "./panes.ts";
 
+type Fields = NonNullable<Awaited<ReturnType<typeof currentAsk>>>["form"]["fields"];
+
+/** What it would pick, for the log, where it will not: the recommended option of each question, else its first. */
+function suggestion(fields: Fields): string {
+  const picks = fields.flatMap((f) => {
+    const o = f.options.find((x) => /\(recommended\)/i.test(x.label) && !x.disabled) ?? f.options.find((x) => !x.disabled);
+    return o ? [o.label.replace(/\s*\(recommended\)/i, "")] : [];
+  });
+  return picks.length ? `; suggested: ${picks.join(" / ")}` : "";
+}
+
 export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<void> {
   return async (w) => {
     const panes = await listPanes();
     const targets = await resolveOmpTargets(panes);
+    const open = new Set<string>();
     for (const pane of panes) {
       const target = targets.get(pane.paneId);
       if (!target) continue;
       const ask = await currentAsk({ paneId: pane.paneId, pane, target, agent: "omp" } as Resolved);
-      if (!ask || (!ask.form.fields.length && !ask.form.deck) || !w.fresh(`p:${pane.paneId}:${ask.id}`)) continue;
+      if (!ask || (!ask.form.fields.length && !ask.form.deck)) continue;
+      const key = `p:${pane.paneId}:${ask.id}`;
+      open.add(key);
+      if (!w.due(key) || !w.fresh(key)) continue; // a person gets the wait time first
       if (ask.form.deck) {
-        w.note({ source: "pane" as const, id: pane.paneId, title: ask.form.deck.intro || ask.form.deck.cards[0]?.body || "Card deck", action: "left", why: "a swipe deck needs a person: answer it in the pane or terminal" });
+        w.leave(key, { source: "pane" as const, id: pane.paneId, title: ask.form.deck.intro || ask.form.deck.cards[0]?.body || "Card deck", why: "a swipe deck needs a person: answer it in the pane or terminal" });
         continue;
       }
       const title = ask.form.fields.map((f) => f.question).join(" / ");
       const entry = { source: "pane" as const, id: pane.paneId, title };
       if (!ask.form.supported || ask.form.fields.some((f) => f.text)) {
-        w.note({ ...entry, action: "left", why: "the form needs typing or something a tap cannot fill in: answer it in the terminal" });
+        w.leave(key, { ...entry, why: `the form needs typing or something a tap cannot fill in: answer it in the terminal${suggestion(ask.form.fields)}` });
         continue;
       }
       const decisions: Decision[] = ask.form.fields.map((f) =>
@@ -33,7 +48,7 @@ export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<v
       );
       const left = decisions.find((d) => d.kind === "leave");
       if (left || decisions.some((d) => d.kind !== "choose")) {
-        w.note({ ...entry, action: "left", why: left?.why ?? "a question needs a typed answer" });
+        w.leave(key, { ...entry, why: `${left?.why ?? "a question needs a typed answer"}${suggestion(ask.form.fields)}` });
         continue;
       }
       const chosen = decisions as Extract<Decision, { kind: "choose" }>[];
@@ -41,12 +56,9 @@ export function paneAsks(token: string | null): (w: AutopilotWatch) => Promise<v
       const req = new Request(url.href, { method: "POST", headers: { authorization: `Bearer ${token ?? ""}`, "content-type": "application/json" }, body: JSON.stringify({ id: ask.id, answers: chosen.map((d) => d.ids.map(Number)) }) });
       const res = await handleAsk(req, url, token);
       const ok = res?.ok === true;
-      w.note({
-        ...entry,
-        action: ok ? "answered" : "left",
-        ...(ok && { answer: chosen.map((d) => d.labels.join(", ")).join(" / ") }),
-        why: ok ? chosen[0]!.why : `could not answer it from here: ${((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "no reply"}`,
-      });
+      if (ok) w.note({ ...entry, action: "answered", answer: chosen.map((d) => d.labels.join(", ")).join(" / "), why: chosen[0]!.why });
+      else w.leave(key, { ...entry, why: `could not answer it from here: ${((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "no reply"}` });
     }
+    w.settle("p:", open);
   };
 }
