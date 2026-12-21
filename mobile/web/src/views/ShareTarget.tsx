@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBarInsets } from "../useBarInsets.ts";
 import { androidShared, clearShared, type Shared } from "../android.ts";
 import { paneTitle } from "../logic.ts";
 import { splitReplyMode } from "../replyMode.ts";
@@ -9,6 +10,7 @@ import { AgentChip } from "../ui/Chip.tsx";
 
 /** Where another app's "Share to em-pi" lands: pick the agent whose message box gets the pictures and text. Nothing is sent from here. */
 export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: string | null }) {
+  const app = useBarInsets();
   // undefined while the app is asked; null when it holds nothing.
   const [shared, setShared] = useState<Shared | null | undefined>(undefined);
   useEffect(() => void androidShared().then(setShared), []);
@@ -22,7 +24,7 @@ export function ShareTarget({ panes, error }: { panes: Pane[] | null; error: str
     go(paneHash(p.paneId));
   };
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <h1>Send to…</h1>
         <button onClick={leave}>{shared ? "Discard" : "Close"}</button>

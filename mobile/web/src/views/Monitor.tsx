@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBarInsets } from "../useBarInsets.ts";
 import { post } from "../api.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
 import { minutesLabel, timeAgo } from "../logic.ts";
@@ -297,13 +298,14 @@ function PlanSection({ panes }: { panes: MonPane[] }) {
 
 /** The one place for the whole day: every pane's workload by project, the boards, resources, tokens and quota, the issues to settle today, and tomorrow's plan. */
 export function Monitor() {
+  const app = useBarInsets();
   const place = useScrollPlace("monitor");
   const mon = usePoll<MonitorData>("/api/monitor", 10_000);
   const d = mon.data;
   const working = d?.panes.filter((p) => p.status === "working").length ?? 0;
   const waiting = d?.panes.filter((p) => p.status === "attention").length ?? 0;
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Monitor</h1>

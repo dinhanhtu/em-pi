@@ -1,4 +1,5 @@
 import { filterPins, pinProjects, pinWho, validChoice } from "../logic.ts";
+import { useBarInsets } from "../useBarInsets.ts";
 import { useState } from "react";
 import { del } from "../api.ts";
 import { usePoll, useScrollPlace } from "../hooks.ts";
@@ -15,6 +16,7 @@ const SEARCH_FROM = 4;
 
 /** Every pinned message across sessions, most recently pinned first: tap one to open its session at that message. */
 export function AllPins() {
+  const app = useBarInsets();
   const place = useScrollPlace("pins");
   const list = usePoll<{ pins: Pin[] }>("/api/pins?all=1");
   // Opening a pin leaves this screen, so the search and project chip are kept for the visit: the walk through pins would otherwise start over each time.
@@ -40,7 +42,7 @@ export function AllPins() {
   };
 
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Pinned</h1>

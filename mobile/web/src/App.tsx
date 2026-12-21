@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
 import { usePoll, useScrollPlace } from "./hooks.ts";
 import { useBarInsets } from "./useBarInsets.ts";
@@ -39,8 +39,7 @@ const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "S
 export function App() {
   const route = useRoute();
   useAlertSpeech(); // reads needs-you alerts aloud on whichever view is open, when the steward's settings ask for it
-  const app = useRef<HTMLDivElement>(null);
-  useBarInsets(app, route.name);
+  const app = useBarInsets(route.name);
   const place = useScrollPlace(route.name); // Panes, Sessions, Tasks and Stats each keep the place you left them at
   const panes = usePoll<Pane[]>("/api/panes", panesPollMs(route.name));
   const [note, setNote] = useState<string | null>(null);

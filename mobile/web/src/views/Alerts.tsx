@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { useBarInsets } from "../useBarInsets.ts";
 import { useKept } from "../visitState.ts";
 import { post } from "../api.ts";
 import { markSeen } from "../alertsSeen.ts";
@@ -17,6 +18,7 @@ const SEARCH_FROM = 4;
 
 /** Every notification of the last week, newest first, including those a snooze or pane mute held back: tap one to open what it was about. */
 export function Alerts() {
+  const app = useBarInsets();
   const place = useScrollPlace("alerts");
   const list = usePoll<{ alerts: AlertItem[] }>("/api/alerts", 15_000);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export function Alerts() {
   const days = dayHeadings(shown.map((a) => ({ id: a.id, updated: a.at })));
 
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Recent alerts</h1>

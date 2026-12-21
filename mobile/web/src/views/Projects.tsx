@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useBarInsets } from "../useBarInsets.ts";
 import { get, post } from "../api.ts";
 import { usePoll, useRecent, useScrollPlace } from "../hooks.ts";
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan, packDraft, rexPane } from "../logic.ts";
@@ -15,6 +16,7 @@ const AGENTS = ["omp", "claude", "agy"] as const;
 
 /** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *console* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
+  const app = useBarInsets();
   const place = useScrollPlace("projects");
   const list = usePoll<{ projects: Project[]; opens?: OpenTarget }>("/api/projects");
   const [recent, rememberProject] = useRecent(RECENT_PROJECTS_KEY);
@@ -80,7 +82,7 @@ export function Projects() {
   };
 
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Open a project</h1>

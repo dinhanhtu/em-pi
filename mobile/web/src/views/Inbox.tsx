@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBarInsets } from "../useBarInsets.ts";
 import { post } from "../api.ts";
 import { usePoll, useScrollPlace, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
@@ -119,6 +120,7 @@ function AnsweredCard({ gate }: { gate: GateItem }) {
 }
 
 export function Inbox() {
+  const app = useBarInsets();
   const place = useScrollPlace("inbox");
   const list = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
   const routines = usePoll<{ runs: RoutineRun[]; known?: KnownRoutine[]; bad?: BadRoutineFile[]; listed?: boolean }>("/api/routines", 10_000);
@@ -141,7 +143,7 @@ export function Inbox() {
   const pickLabel = `${pickName}${pickCount > 0 ? ` \u00b7 ${pickCount}` : ""}${allCount > pickCount ? ` (${allCount} in all)` : ""}`;
 
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Inbox</h1>

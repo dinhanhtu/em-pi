@@ -1,19 +1,29 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
-/** Tells the CSS how tall the floating top and bottom bars are, so the list can start below the one and end above the other. */
-/** `screen` changes when the bars are mounted again (the ref is empty on the screens that have no floating bars). */
-export function useBarInsets(app: RefObject<HTMLElement | null>, screen: string): void {
+/**
+ * For a screen whose top bar (and bottom nav) float over the list: tells the CSS how tall they are, and how tall the quota strip
+ * under them is, so the list can start below the one and end above the others. `screen` changes when the bars are mounted again
+ * (the ref is empty while another screen is open). Put the returned ref on the `.app.floating` element.
+ */
+export function useBarInsets(screen = ""): RefObject<HTMLDivElement | null> {
+  const app = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = app.current;
-    if (!el) return;
-    const set = (sel: string, name: string) => {
-      const bar = el.querySelector<HTMLElement>(`:scope > ${sel}`);
-      if (bar) el.style.setProperty(name, `${bar.offsetHeight}px`);
+    const root = el?.parentElement;
+    if (!el || !root) return;
+    const height = (host: HTMLElement, sel: string) => host.querySelector<HTMLElement>(`:scope > ${sel}`)?.offsetHeight ?? 0;
+    const update = () => {
+      el.style.setProperty("--bar-top", `${height(el, ".topbar")}px`);
+      el.style.setProperty("--bar-bottom", `${height(el, ".bottom-nav")}px`);
+      root.style.setProperty("--quota-h", `${height(root, ".quota-bar")}px`);
     };
-    const update = () => (set(".topbar", "--bar-top"), set(".bottom-nav", "--bar-bottom"));
     update();
     const ro = new ResizeObserver(update);
-    for (const bar of el.querySelectorAll(":scope > .topbar, :scope > .bottom-nav")) ro.observe(bar);
-    return () => ro.disconnect();
-  }, [app, screen]);
+    for (const bar of root.querySelectorAll(":scope > .quota-bar, :scope > .app > .topbar, :scope > .app > .bottom-nav")) ro.observe(bar);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--quota-h");
+    };
+  }, [screen]);
+  return app;
 }

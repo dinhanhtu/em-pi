@@ -1,12 +1,12 @@
-/* The top and bottom bars of the main screens float over the list: it scrolls underneath, blurred and faded out toward the middle,
-   instead of stopping at a hard edge. The bars' real heights come from useBarInsets (they change with the safe area and button size). */
+/* The top bar, the bottom nav and the quota strip float over the list: it scrolls underneath, blurred and faded out toward the
+   middle, instead of stopping at a hard edge. useBarInsets measures their heights (they change with the safe area and button size). */
 .app.floating { position: relative; }
 .app.floating > .topbar, .app.floating > .bottom-nav {
   position: absolute; left: 0; right: 0; z-index: 5; isolation: isolate;
   background: none; border: 0; box-shadow: none; backdrop-filter: none;
 }
 .app.floating > .topbar { top: 0; }
-.app.floating > .bottom-nav { bottom: 0; }
+.app.floating > .bottom-nav { bottom: var(--quota-h, 0px); }
 /* The blur sits on a layer behind the buttons: a backdrop-filter on the bar itself would make it the backdrop root and the buttons would blur the bar, not the list. */
 .app.floating > .topbar::before, .app.floating > .bottom-nav::before { content: ""; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; backdrop-filter: var(--bar-blur); }
 .app.floating > .topbar::before {
@@ -14,9 +14,19 @@
   background: linear-gradient(to bottom, color-mix(in oklab, var(--bg) 90%, transparent) 55%, transparent);
   mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
+/* With the quota strip below the nav, the nav's layer reaches down behind it so the two read as one bar. */
+.app.floating > .bottom-nav::before { top: -20px; bottom: calc(-1 * var(--quota-h, 0px)); }
 .app.floating > .bottom-nav::before {
-  top: -20px; bottom: 0;
   background: linear-gradient(to top, color-mix(in oklab, var(--bg) 90%, transparent) 55%, transparent);
   mask-image: linear-gradient(to top, #000 55%, transparent);
 }
-.app.floating > .content { padding-top: calc(var(--bar-top, 64px) + 4px); padding-bottom: calc(var(--bar-bottom, 76px) + 8px); }
+.app.floating > .content { padding-top: calc(var(--bar-top, 64px) + 4px); padding-bottom: calc(var(--bar-bottom, 0px) + var(--quota-h, 0px) + 12px); }
+/* No nav on this screen: the strip floats on its own over a layer of the same kind. It is drawn on the screen, not in the strip, which scrolls sideways and would clip it. */
+#root:has(> .app.floating) { position: relative; }
+#root:has(> .app.floating) > .quota-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; background: none; border: 0; backdrop-filter: none; }
+.app.floating:not(:has(> .bottom-nav))::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--quota-h, 0px) + 20px); z-index: 4; pointer-events: none;
+  backdrop-filter: var(--bar-blur);
+  background: linear-gradient(to top, color-mix(in oklab, var(--bg) 90%, transparent) 55%, transparent);
+  mask-image: linear-gradient(to top, #000 55%, transparent);
+}

@@ -1,4 +1,5 @@
 import { del } from "../api.ts";
+import { useBarInsets } from "../useBarInsets.ts";
 import { usePoll } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
 import { go } from "../router.ts";
@@ -21,6 +22,7 @@ interface Device {
 
 /** Pair another device by QR code, and see or revoke the ones already paired. */
 export function Devices() {
+  const app = useBarInsets();
   const list = usePoll<{ devices: Device[] }>("/api/devices");
   const [error, setError] = useState<string | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
@@ -38,7 +40,7 @@ export function Devices() {
   };
 
   return (
-    <div className="app">
+    <div className="app floating" ref={app}>
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Devices</h1>
