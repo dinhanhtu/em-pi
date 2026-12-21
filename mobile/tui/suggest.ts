@@ -21,3 +21,14 @@ export async function sendSuggestion(api: Api, paneId: string, text: string): Pr
   await api.post(`/api/panes/${encodeURIComponent(paneId)}/send`, { text });
   return `Sent: ${text}`;
 }
+/**
+ * The row of the next pane after `from` (wrapping round to the top) that has a suggestion to send, or -1: with `s` it walks the list
+ * pane by pane, the way the phone's *Suggested* chip does, without moving down past every pane that has nothing to offer.
+ */
+export function nextOffer(listed: Pane[], from: number): number {
+  for (let step = 1; step <= listed.length; step++) {
+    const i = (from + step) % listed.length;
+    if (paneSuggestion(listed[i])) return i;
+  }
+  return -1;
+}

@@ -3,7 +3,7 @@ import type { Pane } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
 import { renderApp } from "../tui/render.ts";
-import { paneSuggestion, sendSuggestion } from "../tui/suggest.ts";
+import { nextOffer, paneSuggestion, sendSuggestion } from "../tui/suggest.ts";
 
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 const pane = (ghost: string | null, busy = false): Pane =>
@@ -97,6 +97,39 @@ describe("sending the offer from the Panes list", () => {
     await press("s");
     expect(sent).toEqual([]);
     expect(app.toast?.bad).toBe(true);
+  });
+});
+
+describe("walking the Panes list by its offers", () => {
+  const at = (id: string, ghost: string | null, busy = false): Pane => ({ ...pane(ghost, busy), paneId: id, cwd: `/w/${id}`, status: busy ? "working" : "idle" }) as Pane;
+
+  test("nextOffer skips panes with nothing to send, passes the current row, and wraps round", () => {
+    const rows = [at("a", "go"), at("b", null), at("c", "busy one", true), at("d", "ship it")];
+    expect(nextOffer(rows, 0)).toBe(3);
+    expect(nextOffer(rows, 3)).toBe(0);
+    expect(nextOffer(rows, 1)).toBe(3);
+    expect(nextOffer([at("a", null), at("b", null)], 0)).toBe(-1);
+    expect(nextOffer([at("a", "only")], 0)).toBe(0);
+    expect(nextOffer([], 0)).toBe(-1);
+  });
+
+  test("S moves the cursor to the next offer, the hint offers it only while one exists, and s then sends that pane's", async () => {
+    const { app, sent, press } = setup([at("a", null), at("b", "run the tests"), at("c", null)]);
+    await app.poll();
+    expect(plain(renderApp(app).join("\n"))).toContain("S next offer");
+    await press("S");
+    expect(app.selectedOffer()).toBe("run the tests");
+    await press("s");
+    expect(sent).toEqual([{ path: "/api/panes/b/send", body: { text: "run the tests" } }]);
+  });
+
+  test("S with no offer anywhere says so and leaves the cursor", async () => {
+    const { app, press } = setup([at("a", null), at("b", null)]);
+    await app.poll();
+    expect(plain(renderApp(app).join("\n"))).not.toContain("S next offer");
+    await press("S");
+    expect(app.toast).toEqual({ text: "No pane has a suggested message.", bad: true });
+    expect(app.sel.panes).toBe(0);
   });
 });
 

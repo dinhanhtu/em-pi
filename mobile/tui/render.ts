@@ -121,7 +121,7 @@ export function renderApp(app: App): string[] {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
-    hint = `↵ open${app.selectedOffer() ? " · s send" : ""} · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.filter.panes ? " · Esc clear" : ""} · q quit`;
+    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.filter.panes ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];

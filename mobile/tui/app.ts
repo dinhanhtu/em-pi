@@ -15,7 +15,7 @@ import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { closeAgent, closePrompt } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
-import { paneSuggestion, sendSuggestion } from "./suggest.ts";
+import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
@@ -407,6 +407,7 @@ export class App {
     }
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "s" && this.tab === "panes") await this.sendOffer();
+    else if (k === "S" && this.tab === "panes") this.jumpToOffer();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "p" && this.tab === "sessions") {
@@ -572,6 +573,18 @@ export class App {
     const note = await this.run(() => sendSuggestion(this.api, p.paneId, offer));
     if (note) this.say(note);
     await this.poll();
+  }
+
+  /** `S` on the Panes list: move to the next pane with a suggested message, so `s` and `S` clear them one after another. */
+  private jumpToOffer(): void {
+    const at = nextOffer(listedPanes(this.panes, this.showAll, this.filter.panes), this.sel.panes);
+    if (at < 0) return this.say("No pane has a suggested message.", true);
+    this.sel.panes = at;
+  }
+
+  /** Whether any listed pane has a suggestion, which is when the hint offers `S`. */
+  anyOffer(): boolean {
+    return listedPanes(this.panes, this.showAll, this.filter.panes).some((p) => paneSuggestion(p));
   }
 
   /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */
