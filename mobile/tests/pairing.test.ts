@@ -97,6 +97,24 @@ describe("the pairing routes", () => {
     expect(isAuthed(signedIn, MASTER)).toBe(false);
   });
 
+  test("revoking the others keeps the device asking and signs the rest out; the shared token signs out all", async () => {
+    const mint = async () => {
+      const { url } = (await (await call("POST", "/api/pair", owner)).json()) as { url: string };
+      return (await call("GET", `${new URL(url).pathname}${new URL(url).search}`)).headers.get("set-cookie")!.split(";")[0]!;
+    };
+    const [mine, other, third] = [await mint(), await mint(), await mint()];
+    const alive = (cookie: string) => isAuthed(new Request("http://dash.test/api/panes", { headers: { cookie } }), MASTER);
+
+    expect((await call("DELETE", "/api/devices")).status).toBe(401);
+    const res = (await (await call("DELETE", "/api/devices", { cookie: mine })).json()) as { revoked: number };
+    expect(res.revoked).toBe(2);
+    expect([alive(mine), alive(other), alive(third)]).toEqual([true, false, false]);
+    expect(((await (await call("DELETE", "/api/devices", { cookie: mine })).json()) as { revoked: number }).revoked).toBe(0);
+
+    expect(((await (await call("DELETE", "/api/devices", owner)).json()) as { revoked: number }).revoked).toBe(1);
+    expect(alive(mine)).toBe(false);
+  });
+
   test("a code cannot be used twice, and a made-up one is refused", async () => {
     const { url } = (await (await call("POST", "/api/pair", owner)).json()) as { url: string };
     const path = `${new URL(url).pathname}${new URL(url).search}`;

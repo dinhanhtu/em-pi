@@ -74,6 +74,13 @@ export async function handlePairing(req: Request, url: URL, token: string | null
     return json(200, { ok: true, devices: devices().list().map((d) => ({ ...d, current: d.id === mine })) });
   }
 
+  // The whole list at once: the stale pairings of old browsers were revoked one confirmed tap at a time.
+  if (path === "/api/devices" && req.method === "DELETE") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    return json(200, { ok: true, revoked: devices().revokeOthers(authedDevice(req)?.id) });
+  }
+
   const one = path.match(/^\/api\/devices\/([0-9a-f]+)$/);
   if (one && req.method === "DELETE") {
     const denied = requireWrite(req, token);

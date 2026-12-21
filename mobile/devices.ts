@@ -82,6 +82,17 @@ export class DeviceStore {
     return true;
   }
 
+  /** Revokes every device but `keep` (none when the caller signed in with the shared token); returns how many were signed out. */
+  revokeOthers(keep: string | undefined): number {
+    const rows = this.load();
+    const left = rows.filter((r) => r.id === keep);
+    const gone = rows.length - left.length;
+    if (gone === 0) return 0;
+    this.rows = left;
+    this.save();
+    return gone;
+  }
+
   get exists(): boolean {
     return existsSync(this.file);
   }

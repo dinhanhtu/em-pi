@@ -957,7 +957,9 @@ the phone gets a token of its own that you can revoke alone (a lost phone does n
   the folder that host serves (`GET /api/file-link?path=<absolute path>` returns `{url}`, `null` outside the root). The host
   keeps its own sign-in; the link carries no credentials.
 - **Devices** (`GET /api/devices`, `DELETE /api/devices/:id`): the list shows each device's name (the phone's model
-  when the Android app pairs), when it paired and was last seen. **Revoke** signs it out at its next request. Only a
+  when the Android app pairs), when it paired and was last seen. **Revoke** signs it out at its next request; with
+  more than one other device, **Revoke the other N** signs them all out in one confirmed tap (`DELETE /api/devices`
+  keeps the device asking; the shared token has none, so it clears the list). Only a
   hash of each token is kept, in `~/.config/em-pi/devices.json` (mode 600). The shared token keeps working.
 - A paired device may itself show a QR code for the next one.
 

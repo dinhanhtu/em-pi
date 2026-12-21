@@ -39,6 +39,18 @@ export function Devices() {
     }
   };
 
+  const others = list.data?.devices.filter((d) => !d.current).length ?? 0;
+  const revokeOthers = async () => {
+    const what = others === 1 ? "the other device" : `the other ${others} devices`;
+    if (!(await ask(`Revoke ${what}? ${others === 1 ? "It is" : "They are"} signed out; this one stays.`, "revoke them"))) return;
+    try {
+      await del("/api/devices");
+      list.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   return (
     <div className="app floating" ref={app}>
       <header className="topbar">
@@ -59,6 +71,11 @@ export function Devices() {
           </>
         )}
         <h2 className="section">Paired devices</h2>
+        {others > 1 && (
+          <div className="toolbar chips">
+            <button className="chip-btn" data-track="Revoke the other devices" onClick={() => void revokeOthers()}>Revoke the other {others}</button>
+          </div>
+        )}
         {list.data?.devices.length === 0 && <div className="notice">No paired devices yet. This browser signed in with the access token.</div>}
         {list.data?.devices.map((d) => (
           <div className="card device" key={d.id}>
