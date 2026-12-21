@@ -51,6 +51,24 @@ describe("the message an agent suggests", () => {
     expect(app.toast).toEqual({ text: "Sent: run the tests", bad: false });
   });
 
+  test("a suggestion longer than the row wraps in full, keeps its hint, and the screen keeps its height", async () => {
+    const long = "ignore them in .gitignore, then next: show the pane name on the text client list too and wrap it";
+    const short = setup([pane("run the tests")]);
+    await short.app.poll();
+    await short.press("enter");
+    const height = renderApp(short.app).length;
+    const { app, press } = setup([pane(long)]);
+    (app as unknown as { size: () => { w: number; h: number } }).size = () => ({ w: 40, h: 20 });
+    await app.poll();
+    await press("enter");
+    const shown = renderApp(app).map(plain);
+    expect(shown).toHaveLength(height);
+    expect(shown.join(" ").replace(/\s+/g, " ")).toContain("show the pane name on the text client list too and wrap it");
+    expect(shown.join("\n")).toContain("s sends it");
+    expect(shown.filter((r) => /^[↵ ] (ignore|then|list|show)/.test(r) || r.startsWith("↵")).length).toBeGreaterThan(1);
+    expect(shown.every((r) => [...r].length <= 40)).toBe(true);
+  });
+
   test("s with nothing suggested sends nothing, and a letter still opens the message box", async () => {
     const { app, sent, press } = setup([pane(null)]);
     await app.poll();

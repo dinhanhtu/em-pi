@@ -14,6 +14,7 @@ import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
+import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
@@ -34,12 +35,13 @@ export function renderApp(app: App): string[] {
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
+    const offered = offer ? offerRows(offer, w) : [];
     const find = m.find; // searching the captured screen, as the phone's find bar does
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? inputRows(m.typing, w) : [];
     const box = m.later ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
-    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + (offer ? 1 : 0)) - ask.length));
+    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
     const head = paintRow(
@@ -49,7 +51,7 @@ export function renderApp(app: App): string[] {
     );
     const rows = win.rows.map((l, i) => `${clip(find ? markRow(l, find.query, hit?.row === win.start + i ? hit.at : -1) : l, w)}\x1b[0m`); // colour the agent drew must not run into the next row
     lines = [head, ...rows, ...ask];
-    if (offer) lines.push(paintRow(`${t.green("↵")} ${t.fg(offer)} ${t.muted("· s sends it")}`, w, PALETTE.darkTitanium));
+    lines.push(...offered);
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(...typedLines(typed, w));
     else if (find) {
