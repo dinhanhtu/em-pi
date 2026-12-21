@@ -7,6 +7,7 @@ const projects: AtProject[] = [
   { name: "em", git: true },
   { name: "raspberry-pi-3b", git: true, open: 1 },
   { name: "empty-dir", git: false },
+  { name: "em-pi/mobile", git: true, open: 3 },
 ];
 
 describe("@ in a message", () => {
@@ -22,6 +23,7 @@ describe("@ in a message", () => {
     expect(atMatches(projects, "em").map((p) => p.name)).toEqual(["em-pi", "empty-dir"]); // the complete name is not offered again
     expect(atMatches(projects, "pi").map((p) => p.name)).toEqual(["raspberry-pi-3b", "em-pi"]);
     expect(atMatches(projects, "zzz")).toEqual([]);
+    expect(atMatches(projects, "mobile")).toEqual([]); // nested folders are left out, even with a pane open
   });
 
   test("a chosen project finishes the @word and leaves a space to go on typing", () => {

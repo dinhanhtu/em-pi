@@ -17,7 +17,7 @@ export function atMatches(projects: readonly AtProject[], prefix: string, limit 
   const q = key(prefix);
   const rank = (p: AtProject): number => (key(p.name).startsWith(q) ? 0 : p.name.toLowerCase().split(/[^a-z0-9]+/).some((w) => w.startsWith(q)) ? 1 : 2);
   return projects
-    .filter((p) => p.name.toLowerCase() !== prefix.toLowerCase() && rank(p) < 2)
+    .filter((p) => !p.name.includes("/") && p.name.toLowerCase() !== prefix.toLowerCase() && rank(p) < 2) // a nested folder is not what "ask to @name" names
     .sort((a, b) => rank(a) - rank(b) || Number((b.open ?? 0) > 0) - Number((a.open ?? 0) > 0) || Number(b.git) - Number(a.git) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
