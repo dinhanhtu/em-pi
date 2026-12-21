@@ -5,6 +5,7 @@ import { sortRuns } from "../web/src/routineLogic.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
+import { previewRows } from "./pane-preview.ts";
 import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
 import { fillBg, fg, PALETTE, paintRow, selectRow, t } from "./theme.ts";
@@ -67,10 +68,7 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
 export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = ""): string[] {
   const list = listedPanes(panes, showAll, query);
   if (!list.length) return [t.muted(query.trim() ? "  No matching panes." : showAll ? "  No tmux panes found." : "  No agent panes running.")];
-  const out: string[] = [];
-  for (let i = windowStart(sel, list.length, rows, 2); i < list.length && out.length + 2 <= rows; i++) {
-    const p = list[i]!;
-    const on = i === sel;
+  const card = (p: Pane, on: boolean): string[] => {
     const ctx = cardContext(p.context)?.text;
     const pin = p.pinnedAt !== null ? `${t.yellow("★")} ` : "";
     const statusText = p.status === "attention" ? t.red(p.status) : p.status === "working" ? t.orange(p.status) : t.green(p.status);
@@ -88,17 +86,19 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
     ]
       .filter(Boolean)
       .join(t.muted(" · "));
-    out.push(selectRow(`${DOT[p.status]} ${pin}${t.bold(paneTitle(p))}  ${facts}`, on, w));
+    const out = [selectRow(`${DOT[p.status]} ${pin}${t.bold(paneTitle(p))}  ${facts}`, on, w)];
     const preview = (p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ").trim();
     const offer = on ? paneSuggestion(p) : null; // the agent's own next message, sent from here with `s`
-    out.push(
-      offer
-        ? paintRow(`${t.blue("│")}   ${t.green("s")} ${t.fg(offer)}`, w, PALETTE.brushedTitanium)
-        : on
-          ? paintRow(`${t.blue("│")}   ${t.soft(preview)}`, w, PALETTE.brushedTitanium)
-          : clip(`    ${t.muted(preview)}`, w),
-    );
-  }
+    out.push(...previewRows(offer ?? preview, offer ? "s" : "", on, w));
+    return out;
+  };
+  const cards = list.map((p, i) => card(p, i === sel));
+  // A card may run to three rows, so the window made for two is moved on until the selected one is whole.
+  let start = windowStart(sel, list.length, rows, 2);
+  while (start < sel && cards.slice(start, sel + 1).reduce((n, c) => n + c.length, 0) > rows) start++;
+  const out: string[] = [];
+  for (let i = start; i < list.length && out.length + cards[i]!.length <= rows; i++) out.push(...cards[i]!);
+  if (!out.length) out.push(...cards[start]!.slice(0, rows));
   return out;
 }
 
