@@ -1,6 +1,7 @@
 import type { Entry } from "../types.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
+import { Linkified } from "./Linkified.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 
@@ -80,7 +81,7 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   const sent = e.kind === "user" ? splitReplyMode(text) : null;
   return (
     <div className={`msg ${e.kind}${mark}`} data-mid={e.id}>
-      {e.kind === "assistant" ? <Markdown text={text} /> : sent ? <>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}{sent.body}</> : text}
+      {e.kind === "assistant" ? <Markdown text={text} /> : sent ? <>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}<Linkified text={sent.body} /></> : <Linkified text={text} />}
       {e.images && <Images urls={e.images} />}
       <EntryFoot
         e={e}

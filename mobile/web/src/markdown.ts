@@ -233,3 +233,22 @@ export function anchorOf(href: string): string {
   if (i < 0) return "";
   try { return decodeURIComponent(href.slice(i + 1)).toLowerCase(); } catch { return ""; }
 }
+
+export type UrlPart = { text: string; url?: string };
+
+/** `text` cut into plain runs and bare http(s) addresses; trailing punctuation and an unmatched `)` stay outside the address. */
+export function splitUrls(text: string): UrlPart[] {
+  const out: UrlPart[] = [];
+  let at = 0;
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"'`]+/g)) {
+    let url = m[0].replace(/[.,;:!?'\]]+$/, "");
+    while (url.endsWith(")") && url.split(")").length > url.split("(").length) url = url.slice(0, -1).replace(/[.,;:!?'\]]+$/, "");
+    if (!/^https?:\/\/[^/?#]+/.test(url)) continue;
+    const i = m.index!;
+    if (i > at) out.push({ text: text.slice(at, i) });
+    out.push({ text: url, url });
+    at = i + url.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}

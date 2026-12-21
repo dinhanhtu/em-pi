@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Align, type Block, SINGLE_MATH, anchorOf, outline, parseBlocks, singleMath, splitCallouts, tintOf } from "../markdown.ts";
+import { type Align, type Block, SINGLE_MATH, anchorOf, outline, parseBlocks, singleMath, splitCallouts, splitUrls, tintOf } from "../markdown.ts";
 import { fenceLang } from "../logic.ts";
 import { diagramOf } from "../diagrams.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
@@ -56,7 +56,10 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
     }
     if (part.length > 2 && part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <em key={k}>{inline(part.slice(1, -1), k, files)}</em>;
     const pane = chatPane(location.hash);
-    return pane ? splitPaths(part).map((t, j) => (t.path ? <PathCode key={`${k}p${j}`} pane={pane} code={t.text} path={t.path} /> : t.text)) : part;
+    return splitUrls(part).map((u, n) => {
+      if (u.url) return <a key={`${k}u${n}`} href={u.url} target="_blank" rel="noopener noreferrer">{u.text}</a>;
+      return pane ? splitPaths(u.text).map((t, j) => (t.path ? <PathCode key={`${k}u${n}p${j}`} pane={pane} code={t.text} path={t.path} /> : t.text)) : u.text;
+    });
   });
 }
 

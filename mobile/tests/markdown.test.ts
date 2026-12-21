@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SINGLE_MATH, anchorOf, cells, outline, parseBlocks, resolveDocLink, singleMath, splitCallouts, tintOf } from "../web/src/markdown.ts";
+import { SINGLE_MATH, anchorOf, cells, outline, parseBlocks, resolveDocLink, singleMath, splitCallouts, splitUrls, tintOf } from "../web/src/markdown.ts";
 
 describe("markdown blocks", () => {
   test("a table with no blank line before it, as an agent writes it", () => {
@@ -128,5 +128,20 @@ describe("colour in a reply", () => {
     expect(tintOf("\\textcolor{var(--bad)}{x}")).toBeNull();
     expect(tintOf("\\fcolorbox{blue}{boxed}")).toBeNull();
     expect(tintOf("a + b")).toBeNull();
+  });
+});
+
+describe("splitUrls", () => {
+  const urls = (s: string) => splitUrls(s).filter((p) => p.url).map((p) => p.url);
+  test("finds a bare address and leaves the sentence's punctuation out of it", () => {
+    expect(urls("see https://example.com/a?b=1#c, then http://x.io.")).toEqual(["https://example.com/a?b=1#c", "http://x.io"]);
+  });
+  test("keeps a balanced paren, drops an unmatched one", () => {
+    expect(urls("https://en.wikipedia.org/wiki/Foo_(bar) and (https://example.com/x)")).toEqual(["https://en.wikipedia.org/wiki/Foo_(bar)", "https://example.com/x"]);
+  });
+  test("rejects a bare scheme and non-http schemes; text round-trips", () => {
+    expect(urls("https:// javascript:alert(1) ftp://a.b")).toEqual([]);
+    const s = "a https://e.com/x b";
+    expect(splitUrls(s).map((p) => p.text).join("")).toBe(s);
   });
 });
