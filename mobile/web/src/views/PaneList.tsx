@@ -143,7 +143,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
         </div>
       )}
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
-      {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} />}
+      {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} pinned={pinned} onPin={() => void togglePin()} />}
       <div className="actions">
         {/* Shut it is one chip naming what is inside; a tap lists them, and using one shuts it again. */}
         {actionsOpen ? (
