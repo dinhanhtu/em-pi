@@ -32,6 +32,8 @@ export interface Pane {
   lastPrompt?: string | null;
   /** What omp titled the session in this pane, once it has. */
   sessionTitle?: string | null;
+  /** What autopilot last answered or left in this pane in the past hour. */
+  autopilot?: { at: number; action: "answered" | "left" | "resolved"; answer?: string; why: string } | null;
   /** The first words of what an omp agent last said. */
   lastReply?: string | null;
   /** Preserved markdown of the agent's last reply for card preview. */
