@@ -14,6 +14,7 @@ import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
+import { toastRows } from "./toast-rows.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
@@ -137,19 +138,19 @@ export function renderApp(app: App): string[] {
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
   if (m.k === "list" && app.renaming) hint = "type a name · Enter save · empty clears · Esc cancel";
+  const toast = m.k === "list" && (app.renaming || app.filtering) ? null : app.toast;
   const foot = m.k === "list" && app.renaming
     ? paintRow(`${t.cyan("Name:")} ${t.fg(app.renaming.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : m.k === "list" && app.filtering
     ? paintRow(`${t.cyan("/")}${t.fg(activeFilter)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
-    : app.toast
-      ? paintRow(app.toast.bad ? t.red(` ✗ ${app.toast.text}`) : t.green(` ✓ ${app.toast.text}`), w, app.toast.bad ? PALETTE.errBg : PALETTE.okBg)
-      : activeFilter
-        ? paintRow(t.muted(` Filter: ${activeFilter} (Esc clears · o next routine)`), w)
-        : m.k === "list" && app.tab === "sessions" && routineNames(app.sessions).length > 0
-          ? paintRow(t.muted(" o: one routine's sessions"), w)
-          : paintRow("", w);
-  const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body)];
-  while (out.length < h - 2) out.push("");
+    : activeFilter
+      ? paintRow(t.muted(` Filter: ${activeFilter} (Esc clears · o next routine)`), w)
+      : m.k === "list" && app.tab === "sessions" && routineNames(app.sessions).length > 0
+        ? paintRow(t.muted(" o: one routine's sessions"), w)
+        : paintRow("", w);
+  const feet = toast ? toastRows(toast, w) : [foot]; // a notice may take rows from the body, never from the hints
+  const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body - (feet.length - 1))];
+  while (out.length < h - 1 - feet.length) out.push("");
   // Nothing may be longer than the terminal is wide, or it wraps and pushes the header off the top.
-  return [...out, foot, paintRow(` ${formatHints(hint)}`, w, PALETTE.darkTitanium)].map((l) => clip(l, w));
+  return [...out, ...feet, paintRow(` ${formatHints(hint)}`, w, PALETTE.darkTitanium)].map((l) => clip(l, w));
 }
