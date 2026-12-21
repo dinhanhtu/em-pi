@@ -14,6 +14,7 @@ import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
 import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
+import { AtProjects } from "./AtProjects.tsx";
 import { useAutosize } from "./useAutosize.ts";
 import { useGhost } from "./useGhost.ts";
 import "./composer.css";
@@ -271,6 +272,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
   return (
     <>
       <AttachmentStrip pics={pics} />
+      {!shell && <AtProjects text={text} onText={(next) => { setText(next); box.current?.focus(); }} />}
       {suggested !== null && text === suggested && <div className="ghost-hint">The agent suggests this: send it as it is, or edit it.</div>}
       {/* With the keys shown they own the one row and the chips ride in it; with them hidden the chips keep a row of their own. */}
       {shell && showKeys && keyRow!({ before: keysChip, after: recentChips && <span className="keys-group recent-cmds" role="group" aria-label="Recent commands">{recentChips}</span> })}

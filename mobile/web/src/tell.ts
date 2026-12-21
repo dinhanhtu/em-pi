@@ -2,8 +2,8 @@
 // and what to pass on; this only keeps ordinary messages from costing a request.
 import { get, post } from "./api.ts";
 
-/** Same opening as the server's (mobile/tell.ts): "tell", "ask" or "have", maybe after "please". */
-const TELL_VERB = /^\s*(?:please\s+)?(?:tell|ask|have)\s+\S/i;
+/** Same opening as the server's (mobile/tell-verb.ts): "tell", "ask" (also "tell to", "ask to"), "have" or "send to", maybe after "please". */
+const TELL_VERB = /^\s*(?:please\s+)?(?:(?:tell|ask)(?:\s+to)?|have|send\s+to)\s+@?\S/i;
 
 export type TellResult =
   | { kind: "none" | "self" }

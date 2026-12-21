@@ -20,6 +20,15 @@ describe("resolveTell", () => {
     expect(resolveTell("have the raspberry agent fix the sound", panes)).toMatchObject({ kind: "match", pane: { paneId: "%2" }, text: "fix the sound" });
   });
 
+  test("'send to', 'tell to' and 'ask to' open a command, and the name may be written @em-pi or as speech", () => {
+    expect(resolveTell("send to em-pi run the tests", panes)).toMatchObject({ kind: "match", pane: { paneId: "%1" }, text: "run the tests" });
+    expect(resolveTell("tell to raspberry fix the sound", panes)).toMatchObject({ kind: "match", pane: { paneId: "%2" }, text: "fix the sound" });
+    expect(resolveTell("ask to em pi add a row", panes, "%2")).toMatchObject({ kind: "match", pane: { paneId: "%1" }, text: "add a row" });
+    expect(resolveTell("ask to @em-pi add a row", panes, "%2")).toMatchObject({ kind: "match", pane: { paneId: "%1" }, text: "add a row" });
+    expect(resolveTell("Tell @raspberry to run tests", panes)).toMatchObject({ kind: "match", pane: { paneId: "%2" }, text: "run tests" });
+    for (const t of ["send raspberry the logs", "send to nobody run it", "ask to see the logs", "ask to @em-pi"]) expect(resolveTell(t, panes).kind).toBe("none");
+  });
+
   test("a command that names the pane it was typed in is not a forward", () => {
     expect(resolveTell("tell raspberry to run tests", panes, "%2")).toEqual({ kind: "self" });
   });
@@ -38,5 +47,8 @@ describe("resolveTell", () => {
     expect(looksLikeTell("tell raspberry x")).toBe(true);
     expect(looksLikeTell("tell")).toBe(false);
     expect(looksLikeTell("tellraspberry x")).toBe(false);
+    expect(looksLikeTell("ask to @em-pi x")).toBe(true);
+    expect(looksLikeTell("send to em-pi x")).toBe(true);
+    expect(looksLikeTell("send em-pi x")).toBe(false);
   });
 });

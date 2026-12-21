@@ -229,6 +229,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pane-more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-top: 6px; }
 .pane-more > button, .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .pane-more .name-box { flex: 1 1 100%; }
+.actions .name-box { flex: 1 1 100%; }
 /* A Console command finished unseen: the chip carries its count and a warm tint so it catches the eye on the pane. */
 .topbar > button[data-badge], .pane-more > button[data-badge] { background: color-mix(in oklab, var(--warn) 22%, transparent); border-color: var(--warn); color: var(--warn); font-weight: 650; }
 /* Mini mode: a desktop window dragged short or narrow. Tighten the stacked bars and shrink the tool buttons so the

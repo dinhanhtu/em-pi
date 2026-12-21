@@ -15,6 +15,7 @@ import { GhostInput } from "./GhostInput.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
 import "./inlineGhost.css";
+import { AtProjects } from "./AtProjects.tsx";
 import { useGhost } from "./useGhost.ts";
 
 const VOICE_UPDATES_KEY = "steward-voice";
@@ -171,6 +172,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
         <MicButton disabled={working} onText={(said) => setQuestion((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
         <button type="submit" disabled={working || uploading > 0 || (!question.trim() && files.length === 0)}>Ask</button>
       </form>
+      <AtProjects text={question} onText={(next) => { setQuestion(next); box.current?.focus(); }} />
       <AttachmentStrip pics={pics} />
       {!canSpeak() && <p className="sub" role="status">This browser has no speech voice, so reports are shown but not read aloud.</p>}
       {settings && (

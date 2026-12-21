@@ -16,6 +16,7 @@ import { useAsk } from "../ui/AskBox.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
+import { PaneName } from "../ui/PaneName.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
 import { ReplyFoot } from "../ui/ReplyFoot.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
@@ -151,6 +152,20 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
         {actionsOpen ? (
           <>
             <button aria-pressed={pinned} onClick={() => { setActionsOpen(false); void togglePin(); }}><PinIcon />{pinned ? "Unpin" : "Pin to top"}</button>
+            <PaneName
+              name={pane.name ?? ""}
+              onClose={() => setActionsOpen(false)}
+              onSave={async (next) => {
+                setError(null);
+                try {
+                  const out = await post(`/api/panes/${encodeURIComponent(pane.paneId)}/name`, { name: next });
+                  onChange();
+                  return out ?? true; // the box closes on anything but undefined
+                } catch (err) {
+                  setError((err as Error).message);
+                }
+              }}
+            />
             {canCollapse && (
               <button data-track="Toggle reply" aria-expanded={!collapsed} onClick={() => { setActionsOpen(false); setOverride(!collapsed); }}>
                 <ChevronIcon up={!collapsed} />{collapsed ? "Expand" : "Collapse"}
@@ -163,7 +178,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           </>
         ) : (
           <button aria-expanded={false} aria-pressed={pinned} aria-label="Card actions" onClick={() => setActionsOpen(true)}>
-            {[pinned ? "Pinned" : "Pin", ...(shared ? ["Sharing"] : []), ...(canCollapse ? [collapsed ? "Expand" : "Collapse"] : []), pane.agent ? "Close" : "Remove"].join(" \u00b7 ")} {"\u25be"}
+            {[pinned ? "Pinned" : "Pin", pane.name ? "Rename" : "Name", ...(shared ? ["Sharing"] : []), ...(canCollapse ? [collapsed ? "Expand" : "Collapse"] : []), pane.agent ? "Close" : "Remove"].join(" \u00b7 ")} {"\u25be"}
           </button>
         )}
       </div>
