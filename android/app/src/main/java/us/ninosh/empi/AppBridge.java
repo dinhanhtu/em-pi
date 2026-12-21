@@ -35,6 +35,8 @@ final class AppBridge implements WebViewCompat.WebMessageListener {
         void setNotifyPrefs(String json);
         String sharedPending();
         void clearShared();
+        /** Dark status bar icons for a light page, light icons for a dark one. */
+        void setLightStatusBar(boolean light);
         /** The paired server's origin, or null. */
         String server();
     }
@@ -130,6 +132,7 @@ final class AppBridge implements WebViewCompat.WebMessageListener {
             case "prefs.set": host.setNotifyPrefs(a.optString(0, "")); return null;
             case "shared.pending": return host.sharedPending();
             case "shared.clear": host.clearShared(); return null;
+            case "bar.light": host.setLightStatusBar(a.optBoolean(0)); return null;
             case "speech.state": return speech.awaitState();
             case "speech.voices": return speech.voices(a.optString(0, ""));
             case "speech.speak": speech.speak(a.optString(0, ""), a.optString(1, ""), a.optBoolean(2), a.optString(3, ""), a.optString(4, "")); return null;

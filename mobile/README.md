@@ -488,6 +488,8 @@ Spec: `specs/002-session-transcripts/`.
   instead of after the browser's copy expires.
   The app keeps the phone's status bar (clock, network, battery): the window runs under it, so the page's header paints
   behind the bar, and the app sets `--safe-top` to the bar's height so no header text sits under its icons.
+  The page tells the app its effective theme (`bar.light`, with the theme button and the phone's own setting), and the
+  app draws the bar's icons dark on a light page and light on a dark one.
   It follows the session: new messages are added every 4 s (the view stays at the end only if you
   were there, otherwise *Latest* appears), and a New session or Resume from the Session menu switches
   to the new session. The session is exact when the omp process holds its session file open,

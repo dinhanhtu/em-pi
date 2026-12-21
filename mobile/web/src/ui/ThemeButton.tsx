@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { appBridge } from "../appBridge.ts";
 import { ThemeIcon } from "./icons.tsx";
 
 type Theme = "auto" | "light" | "dark";
@@ -15,6 +16,7 @@ function syncThemeColor() {
     ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
     : currentTheme;
   meta.setAttribute("content", THEME_COLOR[effective]);
+  appBridge()?.send("bar.light", effective === "light"); // the app's status bar icons must read on the page behind them
 }
 
 function apply(t: Theme) {

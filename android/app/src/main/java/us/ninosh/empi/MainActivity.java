@@ -433,6 +433,19 @@ public final class MainActivity extends Activity {
             });
         }
 
+        public void setLightStatusBar(boolean light) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowInsetsController c = getWindow().getInsetsController();
+                    if (c != null) c.setSystemBarsAppearance(light ? android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+                } else if (Build.VERSION.SDK_INT >= 23) {
+                    View d = getWindow().getDecorView();
+                    int flags = d.getSystemUiVisibility();
+                    d.setSystemUiVisibility(light ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                }
+            });
+        }
+
         public String notifyPrefs() {
             String saved = Session.notifyPrefs(MainActivity.this);
             return saved == null ? "" : saved;
