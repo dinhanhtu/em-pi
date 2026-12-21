@@ -14,6 +14,7 @@ import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
 import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
+import { useAutosize } from "./useAutosize.ts";
 import { useGhost } from "./useGhost.ts";
 import "./composer.css";
 import "./keyrow.css";
@@ -181,6 +182,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
   const pics = useAttachments(onAttach ?? (() => Promise.reject(new Error("This box takes no pictures."))));
   const { files, uploading, setError, attach, clear } = pics;
   const box = useRef<HTMLTextAreaElement>(null);
+  useAutosize(box, text);
   // Watching a long run should not mean touching the screen to keep it lit.
   useEffect(() => (working ? keepScreenOn(browserAwakeEnv()) : undefined), [working]);
   const filled = useRef<string | null>(null);

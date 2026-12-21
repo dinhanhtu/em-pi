@@ -9,6 +9,7 @@ import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
 import { MicButton } from "./MicButton.tsx";
+import { useAutosize } from "./useAutosize.ts";
 import { useGhost } from "./useGhost.ts";
 
 /**
@@ -24,6 +25,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
   const { files, uploading, clear } = pics;
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  useAutosize(box, text);
   const [recent] = useRecent();
   const ghost = useGhost(text, true, box, fromList(recent), (value) => {
     setText(value);
