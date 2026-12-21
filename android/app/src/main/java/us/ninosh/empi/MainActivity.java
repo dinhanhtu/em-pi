@@ -277,7 +277,9 @@ public final class MainActivity extends Activity {
 
     /** No second device to scan from: Cloudflare Access asks for the owner's email PIN, then the server signs this phone in. */
     private void signInWithAccess(String raw) {
-        AccessLink link = AccessLink.parse(raw);
+        // An empty box means this owner's own server: the one the sign-in exists for, when nothing was ever paired.
+        String typed = raw.trim().isEmpty() ? getString(R.string.default_server) : raw;
+        AccessLink link = AccessLink.parse(typed);
         if (link == null) {
             showPairScreen(getString(R.string.bad_address));
             return;
