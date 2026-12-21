@@ -6,7 +6,7 @@ import { findInProject } from "../explorer-find.ts";
 import { NEWEST_LIMIT, newestInProject } from "../explorer-newest.ts";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
-import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, recentFileChips, soleChildDir, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
+import { absolutePath, entriesForPath, explorerCrumbs, explorerRecentKey, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, recentFileChips, soleChildDir, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
 
 let root = "";
 let outside = "";
@@ -260,6 +260,14 @@ describe("recent file chips", () => {
 
   test("two files of one name show their folders so the chips differ", () => {
     expect(recentFileChips(["web/index.ts", "mobile/index.ts", "README.md"]).map((c) => c.label)).toEqual(["web/index.ts", "mobile/index.ts", "README.md"]);
+  });
+});
+
+describe("recent files key", () => {
+  test("two panes of one project share a list; another project and the not-yet-loaded view do not", () => {
+    expect(explorerRecentKey("/home/me/app")).toBe(explorerRecentKey("/home/me/app"));
+    expect(explorerRecentKey("/home/me/app")).not.toBe(explorerRecentKey("/home/me/other"));
+    expect(explorerRecentKey(null)).not.toBe(explorerRecentKey("/home/me/app"));
   });
 });
 

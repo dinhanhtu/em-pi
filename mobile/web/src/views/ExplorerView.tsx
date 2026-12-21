@@ -12,6 +12,7 @@ import {
   isImagePath,
   isMarkdownPath,
   parentDirPath,
+  explorerRecentKey,
   recentFileChips,
   soleChildDir,
   sortExplorerEntries,
@@ -109,7 +110,9 @@ export function ExplorerView({ id }: { id: string }) {
   const chain = useRef(0);
 
   const [changed, setChanged] = useState<string[]>([]);
-  const [recent, remember] = useRecent(`explorer-recent-${id}`);
+  // Kept per project, not per pane: the same project's other panes (and the pane that replaced a restarted one) offer the same files.
+  const root = dir?.root ?? null;
+  const [recent, remember] = useRecent(explorerRecentKey(root));
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ExplorerOrder>(recallSort);
   const [openFile, setOpenFile] = useState<string | null>(start.file);
@@ -193,8 +196,8 @@ export function ExplorerView({ id }: { id: string }) {
   }, [base, openFile, wantTail, reloadTick]);
 
   useEffect(() => {
-    if (openFile) remember(openFile);
-  }, [openFile, remember]);
+    if (openFile && root) remember(openFile);
+  }, [openFile, root, remember]);
 
   useEffect(() => {
     if (!restoring.current) rememberPlace(id, { dir: dirPath, file: openFile });

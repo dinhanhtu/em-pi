@@ -221,16 +221,26 @@ export function useDraft(key: string | undefined): [string, (v: string | ((old: 
 
 const RECENT_KEY = "sent-recent";
 
+function readRecent(key: string): string[] {
+  try {
+    return unpackRecent(localStorage.getItem(key));
+  } catch {
+    return [];
+  }
+}
+
 /** The messages sent from this phone lately (any pane), newest first, a way to add one, and a way to forget them all. `key` keeps another list, such as shell commands. */
 export function useRecent(key = RECENT_KEY): [string[], (text: string) => void, () => void] {
-  const [list, setList] = useState(() => {
-    try {
-      return unpackRecent(localStorage.getItem(key));
-    } catch {
-      return [];
-    }
-  });
+  const [list, setList] = useState(() => readRecent(key));
   const latest = useRef(list);
+  // A key that arrives late (a list kept per project, known once the project loads) swaps the list; declared before any caller's effect so that effect adds to the new one.
+  const shown = useRef(key);
+  useEffect(() => {
+    if (shown.current === key) return;
+    shown.current = key;
+    latest.current = readRecent(key);
+    setList(latest.current);
+  }, [key]);
   const add = useCallback((text: string) => {
     const next = pushRecent(latest.current, text);
     latest.current = next;

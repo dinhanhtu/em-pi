@@ -80,6 +80,9 @@ export function changedRows(paths: string[], max = 60): { rows: { path: string; 
   return { rows: rows.slice(0, max), more: Math.max(0, rows.length - max) };
 }
 
+/** Where the files opened in a project are kept. Before the project's folder is known the list is a different one that is never written, so no pane's list shows up under the wrong project. */
+export const explorerRecentKey = (root: string | null): string => `explorer-recent-${root ?? "pending"}`;
+
 /** The newest few files to offer again; a file name shared by two of them shows with its folder, so the chips tell them apart. */
 export function recentFileChips(paths: string[], max = 5): { path: string; label: string }[] {
   const picked = paths.slice(0, max);
