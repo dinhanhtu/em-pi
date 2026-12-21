@@ -88,5 +88,9 @@ Asked for next: the steward should talk to the agents for the person, and report
   rejected as a new dependency, then built because the device voices were not natural enough: it is Piper, a program the host already has, one
   endpoint (`POST /api/tts`) and a voice file, with the device voice as the fallback, so nothing new is bundled.
 
-Not built: sending without the tap, opening a pane for a project that has none, and speech when the page is closed (a browser
+A question that names a project with no agent open adds an *Open <project>* card beside the Send cards: a tap opens the project
+and starts omp as the project list does, then goes to the new pane. The project is the folder the question named, never the model's
+choice, and nothing opens without the tap.
+
+Not built: sending without the tap, and speech when the page is closed (a browser
 cannot speak without a page; the push notification is what reaches you then).

@@ -172,10 +172,11 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <div className="pane-tools">
           <div className="pane-more">
             {primaryTools}
+            {/* Console, Git and Explorer are 130 opens a week, 30 of them through this chooser: it sits beside Settings, not inside it. */}
+            {data && placesTool}
             {data && (settingsOpen ? (
               <>
                 {data.agent && <button onClick={() => { setPeeking(flipPeek(peeking, id)); setSettingsOpen(false); setMore(false); }}>{transcript ? "Screen" : "Transcript"}</button>}
-                {placesTool}
                 {alertsTool}
                 {data.interactive && <button aria-expanded={later} aria-pressed={later || waiting.length > 0} title="Messages sent later, when the agent is idle" onClick={() => { setLater(!later); setSettingsOpen(false); setMore(false); }}>{waiting.length > 0 ? `Later (${waiting.length})` : "Later"}</button>}
                 <button aria-pressed={data.pinnedAt !== null} title="Keep this pane at the top of the list" onClick={() => { setSettingsOpen(false); void act(() => post(`${base}/pin`, { pinned: data.pinnedAt === null })); }}>{data.pinnedAt !== null ? "Unpin" : "Pin"}</button>
@@ -200,7 +201,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
-              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null || later || waiting.length > 0 || finding || data.watching} aria-label="Settings: transcript, places, search, notify, layout, text size, back after send, name, model, pin, later, clear, session. Tap to change" data-badge={pendingConsole > 0 || undefined} onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
+              <button aria-expanded={false} aria-pressed={mini || wrap || backAfterSend || bump !== 0 || data.pinnedAt !== null || later || waiting.length > 0 || finding || data.watching} aria-label="Settings: transcript, search, notify, layout, text size, back after send, name, model, pin, later, clear, session. Tap to change" onClick={() => setSettingsOpen(true)}>Settings {"\u25be"}</button>
             ))}
           </div>
       </div>
