@@ -2,6 +2,7 @@
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
+import { totalsVersus } from "./stats-compare.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
@@ -165,6 +166,8 @@ export function statsItems(agents: AgentTotal[], range: StatsRange, w: number): 
     out.push(t.border("─".repeat(Math.min(w, 48))));
     out.push(`${t.bold(pad("All", 10))}${t.bold(pad(compact(all.requests), 12, true))}${fg(PALETTE.green, pad(`${money(all.cost)}${all.costMissing ? "*" : ""}`, 12, true))}${t.cyan(pad(compact(all.tokens), 12, true))}`);
   }
+  const versus = totalsVersus(agents, range);
+  if (versus) out.push("", t.soft(versus));
   if (all.costMissing) out.push("", t.muted("* leaves out agents with no cost figure (agy is quota-based)."));
   return out.map((l) => clip(l, w));
 }

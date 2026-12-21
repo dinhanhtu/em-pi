@@ -49,6 +49,8 @@ export interface AgentTotal {
   cost: number | null;
   tokens: number;
   asOf: number | null;
+  /** The same stretch one range earlier (cost null where the agent records no price); absent for "all". */
+  before?: { cost: number | null; tokens: number } | null;
 }
 
 /** A notification the server raised: sent, or held back by a snooze or a pane's mute. */

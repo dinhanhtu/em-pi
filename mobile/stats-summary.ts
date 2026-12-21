@@ -31,6 +31,8 @@ export interface AgentTotal {
   cost: number | null; // null: the agent records no price
   tokens: number;
   asOf: number | null;
+  /** The same stretch one range earlier; null for "all". */
+  before?: { cost: number | null; tokens: number } | null;
 }
 
 export async function buildSummary(range: Range): Promise<AgentTotal[]> {
@@ -46,6 +48,7 @@ export async function buildSummary(range: Range): Promise<AgentTotal[]> {
         cost: source === "agy" ? null : o.cost,
         tokens: o.input + o.output + o.cacheRead + o.cacheWrite,
         asOf: r.asOf,
+        before: r.previous && { cost: source === "agy" ? null : r.previous.cost, tokens: r.previous.tokens },
       };
     }),
   );
