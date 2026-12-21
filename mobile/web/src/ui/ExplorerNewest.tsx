@@ -40,29 +40,50 @@ function NewestRows({ base, files, onFile }: { base: string; files: Newest[]; on
  */
 export function useNewestFiles(base: string, onFile: (path: string) => void): { chip: ReactNode; list: ReactNode } {
   const [open, setOpen] = useState(false);
+  const [word, setWord] = useState("");
   const [reply, setReply] = useState<NewestReply | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const q = word.trim();
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    setReply(null);
     setError(null);
-    get<NewestReply>(`${base}/newest`).then(
-      (res) => alive && setReply(res),
-      (err: Error) => alive && setError(err.message),
-    );
-    return () => { alive = false; };
-  }, [base, open]);
+    // A word still being typed does not walk the project on every key; the list on screen stays until the new one arrives.
+    const timer = setTimeout(() => {
+      get<NewestReply>(`${base}/newest${q ? `?q=${encodeURIComponent(q)}` : ""}`).then(
+        (res) => alive && setReply(res),
+        (err: Error) => alive && setError(err.message),
+      );
+    }, reply && q ? 300 : 0);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [base, open, q]);
 
-  const chip = <button className="chip-btn" data-track="Show newest files" aria-pressed={open} onClick={() => setOpen(!open)}>Newest</button>;
+  const toggle = () => {
+    setOpen(!open);
+    setWord("");
+    setReply(null);
+  };
+  const chip = <button className="chip-btn" data-track="Show newest files" aria-pressed={open} onClick={toggle}>Newest</button>;
   if (!open) return { chip, list: null };
   const files = reply?.files;
   const list = (
     <section aria-label="Newest files in the project">
+      <div className="find-bar">
+        <input
+          type="search"
+          value={word}
+          onChange={(e) => setWord(e.target.value)}
+          placeholder="Narrow by name, e.g. apk"
+          aria-label="Narrow the newest files by name"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      </div>
       {error && <div className="error" role="alert">{error}</div>}
       {!error && !reply && <div className="sub">Looking through the project…</div>}
-      {files?.length === 0 && <div className="sub">No files in the project.</div>}
+      {files?.length === 0 && <div className="sub">{q ? "No file in the project has that in its path." : "No files in the project."}</div>}
       {files && files.length > 0 && (
         <NewestRows base={base} files={files} onFile={(path) => { setOpen(false); onFile(path); }} />
       )}

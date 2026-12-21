@@ -286,6 +286,28 @@ describe("explorer newest", () => {
     }
   });
 
+  test("a query keeps only files whose path holds every word, any case, and still takes the newest of those", () => {
+    const dir = mkdtempSync(join(tmpdir(), "empi-newest-"));
+    try {
+      const put = (rel: string, at: number) => {
+        mkdirSync(join(dir, rel, ".."), { recursive: true });
+        writeFileSync(join(dir, rel), "x");
+        utimesSync(join(dir, rel), at, at);
+      };
+      put("src/a.ts", 3_000_000);
+      put("app/build/outputs/apk/release/App-Release.APK", 1_000_000);
+      put("app/build/outputs/apk/debug/app-debug.apk", 2_000_000);
+      const apks = newestInProject(dir, " apk ");
+      expect(apks.ok && apks.files.map((f) => f.path)).toEqual(["app/build/outputs/apk/debug/app-debug.apk", "app/build/outputs/apk/release/App-Release.APK"]);
+      const both = newestInProject(dir, "RELEASE apk");
+      expect(both.ok && both.files.map((f) => f.name)).toEqual(["App-Release.APK"]);
+      const none = newestInProject(dir, "zzz");
+      expect(none.ok && none.files).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("keeps only the newest twelve of many files", () => {
     const dir = mkdtempSync(join(tmpdir(), "empi-newest-"));
     try {

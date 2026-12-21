@@ -5,7 +5,7 @@
 // GET /api/panes/<id>/explorer/file?path=<rel>&download=1 -> the file's bytes as an attachment (the Android app saves it to Downloads)
 // GET /api/panes/<id>/explorer/file?path=<rel>&inline=1   -> an image file's bytes inline, for the file view's preview
 // GET /api/panes/<id>/explorer/find?q=<words>   -> {matches: [{path, name, kind}], truncated}: files and folders anywhere in the project
-// GET /api/panes/<id>/explorer/newest          -> {files: [{path, name, size, mtime}], truncated}: the files written last anywhere in the project, build output included
+// GET /api/panes/<id>/explorer/newest          -> {files: [{path, name, size, mtime}], truncated}: the files written last anywhere in the project, build output included; ?q= keeps those whose path holds every word
 // GET /api/panes/<id>/explorer/changed         -> {paths}: files git reports changed under the folder (a new folder ends in "/")
 // GET /api/panes/<id>/explorer/diff?path=<rel>  -> {diff, truncated}: that file's change since the last commit
 // Every path is resolved inside the pane's working folder; the browser never names an arbitrary host path.
@@ -49,7 +49,7 @@ export async function handleExplorer(req: Request, url: URL, token: string | nul
     return d.ok ? Response.json(d) : fail(502, d.error);
   }
   if (m[2] === "newest") {
-    const newest = newestInProject(cwd);
+    const newest = newestInProject(cwd, url.searchParams.get("q") ?? "");
     return newest.ok ? Response.json(newest) : fail(newest.status, newest.error);
   }
   if (m[2] === "find") {

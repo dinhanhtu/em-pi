@@ -1379,4 +1379,6 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
 **Newest files in the Explorer** (the *Newest* chip beside *Changed*) lists the 12 files written last anywhere in the project,
   build output included (`GET /api/panes/:id/explorer/newest`), so a fresh APK is one tap from the project root instead of six
   folders down. Caches (`.git`, `node_modules`, `target`, `.gradle`, `.worktrees`, `intermediates`, `tmp`, `generated`) and
-  links are not looked into; the walk stops at 30,000 entries. It is read again each time the chip opens.
+  links are not looked into; the walk stops at 30,000 entries. It is read again each time the chip opens. A box above the list
+  narrows it by name (`?q=`, every word must be in the path, any case): while other agents write in the project the twelve newest
+  are mostly their source edits, so typing *apk* lists the newest builds instead.

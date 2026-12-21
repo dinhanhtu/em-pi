@@ -18,7 +18,12 @@ export interface NewestFile {
 
 export type ExplorerNewestResult = { ok: true; files: NewestFile[]; truncated: boolean } | { ok: false; status: number; error: string };
 
-export function newestInProject(root: string): ExplorerNewestResult {
+/**
+ * With `query`, only files whose path holds every typed word (any case, any order) count: with other agents writing in the project,
+ * the twelve newest are mostly their source edits, and the build output wanted sits below them.
+ */
+export function newestInProject(root: string, query = ""): ExplorerNewestResult {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   let top: string;
   try {
     top = realpathSync(root);
@@ -48,6 +53,10 @@ export function newestInProject(root: string): ExplorerNewestResult {
         continue;
       }
       if (!d.isFile()) continue;
+      if (words.length > 0) {
+        const lower = path.toLowerCase();
+        if (!words.every((w) => lower.includes(w))) continue;
+      }
       let st;
       try {
         st = statSync(join(top, path));
