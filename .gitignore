@@ -8,3 +8,6 @@ mobile/web/dist
 .em/agy-conversation-*
 .em/claude-started-*
 /.em
+# Eclipse project files some editors write into android/
+android/.project
+android/.settings/

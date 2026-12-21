@@ -2,7 +2,7 @@
 
 import { expiresLabel } from "../web/src/gateLogic.ts";
 import { sortRuns } from "../web/src/routineLogic.ts";
-import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
+import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
 import { paneSuggestion } from "./suggest.ts";
@@ -76,6 +76,7 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
     const statusText = p.status === "attention" ? t.red(p.status) : p.status === "working" ? t.orange(p.status) : t.green(p.status);
     const git = gitLabel(p.git);
     const facts = [
+      p.name ? t.muted(projectOf(p.cwd)) : "", // a named pane's title no longer says which project it is, as on the phone's card
       agentColor(p.agent, p.agent ?? "shell"),
       statusText,
       p.watching ? t.cyan("watching") : "",
