@@ -121,10 +121,37 @@ export class Screen {
       this.size = size;
       return SYNC_ON + frame(next, height) + SYNC_OFF;
     }
-    let out = "";
-    for (let row = 0; row < Math.max(next.length, prev.length); row++) {
-      if (next[row] !== prev[row]) out += `\x1b[${row + 1};1H${next[row] ?? ""}\x1b[K`;
-    }
+    const out = changedRows(prev, next);
     return out ? SYNC_ON + out + SYNC_OFF : "";
   }
+}
+
+/**
+ * What turns `prev` into `next`. Scrolling moves a block of rows by a few places, so it is calmer to have the terminal
+ * scroll that block and write only the rows that did not come from it than to rewrite every row of the block.
+ */
+function changedRows(prev: string[], next: string[]): string {
+  const rows = Math.max(next.length, prev.length);
+  const differs = (from: (row: number) => string | undefined) => {
+    const out: number[] = [];
+    for (let row = 0; row < rows; row++) if (next[row] !== from(row)) out.push(row);
+    return out;
+  };
+  const paint = (row: number) => `\x1b[${row + 1};1H${next[row] ?? ""}\x1b[K`;
+  const direct = differs((row) => prev[row]);
+  if (direct.length === 0) return "";
+  const lo = direct[0]!;
+  const hi = direct[direct.length - 1]!;
+  // A shift by k puts row r+k where row r was, inside lo..hi; rows it leaves blank are written like any other change.
+  let best = { by: 0, rest: direct };
+  for (let by = -(hi - lo); by <= hi - lo; by++) {
+    if (by === 0) continue;
+    const rest = differs((row) => (row < lo || row > hi ? prev[row] : row + by >= lo && row + by <= hi ? prev[row + by] : undefined));
+    if (rest.length < best.rest.length) best = { by, rest };
+  }
+  // Shifting must save at least a third of the writes to earn its extra sequence.
+  if (best.by === 0 || best.rest.length * 3 > direct.length * 2) return direct.map(paint).join("");
+  // Blank rows the scroll opens take the default background, not the colour a row happened to end in.
+  const scroll = `\x1b[0m\x1b[${lo + 1};${hi + 1}r\x1b[${Math.abs(best.by)}${best.by > 0 ? "S" : "T"}\x1b[r`;
+  return scroll + best.rest.map(paint).join("");
 }

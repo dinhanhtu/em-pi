@@ -1331,7 +1331,7 @@ Screens: **1 Panes** (pinned and *needs you* first; `p` pins or unpins a pane, `
 
 A session's messages and a routine question's text are drawn as Markdown (`tui/markdown.ts`): headings, bullet and numbered lists with a hanging indent, quotes, code blocks, tables as aligned columns, and **bold**, *italic*, `code` and links inside text; tool calls and their results stay plain.
 
-**Smooth repaints.** The text client sends only the rows that changed since the last frame, nothing when the frame is equal, and each write as one synchronized update (`CSI ?2026`), so the 4 s and 1.5 s polls no longer redraw the whole screen; a new window size repaints everything.
+**Smooth repaints.** The text client sends only the rows that changed since the last frame, nothing when the frame is equal, each write as one synchronized update (`CSI ?2026`), and a scrolled pane as a terminal scroll plus the rows that are new, so polls and scrolling no longer redraw the whole screen; a new window size repaints everything.
 
 **Later in the text client.** In an open pane `l` asks for a message, then when: Enter alone sends it when the agent is idle, `30m` or `2h` after that long, `09:30` at that time (tomorrow if it has passed), or `reset` / `reset 5h` / `reset 7d` one minute past that quota window's reset when the pane's account reports one. The server queues it as the phone's *Later* does, so it goes out with the terminal closed (`tui/later.ts`). `Q` lists what waits for the pane, each with when it goes out; `e` edits the chosen one (canceling it, confirming if pictures would be dropped, and prefilling *Later* with its text and clock schedule via `queuedSchedule`), `x` takes it back out, and Esc returns to the pane (`tui/queued.ts`).
 

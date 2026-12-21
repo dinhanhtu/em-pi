@@ -46,6 +46,21 @@ describe("keys and text fitting", () => {
     expect(screen.paint(["one", "TWO"], 80, 24)).toContain("\x1b[3;1H\x1b[K");
     expect(screen.paint(["one", "TWO"], 100, 24)).toContain("one");
   });
+  test("scrolling a block of rows has the terminal scroll it and writes only the rows that are new", () => {
+    const screen = new Screen();
+    const rows = (from: number) => ["head", ...Array.from({ length: 20 }, (_, i) => `line ${from + i}`), "foot"];
+    screen.paint(rows(0), 80, 24);
+    const down = screen.paint(rows(1), 80, 24);
+    expect(down).toContain("\x1b[2;21r\x1b[1S");
+    expect(down.match(/\x1b\[\d+;1H/g)).toHaveLength(1);
+    expect(down).toContain("line 20");
+    const up = screen.paint(rows(0), 80, 24);
+    expect(up).toContain("\x1b[2;21r\x1b[1T");
+    expect(up.match(/\x1b\[\d+;1H/g)).toHaveLength(1);
+    expect(up).toContain("line 0");
+    // A page at a time still moves the block.
+    expect(screen.paint(rows(8), 80, 24)).toContain("\x1b[8S");
+  });
   test("a frame never has more lines than the screen", () => {
     expect(frame(["a", "b", "c"], 2).match(/\r\n/g)).toHaveLength(1);
   });
