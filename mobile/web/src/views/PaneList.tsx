@@ -14,6 +14,7 @@ import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { useBulkModel } from "../ui/BulkModel.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
+import { AutopilotCountdown } from "../ui/AutopilotCountdown.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
 import { StewardDesk } from "../ui/StewardDesk.tsx";
@@ -106,6 +107,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           <div className="grow">
             <div className="project">{paneTitle(pane)}</div>
             {!pane.name && pane.sessionTitle && <div className="sub session-title">{pane.sessionTitle}</div>}
+            {pane.autopilotIn != null && <AutopilotCountdown ms={pane.autopilotIn} />}
             {pane.autopilot && <div className={`sub autopilot-note ${pane.autopilot.action}`}>{autopilotText(pane.autopilot)} · {timeAgo(pane.autopilot.at)}</div>}
             <div className="sub">{pane.name ? `${projectOf(pane.cwd)} · ` : ""}{pane.target} · {pane.runStart ? `running ${runLength(pane.runStart)}` : timeAgo(pane.lastChange)}</div>
             {gitLabel(pane.git) && <div className="sub">{gitLabel(pane.git)}</div>}

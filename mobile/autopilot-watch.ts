@@ -73,6 +73,19 @@ export class AutopilotWatch {
     }
   }
 
+  /** How long until it looks at a question waiting in this pane, for the pane card; null when none is waiting out the delay. */
+  answersIn(paneId: string): number | null {
+    const now = this.now();
+    if (!isActive(this.store.get(), now)) return null;
+    const delay = this.store.get().wait * 60_000;
+    let soonest: number | null = null;
+    for (const [key, first] of this.firstSeen) {
+      if (this.seen.has(key) || !(key.startsWith(`p:${paneId}:`) || key.startsWith(`a:${paneId}:`))) continue;
+      soonest = Math.min(soonest ?? Infinity, Math.max(0, first + delay - now));
+    }
+    return soonest;
+  }
+
   get settings() {
     return this.store.get();
   }

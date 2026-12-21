@@ -21,5 +21,11 @@ export function lastAutopilot(paneId: string, now = Date.now(), recent: () => Au
   return e && now - e.at < SHOWN_MS ? { at: e.at, action: e.action, ...(e.answer && { answer: e.answer }), why: e.why } : null;
 }
 
+let waitSource: (paneId: string) => number | null = () => null;
+
+/** The watch says how long a pane's question has left before autopilot looks at it; the snapshot asks through here. */
+export const setAnswersIn = (fn: (paneId: string) => number | null): void => void (waitSource = fn);
+export const answersIn = (paneId: string): number | null => waitSource(paneId);
+
 /** Forgets the index, so a test sees its own log. */
 export const resetLastAutopilot = (): void => void (cached = null);

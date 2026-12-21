@@ -93,4 +93,20 @@ describe("the wait before answering", () => {
     expect(((await (await call({ wait: 5 }))!.json()) as { settings: { wait: number } }).settings.wait).toBe(5);
     expect((await call({ wait: 3 }))!.status).toBe(400);
   });
+
+  test("a pane's question counts down the wait, and stops once it is judged or autopilot is off", () => {
+    const { watch, store, tick } = rig();
+    expect(watch.answersIn("%1")).toBeNull();
+    watch.due("p:%1:abc");
+    tick(30_000);
+    expect(watch.answersIn("%1")).toBe(90_000);
+    expect(watch.answersIn("%2")).toBeNull();
+    watch.due("a:%1:xyz");
+    tick(10_000);
+    expect(watch.answersIn("%1")).toBe(80_000); // the one that has waited longest answers first
+    watch.fresh("p:%1:abc");
+    expect(watch.answersIn("%1")).toBe(110_000);
+    store.set({ minutes: 0 }, Date.now());
+    expect(watch.answersIn("%1")).toBeNull();
+  });
 });

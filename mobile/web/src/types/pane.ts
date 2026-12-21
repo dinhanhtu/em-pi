@@ -33,6 +33,8 @@ export interface Pane {
   /** What omp titled the session in this pane, once it has. */
   sessionTitle?: string | null;
   /** What autopilot last answered or left in this pane in the past hour. */
+  /** Ms until autopilot looks at a question waiting in this pane (it gives a person the wait first). */
+  autopilotIn?: number | null;
   autopilot?: { at: number; action: "answered" | "left" | "resolved"; answer?: string; why: string } | null;
   /** The first words of what an omp agent last said. */
   lastReply?: string | null;

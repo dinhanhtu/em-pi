@@ -20,6 +20,7 @@ import { StallWatch } from "./stall-watch.ts";
 import { GateWatch } from "./gate-watch.ts";
 import { RoutineWatch } from "./routine-watch.ts";
 import { autopilot, autopilotLog } from "./autopilot.ts";
+import { setAnswersIn } from "./autopilot-pane.ts";
 import { AutopilotWatch } from "./autopilot-watch.ts";
 import { paneApprovals } from "./autopilot-approvals.ts";
 import { paneAsks } from "./autopilot-panes.ts";
@@ -97,7 +98,9 @@ onRunFinish((r) => {
 new RoutineWatch(deliver).start();
 const asks = paneAsks(TOKEN);
 const approvals = paneApprovals();
-new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, async (w) => (await asks(w), await approvals(w)), deliver).start();
+const autopilotWatch = new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, async (w) => (await asks(w), await approvals(w)), deliver);
+setAnswersIn((paneId) => autopilotWatch.answersIn(paneId));
+autopilotWatch.start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
 startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
 // After a reboot the agents that were open come back (--continue); otherwise this only keeps the list current.
