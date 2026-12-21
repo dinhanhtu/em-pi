@@ -13,6 +13,11 @@ const panes = [
 ];
 
 describe("searchPanes", () => {
+  test("finds an unnamed pane by its session title, and no pane whose title the card does not show", () => {
+    const titled = [pane({ paneId: "%7", sessionTitle: "PKF86: Review the SRS" }), pane({ paneId: "%8", name: "mine", sessionTitle: "PKF86: Review the SRS" })];
+    expect(ids(searchPanes(titled, "srs review"))).toEqual(["%7"]);
+    expect(searchHit(titled[0]!, "srs")).toBeNull(); // it is on the card, so no hit line
+  });
   test("an empty or blank query keeps every pane, in order", () => {
     expect(ids(searchPanes(panes, ""))).toEqual(["%1", "%2", "%3", "%4"]);
     expect(ids(searchPanes(panes, "   "))).toEqual(["%1", "%2", "%3", "%4"]);

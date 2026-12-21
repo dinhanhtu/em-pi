@@ -65,12 +65,15 @@ export const canApprove = (agent: string | null): boolean => agent === "omp" || 
 
 export const filterPanes = (panes: Pane[], showAll: boolean): Pane[] => (showAll ? panes : panes.filter((p) => p.agent !== null));
 
-/** Panes whose name, project, path, target, agent, status, last prompt, last reply (the whole of it, not just the card's shortened line) or the text on the pane's screen contain every word of `query`. */
+/** The session title only where the card shows it, under a pane with no name, so a match always has a reason on screen. */
+const shownTitle = (p: Pane): string => (p.name ? "" : p.sessionTitle ?? "");
+
+/** Panes whose name, session title, project, path, target, agent, status, last prompt, last reply (the whole of it, not just the card's shortened line) or the text on the pane's screen contain every word of `query`. */
 export function searchPanes(panes: Pane[], query: string): Pane[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return panes;
   return panes.filter((p) => {
-    const text = `${p.name ?? ""} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.context?.provider ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""} ${p.lastReplyMd ?? ""} ${p.preview}`.toLowerCase();
+    const text = `${p.name ?? ""} ${shownTitle(p)} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.context?.provider ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""} ${p.lastReplyMd ?? ""} ${p.preview}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
@@ -86,7 +89,7 @@ const CONTEXT = 40;
  */
 export function searchHit(p: Pane, query: string): SearchHit | null {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = `${p.name ?? ""} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.context?.provider ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""}`.toLowerCase();
+  const shown = `${p.name ?? ""} ${shownTitle(p)} ${projectOf(p.cwd)} ${p.cwd} ${p.target} ${p.agent ?? ""} ${p.context?.provider ?? ""} ${p.status} ${p.lastPrompt ?? ""} ${p.lastReply ?? ""}`.toLowerCase();
   for (const word of words) {
     if (shown.includes(word)) continue;
     for (const [where, text] of [["reply", p.lastReplyMd ?? ""], ["screen", p.preview]] as const) {
