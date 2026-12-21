@@ -131,6 +131,28 @@ describe("walking the Panes list by its offers", () => {
     expect(app.toast).toEqual({ text: "No pane has a suggested message.", bad: true });
     expect(app.sel.panes).toBe(0);
   });
+
+  test("S in an open pane opens the next pane with an offer, and says so when only this one has any", async () => {
+    const { app, sent, press } = setup([at("a", "run the tests"), at("b", null), at("c", "ship it")]);
+    await app.poll();
+    await press("enter");
+    expect(app.mode).toMatchObject({ k: "pane", id: "a" });
+    expect(plain(renderApp(app).join("\n"))).toContain("S next offer");
+    await press("s", "S");
+    expect(app.mode).toMatchObject({ k: "pane", id: "c" });
+    expect(app.sel.panes).toBe(2);
+    await press("s");
+    expect(sent.map((x) => x.path)).toEqual(["/api/panes/a/send", "/api/panes/c/send"]);
+  });
+
+  test("S in the only pane that offers one leaves it open and the hint does not offer S", async () => {
+    const { app, press } = setup([at("a", "run the tests"), at("b", null)]);
+    await app.poll();
+    await press("enter", "S");
+    expect(app.mode).toMatchObject({ k: "pane", id: "a" });
+    expect(app.toast).toEqual({ text: "No other pane has a suggested message.", bad: true });
+    expect(plain(renderApp(app).join("\n"))).not.toContain("S next offer");
+  });
 });
 
 describe("a dropped connection", () => {

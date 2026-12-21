@@ -192,10 +192,15 @@ export class App {
     return listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
   }
 
+  private async openPane(p: Pane): Promise<void> {
+    this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+    await this.peek();
+  }
+
   private async open(): Promise<void> {
     if (this.tab === "panes") {
       const p = this.selectedPane();
-      if (p) (this.mode = { k: "pane", id: p.paneId, title: p.name ?? p.cwd.split("/").pop() ?? p.paneId, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
+      if (p) await this.openPane(p);
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
       if (g) this.mode = { k: "gate", form: openForm(g) };
@@ -582,9 +587,24 @@ export class App {
     this.sel.panes = at;
   }
 
+  /** `S` in an open pane: the next pane with a suggested message opens at once, as the phone's *Next after send* does, instead of Esc, `S`, Enter. */
+  private async openNextOffer(fromId: string): Promise<void> {
+    const listed = listedPanes(this.panes, this.showAll, this.filter.panes);
+    const at = nextOffer(listed, listed.findIndex((p) => p.paneId === fromId));
+    const next = listed[at];
+    if (!next || next.paneId === fromId) return this.say("No other pane has a suggested message.", true);
+    this.sel.panes = at;
+    await this.openPane(next);
+  }
+
   /** Whether any listed pane has a suggestion, which is when the hint offers `S`. */
   anyOffer(): boolean {
     return listedPanes(this.panes, this.showAll, this.filter.panes).some((p) => paneSuggestion(p));
+  }
+
+  /** Whether a pane other than this one has a suggestion, which is when an open pane's hint offers `S`. */
+  otherOffer(id: string): boolean {
+    return listedPanes(this.panes, this.showAll, this.filter.panes).some((p) => p.paneId !== id && paneSuggestion(p));
   }
 
   /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */
@@ -651,7 +671,8 @@ export class App {
       const note = await this.run(() => sendSuggestion(this.api, m.id, offer));
       if (note) this.say(note);
       await this.peek();
-    } else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
+    } else if (k === "S") await this.openNextOffer(m.id);
+    else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
     else if (k === "l") this.openLater(m);
