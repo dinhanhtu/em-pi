@@ -1375,3 +1375,8 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
 **A pane's transcript in the text client.** `T` in an open agent pane reads that pane's current session as a transcript, the view the phone opens a pane on: its messages as Markdown, `o` for older ones, and `q` back to the screen, which then shows what the agent did while you were reading (the pane keeps its scroll and find bar). This is the way to read a whole conversation on a rex `rx:` pane, where there is no terminal to attach to and the screen holds only the last 80 lines (`tui/pane-transcript.ts`, `GET /api/panes/:id/session`).
 
 **Stats compare in the text client.** Under the totals table the Stats tab says how the range stands against the stretch before it, as the phone's tiles do: *Cost +25% vs the 7 days before*, *… vs yesterday so far* (Today is held against the same hours of yesterday), *98× yesterday so far* past three times. Cost leads and counts only agents that record a price; with none it reads *Tokens …*. Nothing shows for *all*, or when the earlier stretch had nothing in it (`tui/stats-compare.ts`; `GET /api/stats/summary` carries each agent's `before`).
+
+**Newest files in the Explorer** (the *Newest* chip beside *Changed*) lists the 12 files written last anywhere in the project,
+  build output included (`GET /api/panes/:id/explorer/newest`), so a fresh APK is one tap from the project root instead of six
+  folders down. Caches (`.git`, `node_modules`, `target`, `.gradle`, `.worktrees`, `intermediates`, `tmp`, `generated`) and
+  links are not looked into; the walk stops at 30,000 entries. It is read again each time the chip opens.

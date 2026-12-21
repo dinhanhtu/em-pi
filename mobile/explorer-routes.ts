@@ -5,6 +5,7 @@
 // GET /api/panes/<id>/explorer/file?path=<rel>&download=1 -> the file's bytes as an attachment (the Android app saves it to Downloads)
 // GET /api/panes/<id>/explorer/file?path=<rel>&inline=1   -> an image file's bytes inline, for the file view's preview
 // GET /api/panes/<id>/explorer/find?q=<words>   -> {matches: [{path, name, kind}], truncated}: files and folders anywhere in the project
+// GET /api/panes/<id>/explorer/newest          -> {files: [{path, name, size, mtime}], truncated}: the files written last anywhere in the project, build output included
 // GET /api/panes/<id>/explorer/changed         -> {paths}: files git reports changed under the folder (a new folder ends in "/")
 // GET /api/panes/<id>/explorer/diff?path=<rel>  -> {diff, truncated}: that file's change since the last commit
 // Every path is resolved inside the pane's working folder; the browser never names an arbitrary host path.
@@ -13,6 +14,7 @@ import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed } from "./auth.ts";
 import { changedInFolder, fileChange } from "./explorer-changed.ts";
 import { findInProject } from "./explorer-find.ts";
+import { newestInProject } from "./explorer-newest.ts";
 import { listExplorerDir, readExplorerFile, resolveExplorerDownload } from "./explorer-fs.ts";
 import { projectCwd } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
@@ -28,7 +30,7 @@ const IMAGE_MIME: Record<string, string> = {
 const imageMime = (name: string): string | null => IMAGE_MIME[name.toLowerCase().split(".").pop() ?? ""] ?? null;
 
 export async function handleExplorer(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/explorer(?:\/(file|find|changed|diff))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/explorer(?:\/(file|find|changed|diff|newest))?$/);
   if (!m || req.method !== "GET") return null;
   if (!isAuthed(req, token)) return fail(401, "unauthorized");
 
@@ -45,6 +47,10 @@ export async function handleExplorer(req: Request, url: URL, token: string | nul
     if (!out.ok) return fail(out.status, out.error);
     const d = await fileChange(cwd, relPath, out.file);
     return d.ok ? Response.json(d) : fail(502, d.error);
+  }
+  if (m[2] === "newest") {
+    const newest = newestInProject(cwd);
+    return newest.ok ? Response.json(newest) : fail(newest.status, newest.error);
   }
   if (m[2] === "find") {
     const found = findInProject(cwd, url.searchParams.get("q") ?? "");

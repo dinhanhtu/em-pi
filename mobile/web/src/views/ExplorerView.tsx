@@ -28,6 +28,7 @@ import { DownloadLink } from "../ui/DownloadLink.tsx";
 import { GitDiff } from "../ui/GitDiff.tsx";
 import { ExplorerChanged } from "../ui/ExplorerChanged.tsx";
 import { ExplorerFind } from "../ui/ExplorerFind.tsx";
+import { useNewestFiles } from "../ui/ExplorerNewest.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 import { BackIcon, FileIcon, FolderIcon } from "../ui/icons.tsx";
@@ -112,6 +113,7 @@ export function ExplorerView({ id }: { id: string }) {
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ExplorerOrder>(recallSort);
   const [openFile, setOpenFile] = useState<string | null>(start.file);
+  const newest = useNewestFiles(base, (path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); });
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   // The file the place memory reopened; if it was deleted since, the folder is shown with a word, not an error on a file nobody chose.
@@ -356,7 +358,8 @@ export function ExplorerView({ id }: { id: string }) {
               onDir={(path) => navigateDir(path, true)}
               onFile={(path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }}
               lead={recent.length > 0 ? <RecentFiles recent={recent} onOpen={setOpenFile} /> : undefined}
-              trail={entries.length >= SEARCH_FROM ? <SortChoice order={order} onPick={(o) => { setOrder(o); rememberSort(o); }} /> : undefined}
+              trail={<>{entries.length >= SEARCH_FROM && <SortChoice order={order} onPick={(o) => { setOrder(o); rememberSort(o); }} />}{newest.chip}</>}
+              below={newest.list}
             />
           )}
           {goneFile && <div className="notice">{goneFile.split("/").pop()} is no longer there.</div>}

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findInProject } from "../explorer-find.ts";
+import { NEWEST_LIMIT, newestInProject } from "../explorer-newest.ts";
 import { listExplorerDir, MAX_EXPLORER_BYTES, readExplorerFile, resolveExplorerDownload } from "../explorer-fs.ts";
 import { handleExplorer } from "../explorer-routes.ts";
 import { absolutePath, entriesForPath, explorerCrumbs, explorerFileHref, explorerScrollKey, filterExplorerEntries, isImagePath, isMarkdownPath, parentDirPath, recentFileChips, soleChildDir, sortExplorerEntries, splitFileName } from "../web/src/explorerLogic.ts";
@@ -259,5 +260,44 @@ describe("recent file chips", () => {
 
   test("two files of one name show their folders so the chips differ", () => {
     expect(recentFileChips(["web/index.ts", "mobile/index.ts", "README.md"]).map((c) => c.label)).toEqual(["web/index.ts", "mobile/index.ts", "README.md"]);
+  });
+});
+
+describe("explorer newest", () => {
+  test("lists the last written files first, build output included, and leaves caches and other folders' links out", () => {
+    const dir = mkdtempSync(join(tmpdir(), "empi-newest-"));
+    try {
+      const put = (rel: string, ageSec: number) => {
+        mkdirSync(join(dir, rel, ".."), { recursive: true });
+        writeFileSync(join(dir, rel), "x");
+        const t = (Date.now() - ageSec * 1000) / 1000;
+        utimesSync(join(dir, rel), t, t);
+      };
+      put("src/old.ts", 3600);
+      put("app/build/outputs/apk/release/app-release.apk", 10);
+      put("app/build/intermediates/noise.class", 1);
+      put("node_modules/pkg/index.js", 1);
+      put(".git/HEAD", 1);
+      symlinkSync(join(outside, "secret.txt"), join(dir, "link.txt"));
+      const res = newestInProject(dir);
+      expect(res.ok && res.files.map((f) => f.path)).toEqual(["app/build/outputs/apk/release/app-release.apk", "src/old.ts"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("keeps only the newest twelve of many files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "empi-newest-"));
+    try {
+      for (let i = 0; i < 30; i++) {
+        writeFileSync(join(dir, `f${i}.txt`), "x");
+        utimesSync(join(dir, `f${i}.txt`), 1_000_000 + i, 1_000_000 + i);
+      }
+      const res = newestInProject(dir);
+      expect(res.ok && res.files.map((f) => f.name)).toEqual(Array.from({ length: NEWEST_LIMIT }, (_, i) => `f${29 - i}.txt`));
+      expect(newestInProject(join(dir, "missing")).ok).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
