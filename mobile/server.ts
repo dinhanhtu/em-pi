@@ -42,6 +42,7 @@ import { alertLog, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
+import { handleFileLink } from "./file-link.ts";
 import { handleLogin, throttleGuesses } from "./login-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
 
@@ -123,6 +124,9 @@ Bun.serve<WsData>({
     // The one route that needs no sign-in: a link someone made for one run's output.
     const shared = handleShare(req, url);
     if (shared) return shared;
+
+    const fileLink = handleFileLink(req, url, TOKEN);
+    if (fileLink) return fileLink;
 
     const pairing = await handlePairing(req, url, TOKEN);
     if (pairing) return pairing;

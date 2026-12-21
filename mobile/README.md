@@ -942,6 +942,11 @@ the phone gets a token of its own that you can revoke alone (a lost phone does n
 - **The address in the QR** is `EM_PI_PUBLIC_URL`, else the first line of `~/.config/em-pi/public-url`, else the address
   the request came to (so a code made on the phone through the tunnel already says the tunnel's address; `bun run
   mobile:pair` talks to localhost, so it needs one of the first two).
+- **Copy link in the Explorer** (*Actions* on an open file) copies the address a files host serves it at, for sharing. It
+  appears only when the host is set: `EM_PI_FILES_URL`, else `~/.config/em-pi/files-url` (for example
+  `https://files-nix.ninosh.us`), and only for a file under `EM_PI_FILES_ROOT` / `files-root` (default `~/Develop`), which is
+  the folder that host serves (`GET /api/file-link?path=<absolute path>` returns `{url}`, `null` outside the root). The host
+  keeps its own sign-in; the link carries no credentials.
 - **Devices** (`GET /api/devices`, `DELETE /api/devices/:id`): the list shows each device's name (the phone's model
   when the Android app pairs), when it paired and was last seen. **Revoke** signs it out at its next request. Only a
   hash of each token is kept, in `~/.config/em-pi/devices.json` (mode 600). The shared token keeps working.

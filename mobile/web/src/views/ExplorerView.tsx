@@ -65,6 +65,17 @@ function SortChoice({ order, onPick }: { order: ExplorerOrder; onPick: (o: Explo
   );
 }
 
+/** A link the files host serves, only for a file under its root and only when this machine has one set up. */
+function LinkButton({ absolute, onDone }: { absolute: string; onDone: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    get<{ url: string | null }>(`/api/file-link?path=${encodeURIComponent(absolute)}`).then((r) => live && setUrl(r.url), () => {});
+    return () => void (live = false);
+  }, [absolute]);
+  return url ? <span onClick={onDone}><CopyButton className="chip-btn" label="Copy link" text={() => url} onError={(m) => window.alert(m)} /></span> : null;
+}
+
 /** Copy the path or the text, or download: shut it is one chip, and using one shuts it once its "Copied" has shown. */
 function FileActions({ base, path, absolute, text }: { base: string; path: string; absolute: string | null; text: string | null }) {
   const [open, setOpen] = useState(false);
@@ -73,6 +84,7 @@ function FileActions({ base, path, absolute, text }: { base: string; path: strin
   return (
     <>
       {absolute && <span onClick={shutIn(1200)}><CopyButton className="chip-btn" label="Copy path" text={() => absolute} onError={(m) => window.alert(m)} /></span>}
+      {absolute && <LinkButton absolute={absolute} onDone={shutIn(1200)} />}
       {text !== null && <span onClick={shutIn(1200)}><CopyButton className="chip-btn" label="Copy text" text={() => text} onError={(m) => window.alert(m)} /></span>}
       <span onClick={shutIn(400)}><DownloadLink base={base} path={path} /></span>
       <button className="chip-btn" aria-label="Hide the actions" onClick={() => setOpen(false)}>{"\u00d7"}</button>
