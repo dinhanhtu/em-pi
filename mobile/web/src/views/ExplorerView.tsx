@@ -113,7 +113,9 @@ export function ExplorerView({ id }: { id: string }) {
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ExplorerOrder>(recallSort);
   const [openFile, setOpenFile] = useState<string | null>(start.file);
-  const newest = useNewestFiles(base, (path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); });
+  // A file picked from a list (newest, changed, found, recent) may sit in another folder; the crumbs and the way back must follow it there.
+  const openAt = (path: string) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); };
+  const newest = useNewestFiles(base, openAt);
   const [fileData, setFileData] = useState<ExplorerFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   // The file the place memory reopened; if it was deleted since, the folder is shown with a word, not an error on a file nobody chose.
@@ -356,8 +358,8 @@ export function ExplorerView({ id }: { id: string }) {
             <ExplorerChanged
               paths={changed}
               onDir={(path) => navigateDir(path, true)}
-              onFile={(path) => { setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }}
-              lead={recent.length > 0 ? <RecentFiles recent={recent} onOpen={setOpenFile} /> : undefined}
+              onFile={openAt}
+              lead={recent.length > 0 ? <RecentFiles recent={recent} onOpen={openAt} /> : undefined}
               trail={<>{entries.length >= SEARCH_FROM && <SortChoice order={order} onPick={(o) => { setOrder(o); rememberSort(o); }} />}{newest.chip}</>}
               below={newest.list}
             />
@@ -409,7 +411,7 @@ export function ExplorerView({ id }: { id: string }) {
             })}
           </div>
           {dir?.truncated && <div className="sub">Showing the first {entries.length} items.</div>}
-          <ExplorerFind base={base} query={query} here={entries} onDir={(path) => navigateDir(path, true)} onFile={(path) => { setQuery(""); setDirPath(parentDirPath(path) ?? ""); setOpenFile(path); }} />
+          <ExplorerFind base={base} query={query} here={entries} onDir={(path) => navigateDir(path, true)} onFile={(path) => { setQuery(""); openAt(path); }} />
         </div>
       )}
     </div>

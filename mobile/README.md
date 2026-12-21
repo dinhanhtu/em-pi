@@ -1384,3 +1384,5 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
   links are not looked into; the walk stops at 30,000 entries. It is read again each time the chip opens. A box above the list
   narrows it by name (`?q=`, every word must be in the path, any case): while other agents write in the project the twelve newest
   are mostly their source edits, so typing *apk* lists the newest builds instead.
+  *Recent* (the files opened last in this pane) opens a file in its own folder, as *Newest*, *Changed* and the search do, so the
+  breadcrumbs name that folder and *Back* leaves the file there.
