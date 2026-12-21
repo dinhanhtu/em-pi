@@ -24,6 +24,7 @@ import { setAnswersIn } from "./autopilot-pane.ts";
 import { AutopilotWatch } from "./autopilot-watch.ts";
 import { paneApprovals } from "./autopilot-approvals.ts";
 import { paneAsks } from "./autopilot-panes.ts";
+import { paneSuggestions } from "./autopilot-suggest.ts";
 import { EventHub, handleEvents } from "./events.ts";
 import { triggerCollab, type CollabMode } from "./collab.ts";
 import { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
@@ -99,7 +100,8 @@ onRunFinish((r) => {
 new RoutineWatch(deliver).start();
 const asks = paneAsks(TOKEN);
 const approvals = paneApprovals();
-const autopilotWatch = new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, async (w) => (await asks(w), await approvals(w)), deliver);
+const suggestions = paneSuggestions();
+const autopilotWatch = new AutopilotWatch(autopilot(), autopilotLog(), undefined, undefined, async (w) => (await asks(w), await approvals(w), await suggestions(w)), deliver);
 setAnswersIn((paneId) => autopilotWatch.answersIn(paneId));
 autopilotWatch.start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };

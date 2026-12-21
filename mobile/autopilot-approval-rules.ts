@@ -5,7 +5,7 @@
 import type { Approval } from "./approval.ts";
 import type { AutopilotSettings } from "./autopilot-rules.ts";
 
-const RISKY =
+export const RISKY =
   /\brm\s+-\w*[rf]|--force\b|\bpush\s+(.*\s)?-f\b|reset\s+--hard|clean\s+-\w*f|branch\s+-D\b|drop\s+(table|database|schema)|\btruncate\b|\bmkfs\b|\bdd\s+if=|chmod\s+-R|\bsudo\b|\|\s*(ba|z)?sh\b|recursive|force-remove/i;
 const YES = /^(yes|approve|allow|ok|okay)\b/i;
 const STICKY = /always|don'?t ask|do not ask|session|\ball\b|every|remember|never/i;

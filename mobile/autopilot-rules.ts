@@ -36,7 +36,7 @@ export const DO_THE_BEST = "Do the best you can: take the safest reasonable choi
 export const isActive = (s: AutopilotSettings, now: number): boolean => s.until !== null && s.until > now && (s.commit || s.choices);
 
 const GUARD = /allow this command|run this command/i;
-const COMMIT_PUSH = /commit\s*(?:and|&|\/|,)?\s*push|push\s+and\s+commit/i;
+export const COMMIT_PUSH = /commit\s*(?:and|&|\/|,)?\s*push|push\s+and\s+commit/i;
 const YES = /^(approve|yes|commit|go|ok|okay)\b/i;
 
 /** The option an agent marked recommended; `(Recommended)` in its label is how omp's `ask` and the routine `ask` tool say it. */
