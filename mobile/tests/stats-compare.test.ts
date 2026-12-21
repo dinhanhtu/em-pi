@@ -1,0 +1,24 @@
+import { describe, expect, test } from "bun:test";
+import { versusBefore } from "../web/src/statsCompare.ts";
+
+const before = { requests: 10, cost: 4, tokens: 1000 };
+
+describe("versusBefore", () => {
+  test("says how far the cost moved against the stretch before, in the range's words", () => {
+    expect(versusBefore("7d", 5, before, "cost")).toBe("+25% vs the 7 days before");
+    expect(versusBefore("today", 1, before, "cost")).toBe("\u221275% vs yesterday so far");
+    expect(versusBefore("30d", 4, before, "cost")).toBe("same as the 30 days before");
+  });
+  test("a jump of three times or more reads as a multiple, not thousands of percent", () => {
+    expect(versusBefore("today", 400, { requests: 1, cost: 4, tokens: 1 }, "cost")).toBe("100\u00d7 yesterday so far");
+    expect(versusBefore("7d", 11, before, "cost")).toBe("+175% vs the 7 days before");
+  });
+  test("tokens use the token figures", () => {
+    expect(versusBefore("7d", 1500, before, "tokens")).toBe("+50% vs the 7 days before");
+  });
+  test("is silent with no earlier stretch or nothing in it to divide by", () => {
+    expect(versusBefore("all", 5, before, "cost")).toBeNull();
+    expect(versusBefore("7d", 5, null, "cost")).toBeNull();
+    expect(versusBefore("7d", 5, { requests: 0, cost: 0, tokens: 0 }, "cost")).toBeNull();
+  });
+});

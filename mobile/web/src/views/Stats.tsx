@@ -3,6 +3,7 @@ import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import { go } from "../router.ts";
 import { saveRoutineFilter } from "../sessionFilter.ts";
+import { versusBefore } from "../statsCompare.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { RoutineSpend } from "../ui/RoutineSpend.tsx";
@@ -115,12 +116,12 @@ export function Stats() {
             <Tile label="Requests" value={compact(o.requests)} sub={o.errors > 0 ? `${compact(o.errors)} errors` : "no errors"} />
             {m === COST ? (
               <>
-                <Tile label={source === "omp" ? "Est. cost" : "Cost"} value={money(o.cost)} sub={source === "claude" ? "from Claude Code" : "API-equivalent"} />
+                <Tile label={source === "omp" ? "Est. cost" : "Cost"} value={money(o.cost)} sub={versusBefore(range, o.cost, shown.previous, "cost") ?? (source === "claude" ? "from Claude Code" : "API-equivalent")} />
                 <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub={`${compact(o.output)} output`} />
               </>
             ) : (
               <>
-                <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub="incl. cached" />
+                <Tile label="Tokens" value={compact(o.input + o.output + o.cacheRead + o.cacheWrite)} sub={versusBefore(range, o.input + o.output + o.cacheRead + o.cacheWrite, shown.previous, "tokens") ?? "incl. cached"} />
                 <Tile label="Output" value={compact(o.output)} sub="response + thinking" />
               </>
             )}

@@ -2,7 +2,7 @@
 // per request (agy, Claude Code). Cost is whatever the rows carry: 0 for agy, and for
 // Claude Code a session's recorded cost spread over its requests.
 
-import { sinceMs, type Group, type Range, type StatsReport, type Totals } from "./stats.ts";
+import { previousWindow, sinceMs, type Group, type Range, type StatsReport, type Totals } from "./stats.ts";
 
 export interface UsageRow {
   ts: number; // unix ms
@@ -56,6 +56,9 @@ export function buildTokenReport(source: "agy" | "claude", range: Range, rows: U
   }
   const base = overall.input + overall.cacheRead + overall.cacheWrite;
   const series = [...buckets.values()];
+  const window = previousWindow(range, now);
+  const before = empty();
+  if (window) for (const r of rows) if (r.ts >= window[0] && r.ts < window[1]) add(before, r);
   return {
     source,
     range,
@@ -64,5 +67,6 @@ export function buildTokenReport(source: "agy" | "claude", range: Range, rows: U
     byModel: top(inRange, (r) => r.model),
     byFolder: top(inRange, (r) => r.project),
     series: range === "all" ? series.slice(-60) : series,
+    previous: window ? { requests: before.requests, cost: before.cost, tokens: tokens(before) } : null,
   };
 }

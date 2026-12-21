@@ -27,6 +27,8 @@ export interface StatsReport {
   byModel: StatsGroup[];
   byFolder: StatsGroup[];
   series: { label: string; requests: number; cost: number; tokens: number }[];
+  /** The same stretch one range earlier; null for "all". */
+  previous: { requests: number; cost: number; tokens: number } | null;
 }
 
 export interface SystemInfo {

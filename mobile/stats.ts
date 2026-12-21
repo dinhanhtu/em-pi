@@ -35,6 +35,14 @@ export interface StatsReport {
   byModel: Group[];
   byFolder: Group[];
   series: { label: string; requests: number; cost: number; tokens: number }[];
+  /** The same stretch one range earlier (null for "all"), for the "vs before" line on the tiles. */
+  previous: Previous | null;
+}
+
+export interface Previous {
+  requests: number;
+  cost: number;
+  tokens: number;
 }
 
 export const isRange = (v: unknown): v is Range => typeof v === "string" && (RANGES as readonly string[]).includes(v);
@@ -46,6 +54,16 @@ export function sinceMs(range: Range, now = Date.now()): number {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
+}
+
+/**
+ * The stretch of equal length just before `range`, cut at the same point in it, so a half-finished day is held against the same
+ * hours of yesterday and not all of it. A day is 24 hours here; the hour a clock change shifts is not worth a calendar.
+ */
+export function previousWindow(range: Range, now = Date.now()): [from: number, to: number] | null {
+  if (range === "all") return null;
+  const span = (range === "today" ? 1 : range === "7d" ? 7 : 30) * 86_400_000;
+  return [sinceMs(range, now) - span, now - span];
 }
 
 const SUMS = `count(*) AS requests, coalesce(sum(stop_reason = 'error'), 0) AS errors,
@@ -77,6 +95,12 @@ export function buildReport(range: Range, file = statsDbPath(), now = Date.now()
   const series = conn
     .query(`SELECT strftime('${bucket}', timestamp / 1000, 'unixepoch', 'localtime') AS label, count(*) AS requests, coalesce(sum(cost_total), 0) AS cost, coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens FROM messages WHERE ${here} GROUP BY label ORDER BY min(timestamp)`)
     .all(since, provider) as StatsReport["series"];
+  const window = previousWindow(range, now);
+  const previous = window
+    ? (conn
+        .query(`SELECT count(*) AS requests, coalesce(sum(cost_total), 0) AS cost, coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens FROM messages WHERE ${here} AND timestamp < ?3`)
+        .get(window[0], provider, window[1]) as Previous)
+    : null;
   const cacheBase = totals.input + totals.cacheRead;
   return {
     source: provider === ALIBABA ? "alibaba" : "omp",
@@ -86,6 +110,7 @@ export function buildReport(range: Range, file = statsDbPath(), now = Date.now()
     byModel: group("model"),
     byFolder: group("folder"),
     series: range === "all" ? series.slice(-60) : series,
+    previous,
   };
 }
 

@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ALIBABA, buildReport, isRange, sinceMs } from "../stats.ts";
+import { ALIBABA, buildReport, isRange, previousWindow, sinceMs } from "../stats.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "stats-"));
 const file = join(dir, "stats.db");
@@ -84,5 +84,26 @@ describe("buildReport for one provider", () => {
     const r = buildReport("all", f, NOW);
     expect(r.source).toBe("omp");
     expect(r.overall.requests).toBe(3);
+  });
+});
+
+describe("previous period", () => {
+  test("today is held against the same hours of yesterday, not all of yesterday", () => {
+    const f = join(dir, "prev.db");
+    const d = new Database(f);
+    d.run("CREATE TABLE messages (id INTEGER PRIMARY KEY, folder TEXT, model TEXT, timestamp INTEGER, duration INTEGER, ttft INTEGER, stop_reason TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, cost_total REAL)");
+    const add = d.prepare("INSERT INTO messages (folder, model, timestamp, stop_reason, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_total) VALUES ('f','m',?,'stop',10,10,0,0,?)");
+    add.run(NOW - DAY - 1000, 2); // yesterday before this hour
+    add.run(NOW - DAY + 3600_000, 40); // yesterday later than now is: not yet comparable
+    add.run(NOW - 1000, 3);
+    d.close();
+    const r = buildReport("today", f, NOW);
+    expect(r.previous).toEqual({ requests: 1, cost: 2, tokens: 20 });
+    expect(r.overall.cost).toBe(3);
+  });
+  test("7d compares with the 7 days before and all has nothing to compare", () => {
+    expect(previousWindow("7d", NOW)).toEqual([NOW - 14 * DAY, NOW - 7 * DAY]);
+    expect(buildReport("7d", file, NOW).previous).toEqual({ requests: 0, cost: 0, tokens: 0 });
+    expect(buildReport("all", file, NOW).previous).toBeNull();
   });
 });
