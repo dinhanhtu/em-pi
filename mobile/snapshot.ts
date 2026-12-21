@@ -19,6 +19,7 @@ import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, cursorOf, listPanes, type PaneInfo } from "./panes.ts";
 import { isRex } from "./rex.ts";
+import { singleFlight } from "./single-flight.ts";
 
 const claudeReplyParts = (log: { file: string; id: string } | null) => (log ? lastReplyParts(log.file, claudeLineParser(log.id)) : null);
 
@@ -40,7 +41,7 @@ async function paneGhost(pane: PaneInfo, agent: string | null, nested: boolean, 
   return value;
 }
 
-export async function paneSnapshot() {
+async function buildSnapshot() {
   const panes = await listPanes();
   const targets = await resolveOmpTargets(panes);
   const now = Date.now();
@@ -93,3 +94,6 @@ export async function paneSnapshot() {
   }
   return out;
 }
+
+/** Every poller and monitor asks for the whole list; one run at a time serves them all. */
+export const paneSnapshot = singleFlight(buildSnapshot);
