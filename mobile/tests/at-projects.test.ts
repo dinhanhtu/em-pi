@@ -5,7 +5,7 @@ const projects: AtProject[] = [
   { name: "notes", git: false },
   { name: "em-pi", git: true },
   { name: "em", git: true },
-  { name: "raspberry-pi-3b", git: true },
+  { name: "raspberry-pi-3b", git: true, open: 1 },
   { name: "empty-dir", git: false },
 ];
 
@@ -17,10 +17,10 @@ describe("@ in a message", () => {
     expect(atPrefix("ask to @em-pi run it")).toBeNull();
   });
 
-  test("a bare @ lists git folders first; a prefix keeps those that start with it, then those with a word that does", () => {
-    expect(atMatches(projects, "").map((p) => p.name)).toEqual(["em", "em-pi", "raspberry-pi-3b", "empty-dir", "notes"]);
+  test("a bare @ lists projects with a pane open, then git folders; a prefix keeps those that start with it, then those with a word that does", () => {
+    expect(atMatches(projects, "").map((p) => p.name)).toEqual(["raspberry-pi-3b", "em", "em-pi", "empty-dir", "notes"]);
     expect(atMatches(projects, "em").map((p) => p.name)).toEqual(["em-pi", "empty-dir"]); // the complete name is not offered again
-    expect(atMatches(projects, "pi").map((p) => p.name)).toEqual(["em-pi", "raspberry-pi-3b"]);
+    expect(atMatches(projects, "pi").map((p) => p.name)).toEqual(["raspberry-pi-3b", "em-pi"]);
     expect(atMatches(projects, "zzz")).toEqual([]);
   });
 
