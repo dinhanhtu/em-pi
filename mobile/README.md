@@ -745,6 +745,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Send the suggestion from the list.** An idle omp or Claude Code pane that has a suggested next message (see below) shows it as a
   button on its card, "↵ commit and push": one tap sends it, without opening the pane. The server looks again only when the pane's
   screen or cursor changed, and not at all for a working pane. It is the same text the pane's message box fills in with.
+  Opening that pane within two minutes does not fill the same words back into its box (it is sent; the agent keeps showing it for
+  a moment); the same goes for a suggestion sent from the box itself.
 - **A message box that grows.** The box under a pane grows with what is in it, from one line up to about four (CSS `field-sizing:
   content`, so a long message or a suggestion is read in full before it is sent), then scrolls. Where the property is missing it stays one
   line and scrolls, as before.

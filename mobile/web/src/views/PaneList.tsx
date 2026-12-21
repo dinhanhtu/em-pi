@@ -9,6 +9,7 @@ import { autopilotText } from "../autopilotNote.ts";
 import { paneHash } from "../router.ts";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 import { rememberWalk } from "../walk.ts";
+import { markGhostSent } from "../ghostSent.ts";
 import { usePressedChipInView } from "../usePressedChip.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -80,6 +81,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
     setError(null);
     try {
       await post(`/api/panes/${encodeURIComponent(pane.paneId)}/send`, { text: pane.ghost });
+      markGhostSent(pane.paneId, pane.ghost ?? "");
       onChange();
     } catch (err) {
       setError((err as Error).message);

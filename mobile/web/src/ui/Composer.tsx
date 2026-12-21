@@ -12,6 +12,7 @@ import { AttachMore, AttachmentStrip, PaperclipButton, useAttachments } from "./
 import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
+import { ghostWasSent, markGhostSent } from "../ghostSent.ts";
 import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
 import { AtProjects } from "./AtProjects.tsx";
@@ -194,7 +195,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
       filled.current = null;
       return;
     }
-    if (ghost === filled.current || text.trim() || files.length > 0 || uploading > 0) return;
+    if (ghost === filled.current || ghostWasSent(modeKey, ghost) || text.trim() || files.length > 0 || uploading > 0) return;
     filled.current = ghost;
     setSuggested(ghost);
     setText(ghost);
@@ -230,6 +231,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     try {
       const asked = shell || !modeKey ? value : withReplyMode(value, mode);
       if ((await onSend(files.length ? `${refs} ${asked}` : asked)) === false) return;
+      if (ghost && modeKey && value === ghost) markGhostSent(modeKey, ghost);
       remember(value);
       clear();
       setText("");
