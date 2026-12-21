@@ -61,6 +61,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private FrameLayout root;
     private WebView web;
+    private int topInsetPx; // the camera cut-out's height, which the page itself pads for so its header paints behind it
     private Speech speech;
     private Recorder recorder;
     private AppBridge bridge;
@@ -81,17 +82,20 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
         // The page runs full screen: the status bar is hidden (a swipe down brings it back for a moment) and the window
-        // reaches into the camera cut-out, so only the cut-out's own height is kept clear at the top. The sides and the
-        // bottom stay clear of the navigation bar and the keyboard.
+        // reaches into the camera cut-out: the page pads its own header by the cut-out's height (`--safe-top`), so the
+        // header paints behind the cut-out instead of leaving a strip of another colour with a line under it. The
+        // sides and the bottom stay clear of the navigation bar and the keyboard.
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                v.setPadding(bars.left, 0, bars.right, bars.bottom);
+                setTopInset(bars.top);
             } else {
                 int top = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
-                v.setPadding(insets.getSystemWindowInsetLeft(), top,
+                v.setPadding(insets.getSystemWindowInsetLeft(), 0,
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                setTopInset(top);
             }
             return insets;
         });
@@ -116,6 +120,18 @@ public final class MainActivity extends Activity {
 
     /** Hides the status bar; it comes back only as a transient overlay on a swipe from the top edge. */
     @SuppressWarnings("deprecation") // the flags are the only way below API 30
+    /** Tells the page how tall the cut-out is; it resets on every full page load, so onPageFinished repeats it. */
+    private void setTopInset(int px) {
+        topInsetPx = px;
+        applyTopInset();
+    }
+
+    private void applyTopInset() {
+        if (web == null) return;
+        float css = topInsetPx / getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("document.documentElement.style.setProperty('--safe-top','" + css + "px')", null);
+    }
+
     private void hideStatusBar() {
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController c = getWindow().getInsetsController();
@@ -328,6 +344,7 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            applyTopInset();
             Uri uri = Uri.parse(url);
             // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
             if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
