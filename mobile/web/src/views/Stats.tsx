@@ -10,6 +10,7 @@ import { RoutineSpend } from "../ui/RoutineSpend.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { StatsBars } from "../ui/StatsBars.tsx";
+import { CompactionCard } from "../ui/CompactionCard.tsx";
 import { UsageCard } from "../ui/UsageCard.tsx";
 
 const RANGES = [
@@ -117,6 +118,7 @@ export function Stats() {
           {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}
+      <CompactionCard />
       <UsageCard />
     </>
   );
