@@ -1,5 +1,10 @@
 const clock = (d: Date, locale?: string) => d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 
+/** While it is on, the lengths that really extend it: a preset ending before the current stop would cut it short under an "Extend to" label. */
+export function extendingPresets<T extends { minutes: number }>(presets: readonly T[], until: number, now: number): T[] {
+  return presets.filter((p) => now + p.minutes * 60_000 > until);
+}
+
 const DAY_MS = 86_400_000;
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 

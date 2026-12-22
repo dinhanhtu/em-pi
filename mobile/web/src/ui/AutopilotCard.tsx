@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { post } from "../api.ts";
 import { usePoll, useStoredText } from "../hooks.ts";
+import { extendingPresets } from "../autopilotBanner.ts";
 import { agoLabel, projectOf } from "../logic.ts";
 import type { Pane } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
@@ -53,7 +54,7 @@ export function AutopilotCard() {
       {open && <>
       <div className="stats-foot">While on, a question nobody has answered for the wait time below is answered: "commit and push?" is approved, the option an agent marked recommended is taken, and a permission dialog gets a plain Yes (not "always" or "for this session"). Routines' typed questions get "do the best"; a pane that needs typing is only logged, with the best option suggested. Everything it does goes in the log and the end-of-day summary. It never approves a command the guard refused or anything destructive; those, and anything with no recommendation, stay for you and are logged as left, then noted again once they stop waiting.</div>
       <div className="actions" role="group" aria-label="Turn autopilot on for">
-        {FOR.map((f) => <button key={f.minutes} onClick={() => void change({ minutes: f.minutes })} style={{ minHeight: 44 }}>{active ? "Extend to" : "On for"} {f.label}</button>)}
+        {(active && s.until ? extendingPresets(FOR, s.until, Date.now()) : FOR).map((f) => <button key={f.minutes} onClick={() => void change({ minutes: f.minutes })} style={{ minHeight: 44 }}>{active ? "Extend to" : "On for"} {f.label}</button>)}
         {active && <button className="danger" onClick={() => void change({ minutes: 0 })} style={{ minHeight: 44 }}>Turn off</button>}
       </div>
       <label className="snip-opt" data-track="Autopilot option">Answer after nobody has for <select value={s.wait} aria-label="Minutes to wait for you" onChange={(e) => void change({ wait: Number(e.target.value) })}>{WAITS.map((w) => <option key={w} value={w}>{w === 0 ? "no wait" : `${w} min`}</option>)}</select></label>
