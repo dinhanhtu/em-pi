@@ -34,7 +34,7 @@ export function PinsPanel({ pins, open, onClose, onPick, onUnpin }: { pins: Pin[
         </div>
       )}
       <div className="search-results">
-        {pins.length === 0 && <div className="notice">Nothing pinned in this session.</div>}
+        {pins.length === 0 && <div className="notice">Nothing pinned in this session. Tap <b>Pin</b> under a message to keep it here.</div>}
         {pins.length > 0 && shown.length === 0 && <div className="notice">No pinned message matches.</div>}
         {shown.map((p) => (
           <div className="pin-row" key={p.id}>

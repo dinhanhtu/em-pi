@@ -25,7 +25,7 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
   children?: SessionRow[];
   canTop: boolean;
   busy: boolean;
-  /** How many messages are pinned; the list is one tap away here instead of at the very top of a long conversation. */
+  /** How many messages are pinned; the list is one tap away here instead of at the very top of a long conversation, and with none it says how to pin. */
   pins?: number;
   onSearch: () => void;
   onSelect: () => void;
@@ -66,7 +66,7 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
         <div className="bar-row">
           {head}
           {canTop && <button className="icon-btn" aria-label="Go to the first message" disabled={busy} onClick={onTop}><TopIcon /></button>}
-          {pins > 0 && onPins && <button className="icon-btn" aria-label={`Pinned messages (${pins})`} onClick={onPins}><PinIcon /></button>}
+          {onPins && <button className="icon-btn" aria-label={`Pinned messages (${pins})`} onClick={onPins}><PinIcon /></button>}
           <button className="icon-btn" aria-label="Search this session" onClick={onSearch}><SearchIcon /></button>
           <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
         </div>
@@ -76,7 +76,7 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
           {docked && (
             <div className="bar-actions" role="group" aria-label="Reading tools">
               {canTop && <button disabled={busy} onClick={act(onTop)}>First message</button>}
-              {pins > 0 && onPins && <button onClick={act(onPins)}>Pinned {pins}</button>}
+              {onPins && <button onClick={act(onPins)}>{pins > 0 ? `Pinned ${pins}` : "Pinned"}</button>}
               <button onClick={act(onSearch)}>Search</button>
               <button onClick={act(onSelect)}>Select text</button>
             </div>
