@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { post } from "../api.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneGone, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
-import { groupPanes, groupState, hasSuggestion, holdOrder, suggestedLabel } from "../groupPanes.ts";
+import { groupPanes, groupState, hasSuggestion, holdOrder, nextSuggested, suggestedLabel } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { keep, keptValue, useKept } from "../visitState.ts";
 import { ALIBABA } from "../modelLogic.ts";
@@ -246,6 +246,7 @@ export function PaneList({ panes, error, reload }: Props) {
   // omp and Claude Code panes take /model; the list offers one pick for all of them that are shown.
   const modelTargets = visible.filter((p) => p.agent === "omp" || p.agent === "claude");
   const bulkModel = useBulkModel(modelTargets, reload);
+  const nextGhost = nextSuggested(chips, effectiveProject);
   const projectRow = usePressedChipInView(effectiveProject, projects.length >= 2);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
@@ -293,6 +294,7 @@ export function PaneList({ panes, error, reload }: Props) {
       {(projects.length >= 2 || effectiveProject !== null) && (
         <div ref={projectRow} className="toolbar chips project-chips" role="group" aria-label="Filter by project">
           <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
+          {nextGhost && <button className="chip-btn" data-track="Next project with a suggestion" onClick={() => setProjectFilter(nextGhost.key)} title={`Show ${nextGhost.title}, where ${suggestedLabel(nextGhost)}`}>Next {"\u21b5"}</button>}
           {chips.map((g) => (
             <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
               <span className={`dot ${groupState(g)}`} aria-hidden="true" />

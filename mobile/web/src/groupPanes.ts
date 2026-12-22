@@ -14,10 +14,10 @@ export interface PaneGroup {
   suggested: number;
 }
 
-/** The chip's words for the suggestions waiting in a project; empty when there are none. */
 /** An idle agent pane whose box holds a suggested next message: the card's one-tap send. */
 export const hasSuggestion = (p: { ghost?: string | null; busy?: boolean }): boolean => !!p.ghost && !p.busy;
 
+/** The chip's words for the suggestions waiting in a project; empty when there are none. */
 export const suggestedLabel = (g: PaneGroup): string => (g.suggested === 0 ? "" : g.suggested === 1 ? "a suggested message ready" : `${g.suggested} suggested messages ready`);
 
 /** What a project chip's dot says: someone needs you, else something is working, else all idle. */
@@ -56,4 +56,17 @@ export function holdOrder(held: string[], groups: PaneGroup[]): PaneGroup[] {
   const at = new Map(held.map((key, i) => [key, i]));
   const rank = (g: PaneGroup): number => at.get(g.key) ?? held.length;
   return groups.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i).map(({ g }) => g);
+}
+
+/**
+ * The next project after `current` (in `chips` order, wrapping round; from the first when none is picked) that has a suggested
+ * message to send, never `current` itself. The log showed the walk chip by chip looking for these; one button takes it.
+ */
+export function nextSuggested(chips: PaneGroup[], current: string | null): PaneGroup | null {
+  const at = chips.findIndex((g) => g.key === current);
+  for (let step = 1; step <= chips.length; step++) {
+    const g = chips[(at + step) % chips.length];
+    if (g && g.key !== current && g.suggested > 0) return g;
+  }
+  return null;
 }

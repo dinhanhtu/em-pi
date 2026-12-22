@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupPanes, groupState, hasSuggestion, holdOrder, suggestedLabel } from "../web/src/groupPanes.ts";
+import { groupPanes, groupState, hasSuggestion, holdOrder, nextSuggested, suggestedLabel } from "../web/src/groupPanes.ts";
 import type { Pane } from "../web/src/types.ts";
 
 const pane = (paneId: string, cwd: string, status: Pane["status"] = "idle"): Pane => ({
@@ -65,5 +65,22 @@ describe("holdOrder", () => {
     expect(hasSuggestion({ ghost: "commit and push", busy: true })).toBe(false);
     expect(hasSuggestion({ ghost: "", busy: false })).toBe(false);
     expect(hasSuggestion({ ghost: null })).toBe(false);
+  });
+});
+
+describe("nextSuggested", () => {
+  const withGhost = (id: string, cwd: string): Pane => ({ ...pane(id, cwd), ghost: "go on" });
+  const chips = groupPanes([withGhost("%1", "/h/a"), pane("%2", "/h/b"), withGhost("%3", "/h/c"), withGhost("%4", "/h/d")]);
+  test("walks on to the next project with a suggestion, skipping those without, and wraps round", () => {
+    expect(nextSuggested(chips, "/h/a")?.title).toBe("c");
+    expect(nextSuggested(chips, "/h/c")?.title).toBe("d");
+    expect(nextSuggested(chips, "/h/d")?.title).toBe("a");
+  });
+  test("with no project picked it starts from the first", () => {
+    expect(nextSuggested(chips, null)?.title).toBe("a");
+  });
+  test("is none when the only suggestion is in the project already shown, or there is none", () => {
+    expect(nextSuggested(groupPanes([withGhost("%1", "/h/a"), pane("%2", "/h/b")]), "/h/a")).toBeNull();
+    expect(nextSuggested(groupPanes([pane("%1", "/h/a"), pane("%2", "/h/b")]), null)).toBeNull();
   });
 });
