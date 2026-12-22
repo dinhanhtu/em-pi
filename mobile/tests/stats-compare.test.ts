@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { barDetail, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
+import { barAt, barDetail, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
 
 const before = { requests: 10, cost: 4, tokens: 1000 };
 
@@ -40,5 +40,21 @@ describe("barDetail", () => {
   test("names the bucket, its figure and its request count, singular for one", () => {
     expect(barDetail("Dec 20", "$12.30", 340)).toBe("Dec 20: $12.30, 340 requests");
     expect(barDetail("14:00", "$0.10", 1)).toBe("14:00: $0.10, 1 request");
+  });
+});
+
+describe("barAt", () => {
+  test("splits the plot's width evenly between the bars", () => {
+    expect(barAt(10, 10, 300, 30)).toBe(0);
+    expect(barAt(25, 10, 300, 30)).toBe(1);
+    expect(barAt(309, 10, 300, 30)).toBe(29);
+  });
+  test("a finger past either end holds the end bar", () => {
+    expect(barAt(0, 10, 300, 30)).toBe(0);
+    expect(barAt(500, 10, 300, 30)).toBe(29);
+  });
+  test("nothing to point at without bars or width", () => {
+    expect(barAt(5, 0, 300, 0)).toBeNull();
+    expect(barAt(5, 0, 0, 10)).toBeNull();
   });
 });

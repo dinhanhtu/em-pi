@@ -45,3 +45,12 @@ export function shareLabel(value: number, whole: number): string | null {
   const pct = (value / whole) * 100;
   return pct < 1 ? "<1%" : `${Math.min(100, Math.round(pct))}%`;
 }
+
+/**
+ * The bar under a finger at `x` across a plot `width` wide starting at `left`, for dragging along a chart whose bars are too
+ * narrow to land on one by one (30 days, All). Clamped to the ends, so a finger that slides past the plot still holds the last bar.
+ */
+export function barAt(x: number, left: number, width: number, count: number): number | null {
+  if (count <= 0 || !(width > 0)) return null;
+  return Math.min(count - 1, Math.max(0, Math.floor(((x - left) / width) * count)));
+}

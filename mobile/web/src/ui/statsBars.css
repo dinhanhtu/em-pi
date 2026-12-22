@@ -3,3 +3,5 @@
 .bar-hit .bar { flex: 1; }
 .bar-hit[aria-pressed="true"] .bar { outline: 2px solid var(--text); outline-offset: 1px; }
 .bars-pick { text-align: center; color: var(--text); }
+/* Vertical scrolling stays the browser's; a sideways drag reaches the bars as pointer moves (see StatsBars). */
+.bars .bars-plot { touch-action: pan-y; }

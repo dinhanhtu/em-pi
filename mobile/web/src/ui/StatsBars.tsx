@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { barDetail } from "../statsCompare.ts";
+import { useRef, useState, type PointerEvent } from "react";
+import { barAt, barDetail } from "../statsCompare.ts";
 import type { StatsReport } from "../types.ts";
 import "./statsBars.css";
 
@@ -9,11 +9,28 @@ type Point = StatsReport["series"][number];
 export function StatsBars({ series, value, show, noun }: { series: Point[]; value: (p: Point) => number; show: (n: number) => string; noun: string }) {
   // Kept by label, not position: a new range brings other buckets, and a label that is gone simply selects nothing.
   const [picked, setPicked] = useState<string | null>(null);
+  // A drag from one bar to another has chosen its bar already; the click that ends it must not toggle that choice off again.
+  const dragFrom = useRef<number | null>(null);
+  const dragged = useRef(false);
+  const under = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return barAt(e.clientX, r.left, r.width, series.length);
+  };
   const max = Math.max(...series.map(value), 0.0001);
   const on = series.find((s) => s.label === picked);
   return (
     <figure className="bars" aria-label={`${noun} over time`}>
-      <div className="bars-plot">
+      <div
+        className="bars-plot"
+        onPointerDown={(e) => { dragFrom.current = under(e); dragged.current = false; }}
+        onPointerMove={(e) => {
+          if (e.buttons === 0 || dragFrom.current === null) return;
+          const at = under(e);
+          if (at === null) return;
+          if (at !== dragFrom.current) dragged.current = true;
+          if (dragged.current) setPicked(series[at]?.label ?? null);
+        }}
+      >
         {series.map((s) => (
           <button
             key={s.label}
@@ -22,7 +39,7 @@ export function StatsBars({ series, value, show, noun }: { series: Point[]; valu
             data-track="Stats bar"
             aria-pressed={s === on}
             aria-label={barDetail(s.label, show(value(s)), s.requests)}
-            onClick={() => setPicked(s === on ? null : s.label)}
+            onClick={() => (dragged.current ? (dragged.current = false) : setPicked(s === on ? null : s.label))}
           >
             <span className="bar" style={{ height: `${Math.max(3, (value(s) / max) * 100)}%` }} />
           </button>
