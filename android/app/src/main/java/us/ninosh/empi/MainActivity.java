@@ -35,6 +35,7 @@ import android.window.OnBackInvokedDispatcher;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -172,20 +173,20 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Opens the dashboard at the paired address, or at the server's public one when the paired address does not answer
-     * (a phone away from the tailnet). Without a known fallback it opens at once and, in the background, learns whether
-     * the server has a public address, for next time.
+     * Opens the dashboard at the nearest address of the server that answers: its tailnet one (a phone on the PC's
+     * network reaches it directly), else the paired one, else its public one (a phone away from home). While only one
+     * address is known it opens at once and, in the background, learns the others for next time.
      */
     private void withReachableServer(String server, Consumer<String> open) {
-        String fallback = Session.fallback(this);
-        if (fallback == null) {
+        List<String> order = Session.addresses(this);
+        if (order.size() < 2) {
             active = null;
             open.accept(server);
             new Thread(() -> Fallback.learn(this, server), "em-pi-fallback").start();
             return;
         }
         new Thread(() -> {
-            String at = Fallback.pick(server, fallback, Fallback::reachable);
+            String at = Fallback.choose(order, server, Fallback::reachable);
             runOnUiThread(() -> {
                 active = at.equals(server) ? null : at;
                 if (active != null) Session.mirrorCookie(this);
@@ -345,7 +346,7 @@ public final class MainActivity extends Activity {
             // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
             if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
                     && String.valueOf(CookieManager.getInstance().getCookie(pendingOrigin)).contains("dash_token=")) {
-                prefs.edit().putString(KEY_SERVER, pendingOrigin).remove(Session.KEY_FALLBACK).apply(); // a new server has its own other address
+                prefs.edit().putString(KEY_SERVER, pendingOrigin).remove(Session.KEY_FALLBACK).remove(Session.KEY_NEAR).apply(); // a new server has its own other addresses
                 pendingOrigin = null;
                 CookieManager.getInstance().flush();
                 startNotifications();
@@ -355,18 +356,18 @@ public final class MainActivity extends Activity {
             if (helper != null && pendingOrigin == null && originOf(uri).equals(server())) helper.inject(MainActivity.this, view);
         }
 
-        /** The paired address stopped answering while the dashboard was open: carry on at the public address. */
+        /** The address in use stopped answering while the dashboard was open: carry on at the next one (near, paired, public). */
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-            String fallback = Session.fallback(MainActivity.this);
             String url = request.getUrl().toString();
             String current = server();
-            if (!request.isForMainFrame() || pendingOrigin != null || fallback == null || current == null
-                    || current.equals(fallback) || !originOf(request.getUrl()).equals(current)) return;
-            active = fallback;
+            if (!request.isForMainFrame() || pendingOrigin != null || current == null || !originOf(request.getUrl()).equals(current)) return;
+            String next = Fallback.next(Session.addresses(MainActivity.this), current);
+            if (next == null) return;
+            active = next.equals(prefs.getString(KEY_SERVER, null)) ? null : next;
             Session.mirrorCookie(MainActivity.this);
-            bridge.bind(view, fallback);
-            view.loadUrl(fallback + url.substring(current.length()));
+            bridge.bind(view, next);
+            view.loadUrl(next + url.substring(current.length()));
         }
 
         @Override
@@ -379,7 +380,7 @@ public final class MainActivity extends Activity {
                 showPairScreen(getString(R.string.pair_failed));
             } else if (status == 401 && pendingOrigin == null) {
                 // The dashboard no longer knows this device: it was revoked.
-                prefs.edit().remove(KEY_SERVER).remove(Session.KEY_FALLBACK).apply();
+                prefs.edit().remove(KEY_SERVER).remove(Session.KEY_FALLBACK).remove(Session.KEY_NEAR).apply();
                 active = null;
                 CookieManager.getInstance().removeAllCookies(null);
                 EventService.stop(MainActivity.this);

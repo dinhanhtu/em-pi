@@ -19,11 +19,16 @@ needs no camera permission and has no camera code. Needs Google Play services. T
 after checking Access's signed token (`mobile/access-login.ts`). It needs `~/.config/em-pi/access.json`
 (`{"team": "<org>.cloudflareaccess.com", "aud": "<application AUD tag>", "emails": ["owner@example.com"]}`); without it the route is a 404.
 
-**Second address.** A phone paired on a Tailscale (or https) address asks the server for its public URL (`/api/public-url`,
-`~/.config/em-pi/public-url`) and keeps it as a fallback, only when it is https and was learned over https or the
-tailnet (`Fallback.accept`). When the paired address does not answer (launch, a tapped notification, or while the page
-is open), the app carries on at the fallback with the same device token copied to it, and the notification stream and
-notification replies do the same. A new pairing clears the fallback.
+**Other addresses.** A phone paired on a Tailscale (or https) address asks the server for its other two (`/api/public-url`):
+`url`, its public one (`~/.config/em-pi/public-url`), and `tailnet`, its `https://<pc>.<tailnet>.ts.net` (read from
+`tailscale serve status --json`, or `EM_PI_TAILNET_URL` / `~/.config/em-pi/tailnet-url`; `mobile/tailnet-url.ts`).
+It keeps them as *fallback* and *near*, only when they are https and were learned over https or the tailnet
+(`Fallback.accept`). At launch, on a tapped notification, and for the notification stream and its replies, the app
+probes every known address side by side (2.5 s at most) and uses the first that answers in the order **near, paired,
+public**. Tailscale connects a phone on the PC's own Wi-Fi to it directly, so *near* is the local-network path without
+opening the dashboard to the LAN in plain http (the app refuses cleartext, and the server listens on loopback only).
+If the page's address stops answering while it is open, the app carries on at the next one in that order, with the same
+device token copied to it. A new pairing clears both.
 
 The WebView may only show the paired server; links to other sites open in the browser. Subframes are the exception
 (`shouldOverrideUrlLoading` lets `!isForMainFrame()` through): a panel inside our own page — the *Pi* panel frames the

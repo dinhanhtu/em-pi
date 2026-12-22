@@ -44,6 +44,7 @@ import { snoozable, snooze } from "./snooze.ts";
 import { rexEventsLive, startRexEvents } from "./rex-events.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
+import { rememberPort } from "./tailnet-url.ts";
 import { handleFileLink } from "./file-link.ts";
 import { handleLogin, throttleGuesses } from "./login-routes.ts";
 import { loginPage, serveStatic } from "./web.ts";
@@ -60,6 +61,7 @@ function parseArgs(argv: string[]): { port: number; host: string } {
 }
 
 const { port, host } = parseArgs(Bun.argv.slice(2));
+rememberPort(port);
 const TOKEN = loadToken();
 const refusal = bindRefusal(host, TOKEN);
 if (refusal) {

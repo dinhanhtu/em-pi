@@ -7,6 +7,7 @@ import { accessConfig, accessEmail } from "./access-login.ts";
 import { CONFIG_DIR, authedDevice, isAuthed, requireWrite } from "./auth.ts";
 import { devices } from "./devices.ts";
 import { PairingCodes } from "./pairing.ts";
+import { tailnetUrl } from "./tailnet-url.ts";
 import { loginPage } from "./web.ts";
 
 const codes = new PairingCodes();
@@ -65,7 +66,7 @@ export async function handlePairing(req: Request, url: URL, token: string | null
   // A page on plain HTTP cannot take push, so it asks for the secure address to send the person to.
   if (path === "/api/public-url" && req.method === "GET") {
     if (!isAuthed(req, token)) return json(401, { ok: false, error: "unauthorized" });
-    return json(200, { ok: true, url: publicBase(req, url, configDir) });
+    return json(200, { ok: true, url: publicBase(req, url, configDir), tailnet: await tailnetUrl(configDir) });
   }
 
   if (path === "/api/devices" && req.method === "GET") {

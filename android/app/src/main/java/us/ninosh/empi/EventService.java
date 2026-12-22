@@ -53,15 +53,12 @@ public final class EventService extends Service {
         int failures = 0;
         while (!stopped) {
             try {
-                if (listen(Session.server(this))) failures = 0;
+                String server = Session.server(this);
+                // The nearest address that answers; a dead one costs a probe's timeout, not the 15 s connect timeout.
+                String at = Fallback.choose(Session.addresses(this), server, Fallback::reachable);
+                if (listen(at)) failures = 0;
             } catch (IOException e) {
-                // The paired address did not answer (away from the tailnet, say): try the public one before waiting.
-                String fallback = Session.fallback(this);
-                try {
-                    if (fallback != null && listen(fallback)) failures = 0;
-                } catch (IOException again) {
-                    // the network dropped or the server restarted: wait and reconnect
-                }
+                // the network dropped or the server restarted: wait and reconnect
             }
             if (stopped) break;
             try {

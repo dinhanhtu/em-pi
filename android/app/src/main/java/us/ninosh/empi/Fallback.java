@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import org.json.JSONObject;
 
@@ -10,12 +11,19 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
- * The second address of the paired server (its public Cloudflare URL), used when the paired one - a LAN or Tailscale
- * address - cannot be reached. It is the same server and the same device, so the device's token is reused there.
+ * The other addresses of the paired server: its tailnet one (https, "near": a phone on the PC's Wi-Fi reaches it over
+ * Tailscale's direct path) and its public Cloudflare URL. Each is the same server and the same device, so the device's
+ * token is reused there. The app opens the first of near, paired, public that answers.
  */
 final class Fallback {
     /** Tailscale's CGNAT range 100.64.0.0/10: plain HTTP is acceptable there because the tunnel encrypts it. */
@@ -45,10 +53,43 @@ final class Fallback {
         return null;
     }
 
-    /** The paired address while it answers, else the fallback while that answers, else the paired address again. */
-    static String pick(String primary, String fallback, Predicate<String> reachable) {
-        if (fallback == null || reachable.test(primary)) return primary;
-        return reachable.test(fallback) ? fallback : primary;
+    /** The addresses to try, best first: near (tailnet), paired, public; each once, none null. */
+    static List<String> order(String near, String paired, String fallback) {
+        List<String> all = new ArrayList<>(3);
+        for (String o : new String[] {near, paired, fallback}) if (o != null && !all.contains(o)) all.add(o);
+        return all;
+    }
+
+    /**
+     * The first address in {@code order} that answers, else {@code paired}. The probes run side by side, so a dead
+     * address costs one timeout in all, not one each.
+     */
+    static String choose(List<String> order, String paired, Predicate<String> reachable) {
+        if (order.size() < 2) return paired;
+        ExecutorService pool = Executors.newFixedThreadPool(order.size());
+        try {
+            List<Future<Boolean>> answers = new ArrayList<>(order.size());
+            for (String origin : order) answers.add(pool.submit(() -> reachable.test(origin)));
+            for (int i = 0; i < order.size(); i++) {
+                try {
+                    if (answers.get(i).get()) return order.get(i);
+                } catch (ExecutionException e) {
+                    // a probe that threw counts as not answering
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return paired;
+                }
+            }
+            return paired;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** The address after {@code current} in {@code order}, or null when it is the last (or not in the list). */
+    static String next(List<String> order, String current) {
+        int at = order.indexOf(current);
+        return at < 0 || at + 1 >= order.size() ? null : order.get(at + 1);
     }
 
     /** Whether the server at {@code origin} answers at all (any HTTP status): a quick check, so call it off the main thread. */
@@ -69,7 +110,7 @@ final class Fallback {
         }
     }
 
-    /** Asks the paired server for its public address and remembers it as the fallback. Blocking: call off the main thread. */
+    /** Asks the paired server for its tailnet and public addresses and remembers them as near and fallback. Blocking: call off the main thread. */
     static void learn(Context ctx, String server) {
         String cookie = Session.cookie(ctx, server);
         if (cookie == null) return;
@@ -85,8 +126,13 @@ final class Fallback {
                     byte[] chunk = new byte[1024];
                     for (int n; (n = in.read(chunk)) > 0 && buf.size() < 8192; ) buf.write(chunk, 0, n);
                 }
-                String found = accept(server, new JSONObject(buf.toString(StandardCharsets.UTF_8.name())).optString("url"));
-                if (found != null) Session.prefs(ctx).edit().putString(Session.KEY_FALLBACK, found).apply();
+                JSONObject reply = new JSONObject(buf.toString(StandardCharsets.UTF_8.name()));
+                String found = accept(server, reply.optString("url"));
+                String near = accept(server, reply.optString("tailnet"));
+                SharedPreferences.Editor edit = Session.prefs(ctx).edit();
+                if (found != null) edit.putString(Session.KEY_FALLBACK, found);
+                if (near != null) edit.putString(Session.KEY_NEAR, near);
+                edit.apply();
             } finally {
                 c.disconnect();
             }

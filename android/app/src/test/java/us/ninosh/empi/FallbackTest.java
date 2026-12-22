@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import java.util.List;
+
 public class FallbackTest {
     @Test
     public void acceptsAnHttpsAddressLearnedOverASafeChannel() {
@@ -34,10 +36,36 @@ public class FallbackTest {
     }
 
     @Test
-    public void picksTheFallbackOnlyWhenThePairedAddressIsDownAndTheFallbackIsUp() {
-        assertEquals("p", Fallback.pick("p", null, o -> false));
-        assertEquals("p", Fallback.pick("p", "f", o -> true));
-        assertEquals("f", Fallback.pick("p", "f", o -> o.equals("f")));
-        assertEquals("p", Fallback.pick("p", "f", o -> false));
+    public void listsEachAddressOnceNearestFirst() {
+        assertEquals(List.of("n", "p", "f"), Fallback.order("n", "p", "f"));
+        assertEquals(List.of("p"), Fallback.order(null, "p", null));
+        assertEquals(List.of("p", "f"), Fallback.order("p", "p", "f"));
+    }
+
+    @Test
+    public void choosesTheNearestAddressThatAnswers() {
+        List<String> all = List.of("n", "p", "f");
+        assertEquals("n", Fallback.choose(all, "p", o -> true));
+        assertEquals("p", Fallback.choose(all, "p", o -> !o.equals("n")));
+        assertEquals("f", Fallback.choose(all, "p", o -> o.equals("f")));
+        assertEquals("p", Fallback.choose(all, "p", o -> false));
+        assertEquals("p", Fallback.choose(List.of("p"), "p", o -> false));
+    }
+
+    @Test
+    public void aProbeThatThrowsCountsAsNotAnswering() {
+        assertEquals("p", Fallback.choose(List.of("n", "p"), "p", o -> {
+            if (o.equals("n")) throw new IllegalStateException("boom");
+            return true;
+        }));
+    }
+
+    @Test
+    public void goesOnDownTheListWhenTheCurrentAddressFails() {
+        List<String> all = List.of("n", "p", "f");
+        assertEquals("p", Fallback.next(all, "n"));
+        assertEquals("f", Fallback.next(all, "p"));
+        assertNull(Fallback.next(all, "f"));
+        assertNull(Fallback.next(all, "elsewhere"));
     }
 }

@@ -58,14 +58,7 @@ public final class AnswerReceiver extends BroadcastReceiver {
         String server = Session.server(ctx);
         if (server == null || Session.cookie(ctx) == null) return "Not paired.";
         try {
-            try {
-                return post(ctx, server, path, body, done);
-            } catch (java.net.ConnectException | java.net.SocketTimeoutException | java.net.UnknownHostException e) {
-                // The paired address did not answer: the same server by its public address.
-                String fallback = Session.fallback(ctx);
-                if (fallback == null) throw e;
-                return post(ctx, fallback, path, body, done);
-            }
+            return post(ctx, Fallback.choose(Session.addresses(ctx), server, Fallback::reachable), path, body, done);
         } catch (Exception e) {
             return "Could not answer: " + e.getMessage();
         }
