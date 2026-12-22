@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { barAt, barDetail, restLabel, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
+import { barAt, barDetail, peakLabel, restLabel, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
 
 const before = { requests: 10, cost: 4, tokens: 1000 };
 
@@ -68,5 +68,17 @@ describe("barAt", () => {
   test("nothing to point at without bars or width", () => {
     expect(barAt(5, 0, 300, 0)).toBeNull();
     expect(barAt(5, 0, 0, 10)).toBeNull();
+  });
+});
+
+describe("peakLabel", () => {
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+  const bars = [{ label: "Dec 19", cost: 3 }, { label: "Dec 20", cost: 12.3 }, { label: "Dec 21", cost: 12.3 }];
+  test("names the tallest bar, the latest one on a tie", () => {
+    expect(peakLabel(bars, (p) => p.cost, usd)).toBe("peak $12.30 on Dec 21");
+  });
+  test("names no day when every bar is empty", () => {
+    expect(peakLabel([{ label: "Dec 19" }, { label: "Dec 20" }], () => 0, usd)).toBe("peak $0.00");
+    expect(peakLabel([], () => 0, usd)).toBe("peak $0.00");
   });
 });

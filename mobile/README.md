@@ -1219,7 +1219,8 @@ storage, a hand-edited line) opens Panes as if nothing was kept (`adoptDeepLink`
   returns one agent's full report. The *By model* and *By project* rows show requests, the token total and the output
   tokens (`requests · tokens · output`); for agy, whose headline is tokens already, requests and output. Beside each row's
   figure a muted percentage says its share of the range's total (*<1%* for a sliver). Tap a bar of the over-time chart to
-  see its bucket, figure and request count in the caption instead of the peak; tap it again to clear.
+  see its bucket, figure and request count in the caption instead of the peak; tap it again to clear. With no bar picked the
+  caption names the peak and its bucket (*peak $12.30 on Dec 20*).
   - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`, read on each request) read-only, after a throttled
     (1/min) incremental `omp stats --summary`. Costs are omp's API-equivalent estimates.
   - *agy* decodes per-request usage from the protobuf in each

@@ -66,3 +66,15 @@ export function barAt(x: number, left: number, width: number, count: number): nu
   if (count <= 0 || !(width > 0)) return null;
   return Math.min(count - 1, Math.max(0, Math.floor(((x - left) / width) * count)));
 }
+
+/**
+ * The caption a chart shows when no bar is picked: "peak $12.30 on Dec 20". The peak alone said how high the tallest bar was but
+ * not which one it was, which on 30 days of bars a few pixels wide meant dragging along the chart to find it. A tie names the
+ * latest bar, the one nearest now; with nothing in any bar there is no peak to name.
+ */
+export function peakLabel<T extends { label: string }>(series: readonly T[], value: (p: T) => number, show: (n: number) => string): string {
+  let top = -1;
+  let name = "";
+  for (const p of series) if (value(p) >= top) [top, name] = [value(p), p.label];
+  return top > 0 ? `peak ${show(top)} on ${name}` : `peak ${show(Math.max(top, 0))}`;
+}

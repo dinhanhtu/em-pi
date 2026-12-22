@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from "react";
-import { barAt, barDetail } from "../statsCompare.ts";
+import { barAt, barDetail, peakLabel } from "../statsCompare.ts";
 import type { StatsReport } from "../types.ts";
 import "./statsBars.css";
 
@@ -47,7 +47,7 @@ export function StatsBars({ series, value, show, noun }: { series: Point[]; valu
       </div>
       <figcaption>
         <span>{series[0]?.label}</span>
-        <span className="bars-pick" aria-live="polite">{on ? barDetail(on.label, show(value(on)), on.requests) : `peak ${show(max)}`}</span>
+        <span className="bars-pick" aria-live="polite">{on ? barDetail(on.label, show(value(on)), on.requests) : peakLabel(series, value, show)}</span>
         <span>{series[series.length - 1]?.label}</span>
       </figcaption>
     </figure>
