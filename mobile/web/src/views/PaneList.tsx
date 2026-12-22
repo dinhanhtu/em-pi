@@ -13,6 +13,9 @@ import { rememberWalk } from "../walk.ts";
 import { queueSend, usePendingSends } from "../pendingSend.ts";
 import { markGhostSent } from "../ghostSent.ts";
 import { usePressedChipInView } from "../usePressedChip.ts";
+import { stepProject } from "../swipeProject.ts";
+import { useProjectSwipe } from "../useProjectSwipe.ts";
+import { track } from "../usage.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { useBulkModel } from "../ui/BulkModel.tsx";
@@ -252,6 +255,13 @@ export function PaneList({ panes, error, reload }: Props) {
   const bulkModel = useBulkModel(modelTargets, reload);
   const nextGhost = nextSuggested(chips, effectiveProject);
   const projectRow = usePressedChipInView(effectiveProject, projects.length >= 2);
+  // The project chips were 514 taps in a day, the way the phone moves between projects; a swipe steps along the same row.
+  useProjectSwipe(projects.length >= 2, (step) => {
+    const to = stepProject(chips.map((g) => g.key), effectiveProject, step);
+    if (to === undefined) return;
+    track("tap", "Swipe to project");
+    setProjectFilter(to);
+  });
   const [scopeOpen, setScopeOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const canFind = listed.length >= SEARCH_FROM || query !== "";

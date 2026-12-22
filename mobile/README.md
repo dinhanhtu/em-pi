@@ -393,6 +393,10 @@ Spec: `specs/002-session-transcripts/`.
 - **Stale approval taps.** Tapping a choice on a dialog that was already answered (in the terminal, by autopilot, from another
   phone) says "That one was already answered. Showing what is on screen now." and re-reads the dialog at once, so a newer
   one shows if there is one and the panel goes away if not.
+- **Swipe between projects.** On the Panes list a swipe left shows the next project in chip order and a swipe right the
+  one before it, *All projects* being the first stop; it stops at the ends instead of wrapping. It ignores drags that
+  start in a text box or code, on something that scrolls sideways (the chip rows), or within 28 px of the screen edge
+  (the browser's back gesture), and slow or mostly vertical drags.
 - **Next ↵ on the project row.** With two or more projects, a *Next ↵* chip beside *All projects* shows the next project (in chip order,
   wrapping round) that has a suggested message ready, so walking them is one tap each; it hides when no other project has one.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when
