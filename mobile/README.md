@@ -413,6 +413,7 @@ Spec: `specs/002-session-transcripts/`.
 - **Send now.** While a suggested-message send waits out its 4-second undo time, the strip has a *Now* button beside *Undo* that sends it at once.
 - **Which address you are on.** *Devices* opens with a *Connection* card: *Tailscale*, *Public tunnel*, *Local network* or *This PC*, with the host name. On the public tunnel it names the tailnet address the Android app tries first.
 - **Swipe hint.** On a touch screen with two or more projects, the Panes list shows one line under the project chips, "Swipe left or right to change project", with *Got it*. A swipe or *Got it* ends it for that phone.
+- **Pane swipe hint.** On a touch screen, a pane page shows one line, "Swipe left or right for the next or previous pane", with *Got it*, until a swipe or *Got it* ends it for that phone. The swipe is logged as "Swipe to pane".
 - **Next ↵ on the project row.** With two or more projects, a *Next ↵* chip beside *All projects* shows the next project (in chip order,
   wrapping round) that has a suggested message ready, so walking them is one tap each; it hides when no other project has one.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when

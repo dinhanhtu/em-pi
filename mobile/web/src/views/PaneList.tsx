@@ -322,7 +322,7 @@ export function PaneList({ panes, error, reload }: Props) {
           ))}
         </div>
       )}
-      <SwipeHint show={projects.length >= 2 && !swipeHintSeen} onSeen={() => setSwipeHintSeen(true)} />
+      <SwipeHint show={projects.length >= 2 && !swipeHintSeen} text="Swipe left or right to change project." label="Got it, swipe hint" onSeen={() => setSwipeHintSeen(true)} />
       {canFind && (findOpen || filtering) && (
         <div className="toolbar">
           <SearchField type="search" autoFocus={!filtering} value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onValue={setQuery} count={visible.length} storeKey="search-recent:panes" names={() => [...listed.map((p) => paneTitle(p)), ...projects.map((g) => g.title)]} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />

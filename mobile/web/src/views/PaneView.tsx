@@ -4,6 +4,8 @@ import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
 import { useProjectSwipe } from "../useProjectSwipe.ts";
+import { PANE_SWIPE_HINT_KEY, SwipeHint } from "../ui/SwipeHint.tsx";
+import { track } from "../usage.ts";
 import { afterSendHash, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, explorerHash, gitHash, go, paneHash } from "../router.ts";
@@ -112,7 +114,14 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const before = paneNeighbour(walked, id, -1);
   const after = paneNeighbour(walked, id, 1);
   // Back to panes was 1444 taps and Next/Previous pane 100 in a week; a swipe along the pane page takes the same step as the header arrows.
-  useProjectSwipe(!closed, (step) => { const to = paneNeighbour(walked, id, step); if (to) go(paneHash(to)); }, ".pane");
+  const [paneHintSeen, setPaneHintSeen] = useStoredFlag(PANE_SWIPE_HINT_KEY, false);
+  useProjectSwipe(!closed, (step) => {
+    const to = paneNeighbour(walked, id, step);
+    if (!to) return;
+    track("tap", "Swipe to pane");
+    setPaneHintSeen(true); // a swipe proves it was found
+    go(paneHash(to));
+  }, ".pane");
 
   if (paneGone(screen.error) || badPaneId(screen.error)) {
     return (
@@ -173,6 +182,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
         <button aria-expanded={more} aria-pressed={more} data-badge={(!more && hidden > 0) || undefined} onClick={() => setMore(!more)}>{more ? "Less" : mini ? "Tools" : "More"}{!more && hidden > 0 ? ` (${hidden})` : ""}</button>
       </header>
       <StewardBody />
+      <SwipeHint show={!!(before || after) && !paneHintSeen} text="Swipe left or right for the next or previous pane." label="Got it, pane swipe hint" onSeen={() => setPaneHintSeen(true)} />
       {(screen.error || message) && <div className="error" role="alert">{message ?? screen.error}</div>}
       {more && (
       <div className="pane-tools">
