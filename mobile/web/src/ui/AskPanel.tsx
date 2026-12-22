@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { questionGone, questionMoved } from "../askErrors.ts";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import type { AskDeck, AskDeckState, AskInfo } from "../types.ts";
@@ -29,7 +30,6 @@ function boxProblem(t: NonNullable<AskInfo["fields"][number]["text"]>, value: st
 type PostAskResult = { ok: boolean; done?: boolean; ask?: AskInfo | null };
 
 /** The server answers 410 when the question was answered or withdrawn in the terminal before the tap arrived; reading the pane again shows what is open now, which says more than an error would. */
-const questionGone = (err: unknown): boolean => err instanceof Error && "status" in err && err.status === 410;
 
 function AskForm({ paneId, ask, onUpdate, onDone, onGone }: { paneId: string; ask: AskInfo; onUpdate: (next: AskInfo | null) => void; onDone: () => void; onGone: () => void }) {
   const [picks, setPicks] = useState(() => initial(ask));
@@ -60,7 +60,11 @@ function AskForm({ paneId, ask, onUpdate, onDone, onGone }: { paneId: string; as
       else onDone();
     } catch (err) {
       if (questionGone(err)) onGone();
-      else setError((err as Error).message);
+      else {
+        // The terminal moved on while the phone showed an older card or form: read it again now, not at the next 3 s poll.
+        if (questionMoved(err)) onGone();
+        setError((err as Error).message);
+      }
     } finally {
       setSending(false);
     }
@@ -158,7 +162,11 @@ function AskDeckPanel({ paneId, askId, deck, state, onUpdate, onDone, onGone }: 
       }
     } catch (err) {
       if (questionGone(err)) onGone();
-      else setError((err as Error).message);
+      else {
+        // The terminal moved on while the phone showed an older card or form: read it again now, not at the next 3 s poll.
+        if (questionMoved(err)) onGone();
+        setError((err as Error).message);
+      }
     } finally {
       setSending(null);
     }

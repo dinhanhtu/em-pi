@@ -397,6 +397,9 @@ Spec: `specs/002-session-transcripts/`.
   one before it, *All projects* being the first stop; it stops at the ends instead of wrapping. It ignores drags that
   start in a text box or code, on something that scrolls sideways (the chip rows), or within 28 px of the screen edge
   (the browser's back gesture), and slow or mostly vertical drags.
+- **A question that moved on.** When a tap on a question or swipe card is refused because the terminal no longer matches
+  (the card moved, the question left the screen, the answers did not land), the panel reads the terminal again at once
+  instead of at the next 3-second poll, and keeps the refusal's message when the same question is still open.
 - **Next ↵ on the project row.** With two or more projects, a *Next ↵* chip beside *All projects* shows the next project (in chip order,
   wrapping round) that has a suggested message ready, so walking them is one tap each; it hides when no other project has one.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when
