@@ -390,6 +390,9 @@ Spec: `specs/002-session-transcripts/`.
 - **Undo for the card's ↵ send.** The ↵ button sends the agent's suggested message 4 seconds after the tap; a strip above the bottom bar
   shows it with *Undo*, and the card's button reads *Sending…*. Moving to another project or screen does not cancel it; a send that fails
   stays in the strip with the reason until dismissed.
+- **Stale approval taps.** Tapping a choice on a dialog that was already answered (in the terminal, by autopilot, from another
+  phone) says "That one was already answered. Showing what is on screen now." and re-reads the dialog at once, so a newer
+  one shows if there is one and the panel goes away if not.
 - **Next ↵ on the project row.** With two or more projects, a *Next ↵* chip beside *All projects* shows the next project (in chip order,
   wrapping round) that has a suggested message ready, so walking them is one tap each; it hides when no other project has one.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when

@@ -12,3 +12,6 @@ export const choiceOf = (a: Approval, i: number): "approve" | "deny" | number =>
  * screen for a pane that had just closed asked on in vain (17 failed requests in a week); only the 404 stops it, a blip keeps asking.
  */
 export const approvalGone = (err: unknown): boolean => (err as { status?: number } | null)?.status === 404;
+
+/** The tap named a dialog that is no longer on screen (the 409 of this route): it was answered in the terminal, by autopilot or by another phone, or it moved on. */
+export const approvalStale = (err: unknown): boolean => (err as { status?: number } | null)?.status === 409;

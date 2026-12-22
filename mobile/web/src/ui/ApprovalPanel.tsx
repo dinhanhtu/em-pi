@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
-import { approvalGone, choiceOf, isDeny } from "../approvalLogic.ts";
+import { approvalGone, approvalStale, choiceOf, isDeny } from "../approvalLogic.ts";
 import type { Approval } from "../types.ts";
 
 /** How long a tapped dialog is hidden while omp redraws; after that it is shown again if it is still there. */
@@ -34,7 +34,9 @@ export function ApprovalPanel({ paneId, onAnswered }: { paneId: string; onAnswer
       setTimeout(open.reload, 300);
       onAnswered?.();
     } catch (err) {
-      setError((err as Error).message);
+      // 12 of a day's taps hit a dialog that was already answered elsewhere; the panel re-reads at once so it shows what is there now.
+      if (approvalStale(err)) open.reload();
+      setError(approvalStale(err) ? "That one was already answered. Showing what is on screen now." : (err as Error).message);
     } finally {
       setSending(null);
     }
