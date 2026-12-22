@@ -57,8 +57,10 @@ export const worthReporting = (status: number, url: string, method = "GET"): boo
 export class Outage {
   private down = false;
 
-  /** The label to log for this answer, or null: a gateway page opens an outage once, any answer from the dashboard closes it. */
-  seen(status: number, gatewayPage: boolean): string | null {
+  /** The label to log for this answer, or null: a gateway page opens an outage once, any answer from the dashboard closes it.
+   *  A 524 is not an outage: the dashboard was up and one request ran past the tunnel's 100 s, so it is logged with its `route` (20 in a day, none naming the slow one). */
+  seen(status: number, gatewayPage: boolean, route = ""): string | null {
+    if (gatewayPage && status === 524 && route) return route;
     const first = gatewayPage && !this.down;
     this.down = gatewayPage;
     return first ? `Dashboard unreachable ${status}` : null;

@@ -43,7 +43,7 @@ const outage = new Outage();
 
 /** Called by the request helpers on an answer; only the failures that mean something are kept. `gatewayPage`: the tunnel answered, not the dashboard. */
 export function reportRequest(method: string, url: string, status: number, gatewayPage: boolean): void {
-  const down = outage.seen(status, gatewayPage);
+  const down = outage.seen(status, gatewayPage, apiLabel(method, url, status));
   if (down) track("apifail", down);
   else if (!gatewayPage && worthReporting(status, url, method)) track("apifail", apiLabel(method, url, status));
 }

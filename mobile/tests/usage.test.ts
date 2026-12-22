@@ -228,6 +228,15 @@ describe("what the page names", () => {
     expect([o.seen(200, false), o.seen(503, true)]).toEqual([null, "Dashboard unreachable 503"]);
   });
 
+  test("a 524 names the request that ran too long, and neither opens nor closes an outage", () => {
+    const o = new Outage();
+    const route = "GET /api/panes/:id/transcript 524";
+    expect([o.seen(524, true, route), o.seen(524, true, route)]).toEqual([route, route]);
+    expect(o.seen(502, true, "GET /api/panes 502")).toBe("Dashboard unreachable 502");
+    expect(o.seen(524, true, route)).toBe(route);
+    expect(o.seen(502, true, "GET /api/panes 502")).toBeNull();
+  });
+
   test("the dashboard's own 502 with its words is not an outage", () => {
     const o = new Outage();
     expect(o.seen(502, false)).toBeNull();
