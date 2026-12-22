@@ -1320,7 +1320,7 @@ ranked summary (screens with visits and time, taps, rage taps, errors, failed re
 happened, so a problem fixed days ago is not mistaken for one still going; the end of *Stats* shows it as *last 2d ago*.
 The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns it off on the server. An agent improving
 the app can read the same file or the summary.
-A click in a text box, text area or menu is not logged, and a tap on a label's text counts once.
+A click in a text box, text area or menu is not logged, and a tap on a label's text counts once, named after the menu or box inside it.
 
 ### Questions from a routine's agent
 

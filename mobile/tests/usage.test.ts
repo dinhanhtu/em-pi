@@ -139,6 +139,8 @@ describe("what the page names", () => {
     expect(tapLabel({ ...base, text: " Approve  " })).toBe("Approve");
     expect(tapLabel({ ...base, text: "Fix the login bug in the koufu backend now", cls: "row" })).toBe("button.row");
     expect(tapLabel({ ...base, tag: "a" })).toBe("a");
+    expect(tapLabel({ ...base, tag: "label", cls: "field", control: "Reading speed", text: "Speed Normal" })).toBe("Reading speed");
+    expect(tapLabel({ ...base, tag: "label", cls: "field", control: "Reading speed", track: "Model field" })).toBe("Model field");
     expect(tapLabel({ ...base, tag: "a", text: "+ Project", cls: "chip-btn" })).toBe("+ Project");
   });
 

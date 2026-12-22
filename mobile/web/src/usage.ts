@@ -88,6 +88,7 @@ export function startUsage(): void {
         title: el.getAttribute("title"),
         track: el.getAttribute("data-track"),
         text: el.textContent ?? "",
+        control: el.tagName === "LABEL" ? el.querySelector("[aria-label]")?.getAttribute("aria-label") : null,
         cls: el.classList[0] ?? "",
       });
       track("tap", label);

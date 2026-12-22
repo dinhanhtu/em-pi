@@ -10,6 +10,8 @@ export interface Tapped {
   /** A label the page sets on purpose; wins over everything. */
   track: string | null;
   text: string;
+  /** For a label: the name of the control inside it (a menu or box), whose own words say what was tapped. */
+  control?: string | null;
   /** The first class, the fallback for a button whose text is data (a pane or session name). */
   cls: string;
 }
@@ -26,7 +28,7 @@ const LABEL_TEXT = /^(\+ )?[A-Za-z][A-Za-z0-9 ']*[?…]?$/;
 /** A button's name: its own label if it has one, else its text when it reads as a label, else its tag and class. */
 export function tapLabel(t: Tapped): string {
   if (t.track) return t.track.trim().slice(0, 60);
-  const named = scrub(t.aria || t.title || "");
+  const named = scrub(t.aria || t.title || t.control || "");
   if (named) return named.slice(0, 60);
   const text = t.text.replace(/\s+/g, " ").trim();
   if (text && text.length <= SHORT && LABEL_TEXT.test(text)) return text;
