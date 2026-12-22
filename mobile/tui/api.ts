@@ -1,5 +1,7 @@
 // The dashboard's HTTP API as the text client uses it: the same server the phone talks to, so every screen shows what the phone shows.
 
+import { gatewayStatus } from "../web/src/logic.ts";
+
 export class ApiError extends Error {}
 
 export class Api {
@@ -7,6 +9,9 @@ export class Api {
     readonly base: string,
     private readonly token: string | null,
   ) {}
+
+  /** Told of every answer (`status` 0: none came), for the usage log. */
+  onResult: ((method: string, path: string, status: number, gatewayPage: boolean) => void) | null = null;
 
   private headers(json = false): Record<string, string> {
     return { ...(this.token ? { authorization: `Bearer ${this.token}` } : {}), ...(json ? { "content-type": "application/json" } : {}) };
@@ -22,9 +27,13 @@ export class Api {
 
   /** A dropped connection says nothing useful in Bun's words ("pass `verbose: true`"); what it means here is that the server is away. */
   private async send(path: string, init: RequestInit): Promise<Response> {
+    const method = init.method ?? "GET";
     try {
-      return await fetch(`${this.base}${path}`, init);
+      const res = await fetch(`${this.base}${path}`, init);
+      this.onResult?.(method, path, res.status, gatewayStatus(res.status) && !(res.headers.get("content-type") ?? "").includes("json"));
+      return res;
     } catch {
+      this.onResult?.(method, path, 0, true);
       throw new ApiError("Lost the connection to the server (it may be restarting). Try again in a few seconds.");
     }
   }

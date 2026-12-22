@@ -5,6 +5,8 @@
 import { loadToken } from "./auth.ts";
 import { Api } from "./tui/api.ts";
 import { App } from "./tui/app.ts";
+import { TuiUsage } from "./tui/usage.ts";
+import { where } from "./tui/usage-context.ts";
 import { renderApp } from "./tui/render.ts";
 import { ENTER_SCREEN, LEAVE_SCREEN, Screen, parseKeys } from "./tui/term.ts";
 
@@ -37,14 +39,23 @@ const redraw = () => {
   if (!dirty) (dirty = true), queueMicrotask(draw);
 };
 const app = new App(api, size, redraw);
+const usage = new TuiUsage((events) => api.post("/api/usage", { events }));
+api.onResult = (method, path, status, gatewayPage) => usage.request(method, path, status, gatewayPage);
+app.usage = usage;
+usage.screen(where(app));
 
 const stop = new AbortController();
 const timers: ReturnType<typeof setInterval>[] = [];
-const leave = (code = 0): never => {
+let leaving = false;
+const leave = async (code = 0): Promise<void> => {
+  if (leaving) return;
+  leaving = true;
   stop.abort();
   timers.forEach(clearInterval);
   process.stdin.setRawMode(false);
   process.stdout.write(LEAVE_SCREEN);
+  // The last visit goes out with the rest, but a server that is away must not hold the terminal.
+  await Promise.race([usage.close(), new Promise((r) => setTimeout(r, 800))]);
   process.exit(code);
 };
 
@@ -52,15 +63,17 @@ process.stdout.write(ENTER_SCREEN);
 process.stdin.setRawMode(true);
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (data: string) => {
-  for (const k of parseKeys(data)) {
-    app.key(k);
-    if (app.quit) leave();
+  const keys = parseKeys(data);
+  for (const k of keys) {
+    if (leaving) return;
+    app.key(k, keys.length > 1);
+    if (app.quit) void leave();
   }
 });
 process.stdout.on("resize", redraw);
-process.on("SIGTERM", () => leave());
+process.on("SIGTERM", () => void leave());
 
-timers.push(setInterval(() => void app.poll(), 4000), setInterval(() => void app.peek(), 1500));
+timers.push(setInterval(() => void app.poll(), 4000), setInterval(() => void app.peek(), 1500), setInterval(() => void usage.flush(), 15_000));
 void app.poll();
 void api.watch((e) => {
   process.stdout.write("\x07");

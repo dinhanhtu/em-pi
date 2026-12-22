@@ -25,6 +25,8 @@ import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type Ru
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
+import { where } from "./usage-context.ts";
+import type { TuiUsage } from "./usage.ts";
 
 export type Mode =
   | { k: "list" }
@@ -91,6 +93,7 @@ export class App {
   autopilotUntil: number | null = null;
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
+  usage: TuiUsage | null = null;
 
   constructor(
     readonly api: Api,
@@ -320,8 +323,17 @@ export class App {
     await this.poll();
   }
 
-  key(k: string): void {
-    void this.dispatch(k).then(() => this.redraw());
+  /** `pasted`: the key came in one write with others, so it is not a command to the usage log. */
+  key(k: string, pasted = false): void {
+    this.usage?.screen(where(this));
+    this.usage?.key(k, where(this), pasted);
+    const done = this.dispatch(k);
+    // A key that waits for the server (opening Stats) has already changed the screen; the visit starts when the key did, not when the answer came.
+    this.usage?.screen(where(this));
+    void done.then(() => {
+      this.usage?.screen(where(this));
+      this.redraw();
+    });
   }
 
   private async dispatch(k: string): Promise<void> {

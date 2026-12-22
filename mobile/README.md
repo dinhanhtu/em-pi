@@ -1357,6 +1357,8 @@ The checkbox there turns recording off for that browser; `EM_PI_USAGE=0` turns i
 the app can read the same file or the summary.
 A click in a text box, text area or menu is not logged, and a tap on a label's text counts once, named after the menu or box inside it.
 
+The text client (`mobile/tui.ts`) posts to the same log, every label starting *text client*: a screen opened and how long it was in view (time stops counting 30 s after the last key), a command key named with its screen (*text client panes: s*), a key pressed three times in a second, and a failed request or a lost connection. Characters typed into a box (a filter, a message, a name, an answer, forwarded keys, the project filter) and keys that arrive in one write (a paste) are never named. `EM_PI_USAGE=0` on the server turns it off for both.
+
 ### Questions from a routine's agent
 
 An agent a routine starts (`omp -p`) has no terminal. Inside a routine step `em` sets `EM_GATES_DIR`, `EM_ROUTINE`, `EM_RUN_KEY` and `EM_STEP_ID`, and `extensions/em-routine-ask.ts` then replaces omp's `ask` tool with one that writes a gate file there: each question shows in the Inbox with its options, plus *Something else (I will type it)*, and the agent waits for the answer (`EM_ASK_TIMEOUT_MIN`, default 45; on timeout it is told to take the recommended option). `extensions/em-safety.ts` does the same for a tool call the guard (CC Safety Net or dcg) would refuse for want of someone to ask: the phone gets *Allow this command?* with the command and the guard's reason, *Approve* runs it, *Deny* or no answer keeps the block. Outside a routine step nothing changes. Checked with a real `omp -p`: a question reached a gate and its answer came back, an approved `git clean -fd` ran and a denied one did not.
