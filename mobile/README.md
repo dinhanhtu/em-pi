@@ -627,7 +627,7 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   to it later. Pins are stored on the server, in `~/.config/em-pi/pins.json` (mode 600, at most 500), so every
   device sees them: `GET /api/pins?session=<id>`, `POST /api/pins {session, id, at, ts, kind, snippet}` and
   `DELETE /api/pins?session=&id=` (the last two need the write token). Once a session has pins, **Pinned n**
-  appears beside *Copy all*: it lists them in conversation order, tapping one opens the session at that message
+  appears beside *Copy all* and in the session bar (a pin button, beside the cost chip on a pane page), so it is one tap away without scrolling to the top: it lists them in conversation order, tapping one opens the session at that message
   (the same forward read as *Top* and search, from the message's position in the session file, which every
   transcript entry now carries as `at`) and outlines it; *Unpin* removes it, and once four or more are pinned
   a search box narrows them (`filterPins`). A pin is a position in the file, so it

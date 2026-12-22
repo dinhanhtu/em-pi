@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { compact, money, splitLabel, tokenSplit, totalsLabel } from "../logic.ts";
 import type { SessionRow } from "../types.ts";
-import { ChevronIcon, SearchIcon, SelectIcon, TopIcon } from "./icons.tsx";
+import { ChevronIcon, PinIcon, SearchIcon, SelectIcon, TopIcon } from "./icons.tsx";
 import { useBarSlots } from "./barSlots.tsx";
 import { SubAgents } from "./SubAgents.tsx";
 
@@ -20,14 +20,17 @@ interface Totals {
  * the chip sits in the top bar's own row, so the page spends no line on it; elsewhere it is one slim row above the messages
  * with the three actions beside it.
  */
-export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSelect, onTop }: {
+export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSearch, onSelect, onTop, onPins }: {
   totals?: Totals;
   children?: SessionRow[];
   canTop: boolean;
   busy: boolean;
+  /** How many messages are pinned; the list is one tap away here instead of at the very top of a long conversation. */
+  pins?: number;
   onSearch: () => void;
   onSelect: () => void;
   onTop: () => void;
+  onPins?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const split = totals ? splitLabel(totals) : "";
@@ -55,6 +58,7 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
         ) : (
           <span className="bar-summary static"><span className="bar-text"><span className="bar-total">{label}</span></span></span>
         )}
+      {docked && pins > 0 && onPins && <button className="icon-btn" aria-label={`Pinned messages (${pins})`} onClick={onPins}><PinIcon /></button>}
     </>
   );
   return (
@@ -63,6 +67,7 @@ export function TranscriptBar({ totals, children, canTop, busy, onSearch, onSele
         <div className="bar-row">
           {head}
           {canTop && <button className="icon-btn" aria-label="Go to the first message" disabled={busy} onClick={onTop}><TopIcon /></button>}
+          {pins > 0 && onPins && <button className="icon-btn" aria-label={`Pinned messages (${pins})`} onClick={onPins}><PinIcon /></button>}
           <button className="icon-btn" aria-label="Search this session" onClick={onSearch}><SearchIcon /></button>
           <button className="icon-btn" aria-label="Select text to copy" onClick={onSelect}><SelectIcon /></button>
         </div>

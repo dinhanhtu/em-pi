@@ -280,7 +280,7 @@ export function TranscriptBody({ id, live = false, jump, onPage, readOnOpen = fa
         </a>
       )}
       {!selecting && entries.length > 0 && (
-        <TranscriptBar totals={page?.totals} children={page?.children} canTop={down || page?.cursor != null} busy={busy} onSearch={() => setSearching(true)} onSelect={startSelecting} onTop={top} />
+        <TranscriptBar totals={page?.totals} children={page?.children} canTop={down || page?.cursor != null} busy={busy} pins={pins.length} onPins={() => setShowPins(true)} onSearch={() => setSearching(true)} onSelect={startSelecting} onTop={top} />
       )}
       {matchQuery && <MatchBar query={matchQuery} index={Math.max(found.at, 0)} count={found.matches.length} onStep={found.step} onClear={() => setMatchQuery(null)} />}
       <div className="content" ref={box} onScroll={onScroll} onLoadCapture={keepPinned}>
