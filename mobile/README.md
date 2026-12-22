@@ -397,6 +397,9 @@ Spec: `specs/002-session-transcripts/`.
   one before it, *All projects* being the first stop; it stops at the ends instead of wrapping. It ignores drags that
   start in a text box or code, on something that scrolls sideways (the chip rows), or within 28 px of the screen edge
   (the browser's back gesture), and slow or mostly vertical drags.
+- **Swipe between panes.** On a pane page the same swipe takes the step of the header arrows: left opens the next pane of the
+  list's walk, right the one before it, and nothing happens at either end. The same drags are ignored (text box, code,
+  sideways-scrolling rows, screen edge, vertical scrolls), so reading and typing are not disturbed.
 - **A question that moved on.** When a tap on a question or swipe card is refused because the terminal no longer matches
   (the card moved, the question left the screen, the answers did not land), the panel reads the terminal again at once
   instead of at the next 3-second poll, and keeps the refusal's message when the same question is still open.

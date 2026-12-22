@@ -3,6 +3,7 @@ import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
 import { usePoll, useStoredFlag, useStoredInt } from "../hooks.ts";
+import { useProjectSwipe } from "../useProjectSwipe.ts";
 import { afterSendHash, badPaneId, canApprove, MAX_BUMP, MIN_BUMP, otherWaitingNotice, paneGone, paneNeighbour, rexPane, sortPanes } from "../logic.ts";
 import { NO_MODS, type Mods } from "../keys.ts";
 import { consoleHash, explorerHash, gitHash, go, paneHash } from "../router.ts";
@@ -110,6 +111,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const walked = walkOrder().includes(id) ? walkOrder() : panes ? sortPanes(panes).map((p) => p.paneId) : [];
   const before = paneNeighbour(walked, id, -1);
   const after = paneNeighbour(walked, id, 1);
+  // Back to panes was 1444 taps and Next/Previous pane 100 in a week; a swipe along the pane page takes the same step as the header arrows.
+  useProjectSwipe(!closed, (step) => { const to = paneNeighbour(walked, id, step); if (to) go(paneHash(to)); }, ".pane");
 
   if (paneGone(screen.error) || badPaneId(screen.error)) {
     return (

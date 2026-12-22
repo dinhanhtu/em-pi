@@ -11,8 +11,11 @@ function sidewaysHere(el: Element | null): boolean {
   return false;
 }
 
-/** Calls `onStep(+1 | -1)` when a finger swipes left or right across the screen's content; off while `enabled` is false. */
-export function useProjectSwipe(enabled: boolean, onStep: (step: 1 | -1) => void): void {
+/**
+ * Calls `onStep(+1 | -1)` when a finger swipes left or right across the screen's content; off while `enabled` is false.
+ * `within` is the area that counts: the Panes list scrolls in `main.content`, a pane page has its own scrolling box inside `.pane`.
+ */
+export function useProjectSwipe(enabled: boolean, onStep: (step: 1 | -1) => void, within = "main.content"): void {
   const latest = useRef(onStep);
   latest.current = onStep;
   useEffect(() => {
@@ -21,7 +24,7 @@ export function useProjectSwipe(enabled: boolean, onStep: (step: 1 | -1) => void
     const start = (e: TouchEvent) => {
       const t = e.touches[0];
       const target = e.target instanceof Element ? e.target : null;
-      from = e.touches.length === 1 && t && target?.closest("main.content") && !sidewaysHere(target) ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+      from = e.touches.length === 1 && t && target?.closest(within) && !sidewaysHere(target) ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
     };
     const end = (e: TouchEvent) => {
       const t = e.changedTouches[0];
@@ -40,5 +43,5 @@ export function useProjectSwipe(enabled: boolean, onStep: (step: 1 | -1) => void
       removeEventListener("touchend", end);
       removeEventListener("touchcancel", cancel);
     };
-  }, [enabled]);
+  }, [enabled, within]);
 }
