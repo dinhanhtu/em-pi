@@ -207,6 +207,16 @@ describe("the app", () => {
     expect(calls[1]).toEqual({ path: "/api/autopilot", body: { minutes: 0 } });
   });
 
+  test("the autopilot line names the day when the stop is not today", () => {
+    const app = make({});
+    app.autopilotUntil = Date.now() + 30 * 3_600_000;
+    const line = renderApp(app).find((l) => l.includes("Autopilot on until")) ?? "";
+    expect(line).toMatch(/Autopilot on until (tomorrow|Mon|Tue|Wed|Thu|Fri|Sat|Sun) /);
+    app.autopilotUntil = Date.now() + 1000;
+    const soon = renderApp(app).find((l) => l.includes("Autopilot on until")) ?? "";
+    expect(soon).not.toMatch(/until (tomorrow|Mon|Tue|Wed|Thu|Fri|Sat|Sun) /);
+  });
+
   test("the inbox badge counts failed and stuck routines, and Enter retries or stops after confirmation", async () => {
     calls.length = 0;
     const failed: RoutineRun = { routine: "nightly", key: "k1", status: "failed", manual: false, started: "2026-12-08T00:00:00Z", finished: "2026-12-08T00:01:00Z", error: "boom", steps: [] };

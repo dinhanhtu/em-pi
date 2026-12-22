@@ -405,6 +405,8 @@ Spec: `specs/002-session-transcripts/`.
   bare *12:35 AM* is not read as an hour already gone.
 - **Extend only extends.** With autopilot on, the Autopilot card offers *Extend to* only the lengths that end after the
   current stop, so a tap never cuts a 12-hour run down to 1 hour.
+- **The text client's autopilot line names the day too.** *Autopilot on until tomorrow 12:35 AM* in the header, the same wording
+  as the phone's banner, so a stop on another day is not read as an hour already past.
 - **A question that moved on.** When a tap on a question or swipe card is refused because the terminal no longer matches
   (the card moved, the question left the screen, the answers did not land), the panel reads the terminal again at once
   instead of at the next 3-second poll, and keeps the refusal's message when the same question is still open.

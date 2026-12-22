@@ -3,6 +3,7 @@
 import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
+import { untilLabel } from "../web/src/autopilotBanner.ts";
 import { clip } from "./term.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { inputRows } from "./input-box.ts";
@@ -28,7 +29,7 @@ export function renderApp(app: App): string[] {
   const { w, h } = app.size();
   const m = app.mode;
   const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0 };
-  const ap = app.autopilotUntil ? `Autopilot on until ${new Date(app.autopilotUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} (A to turn off)` : null;
+  const ap = app.autopilotUntil ? `Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : null;
   const body = Math.max(3, h - 4);
   let lines: string[];
   let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
