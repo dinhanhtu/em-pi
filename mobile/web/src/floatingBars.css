@@ -12,3 +12,6 @@
 #root:has(> .app.floating) > .quota-bar { bottom: 0; z-index: 6; }
 /* At rest the first and last cards sit just clear of the glass. */
 .app.floating > .content { padding-top: calc(var(--bar-top, 64px) + 10px); padding-bottom: calc(var(--bar-bottom, 0px) + var(--quota-h, 0px) + 12px); }
+/* A search bar in the flow sits above the list, so it starts below the glass bar (else it hides under it) and the list needs no clearance of its own. */
+.app.floating > .find-bar { margin-top: var(--bar-top, 64px); }
+.app.floating:has(> .find-bar) > .content { padding-top: 10px; }
