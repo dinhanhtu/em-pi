@@ -778,3 +778,9 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .autopilot-note.left { color: var(--warn); }
 .mon-pane .mon-title { font-size: 13px; overflow-wrap: anywhere; }
 .desk-need small { font-size: 13px; overflow-wrap: anywhere; }
+/* One row: the text opens what autopilot did, so the explanation lives in the label and the list below stays in view. */
+.autopilot-banner { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 14px; }
+.autopilot-banner-text { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; text-align: left; }
+.autopilot-banner-text strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.autopilot-banner-text span { flex: none; color: var(--muted); }
+.autopilot-banner > .danger { flex: none; min-height: 44px; }

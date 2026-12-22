@@ -400,6 +400,9 @@ Spec: `specs/002-session-transcripts/`.
 - **Swipe between panes.** On a pane page the same swipe takes the step of the header arrows: left opens the next pane of the
   list's walk, right the one before it, and nothing happens at either end. The same drags are ignored (text box, code,
   sideways-scrolling rows, screen edge, vertical scrolls), so reading and typing are not disturbed.
+- **A one-row autopilot banner.** While autopilot is on, the strip above the list is one row: *Autopilot is on until
+  12:35 AM ›* (tap it for what autopilot did) and *Turn off*. A stop on another day says *tomorrow* or the weekday, so a
+  bare *12:35 AM* is not read as an hour already gone.
 - **A question that moved on.** When a tap on a question or swipe card is refused because the terminal no longer matches
   (the card moved, the question left the screen, the answers did not land), the panel reads the terminal again at once
   instead of at the next 3-second poll, and keeps the refusal's message when the same question is still open.
