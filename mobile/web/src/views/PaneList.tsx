@@ -156,6 +156,8 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       {pane.ghost && !pane.busy && (
         <div className="actions">
           <button className="primary ghost-send" disabled={sending} onClick={sendGhost} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {sending ? "Sending\u2026" : pane.ghost}</button>
+          {/* The pane page fills its box with the suggestion; this is the way there for someone who wants to change it first. */}
+          <button data-track="Edit the suggested message" disabled={sending} onClick={() => { location.hash = paneHash(pane.paneId); }} aria-label="Edit the suggested message before sending it">Edit</button>
         </div>
       )}
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
