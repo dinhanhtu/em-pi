@@ -31,6 +31,10 @@ export function totalsVersus(agents: AgentTotal[], range: StatsRange): string | 
   return tokens && `Tokens ${tokens}`;
 }
 
+/** What one bar of the over-time chart stands for: "Dec 20: $12.30, 1 request". */
+export const barDetail = (label: string, shown: string, requests: number): string =>
+  `${label}: ${shown}, ${requests} ${requests === 1 ? "request" : "requests"}`;
+
 /**
  * A row's slice of the range's whole ("38%"), for the By model and By project tables: the bar is scaled to the biggest
  * row, so on its own it never says what share of the spend a project took. Null when there is no whole to take a share of.

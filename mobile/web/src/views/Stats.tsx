@@ -9,6 +9,7 @@ import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { RoutineSpend } from "../ui/RoutineSpend.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
+import { StatsBars } from "../ui/StatsBars.tsx";
 import { UsageCard } from "../ui/UsageCard.tsx";
 
 const RANGES = [
@@ -42,25 +43,6 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
       <div className="tile-value">{value}</div>
       {sub && <div className="tile-sub">{sub}</div>}
     </div>
-  );
-}
-
-function Bars({ series, m }: { series: StatsReport["series"]; m: Metric }) {
-  const of = (s: StatsReport["series"][number]): number => (m === COST ? s.cost : s.tokens);
-  const max = Math.max(...series.map(of), 0.0001);
-  return (
-    <figure className="bars" aria-label={`${m.noun} over time`}>
-      <div className="bars-plot">
-        {series.map((s) => (
-          <span key={s.label} className="bar" title={`${s.label}: ${m.show(of(s))}, ${s.requests} requests`} style={{ height: `${Math.max(3, (of(s) / max) * 100)}%` }} />
-        ))}
-      </div>
-      <figcaption>
-        <span>{series[0]?.label}</span>
-        <span>peak {m.show(max)}</span>
-        <span>{series[series.length - 1]?.label}</span>
-      </figcaption>
-    </figure>
   );
 }
 
@@ -127,7 +109,7 @@ export function Stats() {
             )}
             <Tile label="Cache hit" value={`${(o.cacheRate * 100).toFixed(1)}%`} sub={o.tokensPerSecond ? `${Math.round(o.tokensPerSecond)} tok/s` : undefined} />
           </div>
-          {shown.series.length > 1 && <Bars series={shown.series} m={m} />}
+          {shown.series.length > 1 && <StatsBars series={shown.series} value={(s) => (m === COST ? s.cost : s.tokens)} show={m.show} noun={m.noun} />}
           <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} whole={m.value({ name: "", ...o })} />
           <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} whole={m.value({ name: "", ...o })} />
           {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}

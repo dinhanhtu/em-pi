@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { shareLabel, versusBefore } from "../web/src/statsCompare.ts";
+import { barDetail, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
 
 const before = { requests: 10, cost: 4, tokens: 1000 };
 
@@ -33,5 +33,12 @@ describe("shareLabel", () => {
     expect(shareLabel(5, 0)).toBeNull();
     expect(shareLabel(0, 10)).toBeNull();
     expect(shareLabel(5, Number.NaN)).toBeNull();
+  });
+});
+
+describe("barDetail", () => {
+  test("names the bucket, its figure and its request count, singular for one", () => {
+    expect(barDetail("Dec 20", "$12.30", 340)).toBe("Dec 20: $12.30, 340 requests");
+    expect(barDetail("14:00", "$0.10", 1)).toBe("14:00: $0.10, 1 request");
   });
 });
