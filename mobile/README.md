@@ -1216,7 +1216,8 @@ storage, a hand-edited line) opens Panes as if nothing was kept (`adoptDeepLink`
   when an agent, agy, has no cost figure to add). Tap a row to open that agent's details below; the chosen range and agent stay remembered on the phone. Tap a routine in the Routines table to jump straight to its filtered sessions (which clear any previous agent or *Open now* pick, stay remembered on Sessions, and can be reset together with **Clear filters**).
   agy shows `n/a` for cost. `GET /api/stats?range=today|7d|30d|all&source=omp|agy|claude`
   returns one agent's full report. The *By model* and *By project* rows show requests, the token total and the output
-  tokens (`requests · tokens · output`); for agy, whose headline is tokens already, requests and output.
+  tokens (`requests · tokens · output`); for agy, whose headline is tokens already, requests and output. Beside each row's
+  figure a muted percentage says its share of the range's total (*<1%* for a sliver).
   - *omp* reads `~/.omp/stats.db` (override `OMP_STATS_DB`, read on each request) read-only, after a throttled
     (1/min) incremental `omp stats --summary`. Costs are omp's API-equivalent estimates.
   - *agy* decodes per-request usage from the protobuf in each

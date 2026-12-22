@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { versusBefore } from "../web/src/statsCompare.ts";
+import { shareLabel, versusBefore } from "../web/src/statsCompare.ts";
 
 const before = { requests: 10, cost: 4, tokens: 1000 };
 
@@ -20,5 +20,18 @@ describe("versusBefore", () => {
     expect(versusBefore("all", 5, before, "cost")).toBeNull();
     expect(versusBefore("7d", 5, null, "cost")).toBeNull();
     expect(versusBefore("7d", 5, { requests: 0, cost: 0, tokens: 0 }, "cost")).toBeNull();
+  });
+});
+
+describe("shareLabel", () => {
+  test("rounds a row's share of the range's whole and never reads a tiny row as zero", () => {
+    expect(shareLabel(3.8, 10)).toBe("38%");
+    expect(shareLabel(0.04, 10)).toBe("<1%");
+    expect(shareLabel(10, 10)).toBe("100%");
+  });
+  test("has nothing to say with no whole or an empty row", () => {
+    expect(shareLabel(5, 0)).toBeNull();
+    expect(shareLabel(0, 10)).toBeNull();
+    expect(shareLabel(5, Number.NaN)).toBeNull();
   });
 });

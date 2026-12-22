@@ -3,7 +3,7 @@ import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import { go } from "../router.ts";
 import { saveRoutineFilter } from "../sessionFilter.ts";
-import { versusBefore } from "../statsCompare.ts";
+import { shareLabel, versusBefore } from "../statsCompare.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { RoutineSpend } from "../ui/RoutineSpend.tsx";
@@ -64,7 +64,7 @@ function Bars({ series, m }: { series: StatsReport["series"]; m: Metric }) {
   );
 }
 
-function Ranking({ title, rows, label, m }: { title: string; rows: StatsGroup[]; label: (name: string) => string; m: Metric }) {
+function Ranking({ title, rows, label, m, whole }: { title: string; rows: StatsGroup[]; label: (name: string) => string; m: Metric; whole: number }) {
   const max = Math.max(...rows.map(m.value), 0.0001);
   return (
     <section className="rank">
@@ -73,7 +73,7 @@ function Ranking({ title, rows, label, m }: { title: string; rows: StatsGroup[];
         <div className="rank-row" key={r.name}>
           <div className="rank-head">
             <span className="rank-name">{label(r.name)}</span>
-            <span className="rank-cost">{m.show(m.value(r))}</span>
+            <span className="rank-cost">{m.show(m.value(r))}{shareLabel(m.value(r), whole) && <small className="rank-sub"> {shareLabel(m.value(r), whole)}</small>}</span>
           </div>
           <span className="meter-track"><span className="meter-fill ok" style={{ width: `${Math.max(2, (m.value(r) / max) * 100)}%` }} /></span>
           <div className="rank-sub">{rankSub(r, m === COST)}</div>
@@ -128,8 +128,8 @@ export function Stats() {
             <Tile label="Cache hit" value={`${(o.cacheRate * 100).toFixed(1)}%`} sub={o.tokensPerSecond ? `${Math.round(o.tokensPerSecond)} tok/s` : undefined} />
           </div>
           {shown.series.length > 1 && <Bars series={shown.series} m={m} />}
-          <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} />
-          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} />
+          <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} whole={m.value({ name: "", ...o })} />
+          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} whole={m.value({ name: "", ...o })} />
           {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}

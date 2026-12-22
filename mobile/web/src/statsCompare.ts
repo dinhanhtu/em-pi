@@ -30,3 +30,14 @@ export function totalsVersus(agents: AgentTotal[], range: StatsRange): string | 
   const tokens = versusBefore(range, sum(live, (a) => a.tokens), { requests: 0, cost: 0, tokens: sum(live, (a) => a.before!.tokens) }, "tokens");
   return tokens && `Tokens ${tokens}`;
 }
+
+/**
+ * A row's slice of the range's whole ("38%"), for the By model and By project tables: the bar is scaled to the biggest
+ * row, so on its own it never says what share of the spend a project took. Null when there is no whole to take a share of.
+ * A sliver reads "<1%" rather than 0%, which would say the row cost nothing.
+ */
+export function shareLabel(value: number, whole: number): string | null {
+  if (!(whole > 0) || !(value > 0)) return null;
+  const pct = (value / whole) * 100;
+  return pct < 1 ? "<1%" : `${Math.min(100, Math.round(pct))}%`;
+}
