@@ -58,7 +58,6 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
         ) : (
           <span className="bar-summary static"><span className="bar-text"><span className="bar-total">{label}</span></span></span>
         )}
-      {docked && pins > 0 && onPins && <button className="icon-btn" aria-label={`Pinned messages (${pins})`} onClick={onPins}><PinIcon /></button>}
     </>
   );
   return (
@@ -77,6 +76,7 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
           {docked && (
             <div className="bar-actions" role="group" aria-label="Reading tools">
               {canTop && <button disabled={busy} onClick={act(onTop)}>First message</button>}
+              {pins > 0 && onPins && <button onClick={act(onPins)}>Pinned {pins}</button>}
               <button onClick={act(onSearch)}>Search</button>
               <button onClick={act(onSelect)}>Select text</button>
             </div>
