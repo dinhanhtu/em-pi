@@ -387,6 +387,9 @@ Spec: `specs/002-session-transcripts/`.
   turned off when nothing is waiting any more.
 - **Suggested filter.** While any idle pane has a suggested message ready, a *Suggested ↵ N* chip sits beside it and narrows the
   list to those panes, so each is one tap on the card's ↵ button; a pane drops out of the list once it starts working.
+- **Undo for the card's ↵ send.** The ↵ button sends the agent's suggested message 4 seconds after the tap; a strip above the bottom bar
+  shows it with *Undo*, and the card's button reads *Sending…*. Moving to another project or screen does not cancel it; a send that fails
+  stays in the strip with the reason until dismissed.
 - **Next ↵ on the project row.** With two or more projects, a *Next ↵* chip beside *All projects* shows the next project (in chip order,
   wrapping round) that has a suggested message ready, so walking them is one tap each; it hides when no other project has one.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when

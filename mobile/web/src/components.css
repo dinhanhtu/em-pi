@@ -602,6 +602,11 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .result-ok { color: var(--ok); }
 .result-bad { color: var(--bad); }
 .new-build { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--border-strong); font-size: 13px; }
+.send-undo { position: fixed; left: 8px; right: 8px; bottom: calc(var(--bar-bottom, 56px) + var(--quota-h, 0px) + 8px); z-index: 50; display: flex; flex-direction: column; gap: 6px; }
+.send-undo-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 12px; font-size: 13px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); }
+.send-undo-row.failed { border-color: var(--bad); }
+.send-undo-text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.send-undo-row button { flex: none; min-height: 44px; padding: 0 14px; }
 .new-build button { min-height: 44px; padding: 0 14px; }
 
 /* The model box: hundreds of omp models, so what matches the typed text is rows (44 px, tappable) and each provider a chip. */

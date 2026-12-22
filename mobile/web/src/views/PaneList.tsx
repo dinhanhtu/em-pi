@@ -9,6 +9,7 @@ import { autopilotText } from "../autopilotNote.ts";
 import { paneHash } from "../router.ts";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 import { rememberWalk } from "../walk.ts";
+import { queueSend, usePendingSends } from "../pendingSend.ts";
 import { markGhostSent } from "../ghostSent.ts";
 import { usePressedChipInView } from "../usePressedChip.ts";
 import type { Pane, SystemInfo } from "../types.ts";
@@ -29,6 +30,7 @@ import { SearchField } from "../ui/SearchField.tsx";
 
 function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapseAll: boolean; query: string; onChange: () => void }) {
   const hit = searchHit(pane, query);
+  const sending = usePendingSends().some((i) => i.paneId === pane.paneId && i.state === "waiting");
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
   const sent = pane.lastPrompt ? splitReplyMode(pane.lastPrompt) : null;
   const ctx = cardContext(pane.context);
@@ -77,15 +79,14 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       setError((err as Error).message);
     }
   };
-  const sendGhost = async () => {
+  const sendGhost = () => {
     setError(null);
-    try {
-      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/send`, { text: pane.ghost });
-      markGhostSent(pane.paneId, pane.ghost ?? "");
+    const text = pane.ghost ?? "";
+    queueSend(pane.paneId, paneTitle(pane), text, async () => {
+      await post(`/api/panes/${encodeURIComponent(pane.paneId)}/send`, { text });
+      markGhostSent(pane.paneId, text);
       onChange();
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    });
   };
   const togglePin = async () => {
     setError(null);
@@ -149,7 +150,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       {replyText && <ReplyFoot paneId={pane.paneId} text={replyText} />}
       {pane.ghost && !pane.busy && (
         <div className="actions">
-          <button className="primary ghost-send" onClick={() => void sendGhost()} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {pane.ghost}</button>
+          <button className="primary ghost-send" disabled={sending} onClick={sendGhost} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {sending ? "Sending\u2026" : pane.ghost}</button>
         </div>
       )}
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}

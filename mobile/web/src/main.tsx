@@ -6,6 +6,7 @@ import { adoptDeepLink } from "./router.ts";
 import { startUsage } from "./usage.ts";
 import { initTheme } from "./ui/ThemeButton.tsx";
 import { NewBuild } from "./ui/NewBuild.tsx";
+import { SendUndo } from "./ui/SendUndo.tsx";
 import { QuotaBar } from "./ui/QuotaBar.tsx";
 import "./base.css";
 import "./components.css";
@@ -23,5 +24,6 @@ createRoot(document.getElementById("root")!).render(
     <App />
     <QuotaBar />
     <NewBuild />
+    <SendUndo />
   </StrictMode>,
 );
