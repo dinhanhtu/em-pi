@@ -9,6 +9,7 @@ import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { gitLines } from "./git.ts";
+import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
@@ -16,6 +17,7 @@ import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { closeAgent, closePrompt } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
+import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
@@ -48,6 +50,7 @@ export type Mode =
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "git"; id: string; title: string; repo: GitRepo | null; from: number; at?: number; back: Mode }
+  | ({ k: "explorer"; back: Mode } & ExplorerState)
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
@@ -365,6 +368,7 @@ export class App {
     if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
+    if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
     if (m.k === "output") return this.outputKey(m, k);
@@ -511,6 +515,119 @@ export class App {
 
   gitText(m: Extract<Mode, { k: "git" }>): string[] {
     return gitLines(m.repo, this.size().w);
+  }
+
+  /** `f` in an open pane: its project's files, the view the phone's Explorer chip opens. Read-only. */
+  private async openExplorer(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const r = await this.readExplorer(m.id, "");
+    if (r && this.mode === m) {
+      const state: ExplorerState = { id: m.id, title: m.title, rootName: r.dir.rootName, path: r.dir.path, entries: r.dir.entries, truncated: r.dir.truncated, changed: r.changed, sel: 0, filter: "", filtering: false, file: null };
+      state.sel = firstEntryRow(explorerRows(state));
+      this.mode = { k: "explorer", ...state, back: m };
+    }
+  }
+
+  /** One folder and the project's changed paths; `changed` is only marks, so a failed read leaves the list unmarked. */
+  private async readExplorer(id: string, path: string): Promise<{ dir: ExplorerDir; changed: string[] } | undefined> {
+    const base = `/api/panes/${encodeURIComponent(id)}/explorer`;
+    const dir = await this.run(() => this.api.get<ExplorerDir>(`${base}${path ? `?path=${encodeURIComponent(path)}` : ""}`));
+    if (!dir) return undefined;
+    let changed: string[] = [];
+    try {
+      changed = (await this.api.get<{ paths: string[] }>(`${base}/changed`)).paths;
+    } catch {
+      // No marks.
+    }
+    return { dir, changed };
+  }
+
+  private async explorerDir(m: Extract<Mode, { k: "explorer" }>, path: string): Promise<void> {
+    const r = await this.readExplorer(m.id, path);
+    if (!r || this.mode !== m) return;
+    m.rootName = r.dir.rootName;
+    m.path = r.dir.path;
+    m.entries = r.dir.entries;
+    m.truncated = r.dir.truncated;
+    m.changed = r.changed;
+    m.filter = "";
+    m.filtering = false;
+    m.sel = firstEntryRow(explorerRows(m));
+  }
+
+  private async reloadExplorer(m: Extract<Mode, { k: "explorer" }>): Promise<void> {
+    const r = await this.readExplorer(m.id, m.path);
+    if (!r || this.mode !== m) return;
+    m.rootName = r.dir.rootName;
+    m.entries = r.dir.entries;
+    m.truncated = r.dir.truncated;
+    m.changed = r.changed;
+    m.sel = Math.min(m.sel, Math.max(0, explorerRows(m).length - 1));
+  }
+
+  private async openExplorerFile(m: Extract<Mode, { k: "explorer" }>, path: string, tail: boolean): Promise<void> {
+    const r = await this.run(() => this.api.get<ExplorerFile>(`/api/panes/${encodeURIComponent(m.id)}/explorer/file?path=${encodeURIComponent(path)}${tail ? "&tail=1" : ""}`));
+    if (r && this.mode === m) m.file = { ...r, tail, from: tail ? Number.MAX_SAFE_INTEGER : 0 };
+  }
+
+  private async openExplorerRow(m: Extract<Mode, { k: "explorer" }>): Promise<void> {
+    const row = explorerRows(m)[m.sel];
+    if (!row) return;
+    if (row.up) return this.explorerDir(m, parentDirPath(m.path) ?? "");
+    if (row.entry.kind === "dir") return this.explorerDir(m, row.entry.path);
+    await this.openExplorerFile(m, row.entry.path, false);
+  }
+
+  /** Explorer: choose a row, Enter opens a folder or file, `/` filters the folder, `u` goes up, `r` reads again, `q` back. */
+  private async explorerKey(m: Extract<Mode, { k: "explorer" }>, k: string): Promise<void> {
+    if (m.file) {
+      const f = m.file;
+      const view = Math.max(1, this.size().h - 5);
+      const page = Math.max(3, view - 1);
+      if (k === "q" || k === "esc" || k === "backspace") m.file = null;
+      else if (k === "r") await this.openExplorerFile(m, f.path, f.tail);
+      else if (k === "t") await this.openExplorerFile(m, f.path, !f.tail);
+      else scrollKey(f, Math.max(0, explorerFileLines(f, this.size().w).length - view), page, k);
+      return;
+    }
+    const rows = explorerRows(m);
+    if (m.filtering) {
+      if (k === "esc") {
+        m.filter = "";
+        m.filtering = false;
+        m.sel = firstEntryRow(explorerRows(m));
+      } else if (k === "enter") {
+        m.filtering = false;
+        await this.openExplorerRow(m);
+      } else if (k === "backspace") {
+        if (!m.filter) m.filtering = false;
+        else {
+          m.filter = [...m.filter].slice(0, -1).join("");
+          m.sel = firstEntryRow(explorerRows(m));
+        }
+      } else if ([...k].length === 1) {
+        m.filter += k;
+        m.sel = firstEntryRow(explorerRows(m));
+      }
+      return;
+    }
+    if (k === "esc" && m.filter) {
+      m.filter = "";
+      m.sel = firstEntryRow(explorerRows(m));
+      return;
+    }
+    if (k === "q" || k === "esc" || k === "backspace") {
+      this.mode = m.back;
+      if (this.mode.k === "pane") await this.peek();
+    } else if (k === "up" || k === "k") m.sel = Math.max(0, m.sel - 1);
+    else if (k === "down" || k === "j") m.sel = Math.min(Math.max(0, rows.length - 1), m.sel + 1);
+    else if (k === "g") m.sel = 0;
+    else if (k === "G") m.sel = Math.max(0, rows.length - 1);
+    else if (k === "/") m.filtering = true;
+    else if (k === "enter") await this.openExplorerRow(m);
+    else if (k === "u" || k === "left") {
+      const up = parentDirPath(m.path);
+      if (up !== null) await this.explorerDir(m, up);
+    } else if (k === "r") await this.reloadExplorer(m);
   }
 
   /** `T` in an agent pane: its conversation as a transcript, the view the phone opens a pane on. `q` goes back to the screen. */
@@ -714,6 +831,7 @@ export class App {
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
     else if (k === "b") await this.openGit(m);
+    else if (k === "f") await this.openExplorer(m);
     else if (k === "l") this.openLater(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);

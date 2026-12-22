@@ -10,6 +10,7 @@ import { inputRows } from "./input-box.ts";
 import { laterPrompt } from "./later.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
+import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
 import { keysHint } from "./pane-keys.ts";
 import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
@@ -19,7 +20,7 @@ import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
-import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines } from "./views.ts";
+import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
 
 /** The rows of a message being typed, with the cursor after the last one. */
 const typedLines = (rows: string[], w: number): string[] =>
@@ -71,7 +72,7 @@ export function renderApp(app: App): string[] {
             ? "Enter send · Esc cancel"
             : m.ask?.typing != null
               ? answer.replace(/ · $/, "")
-              : `${answer}↑↓ scroll · i type · b git · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+              : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
@@ -106,6 +107,31 @@ export function renderApp(app: App): string[] {
     m.at = win.start;
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...win.rows];
     hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · r read again · q back";
+  } else if (m.k === "explorer") {
+    const file = m.file;
+    if (file) {
+      const win = scrollSlice(explorerFileLines(file, w), file.from, body - 1);
+      file.from = win.from;
+      file.at = win.start;
+      lines = [paintRow(`${t.blue("▎")} ${t.bold(file.path)} ${t.muted(explorerFileMeta(file))}`, w, PALETTE.brushedTitanium), ...win.rows];
+      hint = file.binary ? "r read again · q back" : `↑↓ PgUp/PgDn scroll · g/G top/bottom · t ${file.tail ? "start" : "end"} · r read again · q back`;
+    } else {
+      const bar = m.filtering || m.filter !== "";
+      const all = explorerLines(m, w);
+      const view = Math.max(1, body - 1 - (bar ? 1 : 0));
+      const start = windowStart(m.sel, all.length, view, 1);
+      const selectable = explorerRows(m).length;
+      const rows = all.slice(start, start + view).map((l, i) => (selectable > 0 && start + i === m.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : l));
+      const head = `${m.title} · ${explorerHeading(m)}${m.truncated ? ` · first ${m.entries.length}` : ""}`;
+      lines = [
+        paintRow(`${t.blue("▎")} ${t.bold("Explorer")} ${t.muted(head)}`, w, PALETTE.brushedTitanium),
+        ...(bar ? [paintRow(`${t.cyan("/")} ${t.fg(m.filter)}${m.filtering ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium)] : []),
+        ...rows,
+      ];
+      hint = m.filtering
+        ? "type to filter · Enter open · Esc clear"
+        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · r read again · q back`;
+    }
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
     m.from = win.from;
