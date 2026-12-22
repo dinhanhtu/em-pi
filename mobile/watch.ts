@@ -56,10 +56,24 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
   waits.forgetExcept(live);
 }
 
-export function startWatcher(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, hasSubscribers: () => boolean, everyMs = 1000): void {
+/** How long after the last signal the watcher looks once more: a run counts as over only after it has been quiet for the tracker's quiet period. */
+const SETTLE_MS = 22_000;
+/** Signals that arrive together share one look. */
+const DEBOUNCE_MS = 400;
+
+/**
+ * Looks at the agent panes when a signal says something happened (`kick`), once more after things settle, and otherwise only
+ * as a safety net: `idleEveryMs()` says how often (slow while the rex event stream is up, since rex reports each change).
+ */
+export function startWatcher(tracker: IdleTracker, waits: WaitTracker, notifier: Notifier, hasSubscribers: () => boolean, idleEveryMs: () => number = () => 3000): { kick: () => void } {
   let running = false;
-  setInterval(async () => {
-    if (running || !hasSubscribers()) return;
+  let again = false;
+  const look = async (): Promise<void> => {
+    if (!hasSubscribers()) return;
+    if (running) {
+      again = true;
+      return;
+    }
     running = true;
     try {
       await pollOnce(tracker, waits, notifier);
@@ -67,6 +81,28 @@ export function startWatcher(tracker: IdleTracker, waits: WaitTracker, notifier:
       console.warn(`idle watcher: ${(err as Error).message}`);
     } finally {
       running = false;
+      if (again) {
+        again = false;
+        void look();
+      }
     }
-  }, everyMs).unref();
+  };
+  let debounce: ReturnType<typeof setTimeout> | null = null;
+  let settle: ReturnType<typeof setTimeout> | null = null;
+  const kick = (): void => {
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(() => void look(), DEBOUNCE_MS);
+    debounce.unref?.();
+    if (settle) clearTimeout(settle);
+    settle = setTimeout(() => void look(), SETTLE_MS);
+    settle.unref?.();
+  };
+  const net = (): void => {
+    const t = setTimeout(() => {
+      void look().finally(net);
+    }, idleEveryMs());
+    t.unref?.();
+  };
+  net();
+  return { kick };
 }

@@ -21,7 +21,9 @@ import { paneGits } from "./pane-git.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, cursorOf, listPanes, type PaneInfo } from "./panes.ts";
 import { isRex } from "./rex.ts";
-import { singleFlight } from "./single-flight.ts";
+import { mapLimit, singleFlight } from "./single-flight.ts";
+
+const READ_AT_ONCE = 4;
 
 const claudeReplyParts = (log: { file: string; id: string } | null) => (log ? lastReplyParts(log.file, claudeLineParser(log.id)) : null);
 
@@ -47,11 +49,12 @@ async function buildSnapshot() {
   const panes = await listPanes();
   const targets = await resolveOmpTargets(panes);
   const now = Date.now();
-  const out = [];
   const seen = new Set(panes.map((p) => p.paneId));
   for (const id of ghosts.keys()) if (!seen.has(id)) ghosts.delete(id);
   paneGits().keepOnly(new Set(panes.map((p) => p.cwd)));
-  for (const p of panes) {
+  // Each pane's screen is read through a process of its own, so a list of 25 panes took as long as 25 reads one after another;
+  // a few at a time keeps the order and the child count bounded (see single-flight.ts).
+  return mapLimit(panes, READ_AT_ONCE, async (p) => {
     const target = targets.get(p.paneId);
     const captured = stripComposer(target ? await captureTarget(target, 30) : await capturePane(p.paneId, 30));
     const { busy: screenBusy, lastChange } = outputWatch.note(p.paneId, captured, now);
@@ -64,7 +67,7 @@ async function buildSnapshot() {
     const busy = agentBusy(agent, screenBusy, file, captured);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     const reply = file ? lastReplyParts(file) : claudeReplyParts(claudeLog);
-    out.push({
+    return {
       paneId: p.paneId,
       target: p.target,
       session: p.session,
@@ -95,9 +98,8 @@ async function buildSnapshot() {
       context: file ? contextOfFile(file, "omp", now) : claudeLog ? contextOfFile(claudeLog.file, "claude", now) : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
-    });
-  }
-  return out;
+    };
+  });
 }
 
 /** Every poller and monitor asks for the whole list; one run at a time serves them all. */

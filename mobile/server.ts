@@ -41,6 +41,7 @@ import { startQueueRunner } from "./queue-start.ts";
 import { startAgentMemory } from "./agent-restore.ts";
 import { alertLog, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
+import { rexEventsLive, startRexEvents } from "./rex-events.ts";
 import { startWatcher } from "./watch.ts";
 import { handlePairing } from "./pair-routes.ts";
 import { handleFileLink } from "./file-link.ts";
@@ -105,7 +106,10 @@ const autopilotWatch = new AutopilotWatch(autopilot(), autopilotLog(), undefined
 setAnswersIn((paneId) => autopilotWatch.answersIn(paneId));
 autopilotWatch.start();
 const api: ApiContext = { token: TOKEN, store, vapid, send, notifier, digest };
-startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0);
+const watcher = startWatcher(tracker, waits, notifier, () => store.list().length > 0 || hub.size > 0, () => (rexEventsLive() ? 30_000 : 3_000));
+startRexEvents((s) => {
+  if (s.kind !== "layout") watcher.kick(); // a pane's agent finished, asked, rang or exited
+});
 // After a reboot the agents that were open come back (--continue); otherwise this only keeps the list current.
 void startAgentMemory();
 

@@ -7,17 +7,19 @@
 // What rex does not give us: a copy-mode scroll view (the phone hides those buttons, as on the pty backend),
 // a cursor position (a draft in an agent's input box reads as no draft), and a colored capture (plain text only).
 
-import { $ } from "bun";
 import { existsSync, statSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import { forgetMemo, memo, resetMemo } from "./rex-memo.ts";
 import { inSession, noteSession, resetSessions } from "./rex-session.ts";
 import { lastGood, resetLastGood } from "./rex-stale.ts";
+import { lastSaidAt, rexEventsLive, touchBlock } from "./rex-events.ts";
 import { blankRow, vtToSgr } from "./rex-vt.ts";
 import type { PaneInfo } from "./tmux.ts";
 
 export const REX_PREFIX = "rx:";
-const LIST_TTL_MS = 2_000;
+/** While the event stream is up, rex says when the list changed, so this is only the safety net. */
+const LIST_TTL_MS = 5_000;
+const LIST_TTL_LIVE_MS = 60_000;
 
 /** Whether this pane id names a rex block rather than a tmux pane or a pty pane. */
 export const isRex = (paneId: string): boolean => paneId.startsWith(REX_PREFIX);
@@ -31,9 +33,16 @@ export const shortId = (blockId: string): string => blockId.slice(-6);
 export type Run = (args: string[], timeout?: string) => Promise<string | null>;
 
 // Global flags go before the subcommand: after a `--` separator rex would read them as part of the sent text.
+// Bun.spawn, not Bun's `$`: parsing a shell script for each of the ~3 calls a pane's read makes cost more CPU than rex's answer,
+// and a list of 25 panes spent most of its second or two there.
 export const realRun: Run = async (args, timeout = "5s") => {
-  const res = await $`rex ${["--autostart=false", "--timeout", timeout]} ${args}`.nothrow().quiet();
-  return res.exitCode === 0 ? res.stdout.toString("utf8") : null;
+  try {
+    const proc = Bun.spawn(["rex", "--autostart=false", "--timeout", timeout, ...args], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+    const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+    return code === 0 ? out : null;
+  } catch {
+    return null; // no rex binary on PATH
+  }
 };
 
 // --- availability -------------------------------------------------------------------------------------------
@@ -144,7 +153,7 @@ export async function rowsOf(run: Run, short: string, now = Date.now()): Promise
 }
 
 /** Every terminal block of every live rex session, as panes. Empty without a rex server. */
-export const rexPanes = (run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> => memo("panes", LIST_TTL_MS, now, () => listRexPanes(run, now));
+export const rexPanes = (run: Run = realRun, now = Date.now()): Promise<PaneInfo[]> => memo("panes", rexEventsLive() ? LIST_TTL_LIVE_MS : LIST_TTL_MS, now, () => listRexPanes(run, now));
 
 /**
  * Resolves once rex lists `paneId` (or after `timeoutMs`). A block `rex run` just made shows in the listing only after its shell
@@ -200,6 +209,21 @@ export function resetRexCache(): void {
 /** The block's screen plus `lines` above it, as tmux's capture-pane -S -lines; `color` keeps the colour as SGR, as capture-pane -e. */
 export async function rexCapture(paneId: string, lines = 30, color = false, run: Run = realRun): Promise<string> {
   const short = blockOf(paneId);
+  // Plain reads (the watchers, the pane cards) reuse a screen while its block has said nothing since: rex reports a title,
+  // notification or program change for anything an agent does, so an unchanged block shows the same screen. The age cap
+  // covers plain output that makes no event. Coloured reads are the live view and always go to rex.
+  const key = `${short}:${lines}`;
+  const hit = !color && rexEventsLive() ? screens.get(key) : undefined;
+  if (hit && Date.now() - hit.at < SCREEN_MAX_AGE_MS && lastSaidAt(short) <= hit.at) return hit.text;
+  const text = await readScreen(short, lines, color, run);
+  if (!color && rexEventsLive()) screens.set(key, { at: Date.now(), text });
+  return text;
+}
+
+const screens = new Map<string, { at: number; text: string }>();
+const SCREEN_MAX_AGE_MS = 20_000;
+
+async function readScreen(short: string, lines: number, color: boolean, run: Run): Promise<string> {
   const out = await run(inSession(short, ["capture", "-b", short, color ? "--format=vt" : "--format=text", "--trim"]));
   if (out === null) return "";
   const want = (await rowsOf(run, short)) + (lines > 0 ? lines : 0);
@@ -236,12 +260,14 @@ export function rexKey(key: string): string | null {
 
 export async function rexSendKey(paneId: string, key: string, run: Run = realRun): Promise<void> {
   const name = rexKey(key);
-  if (name === null) return run(inSession(blockOf(paneId), ["send", "-b", blockOf(paneId), "--", key])).then(() => undefined);
-  await run(inSession(blockOf(paneId), ["send-key", "-b", blockOf(paneId), name]));
+  if (name === null) await run(inSession(blockOf(paneId), ["send", "-b", blockOf(paneId), "--", key]));
+  else await run(inSession(blockOf(paneId), ["send-key", "-b", blockOf(paneId), name]));
+  touchBlock(blockOf(paneId)); // the screen changes now: a read cached before this is stale
 }
 
 export async function rexSendText(paneId: string, text: string, run: Run = realRun): Promise<void> {
   await run(inSession(blockOf(paneId), ["send", "-b", blockOf(paneId), "--", text]));
+  touchBlock(blockOf(paneId));
 }
 
 /** Clear the input line, type the text, submit it — the rex shape of tmux's sendLiteralLine. */

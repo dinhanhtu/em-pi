@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { singleFlight } from "../single-flight.ts";
+import { describe, expect, test } from "bun:test";
+import { mapLimit, singleFlight } from "../single-flight.ts";
 
 test("callers during a run share it; the next one after it starts a new run; a failure is not kept", async () => {
   let runs = 0;
@@ -17,4 +17,23 @@ test("callers during a run share it; the next one after it starts a new run; a f
   expect(await get()).toBe(2);
   await expect(get()).rejects.toThrow("rex down");
   expect(await get()).toBe(4);
+});
+
+describe("mapLimit", () => {
+  test("keeps the order of the items and never runs more than the limit at once", async () => {
+    let running = 0;
+    let peak = 0;
+    const out = await mapLimit([30, 5, 20, 1, 10, 2], 3, async (ms) => {
+      peak = Math.max(peak, ++running);
+      await new Promise((r) => setTimeout(r, ms));
+      running--;
+      return ms * 2;
+    });
+    expect(out).toEqual([60, 10, 40, 2, 20, 4]);
+    expect(peak).toBe(3);
+  });
+
+  test("an empty list resolves to an empty list", async () => {
+    expect(await mapLimit([], 4, async (x: number) => x)).toEqual([]);
+  });
 });
