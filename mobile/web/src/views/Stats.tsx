@@ -3,7 +3,7 @@ import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import { go } from "../router.ts";
 import { saveRoutineFilter } from "../sessionFilter.ts";
-import { shareLabel, versusBefore } from "../statsCompare.ts";
+import { restLabel, shareLabel, versusBefore } from "../statsCompare.ts";
 import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { RoutineSpend } from "../ui/RoutineSpend.tsx";
@@ -48,6 +48,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 
 function Ranking({ title, rows, label, m, whole }: { title: string; rows: StatsGroup[]; label: (name: string) => string; m: Metric; whole: number }) {
   const max = Math.max(...rows.map(m.value), 0.0001);
+  const rest = restLabel(rows.map(m.value), whole, m.show);
   return (
     <section className="rank">
       <h2>{title}</h2>
@@ -61,6 +62,7 @@ function Ranking({ title, rows, label, m, whole }: { title: string; rows: StatsG
           <div className="rank-sub">{rankSub(r, m === COST)}</div>
         </div>
       ))}
+      {rest && <div className="rank-sub">{rest}</div>}
     </section>
   );
 }

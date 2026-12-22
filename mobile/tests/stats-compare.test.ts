@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { barAt, barDetail, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
+import { barAt, barDetail, restLabel, shareLabel, versusBefore } from "../web/src/statsCompare.ts";
 
 const before = { requests: 10, cost: 4, tokens: 1000 };
 
@@ -33,6 +33,18 @@ describe("shareLabel", () => {
     expect(shareLabel(5, 0)).toBeNull();
     expect(shareLabel(0, 10)).toBeNull();
     expect(shareLabel(5, Number.NaN)).toBeNull();
+  });
+});
+
+describe("restLabel", () => {
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+  test("totals what the listed rows leave out of the whole, with its share", () => {
+    expect(restLabel([5, 3], 10, usd)).toBe("$2.00 20% in everything else");
+    expect(restLabel([9.99], 10, usd)).toBe("$0.01 <1% in everything else");
+  });
+  test("says nothing when the rows are the whole, float dust included", () => {
+    expect(restLabel([0.1, 0.2], 0.1 + 0.2, usd)).toBeNull();
+    expect(restLabel([], 0, usd)).toBeNull();
   });
 });
 

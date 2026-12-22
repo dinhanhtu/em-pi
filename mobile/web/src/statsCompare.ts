@@ -47,6 +47,18 @@ export function shareLabel(value: number, whole: number): string | null {
 }
 
 /**
+ * What the rows left out add up to. The server lists a range's top eight models and projects only, so the shares beside the
+ * rows stop short of 100% with nothing to say where the rest went. Null when the rows already cover the whole.
+ */
+export function restLabel(values: readonly number[], whole: number, show: (n: number) => string): string | null {
+  const rest = whole - values.reduce((a, b) => a + b, 0);
+  const share = shareLabel(rest, whole);
+  // Summing floats leaves dust when the rows are everything there is; that is not a row of its own.
+  if (!share || rest < whole * 0.0005) return null;
+  return `${show(rest)} ${share} in everything else`;
+}
+
+/**
  * The bar under a finger at `x` across a plot `width` wide starting at `left`, for dragging along a chart whose bars are too
  * narrow to land on one by one (30 days, All). Clamped to the ends, so a finger that slides past the plot still holds the last bar.
  */
