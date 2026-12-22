@@ -454,7 +454,8 @@ Spec: `specs/002-session-transcripts/`.
   14 days, and a 401 (revoked or expired device) wipes them. They live in this browser's Cache Storage, so anyone who
   can unlock the phone can read them. Every browser registers the worker now, push or not.
   A screen with no saved copy (live panes, say) shows "Dashboard is restarting or unreachable. Reconnecting automatically."
-  while the tunnel's error page or no answer comes back; the next real answer takes it away.
+  while the tunnel's error page or no answer comes back; the next real answer takes it away. The Panes list's red
+  "Could not refresh" line stays hidden meanwhile, so the outage is not said twice.
 - **New version.** A page left open keeps running the app it loaded, so a rebuild did not reach a phone that never
   reloaded. Every 5 minutes and whenever the app comes back to the front, the page asks the server for its start page
   and compares the main script it names with its own. A different one shows a bar at the top, "A new version is

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { post } from "../api.ts";
+import { isUnreachable, subscribeOffline } from "../offline.ts";
 import { canApprove, cardContext, filterPanes, gitLabel, isCollapsibleReply, lastSplit, paneGone, paneTitle, projectOf, runLength, searchHit, searchPanes, sortPanes, timeAgo, tokenSplit, totalsLabel } from "../logic.ts";
 import { groupPanes, groupState, hasSuggestion, holdOrder, nextSuggested, suggestedLabel } from "../groupPanes.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
@@ -206,6 +207,8 @@ interface Props {
 }
 
 export function PaneList({ panes, error, reload }: Props) {
+  // The note at the top already says the dashboard is down; the same failure in red below it is a second voice.
+  const down = useSyncExternalStore(subscribeOffline, isUnreachable);
   const system = usePoll<SystemInfo>("/api/system", 60_000).data;
   // Without tmux the panes live in this dashboard: they work, but a restart takes them and no desktop can attach.
   const inProcess = system?.panes?.backend === "pty";
@@ -312,7 +315,7 @@ export function PaneList({ panes, error, reload }: Props) {
           {filtering && <span className="sub" role="status">{visible.length} of {listed.length}</span>}
         </div>
       )}
-      {error && <div className="error">Could not refresh: {error}</div>}
+      {error && !down && <div className="error">Could not refresh: {error}</div>}
       {!panes && !error && <div className="notice">Loading panes…</div>}
       {panes && visible.length === 0 && (
         <div className="notice">
