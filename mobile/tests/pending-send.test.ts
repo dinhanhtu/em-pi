@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { dropSend, pendingSends, queueSend, resetPendingSends } from "../web/src/pendingSend.ts";
+import { dropSend, pendingSends, queueSend, resetPendingSends, sendNow } from "../web/src/pendingSend.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 afterEach(resetPendingSends);
@@ -35,5 +35,24 @@ describe("queueSend", () => {
     expect(pendingSends().map((i) => [i.state, i.error])).toEqual([["failed", "Pane no longer exists."]]);
     dropSend(pendingSends()[0]!.id);
     expect(pendingSends()).toHaveLength(0);
+  });
+  test("send now goes out at once and the original timer does not send it a second time", async () => {
+    let sent = 0;
+    queueSend("%1", "em", "go on", async () => void sent++, 40);
+    sendNow(pendingSends()[0]!.id);
+    await wait(10);
+    expect(sent).toBe(1);
+    expect(pendingSends()).toHaveLength(0);
+    await wait(60);
+    expect(sent).toBe(1);
+  });
+  test("send now on a send that was undone sends nothing", async () => {
+    let sent = 0;
+    queueSend("%1", "em", "go on", async () => void sent++, 20);
+    const id = pendingSends()[0]!.id;
+    dropSend(id);
+    sendNow(id);
+    await wait(50);
+    expect(sent).toBe(0);
   });
 });
