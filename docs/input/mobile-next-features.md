@@ -23,7 +23,7 @@ Status: `todo` unless marked.
 - Problem: typing on a phone is slow; the same instructions are sent over and over.
 - Goal: one-tap chips in the composer that put a snippet in the input box (a tap fills the box; optional send on tap).
 - Scope: snippets stored server-side like pins (`~/.config/em-pi/snippets.json`, mode 600, shared across devices),
-  add, edit and delete in the UI (reordering is not built: new ones go last). A tap fills the message box; "Send on
+  add, edit, delete and reorder in the UI (new ones go last; ⤒ ↑ ↓ move one, see IM). A tap fills the message box; "Send on
   tap" is a per-device option.
 - Built-in starter set:
   - `commit and push`
