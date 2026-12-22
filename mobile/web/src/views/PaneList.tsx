@@ -15,6 +15,7 @@ import { markGhostSent } from "../ghostSent.ts";
 import { usePressedChipInView } from "../usePressedChip.ts";
 import { stepProject } from "../swipeProject.ts";
 import { useProjectSwipe } from "../useProjectSwipe.ts";
+import { SWIPE_HINT_KEY, SwipeHint } from "../ui/SwipeHint.tsx";
 import { track } from "../usage.ts";
 import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
@@ -256,10 +257,12 @@ export function PaneList({ panes, error, reload }: Props) {
   const nextGhost = nextSuggested(chips, effectiveProject);
   const projectRow = usePressedChipInView(effectiveProject, projects.length >= 2);
   // The project chips were 514 taps in a day, the way the phone moves between projects; a swipe steps along the same row.
+  const [swipeHintSeen, setSwipeHintSeen] = useStoredFlag(SWIPE_HINT_KEY, false);
   useProjectSwipe(projects.length >= 2, (step) => {
     const to = stepProject(chips.map((g) => g.key), effectiveProject, step);
     if (to === undefined) return;
     track("tap", "Swipe to project");
+    setSwipeHintSeen(true); // a swipe proves it was found
     setProjectFilter(to);
   });
   const [scopeOpen, setScopeOpen] = useState(false);
@@ -319,6 +322,7 @@ export function PaneList({ panes, error, reload }: Props) {
           ))}
         </div>
       )}
+      <SwipeHint show={projects.length >= 2 && !swipeHintSeen} onSeen={() => setSwipeHintSeen(true)} />
       {canFind && (findOpen || filtering) && (
         <div className="toolbar">
           <SearchField type="search" autoFocus={!filtering} value={query} placeholder="Find a pane: name, project, words from it" aria-label="Find a pane" onValue={setQuery} count={visible.length} storeKey="search-recent:panes" names={() => [...listed.map((p) => paneTitle(p)), ...projects.map((g) => g.title)]} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
