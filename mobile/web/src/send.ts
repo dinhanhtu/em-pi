@@ -11,6 +11,7 @@ export async function send(url: string, init?: RequestInit): Promise<Response> {
     throw Object.assign(new Error(badReply(0)), { blip: true });
   }
   // The dashboard's own 502s carry JSON; the tunnel's error page does not.
-  setUnreachable(gatewayStatus(res.status) && !(res.headers.get("content-type") ?? "").includes("json"));
+  const gateway = gatewayStatus(res.status) && !(res.headers.get("content-type") ?? "").includes("json");
+  setUnreachable(gateway, gateway && res.status === 530);
   return res;
 }

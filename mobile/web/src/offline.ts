@@ -27,12 +27,16 @@ export function savedTime(headers: { get(name: string): string | null }): number
 // The other way a screen goes stale: the dashboard is restarting (the tunnel answers 502-504 or 530, or nothing comes back at all)
 // and no saved copy covers the route, so the screen just stops updating. 377 such answers in two days of the usage log.
 let unreachable = false;
+let tunnel = false;
 
-/** Any answer from the dashboard clears it; a gateway page or no answer at all sets it. */
-export function setUnreachable(down: boolean): void {
-  if (unreachable === down) return;
+/** Any answer from the dashboard clears it; a gateway page or no answer at all sets it. `tunnelDown`: Cloudflare's 530, the tunnel has no connection to the PC, which a restart of the dashboard does not explain. */
+export function setUnreachable(down: boolean, tunnelDown = false): void {
+  const t = down && tunnelDown;
+  if (unreachable === down && tunnel === t) return;
   unreachable = down;
+  tunnel = t;
   for (const l of listeners) l();
 }
 
 export const isUnreachable = (): boolean => unreachable;
+export const isTunnelDown = (): boolean => tunnel;

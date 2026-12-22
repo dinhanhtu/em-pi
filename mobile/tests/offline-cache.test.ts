@@ -77,7 +77,7 @@ describe("offline note state", () => {
 
 describe("the dashboard being unreachable", () => {
   const { send } = require("../web/src/send.ts") as typeof import("../web/src/send.ts");
-  const { isUnreachable } = require("../web/src/offline.ts") as typeof import("../web/src/offline.ts");
+  const { isTunnelDown, isUnreachable } = require("../web/src/offline.ts") as typeof import("../web/src/offline.ts");
   const real = globalThis.fetch;
   const answer = (status: number, type: string) => async () => new Response("x", { status, headers: { "content-type": type } });
 
@@ -91,6 +91,20 @@ describe("the dashboard being unreachable", () => {
     globalThis.fetch = (async () => { throw new TypeError("Load failed"); }) as unknown as typeof fetch;
     await send("/api/panes").catch(() => {});
     expect(isUnreachable()).toBe(true);
+    globalThis.fetch = real;
+  });
+  test("only Cloudflare's 530 says the tunnel itself is down, and a later answer clears it", async () => {
+    globalThis.fetch = answer(530, "text/html") as unknown as typeof fetch;
+    await send("/api/panes");
+    expect(isUnreachable()).toBe(true);
+    expect(isTunnelDown()).toBe(true);
+    globalThis.fetch = answer(502, "text/html") as unknown as typeof fetch;
+    await send("/api/panes");
+    expect(isUnreachable()).toBe(true);
+    expect(isTunnelDown()).toBe(false);
+    globalThis.fetch = answer(200, "application/json") as unknown as typeof fetch;
+    await send("/api/panes");
+    expect(isUnreachable()).toBe(false);
     globalThis.fetch = real;
   });
   test("the dashboard's own 502 with a JSON body is not an outage", async () => {

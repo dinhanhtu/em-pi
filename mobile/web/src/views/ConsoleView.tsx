@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
@@ -13,6 +13,8 @@ import { GhostLayer } from "../ui/Ghost.tsx";
 import { shellHistory } from "../ui/ghostSources.ts";
 import { useGhost } from "../ui/useGhost.ts";
 import "../ui/console.css";
+import { OfflineNote } from "../ui/OfflineNote.tsx";
+import { isUnreachable, subscribeOffline } from "../offline.ts";
 
 interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; label: string; pinned: boolean; shortened: boolean; share?: { token: string; expires: number } | null }
 interface RecentFile { path: string; mtime: number; size: number }
@@ -122,6 +124,8 @@ export function ConsoleView({ id }: { id: string }) {
   const [line, setLine] = useState(() => takeConsoleDraft() ?? ""); // a command sent here from a reply's code block
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
+  // The note above says the dashboard is down; the same failure in red below it is a second voice.
+  const down = useSyncExternalStore(subscribeOffline, isUnreachable);
   const [recent, setRecent] = useState(false);
   const [full, setFull] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
@@ -314,7 +318,8 @@ export function ConsoleView({ id }: { id: string }) {
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
       {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
-      {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+      <OfflineNote />
+      {(error || (list.error && !down)) && <div className="error" role="alert">{error ?? list.error}</div>}
       {find !== null && (
         <form className="find-bar" role="search" onSubmit={(e) => { e.preventDefault(); step1(1); }}>
           <input type="search" aria-label="Find in the output" placeholder="Find in output…" value={find} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => { setFind(e.target.value); setAtMatch(Infinity); }} />
