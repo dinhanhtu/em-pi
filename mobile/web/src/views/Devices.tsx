@@ -1,4 +1,5 @@
 import { del } from "../api.ts";
+import { connection } from "../connection.ts";
 import { useBarInsets } from "../useBarInsets.ts";
 import { usePoll } from "../hooks.ts";
 import { agoLabel } from "../logic.ts";
@@ -24,6 +25,7 @@ interface Device {
 export function Devices() {
   const app = useBarInsets();
   const list = usePoll<{ devices: Device[] }>("/api/devices");
+  const addresses = usePoll<{ url: string; tailnet?: string | null }>("/api/public-url");
   const [error, setError] = useState<string | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const { ask, node } = useAsk();
@@ -39,6 +41,8 @@ export function Devices() {
     }
   };
 
+  const hostOf = (url?: string | null) => (url ? new URL(url).hostname : null);
+  const via = addresses.data ? connection(location.hostname, hostOf(addresses.data.url), hostOf(addresses.data.tailnet)) : null;
   const others = list.data?.devices.filter((d) => !d.current).length ?? 0;
   const revokeOthers = async () => {
     const what = others === 1 ? "the other device" : `the other ${others} devices`;
@@ -59,6 +63,13 @@ export function Devices() {
       </header>
       <main className="content">
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
+        {via && (
+          <div className="card connection">
+            <strong>Connection: {via.label}</strong>
+            <div className="sub">{via.host}</div>
+            {via.hint && <div className="sub wrap">{via.hint}</div>}
+          </div>
+        )}
         <PairQr onPaired={list.reload} />
         <div className="toolbar chips">
           <button className="chip-btn" data-track="Notification settings" aria-expanded={notifyOpen} onClick={() => setNotifyOpen(!notifyOpen)}>Notifications {notifyOpen ? "\u25b4" : "\u25be"}</button>

@@ -409,6 +409,7 @@ Spec: `specs/002-session-transcripts/`.
   (the card moved, the question left the screen, the answers did not land), the panel reads the terminal again at once
   instead of at the next 3-second poll, and keeps the refusal's message when the same question is still open.
 - **Send now.** While a suggested-message send waits out its 4-second undo time, the strip has a *Now* button beside *Undo* that sends it at once.
+- **Which address you are on.** *Devices* opens with a *Connection* card: *Tailscale*, *Public tunnel*, *Local network* or *This PC*, with the host name. On the public tunnel it names the tailnet address the Android app tries first.
 - **Next ↵ on the project row.** With two or more projects, a *Next ↵* chip beside *All projects* shows the next project (in chip order,
   wrapping round) that has a suggested message ready, so walking them is one tap each; it hides when no other project has one.
 - **Notify when done.** *Notify when done* on a pane's card (or *Notify* in its toolbar) asks for one notification when
