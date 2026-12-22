@@ -46,6 +46,7 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
     setOpen(false);
     run();
   };
+  // Docked in the top bar the chip is the only way to these tools, and "Session totals" was 28 taps a day with nothing logged after it: the labels say what the tap was for.
   const head = (
     <>
         {more ? (
@@ -75,10 +76,10 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
         <div className="bar-detail">
           {docked && (
             <div className="bar-actions" role="group" aria-label="Reading tools">
-              {canTop && <button disabled={busy} onClick={act(onTop)}>First message</button>}
-              {onPins && <button onClick={act(onPins)}>{pins > 0 ? `Pinned ${pins}` : "Pinned"}</button>}
-              <button onClick={act(onSearch)}>Search</button>
-              <button onClick={act(onSelect)}>Select text</button>
+              {canTop && <button data-track="Reading tool: First message" disabled={busy} onClick={act(onTop)}>First message</button>}
+              {onPins && <button data-track="Reading tool: Pinned" onClick={act(onPins)}>{pins > 0 ? `Pinned ${pins}` : "Pinned"}</button>}
+              <button data-track="Reading tool: Search" onClick={act(onSearch)}>Search</button>
+              <button data-track="Reading tool: Select text" onClick={act(onSelect)}>Select text</button>
             </div>
           )}
           {docked && <div className="sub">{label}</div>}
