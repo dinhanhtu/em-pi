@@ -11,7 +11,7 @@ import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
 import { fillBg, fg, PALETTE, paintRow, selectRow, t } from "./theme.ts";
 
-export const TABS = ["panes", "inbox", "sessions", "stats"] as const;
+export const TABS = ["panes", "inbox", "sessions", "stats", "monitor"] as const;
 export const RANGES: StatsRange[] = ["today", "7d", "30d", "all"];
 export type Tab = (typeof TABS)[number];
 

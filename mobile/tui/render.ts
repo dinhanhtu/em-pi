@@ -20,6 +20,7 @@ import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
+import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { routineNames } from "./routine-filter.ts";
@@ -33,7 +34,7 @@ const typedLines = (rows: string[], w: number): string[] =>
 export function renderApp(app: App): string[] {
   const { w, h } = app.size();
   const m = app.mode;
-  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0 };
+  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0, monitor: 0 };
   const ap = app.autopilotUntil ? `Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : null;
   const body = Math.max(3, h - 4);
   let lines: string[];
@@ -182,6 +183,10 @@ export function renderApp(app: App): string[] {
   } else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
+  } else if (app.tab === "monitor") {
+    const projects = projectLines(app.monitor);
+    lines = [...monitorLines(app.monitor, app.sel.monitor, Math.max(6, body - projects.length), w), ...projects];
+    hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · r refresh · Tab switch · q quit`;
   } else {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions);
     const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;
