@@ -34,6 +34,7 @@ import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
 import { routineNames } from "./routine-filter.ts";
+import { hintRows } from "./hint-rows.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
 
@@ -41,7 +42,8 @@ import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems,
 const typedLines = (rows: string[], w: number): string[] =>
   rows.map((r, i) => paintRow(`${t.cyan(r.slice(0, 1))}${t.fg(r.slice(1))}${i === rows.length - 1 ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
 
-export function renderApp(app: App): string[] {
+/** `spare`: rows the hints took beyond the one the layout reserves, so the body is laid out short of them from the start. */
+export function renderApp(app: App, spare = 0): string[] {
   const { w, h } = app.size();
   const m = app.mode;
   const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0, monitor: 0, tasks: 0 };
@@ -50,7 +52,8 @@ export function renderApp(app: App): string[] {
     app.snoozeUntil ? `☾ ${snoozeNotice(app.snoozeUntil)}` : "",
   ].filter(Boolean);
   const ap = notices.length ? notices.join("  ") : null;
-  const body = Math.max(3, h - 4);
+  const body = Math.max(3, h - 4 - spare);
+  const scroll = "from" in m ? { from: m.from, at: (m as { at?: number }).at } : null;
   let lines: string[];
   let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · D devices · q quit";
   if (m.k === "pane") {
@@ -271,8 +274,14 @@ export function renderApp(app: App): string[] {
         ? paintRow(t.muted(" o: one routine's sessions"), w)
         : paintRow("", w);
   const feet = toast ? toastRows(toast, w) : [foot]; // a notice may take rows from the body, never from the hints
+  const keys = hintRows(hint, w).map((r) => paintRow(` ${formatHints(r)}`, w, PALETTE.darkTitanium));
+  // The windows above were cut to one hint row; a longer hint redraws them shorter, so the newest line is not what is lost.
+  if (keys.length - 1 > spare) {
+    if (scroll) Object.assign(m, scroll); // the first draw turned "scrolled to row 27" into "at the bottom" for a window one row longer
+    return renderApp(app, keys.length - 1);
+  }
   const out = [...headerLines(app.tab, badges, app.quota, ap, w), ...lines.slice(0, body - (feet.length - 1))];
-  while (out.length < h - 1 - feet.length) out.push("");
+  while (out.length < h - keys.length - feet.length) out.push("");
   // Nothing may be longer than the terminal is wide, or it wraps and pushes the header off the top.
-  return [...out, ...feet, paintRow(` ${formatHints(hint)}`, w, PALETTE.darkTitanium)].map((l) => clip(l, w));
+  return [...out, ...feet, ...keys].map((l) => clip(l, w));
 }

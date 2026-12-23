@@ -228,13 +228,13 @@ describe("the app", () => {
     let lines = renderApp(app);
     expect(lines).toHaveLength(20);
     expect(lines.every((l) => visible(l) <= 80)).toBe(true);
-    expect(lines[19]).toContain("Enter retry");
+    expect(lines.slice(-2).join(" ")).toContain("Enter retry");
     await press(app, "enter", "n");
     expect(calls).toEqual([]);
     await press(app, "enter", "y");
     expect(calls).toEqual([{ path: "/api/routines/nightly/retry", body: undefined }]);
     await press(app, "down");
-    expect(renderApp(app)[19]).toContain("Enter stop");
+    expect(renderApp(app).slice(-2).join(" ")).toContain("Enter stop");
     await press(app, "enter", "y");
     expect(calls[1]).toEqual({ path: "/api/routines/sync/stop", body: undefined });
   });
@@ -246,10 +246,10 @@ describe("the app", () => {
     const app = make({ "/api/panes": [p1, shell], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } });
     await app.poll();
     expect(renderApp(app).join("\n")).not.toContain("srv");
-    expect(renderApp(app)[19]).toContain("a all");
+    expect(renderApp(app).slice(-2).join(" ")).toContain("a all");
     await press(app, "a");
     expect(renderApp(app).join("\n")).toContain("srv");
-    expect(renderApp(app)[19]).toContain("a agents");
+    expect(renderApp(app).slice(-2).join(" ")).toContain("a agents");
     await press(app, "a", "p");
     expect(calls[0]).toEqual({ path: "/api/panes/%251/pin", body: { pinned: true } });
     p1.pinnedAt = 123;
