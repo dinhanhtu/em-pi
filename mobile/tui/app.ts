@@ -31,6 +31,7 @@ import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
+import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
 import type { AlertItem, Pin } from "../web/src/types.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
@@ -122,6 +123,7 @@ export class App {
   range: StatsRange = "7d";
   quota: Quota | null = null;
   autopilotUntil: number | null = null;
+  snoozeUntil: number | null = null;
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
@@ -150,18 +152,20 @@ export class App {
   }
 
   async poll(): Promise<void> {
-    const [panes, gates, runs, quota, ap] = await Promise.all([
+    const [panes, gates, runs, quota, ap, snooze] = await Promise.all([
       this.run(() => this.api.get<{ panes?: Pane[] } | Pane[]>("/api/panes")),
       this.run(() => this.api.get<{ gates: GateItem[] }>("/api/gates")),
       this.run(() => this.api.get<{ runs: RoutineRun[]; known?: KnownRoutine[] }>("/api/routines")),
       this.run(() => this.api.get<Quota>("/api/quota")),
       this.run(() => this.api.get<{ active: boolean; settings: { until: number | null } }>("/api/autopilot")),
+      this.api.get<{ until?: unknown }>(SNOOZE_PATH).catch(() => undefined), // a missing answer keeps what the header shows
     ]);
     if (panes) this.panes = Array.isArray(panes) ? panes : (panes.panes ?? []);
     if (gates) this.gates = gates.gates.filter((g) => g.status === "open");
     if (runs) (this.runs = runs.runs), (this.known = runs.known ?? this.known);
     if (quota) this.quota = quota;
     if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
+    if (snooze) this.snoozeUntil = snoozeEnd(snooze);
     void this.loadSpend();
     if (this.tab === "monitor" && this.mode.k === "list") void this.loadMonitor(); // the list is the one thing here that moves while it is watched
     if (this.tab === "tasks" && this.mode.k === "list") void this.loadTasks();
@@ -407,6 +411,13 @@ export class App {
     await this.poll();
   }
 
+  private async snooze(minutes: 60 | 240): Promise<void> {
+    const done = await this.run(() => changeSnooze(this.api, this.snoozeUntil, minutes));
+    if (!done) return;
+    this.snoozeUntil = done.until;
+    this.say(done.note);
+  }
+
   /** `pasted`: the key came in one write with others, so it is not a command to the usage log. */
   key(k: string, pasted = false): void {
     this.usage?.screen(where(this));
@@ -516,6 +527,7 @@ export class App {
       this.say(this.project === null ? "All projects." : projectNote(this.chips(), this.project));
     } else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), (this.routineSpend = []), await this.loadStats();
     else if (k === "A") await this.autopilot();
+    else if (k === "z" || k === "Z") await this.snooze(k === "z" ? 60 : 240);
     else if (k === "a" && this.tab === "panes") {
       this.showAll = !this.showAll;
       this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");

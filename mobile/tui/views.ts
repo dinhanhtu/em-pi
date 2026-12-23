@@ -64,7 +64,7 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
     })
     .join(t.border(" │ "));
   const top = q ? `${tabs}  ${q}` : tabs;
-  const sep = autopilot ? paintRow(t.orange(` ⚡ ${autopilot}`), w, PALETTE.warnBg) : t.border("─".repeat(w));
+  const sep = autopilot ? paintRow(t.orange(` ${autopilot}`), w, PALETTE.warnBg) : t.border("─".repeat(w));
   return [paintRow(top, w, PALETTE.darkTitanium), sep];
 }
 

@@ -27,6 +27,7 @@ import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
 import { pinLines, pinsHint } from "./pins.ts";
+import { snoozeNotice } from "./snooze.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
@@ -39,10 +40,14 @@ export function renderApp(app: App): string[] {
   const { w, h } = app.size();
   const m = app.mode;
   const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0, monitor: 0, tasks: 0 };
-  const ap = app.autopilotUntil ? `Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : null;
+  const notices = [
+    app.autopilotUntil ? `⚡ Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : "",
+    app.snoozeUntil ? `☾ ${snoozeNotice(app.snoozeUntil)}` : "",
+  ].filter(Boolean);
+  const ap = notices.length ? notices.join("  ") : null;
   const body = Math.max(3, h - 4);
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · q quit";
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
