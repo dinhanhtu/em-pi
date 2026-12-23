@@ -4,7 +4,6 @@ import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
 import { searchKey, startSearch } from "../tui/content-search.ts";
 import { renderApp } from "../tui/render.ts";
-import { stripAnsi } from "../tui/visual.ts";
 
 const found: Found = {
   results: [
@@ -48,7 +47,7 @@ describe("searching inside sessions from the Sessions tab", () => {
       await Bun.sleep(5);
     }
   };
-  const screen = (app: App) => stripAnsi(renderApp(app).join("\n")); // the words searched for are coloured, which splits a row
+  const screen = (app: App) => renderApp(app).join("\n").replace(/\x1b\[[0-9;]*m/g, ""); // the words searched for are coloured, which splits a row
 
   test("a query under two letters is not sent, and Tab changes the agent without searching an empty box", () => {
     const s = startSearch();
