@@ -88,7 +88,7 @@ describe("finding text in a captured screen", () => {
     await press("esc");
     if (app.mode.k !== "pane") throw new Error("not in a pane");
     expect(app.mode.find).toBeUndefined();
-    expect(plain(renderApp(app).join("\n"))).toContain("↑↓ scroll"); // the usual hint is back
+    expect(plain(renderApp(app).join("\n"))).toContain("scroll │ i type"); // the usual hint is back
     await press("n"); // and now n goes to the pane again
     expect(sent).toEqual([{ path: "/api/panes/rx%3Aa1b2c3/key", body: { key: "n" } }]);
   });

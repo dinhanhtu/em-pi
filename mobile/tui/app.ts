@@ -14,6 +14,7 @@ import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } fr
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
+import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
@@ -44,6 +45,7 @@ export type Mode =
       typing: string | null;
       later?: Later;
       model?: ModelBox;
+      pin?: PinBox;
       approval?: PaneApproval;
       ask?: PaneAsk;
       keys?: boolean;
@@ -103,6 +105,7 @@ export class App {
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
+  private pinFor: string | null = null; // the pane whose account pin is waiting for an idle agent
   private modelFor: string | null = null; // the pane whose model change is waiting for an idle agent
   private compactFor: string | null = null; // the pane whose compaction is waiting for an idle agent
 
@@ -830,6 +833,7 @@ export class App {
     const id = encodeURIComponent(m.id);
     if (m.later) return this.laterKey(m, m.later, k);
     if (m.model) return this.modelBoxKey(m, m.model, k);
+    if (m.pin) return this.pinBoxKey(m, m.pin, k);
     if (m.keys) {
       if (k === KEYS_EXIT) m.keys = false;
       else if (paneKeyName(k)) {
@@ -896,6 +900,7 @@ export class App {
     else if (k === "l") this.openLater(m);
     else if (k === "M") this.openModel(m);
     else if (k === "C") this.askCompact(m);
+    else if (k === "P") await this.openPin(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
       else this.say("Only a pane running an agent has a transcript.", true);
@@ -999,6 +1004,34 @@ export class App {
     if (end === "done") this.say(`Model changed to ${step.model}.`);
     else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press M again when it is idle.", true);
     else if (end === "stopped") this.say("Left the pane: the model was not changed.", true);
+    if (!left()) await this.peek();
+  }
+
+  private async openPin(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    if (this.paneAgent(m.id) !== "omp") return this.say("Only an omp pane can pin an account; Claude Code uses the one it is signed in with.", true);
+    if (this.pinFor === m.id) return this.say(pinWaiting, true);
+    const acc = await this.run(() => this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`));
+    if (!acc || this.mode !== m) return;
+    const box = startPin(acc);
+    if (!box) return this.say("omp is not signed in with an account to choose from.", true);
+    m.find = undefined;
+    m.pin = box;
+  }
+
+  /** Choose with the arrows, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
+  private async pinBoxKey(m: Extract<Mode, { k: "pane" }>, box: PinBox, k: string): Promise<void> {
+    const step = pinKey(box, k);
+    if (step === "choosing") return;
+    m.pin = undefined;
+    if (step === "cancel") return;
+    this.pinFor = m.id;
+    const left = () => this.mode.k !== "pane" || this.mode.id !== m.id;
+    let told = false;
+    const end = await this.run(() => pinAccount(this.api, m.id, step.account, { stopped: left, onWaiting: () => told || ((told = true), this.say(pinWaiting)) }));
+    this.pinFor = null;
+    if (end === "done") this.say(`Pinned ${step.account}.`);
+    else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press P again when it is idle.", true);
+    else if (end === "stopped") this.say("Left the pane: the account was not pinned.", true);
     if (!left()) await this.peek();
   }
 
