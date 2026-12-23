@@ -25,6 +25,7 @@ import { taskHead, taskLines } from "./tasks.ts";
 import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
+import { pinLines, pinsHint } from "./pins.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
@@ -89,6 +90,9 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "search") {
     lines = searchLines(m, body, w);
     hint = searchHint(m);
+  } else if (m.k === "pins") {
+    lines = pinLines(m, body, w);
+    hint = pinsHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
@@ -196,7 +200,7 @@ export function renderApp(app: App): string[] {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions);
     const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;
     const openCur = cur ? app.openSessions.get(cur.id) : undefined;
-    hint = `↑↓ read${openCur ? " · p pane" : ""} · h hand over · R resume · f search inside · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
+    hint = `↑↓ read${openCur ? " · p pane" : ""} · h hand over · R resume · f search inside · P pinned · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
   }
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
