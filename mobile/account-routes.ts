@@ -8,6 +8,7 @@ import { detectAccount, detectKey, detectedFor, stillAnswers } from "./detect-ac
 import { accountFor, pinChoices, readActive } from "./pane-account.ts";
 import { freshQuota } from "./quota-refresh.ts";
 import { lastModelProvider } from "./omp-model.ts";
+import { paneCompactions } from "./pane-compactions.ts";
 import { paneContext } from "./pane-context.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { resolve } from "./screen.ts";
@@ -28,7 +29,9 @@ export async function handleAccount(req: Request, url: URL, token: string | null
   if ("ok" in r) return fail(r.status, r.error);
   if (!r.agent) return fail(403, "This pane is not running an agent.");
   const active = r.agent === "omp" ? readActive(paneId) : null;
-  const file = r.agent === "omp" && !active && r.target ? (await sessionForPane(r.pane, r.target))?.file : undefined;
+  const sessionFile = r.agent === "omp" && r.target ? (await sessionForPane(r.pane, r.target))?.file : undefined;
+  const file = active ? undefined : sessionFile;
+  const compactions = sessionFile ? await paneCompactions(sessionFile) : null;
   const modelProvider = file ? lastModelProvider(file) : null;
   const saved = r.agent === "omp" && !active ? detectedFor(detectKey(paneId, file)) : null;
   // An answer given before a switch of provider is a different account's: it is not shown, and asking again replaces it.
@@ -37,5 +40,5 @@ export async function handleAccount(req: Request, url: URL, token: string | null
   const snap = await freshQuota();
   const account = accountFor(r.agent, active, snap, modelProvider, detected);
   const pins = r.agent === "omp" ? pinChoices(snap) : [];
-  return Response.json({ ok: true, ...account, ...(pins.length ? { pinChoices: pins } : {}), ...(context ? { context } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active ? { canDetect: true } : {}) });
+  return Response.json({ ok: true, ...account, ...(pins.length ? { pinChoices: pins } : {}), ...(context ? { context } : {}), ...(compactions ? { compactions } : {}), ...(detected ? { detectedAt: detected.at } : {}), ...(r.agent === "omp" && r.target && !active ? { canDetect: true } : {}) });
 }

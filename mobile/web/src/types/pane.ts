@@ -98,6 +98,8 @@ export interface PaneAccount {
   candidates?: { label: string; windows: QuotaWindow[] }[];
   /** How full the agent's context is; window is null where the model's is unknown. */
   context?: { tokens: number; window: number | null; model: string | null };
+  /** How often this omp session's context was compacted lately; absent when it was not in the last day. */
+  compactions?: { lastHour: number; last24h: number; lastAt: number };
   /** Anthropic accounts an omp pane can be moved to (`value` is what /session pin takes). */
   pinChoices?: { value: string; label: string; windows: QuotaWindow[] }[];
   /** An omp that has not published its account, which can be asked. */

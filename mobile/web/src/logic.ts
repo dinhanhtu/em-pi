@@ -268,7 +268,7 @@ export const contextPercent = (c: { tokens: number; window: number | null }): nu
 export const contextTone = (percent: number): QuotaTone => (percent < 70 ? "ok" : percent < 90 ? "warn" : "bad");
 
 /** The collapsed account strip: who, and the few numbers worth seeing without opening it. */
-export function accountSummary(a: { agent: string; provider: string | null; account: string | null; windows: { key: string; remaining: number; resetsAt?: number | null }[]; candidates?: unknown[]; canDetect?: boolean; context?: { tokens: number; window: number | null } }, now = Date.now()): { who: string; parts: { text: string; tone: QuotaTone }[] } {
+export function accountSummary(a: { agent: string; provider: string | null; account: string | null; windows: { key: string; remaining: number; resetsAt?: number | null }[]; candidates?: unknown[]; canDetect?: boolean; context?: { tokens: number; window: number | null }; compactions?: { lastHour: number } }, now = Date.now()): { who: string; parts: { text: string; tone: QuotaTone }[] } {
   const who = [a.agent, a.provider && a.provider !== a.agent ? a.provider : null, a.account].filter(Boolean).join(" \u00b7 ");
   // A window that is running low says when it refills, which is the reason to open the strip; a healthy one needs no date.
   const parts: { text: string; tone: QuotaTone }[] = a.windows.map((w) => {
@@ -279,7 +279,17 @@ export function accountSummary(a: { agent: string; provider: string | null; acco
   else if (parts.length === 0 && a.canDetect) parts.push({ text: "account not known", tone: "warn" });
   const c = cardContext(a.context);
   if (c) parts.push(c);
+  const k = compactedPart(a.compactions);
+  if (k) parts.push(k);
   return { who, parts };
+}
+
+/** Compactions within an hour that say the room fills straight back up: one is routine, two are a pattern worth a fresh session. */
+export const COMPACTED_WARN = 2;
+
+/** "compacted 3\u00d7 in 1h" in a warning tone once the hour holds enough of them; null before. */
+export function compactedPart(c: { lastHour: number } | null | undefined): { text: string; tone: QuotaTone } | null {
+  return c && c.lastHour >= COMPACTED_WARN ? { text: `compacted ${c.lastHour}\u00d7 in 1h`, tone: "warn" } : null;
 }
 
 /** Where an agent whose window is unknown (Claude Code logs no suffix for a 1M model) starts to be worth compacting; the Compact button uses it too. */

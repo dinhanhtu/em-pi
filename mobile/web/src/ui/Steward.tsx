@@ -33,7 +33,7 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
   const [open, setOpen] = useStoredFlag("steward-open", false);
   const prefs = useStewardPrefs();
   const { speaking, speak, toggle } = useSpeaker();
-  const parts = glanceParts({ model: account.data?.context?.model ?? null, context: account.data?.context, git });
+  const parts = glanceParts({ model: account.data?.context?.model ?? null, context: account.data?.context, compactions: account.data?.compactions, git });
   const hint = statusHint(status, since, runStart);
   const slots = useBarSlots();
 

@@ -157,8 +157,8 @@ export function readEvents(s: Sources): CompactionEvent[] {
 
 const passes = new Map<string, { running: Promise<unknown> | null; finished: number }>();
 
-/** The report for the last `days` days. The log is brought up to date at most every 30 s, and requests that arrive meanwhile share one pass. */
-export async function compactionSummary(days: number, s = defaultSources(), now = Date.now()): Promise<CompactionSummary> {
+/** Everything in the log, brought up to date at most every 30 s; requests that arrive meanwhile share one pass. */
+export async function refreshedEvents(s = defaultSources(), now = Date.now()): Promise<CompactionEvent[]> {
   let pass = passes.get(s.dir);
   if (!pass) passes.set(s.dir, (pass = { running: null, finished: 0 }));
   const p = pass;
@@ -171,5 +171,10 @@ export async function compactionSummary(days: number, s = defaultSources(), now 
       });
   }
   await p.running;
-  return summarize(readEvents(s), days, now);
+  return readEvents(s);
+}
+
+/** The report for the last `days` days. */
+export async function compactionSummary(days: number, s = defaultSources(), now = Date.now()): Promise<CompactionSummary> {
+  return summarize(await refreshedEvents(s, now), days, now);
 }

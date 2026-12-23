@@ -182,6 +182,10 @@ describe("the collapsed account strip", () => {
     expect(accountSummary({ agent: "omp", provider: null, account: null, windows: [], candidates: [{}, {}] }).parts).toEqual([{ text: "account not known", tone: "warn" }]);
     expect(accountSummary({ agent: "omp", provider: null, account: null, windows: [], canDetect: true }).parts[0]!.text).toBe("account not known");
   });
+  test("two compactions in the last hour add a warning; one does not", () => {
+    expect(accountSummary({ ...base, compactions: { lastHour: 3 } }).parts.at(-1)).toEqual({ text: "compacted 3\u00d7 in 1h", tone: "warn" });
+    expect(accountSummary({ ...base, compactions: { lastHour: 1 } }).parts.map((p) => p.text)).toEqual(["5h 97%", "7d 64%"]);
+  });
   test("an agent whose context window is unknown shows its size alone; one without a context shows none", () => {
     expect(accountSummary({ agent: "claude", provider: null, account: "Claude", windows: [], context: { tokens: 150000, window: null } }).parts).toEqual([{ text: "context 150K", tone: "ok" }]);
     expect(accountSummary({ agent: "agy", provider: null, account: "agy", windows: [win("5h", 80)] }).parts).toEqual([{ text: "5h 80%", tone: "ok" }]);

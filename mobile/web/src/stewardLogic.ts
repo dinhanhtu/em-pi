@@ -1,4 +1,4 @@
-import { cardContext, paneTitle, shortModel, type QuotaTone } from "./logic.ts";
+import { cardContext, compactedPart, paneTitle, shortModel, type QuotaTone } from "./logic.ts";
 import type { Pane, Status } from "./types.ts";
 
 /** The user's own `tiny` role: answers in about 3 s and spends none of the Anthropic quota that the agents run on. */
@@ -13,14 +13,17 @@ export interface Glance {
   model: string | null;
   context: { tokens: number; window: number | null } | null | undefined;
   git: { branch: string | null; head: string | null; changed: number; ahead: number; behind: number } | null | undefined;
+  compactions?: { lastHour: number } | null;
 }
 
-/** The facts that are always on the steward's line: model, context fill and the folder's git state. */
+/** The facts that are always on the steward's line: model, context fill, repeated compactions and the folder's git state. */
 export function glanceParts(g: Glance): Part[] {
   const parts: Part[] = [];
   if (g.model) parts.push({ text: shortModel(g.model), tone: "ok" });
   const ctx = cardContext(g.context);
   if (ctx) parts.push(ctx);
+  const k = compactedPart(g.compactions);
+  if (k) parts.push(k);
   if (g.git) parts.push({ text: `${g.git.branch ?? g.git.head ?? "detached"}${g.git.changed ? ` \u00b1${g.git.changed}` : ""}${g.git.ahead ? ` \u2191${g.git.ahead}` : ""}`, tone: "ok" });
   return parts;
 }

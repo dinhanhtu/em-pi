@@ -1,5 +1,5 @@
 import { usePoll, useStoredFlag } from "../hooks.ts";
-import { accountSummary, contextLabel, contextPercent, contextTone, shortModel, timeAgo } from "../logic.ts";
+import { accountSummary, COMPACTED_WARN, contextLabel, contextPercent, contextTone, shortModel, timeAgo } from "../logic.ts";
 import type { PaneAccount as Account } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 import { Meter } from "./QuotaStrip.tsx";
@@ -57,6 +57,9 @@ export function PaneAccount({ paneId, inline = false }: { paneId: string; inline
             </>
           )}
         </div>
+      )}
+      {data.compactions && data.compactions.lastHour >= COMPACTED_WARN && (
+        <div className="pane-account-note">Compacted {data.compactions.lastHour} times in the last hour: the context fills back up fast, so a fresh session may serve better.</div>
       )}
       {data.note && <div className="pane-account-note">{data.note}</div>}
       {age !== null && age > 300000 && shown && <div className="quota-stale">Quota numbers are {timeAgo(data.fetchedAt! * 1000)} old</div>}

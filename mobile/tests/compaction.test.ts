@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agyCompactions, parseClaudeLine, parseOmpLine, summarize, type CompactionEvent } from "../compaction-parse.ts";
+import { compactionsOf } from "../pane-compactions.ts";
 import { readEvents, scanFile, updateLog, type Sources } from "../compaction-scan.ts";
 
 const omp = (id: string, ts: string, before: number, after: number | null, method = "remote") =>
@@ -102,5 +103,18 @@ describe("the scan", () => {
     writeFileSync(f, `${omp("b1", "2026-12-01T13:00:00Z", 3000, 900)}\n`); // shorter than before
     expect(await updateLog(s, now)).toBe(1);
     expect(readEvents(s)).toHaveLength(3);
+  });
+});
+
+describe("one pane's compactions", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const ev = (id: string, agoMin: number, session = "mine", agent: CompactionEvent["agent"] = "omp"): CompactionEvent =>
+    ({ id, ts: now - agoMin * 60_000, agent, kind: "remote", project: "p", session, before: 100, after: 50 });
+  test("counts this session's compactions in the hour and the day, and when the latest was", () => {
+    const r = compactionsOf([ev("a", 10), ev("b", 50), ev("c", 90), ev("d", 30 * 60)], "mine", now);
+    expect(r).toEqual({ lastHour: 2, last24h: 3, lastAt: now - 10 * 60_000 });
+  });
+  test("another session's, another agent's and older ones do not count; none at all is null", () => {
+    expect(compactionsOf([ev("a", 5, "other"), ev("b", 5, "mine", "claude"), ev("c", 25 * 60)], "mine", now)).toBeNull();
   });
 });

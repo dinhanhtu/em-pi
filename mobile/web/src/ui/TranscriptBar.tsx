@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { compact, money, splitLabel, tokenSplit, totalsLabel } from "../logic.ts";
 import type { SessionRow } from "../types.ts";
@@ -33,6 +33,16 @@ export function TranscriptBar({ totals, children, canTop, busy, pins = 0, onSear
   onPins?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // The figures were opened to be looked at, then closed again with a second tap on the chip (30 of 76 taps after "Session totals" were
+  // that): any touch outside the details, whether it scrolls the transcript or presses something, closes them and is still its own action.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (e.target instanceof Element && !e.target.closest(".bar-detail, .bar-summary")) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   const split = totals ? splitLabel(totals) : "";
   const subs = children?.length ?? 0;
   const label = totals && totals.tokens > 0 ? totalsLabel(totals) : "Session";

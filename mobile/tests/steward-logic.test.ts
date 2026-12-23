@@ -11,6 +11,11 @@ describe("glanceParts", () => {
   test("what is not known is left out", () => {
     expect(glanceParts({ model: null, context: undefined, git: null })).toEqual([]);
   });
+  test("repeated compactions sit between the context and git; a single one is left out", () => {
+    const g = { model: null, context: { tokens: 100, window: 1000 }, git: { branch: "main", head: null, changed: 0, ahead: 0, behind: 0 } };
+    expect(glanceParts({ ...g, compactions: { lastHour: 2 } }).map((p) => p.text)).toEqual(["context 10%", "compacted 2\u00d7 in 1h", "main"]);
+    expect(glanceParts({ ...g, compactions: { lastHour: 1 } }).map((p) => p.text)).toEqual(["context 10%", "main"]);
+  });
 });
 
 describe("announce", () => {
