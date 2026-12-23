@@ -48,6 +48,10 @@ export class Api {
     return this.read<T>(await this.send(path, { method: "POST", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
   }
 
+  async del<T = { ok: boolean }>(path: string): Promise<T> {
+    return this.read<T>(await this.send(path, { method: "DELETE", headers: this.headers() }));
+  }
+
   /** The notifications the server would push, as they happen; reconnects until `signal` aborts. */
   async watch(onEvent: (e: { title: string; body: string; kind?: string | null }) => void, signal: AbortSignal): Promise<void> {
     for (let wait = 1000; !signal.aborted; wait = Math.min(wait * 2, 30_000)) {

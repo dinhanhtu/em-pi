@@ -1,0 +1,77 @@
+// The phone's Devices screen in the text client: the phones and browsers paired with the dashboard, and the revoke that signs a
+// lost one out. Pairing a new one (the QR code) stays on the phone. A client that signed in with the shared token is no paired
+// device itself, so "the others" is every pairing here; the server says which one is this client's when it has a device token.
+
+import { agoLabel } from "../web/src/logic.ts";
+import type { Api } from "./api.ts";
+import { selectRow, t } from "./theme.ts";
+import { windowStart } from "./views.ts";
+
+export const DEVICES_PATH = "/api/devices";
+
+export interface DeviceItem {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastSeen: number;
+  current: boolean;
+}
+
+export interface DevicesState {
+  devices: DeviceItem[];
+  sel: number;
+}
+
+export const startDevices = (devices: DeviceItem[]): DevicesState => ({ devices, sel: 0 });
+
+/** ↑↓ choose; "revoke" and "revokeOthers" are for the caller to confirm and send. */
+export function devicesKey(s: DevicesState, k: string): "back" | "revoke" | "revokeOthers" | "reload" | null {
+  const last = Math.max(0, s.devices.length - 1);
+  if (k === "q" || k === "esc") return "back";
+  if (k === "r") return "reload";
+  if (k === "x") return s.devices.length ? "revoke" : null; // not Enter: signing a device out is never the key that opens things
+  if (k === "X") return s.devices.some((d) => !d.current) ? "revokeOthers" : null;
+  if (k === "up" || k === "k") s.sel = Math.max(0, s.sel - 1);
+  else if (k === "down" || k === "j") s.sel = Math.min(last, s.sel + 1);
+  else if (k === "g") s.sel = 0;
+  else if (k === "G") s.sel = last;
+  return null;
+}
+
+/** The question the phone asks before it signs a device out. */
+export const revokeQuestion = (d: DeviceItem): string => `Revoke ${d.name}? ${d.current ? "That is this client: it is signed out." : "It is signed out."} (y/n)`;
+
+export function revokeOthersQuestion(devices: DeviceItem[]): string {
+  const n = devices.filter((d) => !d.current).length;
+  return `Revoke ${n === 1 ? "the other device" : `the other ${n} devices`}? ${n === 1 ? "It is" : "They are"} signed out. (y/n)`;
+}
+
+/** Signs one device out, or every one but this client's; the list as the server now has it. */
+export async function revoke(api: Api, d: DeviceItem | null): Promise<DeviceItem[]> {
+  await api.del(d ? `${DEVICES_PATH}/${d.id}` : DEVICES_PATH);
+  return (await api.get<{ devices: DeviceItem[] }>(DEVICES_PATH)).devices;
+}
+
+/** Keeps the cursor on a row after the list changed under it. */
+export function setDevices(s: DevicesState, devices: DeviceItem[]): void {
+  s.devices = devices;
+  s.sel = Math.min(s.sel, Math.max(0, devices.length - 1));
+}
+
+export function deviceLines(s: DevicesState, rows: number, w: number, now = Date.now()): string[] {
+  const head = [`  ${t.accent("Paired devices")}  ${t.muted(String(s.devices.length))}`];
+  if (!s.devices.length) return [...head, t.muted("  No paired devices yet. This client signed in with the access token.")];
+  const room = Math.max(1, Math.floor((rows - head.length) / 2));
+  const first = windowStart(s.sel, s.devices.length, room * 2, 2);
+  const body = s.devices.slice(first, first + room).flatMap((d, n) => {
+    const on = first + n === s.sel;
+    return [
+      selectRow(`${t.fg(d.name)}${d.current ? `  ${t.cyan("this client")}` : ""}`, on, w),
+      selectRow(`  ${t.muted(`Paired ${agoLabel(d.createdAt, now)} · last seen ${agoLabel(d.lastSeen, now)}`)}`, on, w),
+    ];
+  });
+  return [...head, ...body];
+}
+
+export const devicesHint = (s: DevicesState): string =>
+  `↑↓ choose · x revoke${s.devices.filter((d) => !d.current).length > 1 ? " · X revoke the others" : ""} · r read again · q back`;

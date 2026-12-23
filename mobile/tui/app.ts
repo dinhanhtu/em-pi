@@ -31,6 +31,7 @@ import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
+import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
 import type { AlertItem, Pin } from "../web/src/types.ts";
@@ -79,6 +80,7 @@ export type Mode =
   | ({ k: "search" } & SearchState)
   | ({ k: "pins" } & PinsState)
   | ({ k: "alerts" } & AlertsState)
+  | ({ k: "devices" } & DevicesState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -461,6 +463,7 @@ export class App {
     if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "pins") return this.pinsKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
+    if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "diff") return this.diffKey(m, k);
@@ -546,6 +549,7 @@ export class App {
     else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
     else if (k === "P" && this.tab === "sessions") await this.openPins();
     else if (k === "!") await this.openAlerts();
+    else if (k === "D") await this.openDevices();
     else if (k === "p" && this.tab === "sessions") {
       const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
       if (s) await this.openSessionPane(s.id);
@@ -1091,6 +1095,36 @@ export class App {
     const p = this.panes.find((x) => x.paneId === to.pane);
     if (p) await this.openPane(p);
     else this.say("That pane has closed.", true);
+  }
+
+  private async openDevices(): Promise<void> {
+    const r = await this.run(() => this.api.get<{ devices: DeviceItem[] }>(DEVICES_PATH));
+    if (r) this.mode = { k: "devices", ...startDevices(r.devices) };
+  }
+
+  /** The paired devices: `x` signs the chosen one out and `X` every other, each after a yes; `r` reads the list again. */
+  private async devicesKey(m: Extract<Mode, { k: "devices" }>, k: string): Promise<void> {
+    const step = devicesKey(m, k);
+    if (step === "back") return void (this.mode = { k: "list" });
+    const d = m.devices[m.sel];
+    const reload = async () => {
+      const r = await this.run(() => this.api.get<{ devices: DeviceItem[] }>(DEVICES_PATH));
+      if (r) setDevices(m, r.devices);
+    };
+    if (step === "reload") return reload();
+    if (step !== "revoke" && step !== "revokeOthers") return;
+    const one = step === "revoke" ? d : null;
+    this.mode = {
+      k: "confirm",
+      text: one ? revokeQuestion(one) : revokeOthersQuestion(m.devices),
+      back: m,
+      run: async () => {
+        const left = await this.run(() => revoke(this.api, one ?? null));
+        if (!left) return;
+        setDevices(m, left);
+        this.say(one ? `Signed out ${one.name}.` : "Signed out the other devices.");
+      },
+    };
   }
 
   /** The agents a quota-stopped routine offers: ↑↓ choose, Enter sets it and retries, Esc back. */

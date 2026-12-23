@@ -26,6 +26,7 @@ import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
+import { deviceLines, devicesHint } from "./devices.ts";
 import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
 import { routineNames } from "./routine-filter.ts";
@@ -47,7 +48,7 @@ export function renderApp(app: App): string[] {
   const ap = notices.length ? notices.join("  ") : null;
   const body = Math.max(3, h - 4);
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · q quit";
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · D devices · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
@@ -102,6 +103,9 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "alerts") {
     lines = alertLines(m, body, w);
     hint = alertsHint(m);
+  } else if (m.k === "devices") {
+    lines = deviceLines(m, body, w);
+    hint = devicesHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
