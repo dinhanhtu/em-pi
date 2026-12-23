@@ -30,8 +30,9 @@ import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
+import { ALERTS_PATH, alertsKey, alertTarget, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
-import type { Pin } from "../web/src/types.ts";
+import type { AlertItem, Pin } from "../web/src/types.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
@@ -76,6 +77,7 @@ export type Mode =
   | { k: "gate"; form: Form }
   | ({ k: "search" } & SearchState)
   | ({ k: "pins" } & PinsState)
+  | ({ k: "alerts" } & AlertsState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -447,6 +449,7 @@ export class App {
     if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "pins") return this.pinsKey(m, k);
+    if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "diff") return this.diffKey(m, k);
@@ -530,6 +533,7 @@ export class App {
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
     else if (k === "P" && this.tab === "sessions") await this.openPins();
+    else if (k === "!") await this.openAlerts();
     else if (k === "p" && this.tab === "sessions") {
       const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
       if (s) await this.openSessionPane(s.id);
@@ -1056,6 +1060,25 @@ export class App {
     const pin = step === "open" ? shownPins(m)[m.sel] : undefined;
     const r = pin && (await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(pinPath(pin))));
     if (pin && r && this.mode === m) this.mode = { k: "read", id: pin.session, title: pin.title || pin.project || pin.session.slice(0, 8), entries: r.entries, cursor: r.cursor, from: 0, back: m };
+  }
+
+  private async openAlerts(): Promise<void> {
+    const r = await this.run(() => this.api.get<{ alerts: AlertItem[] }>(ALERTS_PATH));
+    if (r) this.mode = { k: "alerts", ...startAlerts(r.alerts) };
+  }
+
+  /** The recent alerts: ↑↓ choose, `/` filters, `H` keeps the held ones, Enter opens the pane or screen an alert was about. */
+  private async alertsKey(m: Extract<Mode, { k: "alerts" }>, k: string): Promise<void> {
+    const step = alertsKey(m, k);
+    if (step === "back") return void (this.mode = { k: "list" });
+    const to = step === "open" ? alertTarget(shownAlerts(m)[m.sel]!) : undefined;
+    if (step !== "open") return;
+    if (!to) return this.say("That alert has nowhere to open.", true);
+    this.mode = { k: "list" };
+    if ("tab" in to) return void (this.tab = to.tab);
+    const p = this.panes.find((x) => x.paneId === to.pane);
+    if (p) await this.openPane(p);
+    else this.say("That pane has closed.", true);
   }
 
   /** The agents a quota-stopped routine offers: ↑↓ choose, Enter sets it and retries, Esc back. */

@@ -25,6 +25,7 @@ import { taskHead, taskLines } from "./tasks.ts";
 import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
+import { alertLines, alertsHint } from "./alerts.ts";
 import { pinLines, pinsHint } from "./pins.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
@@ -93,6 +94,9 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "pins") {
     lines = pinLines(m, body, w);
     hint = pinsHint(m);
+  } else if (m.k === "alerts") {
+    lines = alertLines(m, body, w);
+    hint = alertsHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
@@ -195,7 +199,7 @@ export function renderApp(app: App): string[] {
   } else if (app.tab === "monitor") {
     const projects = projectLines(app.monitor);
     lines = [...monitorLines(app.monitor, app.sel.monitor, Math.max(6, body - projects.length), w), ...projects];
-    hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · r refresh · Tab switch · q quit`;
+    hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · ! alerts · r refresh · Tab switch · q quit`;
   } else {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions);
     const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;
