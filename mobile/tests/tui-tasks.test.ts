@@ -95,3 +95,57 @@ describe("the Tasks tab in the text client", () => {
     expect(app.toast?.text).toBe("Sent T1.");
   });
 });
+
+describe("a task read in full from the Tasks tab", () => {
+  const detail = (notes: string | null) => ({ task_id: "T1", feature_slug: "f", phase: "build", file_path: null, status: "todo", notes, time_spent_mins: 90, human_time_mins: null, total_tokens: null, tokens_estimated: false, implementer: null, lane: null, updated_at: null });
+  const make = () => {
+    const posts: [string, unknown][] = [];
+    let notes: string | null = "first note";
+    const api = new Api("http://x", "t");
+    api.get = (async (path: string) => {
+      if (path.startsWith("/api/em/tasks/detail")) return { ok: true, task: detail(notes) };
+      if (path.startsWith("/api/em/tasks")) return list();
+      return ({ "/api/panes": [], "/api/gates": { gates: [] }, "/api/routines": { runs: [] } } as Record<string, unknown>)[path] ?? { ok: true };
+    }) as typeof api.get;
+    api.post = (async (path: string, data?: unknown) => {
+      posts.push([path, data]);
+      notes = `${notes}\n${(data as { note: string }).note}`;
+      return { ok: true };
+    }) as typeof api.post;
+    return { app: new App(api, () => ({ w: 90, h: 24 }), () => {}), posts };
+  };
+  const screen = (app: App) => renderApp(app).map(plain).join("\n");
+
+  test("v shows the phase, the time spent and the notes; q goes back to the list", async () => {
+    const { app } = make();
+    await app.poll();
+    app.key("6");
+    await Bun.sleep(20);
+    app.key("v");
+    await Bun.sleep(20);
+    expect(screen(app)).toContain("build");
+    expect(screen(app)).toContain("1h 30m");
+    expect(screen(app)).toContain("first note");
+    app.key("q");
+    await Bun.sleep(20);
+    expect(screen(app)).toContain("First");
+  });
+
+  test("n types a note that Enter posts for the task's own project, then shows it; Esc posts nothing", async () => {
+    const { app, posts } = make();
+    await app.poll();
+    app.key("6");
+    await Bun.sleep(20);
+    app.key("v");
+    await Bun.sleep(20);
+    for (const k of "n" + "oops") app.key(k);
+    app.key("esc");
+    await Bun.sleep(20);
+    expect(posts).toEqual([]);
+    for (const k of "n" + "second note") app.key(k);
+    app.key("enter");
+    await Bun.sleep(40);
+    expect(posts).toEqual([["/api/em/tasks/note", { project: "em-pi", id: "T1", note: "second note" }]]);
+    expect(screen(app)).toContain("second note");
+  });
+});

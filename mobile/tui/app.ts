@@ -43,6 +43,8 @@ import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type Ru
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
+import { addNote, noteKey, startTaskDetail, taskDetailLines, taskDetailPath, type TaskDetailState } from "./task-detail.ts";
+import type { TaskDetail } from "../web/src/types/task.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
@@ -86,6 +88,7 @@ export type Mode =
   | ({ k: "pins" } & PinsState)
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
+  | ({ k: "task"; title: string } & TaskDetailState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -469,6 +472,7 @@ export class App {
     if (m.k === "pins") return this.pinsKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
+    if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "gitlog") return this.gitLogKey(m, k);
@@ -532,6 +536,7 @@ export class App {
     else if ((k === "[" || k === "]") && this.tab === "tasks") {
       await this.setTaskView(stepStatus(this.taskStatus, k === "]" ? 1 : -1), this.taskProject);
     } else if (k === "p" && this.tab === "tasks") await this.setTaskView(this.taskStatus, nextProject(this.taskList, this.taskProject));
+    else if (k === "v" && this.tab === "tasks") await this.openTask();
     else if ((k === "[" || k === "]") && this.tab === "panes") {
       this.project = stepProject(this.chips(), this.project, k === "]" ? 1 : -1);
       this.sel.panes = 0;
@@ -1176,6 +1181,39 @@ export class App {
     const p = this.panes.find((x) => x.paneId === to.pane);
     if (p) await this.openPane(p);
     else this.say("That pane has closed.", true);
+  }
+
+  private async openTask(): Promise<void> {
+    const list = this.taskList;
+    const task = list?.tasks[this.sel.tasks];
+    if (!list || !task) return;
+    const project = task.project ?? list.project;
+    const r = await this.run(() => this.api.get<{ task: TaskDetail }>(taskDetailPath(project, task.task_id)));
+    if (r) this.mode = { k: "task", title: task.task_id, ...startTaskDetail(project, task.task_id, r.task) };
+  }
+
+  /** One task read in full: ↑↓ scroll, `n` types a note that Enter adds to it, `r` reads it again, `q` back to the list. */
+  private async taskKey(m: Extract<Mode, { k: "task" }>, k: string): Promise<void> {
+    const reload = async () => {
+      const r = await this.run(() => this.api.get<{ task: TaskDetail }>(taskDetailPath(m.project, m.id)));
+      if (r && this.mode === m) m.task = r.task;
+      return Boolean(r);
+    };
+    if (m.note !== null) {
+      const step = noteKey(m, k);
+      if (step === "cancel") m.note = null;
+      else if (step === "save" && (await this.run(() => addNote(this.api, m, m.note ?? "")))) {
+        m.note = null;
+        this.say(`Added a note to ${m.id}.`);
+        if (await reload()) m.from = Number.MAX_SAFE_INTEGER; // a new note goes last
+      }
+      return;
+    }
+    const view = Math.max(1, this.size().h - 5);
+    if (k === "q" || k === "esc" || k === "backspace") this.mode = { k: "list" };
+    else if (k === "n") m.note = "";
+    else if (k === "r") await reload();
+    else if (m.task) scrollKey(m, Math.max(0, taskDetailLines(m.task, this.size().w).length - view), Math.max(3, view - 1), k);
   }
 
   private async openDevices(): Promise<void> {
