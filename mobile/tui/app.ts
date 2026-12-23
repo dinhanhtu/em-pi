@@ -24,6 +24,8 @@ import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
+import { projectChips, projectNote, stepProject } from "./project-filter.ts";
+import type { PaneGroup } from "../web/src/groupPanes.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
@@ -93,6 +95,8 @@ export class App {
   mode: Mode = { k: "list" };
   sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0, monitor: 0, tasks: 0 };
   showAll = false;
+  /** The folder the Panes list is limited to, null for all of them. */
+  project: string | null = null;
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
   renaming: Renaming | null = null;
@@ -240,8 +244,18 @@ export class App {
     return this.panes.find((p) => p.paneId === id)?.agent ?? null;
   }
 
+  /** The panes the Panes list shows: the agent filter, the project picked with `[` and `]`, then the search words. */
+  private listed(): Pane[] {
+    return listedPanes(this.panes, this.showAll, this.filter.panes, this.project);
+  }
+
+  /** The projects `[` and `]` walk through on the Panes list. */
+  chips(): PaneGroup[] {
+    return projectChips(this.panes, this.showAll);
+  }
+
   private selectedPane(): Pane | undefined {
-    return listedPanes(this.panes, this.showAll, this.filter.panes)[this.sel.panes];
+    return this.listed()[this.sel.panes];
   }
 
   private async openPane(p: Pane): Promise<void> {
@@ -458,7 +472,7 @@ export class App {
         this.filter[this.tab] += k;
         this.sel[this.tab] = 0;
       }
-      const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : listedSessions(this.sessions, this.filter.sessions).length;
+      const count = this.tab === "panes" ? this.listed().length : listedSessions(this.sessions, this.filter.sessions).length;
       this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
       return;
     }
@@ -467,6 +481,11 @@ export class App {
     if (k === "esc" && (this.tab === "panes" || this.tab === "sessions") && this.filter[this.tab] !== "") {
       this.filter[this.tab] = "";
       this.sel[this.tab] = 0;
+      return;
+    }
+    if (k === "esc" && this.tab === "panes" && this.project !== null) {
+      this.project = null;
+      this.sel.panes = 0;
       return;
     }
     const at = TABS.indexOf(this.tab);
@@ -484,7 +503,11 @@ export class App {
     else if ((k === "[" || k === "]") && this.tab === "tasks") {
       await this.setTaskView(stepStatus(this.taskStatus, k === "]" ? 1 : -1), this.taskProject);
     } else if (k === "p" && this.tab === "tasks") await this.setTaskView(this.taskStatus, nextProject(this.taskList, this.taskProject));
-    else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), (this.routineSpend = []), await this.loadStats();
+    else if ((k === "[" || k === "]") && this.tab === "panes") {
+      this.project = stepProject(this.chips(), this.project, k === "]" ? 1 : -1);
+      this.sel.panes = 0;
+      this.say(this.project === null ? "All projects." : projectNote(this.chips(), this.project));
+    } else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), (this.routineSpend = []), await this.loadStats();
     else if (k === "A") await this.autopilot();
     else if (k === "a" && this.tab === "panes") {
       this.showAll = !this.showAll;
@@ -534,7 +557,7 @@ export class App {
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
     if (this.tab === "monitor" && !this.monitor) await this.loadMonitor();
     if (this.tab === "tasks" && !this.taskList) await this.loadTasks();
-    const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? listedSessions(this.sessions, this.filter.sessions).length : this.tab === "monitor" ? (this.monitor?.issues.length ?? 0) : this.tab === "tasks" ? (this.taskList?.tasks.length ?? 0) : 0;
+    const count = this.tab === "panes" ? this.listed().length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? listedSessions(this.sessions, this.filter.sessions).length : this.tab === "monitor" ? (this.monitor?.issues.length ?? 0) : this.tab === "tasks" ? (this.taskList?.tasks.length ?? 0) : 0;
     this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
   }
 
@@ -843,14 +866,14 @@ export class App {
 
   /** `S` on the Panes list: move to the next pane with a suggested message, so `s` and `S` clear them one after another. */
   private jumpToOffer(): void {
-    const at = nextOffer(listedPanes(this.panes, this.showAll, this.filter.panes), this.sel.panes);
+    const at = nextOffer(this.listed(), this.sel.panes);
     if (at < 0) return this.say("No pane has a suggested message.", true);
     this.sel.panes = at;
   }
 
   /** `S` in an open pane: the next pane with a suggested message opens at once, as the phone's *Next after send* does, instead of Esc, `S`, Enter. */
   private async openNextOffer(fromId: string): Promise<void> {
-    const listed = listedPanes(this.panes, this.showAll, this.filter.panes);
+    const listed = this.listed();
     const at = nextOffer(listed, listed.findIndex((p) => p.paneId === fromId));
     const next = listed[at];
     if (!next || next.paneId === fromId) return this.say("No other pane has a suggested message.", true);
@@ -860,7 +883,7 @@ export class App {
 
   /** `]` and `[` in an open pane: the next or previous pane of the list opens at once, wrapping, with the cursor moved to it. */
   private async openStepPane(fromId: string, dir: 1 | -1): Promise<void> {
-    const listed = listedPanes(this.panes, this.showAll, this.filter.panes);
+    const listed = this.listed();
     const at = stepPane(listed, fromId, dir);
     if (at < 0) return this.say("No other pane is listed.", true);
     this.sel.panes = at;
@@ -869,17 +892,17 @@ export class App {
 
   /** Whether the list holds a pane besides this one, which is when the hint offers `[` and `]`. */
   otherPane(id: string): boolean {
-    return stepPane(listedPanes(this.panes, this.showAll, this.filter.panes), id, 1) >= 0;
+    return stepPane(this.listed(), id, 1) >= 0;
   }
 
   /** Whether any listed pane has a suggestion, which is when the hint offers `S`. */
   anyOffer(): boolean {
-    return listedPanes(this.panes, this.showAll, this.filter.panes).some((p) => paneSuggestion(p));
+    return this.listed().some((p) => paneSuggestion(p));
   }
 
   /** Whether a pane other than this one has a suggestion, which is when an open pane's hint offers `S`. */
   otherOffer(id: string): boolean {
-    return listedPanes(this.panes, this.showAll, this.filter.panes).some((p) => p.paneId !== id && paneSuggestion(p));
+    return this.listed().some((p) => p.paneId !== id && paneSuggestion(p));
   }
 
   /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */

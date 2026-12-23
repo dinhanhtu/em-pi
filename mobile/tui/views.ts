@@ -7,6 +7,7 @@ import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, 
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
+import { inProject } from "./project-filter.ts";
 import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
 import { fillBg, fg, PALETTE, paintRow, selectRow, t } from "./theme.ts";
@@ -22,8 +23,9 @@ const agentColor = (agent: string | null | undefined, label: string): string =>
 
 const quotaColor = (pct: number, text: string): string => (pct >= 50 ? t.green(text) : pct >= 20 ? t.orange(text) : t.red(text));
 
-/** The panes the filter shows, in the phone's order (pinned first, then needs-you, idle, working). */
-export const listedPanes = (panes: Pane[], showAll = false, query = ""): Pane[] => searchPanes(sortPanes(filterPanes(panes, showAll)), query);
+/** The panes the filter shows, in the phone's order (pinned first, then needs-you, idle, working), limited to one project's folder when `project` names it. */
+export const listedPanes = (panes: Pane[], showAll = false, query = "", project: string | null = null): Pane[] =>
+  searchPanes(sortPanes(inProject(filterPanes(panes, showAll), project)), query);
 
 /** Sessions matching the search text, in the loaded order. */
 export const listedSessions = (rows: SessionRow[], query = ""): SessionRow[] => filterSessions(rows, "all", query);
@@ -66,8 +68,8 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
   return [paintRow(top, w, PALETTE.darkTitanium), sep];
 }
 
-export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = ""): string[] {
-  const list = listedPanes(panes, showAll, query);
+export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = "", project: string | null = null): string[] {
+  const list = listedPanes(panes, showAll, query, project);
   if (!list.length) return [t.muted(query.trim() ? "  No matching panes." : showAll ? "  No tmux panes found." : "  No agent panes running.")];
   const card = (p: Pane, on: boolean): string[] => {
     const ctx = cardContext(p.context)?.text;

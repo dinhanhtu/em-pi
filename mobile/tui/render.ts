@@ -24,6 +24,7 @@ import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
 import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
+import { projectNote } from "./project-filter.ts";
 import { routineNames } from "./routine-filter.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
@@ -173,8 +174,8 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "confirm") {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {
-    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes);
-    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.filter.panes ? " · Esc clear" : ""} · q quit`;
+    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project);
+    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
@@ -202,12 +203,13 @@ export function renderApp(app: App): string[] {
   if (m.k === "list" && app.renaming) hint = "type a name · Enter save · empty clears · Esc cancel";
   if (m.k === "pane" && m.snip) hint = snippetHint; // the picker answers its own keys, whatever else the pane has open
   const toast = m.k === "list" && (app.renaming || app.filtering) ? null : app.toast;
+  const scope = m.k === "list" && app.tab === "panes" ? projectNote(app.chips(), app.project) : "";
   const foot = m.k === "list" && app.renaming
     ? paintRow(`${t.cyan("Name:")} ${t.fg(app.renaming.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : m.k === "list" && app.filtering
     ? paintRow(`${t.cyan("/")}${t.fg(activeFilter)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
-    : activeFilter
-      ? paintRow(t.muted(` Filter: ${activeFilter} (Esc clears · o next routine)`), w)
+    : activeFilter || scope
+      ? paintRow(t.muted(m.k === "list" && app.tab === "panes" ? ` ${[activeFilter && `Filter: ${activeFilter}`, scope].filter(Boolean).join(" · ")} (Esc clears)` : ` Filter: ${activeFilter} (Esc clears · o next routine)`), w)
       : m.k === "list" && app.tab === "sessions" && routineNames(app.sessions).length > 0
         ? paintRow(t.muted(" o: one routine's sessions"), w)
         : paintRow("", w);
