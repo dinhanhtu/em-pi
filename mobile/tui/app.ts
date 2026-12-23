@@ -13,6 +13,8 @@ import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from ".
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
+import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
+import type { GitBranch } from "../web/src/types/git.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
@@ -78,6 +80,7 @@ export type Mode =
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
   | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
+  | ({ k: "branches"; id: string; title: string; back: Extract<Mode, { k: "git" }> } & BranchesState)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
@@ -479,6 +482,7 @@ export class App {
     if (m.k === "commit") return this.commitKey(m, k);
     if (m.k === "diff") return this.diffKey(m, k);
     if (m.k === "docs") return this.docsKey(m, k);
+    if (m.k === "branches") return this.branchesKey(m, k);
     if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
@@ -651,6 +655,9 @@ export class App {
     } else if (k === "d") {
       const r = await this.run(() => this.api.get<{ docs: string[] }>(docsPath(m.id)));
       if (r && this.mode === m) this.mode = { k: "docs", id: m.id, title: m.title, ...startDocs(r.docs), doc: null, back: m };
+    } else if (k === "B") {
+      const r = await this.run(() => this.api.get<{ branches: GitBranch[] }>(branchesPath(m.id)));
+      if (r && this.mode === m) this.mode = { k: "branches", id: m.id, title: m.title, ...startBranches(r.branches), back: m };
     } else if (k === "enter" && picks[m.sel]) await this.openDiff(m, picks[m.sel]!);
     else {
       const to = picks.length ? moveGitSel(m.sel, picks.length, k, page) : null;
@@ -743,6 +750,31 @@ export class App {
       if (r && this.mode === m) Object.assign(m, startDocs(r.docs, m));
     } else if (k === "enter" && m.docs[m.sel]) await open(m.docs[m.sel]!);
     else m.sel = moveGitSel(m.sel, m.docs.length, k, page) ?? m.sel;
+  }
+
+  /** The local branches: Enter switches to the chosen one after a yes, `n` types a new branch's name; either way the Git screen is read again. */
+  private async branchesKey(m: Extract<Mode, { k: "branches" }>, k: string): Promise<void> {
+    const step = branchesKey(m, k, Math.max(3, this.size().h - 6));
+    const act = async (action: "switch" | "create", branch: string, said: string) => {
+      const sent = await this.run(() => this.api.post(gitActionPath(m.id), { action, branch }));
+      if (!sent) return;
+      const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(gitActionPath(m.id)));
+      if (r) m.back.repo = r.repo;
+      this.mode = m.back;
+      this.say(said);
+    };
+    if (step === "back") return void (this.mode = m.back);
+    if (step === "cancel") m.name = null;
+    else if (step === "reload") {
+      const r = await this.run(() => this.api.get<{ branches: GitBranch[] }>(branchesPath(m.id)));
+      if (r) Object.assign(m, startBranches(r.branches, m.branches, m.sel));
+    } else if (step === "create") {
+      if (m.name === null) m.name = "";
+      else await act("create", m.name.trim(), `Created ${m.name.trim()} and switched to it.`);
+    } else if (step === "switch") {
+      const b = m.branches[m.sel]!;
+      this.mode = { k: "confirm", text: switchQuestion(b.name), back: m, run: () => act("switch", b.name, `Switched to ${b.name}.`) };
+    }
   }
 
   gitText(m: Extract<Mode, { k: "git" }>): string[] {

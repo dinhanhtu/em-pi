@@ -7,6 +7,7 @@ import { untilLabel } from "../web/src/autopilotBanner.ts";
 import { clip } from "./term.ts";
 import { logHint, logLines } from "./git-log.ts";
 import { docLines, docsHead, docsLines } from "./git-docs.ts";
+import { branchesHead, branchesHint, branchLines } from "./git-branches.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { inputRows } from "./input-box.ts";
 import { laterPrompt } from "./later.ts";
@@ -148,7 +149,7 @@ export function renderApp(app: App): string[] {
     const at = app.gitPicks(m)[m.sel]?.line;
     const rows = win.rows.map((l, i) => (win.start + i === at ? paintRow(l, w, PALETTE.selectedBg) : l));
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...rows];
-    hint = `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ choose · Enter diff"} · g/G top/bottom · l log · d docs · r read again · q back`;
+    hint = `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ choose · Enter diff"} · l log · d docs · B branches · r read again · q back`;
   } else if (m.k === "docs") {
     const doc = m.doc;
     const win = doc ? scrollSlice(docLines(doc, w), doc.from, body - 1) : null;
@@ -158,6 +159,10 @@ export function renderApp(app: App): string[] {
     }
     lines = [docsHead(m.title, m, w), ...(win ? win.rows : docsLines(m, body - 1, w))];
     hint = doc ? "↑↓ PgUp/PgDn scroll · g/G top/bottom · r read again · q back" : `${m.docs.length ? "↑↓ choose · Enter read · " : ""}r read again · q back`;
+  } else if (m.k === "branches") {
+    const typed = m.name !== null ? inputRows(`new branch: ${m.name}`, w) : [];
+    lines = [branchesHead(m.title, m, w), ...branchLines(m, body - 1 - typed.length, w), ...typedLines(typed, w)];
+    hint = branchesHint(m);
   } else if (m.k === "gitlog") {
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· history")}`, w, PALETTE.brushedTitanium), ...logLines(m, body - 1, w)];
     hint = logHint(m);
