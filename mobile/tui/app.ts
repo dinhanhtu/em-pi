@@ -11,6 +11,7 @@ import { flowLines } from "./flow.ts";
 import { gitLines } from "./git.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
+import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
@@ -101,6 +102,7 @@ export class App {
   quit = false;
   usage: TuiUsage | null = null;
   private modelFor: string | null = null; // the pane whose model change is waiting for an idle agent
+  private compactFor: string | null = null; // the pane whose compaction is waiting for an idle agent
 
   constructor(
     readonly api: Api,
@@ -854,6 +856,7 @@ export class App {
     else if (k === "f") await this.openExplorer(m);
     else if (k === "l") this.openLater(m);
     else if (k === "M") this.openModel(m);
+    else if (k === "C") this.askCompact(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
       else this.say("Only a pane running an agent has a transcript.", true);
@@ -957,6 +960,26 @@ export class App {
     if (end === "done") this.say(`Model changed to ${step.model}.`);
     else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press M again when it is idle.", true);
     else if (end === "stopped") this.say("Left the pane: the model was not changed.", true);
+    if (!left()) await this.peek();
+  }
+
+  private askCompact(m: Extract<Mode, { k: "pane" }>): void {
+    if (!compactAgent(this.paneAgent(m.id))) return this.say("Only an omp, Claude Code or agy pane can compact its context.", true);
+    if (this.compactFor === m.id) return this.say(compactWaiting, true);
+    m.find = undefined;
+    this.mode = { k: "confirm", text: compactAsk, back: m, run: () => this.compactNow(m) };
+  }
+
+  /** Confirmed: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
+  private async compactNow(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    this.compactFor = m.id;
+    const left = () => this.mode.k !== "pane" || this.mode.id !== m.id;
+    let told = false;
+    const end = await this.run(() => compactPane(this.api, m.id, { stopped: left, onWaiting: () => told || ((told = true), this.say(compactWaiting)) }));
+    this.compactFor = null;
+    if (end === "done") this.say("Compacting the context.");
+    else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press C again when it is idle.", true);
+    else if (end === "stopped") this.say("Left the pane: the context was not compacted.", true);
     if (!left()) await this.peek();
   }
 
