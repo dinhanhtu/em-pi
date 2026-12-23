@@ -33,6 +33,7 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
+import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
@@ -90,7 +91,7 @@ const PANE_KEYS: Record<string, string> = { e: "Enter", x: "Escape", c: "C-c", t
 export class App {
   tab: Tab = "panes";
   mode: Mode = { k: "list" };
-  sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0, monitor: 0 };
+  sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0, monitor: 0, tasks: 0 };
   showAll = false;
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
@@ -103,6 +104,9 @@ export class App {
   openSessions = new Map<string, OpenSession>();
   stats: AgentTotal[] = [];
   monitor: MonitorData | null = null;
+  taskList: TaskList | null = null;
+  taskStatus: TaskStatus = "todo";
+  taskProject = "";
   routineSpend: RoutineSpendRow[] = [];
   private spend: { today: Map<string, RoutineSpendRow>; week: Map<string, RoutineSpendRow> } = { today: new Map(), week: new Map() };
   private spendAt = 0;
@@ -151,6 +155,7 @@ export class App {
     if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
     void this.loadSpend();
     if (this.tab === "monitor" && this.mode.k === "list") void this.loadMonitor(); // the list is the one thing here that moves while it is watched
+    if (this.tab === "tasks" && this.mode.k === "list") void this.loadTasks();
     this.redraw();
   }
 
@@ -184,6 +189,20 @@ export class App {
     const [r, routines] = await Promise.all([this.run(() => this.api.get<{ agents: AgentTotal[] }>(`/api/stats/summary?range=${range}`)), this.api.get<{ routines: RoutineSpendRow[] }>(`/api/stats/routines?range=${range}`).catch(() => null)]);
     if (r && range === this.range) (this.stats = r.agents), (this.routineSpend = routines?.routines ?? []);
     this.redraw();
+  }
+
+  async loadTasks(): Promise<void> {
+    const status = this.taskStatus;
+    const project = this.taskProject;
+    const r = await this.run(() => this.api.get<TaskList>(tasksPath(status, project)));
+    if (r && status === this.taskStatus && project === this.taskProject) (this.taskList = r), (this.taskProject = r.project); // a slow answer to a status the person has left is not theirs
+    this.redraw();
+  }
+
+  /** Changing what the Tasks tab lists drops the old rows, so the screen never shows one status under another's name. */
+  private async setTaskView(status: TaskStatus, project: string): Promise<void> {
+    (this.taskStatus = status), (this.taskProject = project), (this.taskList = null), (this.sel.tasks = 0);
+    await this.loadTasks();
   }
 
   async loadMonitor(): Promise<void> {
@@ -254,6 +273,19 @@ export class App {
           },
         };
       }
+    } else if (this.tab === "tasks") {
+      const list = this.taskList;
+      const task = list?.tasks[this.sel.tasks];
+      if (!list || !task) return;
+      const p = taskTarget(this.panes, task, list);
+      if (!p) return this.say("No agent is open in that project.", true);
+      this.mode = {
+        k: "confirm",
+        text: taskAsk(task, p),
+        run: async () => {
+          if (await this.run(() => sendTask(this.api, task, list, p))) this.say(`Sent ${task.task_id}.`);
+        },
+      };
     } else if (this.tab === "monitor") {
       const id = issueAt(this.monitor, this.sel.monitor)?.paneId;
       const p = id ? this.panes.find((x) => x.paneId === id) : undefined;
@@ -448,7 +480,10 @@ export class App {
     else if (k === "up" || k === "k") this.sel[this.tab] = Math.max(0, this.sel[this.tab] - 1);
     else if (k === "down" || k === "j") this.sel[this.tab]++;
     else if (k === "enter") await this.open();
-    else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined, this.tab === "stats" ? this.loadStats() : undefined, this.tab === "monitor" ? this.loadMonitor() : undefined]);
+    else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined, this.tab === "stats" ? this.loadStats() : undefined, this.tab === "monitor" ? this.loadMonitor() : undefined, this.tab === "tasks" ? this.loadTasks() : undefined]);
+    else if ((k === "[" || k === "]") && this.tab === "tasks") {
+      await this.setTaskView(stepStatus(this.taskStatus, k === "]" ? 1 : -1), this.taskProject);
+    } else if (k === "p" && this.tab === "tasks") await this.setTaskView(this.taskStatus, nextProject(this.taskList, this.taskProject));
     else if ((k === "[" || k === "]") && this.tab === "stats") (this.range = RANGES[(RANGES.indexOf(this.range) + (k === "]" ? 1 : RANGES.length - 1)) % RANGES.length]!), (this.stats = []), (this.routineSpend = []), await this.loadStats();
     else if (k === "A") await this.autopilot();
     else if (k === "a" && this.tab === "panes") {
@@ -498,7 +533,8 @@ export class App {
     if (this.tab === "sessions" && this.sessions.length === 0) await this.loadSessions();
     if (this.tab === "stats" && this.stats.length === 0) await this.loadStats();
     if (this.tab === "monitor" && !this.monitor) await this.loadMonitor();
-    const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? listedSessions(this.sessions, this.filter.sessions).length : this.tab === "monitor" ? (this.monitor?.issues.length ?? 0) : 0;
+    if (this.tab === "tasks" && !this.taskList) await this.loadTasks();
+    const count = this.tab === "panes" ? listedPanes(this.panes, this.showAll, this.filter.panes).length : this.tab === "inbox" ? this.gates.length + liveRuns(this.runs).length : this.tab === "sessions" ? listedSessions(this.sessions, this.filter.sessions).length : this.tab === "monitor" ? (this.monitor?.issues.length ?? 0) : this.tab === "tasks" ? (this.taskList?.tasks.length ?? 0) : 0;
     this.sel[this.tab] = Math.min(this.sel[this.tab], Math.max(0, count - 1));
   }
 
