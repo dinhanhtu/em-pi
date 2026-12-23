@@ -8,7 +8,8 @@ import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
-import { gitLines } from "./git.ts";
+import { gitRows, type GitPick } from "./git.ts";
+import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from "./git-diff.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
@@ -53,7 +54,8 @@ export type Mode =
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
-  | { k: "git"; id: string; title: string; repo: GitRepo | null; from: number; at?: number; back: Mode }
+  | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode }
+  | ({ k: "diff"; id: string; title: string; from: number; at?: number; back: Mode } & GitDiffBody)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
@@ -374,6 +376,7 @@ export class App {
     if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
+    if (m.k === "diff") return this.diffKey(m, k);
     if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
@@ -503,24 +506,60 @@ export class App {
   /** `b` in an open pane: its project as git sees it, the view the phone's Git chip opens. The state is read, not changed here. */
   private async openGit(m: Extract<Mode, { k: "pane" }>): Promise<void> {
     const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
-    if (r && this.mode === m) this.mode = { k: "git", id: m.id, title: m.title, repo: r.repo, from: 0, back: m };
+    if (r && this.mode === m) this.mode = { k: "git", id: m.id, title: m.title, repo: r.repo, sel: 0, from: 0, back: m };
   }
 
-  /** The Git screen: scrolling, `r` reading it again, `q` back to the pane, which shows what the agent did meanwhile. */
+  /** The Git screen: ↑↓ choose a changed file and Enter shows its diff; `r` reads it again, `q` goes back to the pane, which shows what the agent did meanwhile. */
   private async gitKey(m: Extract<Mode, { k: "git" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
+    const picks = this.gitPicks(m);
     if (k === "q" || k === "esc" || k === "backspace") {
       this.mode = m.back;
       if (this.mode.k === "pane") await this.peek();
     } else if (k === "r") {
       const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
-      if (r) m.repo = r.repo;
-    } else scrollKey(m, Math.max(0, this.gitText(m).length - view), page, k);
+      if (r) {
+        m.repo = r.repo;
+        m.sel = Math.min(m.sel, Math.max(0, this.gitPicks(m).length - 1));
+      }
+    } else if (k === "enter" && picks[m.sel]) await this.openDiff(m, picks[m.sel]!);
+    else {
+      const to = picks.length ? moveGitSel(m.sel, picks.length, k, page) : null;
+      if (to === null) scrollKey(m, Math.max(0, this.gitText(m).length - view), page, k);
+      else {
+        m.sel = to;
+        m.from = followLine(picks[to]!.line, picks[0]!.line, m.from >= 1e9 ? (m.at ?? 0) : m.from, view);
+      }
+    }
+  }
+
+  /** Enter on a file of the Git screen: its diff, read from the route the phone's file row reads. */
+  private async openDiff(m: Extract<Mode, { k: "git" }>, p: GitPick): Promise<void> {
+    const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(diffPath(m.id, p)));
+    if (r && this.mode === m) this.mode = { k: "diff", id: m.id, title: m.title, path: p.path, staged: p.staged, diff: r.diff, truncated: r.truncated, from: 0, back: m };
+  }
+
+  /** A file's diff: scrolling, `r` reading it again after the agent edits, `q` back to the file list. */
+  private async diffKey(m: Extract<Mode, { k: "diff" }>, k: string): Promise<void> {
+    const view = Math.max(1, this.size().h - 5);
+    if (k === "q" || k === "esc" || k === "backspace") this.mode = m.back;
+    else if (k === "r") {
+      const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(diffPath(m.id, { line: 0, path: m.path, staged: m.staged })));
+      if (r) Object.assign(m, { diff: r.diff, truncated: r.truncated });
+    } else scrollKey(m, Math.max(0, this.diffText(m).length - view), Math.max(3, view - 1), k);
   }
 
   gitText(m: Extract<Mode, { k: "git" }>): string[] {
-    return gitLines(m.repo, this.size().w);
+    return gitRows(m.repo, this.size().w).lines;
+  }
+
+  gitPicks(m: Extract<Mode, { k: "git" }>): GitPick[] {
+    return gitRows(m.repo, this.size().w).picks;
+  }
+
+  diffText(m: Extract<Mode, { k: "diff" }>): string[] {
+    return diffLines(m, this.size().w);
   }
 
   /** `f` in an open pane: its project's files, the view the phone's Explorer chip opens. Read-only. */

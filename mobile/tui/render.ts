@@ -107,7 +107,15 @@ export function renderApp(app: App): string[] {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
     m.from = win.from;
     m.at = win.start;
-    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...win.rows];
+    const at = app.gitPicks(m)[m.sel]?.line;
+    const rows = win.rows.map((l, i) => (win.start + i === at ? paintRow(l, w, PALETTE.selectedBg) : l));
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...rows];
+    hint = `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ choose · Enter diff"} · g/G top/bottom · r read again · q back`;
+  } else if (m.k === "diff") {
+    const win = scrollSlice(app.diffText(m), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.path)} ${t.muted(m.staged ? "· staged" : "· changes")}`, w, PALETTE.brushedTitanium), ...win.rows];
     hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · r read again · q back";
   } else if (m.k === "explorer") {
     const file = m.file;
