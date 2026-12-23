@@ -26,6 +26,11 @@
 .clearable:has(.field-mic .mic-engine) > :is(input, textarea) { padding-right: 70px; }
 .clearable.filled:has(.field-mic .mic-engine) > :is(input, textarea) { padding-right: 108px; }
 
+/* The pane page's box: the answer style chip and the paperclip, mic and clear buttons sit in a band under the text, so the words run the box's whole width.
+   Beside the text they took 196 px of a 244 px box at 390 px wide, one word a line. The padding is forced: the rules above stack up to five classes.
+   Text scrolled in a very long message would pass under the band, so the box grows to 40vh before it scrolls. */
+.composer-stack .clearable:has(> .field-mic) > :is(.field-mode, .field-mic, .clear-btn) { top: auto; bottom: 6px; }
+.composer-stack .clearable:has(> .field-mic) > textarea { padding: 10px 16px 46px !important; max-height: 40vh; }
 /* A pane card's message box: the box and Send share one row (its steward-ask wrap would put the box alone on top), and attach/Recent open below. */
 .steward-ask.quick-send { flex-wrap: nowrap; }
 .steward-ask.quick-send > .clearable { order: 0; flex: 1 1 0; }

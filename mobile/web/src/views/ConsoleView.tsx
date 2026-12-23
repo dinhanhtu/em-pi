@@ -1,13 +1,14 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { del, get, post, upload } from "../api.ts";
-import { parseAnsi, type Style } from "../ansi.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
-import { agentAsk, consoleGone, findAll, findLine, firstErrorLine, insertAt, keepLines, lineAt, markPieces, type LineRef, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, findAll, insertAt, lineAt, type LineRef, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { copyText } from "../clipboard.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { ConsoleTerminal } from "../ui/ConsoleTerminal.tsx";
+import { LabelBar, plainOf, RunInput, RunOutput, ShareBar, type Run } from "../ui/ConsoleParts.tsx";
+import { useLineJump, type LineJump } from "../ui/useLineJump.ts";
 import { PaperclipIcon, BackIcon } from "../ui/icons.tsx";
 import { GhostLayer } from "../ui/Ghost.tsx";
 import { shellHistory } from "../ui/ghostSources.ts";
@@ -16,104 +17,10 @@ import "../ui/console.css";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { isUnreachable, subscribeOffline } from "../offline.ts";
 
-interface Run { id: string; command: string; started: number; ended: number | null; exit: number | null; output: string; label: string; pinned: boolean; shortened: boolean; share?: { token: string; expires: number } | null }
 interface RecentFile { path: string; mtime: number; size: number }
 
 // Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
 const SNIPPETS = ["|", "/", "~", "-", "--", "&&", ">", "$", "*", '"', "'", ".", "../", "2>&1"];
-
-const ansiStyle = (s: Style): CSSProperties => ({
-  color: s.reverse ? s.bg : s.fg,
-  backgroundColor: s.reverse ? s.fg : s.bg,
-  fontWeight: s.bold ? 700 : undefined,
-  opacity: s.dim ? 0.6 : undefined,
-  textDecoration: s.underline ? "underline" : undefined,
-});
-
-/** Command output kept with its ANSI codes: rendered as coloured spans, never raw HTML. */
-const plainOf = (text: string): string => parseAnsi(text).map((sp) => sp.text).join("");
-
-/** `query` matches are marked; `cur` is the one (of this output's) being looked at, or -1. `only` keeps just the lines that match. */
-const Ansi = memo(({ text, query, cur, only }: { text: string; query: string; cur: number; only: boolean }) => {
-  const spans = useMemo(() => (only && query ? keepLines(parseAnsi(text), query) : parseAnsi(text)), [text, query, only]);
-  if (only && query && spans.length === 0) return <span className="no-lines">No line matches.</span>;
-  const starts = useMemo(() => findAll(spans.map((sp) => sp.text).join(""), query), [spans, query]);
-  if (starts.length === 0) return <>{spans.map((sp, i) => <span key={i} style={ansiStyle(sp.style)}>{sp.text}</span>)}</>;
-  let pos = 0;
-  let k = 0;
-  return <>{spans.map((sp, i) => {
-    while (k < starts.length && starts[k]! + query.length <= pos) k++;
-    const pieces = markPieces(sp.text, pos, starts, query.length, k);
-    pos += sp.text.length;
-    return <span key={i} style={ansiStyle(sp.style)}>{pieces.map((p, j) => p.hit < 0 ? p.text : <mark key={j} className={p.hit === cur ? "cur" : undefined}>{p.text}</mark>)}</span>;
-  })}</>;
-});
-
-/** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
-/** The strip under a run's header for its public link: the warning before one is made, then the link with Copy, Send and Revoke. */
-function ShareBar({ share, asking, onCreate, onCancel, onRevoke }: { share: { token: string; expires: number } | null; asking: boolean; onCreate: () => void; onCancel: () => void; onRevoke: () => void }) {
-  const [copied, setCopied] = useState(false);
-  if (share) {
-    const url = `${location.origin}/s/${share.token}`;
-    const mins = Math.max(1, Math.ceil((share.expires - Date.now()) / 60_000));
-    return (
-      <div className="share-bar">
-        <input readOnly aria-label="Link to this output" value={url} onFocus={(e) => e.currentTarget.select()} />
-        <small>Anyone with this link can read the output for {mins} more min.</small>
-        <button onClick={() => void copyText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? "Copied" : "Copy link"}</button>
-        {typeof navigator.share === "function" && <button onClick={() => void navigator.share({ url }).catch(() => undefined)}>Send{"\u2026"}</button>}
-        <button onClick={onRevoke}>Revoke</button>
-      </div>
-    );
-  }
-  if (!asking) return null;
-  return (
-    <div className="share-bar">
-      <small>Anyone with the link can read this output for 1 hour, without signing in. Check it for passwords and keys first.</small>
-      <button onClick={onCreate}>Create link</button>
-      <button onClick={onCancel}>Cancel</button>
-    </div>
-  );
-}
-
-/** The strip for naming a run: a field with the current label, Save (an empty field takes the name away) and Cancel. */
-function LabelBar({ initial, onSave, onCancel }: { initial: string; onSave: (label: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState(initial);
-  return (
-    <form className="label-bar" onSubmit={(e) => { e.preventDefault(); onSave(text.trim()); }}>
-      <input aria-label="Name for this run" placeholder="Name this run" value={text} maxLength={80} autoFocus onChange={(e) => setText(e.target.value)} />
-      <button type="submit">Save</button>
-      <button type="button" onClick={onCancel}>Cancel</button>
-    </form>
-  );
-}
-
-function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean }) {
-  const box = useRef<HTMLPreElement>(null);
-  const follow = useRef(true);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && running && follow.current) el.scrollTop = el.scrollHeight;
-  }, [text, running]);
-  return (
-    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={(e) => onLift(e.currentTarget)} onTouchEnd={(e) => onLift(e.currentTarget)}><Ansi text={text} query={query} cur={cur} only={only} /></pre>
-  );
-}
-
-/** An answer to the command that is running: a prompt such as y/n waits on it, and Ctrl-D ends a command that reads until the end. */
-function RunInput({ url, onError }: { url: string; onError: (m: string) => void }) {
-  const [line, setLine] = useState("");
-  const send = (body: { line: string } | { eof: true }) => post(url, body).then(() => undefined, (e: Error) => onError(e.message));
-  return (
-    <form className="run-input" onSubmit={(e) => { e.preventDefault(); void send({ line }).then(() => setLine("")); }}>
-      <input type="text" aria-label="Answer the running command" placeholder="Answer…" value={line} onChange={(e) => setLine(e.target.value)} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />
-      <button type="button" onClick={() => void send({ line: "y" })}>y</button>
-      <button type="button" onClick={() => void send({ line: "n" })}>n</button>
-      <button type="submit">Send</button>
-      <button type="button" aria-label="End the input (Ctrl-D)" onClick={() => void send({ eof: true })}>^D</button>
-    </form>
-  );
-}
 
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
 export function ConsoleView({ id }: { id: string }) {
@@ -241,7 +148,7 @@ export function ConsoleView({ id }: { id: string }) {
       setError((err as Error).message);
     }
   };
-  const [jump, setJump] = useState<{ id: string; n: number; mark?: LineRef } | null>(null); // a run whose output is to be scrolled to a line: a marked one, else its first error
+  const [jump, setJump] = useState<LineJump | null>(null);
   // Show the whole output (the list carries only the end), open the run if folded, then scroll there once it is drawn.
   const jumpTo = async (r: Run, mark?: LineRef) => {
     try {
@@ -256,33 +163,7 @@ export function ConsoleView({ id }: { id: string }) {
       setError((err as Error).message);
     }
   };
-  useEffect(() => {
-    if (!jump) return;
-    const sec = log.current?.querySelector<HTMLElement>(`section[data-run="${jump.id}"]`);
-    const pre = sec?.querySelector("pre");
-    const hit = pre && (jump.mark ? findLine(pre.textContent ?? "", jump.mark) : firstErrorLine(pre.textContent ?? ""));
-    if (!sec || !pre || !hit) return setSent(jump.mark ? "That line is no longer in this output." : "No line in this output reads like an error.");
-    // The text nodes are cut at every colour and match, so the line's ends are found by counting through them.
-    const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
-    const range = document.createRange();
-    let seen = 0;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const len = node.nodeValue?.length ?? 0;
-      if (seen <= hit.start && hit.start < seen + len) range.setStart(node, hit.start - seen);
-      if (seen < hit.end && hit.end <= seen + len) { range.setEnd(node, hit.end - seen); break; }
-      seen += len;
-    }
-    sec.scrollIntoView({ block: "start" });
-    pre.scrollTop += range.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientHeight / 3;
-    // Where the browser has the highlight API, the line is tinted so it can be told from its neighbours.
-    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
-    const Hl = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
-    if (reg && Hl) {
-      reg.delete(jump.mark ? "err-line" : "mark-line");
-      reg.set(jump.mark ? "mark-line" : "err-line", new Hl(range));
-    }
-  }, [jump]);
-  useEffect(() => () => void ["err-line", "mark-line"].forEach((n) => (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete(n)), []);
+  useLineJump(jump, log, setSent);
   const saveLabel = (r: Run, label: string) => {
     post(`${base}/${r.id}/label`, { label }).then(() => { setNaming(null); list.reload(); }, (e: Error) => setError(e.message));
   };
