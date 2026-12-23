@@ -15,6 +15,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
+import { loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
@@ -46,6 +47,7 @@ export type Mode =
       later?: Later;
       model?: ModelBox;
       pin?: PinBox;
+      snip?: SnippetBox;
       approval?: PaneApproval;
       ask?: PaneAsk;
       keys?: boolean;
@@ -834,6 +836,7 @@ export class App {
     if (m.later) return this.laterKey(m, m.later, k);
     if (m.model) return this.modelBoxKey(m, m.model, k);
     if (m.pin) return this.pinBoxKey(m, m.pin, k);
+    if (m.snip) return this.snippetBoxKey(m, m.snip, k);
     if (m.keys) {
       if (k === KEYS_EXIT) m.keys = false;
       else if (paneKeyName(k)) {
@@ -901,6 +904,7 @@ export class App {
     else if (k === "M") this.openModel(m);
     else if (k === "C") this.askCompact(m);
     else if (k === "P") await this.openPin(m);
+    else if (k === ";") await this.openSnippets(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
       else this.say("Only a pane running an agent has a transcript.", true);
@@ -1005,6 +1009,27 @@ export class App {
     else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press M again when it is idle.", true);
     else if (end === "stopped") this.say("Left the pane: the model was not changed.", true);
     if (!left()) await this.peek();
+  }
+
+  /** `;` in an open pane: the saved messages kept for every project and for this pane's. */
+  private async openSnippets(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const cwd = this.panes.find((p) => p.paneId === m.id)?.cwd ?? "";
+    const list = await this.run(() => loadSnippets(this.api));
+    if (!list || this.mode !== m) return;
+    const box = startSnippets(list, projectOf(cwd));
+    if (!box) return this.say("No saved messages for this project: add them on the phone.", true);
+    m.find = undefined;
+    m.snip = box;
+  }
+
+  private async snippetBoxKey(m: Extract<Mode, { k: "pane" }>, box: SnippetBox, k: string): Promise<void> {
+    const step = snippetKey(box, k);
+    if (step === "choosing") return;
+    m.snip = undefined;
+    if (step === "cancel") return;
+    if ("edit" in step) return void (m.typing = step.edit);
+    await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(m.id)}/send`, { text: step.send }));
+    await this.peek();
   }
 
   private async openPin(m: Extract<Mode, { k: "pane" }>): Promise<void> {
