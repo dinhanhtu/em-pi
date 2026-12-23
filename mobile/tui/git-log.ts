@@ -3,11 +3,27 @@
 
 import type { GitCommit, GitCommitDetail } from "../web/src/types.ts";
 import { activeFilters, commitAge, logQuery, type LogFilter, noMatch, NO_FILTER, statusWord } from "../web/src/git.ts";
+import { cleanDay } from "../git-log-filter.ts";
 import { clip, wrap } from "./term.ts";
 import { PALETTE, paintRow, selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
 export const LOG_PAGE = 30;
+
+type TypingField = "query" | "path" | "since" | "until";
+
+const FIELD_KEY: Record<string, TypingField> = { "/": "query", f: "path", d: "since", u: "until" };
+const FIELD_LABEL: Record<TypingField, string> = { query: "/", path: "file ", since: "from ", until: "to " };
+
+/** Why a typed box cannot be applied (the phone's date inputs cannot hold these), or null. Empty clears it. */
+function refusal(filter: LogFilter, field: TypingField, text: string): string | null {
+  if (field !== "since" && field !== "until") return null;
+  const day = text.trim();
+  if (!day) return null;
+  if (!cleanDay(day)) return "a date like 2026-12-31";
+  const [from, to] = field === "since" ? [day, filter.until] : [filter.since, day];
+  return from && to && from > to ? "the first day is after the last day" : null;
+}
 
 export interface GitLogState {
   commits: GitCommit[];
@@ -15,8 +31,8 @@ export interface GitLogState {
   sel: number;
   /** What the server was asked to narrow the log to; paging and reading again keep it. */
   filter: LogFilter;
-  /** The box that has the keys, with what is typed so far; Enter applies it, Esc drops it. */
-  typing: { field: "query" | "path"; text: string } | null;
+  /** The box that has the keys, with what is typed so far; Enter applies it, Esc drops it. `error` says why Enter was refused. */
+  typing: { field: TypingField; text: string; error?: string } | null;
 }
 
 export const startLog = (commits: GitCommit[], more: boolean, filter: LogFilter = NO_FILTER): GitLogState => ({ commits, more, sel: 0, filter, typing: null });
@@ -32,7 +48,8 @@ export const commitPath = (id: string, hash: string, path?: string): string =>
 
 /**
  * ↑↓ choose a commit; "open" shows it, "older" asks for the next page, "reload" reads the newest page again, "search" reads it for
- * the filter just set. `/` types words and `f` a file, as the phone's filter box does; Esc drops a set filter before it leaves.
+ * the filter just set. `/` types words, `f` a file, `d` the first day and `u` the last, as the phone's filter box does; Esc drops a
+ * set filter before it leaves.
  */
 export function logKey(s: GitLogState, k: string, page: number): "back" | "open" | "older" | "reload" | "search" | null {
   const last = Math.max(0, s.commits.length - 1);
@@ -40,15 +57,24 @@ export function logKey(s: GitLogState, k: string, page: number): "back" | "open"
   if (s.typing) {
     if (k === "esc") s.typing = null;
     else if (k === "enter") {
+      const error = refusal(s.filter, s.typing.field, s.typing.text);
+      if (error) {
+        s.typing.error = error;
+        return null;
+      }
       s.filter = { ...s.filter, [s.typing.field]: s.typing.text.trim() };
       s.typing = null;
       return "search";
-    } else if (k === "backspace") s.typing.text = [...s.typing.text].slice(0, -1).join("");
-    else if ([...k].length === 1) s.typing.text += k;
+    } else {
+      if (k === "backspace") s.typing.text = [...s.typing.text].slice(0, -1).join("");
+      else if ([...k].length === 1) s.typing.text += k;
+      else return null;
+      delete s.typing.error;
+    }
     return null;
   }
-  if (k === "/" || k === "f") {
-    const field = k === "/" ? "query" : "path";
+  const field = FIELD_KEY[k];
+  if (field) {
     s.typing = { field, text: s.filter[field] };
     return null;
   }
@@ -84,15 +110,22 @@ export function logLines(s: GitLogState, rows: number, w: number, now = Date.now
 
 /** The box being typed in, or the words and file the list is narrowed to. */
 function filterRow(s: GitLogState, w: number): string {
-  if (s.typing) return paintRow(`${t.cyan(s.typing.field === "query" ? "/" : "file ")}${t.fg(s.typing.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium);
-  const { query, path } = s.filter;
-  return paintRow(`${query.trim() ? `${t.cyan("/")}${t.fg(query.trim())} ` : ""}${path.trim() ? `${t.cyan("file ")}${t.fg(path.trim())}` : ""}`, w, PALETTE.darkTitanium);
+  if (s.typing) return paintRow(`${t.cyan(FIELD_LABEL[s.typing.field])}${t.fg(s.typing.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium);
+  const parts = (["query", "path", "since", "until"] as const).filter((f) => s.filter[f].trim()).map((f) => `${t.cyan(FIELD_LABEL[f])}${t.fg(s.filter[f].trim())}`);
+  return paintRow(parts.join(" "), w, PALETTE.darkTitanium);
 }
+
+const TYPING_HELP: Record<TypingField, string> = {
+  query: "words from the message, author or hash",
+  path: "a file or folder",
+  since: "the first day, like 2026-12-31, or nothing for no start",
+  until: "the last day, like 2026-12-31, or nothing for no end",
+};
 
 export const logHint = (s: GitLogState): string =>
   s.typing
-    ? `type ${s.typing.field === "query" ? "words from the message, author or hash" : "a file or folder"} · Enter filter · Esc cancel`
-    : `↑↓ choose · Enter open${s.more ? " · o older" : ""} · / words · f file${activeFilters(s.filter) ? " · Esc clear" : ""} · r read again · q back`;
+    ? s.typing.error ? `needs ${s.typing.error} · Esc cancel` : `type ${TYPING_HELP[s.typing.field]} · Enter filter · Esc cancel`
+    : `↑↓ choose · Enter open${s.more ? " · o older" : ""} · / words · f file · d from · u to${activeFilters(s.filter) ? " · Esc clear" : ""} · r again · q back`;
 
 export interface CommitView {
   commit: GitCommitDetail;

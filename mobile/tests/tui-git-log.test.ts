@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { GitCommit, GitCommitDetail, GitRepo, Pane } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { commitPath, commitRows, logKey, logLines, logPath, startLog } from "../tui/git-log.ts";
+import { commitPath, commitRows, logHint, logKey, logLines, logPath, startLog } from "../tui/git-log.ts";
 import { renderApp } from "../tui/render.ts";
 
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
@@ -16,6 +16,43 @@ const detail: GitCommitDetail = {
   body: "Why this changed.\n\nSecond paragraph.",
   files: [{ path: "src/a.ts", status: "M" }, { path: "src/new.ts", from: "src/old.ts", status: "R100" }],
 };
+
+describe("the commit log's date range", () => {
+  test("d and u type the first and last day; Enter refuses what is not a calendar day or runs the range backwards, and typing again clears the refusal", () => {
+    const s = startLog([commit(1)], false);
+    logKey(s, "d", 5);
+    for (const k of "2026-02-31") logKey(s, k, 5);
+    expect(logKey(s, "enter", 5)).toBeNull();
+    expect(s.typing?.error).toContain("date");
+    expect(logHint(s)).toContain("2026-12-31");
+    logKey(s, "backspace", 5);
+    expect(s.typing?.error).toBeUndefined();
+    logKey(s, "backspace", 5);
+    for (const k of "18") logKey(s, k, 5);
+    expect(logKey(s, "enter", 5)).toBe("search");
+    expect(s.filter.since).toBe("2026-02-18");
+    logKey(s, "u", 5);
+    for (const k of "2026-01-05") logKey(s, k, 5);
+    expect(logKey(s, "enter", 5)).toBeNull();
+    expect(s.typing?.error).toContain("after");
+    expect(s.filter.until).toBe("");
+    for (let i = 0; i < 10; i++) logKey(s, "backspace", 5);
+    for (const k of "2026-03-01") logKey(s, k, 5);
+    expect(logKey(s, "enter", 5)).toBe("search");
+    expect(logPath("rx:a", 0, s.filter)).toContain("since=2026-02-18&until=2026-03-01");
+    expect(plain(logLines(s, 6, 60)[0]!)).toBe("from 2026-02-18 to 2026-03-01".padEnd(60));
+  });
+
+  test("d on a set day opens it for editing, and Enter on an empty box lifts that end of the range", () => {
+    const s = startLog([commit(1)], false, { query: "", path: "", since: "2026-02-18", until: "" });
+    logKey(s, "d", 5);
+    expect(s.typing?.text).toBe("2026-02-18");
+    for (let i = 0; i < 10; i++) logKey(s, "backspace", 5);
+    expect(logKey(s, "enter", 5)).toBe("search");
+    expect(s.filter.since).toBe("");
+    expect(logKey(s, "esc", 5)).toBe("back");
+  });
+});
 
 describe("the commit log's rows and keys", () => {
   test("a commit takes two rows, and the window follows the cursor", () => {

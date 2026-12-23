@@ -22,7 +22,7 @@ export function cleanQuery(q: string | null): string | null {
 }
 
 /** A real calendar day, or null: 2026-02-31 is not one (git would quietly read it as something else). */
-function cleanDay(d: string | null): string | null {
+export function cleanDay(d: string | null): string | null {
   const m = DAY_RE.exec(d ?? "");
   if (!m) return null;
   const t = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!));
