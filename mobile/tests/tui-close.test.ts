@@ -21,9 +21,8 @@ function setup(panes: Pane[], closed: { paneClosed: boolean } = { paneClosed: tr
 }
 
 describe("Close an agent", () => {
-  test("only a pane that runs an agent offers it", () => {
+  test("an agent pane is closed, any other pane removed", () => {
     expect(closePrompt(pane("rx:a1b2c3", "omp"))).toBe("Close omp? It is stopped. (y/n)");
-    expect(closePrompt(pane("rx:a1b2c3", null))).toBeNull();
     expect(closePrompt(undefined)).toBeNull();
   });
 
@@ -39,14 +38,36 @@ describe("Close an agent", () => {
     expect(app.toast).toEqual({ text: "Closed omp and its pane.", bad: false });
   });
 
-  test("a pane with no agent is refused without asking the server", async () => {
-    const { app, calls, press } = setup([pane("rx:a1b2c3", null)]);
+  test("X on a rex shell asks, and y removes the block", async () => {
+    const { app, calls, press } = setup([pane("rx:a1b2c3", null)], { paneClosed: true });
     await app.poll();
     app.showAll = true;
     await press("X");
+    expect(closePrompt(pane("rx:a1b2c3", null))).toBe("Remove em-pi? Whatever runs in it is stopped. (y/n)");
+    expect(renderApp(app).map(plain).join("\n")).toContain("Remove em-pi?");
+    await press("n");
     expect(calls).toEqual([]);
-    expect(app.mode.k).toBe("list");
-    expect(app.toast?.bad).toBe(true);
+    await press("X", "y");
+    expect(calls).toEqual(["/api/panes/rx%3Aa1b2c3/remove"]);
+    expect(app.toast).toEqual({ text: "Removed em-pi.", bad: false });
+  });
+
+  test("a pane that is already gone counts as removed", async () => {
+    const { app, press } = setup([pane("rx:a1b2c3", null)]);
+    app.api.post = (async () => { throw new Error("Pane no longer exists."); }) as typeof app.api.post;
+    await app.poll();
+    app.showAll = true;
+    await press("X", "y");
+    expect(app.toast?.bad).toBe(false);
+  });
+
+  test("another failure is shown", async () => {
+    const { app, press } = setup([pane("%3", null)]);
+    app.api.post = (async () => { throw new Error("The pane did not close."); }) as typeof app.api.post;
+    await app.poll();
+    app.showAll = true;
+    await press("X", "y");
+    expect(app.toast).toEqual({ text: "The pane did not close.", bad: true });
   });
 
   test("an agent that left its shell behind says so", async () => {

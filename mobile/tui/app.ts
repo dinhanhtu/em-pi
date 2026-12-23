@@ -25,7 +25,7 @@ import { loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snip
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
-import { closeAgent, closePrompt } from "./close.ts";
+import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
@@ -380,12 +380,12 @@ export class App {
   private closeSelected(): void {
     const p = this.selectedPane();
     const text = closePrompt(p);
-    if (!p || !text) return this.say("Only a pane running an agent can be closed.", true);
+    if (!p || !text) return this.say("No pane is selected.", true);
     this.mode = {
       k: "confirm",
       text,
       run: async () => {
-        const note = await this.run(() => closeAgent(this.api, p));
+        const note = await this.run(() => (p.agent ? closeAgent : removePane)(this.api, p));
         if (note) this.say(note), await this.poll();
       },
     };
