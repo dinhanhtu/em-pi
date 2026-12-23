@@ -75,7 +75,7 @@ export function AllPins() {
                   <>
                     <button className="chip-btn" data-track="All pins filter" aria-pressed={picked === "all"} onClick={() => { setProject("all"); setFiltersOpen(false); }}>All · {pins.length}</button>
                     {projects.map((p) => (
-                      <button key={p.name} data-track="Project filter" className="chip-btn" aria-pressed={picked === p.name} onClick={() => { setProject(p.name); setFiltersOpen(false); }}>{p.name} · {p.count}</button>
+                      <button key={p.name} data-track="Pinned project chip" className="chip-btn" aria-pressed={picked === p.name} onClick={() => { setProject(p.name); setFiltersOpen(false); }}>{p.name} · {p.count}</button>
                     ))}
                   </>
                 )}

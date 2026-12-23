@@ -163,13 +163,13 @@ export function Inbox() {
                 {[{ folder: null as string | null, name: "All" }, ...chips].map((c) => {
                   const count = projectAttention(c.folder, openAll, runs, known);
                   return (
-                    <button key={c.folder ?? "all"} data-track="Project filter" aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => { setRawPick(c.folder ?? INBOX_ALL); setProjectsOpen(false); }} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` \u00b7 ${count}` : ""}</button>
+                    <button key={c.folder ?? "all"} data-track="Inbox project chip" aria-pressed={pick === c.folder} className={pick === c.folder ? "primary" : undefined} onClick={() => { setRawPick(c.folder ?? INBOX_ALL); setProjectsOpen(false); }} style={{ minHeight: 44 }}>{c.name}{count > 0 ? ` \u00b7 ${count}` : ""}</button>
                   );
                 })}
                 <button aria-label="Hide the projects" onClick={() => setProjectsOpen(false)} style={{ minHeight: 44 }}>{"\u00d7"}</button>
               </>
             ) : (
-              <button data-track="Project filter" aria-expanded={false} aria-label={`Project: ${pickLabel}`} onClick={() => setProjectsOpen(true)} style={{ minHeight: 44 }}>{pickLabel} {"\u25be"}</button>
+              <button data-track="Inbox project picker" aria-expanded={false} aria-label={`Project: ${pickLabel}`} onClick={() => setProjectsOpen(true)} style={{ minHeight: 44 }}>{pickLabel} {"\u25be"}</button>
             )}
           </div>
         )}

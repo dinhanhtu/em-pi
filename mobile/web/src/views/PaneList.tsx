@@ -312,10 +312,10 @@ export function PaneList({ panes, error, reload }: Props) {
       {bulkModel.panel}
       {(projects.length >= 2 || effectiveProject !== null) && (
         <div ref={projectRow} className="toolbar chips project-chips" role="group" aria-label="Filter by project">
-          <button className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
+          <button className="chip-btn" data-track="All projects chip" aria-pressed={effectiveProject === null} onClick={() => setProjectFilter(null)}>All projects · {listed.length}</button>
           {nextGhost && <button className="chip-btn next-ghost" data-track="Next project with a suggestion" onClick={() => setProjectFilter(nextGhost.key)} title={`Show ${nextGhost.title}, where ${suggestedLabel(nextGhost)}`}>Next {"\u21b5"}</button>}
           {chips.map((g) => (
-            <button key={g.key} className="chip-btn" data-track="Project filter" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
+            <button key={g.key} className="chip-btn" data-track="Project chip" aria-pressed={effectiveProject === g.key} onClick={() => setProjectFilter(effectiveProject === g.key ? null : g.key)}>
               <span className={`dot ${groupState(g)}`} aria-hidden="true" />
               <span>{g.title} · {g.panes.length}</span>
               {/* The walk from project to project (about half the chip taps, a day's log) was looking for the ones with a suggestion to send. */}
