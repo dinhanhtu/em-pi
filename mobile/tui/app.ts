@@ -15,6 +15,7 @@ import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } fr
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
 import { messageKey, moveAll, moveFile, stagedCount, type GitMove } from "./git-stage.ts";
+import { syncFor, type GitSync } from "./git-sync.ts";
 import type { GitBranch } from "../web/src/types/git.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
@@ -648,6 +649,7 @@ export class App {
     } else if (k === "r") await this.readGit(m);
     else if (k === "s" && picks[m.sel]) await this.moveGit(m, moveFile(picks[m.sel]!));
     else if (moveAll(k) && m.repo?.files.length) await this.moveGit(m, moveAll(k)!);
+    else if (syncFor(k, m.repo)) await this.syncGit(m, syncFor(k, m.repo)!);
     else if (k === "c") {
       if (stagedCount(m.repo)) m.msg = "";
       else this.say("Nothing is staged: s stages the chosen file, a stages everything.", true);
@@ -686,6 +688,17 @@ export class App {
   private async moveGit(m: Extract<Mode, { k: "git" }>, move: GitMove): Promise<void> {
     if (!(await this.run(() => this.api.post(gitActionPath(m.id), move.body)))) return;
     if (await this.readGit(m)) this.say(move.said);
+  }
+
+  /** `p`, `P` and `f`: pull, push or fetch, after a yes where it changes files or publishes; the screen is read again and says what git did. */
+  private async syncGit(m: Extract<Mode, { k: "git" }>, sync: GitSync): Promise<void> {
+    const go = async () => {
+      this.say(sync.body.action === "fetch" ? "Fetching…" : sync.body.action === "pull" ? "Pulling…" : "Pushing…");
+      const done = await this.run(() => this.api.post<{ message?: string }>(gitActionPath(m.id), sync.body));
+      if (done && (await this.readGit(m))) this.say(done.message ?? "Done.");
+    };
+    if (sync.ask) this.mode = { k: "confirm", text: sync.ask, back: m, run: go };
+    else await go();
   }
 
   /** The commit message being typed: Enter commits what is staged with it, Esc keeps the screen as it was. */

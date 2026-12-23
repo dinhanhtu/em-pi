@@ -152,7 +152,7 @@ export function renderApp(app: App): string[] {
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...rows.slice(0, body - 1 - typed.length), ...typedLines(typed, w)];
     hint = m.msg !== undefined
       ? "Enter commit the staged files · Esc cancel"
-      : `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ Enter diff · s/a/u stage"} · c commit · r read again · q back · l log · d docs · B branches`;
+      : `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ Enter diff · s/a/u stage"} · c commit · r read again · q back · l log · d docs · B branches · p/P/f sync`;
   } else if (m.k === "docs") {
     const doc = m.doc;
     const win = doc ? scrollSlice(docLines(doc, w), doc.from, body - 1) : null;
