@@ -12,6 +12,7 @@ import { gitRows, type GitPick } from "./git.ts";
 import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from "./git-diff.ts";
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
+import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
@@ -74,6 +75,7 @@ export type Mode =
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
   | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
+  | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
@@ -472,6 +474,7 @@ export class App {
     if (m.k === "gitlog") return this.gitLogKey(m, k);
     if (m.k === "commit") return this.commitKey(m, k);
     if (m.k === "diff") return this.diffKey(m, k);
+    if (m.k === "docs") return this.docsKey(m, k);
     if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
@@ -640,6 +643,9 @@ export class App {
     } else if (k === "l") {
       const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0)));
       if (r && this.mode === m) this.mode = { k: "gitlog", id: m.id, title: m.title, ...startLog(r.commits, r.more), back: m };
+    } else if (k === "d") {
+      const r = await this.run(() => this.api.get<{ docs: string[] }>(docsPath(m.id)));
+      if (r && this.mode === m) this.mode = { k: "docs", id: m.id, title: m.title, ...startDocs(r.docs), doc: null, back: m };
     } else if (k === "enter" && picks[m.sel]) await this.openDiff(m, picks[m.sel]!);
     else {
       const to = picks.length ? moveGitSel(m.sel, picks.length, k, page) : null;
@@ -709,6 +715,29 @@ export class App {
       const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(path));
       if (r) Object.assign(m, { diff: r.diff, truncated: r.truncated });
     } else scrollKey(m, Math.max(0, this.diffText(m).length - view), Math.max(3, view - 1), k);
+  }
+
+  /** The project's Markdown files: ↑↓ choose, Enter reads one as formatted text, `r` reads the list (or the file) again, `q` goes back a level. */
+  private async docsKey(m: Extract<Mode, { k: "docs" }>, k: string): Promise<void> {
+    const view = Math.max(1, this.size().h - 5);
+    const page = Math.max(3, view - 1);
+    const back = k === "q" || k === "esc" || k === "backspace";
+    const open = async (path: string, keep?: DocsState["doc"]) => {
+      const r = await this.run(() => this.api.get<{ text: string; truncated: boolean }>(docPath(m.id, path)));
+      if (r && this.mode === m) m.doc = { path, text: r.text, truncated: r.truncated, from: keep?.from ?? 0, at: keep?.at };
+    };
+    if (m.doc) {
+      if (back) m.doc = null;
+      else if (k === "r") await open(m.doc.path, m.doc);
+      else scrollKey(m.doc, Math.max(0, docLines(m.doc, this.size().w).length - view), page, k);
+      return;
+    }
+    if (back) return void (this.mode = m.back);
+    if (k === "r") {
+      const r = await this.run(() => this.api.get<{ docs: string[] }>(docsPath(m.id)));
+      if (r && this.mode === m) Object.assign(m, startDocs(r.docs, m));
+    } else if (k === "enter" && m.docs[m.sel]) await open(m.docs[m.sel]!);
+    else m.sel = moveGitSel(m.sel, m.docs.length, k, page) ?? m.sel;
   }
 
   gitText(m: Extract<Mode, { k: "git" }>): string[] {
