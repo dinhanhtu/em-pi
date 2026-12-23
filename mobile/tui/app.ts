@@ -10,7 +10,7 @@ import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { gitRows, type GitPick } from "./git.ts";
 import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from "./git-diff.ts";
-import { commitPath, commitRows, logKey, logPath, type CommitView, type GitLogState } from "./git-log.ts";
+import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
@@ -639,7 +639,7 @@ export class App {
       }
     } else if (k === "l") {
       const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0)));
-      if (r && this.mode === m) this.mode = { k: "gitlog", id: m.id, title: m.title, commits: r.commits, more: r.more, sel: 0, back: m };
+      if (r && this.mode === m) this.mode = { k: "gitlog", id: m.id, title: m.title, ...startLog(r.commits, r.more), back: m };
     } else if (k === "enter" && picks[m.sel]) await this.openDiff(m, picks[m.sel]!);
     else {
       const to = picks.length ? moveGitSel(m.sel, picks.length, k, page) : null;
@@ -659,6 +659,7 @@ export class App {
 
   /** The commit log: ↑↓ choose, Enter opens a commit, `o` reads the next older page, `r` the newest page again, `q` back to the Git screen. */
   private async gitLogKey(m: Extract<Mode, { k: "gitlog" }>, k: string): Promise<void> {
+    const before = m.filter;
     const step = logKey(m, k, Math.max(1, Math.floor((this.size().h - 5) / 2)));
     if (step === "back") return void (this.mode = m.back);
     if (step === "open") {
@@ -666,11 +667,12 @@ export class App {
       const r = await this.run(() => this.api.get<{ commit: GitCommitDetail }>(commitPath(m.id, c.hash)));
       if (r && this.mode === m) this.mode = { k: "commit", id: m.id, title: m.title, commit: r.commit, sel: 0, from: 0, back: m };
     } else if (step === "older") {
-      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, m.commits.length)));
+      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, m.commits.length, m.filter)));
       if (r) Object.assign(m, { commits: [...m.commits, ...r.commits], more: r.more });
-    } else if (step === "reload") {
-      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0)));
-      if (r) Object.assign(m, { commits: r.commits, more: r.more, sel: Math.min(m.sel, Math.max(0, r.commits.length - 1)) });
+    } else if (step === "reload" || step === "search") {
+      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0, m.filter)));
+      if (!r) m.filter = before;
+      else Object.assign(m, { commits: r.commits, more: r.more, sel: step === "search" ? 0 : Math.min(m.sel, Math.max(0, r.commits.length - 1)) });
     }
   }
 

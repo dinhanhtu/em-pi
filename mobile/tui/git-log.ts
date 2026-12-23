@@ -2,9 +2,9 @@
 // files it changed, and one of those files as the diff that commit made. Read-only: git itself is left to the terminal.
 
 import type { GitCommit, GitCommitDetail } from "../web/src/types.ts";
-import { commitAge, logQuery, NO_FILTER, statusWord } from "../web/src/git.ts";
+import { activeFilters, commitAge, logQuery, type LogFilter, noMatch, NO_FILTER, statusWord } from "../web/src/git.ts";
 import { clip, wrap } from "./term.ts";
-import { selectRow, t } from "./theme.ts";
+import { PALETTE, paintRow, selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
 export const LOG_PAGE = 30;
@@ -13,21 +13,49 @@ export interface GitLogState {
   commits: GitCommit[];
   more: boolean;
   sel: number;
+  /** What the server was asked to narrow the log to; paging and reading again keep it. */
+  filter: LogFilter;
+  /** The box that has the keys, with what is typed so far; Enter applies it, Esc drops it. */
+  typing: { field: "query" | "path"; text: string } | null;
 }
+
+export const startLog = (commits: GitCommit[], more: boolean, filter: LogFilter = NO_FILTER): GitLogState => ({ commits, more, sel: 0, filter, typing: null });
 
 const base = (id: string) => `/api/panes/${encodeURIComponent(id)}/git`;
 
 /** The page of the log that starts after `skip` commits, newest first. */
-export const logPath = (id: string, skip: number): string => `${base(id)}/log?${logQuery(NO_FILTER, skip, LOG_PAGE)}`;
+export const logPath = (id: string, skip: number, filter: LogFilter = NO_FILTER): string => `${base(id)}/log?${logQuery(filter, skip, LOG_PAGE)}`;
 
 /** One commit's message and files; with `path`, that file's diff in the commit. */
 export const commitPath = (id: string, hash: string, path?: string): string =>
   `${base(id)}/commit?hash=${encodeURIComponent(hash)}${path ? `&path=${encodeURIComponent(path)}` : ""}`;
 
-/** ↑↓ choose a commit; "open" shows it, "older" asks for the next page, "reload" reads the newest page again. */
-export function logKey(s: GitLogState, k: string, page: number): "back" | "open" | "older" | "reload" | null {
+/**
+ * ↑↓ choose a commit; "open" shows it, "older" asks for the next page, "reload" reads the newest page again, "search" reads it for
+ * the filter just set. `/` types words and `f` a file, as the phone's filter box does; Esc drops a set filter before it leaves.
+ */
+export function logKey(s: GitLogState, k: string, page: number): "back" | "open" | "older" | "reload" | "search" | null {
   const last = Math.max(0, s.commits.length - 1);
   const half = Math.max(1, Math.floor(page / 2));
+  if (s.typing) {
+    if (k === "esc") s.typing = null;
+    else if (k === "enter") {
+      s.filter = { ...s.filter, [s.typing.field]: s.typing.text.trim() };
+      s.typing = null;
+      return "search";
+    } else if (k === "backspace") s.typing.text = [...s.typing.text].slice(0, -1).join("");
+    else if ([...k].length === 1) s.typing.text += k;
+    return null;
+  }
+  if (k === "/" || k === "f") {
+    const field = k === "/" ? "query" : "path";
+    s.typing = { field, text: s.filter[field] };
+    return null;
+  }
+  if (k === "esc" && activeFilters(s.filter)) {
+    s.filter = NO_FILTER;
+    return "search";
+  }
   if (k === "q" || k === "esc" || k === "backspace") return "back";
   if (k === "enter") return s.commits.length ? "open" : null;
   if (k === "o") return s.more ? "older" : null;
@@ -40,21 +68,31 @@ export function logKey(s: GitLogState, k: string, page: number): "back" | "open"
 
 /** Two rows a commit: its subject with the branches and tags on it, then the short hash, author and age. */
 export function logLines(s: GitLogState, rows: number, w: number, now = Date.now()): string[] {
-  if (!s.commits.length) return [t.muted("  No commits here yet.")];
-  const room = Math.max(1, Math.floor(rows / 2));
+  const head = s.typing || activeFilters(s.filter) ? [filterRow(s, w)] : [];
+  if (!s.commits.length) return [...head, t.muted(`  ${noMatch(s.filter).replace("No commits yet.", "No commits here yet.")}`)];
+  const room = Math.max(1, Math.floor((rows - head.length) / 2));
   const first = windowStart(s.sel, s.commits.length, room * 2, 2);
-  return s.commits.slice(first, first + room).flatMap((c, n) => {
+  return [...head, ...s.commits.slice(first, first + room).flatMap((c, n) => {
     const on = first + n === s.sel;
     const refs = c.refs.length ? `  ${t.cyan(c.refs.join(" "))}` : "";
     return [
       selectRow(`${t.fg(c.subject)}${refs}`, on, w),
       selectRow(`  ${t.muted(`${c.short} · ${c.author} · ${commitAge(c.date, now)}`)}`, on, w),
     ];
-  });
+  })];
+}
+
+/** The box being typed in, or the words and file the list is narrowed to. */
+function filterRow(s: GitLogState, w: number): string {
+  if (s.typing) return paintRow(`${t.cyan(s.typing.field === "query" ? "/" : "file ")}${t.fg(s.typing.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium);
+  const { query, path } = s.filter;
+  return paintRow(`${query.trim() ? `${t.cyan("/")}${t.fg(query.trim())} ` : ""}${path.trim() ? `${t.cyan("file ")}${t.fg(path.trim())}` : ""}`, w, PALETTE.darkTitanium);
 }
 
 export const logHint = (s: GitLogState): string =>
-  `↑↓ choose · Enter open${s.more ? " · o older" : ""} · g/G newest/oldest loaded · r read again · q back`;
+  s.typing
+    ? `type ${s.typing.field === "query" ? "words from the message, author or hash" : "a file or folder"} · Enter filter · Esc cancel`
+    : `↑↓ choose · Enter open${s.more ? " · o older" : ""} · / words · f file${activeFilters(s.filter) ? " · Esc clear" : ""} · r read again · q back`;
 
 export interface CommitView {
   commit: GitCommitDetail;

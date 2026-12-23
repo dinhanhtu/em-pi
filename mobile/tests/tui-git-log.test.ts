@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { GitCommit, GitCommitDetail, GitRepo, Pane } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { commitPath, commitRows, logKey, logLines, logPath } from "../tui/git-log.ts";
+import { commitPath, commitRows, logKey, logLines, logPath, startLog } from "../tui/git-log.ts";
 import { renderApp } from "../tui/render.ts";
 
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
@@ -19,7 +19,7 @@ const detail: GitCommitDetail = {
 
 describe("the commit log's rows and keys", () => {
   test("a commit takes two rows, and the window follows the cursor", () => {
-    const s = { commits: Array.from({ length: 10 }, (_, i) => commit(i)), more: false, sel: 8 };
+    const s = { ...startLog(Array.from({ length: 10 }, (_, i) => commit(i)), false), sel: 8 };
     const out = logLines(s, 6, 60, Date.parse("2020-01-02T05:04:05Z")).map(plain);
     expect(out).toHaveLength(6);
     expect(out.join("\n")).toContain("change 8");
@@ -28,7 +28,7 @@ describe("the commit log's rows and keys", () => {
   });
 
   test("o asks for an older page only while the server has more, and the cursor stops at both ends", () => {
-    const s = { commits: [commit(1), commit(2)], more: false, sel: 0 };
+    const s = startLog([commit(1), commit(2)], false);
     expect(logKey(s, "o", 5)).toBeNull();
     expect(logKey({ ...s, more: true }, "o", 5)).toBe("older");
     expect(logKey(s, "up", 5)).toBeNull();
@@ -38,6 +38,34 @@ describe("the commit log's rows and keys", () => {
     logKey(s, "down", 5);
     expect(s.sel).toBe(1);
     expect(logKey({ ...s, commits: [] }, "enter", 5)).toBeNull();
+  });
+
+  test("/ and f type words or a file, Enter sets the filter, Esc drops a typed box and then a set filter before q leaves", () => {
+    const s = startLog([commit(1)], false);
+    for (const k of ["/", "f", "i", "x", "backspace", "x", "enter"]) expect(logKey(s, k, 5)).toBe(k === "enter" ? "search" : null);
+    expect(s.filter).toEqual({ query: "fix", path: "", since: "", until: "" });
+    expect(logKey(s, "q", 5)).toBe("back");
+    logKey(s, "f", 5);
+    expect(s.typing).toEqual({ field: "path", text: "" });
+    for (const k of "a b".split("")) logKey(s, k, 5);
+    expect(logKey(s, "esc", 5)).toBeNull();
+    expect(s.typing).toBeNull();
+    expect(s.filter.path).toBe("");
+    expect(logKey(s, "esc", 5)).toBe("search");
+    expect(s.filter.query).toBe("");
+    expect(logKey(s, "esc", 5)).toBe("back");
+    logKey(s, "/", 5);
+    expect(logKey(s, "q", 5)).toBeNull(); // typed into the box, not a way out
+    expect(s.typing?.text).toBe("q");
+  });
+
+  test("the list says what it is narrowed to, and an empty result names it", () => {
+    const s = { ...startLog([], false, { query: "fix", path: "src", since: "", until: "" }) };
+    const out = logLines(s, 6, 60).map(plain);
+    expect(out[0]!.trim()).toBe("/fix file src");
+    expect(out[1]!.trim()).toBe("No commits match “fix”, in src.");
+    const typing = { ...startLog([commit(1)], false), typing: { field: "path" as const, text: "sr" } };
+    expect(logLines(typing, 6, 60).map(plain)[0]!.trim()).toBe("file sr▌");
   });
 
   test("a commit shows its message, then each file with its status, and a renamed file says where it came from", () => {
@@ -52,6 +80,7 @@ describe("the commit log's rows and keys", () => {
 
   test("the routes carry the page and the hash and path as the server reads them", () => {
     expect(logPath("rx:a", 30)).toBe("/api/panes/rx%3Aa/git/log?skip=30&limit=30");
+    expect(logPath("rx:a", 0, { query: " fix bug ", path: "src/a.ts", since: "", until: "" })).toBe("/api/panes/rx%3Aa/git/log?skip=0&limit=30&q=fix+bug&path=src%2Fa.ts");
     expect(commitPath("rx:a", "abc", "a b.ts")).toBe("/api/panes/rx%3Aa/git/commit?hash=abc&path=a%20b.ts");
   });
 });
@@ -65,6 +94,7 @@ describe("l on the Git screen of an open pane", () => {
       if (path === "/api/panes") return [pane];
       if (path.includes("/screen")) return { lines: "raw screen line" };
       if (path.endsWith("/git")) return { repo };
+      if (path.includes("/git/log?skip=0&limit=30&q=two")) return { commits: [commit(2)], more: false };
       if (path.includes("/git/log?skip=0")) return { commits: [commit(1), commit(2)], more: true };
       if (path.includes("/git/log?skip=2")) return { commits: [commit(3)], more: false };
       if (path.includes("/git/commit") && path.includes("&path=")) return { diff: "@@ -1 +1 @@\n-old\n+new\n", truncated: false };
@@ -113,5 +143,38 @@ describe("l on the Git screen of an open pane", () => {
     expect(screen(app)).toContain("change 3");
     expect(screen(app)).toContain("change 1");
     expect(screen(app)).not.toContain("o older");
+  });
+
+  test("a typed filter reads the log again from the newest commit, o and r keep it, and Esc brings the full log back", async () => {
+    const { app, calls, press } = setup();
+    await app.poll();
+    await press("enter", "b", "l", "down", "/", "t", "w", "o");
+    expect(screen(app)).toContain("/two▌");
+    await press("enter");
+    expect(calls.at(-1)).toBe("/api/panes/rx%3Aa1b2c3/git/log?skip=0&limit=30&q=two");
+    expect(screen(app)).toContain("change 2");
+    expect(screen(app)).not.toContain("change 1");
+    expect(screen(app)).toContain("Esc clear");
+    await press("r");
+    expect(calls.at(-1)).toBe("/api/panes/rx%3Aa1b2c3/git/log?skip=0&limit=30&q=two");
+    await press("esc");
+    expect(calls.at(-1)).toBe("/api/panes/rx%3Aa1b2c3/git/log?skip=0&limit=30");
+    expect(screen(app)).toContain("change 1");
+    expect(app.mode.k).toBe("gitlog");
+  });
+
+  test("a failed search leaves the list and its filter as they were", async () => {
+    const { app, press } = setup();
+    await app.poll();
+    await press("enter", "b", "l");
+    const get = app.api.get;
+    app.api.get = (async (path: string) => {
+      if (path.includes("&q=")) throw new Error("down");
+      return get.call(app.api, path);
+    }) as typeof get;
+    await press("/", "x", "enter");
+    const m = app.mode as unknown as { filter: { query: string }; commits: unknown[] };
+    expect(m.filter.query).toBe("");
+    expect(m.commits).toHaveLength(2);
   });
 });

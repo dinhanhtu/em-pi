@@ -25,6 +25,8 @@ export function where(s: { mode: Mode; tab: Tab; renaming: unknown; filtering: b
       return { screen: "projects", typing: true }; // every character filters the folders
     case "search":
       return { screen: "search", typing: true }; // every character goes into the search words
+    case "gitlog":
+      return { screen: "gitlog", typing: m.typing !== null };
     default:
       return { screen: m.k, typing: false };
   }
