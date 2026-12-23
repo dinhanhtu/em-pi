@@ -23,6 +23,8 @@ export function where(s: { mode: Mode; tab: Tab; renaming: unknown; filtering: b
       return { screen: "question", typing: m.form.gate.input === "text" };
     case "projects":
       return { screen: "projects", typing: true }; // every character filters the folders
+    case "search":
+      return { screen: "search", typing: true }; // every character goes into the search words
     default:
       return { screen: m.k, typing: false };
   }

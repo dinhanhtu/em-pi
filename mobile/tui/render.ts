@@ -15,6 +15,7 @@ import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
 import { keysHint } from "./pane-keys.ts";
+import { searchHint, searchLines } from "./content-search.ts";
 import { projectsLines } from "./projects.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
@@ -82,6 +83,9 @@ export function renderApp(app: App): string[] {
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
+  } else if (m.k === "search") {
+    lines = searchLines(m, body, w);
+    hint = searchHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
@@ -106,7 +110,7 @@ export function renderApp(app: App): string[] {
     lines = [head, ...win.rows, ...typedLines(typed, w)];
     hint = m.typing != null
       ? "Enter send · Esc cancel"
-      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${m.back ? " · i type" : ""} · q back`;
+      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${m.back?.k === "pane" ? " · i type" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
     m.from = win.from;
@@ -182,7 +186,7 @@ export function renderApp(app: App): string[] {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions);
     const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;
     const openCur = cur ? app.openSessions.get(cur.id) : undefined;
-    hint = `↑↓ read${openCur ? " · p pane" : ""} · h hand over · R resume · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
+    hint = `↑↓ read${openCur ? " · p pane" : ""} · h hand over · R resume · f search inside · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;
   }
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";

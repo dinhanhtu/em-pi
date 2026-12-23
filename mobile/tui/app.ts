@@ -27,6 +27,7 @@ import { stepPane } from "./pane-step.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
+import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
@@ -66,6 +67,7 @@ export type Mode =
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
   | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
   | { k: "gate"; form: Form }
+  | ({ k: "search" } & SearchState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -379,6 +381,7 @@ export class App {
     if (m.k === "queued") return this.queuedKey(m, k);
     if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "projects") return this.projectsKey(m, k);
+    if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "diff") return this.diffKey(m, k);
@@ -448,6 +451,7 @@ export class App {
     else if (k === "S" && this.tab === "panes") this.jumpToOffer();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
+    else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
     else if (k === "p" && this.tab === "sessions") {
       const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
       if (s) await this.openSessionPane(s.id);
@@ -937,6 +941,27 @@ export class App {
     this.tab = "panes";
     this.mode = { k: "pane", id: r.paneId, title: p.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
     await this.peek();
+  }
+
+  /** `f` on the Sessions tab: words typed are searched in the latest sessions, Enter opens the chosen message with the transcript from there on, and Esc in it comes back to the results. */
+  private async searchKey(m: Extract<Mode, { k: "search" }>, k: string): Promise<void> {
+    if (m.busy) return;
+    const step = searchKey(m, k);
+    if (step === "back") return void (this.mode = { k: "list" });
+    if (step === "short") return this.say("Type at least 2 letters to search.", true);
+    if (step === "search") {
+      const query = m.text.trim();
+      m.busy = true;
+      this.redraw();
+      const found = await this.run(() => searchSessions(this.api, query, m.scope));
+      m.busy = false;
+      if (!found) return;
+      Object.assign(m, { found, shown: query, sel: 0 });
+    } else if (step === "open") {
+      const pick = searchPicks(m)[m.sel];
+      const r = pick && (await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(hitPath(pick))));
+      if (pick && r && this.mode === m) this.mode = { k: "read", id: pick.session.id, title: pick.session.title || pick.session.project, entries: r.entries, cursor: r.cursor, from: 0, back: m };
+    }
   }
 
   /** The agents a quota-stopped routine offers: ↑↓ choose, Enter sets it and retries, Esc back. */
