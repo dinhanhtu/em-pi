@@ -3,13 +3,14 @@
 
 import { paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { gitRows, type GitPick } from "./git.ts";
 import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from "./git-diff.ts";
+import { commitPath, commitRows, logKey, logPath, type CommitView, type GitLogState } from "./git-log.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
@@ -70,7 +71,9 @@ export type Mode =
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode }
-  | ({ k: "diff"; id: string; title: string; from: number; at?: number; back: Mode } & GitDiffBody)
+  | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
+  | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
+  | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
   | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
   | { k: "flow"; routine: string; from: number; at?: number }
@@ -466,6 +469,8 @@ export class App {
     if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
+    if (m.k === "gitlog") return this.gitLogKey(m, k);
+    if (m.k === "commit") return this.commitKey(m, k);
     if (m.k === "diff") return this.diffKey(m, k);
     if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
@@ -632,6 +637,9 @@ export class App {
         m.repo = r.repo;
         m.sel = Math.min(m.sel, Math.max(0, this.gitPicks(m).length - 1));
       }
+    } else if (k === "l") {
+      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0)));
+      if (r && this.mode === m) this.mode = { k: "gitlog", id: m.id, title: m.title, commits: r.commits, more: r.more, sel: 0, back: m };
     } else if (k === "enter" && picks[m.sel]) await this.openDiff(m, picks[m.sel]!);
     else {
       const to = picks.length ? moveGitSel(m.sel, picks.length, k, page) : null;
@@ -649,12 +657,54 @@ export class App {
     if (r && this.mode === m) this.mode = { k: "diff", id: m.id, title: m.title, path: p.path, staged: p.staged, diff: r.diff, truncated: r.truncated, from: 0, back: m };
   }
 
+  /** The commit log: ↑↓ choose, Enter opens a commit, `o` reads the next older page, `r` the newest page again, `q` back to the Git screen. */
+  private async gitLogKey(m: Extract<Mode, { k: "gitlog" }>, k: string): Promise<void> {
+    const step = logKey(m, k, Math.max(1, Math.floor((this.size().h - 5) / 2)));
+    if (step === "back") return void (this.mode = m.back);
+    if (step === "open") {
+      const c = m.commits[m.sel]!;
+      const r = await this.run(() => this.api.get<{ commit: GitCommitDetail }>(commitPath(m.id, c.hash)));
+      if (r && this.mode === m) this.mode = { k: "commit", id: m.id, title: m.title, commit: r.commit, sel: 0, from: 0, back: m };
+    } else if (step === "older") {
+      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, m.commits.length)));
+      if (r) Object.assign(m, { commits: [...m.commits, ...r.commits], more: r.more });
+    } else if (step === "reload") {
+      const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0)));
+      if (r) Object.assign(m, { commits: r.commits, more: r.more, sel: Math.min(m.sel, Math.max(0, r.commits.length - 1)) });
+    }
+  }
+
+  /** One commit: ↑↓ choose a changed file and Enter shows what the commit did to it; `q` back to the log. */
+  private async commitKey(m: Extract<Mode, { k: "commit" }>, k: string): Promise<void> {
+    if (k === "q" || k === "esc" || k === "backspace") return void (this.mode = m.back);
+    const view = Math.max(1, this.size().h - 5);
+    const page = Math.max(3, view - 1);
+    const { lines, picks } = this.commitText(m);
+    const file = m.commit.files[m.sel];
+    if (k === "enter" && file) {
+      const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(commitPath(m.id, m.commit.hash, file.path)));
+      if (r && this.mode === m) this.mode = { k: "diff", id: m.id, title: m.title, path: file.path, staged: false, commit: m.commit.hash, diff: r.diff, truncated: r.truncated, from: 0, back: m };
+      return;
+    }
+    const to = picks.length ? moveGitSel(m.sel, picks.length, k, page) : null;
+    if (to === null) scrollKey(m, Math.max(0, lines.length - view), page, k);
+    else {
+      m.sel = to;
+      m.from = followLine(picks[to]!, picks[0]!, m.from >= 1e9 ? (m.at ?? 0) : m.from, view);
+    }
+  }
+
+  commitText(m: Extract<Mode, { k: "commit" }>): { lines: string[]; picks: number[] } {
+    return commitRows(m.commit, this.size().w);
+  }
+
   /** A file's diff: scrolling, `r` reading it again after the agent edits, `q` back to the file list. */
   private async diffKey(m: Extract<Mode, { k: "diff" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
     if (k === "q" || k === "esc" || k === "backspace") this.mode = m.back;
     else if (k === "r") {
-      const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(diffPath(m.id, { line: 0, path: m.path, staged: m.staged })));
+      const path = m.commit ? commitPath(m.id, m.commit, m.path) : diffPath(m.id, { line: 0, path: m.path, staged: m.staged });
+      const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(path));
       if (r) Object.assign(m, { diff: r.diff, truncated: r.truncated });
     } else scrollKey(m, Math.max(0, this.diffText(m).length - view), Math.max(3, view - 1), k);
   }

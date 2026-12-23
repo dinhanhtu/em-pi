@@ -5,6 +5,7 @@ import { okAllHint } from "./ack-all.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { untilLabel } from "../web/src/autopilotBanner.ts";
 import { clip } from "./term.ts";
+import { logHint, logLines } from "./git-log.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { inputRows } from "./input-box.ts";
 import { laterPrompt } from "./later.ts";
@@ -138,12 +139,25 @@ export function renderApp(app: App): string[] {
     const at = app.gitPicks(m)[m.sel]?.line;
     const rows = win.rows.map((l, i) => (win.start + i === at ? paintRow(l, w, PALETTE.selectedBg) : l));
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...rows];
-    hint = `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ choose · Enter diff"} · g/G top/bottom · r read again · q back`;
+    hint = `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ choose · Enter diff"} · g/G top/bottom · l log · r read again · q back`;
+  } else if (m.k === "gitlog") {
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· history")}`, w, PALETTE.brushedTitanium), ...logLines(m, body - 1, w)];
+    hint = logHint(m);
+  } else if (m.k === "commit") {
+    const all = app.commitText(m);
+    const win = scrollSlice(all.lines, m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    const at = all.picks[m.sel];
+    const rows = win.rows.map((l, i) => (win.start + i === at ? paintRow(l, w, PALETTE.selectedBg) : l));
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted(`· ${m.commit.short}`)}`, w, PALETTE.brushedTitanium), ...rows];
+    hint = `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ choose · Enter diff"} · g/G top/bottom · q back`;
   } else if (m.k === "diff") {
     const win = scrollSlice(app.diffText(m), m.from, body - 1);
     m.from = win.from;
     m.at = win.start;
-    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.path)} ${t.muted(m.staged ? "· staged" : "· changes")}`, w, PALETTE.brushedTitanium), ...win.rows];
+    const kind = m.commit ? `· ${m.commit.slice(0, 7)}` : m.staged ? "· staged" : "· changes";
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.path)} ${t.muted(kind)}`, w, PALETTE.brushedTitanium), ...win.rows];
     hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · r read again · q back";
   } else if (m.k === "explorer") {
     const file = m.file;
