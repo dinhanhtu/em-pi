@@ -11,6 +11,7 @@ import { flowLines } from "./flow.ts";
 import { gitLines } from "./git.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
+import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
@@ -40,6 +41,7 @@ export type Mode =
       lines: string[];
       typing: string | null;
       later?: Later;
+      model?: ModelBox;
       approval?: PaneApproval;
       ask?: PaneAsk;
       keys?: boolean;
@@ -98,6 +100,7 @@ export class App {
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
+  private modelFor: string | null = null; // the pane whose model change is waiting for an idle agent
 
   constructor(
     readonly api: Api,
@@ -785,6 +788,7 @@ export class App {
   private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {
     const id = encodeURIComponent(m.id);
     if (m.later) return this.laterKey(m, m.later, k);
+    if (m.model) return this.modelBoxKey(m, m.model, k);
     if (m.keys) {
       if (k === KEYS_EXIT) m.keys = false;
       else if (paneKeyName(k)) {
@@ -849,6 +853,7 @@ export class App {
     else if (k === "b") await this.openGit(m);
     else if (k === "f") await this.openExplorer(m);
     else if (k === "l") this.openLater(m);
+    else if (k === "M") this.openModel(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
       else this.say("Only a pane running an agent has a transcript.", true);
@@ -925,6 +930,34 @@ export class App {
     this.mode = next;
     this.openLater(next, item.text, sched.hhmm ?? "");
     await this.peek();
+  }
+
+  private openModel(m: Extract<Mode, { k: "pane" }>): void {
+    if (!modelAgent(this.paneAgent(m.id))) return this.say("Only an omp or Claude Code pane can change its model.", true);
+    if (this.modelFor === m.id) return this.say(modelWaiting, true);
+    m.find = undefined;
+    const box = { text: "" };
+    m.model = box;
+    void this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`).then((acc) => {
+      if (acc?.context?.model && m.model === box && box.text === "") (box.text = acc.context.model), this.redraw();
+    }, () => {});
+  }
+
+  /** The model name, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
+  private async modelBoxKey(m: Extract<Mode, { k: "pane" }>, box: ModelBox, k: string): Promise<void> {
+    const step = modelKey(box, k);
+    if (step === "typing") return;
+    m.model = undefined;
+    if (step === "cancel") return;
+    this.modelFor = m.id;
+    const left = () => this.mode.k !== "pane" || this.mode.id !== m.id;
+    let told = false;
+    const end = await this.run(() => changeModel(this.api, m.id, step.model, { stopped: left, onWaiting: () => told || ((told = true), this.say(modelWaiting)) }));
+    this.modelFor = null;
+    if (end === "done") this.say(`Model changed to ${step.model}.`);
+    else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press M again when it is idle.", true);
+    else if (end === "stopped") this.say("Left the pane: the model was not changed.", true);
+    if (!left()) await this.peek();
   }
 
   private openLater(m: Extract<Mode, { k: "pane" }>, text = "", when = ""): void {

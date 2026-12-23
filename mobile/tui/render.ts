@@ -8,6 +8,7 @@ import { clip } from "./term.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { inputRows } from "./input-box.ts";
 import { laterPrompt } from "./later.ts";
+import { modelPrompt } from "./model.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
@@ -42,7 +43,7 @@ export function renderApp(app: App): string[] {
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? inputRows(m.typing, w) : [];
-    const box = m.later ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
+    const box = m.later || m.model ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -55,6 +56,7 @@ export function renderApp(app: App): string[] {
     lines = [head, ...rows, ...ask];
     lines.push(...offered);
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(...typedLines(typed, w));
     else if (find) {
       const count = !find.query ? "" : hits.length ? t.muted(` ${hits.indexOf(hit!) + 1}/${hits.length}`) : t.red(" no match");
