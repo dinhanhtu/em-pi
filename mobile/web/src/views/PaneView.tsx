@@ -99,7 +99,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const reading = wantsReading && !(session.error && !session.data);
   const [later, setLater] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [placesOpen, setPlacesOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const queued = usePoll<{ items: Queued[] }>(data?.interactive ? `/api/queued?pane=${encodeURIComponent(id)}` : null, 10000);
   const waiting = queued.data?.items ?? [];
@@ -142,15 +141,13 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
 
   // What waits under More (unread commands, messages queued for later) shows as a count on it while it is shut.
   const hidden = pendingConsole + waiting.length;
-  // Console, Git and Explorer are links to other screens, so they live under More; the unread-command badge also shows on More itself.
+  // Console, Git and Explorer are links to other screens, so they live under More, side by side: 35 of 88 More taps went on to the one-slot chooser that used to hide them. The unread-command badge also shows on More itself.
   const placesTool = (() => {
-    const open = (hash: string) => { setPlacesOpen(false); setSettingsOpen(false); go(hash); };
+    const open = (hash: string) => { setSettingsOpen(false); go(hash); };
     const consoleButton = <button onClick={() => open(consoleHash(id))} title={pendingConsole > 0 ? `${pendingConsole} finished command${pendingConsole > 1 ? "s" : ""} to read` : undefined} data-badge={pendingConsole > 0 || undefined}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""}</button>;
     const gitButton = <button className="git-chip" data-track="Git" title={gitChipTitle(paneGit)} onClick={() => open(gitHash(id))}><span>{gitChipText(paneGit)}</span></button>;
     const explorerButton = <button data-track="Explorer" onClick={() => open(explorerHash(id))}>Explorer</button>;
-    // Three links to other screens share one slot; the unread-command badge stays visible on the shut chip.
-    if (placesOpen) return <>{consoleButton}{gitButton}{explorerButton}</>;
-    return <button aria-expanded={false} aria-label="Console, Git and Explorer. Tap to choose" title={gitChipTitle(paneGit)} data-badge={pendingConsole > 0 || undefined} onClick={() => setPlacesOpen(true)}>Console{pendingConsole > 0 ? ` (${pendingConsole})` : ""} · Git · Explorer {"\u25be"}</button>;
+    return <>{consoleButton}{gitButton}{explorerButton}</>;
   })();
   // Search and Notify are switches, so they sit under More too: one shut chip, a tap shows both.
   const alertsTool = (() => {
@@ -188,7 +185,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       <div className="pane-tools">
           <div className="pane-more">
             {primaryTools}
-            {/* Console, Git and Explorer are 130 opens a week, 30 of them through this chooser: it sits beside Settings, not inside it. */}
+            {/* Console, Git and Explorer are 130 opens a week: they sit beside Settings, not inside it. */}
             {data && placesTool}
             {data && (settingsOpen ? (
               <>

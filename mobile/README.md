@@ -465,6 +465,7 @@ Spec: `specs/002-session-transcripts/`.
 - **Drafts.** What is typed in a pane's message box is kept on the phone and put
   back when the pane is opened again; sending or emptying the box clears it, and
   a draft older than a week is dropped.
+- **Console, Git and Explorer under More.** *More* in a pane opens with *Console*, *Git* and *Explorer* side by side, ahead of *Settings*; each is one tap to its screen.
 - **Back after send.** *More* in a pane has *Back after send* (off by default, remembered on the phone). When on, the pane view returns to the list once a message went through or an approval or an agent's question was answered; a failed send or answer stays on the pane with its error. *Next after send* beside it does the same but opens the next pane of the list you came through (the one *Next pane* shows) and returns to the list only at its end; the two are alternatives, tapping the lit one turns it off.
 - **Mini mode.** On a desktop browser, a pane whose window is dragged narrow (under 760 px) or short (under 640 px) switches to a compact layout: the tool row folds into *Tools*, and the header, status, totals, quick-keys and composer tighten so the transcript keeps the room. A phone never switches on its own; *More* → *Mini* forces it on, off, or back to following the window size, remembered per browser.
 - **Sessions tab.** The 60 newest files in `~/.omp/agent/sessions`
