@@ -14,6 +14,7 @@ import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, typ
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
+import { messageKey, moveAll, moveFile, stagedCount, type GitMove } from "./git-stage.ts";
 import type { GitBranch } from "../web/src/types/git.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
@@ -75,7 +76,7 @@ export type Mode =
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
-  | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode }
+  | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
   | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
@@ -640,15 +641,16 @@ export class App {
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
     const picks = this.gitPicks(m);
+    if (m.msg !== undefined) return this.commitMessageKey(m, k);
     if (k === "q" || k === "esc" || k === "backspace") {
       this.mode = m.back;
       if (this.mode.k === "pane") await this.peek();
-    } else if (k === "r") {
-      const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
-      if (r) {
-        m.repo = r.repo;
-        m.sel = Math.min(m.sel, Math.max(0, this.gitPicks(m).length - 1));
-      }
+    } else if (k === "r") await this.readGit(m);
+    else if (k === "s" && picks[m.sel]) await this.moveGit(m, moveFile(picks[m.sel]!));
+    else if (moveAll(k) && m.repo?.files.length) await this.moveGit(m, moveAll(k)!);
+    else if (k === "c") {
+      if (stagedCount(m.repo)) m.msg = "";
+      else this.say("Nothing is staged: s stages the chosen file, a stages everything.", true);
     } else if (k === "l") {
       const r = await this.run(() => this.api.get<{ commits: GitCommit[]; more: boolean }>(logPath(m.id, 0)));
       if (r && this.mode === m) this.mode = { k: "gitlog", id: m.id, title: m.title, ...startLog(r.commits, r.more), back: m };
@@ -666,6 +668,37 @@ export class App {
         m.sel = to;
         m.from = followLine(picks[to]!.line, picks[0]!.line, m.from >= 1e9 ? (m.at ?? 0) : m.from, view);
       }
+    }
+  }
+
+  /** The Git screen read again; the cursor stays on its row number, or the last one when the list shrank, and stays in view. */
+  private async readGit(m: Extract<Mode, { k: "git" }>): Promise<boolean> {
+    const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
+    if (!r) return false;
+    m.repo = r.repo;
+    const picks = this.gitPicks(m);
+    m.sel = Math.min(m.sel, Math.max(0, picks.length - 1));
+    if (picks[m.sel]) m.from = followLine(picks[m.sel]!.line, picks[0]!.line, m.from >= 1e9 ? (m.at ?? 0) : m.from, Math.max(1, this.size().h - 5));
+    return true;
+  }
+
+  /** `s`, `a` and `u`: move files between Staged and the rest, then read the screen again so it shows what git now says. */
+  private async moveGit(m: Extract<Mode, { k: "git" }>, move: GitMove): Promise<void> {
+    if (!(await this.run(() => this.api.post(gitActionPath(m.id), move.body)))) return;
+    if (await this.readGit(m)) this.say(move.said);
+  }
+
+  /** The commit message being typed: Enter commits what is staged with it, Esc keeps the screen as it was. */
+  private async commitMessageKey(m: Extract<Mode, { k: "git" }>, k: string): Promise<void> {
+    const { text, step } = messageKey(m.msg ?? "", k);
+    m.msg = text;
+    if (step === "cancel") m.msg = undefined;
+    else if (step === "send") {
+      const done = await this.run(() => this.api.post<{ commit?: string }>(gitActionPath(m.id), { action: "commit", message: text }));
+      if (!done) return;
+      m.msg = undefined;
+      await this.readGit(m);
+      this.say(`Committed ${done.commit ?? ""}`.trim() + ".");
     }
   }
 
