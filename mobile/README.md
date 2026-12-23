@@ -1433,3 +1433,5 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
   are mostly their source edits, so typing *apk* lists the newest builds instead.
   *Recent* (the files opened last in this project, from any of its panes, kept on the phone) opens a file in its own folder, as *Newest*, *Changed* and the search do, so the
   breadcrumbs name that folder and *Back* leaves the file there.
+
+**Stepping between panes in the text client.** In an open pane `]` opens the next pane of the Panes list and `[` the previous one (wrapping at the ends, the list's cursor moves with it), as the phone's *Next pane* and *Previous pane* buttons do, so a walk through the agents no longer goes pane, `q`, Enter for each. The hint shows `[ ] other pane` only while the list holds another pane (`stepPane` in `tui/pane-step.ts`). In keys mode (`K`) both keys still go to the pane.

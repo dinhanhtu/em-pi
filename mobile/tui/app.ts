@@ -18,6 +18,7 @@ import { closeAgent, closePrompt } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
+import { stepPane } from "./pane-step.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
@@ -752,6 +753,20 @@ export class App {
     await this.openPane(next);
   }
 
+  /** `]` and `[` in an open pane: the next or previous pane of the list opens at once, wrapping, with the cursor moved to it. */
+  private async openStepPane(fromId: string, dir: 1 | -1): Promise<void> {
+    const listed = listedPanes(this.panes, this.showAll, this.filter.panes);
+    const at = stepPane(listed, fromId, dir);
+    if (at < 0) return this.say("No other pane is listed.", true);
+    this.sel.panes = at;
+    await this.openPane(listed[at]!);
+  }
+
+  /** Whether the list holds a pane besides this one, which is when the hint offers `[` and `]`. */
+  otherPane(id: string): boolean {
+    return stepPane(listedPanes(this.panes, this.showAll, this.filter.panes), id, 1) >= 0;
+  }
+
   /** Whether any listed pane has a suggestion, which is when the hint offers `S`. */
   anyOffer(): boolean {
     return listedPanes(this.panes, this.showAll, this.filter.panes).some((p) => paneSuggestion(p));
@@ -827,6 +842,7 @@ export class App {
       if (note) this.say(note);
       await this.peek();
     } else if (k === "S") await this.openNextOffer(m.id);
+    else if (k === "]" || k === "[") await this.openStepPane(m.id, k === "]" ? 1 : -1);
     else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
