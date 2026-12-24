@@ -6,7 +6,7 @@ import { CONFIG_DIR } from "./auth.ts";
 import { autopilotLog } from "./autopilot.ts";
 import { budgetPayload, routineBudgetPayload, routinesOverBudget, defaultDigest, digestDue, digestPayload, hasActivity, localDay, overBudget, parseDigestInput, type AutopilotDay, type DigestSettings, type RoutineDay } from "./digest.ts";
 import { refreshStats } from "./stats.ts";
-import { routineSpend } from "./routine-spend.ts";
+import { routineSpend } from "./routine-spend-scan.ts";
 import { localMinutes, minutes } from "./push-prefs.ts";
 import type { PushPayload } from "./push.ts";
 import { buildSummary, type AgentTotal } from "./stats-summary.ts";
