@@ -25,6 +25,7 @@ import { loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snip
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
+import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
@@ -1171,6 +1172,7 @@ export class App {
     else if (k === "l") this.openLater(m);
     else if (k === "M") this.openModel(m);
     else if (k === "C") this.askCompact(m);
+    else if (k === "L") this.askClear(m);
     else if (k === "P") await this.openPin(m);
     else if (k === ";") await this.openSnippets(m);
     else if (k === "T") {
@@ -1443,6 +1445,19 @@ export class App {
     else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press P again when it is idle.", true);
     else if (end === "stopped") this.say("Left the pane: the account was not pinned.", true);
     if (!left()) await this.peek();
+  }
+
+  private askClear(m: Extract<Mode, { k: "pane" }>): void {
+    m.find = undefined;
+    this.mode = {
+      k: "confirm",
+      text: clearAsk,
+      back: m,
+      run: async () => {
+        if (await this.run(() => clearPane(this.api, m.id))) this.say("Cleared the screen.");
+        await this.peek();
+      },
+    };
   }
 
   private askCompact(m: Extract<Mode, { k: "pane" }>): void {
