@@ -13,7 +13,7 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-const OUT = JSON.stringify({ models: [{ kind: "chat", selector: "google/gemini-3" }, { kind: "chat", selector: "anthropic/claude-opus-5" }, { kind: "chat", selector: "google/gemini-3" }, { kind: "embedding", selector: "x/embed" }, { kind: "chat", selector: "--api-key=x" }, { kind: "chat" }] });
+const OUT = JSON.stringify({ models: [{ kind: "chat", selector: "google/gemini-3" }, { kind: "chat", selector: "anthropic/claude-opus-5" }, { kind: "chat", selector: "google/gemini-3" }, { kind: "chat", selector: "amazon-bedrock/anthropic.claude-opus-4-5" }, { kind: "chat", selector: "bedrock/claude" }, { kind: "embedding", selector: "x/embed" }, { kind: "chat", selector: "--api-key=x" }, { kind: "chat" }] });
 
 describe("the models omp offers", () => {
   test("chat models are listed once each, sorted; another kind, a repeat and a name that could be a flag are left out", () => {

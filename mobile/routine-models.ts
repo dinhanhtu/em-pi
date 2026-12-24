@@ -10,12 +10,15 @@ let cached: { at: number; bin: string; models: string[] } | null = null;
 /** A model name omp accepts on `--model` ("opus", "anthropic/claude-opus-5"); nothing that could read as another flag or a shell word. */
 export const MODEL_RE = /^[A-Za-z0-9][\w./:@+-]{0,119}$/;
 
+/** omp ships a built-in Bedrock catalog the person no longer uses; pickers must not offer it. */
+const HIDDEN_PROVIDERS: Record<string, true> = { "amazon-bedrock": true, bedrock: true };
+
 export function parseModels(raw: string): string[] | null {
   try {
     const list = (JSON.parse(raw) as { models?: { kind?: unknown; selector?: unknown }[] }).models;
     if (!Array.isArray(list)) return null;
     const names = list.filter((m) => m?.kind === "chat" && typeof m.selector === "string" && MODEL_RE.test(m.selector)).map((m) => m.selector as string);
-    return [...new Set(names)].sort();
+    return [...new Set(names.filter((m) => !HIDDEN_PROVIDERS[m.split("/", 1)[0]!]))].sort();
   } catch {
     return null;
   }
