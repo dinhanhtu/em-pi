@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, findAll, insertAt, lineAt, type LineRef, shellWord, stepHistory, took } from "../consoleLogic.ts";
@@ -6,6 +6,7 @@ import { copyText } from "../clipboard.ts";
 import { usePoll } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
+import { backTabHash } from "../tabMemory.ts";
 import { ConsoleTerminal } from "../ui/ConsoleTerminal.tsx";
 import { LabelBar, plainOf, RunInput, RunOutput, ShareBar, type Run } from "../ui/ConsoleParts.tsx";
 import { useLineJump, type LineJump } from "../ui/useLineJump.ts";
@@ -22,12 +23,15 @@ interface RecentFile { path: string; mtime: number; size: number }
 // Punctuation a phone keyboard hides behind its symbols page, and the words shell lines are built from.
 const SNIPPETS = ["|", "/", "~", "-", "--", "&&", ">", "$", "*", '"', "'", ".", "../", "2>&1"];
 
+/** The folder a Console runs in comes from a pane, or from a project named directly (the global Console, which needs no open pane). */
+type Owner = { id: string; project?: undefined; above?: undefined } | { id?: undefined; project: string; above: ReactNode };
+
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
-export function ConsoleView({ id }: { id: string }) {
-  const base = `/api/panes/${encodeURIComponent(id)}/console`;
+export function ConsoleView({ id, project, above }: Owner) {
+  const base = project !== undefined ? `/api/projects/${encodeURIComponent(project)}/console` : `/api/panes/${encodeURIComponent(id)}/console`;
   // A command that is running is read often enough for its output to arrive as it is printed.
   const [live, setLive] = useState(false);
-  const list = usePoll<{ cwd: string; runs: Run[] }>(base, live ? 300 : 1000, consoleGone);
+  const list = usePoll<{ cwd: string; project?: string | null; runs: Run[] }>(base, live ? 300 : 1000, consoleGone);
   const [line, setLine] = useState(() => takeConsoleDraft() ?? ""); // a command sent here from a reply's code block
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
@@ -184,6 +188,7 @@ export function ConsoleView({ id }: { id: string }) {
     if (!part) return setError("Select some of the output first, or the whole of it, to send.");
     setError(null);
     setSent(null);
+    if (id === undefined) return;
     post(`/api/panes/${encodeURIComponent(id)}/reply`, { text: agentAsk(r.command, r.exit, part) })
       .then(() => setSent("Sent to the agent to fix."), (e: Error) => setError(e.message));
   };
@@ -191,14 +196,15 @@ export function ConsoleView({ id }: { id: string }) {
   return (
     <div className="pane">
       <header className="topbar">
-        <button className="icon-btn" aria-label="Back to pane" onClick={() => go(paneHash(id))}><BackIcon /></button>
-        <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? id}</small></h1>
+        <button className="icon-btn" aria-label={id === undefined ? "Back" : "Back to pane"} onClick={() => (id !== undefined ? go(paneHash(id)) : window.history.length > 1 ? window.history.back() : go(backTabHash()))}><BackIcon /></button>
+        <h1>Console<small>{list.data?.cwd.split("/").filter(Boolean).pop() ?? project ?? id}</small></h1>
         <button aria-pressed={terminal} onClick={() => setTerminal(!terminal)}>Terminal</button>
         {!terminal && <button aria-pressed={find !== null} onClick={() => { setFind(find === null ? "" : null); setAtMatch(Infinity); }}>Find</button>}
         {!terminal && runs.some((r) => r.ended !== null && !r.pinned) && <button onClick={() => void del(base).then(list.reload, (e: Error) => setError(e.message))}>Clear log</button>}
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
-      {terminal && list.data ? <ConsoleTerminal project={projectOf(list.data.cwd)} /> : <>
+      {above}
+      {terminal && list.data ? <ConsoleTerminal project={list.data.project ?? projectOf(list.data.cwd)} /> : <>
       <OfflineNote />
       {(error || (list.error && !down)) && <div className="error" role="alert">{error ?? list.error}</div>}
       {find !== null && (
@@ -231,7 +237,7 @@ export function ConsoleView({ id }: { id: string }) {
                 </>
               ) : (
                 <>
-                  {(full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
+                  {id !== undefined && (full[r.id] ?? r.output) && <button aria-label="Send this output to the agent" onClick={() => { setMenu(null); askAgent(r); }}>Ask agent</button>}
                   <button aria-label="Run again" onClick={() => { setMenu(null); setLine(r.command); }}>Edit</button>
                   <button aria-label={r.label ? "Rename this run" : "Give this run a name"} onClick={() => { setMenu(null); setNaming(r.id); }}>{r.label ? "Rename" : "Label"}</button>
                   {(full[r.id] ?? r.output) && <button aria-label="Make a link to this output that anyone can open" onClick={() => { setMenu(null); setSharing(r.id); }}>Share link</button>}

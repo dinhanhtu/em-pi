@@ -8,6 +8,7 @@ import { initTheme } from "./ui/ThemeButton.tsx";
 import { NewBuild } from "./ui/NewBuild.tsx";
 import { SendUndo } from "./ui/SendUndo.tsx";
 import { QuotaBar } from "./ui/QuotaBar.tsx";
+import { ConsoleLauncher } from "./ui/ConsoleLauncher.tsx";
 import "./base.css";
 import "./components.css";
 import "./codeblock.css";
@@ -23,6 +24,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
     <QuotaBar />
+    <ConsoleLauncher />
     <NewBuild />
     <SendUndo />
   </StrictMode>,

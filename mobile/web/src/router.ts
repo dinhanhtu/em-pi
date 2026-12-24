@@ -11,6 +11,8 @@ export const go = (path: string): void => {
 
 export const terminalHash = (id: string): string => `#/terminal/${encodeURIComponent(id)}`;
 export const consoleHash = (id: string): string => `#/console/${encodeURIComponent(id)}`;
+/** The Console that belongs to no pane: reachable from any screen, it runs in a project picked from the list. */
+export const globalConsoleHash = "#/console";
 export const gitHash = (id: string): string => `#/git/${encodeURIComponent(id)}`;
 export const explorerHash = (id: string): string => `#/explorer/${encodeURIComponent(id)}`;
 

@@ -1,0 +1,2 @@
+.console-launcher { position: fixed; right: 0; top: 40%; z-index: 20; width: 30px; height: 46px; padding: 0; display: grid; place-items: center; color: var(--text); background: var(--surface-overlay); border: 1px solid var(--border); border-right: 0; border-radius: 12px 0 0 12px; opacity: 0.55; }
+.console-launcher:active, .console-launcher:focus-visible { opacity: 1; }

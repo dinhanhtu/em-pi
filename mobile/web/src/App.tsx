@@ -29,6 +29,7 @@ import { Tasks } from "./views/Tasks.tsx";
 import { GitView } from "./views/GitView.tsx";
 import { ExplorerView } from "./views/ExplorerView.tsx";
 import { ConsoleView } from "./views/ConsoleView.tsx";
+import { GlobalConsole } from "./views/GlobalConsole.tsx";
 import { TerminalView } from "./views/TerminalView.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 import { Inbox } from "./views/Inbox.tsx";
@@ -87,6 +88,7 @@ export function App() {
   if (route.name === "git") return <GitView id={route.id} />;
   if (route.name === "explorer") return <ExplorerView key={route.id} id={route.id} />;
   if (route.name === "console") return <ConsoleView id={route.id} />;
+  if (route.name === "globalConsole") return <GlobalConsole />;
   // A fresh view per session: the previous session's page cursor must not page back through the next one, which 404s once per page it chases.
   if (route.name === "session") return <Transcript key={route.id} id={route.id} jump={route.jump} />;
   if (route.name === "devices") return <Devices />;

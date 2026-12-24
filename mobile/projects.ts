@@ -3,7 +3,7 @@
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { $ } from "bun";
 import { backend, listPanes, spawnShell, type Backend, type PaneInfo } from "./panes.ts";
 import { rexOpen } from "./rex-open.ts";
@@ -32,6 +32,12 @@ const isDir = (path: string): boolean => {
     return false;
   }
 };
+
+/** Relative project path (`repo` or `parent/repo`) when `cwd` is inside `root`, else null. */
+export function projectPathIn(root: string, cwd: string): string | null {
+  const rel = relative(root, cwd).replaceAll("\\", "/");
+  return isProjectPath(rel) ? rel : null;
+}
 
 export const insideOf = (cwd: string, dir: string): boolean => cwd === dir || cwd.startsWith(`${dir}/`);
 

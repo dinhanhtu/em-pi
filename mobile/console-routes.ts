@@ -1,4 +1,5 @@
 // The Console view: commands run in the pane's project folder with their output kept, no terminal screen.
+// The same routes exist under /api/projects/<name>/console for the global Console, which belongs to a project folder instead of a pane.
 // GET  /api/panes/<id>/console               -> {cwd, runs: [{id, command, started, ended, exit, output (the end of it), shortened}]}  (newest first)
 // POST /api/panes/<id>/console {command}     -> {run}
 // GET  /api/panes/<id>/console/<run>         -> {run}   (all of its output the server kept)
@@ -15,24 +16,33 @@
 // POST /api/panes/<id>/console/upload?name=  raw body -> {path}   (a file to name in a command)
 // The folder is the pane's project; the browser never names a directory.
 
-import { basename } from "node:path";
+import { statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
 import { MAX_FILE_BYTES, recentFiles, saveFile } from "./console-files.ts";
 import { createLink, linkFor, revokeLinks } from "./console-share.ts";
 import { clearRuns, findRun, labelRun, listRuns, markSeen, MAX_LABEL, MAX_PINNED, outputFileName, pendingRuns, pinRun, plainOutput, removeRun, startRun, summary } from "./console-runs.ts";
 import { projectCwd } from "./pane-session.ts";
+import { isProjectPath, projectPathIn, projectsRoot } from "./projects.ts";
 import { resolve } from "./screen.ts";
 
+const isDirectory = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 export const MAX_COMMAND_CHARS = 4000;
 /** A run's id and what is done to it: `<id>/stop`, `<id>/input`, `<id>/pin`. */
 const ACTION = /\/(stop|input|pin|share|label)$/;
 
 export async function handleConsole(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input|pin|share|label))?))?$/);
+  const m = url.pathname.match(/^\/api\/(panes|projects)\/([^/]+)\/console(?:\/(recent|upload|badge|[0-9a-f]{8}(?:\/(?:stop|input|pin|share|label))?))?$/);
   if (!m) return null;
-  const sub = m[2];
+  const sub = m[3];
   const remove = req.method === "DELETE";
   const write = req.method === "POST" || remove;
   if (!write && req.method !== "GET") return null;
@@ -43,11 +53,20 @@ export async function handleConsole(req: Request, url: URL, token: string | null
   const denied = write ? requireWrite(req, token) : isAuthed(req, token) ? null : fail(401, "unauthorized");
   if (denied) return denied;
 
-  const paneId = decodeURIComponent(m[1]!);
-  if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
-  const r = await resolve(paneId);
-  if ("ok" in r) return fail(r.status, r.error);
-  const cwd = await projectCwd(r.pane, r.target);
+  const owner = decodeURIComponent(m[2]!);
+  let cwd: string;
+  let paneId = "";
+  if (m[1] === "projects") {
+    if (!isProjectPath(owner)) return fail(400, "Bad project name.");
+    cwd = join(projectsRoot(), owner);
+    if (!isDirectory(cwd)) return fail(404, "That project folder is gone.");
+  } else {
+    paneId = owner;
+    if (!PANE_ID_RE.test(paneId)) return fail(400, "Bad pane id.");
+    const r = await resolve(paneId);
+    if ("ok" in r) return fail(r.status, r.error);
+    cwd = await projectCwd(r.pane, r.target);
+  }
 
   if (!write) {
     if (sub === "recent") return Response.json({ ok: true, files: await recentFiles(cwd) });
@@ -65,7 +84,7 @@ export async function handleConsole(req: Request, url: URL, token: string | null
     // Reading the list is reading the results: clear the chip badge the Console view polls this for.
     const listed = listRuns(cwd).map((x) => ({ ...summary(x), share: linkFor(cwd, x.id) }));
     markSeen(cwd);
-    return Response.json({ ok: true, cwd, runs: listed });
+    return Response.json({ ok: true, cwd, project: projectPathIn(projectsRoot(), cwd), runs: listed });
   }
   if (remove) {
     if (!sub) return clearRuns(cwd), Response.json({ ok: true });

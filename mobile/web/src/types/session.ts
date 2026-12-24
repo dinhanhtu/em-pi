@@ -85,6 +85,7 @@ export type Route =
   | { name: "git"; id: string }
   | { name: "explorer"; id: string }
   | { name: "console"; id: string }
+  | { name: "globalConsole" }
   | { name: "sessions" }
   | { name: "session"; id: string; jump?: Jump }
   | { name: "tasks" }

@@ -42,3 +42,7 @@
 .console-run .run-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-text); }
 .console-run .label-bar { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); }
 .console-run .label-bar input { flex: 1; min-width: 0; }
+
+/* The global Console's project switch, under its header. */
+.console-project { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--muted); font-size: 13px; }
+.console-project select { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--border); border-radius: 8px; }

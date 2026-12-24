@@ -17,6 +17,7 @@ export const CameraIcon = () => svg(<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circ
 export const MicIcon = () => svg(<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>);
 export const ChevronIcon = ({ up = false }: { up?: boolean }) => svg(<path d={up ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />);
 export const PinIcon = () => svg(<><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z" /><path d="M12 14v7" /></>);
+export const TerminalIcon = () => svg(<><path d="m5 8 4 4-4 4" /><path d="M12 17h7" /></>);
 export const BackIcon = () => svg(<path d="m15 18-6-6 6-6" />);
 /** Previous / next pane: a double chevron, so a whole-pane step is not read as Back. */
 export const WalkBackIcon = () => svg(<><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></>);

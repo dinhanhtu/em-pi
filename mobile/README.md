@@ -618,6 +618,9 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
   row any more — the live ttyd terminal is opened from *Open a project* → *term*. A rex pane (its id starts `rx:`)
   has no session to attach, so the server refuses a terminal for it, and the message box plus *Keys* are how that pane is
   typed into.
+- **Global Console**: a tab on the right edge of every screen opens *Console* (`#/console`) without an open pane. The
+  folder is a project picked from a list (the last one is kept), `/api/projects/<name>/console` serves the same runs, input,
+  pins and downloads as a pane's, and the project name never leaves the projects folder.
 - **Console finishes announce themselves**: a command run from *Console* that took 10 seconds or more sends a
   *Console finished · <project>* notification (push and the app stream, and into the alert log, under the *finish*
   setting) with the exit code and the last line it printed, and the pane's **Console** chip shows how many such results
