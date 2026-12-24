@@ -37,6 +37,7 @@ import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/e
 import { stepPane } from "./pane-step.ts";
 import { projectChips, projectNote, stepProject } from "./project-filter.ts";
 import type { PaneGroup } from "../web/src/groupPanes.ts";
+import { askSteward, stewardWorking, type StewardReport } from "./steward.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
@@ -90,6 +91,7 @@ export type Mode =
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
+  | ({ k: "steward"; id: string; title: string; from: number; at?: number } & StewardReport)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
   | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
@@ -522,6 +524,7 @@ export class App {
     if (m.k === "console") return this.consoleKey(m, k);
     if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "pins") return this.pinsKey(m, k);
+    if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
@@ -1305,6 +1308,7 @@ export class App {
     const step = consoleKey(m, k);
     if (step === "back") {
       this.mode = m.back;
+    else if (k === "w") await this.openSteward(m);
       if (this.mode.k === "pane") await this.peek(); // the pane went on while the Console was open
     } else if (step === "choose") {
       const p = shownPicks(m)[m.pick?.sel ?? 0];
@@ -1568,6 +1572,20 @@ export class App {
     void this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`).then((acc) => {
       if (acc?.context?.model && m.model === box && box.text === "") (box.text = acc.context.model), this.redraw();
     }, () => {});
+  /** `w` in an open pane: the steward's plain-words report, for a tmux or a rex pane alike. */
+  private async openSteward(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const s: Extract<Mode, { k: "steward" }> = { k: "steward", id: m.id, title: m.title, from: 0, ...stewardWorking() };
+    this.mode = s;
+    this.redraw();
+    const r = await askSteward(this.api, m.id, () => this.mode !== s);
+    if (r && this.mode === s) (Object.assign(s, r), this.redraw());
+  }
+
+  private async stewardKey(m: Extract<Mode, { k: "steward" }>, k: string): Promise<void> {
+    if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
+    scrollKey(m, 0, Math.max(3, this.size().h - 6), k);
+  }
+
   }
 
   /** The model name, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */

@@ -26,6 +26,7 @@ import { projectsLines } from "./projects.ts";
 import { consoleHint, consoleLines, pickLines } from "./console.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
+import { stewardLines } from "./steward.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
@@ -103,7 +104,7 @@ export function renderApp(app: App, spare = 0): string[] {
             ? editHint(m.ed ?? newEdit(m.typing))
             : m.ask?.typing != null
               ? answer.replace(/ · $/, "")
-              : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+              : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
@@ -164,6 +165,12 @@ export function renderApp(app: App, spare = 0): string[] {
     const head = paintRow(
       `${t.purple("▎")} ${t.bold(m.title)}${openHere ? ` ${t.green(`· open ${openHere.label}`)}` : ""}`,
       w,
+  } else if (m.k === "steward") {
+    const win = scrollSlice(stewardLines(m, w), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· steward")}`, w, PALETTE.brushedTitanium), ...win.rows.map((r) => t.soft(r))];
+    hint = "↑↓ scroll · Esc back";
       PALETTE.brushedTitanium,
     );
     lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium))];
