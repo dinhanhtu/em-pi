@@ -1,0 +1,310 @@
+[
+  {
+    "ID": "TC-001",
+    "Scenario": "US1 propose a target",
+    "Testcase description": "A paneless message gets a proposal naming a real target within the budget",
+    "Priority": "P1",
+    "Pre-condition": "llama-router.service up; >=2 agent panes; phone web logged in with write access",
+    "Test steps": "1. Open the global steward box (no pane chosen)\n2. Type \"ask the em-pi pane to run the tests\", tap Route\n3. Watch the card and timing",
+    "Expected result": "Within 1.5 s one confirm-card appears naming the em-pi pane in words; the response's tookMs matches; tapping Route a second time while in flight answers busy without a second model call",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-001, FR-002, FR-003, FR-010, US1-1",
+    "Tags": [
+      "@critical",
+      "@smoke"
+    ]
+  },
+  {
+    "ID": "TC-002",
+    "Scenario": "US1 confirm forward",
+    "Testcase description": "Confirming a forward proposal sends exactly what the manual picker would send",
+    "Priority": "P1",
+    "Pre-condition": "A forward proposal is shown for pane %11 with skip 2",
+    "Test steps": "1. Tap Confirm\n2. Capture what the pane received\n3. Repeat the same message manually via the pane picker",
+    "Expected result": "The pane receives the original text minus the 2 leading addressing words, byte-identical otherwise; the same route, token checks and usage events fire as for the manual send",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-005, FR-006, BL-016, US1-2",
+    "Tags": [
+      "@critical",
+      "@smoke",
+      "@e2e"
+    ]
+  },
+  {
+    "ID": "TC-003",
+    "Scenario": "US1 confirm start",
+    "Testcase description": "A start proposal opens the named project's agent with the message as first prompt",
+    "Priority": "P1",
+    "Pre-condition": "A start proposal for project em-pi, agent omp",
+    "Test steps": "1. Tap Confirm\n2. Watch the new pane's first input",
+    "Expected result": "The existing start-pane flow runs once; the new pane receives the message; no other pane is touched",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-006, US1-3",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-004",
+    "Scenario": "US1 model asks",
+    "Testcase description": "An ask decision shows no card and leaves the box as today",
+    "Priority": "P1",
+    "Pre-condition": "Router up; message too vague to route",
+    "Test steps": "1. Type \"what about that thing\", tap Route",
+    "Expected result": "State none; no card; one muted line; typing/sending manually still works unchanged",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-001, US1-4, UI-010",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-005",
+    "Scenario": "US1 stale target",
+    "Testcase description": "Confirm after the proposed pane closed is refused visibly and types nothing",
+    "Priority": "P1",
+    "Pre-condition": "A forward proposal shown; then close that pane from another device",
+    "Test steps": "1. Tap Confirm on the old card",
+    "Expected result": "The card reports the target is gone; no send route fires for any pane",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-006, US1-5, UI-011",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-006",
+    "Scenario": "US2 confirmed row",
+    "Testcase description": "A confirmed route appends one complete live row",
+    "Priority": "P2",
+    "Pre-condition": "model/data/live.jsonl exists (or is created lazily, mode 0600)",
+    "Test steps": "1. Route a message and Confirm\n2. Read the last line of the file",
+    "Expected result": "One JSON row with ts, port, text, shown ids, proposed and accepted equal to the decision, edited false",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-008, US2-1, DATA-004, EC4, EC9",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-007",
+    "Scenario": "US2 edited by hand",
+    "Testcase description": "Discarding the card then sending manually records the manual choice as edited",
+    "Priority": "P2",
+    "Pre-condition": "A proposal shown for pane A",
+    "Test steps": "1. Cancel the card\n2. Within the session window send the same text to pane B via the picker\n3. Read the row",
+    "Expected result": "The row's accepted names pane B, edited true; earlier lines untouched",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-008, US2-2, DATA-005",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-008",
+    "Scenario": "US2 unwritable collection",
+    "Testcase description": "A blocked collection file never blocks routing",
+    "Priority": "P2",
+    "Pre-condition": "live.jsonl replaced by an unwritable file or directory removed and un-creatable",
+    "Test steps": "1. Route a message",
+    "Expected result": "Proposal works normally; the failure is reported once (status/usage), not per row",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-008, US2-3",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-009",
+    "Scenario": "US2 cap trim",
+    "Testcase description": "Appending past the cap trims oldest rows first and counts the trim",
+    "Priority": "P2",
+    "Pre-condition": "live.jsonl filled to LIVE_CAP_ROWS-1 rows",
+    "Test steps": "1. Route twice\n2. Check line count and the usage log",
+    "Expected result": "File stays at the cap; the oldest row(s) are gone; a router_trim event exists",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-008, US2-4, DATA-006",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-010",
+    "Scenario": "US3 router down",
+    "Testcase description": "With the host service stopped the affordance hides and the box is today's box",
+    "Priority": "P1",
+    "Pre-condition": "systemctl stop llama-router.service (owner-run)",
+    "Test steps": "1. Load the phone web app\n2. Open the steward box\n3. Read GET /api/router/status",
+    "Expected result": "No Route chip; status up:false with lastError; send/picker flows unchanged; after restarting the service the chip returns within the probe TTL",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-007, FR-009, FR-011, US3-1",
+    "Tags": [
+      "@smoke"
+    ]
+  },
+  {
+    "ID": "TC-011",
+    "Scenario": "US3 timeout budget",
+    "Testcase description": "A slow model call resolves off(timeout) at 1.5 s and the late answer never shows",
+    "Priority": "P1",
+    "Pre-condition": "Stubbed slow serving (sleep >1.5 s) via EM_ROUTER_URL test server",
+    "Test steps": "1. Tap Route\n2. Wait 4 s",
+    "Expected result": "off(timeout) promptly at ~1.5 s; a timeout row collected; no card appears later for that tap",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-003, US3-2, BL-014",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-012",
+    "Scenario": "US3 single flight",
+    "Testcase description": "Concurrent taps see one model request",
+    "Priority": "P1",
+    "Pre-condition": "Serving stub counts requests",
+    "Test steps": "1. Fire POST /api/router twice simultaneously",
+    "Expected result": "First answers normally; second returns off(busy) immediately; stub saw one request",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-010, US3-3, API-016, EC1",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-013",
+    "Scenario": "US3 invented id reject",
+    "Testcase description": "A valid decision naming an unseen id is rejected, not retargeted",
+    "Priority": "P1",
+    "Pre-condition": "Stub returns {\"do\":\"forward\",\"pane\":\"%99\",...} against a snapshot without %99",
+    "Test steps": "1. Route any text",
+    "Expected result": "State off reason reject; a reject row collected; no card",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-004, US3-4, BL-013, EC6",
+    "Tags": [
+      "@boundary",
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-014",
+    "Scenario": "edge paste longer than prompt budget",
+    "Testcase description": "A 4 KB paste still routes on its head and sends in full on Confirm",
+    "Priority": "P2",
+    "Pre-condition": "Router up",
+    "Test steps": "1. Paste a long text, tap Route\n2. Confirm a forward",
+    "Expected result": "Prompt clamps as in the harness (600 chars); the pane receives the full original text, not the clamp",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-002, FR-006, Edge Cases, EC2",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-015",
+    "Scenario": "edge access",
+    "Testcase description": "Read-only device may see status but never route",
+    "Priority": "P1",
+    "Pre-condition": "Device paired read-only (no write)",
+    "Test steps": "1. GET /api/router/status\n2. POST /api/router {text}",
+    "Expected result": "Status answers; POST refused 401/403 with the standard shape; no model request",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-001, AUTH-007, Edge Cases, EC3",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-016",
+    "Scenario": "edge catalog drift",
+    "Testcase description": "Confirm after the proposed tool's route disappeared is refused",
+    "Priority": "P2",
+    "Pre-condition": "A call proposal shown; catalog cache refreshed past the removed entry",
+    "Test steps": "1. Tap Confirm",
+    "Expected result": "Refusal naming the missing target; nothing fetched against the old route",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-006, Edge Cases, EC5",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-017",
+    "Scenario": "edge empty text",
+    "Testcase description": "Empty or whitespace route requests are refused before the model and collect nothing",
+    "Priority": "P1",
+    "Pre-condition": "live.jsonl line count noted",
+    "Test steps": "1. POST /api/router {text:\"   \"}",
+    "Expected result": "400; file line count unchanged",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-001, API-015, Edge Cases, EC8",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-018",
+    "Scenario": "danger call shows args",
+    "Testcase description": "A confirm-danger call proposal lists exact method, route and values before Confirm",
+    "Priority": "P1",
+    "Pre-condition": "Stub returns a call on a danger:confirm catalog entry with filled args",
+    "Test steps": "1. Route a matching message\n2. Read the card, then Confirm",
+    "Expected result": "Card shows method, route id and every arg value verbatim; execution happens only after Confirm",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-005, BL-015",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-019",
+    "Scenario": "zero regression with router off",
+    "Testcase description": "Full existing mobile suites pass with no model server reachable",
+    "Priority": "P1",
+    "Pre-condition": "EM_ROUTER_URL pointed at a closed port; bun test mobile/tests",
+    "Test steps": "1. Run the pre-existing test suites\n2. Diff behavior notes",
+    "Expected result": "All pre-existing suites pass unchanged; send box identical (SC-003)",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-ROUTE-FR-011, INT-008, SC-003, EC7",
+    "Tags": [
+      "@smoke"
+    ]
+  }
+]

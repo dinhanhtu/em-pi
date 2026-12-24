@@ -23,6 +23,17 @@
           "status": "todo",
           "notes": "",
           "category": "feature"
+        },
+        {
+          "id": "008-steward-router-live",
+          "slug": "008-steward-router-live",
+          "name": "Steward router live slice on the phone",
+          "description": "135M router proposes paneless sends via /api/router; human confirm executes; live rows collected",
+          "priority": "P2",
+          "complexity": "medium",
+          "status": "todo",
+          "notes": "specs/008-steward-router-live",
+          "category": "feature"
         }
       ]
     }
