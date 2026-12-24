@@ -1,0 +1,30 @@
+{
+  "project": {
+    "name": "",
+    "summary": "",
+    "totalFeatures": 1,
+    "p1Count": 0,
+    "p2Count": 1,
+    "p3Count": 0
+  },
+  "epics": [
+    {
+      "id": "features",
+      "name": "Features",
+      "description": "",
+      "features": [
+        {
+          "id": "007-omp-push-pane-status",
+          "slug": "007-omp-push-pane-status",
+          "name": "Push pane status from omp and agy",
+          "description": "Agents push busy/idle/attention over /api/events SSE; polling becomes a 30s safety net",
+          "priority": "P2",
+          "complexity": "medium",
+          "status": "todo",
+          "notes": "",
+          "category": "feature"
+        }
+      ]
+    }
+  ]
+}
