@@ -39,6 +39,7 @@ import { finishNote, onRunFinish } from "./console-runs.ts";
 import { queue } from "./queued.ts";
 import { startQueueRunner } from "./queue-start.ts";
 import { startAgentMemory } from "./agent-restore.ts";
+import { noteRequest, startLoopLag } from "./loop-lag.ts";
 import { alertLog, recorded } from "./alert-log.ts";
 import { snoozable, snooze } from "./snooze.ts";
 import { rexEventsLive, startRexEvents } from "./rex-events.ts";
@@ -114,12 +115,14 @@ startRexEvents((s) => {
 });
 // After a reboot the agents that were open come back (--continue); otherwise this only keeps the list current.
 void startAgentMemory();
+startLoopLag();
 
 Bun.serve<WsData>({
   port,
   hostname: host,
   websocket: terminalSocket,
   async fetch(req, srv) {
+    noteRequest(req);
     const url = new URL(req.url);
 
     const peer = srv.requestIP(req)?.address;
