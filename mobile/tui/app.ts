@@ -117,8 +117,9 @@ function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, pag
   return true;
 }
 
-// Named keys forwarded from an open TUI pane to `/api/panes/:id/key`.
-const PANE_KEYS: Record<string, string> = { e: "Enter", x: "Escape", c: "C-c", t: "Tab", tab: "Tab", "shift-tab": "BTab", y: "y", n: "n" };
+// Named keys forwarded from an open TUI pane to `/api/panes/:id/key`. Enter maps to itself: the usage log saw it rage-tapped
+// in an open pane, where the key did nothing — a person pressing Enter means the pane to take it, as `e` does.
+const PANE_KEYS: Record<string, string> = { enter: "Enter", e: "Enter", x: "Escape", c: "C-c", t: "Tab", tab: "Tab", "shift-tab": "BTab", y: "y", n: "n" };
 
 export class App {
   tab: Tab = "panes";

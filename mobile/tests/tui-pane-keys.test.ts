@@ -41,6 +41,15 @@ describe("Keys mode in an open pane", () => {
     expect(plain(renderApp(app).join("\n"))).toContain("Ctrl-G back");
   });
 
+  test("Enter in a plain open pane goes to the pane, as e does, instead of doing nothing", async () => {
+    const { app, posts, press } = await open();
+    await press("enter", "e");
+    expect(posts.map((p) => p.path)).toEqual(["/api/panes/rx%3Aa1b2c3/key", "/api/panes/rx%3Aa1b2c3/key"]);
+    expect(posts.map((p) => p.body)).toEqual([{ key: "Enter" }, { key: "Enter" }]);
+    expect(app.mode.k).toBe("pane");
+    expect(app.quit).toBe(false);
+  });
+
   test("a letter is refused with a pointer to typing, and Ctrl-G returns to plain pane keys where arrows scroll", async () => {
     const { app, posts, press } = await open();
     await press("K", "a");
