@@ -55,6 +55,9 @@ export class LiveCollect {
     private readonly file: () => string = () => process.env.EM_PI_LIVE_FILE?.trim() || join(import.meta.dir, "..", "model", "data", "live.jsonl"),
     private readonly now: () => number = Date.now,
     private readonly cap: number = LIVE_CAP_ROWS,
+    // Injectable so a test process never taps the real usage log, even when an
+    // earlier suite built the usage singleton with recording already on.
+    private readonly logger: (label: string) => void = (label) => usage().append([{ t: this.now(), k: "tap", l: label }]),
   ) {}
 
   /** Takes the attempt. A proposal stays pending until its outcome; anything resolved now is written. Returns the id for a pending proposal, "" otherwise. */
@@ -76,7 +79,8 @@ export class LiveCollect {
     if (!p) return false;
     this.pending.delete(id);
     p.row.accepted = action;
-    p.row.edited = edited ?? JSON.stringify(action) !== JSON.stringify(p.row.proposed);
+    // a declined proposal is not a manual override: nothing was carried to a pane
+    p.row.edited = action === null ? false : edited ?? JSON.stringify(action) !== JSON.stringify(p.row.proposed);
     this.write(p.row);
     return true;
   }
@@ -144,7 +148,7 @@ export class LiveCollect {
 
   private log(label: string): void {
     try {
-      usage().append([{ t: this.now(), k: "tap", l: label }]);
+      this.logger(label);
     } catch {
       // usage is best-effort like collection
     }

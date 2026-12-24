@@ -22,7 +22,7 @@ const world: World = {
 };
 const snap = (): Promise<Snapshot> => Promise.resolve({ world, docPane: new Map([["README.md", "%1"]]) });
 const answer = (obj: unknown) => (async (): Promise<Response> => Response.json({ content: JSON.stringify(obj) })) as unknown as typeof fetch;
-const mkc = () => new LiveCollect(() => join(dir, `live-${Math.random().toString(16).slice(2)}.jsonl`), Date.now, 1000);
+const mkc = () => new LiveCollect(() => join(dir, `live-${Math.random().toString(16).slice(2)}.jsonl`), Date.now, 1000, () => {});
 const fresh = () => { resetRouter(); return mkc(); };
 
 test("a named-pane ask proposes a forward and nothing more", async () => {

@@ -35,7 +35,7 @@ const rows = (): Record<string, unknown>[] => {
 function freshCollect(): LiveCollect {
   resetRouter();
   rmSync(file(), { force: true });
-  const c = new LiveCollect(file, Date.now, 1000);
+  const c = new LiveCollect(file, Date.now, 1000, () => {});
   setLiveCollect(c);
   return c;
 }

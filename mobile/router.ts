@@ -14,7 +14,10 @@ import { listDocs } from "./git-docs.ts";
 import { projectList, projectsRoot } from "./projects.ts";
 import { liveCollect, type LiveCollect, type Shown } from "./router-collect.ts";
 
-export const ROUTE_BUDGET_MS = 1_500;
+// Measured on the :11437 steward server: a cold ~2 050-token prompt evaluates in 1.1-1.4 s
+// on this CPU and generation adds ~0.2 s, so 1.5 s rejected nearly every first tap. 2.5 s
+// still answers before a retype feels worthwhile and keeps the late-answer discard rule.
+export const ROUTE_BUDGET_MS = 2_500;
 export const HEALTH_TTL_MS = 5_000;
 const CATALOG_TTL_MS = 600_000;
 const PROBE_TIMEOUT_MS = 800;

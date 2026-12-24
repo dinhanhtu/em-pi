@@ -12,7 +12,7 @@ const mk = (cap = 1000) => {
   const file = join(dir, `live-${Math.random().toString(16).slice(2)}.jsonl`);
   let now = 1000;
   return {
-    c: new LiveCollect(() => file, () => now, cap),
+    c: new LiveCollect(() => file, () => now, cap, () => {}),
     lines: (): Record<string, unknown>[] => {
       try {
         return readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -93,7 +93,7 @@ test("trimming past the cap drops the oldest and counts rows honestly", () => {
 });
 
 test("an unwritable file is a counted failure, never a thrown one", () => {
-  const c = new LiveCollect(() => "/proc/nope/live.jsonl");
+  const c = new LiveCollect(() => "/proc/nope/live.jsonl", Date.now, 1000, () => {});
   expect(() => c.record({ text: "x", port: 4790, shown: SHOWN, proposed: null, off: "busy" })).not.toThrow();
   expect(c.failed()).toBe(1);
 });
