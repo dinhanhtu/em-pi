@@ -16,6 +16,7 @@ import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
 import "./inlineGhost.css";
 import { AtProjects } from "./AtProjects.tsx";
+import { RouterHealth, StewardRoute } from "./StewardRoute.tsx";
 import { useGhost } from "./useGhost.ts";
 
 const VOICE_UPDATES_KEY = "steward-voice";
@@ -171,6 +172,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
         <AttachButton pics={pics} />
         <MicButton disabled={working} onText={(said) => setQuestion((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />
         <button type="submit" disabled={working || uploading > 0 || (!question.trim() && files.length === 0)}>Ask</button>
+        <StewardRoute question={question} disabled={working || uploading > 0} />
       </form>
       <AtProjects text={question} onText={(next) => { setQuestion(next); box.current?.focus(); }} />
       <AttachmentStrip pics={pics} />
@@ -182,6 +184,7 @@ export function StewardTalk({ report, ask, prefs, autoLabel, autoTitle, voiceTit
             <GhostInput aria-label="What every report should cover" placeholder="for example: failing tests, anything I must decide" value={prefs.focus} onValue={prefs.setFocus} maxLength={300} />
           </label>
           <ModelField label="Steward's model" placeholder="omp's own default" value={prefs.model} onChange={prefs.setModel} hint={`Suggested ${SUGGESTED_MODEL}: your tiny role, about 3 s a report, none of the Anthropic quota the agents run on. Empty uses omp's default model. The same choice serves every steward on this device.`} />
+          <RouterHealth />
           {canSpeak() && <VoiceSettings />}
           <div className="steward-toggles">
             {canSpeak() && <button aria-pressed={prefs.voice} onClick={() => prefs.setVoice(!prefs.voice)} title={voiceTitle}>Speak updates</button>}
