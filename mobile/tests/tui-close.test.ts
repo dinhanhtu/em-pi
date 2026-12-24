@@ -11,7 +11,7 @@ const pane = (paneId: string, agent: Pane["agent"]): Pane => ({ paneId, agent, n
 function setup(panes: Pane[], closed: { paneClosed: boolean } = { paneClosed: true }) {
   const calls: string[] = [];
   const api = new Api("http://x", "t");
-  api.get = (async (path: string) => (path === "/api/panes" ? panes : { gates: [], runs: [] })) as typeof api.get;
+  api.get = (async (path: string) => (path === "/api/panes" ? panes : path.includes("/screen") ? { lines: "" } : { gates: [], runs: [] })) as typeof api.get;
   api.post = (async (path: string) => (calls.push(path), closed)) as typeof api.post;
   const app = new App(api, () => ({ w: 80, h: 20 }), () => {});
   const press = async (...keys: string[]) => {
@@ -50,6 +50,20 @@ describe("Close an agent", () => {
     await press("X", "y");
     expect(calls).toEqual(["/api/panes/rx%3Aa1b2c3/remove"]);
     expect(app.toast).toEqual({ text: "Removed em-pi.", bad: false });
+  });
+
+  test("X inside an open rex pane asks, and y closes it and returns to the list", async () => {
+    const { app, calls, press } = setup([pane("rx:a1b2c3", "omp")]);
+    await app.poll();
+    await press("enter");
+    expect(app.mode.k).toBe("pane");
+    await press("X");
+    expect(renderApp(app).map(plain).join("\n")).toContain("Close omp?");
+    await press("n");
+    expect(calls).toEqual([]);
+    await press("X", "y");
+    expect(calls).toEqual(["/api/panes/rx%3Aa1b2c3/close"]);
+    expect(app.mode.k).toBe("list");
   });
 
   test("a pane that is already gone counts as removed", async () => {

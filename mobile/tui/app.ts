@@ -417,6 +417,20 @@ export class App {
     };
   }
 
+  private closeOpen(id: string): void {
+    const p = this.panes.find((x) => x.paneId === id);
+    const text = closePrompt(p);
+    if (!p || !text) return this.say("This pane is gone.", true);
+    this.mode = {
+      k: "confirm",
+      text,
+      run: async () => {
+        const note = await this.run(() => (p.agent ? closeAgent : removePane)(this.api, p));
+        if (note) this.say(note), await this.poll();
+      },
+    };
+  }
+
   private async togglePin(): Promise<void> {
     const p = this.selectedPane();
     if (!p) return;
@@ -1208,6 +1222,7 @@ export class App {
     else if (k === "M") this.openModel(m);
     else if (k === "C") this.askCompact(m);
     else if (k === "L") this.askClear(m);
+    else if (k === "X") this.closeOpen(m.id);
     else if (k === "P") await this.openPin(m);
     else if (k === ";") await this.openSnippets(m);
     else if (k === "T") {
