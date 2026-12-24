@@ -165,6 +165,10 @@ Bun.serve<WsData>({
     const handled = await handleApi(req, url, api);
     if (handled) return handled;
 
+    // An unhandled /api/ path is a missing endpoint, not a page: an outdated client polling one
+    // gets a JSON 404 it can report instead of the app shell it would try to parse as data.
+    if (url.pathname.startsWith("/api/")) return Response.json({ error: "not found" }, { status: 404 });
+
     return serveStatic(url.pathname);
   },
 });

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sessionTotals, totalsOfSession } from "../session-totals.ts";
+import { readTotals } from "../session-totals-scan.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "costs-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -15,7 +16,7 @@ for (const [f, c, m] of [[`${S}.jsonl`, 1.5, "a/opus"], [`${S}.jsonl`, 0.5, "a/o
 db.close();
 
 test("a session's totals include its sub-agents and nothing from neighbouring sessions", () => {
-  const totals = sessionTotals(file, 1);
+  const totals = readTotals(file);
   const main = totalsOfSession(totals, `${S}.jsonl`);
   expect(main.cost).toBeCloseTo(4.75);
   expect(main).toMatchObject({ tokens: 5 * 370, input: 50, output: 100 }); // three main messages, two sub-agent messages
@@ -24,7 +25,7 @@ test("a session's totals include its sub-agents and nothing from neighbouring se
 });
 
 test("a session names the model most of its own messages used, not its sub-agents'", () => {
-  const totals = sessionTotals(file, 1);
+  const totals = readTotals(file);
   expect(totalsOfSession(totals, `${S}.jsonl`).model).toBe("a/opus");
   expect(totalsOfSession(totals, `${S}/Sub1.jsonl`).model).toBe("a/haiku");
   expect(totalsOfSession(totals, `${S}/deep/Sub2.jsonl`)).toMatchObject({ model: "a/sonnet", tokens: 370, input: 10, output: 20 });
@@ -36,11 +37,11 @@ test("a stats database from before omp recorded models still gives totals", () =
   o.run("CREATE TABLE messages (session_file TEXT, cost_total REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)");
   o.run("INSERT INTO messages VALUES ('/s/p/x.jsonl', 1, 10, 20, 300, 40)");
   o.close();
-  expect(totalsOfSession(sessionTotals(old, 1), "/s/p/x.jsonl")).toEqual({ cost: 1, tokens: 370, input: 10, output: 20 });
+  expect(totalsOfSession(readTotals(old), "/s/p/x.jsonl")).toEqual({ cost: 1, tokens: 370, input: 10, output: 20 });
 });
 
 test("a missing stats database gives no totals instead of an error", () => {
-  expect(sessionTotals(join(dir, "none.db"), 1_000_000).size).toBe(0);
+  expect(readTotals(join(dir, "none.db")).size).toBe(0);
 });
 
 test("a session names the provider of its model, so the phone can single out the Alibaba Token Plan", () => {
@@ -49,7 +50,13 @@ test("a session names the provider of its model, so the phone can single out the
   p.run("CREATE TABLE messages (session_file TEXT, model TEXT, provider TEXT, cost_total REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)");
   for (const [file, model, provider] of [["/s/p/a.jsonl", "qwen3.8-max", "alibaba-token-plan"], ["/s/p/a.jsonl", "qwen3.8-max", "alibaba-token-plan"], ["/s/p/b.jsonl", "sonnet", "anthropic"]] as const) p.run("INSERT INTO messages VALUES (?, ?, ?, 0, 1, 1, 0, 0)", [file, model, provider]);
   p.close();
-  const totals = sessionTotals(f, 1);
+  const totals = readTotals(f);
   expect(totalsOfSession(totals, "/s/p/a.jsonl")).toMatchObject({ model: "qwen3.8-max", provider: "alibaba-token-plan" });
   expect(totalsOfSession(totals, "/s/p/b.jsonl").provider).toBe("anthropic");
+});
+
+test("sessionTotals answers at once, on a scan thread, and fills in as soon as it finishes", async () => {
+  expect(sessionTotals(file, 1).size).toBe(0); // a scan has just been asked for; this caller does not wait for it
+  for (let t = 0; sessionTotals(file, 2).size === 0 && t < 5000; t += 100) await Bun.sleep(100);
+  expect(totalsOfSession(sessionTotals(file, 3), `${S}.jsonl`).cost).toBeCloseTo(4.75);
 });
