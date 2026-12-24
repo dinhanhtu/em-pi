@@ -2,9 +2,15 @@
 // (no message goes to the pane), GET /api/steward/:id is followed until it ends. The server takes any pane id, so a rex
 // `rx:` pane is reported on the same way as a tmux one; what the steward proposes to send or open is only listed here.
 
-import type { Send } from "../web/src/ui/useSteward.ts";
 import type { Api } from "./api.ts";
 import { wrap } from "./term.ts";
+
+// The same shape as the phone's Send, kept here so the text client does not pull the phone's DOM code into its typecheck.
+interface Send {
+  paneId: string;
+  name: string;
+  text: string;
+}
 
 export interface StewardReport {
   state: "working" | "done" | "failed";
