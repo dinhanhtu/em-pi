@@ -33,10 +33,17 @@ const isDir = (path: string): boolean => {
   }
 };
 
-/** Relative project path (`repo` or `parent/repo`) when `cwd` is inside `root`, else null. */
+/** Relative project path (`repo` or `parent/repo`) when `cwd` is inside `root`, else null. A cwd deeper than a
+ * project path (a subfolder, or one under `.worktrees`) names the folder holding it: the Console page reads this to
+ * open its shell, and a null here made the page guess the last folder of the path, which the open route 404s.
+ * Candidates are checked on disk like listProjects: `parent/repo` only with a git folder, else the top-level one. */
 export function projectPathIn(root: string, cwd: string): string | null {
   const rel = relative(root, cwd).replaceAll("\\", "/");
-  return isProjectPath(rel) ? rel : null;
+  if (!rel.startsWith("..") && isProjectPath(rel)) return rel;
+  const segments = rel.split("/").filter(Boolean);
+  if (!isProjectName(segments[0])) return null;
+  if (segments[1] && isProjectName(segments[1]) && existsSync(join(root, segments[0], segments[1], ".git"))) return `${segments[0]}/${segments[1]}`;
+  return isDir(join(root, segments[0])) ? segments[0] : null;
 }
 
 export const insideOf = (cwd: string, dir: string): boolean => cwd === dir || cwd.startsWith(`${dir}/`);

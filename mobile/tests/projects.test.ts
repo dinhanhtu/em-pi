@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { formatIssueNote, handleProjects, type NoteDeps } from "../project-routes.ts";
-import { isProjectName, listProjects, openProject, openTargetOf } from "../projects.ts";
+import { isProjectName, listProjects, openProject, openTargetOf, projectPathIn } from "../projects.ts";
 import { hideRex } from "./no-rex.ts";
 import type { PaneInfo } from "../tmux.ts";
 
@@ -63,6 +63,20 @@ describe("the project folders", () => {
   test("a name is one visible folder name and nothing like a path", () => {
     for (const bad of ["", ".", "..", ".hidden", "a/b", "../x", "a\\b", "x\0y", 5, null, undefined]) expect(isProjectName(bad)).toBe(false);
     for (const good of ["beta", "My Project", "SIT-Job-Career-M-Portal", "a.b"]) expect(isProjectName(good)).toBe(true);
+  });
+
+  // The Console page's Terminal button opens a shell in this name; a null made it guess the last folder, which 404s.
+  test("a cwd inside a project names it, however deep; outside one names nothing", () => {
+    expect(projectPathIn(root, join(root, "zeta"))).toBe("zeta");
+    expect(projectPathIn(root, join(root, "zeta", "src/deep"))).toBe("zeta");
+    expect(projectPathIn(root, join(root, "zeta/.worktrees/feat/android"))).toBe("zeta");
+    expect(projectPathIn(root, join(root, "Suite/repo-a/.git/hooks"))).toBe("Suite/repo-a");
+    expect(projectPathIn(root, join(root, "Suite/plain/x"))).toBe("Suite");
+    expect(projectPathIn(root, join(root, "Suite/deep/x"))).toBe("Suite");
+    expect(projectPathIn(root, join(root, ".hidden/x"))).toBeNull();
+    expect(projectPathIn(root, join(root, "node_modules/x"))).toBe("node_modules/x"); // a shape-valid pair passes as it always did
+    expect(projectPathIn(root, root)).toBeNull();
+    expect(projectPathIn(root, "/elsewhere")).toBeNull();
   });
 });
 
