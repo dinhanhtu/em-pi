@@ -27,6 +27,8 @@ import { answerApproval, approvalChoice, readApproval, type PaneApproval } from 
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
+import { copyToClipboard } from "./clipboard.ts";
+import { editKey, newEdit, type Edit, type Step } from "./line-edit.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
@@ -64,6 +66,7 @@ export type Mode =
       title: string;
       lines: string[];
       typing: string | null;
+      ed?: Edit;
       later?: Later;
       model?: ModelBox;
       pin?: PinBox;
@@ -85,7 +88,7 @@ export type Mode =
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
   | ({ k: "branches"; id: string; title: string; back: Extract<Mode, { k: "git" }> } & BranchesState)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
-  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null }
+  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null; ed?: Edit }
   | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
   | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
@@ -143,6 +146,8 @@ export class App {
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
+  private editReg = ""; // what the message box last yanked or cut, kept for the next box
+  private pasted = false;
   private pinFor: string | null = null; // the pane whose account pin is waiting for an idle agent
   private modelFor: string | null = null; // the pane whose model change is waiting for an idle agent
   private compactFor: string | null = null; // the pane whose compaction is waiting for an idle agent
@@ -438,6 +443,7 @@ export class App {
   key(k: string, pasted = false): void {
     this.usage?.screen(where(this));
     this.usage?.key(k, where(this), pasted);
+    this.pasted = pasted;
     const done = this.dispatch(k);
     // A key that waits for the server (opening Stats) has already changed the screen; the visit starts when the key did, not when the answer came.
     this.usage?.screen(where(this));
@@ -620,16 +626,23 @@ export class App {
     else if (k === "o") await this.older();
   }
 
+  /** One key in a message box, edited by line-edit.ts; a box a key ends is closed here and the step says how it ended. */
+  private editBox(m: { typing?: string | null; ed?: Edit }, k: string): Step {
+    const text = m.typing ?? "";
+    const ed = (m.ed ??= newEdit(text, this.editReg));
+    const step = editKey(ed, text, k, { pasted: this.pasted });
+    this.editReg = ed.reg;
+    if (step.yanked) copyToClipboard(step.yanked);
+    if (step.out) (m.typing = null), (m.ed = undefined);
+    else m.typing = step.text;
+    return step;
+  }
+
   /** Typing in a pane's transcript sends to that pane, as typing on its screen does. */
   private async readTyping(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
-    const text = m.typing ?? "";
-    if (k === "esc") m.typing = null;
-    else if (k === "enter") {
-      m.typing = null;
-      const pane = m.back?.k === "pane" ? m.back.id : null;
-      if (pane && text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text })))) this.say("Sent to the pane.");
-    } else if (k === "backspace") m.typing = [...text].slice(0, -1).join("");
-    else if ([...k].length === 1) m.typing = text + k;
+    const step = this.editBox(m, k);
+    const pane = m.back?.k === "pane" ? m.back.id : null;
+    if (step.out === "send" && pane && step.text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text: step.text })))) this.say("Sent to the pane.");
   }
 
   /** `b` in an open pane: its project as git sees it, the view the phone's Git chip opens. The state is read, not changed here. */
@@ -1122,14 +1135,11 @@ export class App {
       return;
     }
     if (m.typing !== null) {
-      if (k === "esc") m.typing = null;
-      else if (k === "enter") {
-        const text = m.typing;
-        m.typing = null;
-        if (text.trim()) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text }));
+      const step = this.editBox(m, k);
+      if (step.out === "send") {
+        if (step.text.trim()) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));
         await this.peek();
-      } else if (k === "backspace") m.typing = [...m.typing].slice(0, -1).join("");
-      else if ([...k].length === 1) m.typing += k;
+      }
       return;
     }
     if (m.ask?.info && !m.approval?.shown) {

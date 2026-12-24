@@ -10,6 +10,8 @@ import { docLines, docsHead, docsLines } from "./git-docs.ts";
 import { branchesHead, branchesHint, branchLines } from "./git-branches.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { inputRows } from "./input-box.ts";
+import { editHint, editRows } from "./edit-rows.ts";
+import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
 import { snippetHint, snippetPrompt } from "./snippets.ts";
@@ -63,7 +65,7 @@ export function renderApp(app: App, spare = 0): string[] {
     const find = m.find; // searching the captured screen, as the phone's find bar does
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
-    const typed = m.typing !== null && !m.later ? inputRows(m.typing, w) : [];
+    const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
     const box = m.later || m.model || m.pin || m.snip ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
@@ -80,7 +82,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
-    else if (m.typing !== null) lines.push(...typedLines(typed, w));
+    else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)));
     else if (find) {
       const count = !find.query ? "" : hits.length ? t.muted(` ${hits.indexOf(hit!) + 1}/${hits.length}`) : t.red(" no match");
       lines.push(paintRow(`${t.cyan("/")} ${t.fg(find.query)}${find.typing ? t.cyan("▌") : ""}${count}`, w, PALETTE.darkTitanium));
@@ -94,7 +96,7 @@ export function renderApp(app: App, spare = 0): string[] {
         : m.later
           ? "Enter next · Esc cancel"
           : m.typing !== null
-            ? "Enter send · Esc cancel"
+            ? editHint(m.ed ?? newEdit(m.typing))
             : m.ask?.typing != null
               ? answer.replace(/ · $/, "")
               : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
@@ -131,7 +133,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· waiting to be sent")}`, w, PALETTE.brushedTitanium), ...styled];
     hint = "↑↓ choose · e edit · x take back out · Esc back";
   } else if (m.k === "read") {
-    const typed = m.typing != null ? inputRows(m.typing, w) : [];
+    const typed = m.typing != null ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length);
     m.from = win.from;
     m.at = win.start;
@@ -141,9 +143,9 @@ export function renderApp(app: App, spare = 0): string[] {
       w,
       PALETTE.brushedTitanium,
     );
-    lines = [head, ...win.rows, ...typedLines(typed, w)];
+    lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium))];
     hint = m.typing != null
-      ? "Enter send · Esc cancel"
+      ? editHint(m.ed ?? newEdit(m.typing))
       : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${m.back?.k === "pane" ? " · i type" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);

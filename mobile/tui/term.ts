@@ -1,11 +1,12 @@
 // Terminal plumbing for the text client: key names from raw input, and text that fits a width without cutting an escape code.
 
-/** Names for what a terminal sends: "up", "enter", "esc", "tab", "backspace", "ctrl-c", "pgup", or the character itself. */
+/** Names for what a terminal sends: "up", "enter", "esc", "tab", "backspace", "ctrl-c", "pgup", "delete", "ctrl-left", or the character itself. */
 export function parseKeys(data: string): string[] {
   const out: string[] = [];
   const named: [string, string][] = [
     ["\x1b[A", "up"], ["\x1b[B", "down"], ["\x1b[C", "right"], ["\x1b[D", "left"], ["\x1b[5~", "pgup"], ["\x1b[6~", "pgdn"],
     ["\x1b[H", "home"], ["\x1b[F", "end"], ["\x1b[Z", "shift-tab"], ["\x1bOA", "up"], ["\x1bOB", "down"], ["\x1bOC", "right"], ["\x1bOD", "left"],
+    ["\x1b[3~", "delete"], ["\x1b[1;5D", "ctrl-left"], ["\x1b[1;5C", "ctrl-right"], ["\x1b[1~", "home"], ["\x1b[4~", "end"],
   ];
   for (let i = 0; i < data.length; ) {
     const hit = named.find(([seq]) => data.startsWith(seq, i));
