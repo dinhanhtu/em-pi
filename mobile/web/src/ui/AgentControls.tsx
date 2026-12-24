@@ -1,14 +1,8 @@
+import { AGENT_ASK, type AgentAction } from "../agentAsk.ts";
 import { go } from "../router.ts";
 import { useAsk } from "./AskBox.tsx";
 
-type Action = "new" | "resume" | "restart" | "close";
-
-const ASK: Record<Action, (agent: string) => string> = {
-  new: (a) => `Start a new ${a} session in this pane? The running one is stopped.`,
-  resume: (a) => `Stop ${a} and resume the last session in this directory?`,
-  restart: (a) => `Restart ${a}? The running one is stopped and started again with the same command line.`,
-  close: (a) => `Close ${a}? It is stopped.`,
-};
+type Action = AgentAction;
 
 /** The fixed name of each action, for the ask box's label and the usage log. */
 const ACT: Record<Action, string> = {
@@ -23,7 +17,7 @@ const ACT: Record<Action, string> = {
 export function AgentControls({ agent, closeOnly, onAct, onDone }: { agent: string; closeOnly?: boolean; onAct: (path: Action) => Promise<{ paneClosed?: boolean } | undefined>; onDone?: () => void }) {
   const { ask, node } = useAsk();
   const run = async (path: Action) => {
-    if (!(await ask(ASK[path](agent), ACT[path]))) return;
+    if (!(await ask(AGENT_ASK[path](agent), ACT[path]))) return;
     const done = await onAct(path);
     if (done?.paneClosed) go("#/panes");
     onDone?.();

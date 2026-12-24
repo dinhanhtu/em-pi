@@ -28,6 +28,7 @@ import { coalesce } from "./coalesce.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
+import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
@@ -1223,6 +1224,7 @@ export class App {
     else if (k === "C") this.askCompact(m);
     else if (k === "L") this.askClear(m);
     else if (k === "X") this.closeOpen(m.id);
+    else if (RELAUNCH_KEYS[k]) this.askRelaunch(m, RELAUNCH_KEYS[k]);
     else if (k === "P") await this.openPin(m);
     else if (k === ";") await this.openSnippets(m);
     else if (k === "T") {
@@ -1604,6 +1606,21 @@ export class App {
       run: async () => {
         if (await this.run(() => clearPane(this.api, m.id))) this.say("Cleared the screen.");
         await this.peek();
+      },
+    };
+  }
+
+  private askRelaunch(m: Extract<Mode, { k: "pane" }>, how: (typeof RELAUNCH_KEYS)[string]): void {
+    const r = relaunchAsk(m.id, this.paneAgent(m.id), how);
+    if ("refuse" in r) return this.say(r.refuse, true);
+    m.find = undefined;
+    this.mode = {
+      k: "confirm",
+      text: r.ask,
+      back: m,
+      run: async () => {
+        const done = await this.run(async () => (await relaunchPane(this.api, m.id, how), true));
+        if (done) this.say("Done: the agent is starting again."), await this.peek();
       },
     };
   }
