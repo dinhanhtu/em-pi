@@ -39,7 +39,7 @@ import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
-import { ALERTS_PATH, alertsKey, alertTarget, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
+import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
 import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
@@ -1328,6 +1328,14 @@ export class App {
   private async alertsKey(m: Extract<Mode, { k: "alerts" }>, k: string): Promise<void> {
     const step = alertsKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
+    if (step === "clear") {
+      this.mode = { k: "confirm", text: CLEAR_ALERTS_QUESTION, back: m, run: async () => {
+        if (!(await this.run(() => this.api.post("/api/alerts/clear")))) return;
+        (m.alerts = []), (m.sel = 0);
+        this.say("Cleared the recent alerts.");
+      } };
+      return;
+    }
     const to = step === "open" ? alertTarget(shownAlerts(m)[m.sel]!) : undefined;
     if (step !== "open") return;
     if (!to) return this.say("That alert has nowhere to open.", true);

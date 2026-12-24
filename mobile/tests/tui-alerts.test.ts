@@ -9,13 +9,13 @@ const alert = (id: string, over: Partial<AlertItem> = {}): AlertItem => ({ id, a
 const alerts = [alert("a", { paneId: "%3" }), alert("b", { held: true, view: "inbox", title: "Question" }), alert("c", { muted: true, paneId: "%9", body: "build is green" })];
 
 describe("Recent alerts in the text client", () => {
-  const make = (list: AlertItem[] = alerts) => {
+  const make = (list: AlertItem[] = alerts, post: Api["post"] = (async () => ({ ok: true })) as Api["post"]) => {
     const api = new Api("http://x", null);
     api.get = (async (path: string) => {
       if (path === "/api/alerts") return { ok: true, alerts: list };
       return path === "/api/panes" ? [{ paneId: "%3", cwd: "/w/em-pi", name: "main", agent: "omp", status: "idle" }] : { ok: true, gates: [], runs: [], sessions: [], lines: "hi" };
     }) as typeof api.get;
-    api.post = (async () => ({ ok: true })) as typeof api.post;
+    api.post = post;
     return new App(api, () => ({ w: 100, h: 20 }), () => {});
   };
   const press = async (app: App, ...keys: string[]) => {
@@ -76,6 +76,33 @@ describe("Recent alerts in the text client", () => {
     await press(app, "!", "j", "enter");
     expect(app.mode.k).toBe("list");
     expect(app.tab).toBe("inbox");
+  });
+
+  test("x asks first and posts the clear only on y; n and an empty list send nothing", async () => {
+    const posts: string[] = [];
+    const app = make(alerts, (async (path: string) => (posts.push(path), { ok: true })) as Api["post"]);
+    await app.poll();
+    await press(app, "!", "x");
+    expect(app.mode.k).toBe("confirm");
+    expect(screen(app)).toContain("Clear the list of recent alerts?");
+    await press(app, "n");
+    expect(posts).toEqual([]);
+    expect(screen(app)).toContain("Title a");
+    await press(app, "x", "y");
+    expect(posts).toEqual(["/api/alerts/clear"]);
+    expect(screen(app)).toContain("Nothing has been sent this week.");
+    await press(app, "x");
+    expect(app.mode.k).toBe("alerts");
+  });
+
+  test("a clear the server refuses keeps the list", async () => {
+    const app = make(alerts, (async () => {
+      throw new Error("no write access");
+    }) as Api["post"]);
+    await app.poll();
+    await press(app, "!", "x", "y");
+    expect(screen(app)).toContain("Title a");
+    expect(app.toast?.bad).toBe(true);
   });
 
   test("a week with nothing sent says so", async () => {

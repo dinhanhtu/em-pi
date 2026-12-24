@@ -1,6 +1,6 @@
 // The phone's Recent alerts in the text client: every notification of the last week, newest first, including those a snooze or
 // a pane's mute held back, so "what did I miss?" has an answer in a terminal too. Enter opens what an alert was about;
-// clearing the list stays on the phone.
+// `x` empties the list after a yes, as the phone's Clear does.
 
 import { alertSub, filterAlerts } from "../web/src/logic.ts";
 import type { AlertItem } from "../web/src/types.ts";
@@ -29,8 +29,10 @@ export function alertTarget(a: AlertItem): { pane: string } | { tab: "stats" | "
   return a.view ? { tab: a.view } : null;
 }
 
-/** ↑↓ choose, `/` filters, `H` keeps the held ones; "open" and "back" are for the caller to act on. */
-export function alertsKey(s: AlertsState, k: string): "open" | "back" | null {
+export const CLEAR_ALERTS_QUESTION = "Clear the list of recent alerts? (y/n)";
+
+/** ↑↓ choose, `/` filters, `H` keeps the held ones, `x` clears the list; "open", "clear" and "back" are for the caller to act on. */
+export function alertsKey(s: AlertsState, k: string): "open" | "clear" | "back" | null {
   if (s.typing) {
     if (k === "esc") (s.query = ""), (s.typing = false);
     else if (k === "enter") s.typing = false;
@@ -53,6 +55,7 @@ export function alertsKey(s: AlertsState, k: string): "open" | "back" | null {
   else if (k === "G") s.sel = last;
   else if (k === "/") s.typing = true;
   else if (k === "H") (s.heldOnly = !s.heldOnly), (s.sel = 0);
+  else if (k === "x") return s.alerts.length ? "clear" : null;
   return null;
 }
 
@@ -78,4 +81,4 @@ export function alertLines(s: AlertsState, rows: number, w: number, now = Date.n
 }
 
 export const alertsHint = (s: AlertsState): string =>
-  s.typing ? "type to filter · Enter keep · Esc clear" : `↑↓ choose · Enter open it · / filter · H ${s.heldOnly ? "all" : "held only"}${s.query || s.heldOnly ? " · Esc clear" : ""} · q back`;
+  s.typing ? "type to filter · Enter keep · Esc clear" : `↑↓ choose · Enter open it · / filter · H ${s.heldOnly ? "all" : "held only"} · x clear the list${s.query || s.heldOnly ? " · Esc clear filter" : ""} · q back`;
