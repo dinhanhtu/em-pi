@@ -30,6 +30,7 @@ import { stewardLines } from "./steward.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
+import { subAgentLines } from "./subagents.ts";
 import { statusLines } from "./task-status.ts";
 import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
@@ -149,6 +150,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · N note · Enter open · Esc back";
+  } else if (m.k === "subagents") {
+    lines = roundBox(subAgentLines(m), Math.min(w, 90), `Sub-agents · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
+    hint = "\u2191\u2193 choose \u00b7 Enter read it \u00b7 Esc back";
   } else if (m.k === "steward") {
     const win = scrollSlice(stewardLines(m, w), m.from, body - 1);
     m.from = win.from;
@@ -176,7 +180,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium))];
     hint = m.typing != null
       ? editHint(m.ed ?? newEdit(m.typing))
-      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${m.back?.k === "pane" ? " · i type" : ""} · q back`;
+      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · s sub-agents${m.back?.k === "pane" ? " · i type" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
     m.from = win.from;

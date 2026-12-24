@@ -53,6 +53,7 @@ import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type Ru
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
+import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
 import { setTaskStatus, startStatusPick, statusKey, type TaskStatusPick } from "./task-status.ts";
 import { addNote, noteKey, startTaskDetail, taskDetailLines, taskDetailPath, type TaskDetailState } from "./task-detail.ts";
 import type { TaskDetail } from "../web/src/types/task.ts";
@@ -109,6 +110,7 @@ export type Mode =
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
   | ({ k: "route"; back: Mode } & RouteState)
+  | ({ k: "subagents"; id: string; title: string; back: Extract<Mode, { k: "read" }> } & SubAgentPick)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -524,6 +526,7 @@ export class App {
     if (m.k === "console") return this.consoleKey(m, k);
     if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "pins") return this.pinsKey(m, k);
+    if (m.k === "subagents") return this.subAgentsKey(m, k);
     if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
@@ -670,7 +673,23 @@ export class App {
       if (this.mode.k === "pane") await this.peek(); // the pane went on while the transcript was open
     } else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
     else if (k === "p" && !m.back) await this.openSessionPane(m.id);
+    else if (k === "s") await this.openSubAgents(m);
     else if (k === "o") await this.older();
+  }
+
+  private async openSubAgents(m: Extract<Mode, { k: "read" }>): Promise<void> {
+    const r = await this.run(() => fetchSubAgents(this.api, m.id));
+    if (!r || this.mode !== m) return;
+    if (!r.children?.length) return this.say("This session spawned no sub-agents.");
+    this.mode = { k: "subagents", id: m.id, title: m.title, back: m, ...startSubAgents(r.children) };
+  }
+
+  private async subAgentsKey(m: Extract<Mode, { k: "subagents" }>, k: string): Promise<void> {
+    const step = subAgentKey(m, k);
+    if (step === null) return;
+    if (step === "back") return void (this.mode = m.back);
+    const r = await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(`/api/sessions/${encodeURIComponent(step.id)}?limit=60`));
+    if (r && this.mode === m) this.mode = { k: "read", id: step.id, title: step.agentName || step.title || step.id, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
   /** One key in a message box, edited by line-edit.ts; a box a key ends is closed here and the step says how it ended. */
