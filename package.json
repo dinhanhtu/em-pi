@@ -22,7 +22,7 @@
     "pipeline.schema.json"
   ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p mobile/tsconfig.json && tsc -p mobile/web/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p mobile/tsconfig.json && tsc -p model/tsconfig.json && tsc -p mobile/web/tsconfig.json",
     "lint:skills": "em sim skills lint",
     "lint:pipeline": "node scripts/validate-pipeline.mjs",
     "check": "npm run typecheck && npm run lint:pipeline && npm run lint:skills",

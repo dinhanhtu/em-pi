@@ -11,3 +11,4 @@ mobile/web/dist
 # Eclipse project files some editors write into android/
 android/.project
 android/.settings/
+model/out/
