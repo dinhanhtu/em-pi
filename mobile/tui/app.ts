@@ -45,7 +45,7 @@ import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion,
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
 import type { AlertItem, Pin } from "../web/src/types.ts";
-import { openIn, projectsKey, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
+import { openIn, projectsKey, sendNote, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
@@ -1294,12 +1294,28 @@ export class App {
     if (r) this.mode = { k: "projects", ...startProjects(r.projects, r.opens) };
   }
 
-  /** Typing filters the folders, Tab picks what starts, Enter opens one in a new pane and shows it. */
+  /** Typing filters the folders, Tab picks what starts, Enter opens one in a new pane and shows it; `N` sends an issue note to the chosen project's agent. */
   private async projectsKey(m: Extract<Mode, { k: "projects" }>, k: string): Promise<void> {
     if (m.busy) return;
     const step = projectsKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
     const p = shownProjects(m)[m.sel];
+    if (step === "send") {
+      const text = (m.note ?? "").trim();
+      if (!p || !text) return;
+      m.busy = true;
+      this.redraw();
+      const r = await sendNote(this.api, p.name, text);
+      m.busy = false;
+      if ("note" in r) return this.say(r.note, true);
+      m.note = null;
+      // As on the phone: a note nothing could type yet (a fresh agent, one mid-question) waits in that pane's box as a draft.
+      if (!r.sent && r.reason) this.say(r.reason);
+      this.tab = "panes";
+      this.mode = { k: "pane", id: r.paneId, title: p.name, lines: [], typing: r.sent ? null : text, from: Number.MAX_SAFE_INTEGER };
+      await this.peek();
+      return;
+    }
     if (step !== "open" || !p) return;
     m.busy = true;
     this.redraw();

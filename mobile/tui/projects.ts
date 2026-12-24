@@ -1,14 +1,19 @@
 // Opening a project in a new pane from the text client, as the phone's "Open a project" does: the server (POST /api/projects/open)
 // starts the window in rex when rex runs, so the new pane is an rx: pane. The phone's own filter and wording are reused.
+// `N` also types a list of issues for the chosen project, which the phone's issues button hands to that project's agent (POST /api/projects/note).
 
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan } from "../web/src/logic.ts";
 import type { OpenTarget, Project } from "../web/src/types.ts";
+import { inputRows } from "./input-box.ts";
 import type { Api } from "./api.ts";
 import { PALETTE, paintRow, selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
 /** What starts in the new window: a plain shell, or the agent the phone's buttons offer. */
 export const STARTS = ["shell", "omp", "claude", "agy"] as const;
+
+/** The server refuses a longer note (agents.ts MAX_LINE_CHARS), so typing stops there instead of failing on Enter. */
+export const NOTE_MAX = 4000;
 
 export interface ProjectsState {
   all: Project[];
@@ -17,14 +22,23 @@ export interface ProjectsState {
   sel: number;
   start: number;
   busy: boolean;
+  /** The issue note being typed for the chosen project, or null while listing. */
+  note: string | null;
 }
 
-export const startProjects = (all: Project[], opens?: OpenTarget): ProjectsState => ({ all, opens, query: "", sel: 0, start: 0, busy: false });
+export const startProjects = (all: Project[], opens?: OpenTarget): ProjectsState => ({ all, opens, query: "", sel: 0, start: 0, busy: false, note: null });
 
 export const shownProjects = (s: ProjectsState): Project[] => filterProjects(s.all, s.query);
 
-/** Typing filters, ↑↓ choose, Tab cycles what starts; "open" and "back" are for the caller to act on. */
-export function projectsKey(s: ProjectsState, k: string): "open" | "back" | null {
+/** Typing filters, ↑↓ choose, Tab cycles what starts; `N` types an issue note. "open", "send" and "back" are for the caller to act on. */
+export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "back" | null {
+  if (s.note !== null) {
+    if (k === "enter") return s.note.trim() ? "send" : null;
+    if (k === "esc") s.note = null;
+    else if (k === "backspace") s.note = [...s.note].slice(0, -1).join("");
+    else if ([...k].length === 1 && k >= " " && [...s.note].length < NOTE_MAX) s.note += k;
+    return null;
+  }
   const last = Math.max(0, shownProjects(s).length - 1);
   if (k === "esc") {
     if (s.query === "") return "back";
@@ -32,7 +46,8 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "back" | null
   } else if (k === "enter") return shownProjects(s).length > 0 ? "open" : null;
   else if (k === "up") s.sel = Math.max(0, s.sel - 1);
   else if (k === "down") s.sel = Math.min(last, s.sel + 1);
-  else if (k === "tab" || k === "shift-tab") s.start = (s.start + (k === "tab" ? 1 : STARTS.length - 1)) % STARTS.length;
+  else if (k === "tab" || k === "shift-tab") s.start = (k === "tab" ? (s.start + 1) % STARTS.length : (s.start + STARTS.length - 1) % STARTS.length);
+  else if (k === "N" && shownProjects(s).length > 0) s.note = "";
   else if (k === "backspace") (s.query = [...s.query].slice(0, -1).join("")), (s.sel = 0);
   else if ([...k].length === 1) (s.query += k), (s.sel = 0);
   return null;
@@ -41,10 +56,14 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "back" | null
 export function projectsLines(s: ProjectsState, rows: number, w: number): string[] {
   const list = shownProjects(s);
   const starts = STARTS.map((a, i) => t.pill(a, i === s.start)).join("");
+  const box =
+    s.note === null
+      ? [paintRow(`${t.cyan("/")}${t.fg(s.query)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)]
+      : [t.accent(`Issue note for ${list[s.sel]?.name ?? ""}`), ...inputRows(s.note, w)];
   const out = [
     t.accent("Open a project") + (openHint(s.opens) ? t.muted(` · ${openHint(s.opens)}`) : ""),
     `${t.muted("Start:")} ${starts}`,
-    paintRow(`${t.cyan("/")}${t.fg(s.query)}${t.cyan("▌")}`, w, PALETTE.darkTitanium),
+    ...box,
   ];
   if (!list.length) return [...out, t.muted(s.query.trim() ? "  No project matches." : "  No project folders found.")];
   const room = Math.max(1, rows - out.length);
@@ -56,6 +75,15 @@ export function projectsLines(s: ProjectsState, rows: number, w: number): string
     out.push(selectRow(`${t.fg(p.name)}  ${meta}`, i === s.sel, w));
   }
   return out;
+}
+
+/** The note sent to that project's agent, or the message to show when it could not be posted. */
+export async function sendNote(api: Pick<Api, "post">, name: string, text: string): Promise<{ paneId: string; sent: boolean; reason?: string } | { note: string }> {
+  try {
+    return await api.post<{ paneId: string; sent: boolean; reason?: string }>("/api/projects/note", { name, text });
+  } catch (err) {
+    return { note: (err as Error).message };
+  }
 }
 
 /** The new pane's id, or the note to show when the open did not come back clean. A reply that never arrived is checked against the live open count, as the phone does, so a retry cannot open a second window. */

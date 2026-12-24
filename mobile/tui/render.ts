@@ -140,7 +140,7 @@ export function renderApp(app: App, spare = 0): string[] {
     hint = consoleHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
-    hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
+    hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · N note · Enter open · Esc back";
   } else if (m.k === "queued") {
     const raw = queuedLines(m.items, m.sel, w);
     const styled = m.items.length
