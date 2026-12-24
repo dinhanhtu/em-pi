@@ -13,7 +13,8 @@ import { agentBusy, lastActivity, paneStatus, runningSince } from "./pane-status
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { projectCwd, projectName } from "./pane-session.ts";
 import { sendToChannel } from "./nvim.ts";
-import { backend, capturePane, listPanes, sendKey, sendLiteralLine, type PaneInfo } from "./panes.ts";
+import { backend, capturePane, listPanes, sendKey, sendText as typeInto, type PaneInfo } from "./panes.ts";
+import { typeLine } from "./send-line.ts";
 
 export type Failure = { ok: false; error: string; status: number };
 export interface Resolved {
@@ -60,11 +61,16 @@ export async function sendText(paneId: string, text: string): Promise<{ ok: true
   if (isFailure(r)) return r;
   if (!typable(r)) return notAgent;
   if (r.target?.kind === "nested") {
-    // \x15 clears the half-typed line first, as sendLiteralLine does for tmux.
-    const ok = await sendToChannel(r.target.socket, r.target.channel, `\x15${text}\r`);
+    const target = r.target;
+    const { socket, channel } = target;
+    const bytes = { "C-u": "\x15", Enter: "\r" };
+    let ok = true;
+    const send = async (b: string) => void (ok = (await sendToChannel(socket, channel, b)) && ok);
+    const screen = () => captureTarget(target, 20);
+    await typeLine({ key: (k) => send(bytes[k]), text: send, screen }, text);
     return ok ? { ok: true } : { ok: false, error: "Delivery to nvim terminal failed.", status: 502 };
   }
-  await sendLiteralLine(paneId, text);
+  await typeLine({ key: (k) => sendKey(paneId, k), text: (t) => typeInto(paneId, t), screen: () => capturePane(paneId, 20) }, text);
   return { ok: true };
 }
 

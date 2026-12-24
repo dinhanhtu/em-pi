@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { stripComposer } from "../composer.ts";
+import { composerText, stripComposer } from "../composer.ts";
 import { inferStatus } from "../status.ts";
 
 const RULE = "─".repeat(60);
@@ -28,5 +28,13 @@ describe("stripComposer", () => {
     const shown = screen([" Do you want to proceed? (y/n)"]);
     expect(inferStatus(shown, false)).toBe("attention");
     expect(inferStatus(stripComposer(shown), false)).toBe("idle");
+  });
+});
+
+describe("composerText", () => {
+  const rule = "─".repeat(30);
+  test("returns what sits between the last two rules, and null when there is no composer", () => {
+    expect(composerText(["out", rule, "draft one", "draft two", rule, "status"].join("\n"))).toBe("draft one\ndraft two");
+    expect(composerText("$ ls\nfile")).toBeNull();
   });
 });
