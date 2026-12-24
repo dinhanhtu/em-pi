@@ -1,5 +1,5 @@
 // The Tasks tab: the em task board as the phone's Tasks screen lists it, one status and one project (or all) at a time.
-// Enter hands the task to an agent already open in the task's project, as the phone's Send to agent does; the status stays on the phone.
+// Enter hands the task to an agent already open in the task's project, as the phone's Send to agent does; `s` sets the status (task-status.ts).
 
 import { agentTargets, projectOf, taskPrompt } from "../web/src/logic.ts";
 import type { Pane } from "../web/src/types.ts";

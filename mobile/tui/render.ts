@@ -28,6 +28,7 @@ import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
+import { statusLines } from "./task-status.ts";
 import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
@@ -119,7 +120,10 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted(m.task?.status ?? "")}`, w, PALETTE.brushedTitanium), ...win.rows, ...typedLines(typed, w)];
-    hint = m.note !== null ? "Enter add the note · Esc cancel" : "↑↓ PgUp/PgDn scroll · g/G top/bottom · n add a note · r read again · q back";
+    hint = m.note !== null ? "Enter add the note · Esc cancel" : "↑↓ PgUp/PgDn scroll · g/G top/bottom · n add a note · s set the status · r read again · q back";
+  } else if (m.k === "taskStatus") {
+    lines = roundBox(statusLines(m), Math.min(w, 44), "Set Status", PALETTE.orange, PALETTE.darkTitanium);
+    hint = "\u2191\u2193 or 1-5 choose \u00b7 Enter set it \u00b7 Esc back";
   } else if (m.k === "devices") {
     lines = deviceLines(m, body, w);
     hint = devicesHint(m);
@@ -261,7 +265,7 @@ export function renderApp(app: App, spare = 0): string[] {
     hint = "[ ] change the range · r refresh · Tab switch · q quit";
   } else if (app.tab === "tasks") {
     lines = [...taskHead(app.taskList, app.taskStatus, app.taskProject), ...taskLines(app.taskList, app.sel.tasks, Math.max(3, body - 2), w)];
-    hint = `↑↓ move${app.taskList?.tasks.length ? " · Enter send to an agent · v read the task" : ""} · [ ] status · p project · r refresh · Tab switch · q quit`;
+    hint = `↑↓ move${app.taskList?.tasks.length ? " · Enter send to an agent · v read the task · s set its status" : ""} · [ ] status · p project · r refresh · Tab switch · q quit`;
   } else if (app.tab === "monitor") {
     const projects = projectLines(app.monitor);
     lines = [...monitorLines(app.monitor, app.sel.monitor, Math.max(6, body - projects.length), w), ...projects];

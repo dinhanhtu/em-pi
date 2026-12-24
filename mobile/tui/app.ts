@@ -50,6 +50,7 @@ import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type Ru
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
+import { setTaskStatus, startStatusPick, statusKey, type TaskStatusPick } from "./task-status.ts";
 import { addNote, noteKey, startTaskDetail, taskDetailLines, taskDetailPath, type TaskDetailState } from "./task-detail.ts";
 import type { TaskDetail } from "../web/src/types/task.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
@@ -100,6 +101,7 @@ export type Mode =
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
   | ({ k: "task"; title: string } & TaskDetailState)
+  | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -492,6 +494,7 @@ export class App {
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
+    if (m.k === "taskStatus") return this.taskStatusKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "gitlog") return this.gitLogKey(m, k);
@@ -557,6 +560,7 @@ export class App {
       await this.setTaskView(stepStatus(this.taskStatus, k === "]" ? 1 : -1), this.taskProject);
     } else if (k === "p" && this.tab === "tasks") await this.setTaskView(this.taskStatus, nextProject(this.taskList, this.taskProject));
     else if (k === "v" && this.tab === "tasks") await this.openTask();
+    else if (k === "s" && this.tab === "tasks") this.pickStatus();
     else if ((k === "[" || k === "]") && this.tab === "panes") {
       this.project = stepProject(this.chips(), this.project, k === "]" ? 1 : -1);
       this.sel.panes = 0;
@@ -1363,8 +1367,30 @@ export class App {
     const view = Math.max(1, this.size().h - 5);
     if (k === "q" || k === "esc" || k === "backspace") this.mode = { k: "list" };
     else if (k === "n") m.note = "";
+    else if (k === "s") this.mode = { k: "taskStatus", back: m, ...startStatusPick(m.project, m.id, m.task?.status ?? "") };
     else if (k === "r") await reload();
     else if (m.task) scrollKey(m, Math.max(0, taskDetailLines(m.task, this.size().w).length - view), Math.max(3, view - 1), k);
+  }
+
+  private pickStatus(): void {
+    const task = this.taskList?.tasks[this.sel.tasks];
+    if (task && this.taskList) this.mode = { k: "taskStatus", back: this.mode, ...startStatusPick(task.project ?? this.taskList.project, task.task_id, task.status) };
+  }
+
+  /** The status picker over a task: a digit or Enter sets it, then the list (and the open task) read the board again. */
+  private async taskStatusKey(m: Extract<Mode, { k: "taskStatus" }>, k: string): Promise<void> {
+    const step = statusKey(m, k);
+    if (step === null) return;
+    this.mode = m.back;
+    if (step === "back") return;
+    if (step === m.current) return this.say(`${m.id} is already ${step}.`);
+    if (!(await this.run(() => setTaskStatus(this.api, m, step)))) return;
+    this.say(`${m.id} is now ${step}.`);
+    await this.loadTasks();
+    const open = m.back;
+    if (open.k !== "task") return;
+    const r = await this.run(() => this.api.get<{ task: TaskDetail }>(taskDetailPath(m.project, m.id)));
+    if (r) open.task = r.task;
   }
 
   private async openDevices(): Promise<void> {
