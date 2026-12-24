@@ -15,6 +15,12 @@
 .console-input input[type="text"] { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--input-bg); font: 15px ui-monospace, "SF Mono", Menlo, monospace; }
 .console-field { position: relative; flex: 1; min-width: 0; }
 .console-input button { flex: none; min-height: 44px; }
+/* On a phone the opened tray leaves the field ~120px: it takes a row of its own and the tray sits below it, as in the pane composer. */
+@media (max-width: 600px) {
+  .console-input[data-tools="open"] { flex-wrap: wrap; }
+  .console-input[data-tools="open"] > .console-field { order: -1; flex: 1 0 100%; }
+  .console-input > button.primary { margin-left: auto; }
+}
 .console-input .attach-btn { width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .console-input .attach-btn svg { width: 22px; height: 22px; }
 .run-input { display: flex; gap: 6px; padding: 6px 10px 8px; border-top: 1px solid var(--border); background: var(--surface); }

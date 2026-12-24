@@ -3,7 +3,7 @@ import { del, get, post, upload } from "../api.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
 import { agentAsk, consoleGone, findAll, insertAt, lineAt, type LineRef, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { copyText } from "../clipboard.ts";
-import { usePoll } from "../hooks.ts";
+import { usePoll, useStoredFlag } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
@@ -38,6 +38,9 @@ export function ConsoleView({ id, project, above }: Owner) {
   // The note above says the dashboard is down; the same failure in red below it is a second voice.
   const down = useSyncExternalStore(subscribeOffline, isUnreachable);
   const [recent, setRecent] = useState(false);
+  const [tools, setTools] = useState(false);
+  // Shut by default, like the pane composer: the key row costs the screen a line, so it opens from the + tray and stays as left.
+  const [keysOpen, setKeysOpen] = useStoredFlag("console-keys-open", false);
   const [full, setFull] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
   const [sel, setSel] = useState<Record<string, string>>({}); // the part of a run's output the person selected
@@ -285,19 +288,23 @@ export function ConsoleView({ id, project, above }: Owner) {
           ))}
         </div>
       )}
-      <div className="keys" role="toolbar" aria-label="Command keys" onMouseDown={(e) => e.preventDefault()}>
+      {keysOpen && <div className="keys" role="toolbar" aria-label="Command keys" onMouseDown={(e) => e.preventDefault()}>
         {running && <button className="interrupt" aria-label="Interrupt the running command (Ctrl-C)" onClick={() => void post(`${base}/${running.id}/input`, { interrupt: true }).then(() => undefined, (e: Error) => setError(e.message))}>^C</button>}
         <button aria-label="Previous command" onClick={() => step(-1)}>{"\u2191"}</button>
         <button aria-label="Next command" onClick={() => step(1)}>{"\u2193"}</button>
         {SNIPPETS.map((s) => <button key={s} aria-label={`Type ${s}`} onClick={() => put(s)}>{s}</button>)}
         <button aria-label="Clear the command" onClick={() => { setLine(""); setAt(null); }}>Clear</button>
-      </div>
-      <form className="console-input" onSubmit={(e) => { e.preventDefault(); run(); }}>
+      </div>}
+      <form className="console-input" data-tools={tools ? "open" : "shut"} onSubmit={(e) => { e.preventDefault(); run(); }}>
         <input ref={picker} type="file" multiple hidden onChange={(e) => void attach(e.target.files)} />
-        <button type="button" className="attach-btn" aria-label="Attach a file" disabled={uploading > 0} onClick={() => picker.current?.click()}><PaperclipIcon /></button>
-        <button type="button" aria-pressed={recent} onClick={() => setRecent(!recent)}>Recent</button>
+        <button type="button" className="attach-btn composer-more" aria-expanded={tools} aria-label={tools ? "Hide attach, key row and recent files" : "Show attach, key row and recent files"} onClick={() => setTools(!tools)}>{tools ? "\u00d7" : "+"}</button>
+        <span className="composer-tools" hidden={!tools}>
+          <button type="button" className="attach-btn" aria-label="Attach a file" disabled={uploading > 0} onClick={() => { picker.current?.click(); setTools(false); }}><PaperclipIcon /></button>
+          <button type="button" className="attach-btn" aria-pressed={keysOpen} aria-label={keysOpen ? "Hide the key row" : "Show the key row"} onClick={() => { setKeysOpen(!keysOpen); setTools(false); }}>{"\u2328"}</button>
+          <button type="button" aria-pressed={recent} onClick={() => { setRecent(!recent); setTools(false); }}>Recent</button>
+        </span>
         <div className="console-field">
-          <input ref={field} type="text" value={line} placeholder="command" aria-label="Command" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" onChange={(e) => { setLine(e.target.value); setAt(null); }} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} onScroll={ghost.sync} />
+          <input ref={field} type="text" value={line} placeholder="Run a command" aria-label="Command" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" onChange={(e) => { setLine(e.target.value); setAt(null); }} onKeyDown={ghost.onKeyDown} onSelect={ghost.sync} onScroll={ghost.sync} />
           <GhostLayer line={line} ghost={ghost} />
         </div>
         <button type="submit" className="primary" disabled={!line.trim()}>Run</button>
