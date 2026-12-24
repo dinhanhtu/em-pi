@@ -17,6 +17,7 @@ const RULES: [RegExp, string][] = [
   [/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, "$1 <token>"],
   [/\b(?:sk|pk|ghp|gho|ghs|glpat|xox[baprs]|AKIA|ASIA|AIza)[\w-]{12,}\b/g, "<token>"],
   [/\b(?:api[_-]?key|secret|token|password|passwd|pwd)(\s*[=:]\s*)["']?[^\s"',;]{6,}/gi, "<secret>"],
+  [/\b\w+@\d{3,}\b/g, "<secret>"], // "Test@1234", a password written as a word
   [/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, "<email>"],
   [/\bhttps?:\/\/\S+/g, "<url>"],
   [/\b(?:[\w-]+\.)+(?:ts\.net|ninosh\.us|vinova\.sg|internal|local|lan)\b/gi, "<host>"],
@@ -42,9 +43,14 @@ export function scrub(text: string, o: ScrubOptions = {}): string {
   return out;
 }
 
+// Talk about a credential is dropped whole: the value may sit anywhere near the word, in a form no pattern knows.
+const CREDENTIAL_TALK = /(?<!<)\b(?:passwords?|passwd|passcode|credentials?|secrets?|api[-_ ]?keys?)\b/i;
+
 /** What still looks private after `scrub`: a non-empty list means the text must not be exported. */
 export function leaks(text: string, o: ScrubOptions = {}): string[] {
   const found: string[] = [];
+  const talk = text.match(CREDENTIAL_TALK);
+  if (talk) found.push(talk[0]);
   for (const [re] of RULES) for (const m of text.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))) found.push(m[0]);
   for (const name of [...Object.keys(o.projects ?? {}), ...(o.names ?? [])]) for (const m of text.matchAll(loose(name))) found.push(m[0]);
   for (const t of o.terms ?? []) for (const m of text.matchAll(inside(t))) found.push(m[0]);

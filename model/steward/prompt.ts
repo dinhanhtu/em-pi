@@ -7,6 +7,8 @@ import { indexOf, retrieve, type Index } from "./retrieve.ts";
 
 const MAX_CHARS = 5200; // about 1500 tokens
 const SCREEN_CHARS = 1400;
+// What the model reads last; it writes the decision straight after it.
+export const END = "\nDECISION\n";
 const MESSAGE_CHARS = 600; // a message longer than this is a paste, and must not push the pane list out
 const PROMPT_CHARS = 80;
 // A message that points at a pane without naming it ("answer it", "what is it asking") is read against the pane that needs you.
@@ -22,12 +24,15 @@ export function focusPane(message: string, w: World): PanePic | null {
   return asking.length === 1 ? asking[0]! : null;
 }
 
-export function buildPrompt(message: string, w: World, ix: Index = indexOf(w.catalog)): string {
+/** `must` is for training only: the right entry is shown even when retrieval missed it, so the model learns to read candidates and is never taught to name one it was not shown. */
+export function buildPrompt(message: string, w: World, ix: Index = indexOf(w.catalog), must?: Entry): string {
   const focus = focusPane(message, w);
   const screen = focus?.screen ? `SCREEN ${focus.id}\n${focus.screen.slice(-SCREEN_CHARS)}\n` : "";
   const head = `MESSAGE\n${message.trim().slice(0, MESSAGE_CHARS)}\nPANES\n${w.panes.map(line).join("\n") || "none"}\nPROJECTS\n${w.projects.join(" ") || "none"}\n${w.docs.length ? `DOCS\n${w.docs.join(" | ")}\n` : ""}${screen}CANDIDATES\n`;
-  const candidates = retrieve(ix, message).map(entryLine);
+  const found = retrieve(ix, message);
+  const shown = must && !found.some((e) => e.id === must.id) ? [must, ...found.slice(0, 4)] : found;
+  const candidates = shown.map(entryLine);
   // Drop whole candidates from the end before the budget is passed; a cut description misleads more than a missing one.
-  while (candidates.length > 0 && head.length + candidates.join("\n").length > MAX_CHARS) candidates.pop();
-  return `${head}${candidates.join("\n")}\n`.slice(0, MAX_CHARS);
+  while (candidates.length > 0 && head.length + candidates.join("\n").length > MAX_CHARS - END.length) candidates.pop();
+  return `${head}${candidates.join("\n")}`.slice(0, MAX_CHARS - END.length) + END;
 }

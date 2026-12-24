@@ -28,7 +28,7 @@ export function isDev(text: string): boolean {
   return h % 10 === 0;
 }
 
-export function build(typed: { text: string; project: string }[], opts: ScrubOptions, perPayload = 3): { train: Case[]; dev: Case[]; dropped: number } {
+export function build(typed: { text: string; project: string }[], opts: ScrubOptions, perPayload = 3): { train: Case[]; dev: Case[]; dropped: number; clean: string[] } {
   const clean: string[] = [];
   let dropped = 0;
   for (const t of typed) {
@@ -45,7 +45,7 @@ export function build(typed: { text: string; project: string }[], opts: ScrubOpt
       (isDev(payload) ? dev : train).push(...casesFor(payload, scene, r, `m${i}-${k}`));
     }
   });
-  return { train, dev, dropped };
+  return { train, dev, dropped, clean };
 }
 
 if (import.meta.main) {

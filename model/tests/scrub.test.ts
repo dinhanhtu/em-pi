@@ -52,4 +52,11 @@ describe("scrub", () => {
     expect(leaks("still koufu here", O)).toEqual(["koufu"]);
     expect(leaks("a@b.co")).toEqual(["a@b.co"]);
   });
+
+  test("a password written as a word, and any talk about one, does not get exported", () => {
+    expect(scrub("accounts use Test@1234 to log in")).toBe("accounts use <secret> to log in");
+    expect(leaks("all accounts share one password")).toEqual(["password"]);
+    expect(leaks("the api key is rotated monthly")).toEqual(["api key"]);
+    expect(leaks("run the tests and report")).toEqual([]);
+  });
 });
