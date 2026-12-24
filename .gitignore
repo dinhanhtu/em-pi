@@ -12,3 +12,4 @@ mobile/web/dist
 android/.project
 android/.settings/
 model/out/
+model/data/live.jsonl
