@@ -21,6 +21,7 @@ import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
 import { keysHint } from "./pane-keys.ts";
 import { searchHint, searchLines } from "./content-search.ts";
+import { routeHint, routeLines } from "./route.ts";
 import { projectsLines } from "./projects.ts";
 import { consoleHint, consoleLines, pickLines } from "./console.ts";
 import { queuedLines } from "./queued.ts";
@@ -59,7 +60,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const body = Math.max(3, h - 4 - spare);
   const scroll = "from" in m ? { from: m.from, at: (m as { at?: number }).at } : null;
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · D devices · ~ console · q quit";
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · ~ console · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
@@ -106,6 +107,11 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
+  } else if (m.k === "route") {
+    const head = paintRow(`${t.green("▎")} ${t.bold("Route")} ${t.muted("· paneless message")}`, w, PALETTE.brushedTitanium);
+    const typed = m.typed !== null ? inputRows(m.typed, w) : [];
+    lines = [head, ...routeLines(m, w), ...typedLines(typed, w)];
+    hint = m.busy ? "Routing…" : routeHint(m);
   } else if (m.k === "search") {
     lines = searchLines(m, body, w);
     hint = searchHint(m);

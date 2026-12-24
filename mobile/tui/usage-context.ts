@@ -21,6 +21,8 @@ export function where(s: { mode: Mode; tab: Tab; renaming: unknown; filtering: b
       return { screen: "transcript", typing: m.typing != null };
     case "gate":
       return { screen: "question", typing: m.form.gate.input === "text" };
+    case "route":
+      return { screen: "route", typing: m.typed !== null };
     case "projects":
       return { screen: "projects", typing: true }; // every character filters the folders
     case "search":

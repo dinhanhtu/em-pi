@@ -1487,6 +1487,15 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
 
 **Recent alerts in the text client.** `!` on any tab lists the phone's Recent alerts, the last week's notifications newest first, including those a snooze or a pane's mute kept back: two rows each, a dot (orange for a held or muted one), the title and the phone's sub-line (*needs you · 12m ago · held by snooze*), then the text. `/` filters with the phone's words, `H` keeps only the held and muted ones, and Esc undoes the filter before it leaves. Enter opens the pane the alert was about (*That pane has closed.* when it is gone) or the tab its screen stands for (Stats, Inbox or Monitor); `x` empties the list after a yes, as the phone's *Clear* does (`POST /api/alerts/clear`; with nothing listed it does nothing, and a refusal keeps the list); `q` returns (`tui/alerts.ts`).
 
+**Route in the text client.** `R` on the Panes tab opens the phone's paneless ask box: type the message, Enter sends it to the steward
+(`POST /api/router`), the grammar-bound GGUF that names which pane, agent or doc should take it. The card shows the proposal's label and,
+for a forwarded message, exactly what the agent will receive once the addressing words are dropped; a dangerous call lists its exact
+method, route and arguments. Enter confirms and runs it through routes the client already has (send to a pane, open a project, read a
+doc and land on its pane, or the call itself) and closes the row (`POST /api/router/confirm`); `x` declines and records the refusal. A
+target that vanished before confirming sends nothing, and a model that was down, busy or too slow says so in one line. Every answer —
+proposal, accept, decline — is collected to `model/data/live.jsonl`, and a message you send to a pane by hand is collected too as the
+manual-edit row, so the next fine-tune learns from what the phone's person actually chose.
+
 **Snooze in the text client.** `z` on any tab snoozes every notification for an hour and `Z` for four, as the phone's moon button does (`POST /api/snooze`: questions and approvals are held back too, and nothing is replayed). Either key lifts a snooze that runs. The poll reads `GET /api/snooze`, so a snooze set from the phone shows in the header row as *Alerts snoozed until 14:30 (z lifts)*, beside the autopilot notice. `bun test ./mobile/tests/tui-snooze.test.ts`.
 
 **Devices in the text client.** `D` on any tab lists the devices paired with the dashboard, as the phone's Devices screen does: the name, when it was paired and when it was last seen, and *this client* on the one the server says is the caller's. `x` signs the chosen device out and `X` every other one, each after a y/n question; Enter never revokes. `r` reads the list again. A client on the shared token is no paired device, so `X` there signs out every pairing. Pairing a new device by QR code stays on the phone. `bun test ./mobile/tests/tui-devices.test.ts`.

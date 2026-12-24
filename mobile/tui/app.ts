@@ -59,6 +59,7 @@ import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
 import { consoleKey, consoleLines, consolePath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
+import { routeAsk, routeConfirm, routeDecline, routeKey, startRoute, type RouteState } from "./route.ts";
 import { where } from "./usage-context.ts";
 import type { TuiUsage } from "./usage.ts";
 
@@ -105,6 +106,7 @@ export type Mode =
   | ({ k: "devices" } & DevicesState)
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
+  | ({ k: "route"; back: Mode } & RouteState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -513,6 +515,7 @@ export class App {
       return;
     }
     if (m.k === "pane") return this.paneKey(m, k);
+    if (m.k === "route") return this.routeModeKey(m, k);
     if (m.k === "queued") return this.queuedKey(m, k);
     if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "projects") return this.projectsKey(m, k);
@@ -609,6 +612,7 @@ export class App {
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "s" && this.tab === "panes") await this.sendOffer();
     else if (k === "S" && this.tab === "panes") this.jumpToOffer();
+    else if (k === "R" && this.tab === "panes") this.mode = { k: "route", back: this.mode, ...startRoute() };
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
@@ -1151,6 +1155,39 @@ export class App {
   /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */
   suggestedFor(id: string): string | null {
     return paneSuggestion(this.panes.find((p) => p.paneId === id));
+  }
+
+  /** The Route box: type, Enter asks the steward, Enter on a card runs it, `x` declines and closes. */
+  private async routeModeKey(m: Extract<Mode, { k: "route" }>, k: string): Promise<void> {
+    const step = routeKey(m, k);
+    if (step === "back") return void (this.mode = m.back);
+    if (step === "ask") {
+      m.busy = true;
+      this.redraw();
+      const card = await this.run(() => routeAsk(this.api, m.typed!.trim()));
+      m.busy = false;
+      if (card) (m.card = card), (m.typed = null);
+      return;
+    }
+    if (!m.card) return;
+    if (step === "decline") {
+      await this.run(() => routeDecline(this.api, m.card!));
+      this.mode = m.back;
+      return;
+    }
+    if (step !== "confirm") return;
+    m.busy = true;
+    this.redraw();
+    const out = await this.run(() => routeConfirm(this.api, m.card!));
+    m.busy = false;
+    if (!out) return;
+    this.mode = m.back;
+    this.say(out.note);
+    if (out.openPane) {
+      const found = this.panes.find((x) => x.paneId === out.openPane);
+      if (found) await this.openPane(found);
+    }
+    await this.poll();
   }
 
   private async paneKey(m: Extract<Mode, { k: "pane" }>, k: string): Promise<void> {
