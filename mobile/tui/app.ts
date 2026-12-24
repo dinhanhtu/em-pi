@@ -55,6 +55,7 @@ import type { TaskDetail } from "../web/src/types/task.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
+import { consoleKey, consoleLines, consolePath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
 import { where } from "./usage-context.ts";
 import type { TuiUsage } from "./usage.ts";
 
@@ -80,6 +81,7 @@ export type Mode =
     }
   | ({ k: "agent" } & AgentSwitch)
   | ({ k: "projects" } & ProjectsState)
+  | ({ k: "console"; back: Mode } & ConsoleState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
@@ -122,6 +124,8 @@ export class App {
   showAll = false;
   /** The folder the Panes list is limited to, null for all of them. */
   project: string | null = null;
+  /** The folder the global Console ran in last, so `~` comes back to it. */
+  private consoleProject: string | null = null;
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
   renaming: Renaming | null = null;
@@ -247,6 +251,7 @@ export class App {
   }
 
   async peek(): Promise<void> {
+    if (this.mode.k === "console") return this.loadConsole(this.mode); // a running command prints while it is watched
     if (this.mode.k !== "pane") return;
     const id = this.mode.id;
     const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`));
@@ -481,6 +486,7 @@ export class App {
     if (m.k === "queued") return this.queuedKey(m, k);
     if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "projects") return this.projectsKey(m, k);
+    if (m.k === "console") return this.consoleKey(m, k);
     if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "pins") return this.pinsKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
@@ -575,6 +581,7 @@ export class App {
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
     else if (k === "P" && this.tab === "sessions") await this.openPins();
+    else if (k === "~") await this.openConsole();
     else if (k === "!") await this.openAlerts();
     else if (k === "D") await this.openDevices();
     else if (k === "p" && this.tab === "sessions") {
@@ -1179,6 +1186,7 @@ export class App {
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
     else if (k === "b") await this.openGit(m);
+    else if (k === "~") await this.openConsole();
     else if (k === "f") await this.openExplorer(m);
     else if (k === "l") this.openLater(m);
     else if (k === "M") this.openModel(m);
@@ -1195,6 +1203,58 @@ export class App {
     else if (PANE_KEYS[k]) {
       await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
       await this.peek();
+    }
+  }
+
+  /** `~` from the lists or an open pane: the Console of the last project used, or of the pane's own project, or a picker. */
+  private async openConsole(): Promise<void> {
+    const r = await this.run(() => this.api.get<{ projects: Project[] }>("/api/projects"));
+    if (!r) return;
+    const back = this.mode;
+    const own = back.k === "pane" ? projectOf(this.panes.find((p) => p.paneId === back.id)?.cwd ?? "") : null;
+    const project = [own, this.consoleProject].find((n) => n && r.projects.some((p) => p.name === n)) ?? null;
+    const m: Extract<Mode, { k: "console" }> = { k: "console", back, ...startConsole(r.projects, project) };
+    this.mode = m;
+    await this.loadConsole(m);
+  }
+
+  private async loadConsole(m: Extract<Mode, { k: "console" }>): Promise<void> {
+    if (!m.project) return;
+    const project = m.project;
+    const r = await this.run(() => this.api.get<{ cwd: string; runs: ConsoleRun[] }>(consolePath(project)));
+    if (!r || this.mode !== m || m.project !== project) return;
+    m.cwd = r.cwd;
+    m.runs = [...r.runs].reverse();
+    this.redraw();
+  }
+
+  /** The global Console: Enter runs the typed command in the chosen project, `s` stops the newest running one, `p` picks another project. */
+  private async consoleKey(m: Extract<Mode, { k: "console" }>, k: string): Promise<void> {
+    const step = consoleKey(m, k);
+    if (step === "back") {
+      this.mode = m.back;
+      if (this.mode.k === "pane") await this.peek(); // the pane went on while the Console was open
+    } else if (step === "choose") {
+      const p = shownPicks(m)[m.pick?.sel ?? 0];
+      if (!p) return;
+      (m.project = p.name), (m.runs = []), (m.pick = null), (m.typed = ""), (m.from = Number.MAX_SAFE_INTEGER);
+      this.consoleProject = p.name;
+      await this.loadConsole(m);
+    } else if (step === "projects") m.pick = { query: "", sel: Math.max(0, m.projects.findIndex((p) => p.name === m.project)) };
+    else if (step === "run" && m.project && m.typed !== null) {
+      const command = m.typed.trim();
+      if (await this.run(() => this.api.post(consolePath(m.project!), { command }))) {
+        (m.typed = ""), (m.recall = -1), (m.from = Number.MAX_SAFE_INTEGER);
+        await this.loadConsole(m);
+      }
+    } else if (step === "stop") {
+      const r = runningRun(m);
+      if (!r) this.say("Nothing is running.", true);
+      else if (m.project && (await this.run(() => this.api.post(consolePath(m.project!, `/${r.id}/stop`))))) await this.loadConsole(m);
+    } else if (step === "reload") await this.loadConsole(m);
+    else if (!m.pick && m.typed === null) {
+      const view = Math.max(1, this.size().h - 5);
+      scrollKey(m, Math.max(0, consoleLines(m, this.size().w).length - view), Math.max(3, view - 1), k);
     }
   }
 

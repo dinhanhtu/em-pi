@@ -22,6 +22,7 @@ import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, ex
 import { keysHint } from "./pane-keys.ts";
 import { searchHint, searchLines } from "./content-search.ts";
 import { projectsLines } from "./projects.ts";
+import { consoleHint, consoleLines, pickLines } from "./console.ts";
 import { queuedLines } from "./queued.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
@@ -57,7 +58,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const body = Math.max(3, h - 4 - spare);
   const scroll = "from" in m ? { from: m.from, at: (m as { at?: number }).at } : null;
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · D devices · q quit";
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · z snooze · D devices · ~ console · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
@@ -99,7 +100,7 @@ export function renderApp(app: App, spare = 0): string[] {
             ? editHint(m.ed ?? newEdit(m.typing))
             : m.ask?.typing != null
               ? answer.replace(/ · $/, "")
-              : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+              : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · ~ console · l later · Q queued · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
@@ -122,6 +123,17 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "devices") {
     lines = deviceLines(m, body, w);
     hint = devicesHint(m);
+  } else if (m.k === "console") {
+    const head = paintRow(`${t.green("▎")} ${t.bold("Console")}${m.project ? ` ${t.muted(`· ${m.project}`)}` : ""}`, w, PALETTE.brushedTitanium);
+    if (m.pick) lines = [head, ...pickLines(m, body - 1, w)];
+    else {
+      const typed = m.typed !== null ? inputRows(m.typed, w) : [];
+      const win = scrollSlice(consoleLines(m, w), m.from, Math.max(1, body - 1 - typed.length));
+      m.from = win.from;
+      m.at = win.start;
+      lines = [head, ...win.rows, ...typedLines(typed, w)];
+    }
+    hint = consoleHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · Enter open · Esc back";
