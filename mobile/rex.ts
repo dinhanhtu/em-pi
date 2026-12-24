@@ -11,7 +11,8 @@ import { existsSync, statSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import { forgetMemo, memo, resetMemo } from "./rex-memo.ts";
 import { inSession, noteSession, resetSessions } from "./rex-session.ts";
-import { lastGood, resetLastGood } from "./rex-stale.ts";
+import { lastGood, recent, resetLastGood } from "./rex-stale.ts";
+import { limiter } from "./single-flight.ts";
 import { lastSaidAt, rexEventsLive, touchBlock } from "./rex-events.ts";
 import { blankRow, vtToSgr } from "./rex-vt.ts";
 import type { PaneInfo } from "./tmux.ts";
@@ -20,6 +21,10 @@ export const REX_PREFIX = "rx:";
 /** While the event stream is up, rex says when the list changed, so this is only the safety net. */
 const LIST_TTL_MS = 5_000;
 const LIST_TTL_LIVE_MS = 60_000;
+/** A relist asks rex about a block's process again only when the block has spoken since, or after this long (a cwd change makes no event). */
+const PROC_TTL_MS = 20_000;
+/** rex calls in flight at once while listing: one per terminal block, all at once, was 45 child processes per relist. */
+const LIST_AT_ONCE = 4;
 
 /** Whether this pane id names a rex block rather than a tmux pane or a pty pane. */
 export const isRex = (paneId: string): boolean => paneId.startsWith(REX_PREFIX);
@@ -171,12 +176,13 @@ export async function rexWaitListed(paneId: string, run: Run = realRun, timeoutM
 
 async function listRexPanes(run: Run, now: number): Promise<PaneInfo[]> {
   if (!rexInstalled(undefined, now)) return [];
-  const listing = lastGood("ls", await json<{ sessions?: { session_id: string; label: string }[] }>(run, ["ls", "--json"]), now, 30_000);
+  const slot = limiter(LIST_AT_ONCE);
+  const listing = lastGood("ls", await slot(() => json<{ sessions?: { session_id: string; label: string }[] }>(run, ["ls", "--json"])), now, 30_000);
   const sessions = listing?.sessions ?? [];
   if (!sessions.length) return [];
   const per = await Promise.all(
     sessions.map(async (s) => {
-      const view = lastGood(`view:${s.label}`, await json<RexView>(run, ["api", "call", "-s", s.label, "session.view"]), now, 60_000);
+      const view = lastGood(`view:${s.label}`, await slot(() => json<RexView>(run, ["api", "call", "-s", s.label, "session.view"])), now, 60_000);
       if (!view?.windows) return [];
       const blocks = view.windows.flatMap((win) => (win.layers ?? []).flatMap((l) => l.blocks ?? []));
       const terminals = blocks.filter((b) => b.flavor?.startsWith(TERMINAL_FLAVOR));
@@ -185,7 +191,9 @@ async function listRexPanes(run: Run, now: number): Promise<PaneInfo[]> {
         terminals.map(async (b) => {
           const short = shortId(b.block_id);
           noteSession(short, s.label);
-          procs.set(short, lastGood(`proc:${short}`, await json<ProcInfo>(run, inSession(short, ["block", "call", "process", "--block", short])), now, 60_000));
+          const key = `proc:${short}`;
+          const known = rexEventsLive() ? recent<ProcInfo>(key, now, PROC_TTL_MS, lastSaidAt(short)) : null;
+          procs.set(short, known ?? lastGood(key, await slot(() => json<ProcInfo>(run, inSession(short, ["block", "call", "process", "--block", short]))), now, 60_000));
         }),
       );
       return viewToPanes(view, s.label, procs);

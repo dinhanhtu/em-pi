@@ -1,5 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import { mapLimit, singleFlight } from "../single-flight.ts";
+import { limiter, mapLimit, singleFlight } from "../single-flight.ts";
+
+test("limiter runs at most `limit` calls at once, hands slots on in order, and survives a failure", async () => {
+  const slot = limiter(2);
+  let active = 0;
+  let peak = 0;
+  const order: number[] = [];
+  const job = (n: number, ms: number, fail = false) =>
+    slot(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      order.push(n);
+      await new Promise((r) => setTimeout(r, ms));
+      active--;
+      if (fail) throw new Error("boom");
+      return n;
+    });
+  const results = await Promise.allSettled([job(1, 20), job(2, 5, true), job(3, 5), job(4, 5), job(5, 5)]);
+  expect(peak).toBe(2);
+  expect(order).toEqual([1, 2, 3, 4, 5]);
+  expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected", "fulfilled", "fulfilled", "fulfilled"]);
+  expect(await job(6, 1)).toBe(6); // every slot came back
+});
 
 test("callers during a run share it; the next one after it starts a new run; a failure is not kept", async () => {
   let runs = 0;

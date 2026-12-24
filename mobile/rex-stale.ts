@@ -14,6 +14,12 @@ export function lastGood<T>(key: string, fresh: T | null, now: number, ttlMs: nu
   return hit && now - hit.at < ttlMs ? (hit.value as T) : null;
 }
 
+/** The kept answer for `key` while it is younger than `ttlMs` and was taken after `after` (when its block last spoke); else null. */
+export function recent<T>(key: string, now: number, ttlMs: number, after = 0): T | null {
+  const hit = kept.get(key);
+  return hit && now - hit.at < ttlMs && hit.at > after ? (hit.value as T) : null;
+}
+
 /** Test hook: forget every kept answer. */
 export function resetLastGood(): void {
   kept.clear();

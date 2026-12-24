@@ -73,7 +73,7 @@ process.stdin.on("data", (data: string) => {
 process.stdout.on("resize", redraw);
 process.on("SIGTERM", () => void leave());
 
-timers.push(setInterval(() => void app.poll(), 4000), setInterval(() => void app.peek(), 1500), setInterval(() => void usage.flush(), 15_000));
+timers.push(setInterval(() => void app.poll(true), 4000), setInterval(() => void app.peek(true), 1500), setInterval(() => void usage.flush(), 15_000));
 void app.poll();
 void api.watch((e) => {
   process.stdout.write("\x07");

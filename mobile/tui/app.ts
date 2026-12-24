@@ -24,6 +24,7 @@ import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts"
 import { loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
+import { coalesce } from "./coalesce.ts";
 import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
@@ -179,7 +180,10 @@ export class App {
     }
   }
 
-  async poll(): Promise<void> {
+  /** The lists, one read at a time: a tick that finds one running skips, a call after an action reruns it once the running one ends. */
+  poll = coalesce(() => this.pollOnce());
+
+  private async pollOnce(): Promise<void> {
     const [panes, gates, runs, quota, ap, snooze] = await Promise.all([
       this.run(() => this.api.get<{ panes?: Pane[] } | Pane[]>("/api/panes")),
       this.run(() => this.api.get<{ gates: GateItem[] }>("/api/gates")),
@@ -217,7 +221,7 @@ export class App {
 
   async loadSessions(): Promise<void> {
     const [r, open] = await Promise.all([
-      this.run(() => this.api.get<{ sessions: SessionRow[] }>("/api/sessions?limit=60")),
+      this.run(() => this.api.get<{ sessions: SessionRow[] }>("/api/sessions?limit=60&children=0")), // this client lists no sub-agents, most of the body
       this.api.get<{ sessions?: OpenSession[] }>("/api/sessions/open").catch(() => null),
     ]);
     if (r) this.sessions = r.sessions;
@@ -252,17 +256,24 @@ export class App {
     this.redraw();
   }
 
-  async peek(): Promise<void> {
+  /** The open pane or console, one read at a time (see coalesce): the timer passes `true`, a key press does not. */
+  peek = coalesce(() => this.readOpen());
+
+  private async readOpen(): Promise<void> {
     if (this.mode.k === "console") return this.loadConsole(this.mode); // a running command prints while it is watched
     if (this.mode.k !== "pane") return;
     const id = this.mode.id;
-    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`));
-    if (!r || this.mode.k !== "pane" || this.mode.id !== id) return;
-    this.mode.lines = r.lines.split("\n");
-    this.redraw();
     const agent = this.panes.find((p) => p.paneId === id)?.agent ?? null;
-    const [approval, ask] = await Promise.all([readApproval(this.api, id, agent, this.mode.approval), readAsk(this.api, id, agent, this.mode.ask)]);
-    if (this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), this.redraw();
+    // The screen and the pane's dialogs are three reads of the server; started together a key press waits for the slowest, not the sum.
+    const dialogs = Promise.all([readApproval(this.api, id, agent, this.mode.approval), readAsk(this.api, id, agent, this.mode.ask)]);
+    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`));
+    const shown = !!r && this.mode.k === "pane" && this.mode.id === id;
+    if (shown) {
+      this.mode.lines = r.lines.split("\n");
+      this.redraw();
+    }
+    const [approval, ask] = await dialogs;
+    if (shown && this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), this.redraw(); // a failed screen read leaves the dialogs as they were, too
   }
 
   private async older(): Promise<void> {

@@ -80,7 +80,12 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const claudeUse = claude.length ? await claudeUsage() : new Map<string, SessionUsage>();
     const claudeMapped = claude.map((s) => withUsage(s, claudeUse));
     const named = routineSessions();
-    const merged = [...ompMapped, ...agyMapped, ...claudeMapped].map((s) => withRoutineName(s, named)).sort((a, b) => b.updated - a.updated);
+    // `children=0`: the text client lists no sub-agents, and they are most of the body (up to 160 KB a row).
+    const flat = url.searchParams.get("children") === "0";
+    const merged = [...ompMapped, ...agyMapped, ...claudeMapped]
+      .map((s) => withRoutineName(s, named))
+      .map((s) => (flat && "children" in s ? { ...s, children: undefined } : s))
+      .sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }
 

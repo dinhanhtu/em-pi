@@ -102,6 +102,38 @@ describe("rex panes", () => {
     }
   });
 
+  test("a relist of many blocks never has more than a few rex calls in flight", async () => {
+    const many = {
+      ...view,
+      windows: [
+        { window_id: WINDOW, layers: [{ blocks: Array.from({ length: 14 }, (_, i) => ({ block_id: `block:0000-0000-0000-00000000${String(i).padStart(4, "0")}`, flavor: "com.superlogical.terminal.shell" })) }] },
+      ],
+    };
+    let active = 0;
+    let peak = 0;
+    const run = async (args: string[]) => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      if (args[0] === "ls") return JSON.stringify({ sessions: [{ session_id: "session:x", label: "amber-cove" }] });
+      if (args[0] === "api") return JSON.stringify(many);
+      return JSON.stringify({ foreground: { pid: 9, name: "zsh" }, child: { pid: 9, cwd: "/tmp/p" } });
+    };
+    const dir = mkdtempSync(join(tmpdir(), "rexpath-"));
+    writeFileSync(join(dir, "rex"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(dir, "rex"), 0o755);
+    const saved = process.env.PATH;
+    process.env.PATH = dir;
+    try {
+      expect(await rexPanes(run, 1_000)).toHaveLength(14);
+      expect(peak).toBeLessThanOrEqual(4);
+    } finally {
+      process.env.PATH = saved;
+      resetRexCache();
+    }
+  });
+
   test("rexWaitListed waits for a block that is not listed yet, and gives up on one that never is", async () => {
     let views = 0;
     const run = async (args: string[]) => {
