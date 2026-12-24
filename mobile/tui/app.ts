@@ -3,7 +3,7 @@
 
 import { paneTitle, projectOf } from "../web/src/logic.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { okAll } from "./ack-all.ts";
@@ -21,7 +21,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
-import { loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snippets.ts";
+import { dropAsk, dropSaved, loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { coalesce } from "./coalesce.ts";
@@ -1562,11 +1562,28 @@ export class App {
   private async snippetBoxKey(m: Extract<Mode, { k: "pane" }>, box: SnippetBox, k: string): Promise<void> {
     const step = snippetKey(box, k);
     if (step === "choosing") return;
+    if (step === "cancel") return void (m.snip = undefined);
+    if ("drop" in step) {
+      const gone = step.drop;
+      this.mode = { k: "confirm", text: dropAsk(gone), back: m, run: () => this.removeSaved(m, gone) };
+      return;
+    }
     m.snip = undefined;
-    if (step === "cancel") return;
     if ("edit" in step) return void (m.typing = step.edit);
     await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(m.id)}/send`, { text: step.send }));
     await this.peek();
+  }
+
+  /** The picker stays open on the message after the deleted one, as the phone's list does; it closes when none is left. */
+  private async removeSaved(m: Extract<Mode, { k: "pane" }>, gone: Snippet): Promise<void> {
+    const sel = m.snip?.sel ?? 0;
+    const list = await this.run(() => dropSaved(this.api, gone.id));
+    if (!list) return;
+    const box = startSnippets(list, projectOf(this.panes.find((p) => p.paneId === m.id)?.cwd ?? ""));
+    if (!box) return (m.snip = undefined), this.say("Removed it; nothing else is saved for this project.");
+    box.sel = Math.min(sel, box.list.length - 1);
+    m.snip = box;
+    this.say("Removed the saved message.");
   }
 
   private async openPin(m: Extract<Mode, { k: "pane" }>): Promise<void> {
