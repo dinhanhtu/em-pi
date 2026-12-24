@@ -76,6 +76,30 @@ that needs a GPU.
 3. Dataset v1 and the Kaggle notebook; first model; first harness numbers.
 4. Serve it: llama.cpp on this PC behind em-pi; the phone calls it over the same API.
 
+## Phase 4 result: served, 92 MB, constrained
+
+`model/out/steward-q4_0.gguf` (kept out of git) is the v2 model converted with llama.cpp's `convert_hf_to_gguf.py` and quantised to Q4_0: 91.7 MB,
+no vocabulary cut needed. Serve it with `llama-server -m model/out/steward-q4_0.gguf --port 8791 -c 4096 -np 1`; `model/steward/llama.ts` posts
+each message with a grammar from `model/steward/grammar.ts`, which admits only the world's pane ids, projects, docs and agents and the tools and
+skills the prompt showed, with each required argument written once. Replay a case file against it with
+`bun model/harness/run.ts model/out/sft-dev-cases.jsonl http://127.0.0.1:8791 [count]`.
+
+| set | decider | exact | invalid | unsafe |
+|---|---|---|---|---|
+| dev, 1359 | fp16, no grammar | 84% | 1% | 15 |
+| dev, 1359 | Q4_0 + grammar | 83% | 1%* | 19 |
+| dev, 400 spread | Q4_0 + grammar | 84% | 0% | 7 |
+| dev, 400 spread | Q8_0 + grammar | 85% | 0% | 7 |
+| hand-written seed, 26 | Q4_0 + grammar | 35% | 0% | 0 |
+
+\* measured before the grammar forced required arguments; the 400-row and 150-call reruns after it have none. Latency on this PC's CPU, 8 threads:
+p50 about 0.2–0.4 s, p95 about 0.5 s. The call rows stay at about 40%: retrieval puts the right tool in the five shown in 66% of them, and the model
+picks the wrong one of the five in a third of the rest. The grammar removes invented ids and misspelt argument names; it cannot fix a wrong choice.
+
+The hand-written seed set is the honest number, and it is poor: the model was trained on templated sentences and, on a phrasing it has not seen
+("restart the em server", "how much quota is left"), often answers `show` with a document. Next is more varied training sentences (and real ones as
+they are collected), not a bigger model. The model is not yet wired into em-pi; nothing has been replayed against a live server or a phone.
+
 ## Open decisions (defaults chosen)
 
 - Where the model code lives: `model/` in em-pi, with the trained file kept out of git. Default.

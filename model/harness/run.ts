@@ -1,6 +1,6 @@
-// bun model/harness/run.ts [cases.jsonl [predictions.jsonl]] — replays cases through a decider and prints accuracy per decision type, how often
+// bun model/harness/run.ts [cases.jsonl [predictions.jsonl | http://llama-server [count]] — replays cases through a decider and prints accuracy per decision type, how often
 // the right tool was among the five the model would be shown, and how long each decision took. The decider is the rules
-// baseline, or the predictions a model wrote when given as the second argument.
+// baseline, the predictions a model wrote when given as the second argument, or a llama.cpp server asked live.
 
 import { existsSync, readFileSync } from "node:fs";
 import type { Entry } from "../catalog/entry.ts";
@@ -10,7 +10,7 @@ import { SEED } from "../data/seed.ts";
 import type { Decision, World } from "../steward/decision.ts";
 import { indexOf, retrieve } from "../steward/retrieve.ts";
 import { rules, type Decider } from "./baseline.ts";
-import { fromFile } from "./preds.ts";
+import { fromFile, fromServer } from "./preds.ts";
 import { score, summarize } from "./score.ts";
 
 /** The catalog entry a decision rests on, if it rests on one: the tool it calls or the skill it names. */
@@ -48,7 +48,10 @@ export async function run(cases: Case[], catalog: Entry[], decide: Decider, said
 if (import.meta.main) {
   const file = process.argv[2];
   const catalog = JSON.parse(readFileSync(new URL("../out/catalog.json", import.meta.url), "utf8")) as Entry[];
-  const cases = file && existsSync(file) ? (readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)) as Case[]) : SEED;
+  const every = file && existsSync(file) ? (readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)) as Case[]) : SEED;
+  // A live model is slow on a CPU, so `count` replays an even spread of the cases instead of all of them.
+  const count = Number(process.argv[4] ?? every.length);
+  const cases = count >= every.length ? every : Array.from({ length: count }, (_, i) => every[Math.floor((i * every.length) / count)]!);
   const phr = JSON.parse(readFileSync(new URL("../data/phrasings.json", import.meta.url), "utf8")) as Phrasing[];
-  console.log(await run(cases, catalog, process.argv[3] ? fromFile(process.argv[3]) : rules, expansions(phr)));
+  console.log(await run(cases, catalog, !process.argv[3] ? rules : process.argv[3].startsWith("http") ? fromServer(process.argv[3]) : fromFile(process.argv[3]), expansions(phr)));
 }

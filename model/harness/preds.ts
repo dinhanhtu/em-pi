@@ -2,6 +2,7 @@
 // handed on as the string it is, which parseDecision refuses, so it counts as invalid rather than being skipped.
 
 import { readFileSync } from "node:fs";
+import { askModel } from "../steward/llama.ts";
 import type { Decider } from "./baseline.ts";
 
 export function fromFile(path: string): Decider {
@@ -16,3 +17,6 @@ export function fromFile(path: string): Decider {
   }
   return async (c) => by.get(c.id) ?? "no prediction";
 }
+
+/** A llama.cpp server running the trained model, asked live with a grammar built for each case. */
+export const fromServer = (url: string): Decider => (c, w, ix) => askModel(url, c.message, w, ix);

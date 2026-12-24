@@ -24,15 +24,21 @@ export function focusPane(message: string, w: World): PanePic | null {
   return asking.length === 1 ? asking[0]! : null;
 }
 
-/** `must` is for training only: the right entry is shown even when retrieval missed it, so the model learns to read candidates and is never taught to name one it was not shown. */
-export function buildPrompt(message: string, w: World, ix: Index = indexOf(w.catalog), must?: Entry): string {
+/** The prompt, and the candidates it shows. A decoder limits the answer to these, because the model is only taught to name what it was shown.
+ * `must` is for training only: the right entry is shown even when retrieval missed it, so the model learns to read candidates and is never taught to name one it was not shown. */
+export function buildShown(message: string, w: World, ix: Index = indexOf(w.catalog), must?: Entry): { prompt: string; shown: Entry[] } {
   const focus = focusPane(message, w);
   const screen = focus?.screen ? `SCREEN ${focus.id}\n${focus.screen.slice(-SCREEN_CHARS)}\n` : "";
   const head = `MESSAGE\n${message.trim().slice(0, MESSAGE_CHARS)}\nPANES\n${w.panes.map(line).join("\n") || "none"}\nPROJECTS\n${w.projects.join(" ") || "none"}\n${w.docs.length ? `DOCS\n${w.docs.join(" | ")}\n` : ""}${screen}CANDIDATES\n`;
   const found = retrieve(ix, message);
   const shown = must && !found.some((e) => e.id === must.id) ? [must, ...found.slice(0, 4)] : found;
-  const candidates = shown.map(entryLine);
+  const lines = shown.map(entryLine);
   // Drop whole candidates from the end before the budget is passed; a cut description misleads more than a missing one.
-  while (candidates.length > 0 && head.length + candidates.join("\n").length > MAX_CHARS - END.length) candidates.pop();
-  return `${head}${candidates.join("\n")}`.slice(0, MAX_CHARS - END.length) + END;
+  while (lines.length > 0 && head.length + lines.join("\n").length > MAX_CHARS - END.length) {
+    lines.pop();
+    shown.pop();
+  }
+  return { prompt: `${head}${lines.join("\n")}`.slice(0, MAX_CHARS - END.length) + END, shown };
 }
+
+export const buildPrompt = (message: string, w: World, ix?: Index, must?: Entry): string => buildShown(message, w, ix, must).prompt;
