@@ -14,7 +14,7 @@ import { editHint, editRows } from "./edit-rows.ts";
 import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
-import { snippetHint, snippetPrompt } from "./snippets.ts";
+import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
 import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
@@ -68,7 +68,7 @@ export function renderApp(app: App, spare = 0): string[] {
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
-    const box = m.later || m.model || m.pin || m.snip ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
+    const box = m.later || m.model || m.pin || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -83,6 +83,7 @@ export function renderApp(app: App, spare = 0): string[] {
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
+    else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)));
     else if (find) {
@@ -280,6 +281,7 @@ export function renderApp(app: App, spare = 0): string[] {
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
   if (m.k === "list" && app.renaming) hint = "type a name · Enter save · empty clears · Esc cancel";
   if (m.k === "pane" && m.snip) hint = snippetHint; // the picker answers its own keys, whatever else the pane has open
+  if (m.k === "pane" && m.snipNew) hint = snipNewHint; // while one is typed, the prompt answers Enter and Esc
   const toast = m.k === "list" && (app.renaming || app.filtering) ? null : app.toast;
   const scope = m.k === "list" && app.tab === "panes" ? projectNote(app.chips(), app.project) : "";
   const foot = m.k === "list" && app.renaming

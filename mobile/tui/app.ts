@@ -21,7 +21,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
-import { dropAsk, dropSaved, loadSnippets, snippetKey, startSnippets, type SnippetBox } from "./snippets.ts";
+import { addSaved, dropAsk, dropSaved, loadSnippets, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { coalesce } from "./coalesce.ts";
@@ -75,6 +75,7 @@ export type Mode =
       model?: ModelBox;
       pin?: PinBox;
       snip?: SnippetBox;
+      snipNew?: SnippetNew;
       approval?: PaneApproval;
       ask?: PaneAsk;
       keys?: boolean;
@@ -1157,6 +1158,7 @@ export class App {
     if (m.later) return this.laterKey(m, m.later, k);
     if (m.model) return this.modelBoxKey(m, m.model, k);
     if (m.pin) return this.pinBoxKey(m, m.pin, k);
+    if (m.snipNew) return this.snippetNewKey(m, m.snipNew, k);
     if (m.snip) return this.snippetBoxKey(m, m.snip, k);
     if (m.keys) {
       if (k === KEYS_EXIT) m.keys = false;
@@ -1554,22 +1556,37 @@ export class App {
     const list = await this.run(() => loadSnippets(this.api));
     if (!list || this.mode !== m) return;
     const box = startSnippets(list, projectOf(cwd));
-    if (!box) return this.say("No saved messages for this project: add them on the phone.", true);
     m.find = undefined;
+    if (!box) return void (m.snipNew = { text: "", project: projectOf(cwd) }); // nothing saved here yet: type the first
     m.snip = box;
+  }
+
+  /** `n` in the picker, or `;` with none saved: type one line, Enter keeps it for this pane's project; the picker reopens on it. */
+  private async snippetNewKey(m: Extract<Mode, { k: "pane" }>, box: SnippetNew, k: string): Promise<void> {
+    const step = snipNewKey(box, k);
+    if (step === "typing") return;
+    m.snipNew = undefined;
+    if (step === "cancel") return;
+    const added = await this.run(() => addSaved(this.api, step.save));
+    if (!added) return; // a refused save keeps the picker open if it was, and says why
+    const again = startSnippets(added.list, box.project);
+    if (!again) return;
+    again.sel = Math.max(0, again.list.findIndex((s) => s.id === added.id));
+    m.snip = again;
   }
 
   private async snippetBoxKey(m: Extract<Mode, { k: "pane" }>, box: SnippetBox, k: string): Promise<void> {
     const step = snippetKey(box, k);
     if (step === "choosing") return;
     if (step === "cancel") return void (m.snip = undefined);
+    if ("add" in step) return void (m.snipNew = { text: "", project: projectOf(this.panes.find((p) => p.paneId === m.id)?.cwd ?? "") });
     if ("drop" in step) {
       const gone = step.drop;
       this.mode = { k: "confirm", text: dropAsk(gone), back: m, run: () => this.removeSaved(m, gone) };
       return;
     }
     m.snip = undefined;
-    if ("edit" in step) return void (m.typing = step.edit);
+    if ("edit" in step) return void (m.typing = step.edit); // m.snip is undefined here: the message box is full-screen typing
     await this.run(() => this.api.post(`/api/panes/${encodeURIComponent(m.id)}/send`, { text: step.send }));
     await this.peek();
   }
