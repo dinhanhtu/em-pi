@@ -21,7 +21,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
-import { addSaved, dropAsk, dropSaved, loadSnippets, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
+import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { coalesce } from "./coalesce.ts";
@@ -1561,17 +1561,19 @@ export class App {
     m.snip = box;
   }
 
-  /** `n` in the picker, or `;` with none saved: type one line, Enter keeps it for this pane's project; the picker reopens on it. */
+  /** `n` in the picker (or `;` with none saved) types a new message and `m` rewrites the shown one; Enter keeps the new for this pane's project or writes the changed text back, and the picker reopens on it. */
   private async snippetNewKey(m: Extract<Mode, { k: "pane" }>, box: SnippetNew, k: string): Promise<void> {
     const step = snipNewKey(box, k);
     if (step === "typing") return;
     m.snipNew = undefined;
     if (step === "cancel") return;
-    const added = await this.run(() => addSaved(this.api, step.save));
-    if (!added) return; // a refused save keeps the picker open if it was, and says why
-    const again = startSnippets(added.list, box.project);
+    const sv = step.save;
+    const id = sv.id; // a const copy: the callback below runs after the narrowing, where `sv.id` alone is not enough
+    const out = id ? await this.run(() => changeSaved(this.api, id, sv.text)) : await this.run(() => addSaved(this.api, sv));
+    if (!out) return; // a refused save keeps the picker open if it was, and says why
+    const again = startSnippets(out.list, projectOf(this.panes.find((p) => p.paneId === m.id)?.cwd ?? ""));
     if (!again) return;
-    again.sel = Math.max(0, again.list.findIndex((s) => s.id === added.id));
+    again.sel = Math.max(0, again.list.findIndex((s) => s.id === out.id));
     m.snip = again;
   }
 
@@ -1580,6 +1582,11 @@ export class App {
     if (step === "choosing") return;
     if (step === "cancel") return void (m.snip = undefined);
     if ("add" in step) return void (m.snipNew = { text: "", project: projectOf(this.panes.find((p) => p.paneId === m.id)?.cwd ?? "") });
+    if ("fix" in step) {
+      const s = step.fix;
+      if (s.text.includes("\n")) return this.say("That message runs over several lines: change it on the phone.", true);
+      return void (m.snipNew = { text: s.text, project: s.project ?? "", id: s.id });
+    }
     if ("drop" in step) {
       const gone = step.drop;
       this.mode = { k: "confirm", text: dropAsk(gone), back: m, run: () => this.removeSaved(m, gone) };

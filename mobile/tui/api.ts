@@ -48,6 +48,10 @@ export class Api {
     return this.read<T>(await this.send(path, { method: "POST", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
   }
 
+  async put<T = { ok: boolean }>(path: string, data?: unknown): Promise<T> {
+    return this.read<T>(await this.send(path, { method: "PUT", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
+  }
+
   async del<T = { ok: boolean }>(path: string): Promise<T> {
     return this.read<T>(await this.send(path, { method: "DELETE", headers: this.headers() }));
   }

@@ -15,13 +15,14 @@ export function startSnippets(all: Snippet[], project: string): SnippetBox | nul
   return list.length ? { list, sel: 0 } : null;
 }
 
-export type SnippetStep = "choosing" | "cancel" | { send: string } | { edit: string } | { drop: Snippet } | { add: true };
+export type SnippetStep = "choosing" | "cancel" | { send: string } | { edit: string } | { drop: Snippet } | { add: true } | { fix: Snippet };
 
-/** One key at the picker: arrows or Tab move (wrapping), Enter sends the one shown, `i` puts it in the message box to change first, `n` adds a new one, `x` asks to delete the one shown. */
+/** One key at the picker: arrows or Tab move (wrapping), Enter sends the one shown, `i` puts it in the message box to change first, `m` rewrites the saved text itself, `n` adds a new one, `x` asks to delete the one shown. */
 export function snippetKey(b: SnippetBox, k: string): SnippetStep {
   if (k === "esc") return "cancel";
   if (k === "enter") return { send: b.list[b.sel]!.text };
   if (k === "i") return { edit: b.list[b.sel]!.text };
+  if (k === "m") return { fix: b.list[b.sel]! };
   if (k === "x") return { drop: b.list[b.sel]! };
   if (k === "n") return { add: true };
   const n = b.list.length;
@@ -35,7 +36,7 @@ export function snippetPrompt(b: SnippetBox): string {
   return `Saved (${b.sel + 1}/${b.list.length}) \u203a ${b.list[b.sel]!.text.replace(/\n/g, " \u23ce ")}`;
 }
 
-export const snippetHint = "↑↓ choose · Enter send · i edit first · n add · x remove · Esc cancel";
+export const snippetHint = "↑↓ choose · Enter send · i edit first · m change it · n add · x remove · Esc cancel";
 
 export async function loadSnippets(api: Api): Promise<Snippet[]> {
   return (await api.get<{ snippets: Snippet[] }>("/api/snippets")).snippets;
@@ -54,10 +55,11 @@ export async function dropSaved(api: Api, id: string): Promise<Snippet[]> {
   return loadSnippets(api);
 }
 
-/** The new message being typed; `project` is the pane's folder name, "" to keep it for every project. */
+/** The message being typed; `project` is the pane's folder name, "" to keep it for every project. With `id` it is an edit: the shown text rewritten, its project kept as saved. */
 export interface SnippetNew {
   text: string;
   project: string;
+  id?: string;
 }
 
 /** One line at the picker's `n`, or at `;` with nothing saved: the phone's add, kept for this pane's project. */
@@ -74,7 +76,7 @@ export function snipNewKey(b: SnippetNew, k: string): SnippetNewStep {
 
 /** The line under the pane while the message is typed. */
 export function snipNewPrompt(b: SnippetNew): string {
-  return `New saved message${b.project ? ` for ${b.project}` : ""} \u203a ${b.text}`;
+  return `${b.id ? "Change saved message" : "New saved message"}${b.project ? ` for ${b.project}` : ""} \u203a ${b.text}`;
 }
 
 export const snipNewHint = "Enter save · Esc back";
@@ -83,4 +85,9 @@ export const snipNewHint = "Enter save · Esc back";
 export async function addSaved(api: Api, box: SnippetNew): Promise<{ list: Snippet[]; id: string }> {
   const r = await api.post<{ snippet: Snippet }>("/api/snippets", box.project ? { text: box.text, project: box.project } : { text: box.text });
   return { list: await loadSnippets(api), id: r.snippet.id };
+}
+/** Rewrites one message's text on the phone's list (its project stays) and reads the list as it now stands, with its id. */
+export async function changeSaved(api: Api, id: string, text: string): Promise<{ list: Snippet[]; id: string }> {
+  await api.put<{ snippet: Snippet }>(`/api/snippets/${encodeURIComponent(id)}`, { text });
+  return { list: await loadSnippets(api), id };
 }

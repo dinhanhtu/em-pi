@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Pane, Snippet } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { addSaved, dropAsk, snipNewKey, snippetKey, startSnippets } from "../tui/snippets.ts";
+import { addSaved, dropAsk, snipNewKey, snipNewPrompt, snippetKey, startSnippets } from "../tui/snippets.ts";
 import { renderApp } from "../tui/render.ts";
 
 const pane = { paneId: "%1", target: "0:1.1", session: "0", windowName: "w", command: "node", cwd: "/work/em-pi", focused: false, isOmp: true, agent: "omp", nested: false, busy: false, status: "idle", lastChange: Date.now() } as Pane;
@@ -15,6 +15,7 @@ const saved: Snippet[] = [
 
 describe("saved messages in an open pane", () => {
   const posts: { path: string; body: unknown }[] = [];
+  const puts: { path: string; body: unknown }[] = [];
   const dels: string[] = [];
   let list = saved;
   let nextId = 10;
@@ -38,6 +39,13 @@ describe("saved messages in an open pane", () => {
       }
       return { ok: true };
     }) as typeof api.post;
+    api.put = (async (path: string, body: unknown) => {
+      puts.push({ path, body });
+      const id = decodeURIComponent(path.slice("/api/snippets/".length));
+      const b = body as { text: string }; // the fake server trusts what the client posts, as the post mock above does
+      list = list.map((s) => (s.id === id ? { ...s, text: b.text } : s));
+      return { ok: true, snippet: list.find((s) => s.id === id)! };
+    }) as typeof api.put;
     api.del = (async (path: string) => {
       dels.push(path);
       list = list.filter((s) => s.id !== decodeURIComponent(path.slice("/api/snippets/".length)));
@@ -64,8 +72,16 @@ describe("saved messages in an open pane", () => {
     expect(snippetKey(box, "i")).toEqual({ edit: "continue" });
     expect(snippetKey(box, "x")).toEqual({ drop: saved[0]! });
     expect(snippetKey(box, "n")).toEqual({ add: true });
+    expect(snippetKey(box, "m")).toEqual({ fix: saved[0]! });
     expect(snippetKey(box, "esc")).toBe("cancel");
     expect(startSnippets([saved[2]!], "em-pi")).toBeNull();
+    const fix = { text: "keep", project: "", id: "a" };
+    expect(snipNewPrompt(fix)).toBe("Change saved message \u203a keep");
+    snipNewKey(fix, "backspace");
+    snipNewKey(fix, "backspace");
+    snipNewKey(fix, "backspace");
+    expect(snipNewKey(fix, "backspace")).toBe("typing"); // emptied by hand
+    expect(snipNewKey(fix, "enter")).toBe("cancel"); // an emptied edit writes nothing
     expect(dropAsk(saved[0]!)).toBe('Delete the saved message "continue"? (y/n)');
     expect(dropAsk(saved[3]!)).toBe('Delete the saved message "first line ⏎ second line"? (y/n)');
   });
@@ -155,6 +171,43 @@ describe("saved messages in an open pane", () => {
     expect(back).toContain("n add"); // the picker's bar now lists the add key too
     await press(app, "enter");
     expect(posts[1]).toEqual({ path: "/api/panes/%251/send", body: { text: "check the srs" } });
+    list = saved;
+  });
+
+  test("m rewrites the shown message on the server, and the picker reopens on it", async () => {
+    puts.length = 0;
+    posts.length = 0;
+    list = saved;
+    const app = make();
+    await app.poll();
+    await press(app, "enter", ";", "down");
+    expect(renderApp(app).join("\n")).toContain("Saved (2/3)");
+    await press(app, "m");
+    expect(renderApp(app).join("\n")).toContain("Change saved message for em-pi \u203a run the em-pi tests");
+    for (let i = 0; i < "run the em-pi tests".length; i++) await press(app, "backspace");
+    await press(app, ...[..."rebuild the bundle"], "enter");
+    expect(puts).toEqual([{ path: "/api/snippets/b", body: { text: "rebuild the bundle" } }]);
+    expect(posts).toEqual([]); // nothing was added; the shown one was rewritten
+    const back = renderApp(app).join("\n");
+    expect(back).toContain("Saved (2/3) › rebuild the bundle");
+    expect(back).toContain("m change it");
+    await press(app, "enter");
+    expect(posts).toEqual([{ path: "/api/panes/%251/send", body: { text: "rebuild the bundle" } }]);
+    list = saved;
+  });
+
+  test("m refuses a message that runs over several lines and leaves the picker on it", async () => {
+    puts.length = 0;
+    list = saved;
+    const app = make();
+    await app.poll();
+    await press(app, "enter", ";", "down", "down");
+    await press(app, "m");
+    expect(puts).toEqual([]);
+    expect(app.toast?.bad).toBe(true);
+    expect(app.toast?.text).toContain("several lines");
+    expect(asPane(app)?.snipNew).toBeUndefined();
+    expect(renderApp(app).join("\n")).toContain("Saved (3/3) › first line ⏎ second line");
     list = saved;
   });
 
