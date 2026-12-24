@@ -2,21 +2,37 @@
 // keeps the text and hands it in with each key, so a box that is cancelled or sent leaves nothing behind.
 
 import { cmdKey } from "./line-cmd.ts";
+import { macroKey } from "./line-macro.ts";
 import { motion } from "./line-motion.ts";
 import { forget, noteDone, noteKey, repeatKeys } from "./line-repeat.ts";
 import { JK_WINDOW_MS, reset, snap, type Edit, type Step } from "./line-state.ts";
 
+export { newMacros, type Macros } from "./line-macro.ts";
 export { newEdit, type Edit, type Step, type VimMode } from "./line-state.ts";
 
-/** The text after `k`, with the cursor and mode in `ed` moved. `replay`: the key is `.` running the last change again. */
-export function editKey(ed: Edit, text: string, k: string, o: { quickJ?: boolean; pasted?: boolean; replay?: boolean } = {}): Step {
+/** The text after `k`, with the cursor and mode in `ed` moved. `replay`: the key is `.` running the last change again; `macro`: one that `@` plays. */
+export function editKey(ed: Edit, text: string, k: string, o: { quickJ?: boolean; pasted?: boolean; replay?: boolean; macro?: boolean } = {}): Step {
   if (k === "enter") return { text, out: "send" };
+  if (!o.pasted && !o.replay && !o.macro) {
+    const m = macroKey(ed, k);
+    if (m === "eaten") return { text };
+    if (m) {
+      let step: Step = { text };
+      for (let i = 0; i < m.n; i++)
+        for (const key of m.keys) {
+          const s = editKey(ed, step.text, key, { macro: true });
+          step = { text: s.text, yanked: s.yanked ?? step.yanked }; // a macro never sends the box or leaves it
+        }
+      return step;
+    }
+  }
   const cs = [...text];
   let step: Step = { text };
   const typing = ed.mode === "insert" || ed.mode === "replace";
   if (typing) {
-    const jk = typeKey(ed, cs, k, step, o.quickJ ?? Date.now() - ed.jAt <= JK_WINDOW_MS);
+    const jk = typeKey(ed, cs, k, step, o.quickJ ?? (!o.replay && !o.macro && Date.now() - ed.jAt <= JK_WINDOW_MS)); // a jk in a macro was recorded as Esc
     ed.jAt = k === "j" && ed.mode === "insert" ? Date.now() : 0;
+    if (jk && ed.mrec && !o.macro && !o.replay) ed.mrec.keys.splice(-2, 2, "esc"); // so a jk typed slowly as text stays text when played
     if (ed.rec && !o.replay) {
       if (ed.mode === "normal") (ed.last = { ...ed.rec, keys: [...ed.rec.keys.slice(0, jk ? -1 : undefined), "esc"] }), (ed.rec = null); // the j of a jk was never meant as text
       else ed.rec.keys.push(k);

@@ -6,6 +6,14 @@ import type { Rep } from "./line-repeat.ts";
 /** Window (ms) in which pressing `k` right after `j` exits insert mode. */
 export const JK_WINDOW_MS = 400;
 
+/** Recorded macros by register name; one object is shared by every box, so a macro outlives the box it was recorded in. */
+export interface Macros {
+  keys: Record<string, string[]>;
+  last: string;
+}
+
+export const newMacros = (): Macros => ({ keys: {}, last: "" });
+
 export type VimMode = "insert" | "normal" | "visual" | "replace";
 export type Op = "d" | "c" | "y";
 
@@ -31,6 +39,10 @@ export interface Edit {
   cpost: string;
   last: Rep | null;
   rec: Rep | null;
+  /** Macros: the shared registers, the one being recorded, and a q or @ waiting for its register name. */
+  macros: Macros;
+  mrec: { name: string; keys: string[] } | null;
+  mw: "q" | "@" | null;
   /** When a j was last typed in insert mode (0: the last key was no j); a k within JK_WINDOW_MS leaves insert. */
   jAt: number;
 }
@@ -42,8 +54,8 @@ export interface Step {
   yanked?: string;
 }
 
-export const newEdit = (text: string, reg = ""): Edit => ({
-  cur: [...text].length, mode: "insert", anchor: 0, count: "", opn: 1, op: null, pend: null, reg, find: null, undo: [], redo: [], run: false, orig: [], rstart: 0, cmd: [], cpre: "", cpost: "", last: null, rec: null, jAt: 0,
+export const newEdit = (text: string, reg = "", macros: Macros = newMacros()): Edit => ({
+  cur: [...text].length, mode: "insert", anchor: 0, count: "", opn: 1, op: null, pend: null, reg, find: null, undo: [], redo: [], run: false, orig: [], rstart: 0, cmd: [], cpre: "", cpost: "", last: null, rec: null, macros, mrec: null, mw: null, jAt: 0,
 });
 
 export const reset = (ed: Edit): void => {

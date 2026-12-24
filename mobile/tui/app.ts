@@ -28,7 +28,7 @@ import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { copyToClipboard } from "./clipboard.ts";
-import { editKey, newEdit, type Edit, type Step } from "./line-edit.ts";
+import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
@@ -147,6 +147,7 @@ export class App {
   quit = false;
   usage: TuiUsage | null = null;
   private editReg = ""; // what the message box last yanked or cut, kept for the next box
+  private editMacros = newMacros(); // the macros recorded in message boxes, kept for the next box
   private pasted = false;
   private pinFor: string | null = null; // the pane whose account pin is waiting for an idle agent
   private modelFor: string | null = null; // the pane whose model change is waiting for an idle agent
@@ -629,7 +630,7 @@ export class App {
   /** One key in a message box, edited by line-edit.ts; a box a key ends is closed here and the step says how it ended. */
   private editBox(m: { typing?: string | null; ed?: Edit }, k: string): Step {
     const text = m.typing ?? "";
-    const ed = (m.ed ??= newEdit(text, this.editReg));
+    const ed = (m.ed ??= newEdit(text, this.editReg, this.editMacros));
     const step = editKey(ed, text, k, { pasted: this.pasted });
     this.editReg = ed.reg;
     if (step.yanked) copyToClipboard(step.yanked);
