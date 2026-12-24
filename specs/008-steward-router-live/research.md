@@ -19,7 +19,7 @@ Compared approaches for putting the trained 135 M router behind the phone's pane
 - Grammar limits ids to the shown snapshot (`model/steward/grammar.ts`), so inventing targets is a
   parse problem, not a safety problem — validation stays in `parseDecision` regardless.
 - `askModel` takes an injectable `post` (5th arg) → an `AbortSignal`-bound fetch wrapper gives the
-  1.5 s budget with no change to `model/steward/llama.ts`.
+  2.5 s budget with no change to `model/steward/llama.ts`.
 
 ## External references
 

@@ -16,7 +16,7 @@ model: alibaba-token-plan/qwen3.8-flash
 Add `POST /api/router` + `GET /api/router/status` (`mobile/router-routes.ts`) over a thin core
 (`mobile/router.ts`) that snapshots the live world via the existing `gatherFacts`/`gatherDesk`
 stores, calls the host llama-server through the unchanged harness serving path
-(`model/steward/llama.ts askModel` with a 1.5 s abort-bound `post`), validates with
+(`model/steward/llama.ts askModel` with a 2.5 s abort-bound `post`), validates with
 `parseDecision`, and returns a proposal — never an execution. The web StewardTalk box (the paneless
 message input) gains a Route step: proposal cards render on the existing steward sends UI, and
 Confirm runs today's manual action for the named target. Every attempt appends a harness-shaped

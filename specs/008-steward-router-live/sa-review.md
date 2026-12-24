@@ -32,7 +32,7 @@ this repo — review based on plan.md + codebase conventions (noted, not a block
 
 | NFR | Rating | Evidence in plan |
 |---|---|---|
-| Performance | COVERED | 1.5 s abort budget, injected-signal `post`, p50 claim from harness measurements |
+| Performance | COVERED | 2.5 s abort budget, injected-signal `post`, p50 claim from harness measurements |
 | Load | COVERED | single-flight per dashboard, TTL health probe, no new timers |
 | Reliability | COVERED | off-states for down/busy/timeout/reject; late answers discarded |
 | Security | COVERED | requireWrite gate, no execution at proposal time, ids validated against snapshot |

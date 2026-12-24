@@ -33,7 +33,7 @@ As a person typing into the phone's global send box (no pane picked), I want the
 
 **Acceptance Scenarios**:
 
-1. **Given** the send box with no pane chosen and a running router server, **When** the person taps Route on a typed message, **Then** within 1.5 s the phone shows a proposal card naming one decision of the schema — forward to a listed pane, start an agent in a listed project, call a listed tool, or show a listed doc — with its target spelled out in words.
+1. **Given** the send box with no pane chosen and a running router server, **When** the person taps Route on a typed message, **Then** within 2.5 s the phone shows a proposal card naming one decision of the schema — forward to a listed pane, start an agent in a listed project, call a listed tool, or show a listed doc — with its target spelled out in words.
 2. **Given** a shown proposal to forward to a pane, **When** the person taps Confirm, **Then** the message reaches that pane through the same send path the manual picker uses, including the addressing-word skip the model counted, and nothing else happens.
 3. **Given** a shown proposal to start an agent, **When** the person taps Confirm, **Then** the existing start-pane action runs for the named project and agent, with the message handed to it as its first prompt.
 4. **Given** the model answered `ask` (it needs which pane/project/what-to-do, or did not understand), **When** the reply lands, **Then** no proposal card appears and the send box behaves exactly as today — the person picks by hand.
@@ -69,7 +69,7 @@ As a phone user, I want the send box to be exactly what it is today whenever the
 **Acceptance Scenarios**:
 
 1. **Given** :11436 refusing connections or answering `/health` not-ok, **When** the phone loads the send box, **Then** no Route affordance is offered and the status view shows "router off" with the last error.
-2. **Given** a route request whose model call passes 1.5 s, **When** the budget expires, **Then** the request resolves as "no proposal", the late answer is discarded (clarification B-2), and a row is still collected marked as a timeout.
+2. **Given** a route request whose model call passes 2.5 s, **When** the budget expires, **Then** the request resolves as "no proposal", the late answer is discarded (clarification B-2), and a row is still collected marked as a timeout.
 3. **Given** a second Route tap while one is in flight, **When** the first is still running, **Then** the second gets a busy answer immediately and the model sees exactly one request.
 4. **Given** the model output that parses but names an id not in the shown snapshot, **When** validation runs, **Then** the proposal is refused like a timeout and recorded as a reject — never retargeted to a similar id.
 
@@ -77,7 +77,7 @@ As a phone user, I want the send box to be exactly what it is today whenever the
 
 ### Edge Cases
 
-- `llama-router.service` answers but is busy with a harness replay (single slot): the 1.5 s budget covers it — over-budget resolves as no-proposal; no queue builds in the dashboard.
+- `llama-router.service` answers but is busy with a harness replay (single slot): the 2.5 s budget covers it — over-budget resolves as no-proposal; no queue builds in the dashboard.
 - Message longer than the prompt budget (a paste): the existing prompt builder truncates as in the harness; the proposal is still valid for what the model saw, and the full text still sends on Confirm.
 - Router asked from the tunnel (non-loopback): route accepts only with the write token like the steward's other model-call routes; without it, the same 401 shape as today.
 - Two dashboards on one machine: both may route; the collection file is appended by whichever served the request, with the row's dashboard port recorded.
@@ -93,7 +93,7 @@ As a phone user, I want the send box to be exactly what it is today whenever the
 
 - **EPI-ROUTE-FR-001**: System MUST expose `POST /api/router {text}` gated as a model call (write access, same token shape as the steward ask routes), answering `{ok, state}` with state one of `proposed` (with the decision and a human-readable label), `none` (the model asked or was unhelpful), `off` (server down, busy, timed out, or failed validation), plus the took-in-ms for the client's honesty line.
 - **EPI-ROUTE-FR-002**: On every route request the server MUST build the world snapshot at request time from the live stores the dashboard already reads: panes as `{id, project, agent, status, prompt}` with the focused pane's screen per the existing `focusPane` rule, startable project folders, openable doc titles, and the steward catalog (built once and cached like the harness's).
-- **EPI-ROUTE-FR-003**: The decision MUST be produced by the existing serving path (`model/steward/llama.ts askModel` against the configured llama-server URL, default `http://127.0.0.1:11436`) with the per-message grammar and temperature 0, and the whole call MUST be abandoned at a 1.5 s budget (clarification B-2) leaving no pending work behind.
+- **EPI-ROUTE-FR-003**: The decision MUST be produced by the existing serving path (`model/steward/llama.ts askModel` against the configured llama-server URL, default `http://127.0.0.1:11436`) with the per-message grammar and temperature 0, and the whole call MUST be abandoned at a 2.5 s budget (clarification B-2) leaving no pending work behind.
 - **EPI-ROUTE-FR-004**: The raw answer MUST be validated by `parseDecision` against the request's own snapshot — panes, projects, docs, tools and skills it did not see are rejects — and a reject NEVER executes, NEVER retargets, and IS recorded (edge: different model served).
 - **EPI-ROUTE-FR-005**: The server MUST NOT execute a decision at request time: `forward` and `start` proposals return the target and the counted skip; `call` proposals carry method, route id and filled args of the catalog entry, and a `danger: "confirm"` entry MUST be shown on the card with the exact args before Confirm (policy gate invariant, no bypass for any decision).
 - **EPI-ROUTE-FR-006**: Confirming MUST reuse the existing execution paths only — send-to-pane, start-pane, dashboard fetch for a listed route, open-doc — and MUST revalidate that every named id still exists at confirm time; a vanished target answers with a visible refusal and types nothing.
@@ -125,7 +125,7 @@ As a phone user, I want the send box to be exactly what it is today whenever the
 ### Measurable Outcomes
 
 - **EPI-ROUTE-SC-001**: On the first 200 collected live rows replayed through the harness, exact routing decisions reach ≥ 60 % proposed-and-confirmed (vs. 35 % on the hand-written seed set today) — the collection→retraining loop is proven to pay.
-- **EPI-ROUTE-SC-002**: 95 % of route requests answer within 1.5 s (measured by the took-ms the endpoint returns and the usage log).
+- **EPI-ROUTE-SC-002**: 95 % of route requests answer within 2.5 s (measured by the took-ms the endpoint returns and the usage log).
 - **EPI-ROUTE-SC-003**: With `llama-router.service` stopped, every existing mobile test suite passes unchanged and the send box shows zero user-visible change (zero-regression fallback).
 - **EPI-ROUTE-SC-004**: Confirmed proposals execute the intended action without a single unconfirmed write in the first week of use (audit: every `accepted` row has a matching usage-log action; no action exists without a confirm event).
 
