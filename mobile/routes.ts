@@ -11,6 +11,7 @@ import { isRange } from "./stats.ts";
 import { buildAlibaba, buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
 import { getScreen, sendNamedKey, sendText } from "./screen.ts";
+import { liveCollect } from "./router-collect.ts";
 import { clearScreen } from "./clear.ts";
 import { viewJump, viewScroll } from "./viewscroll.ts";
 import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, attachFile, attachImage } from "./uploads.ts";
@@ -125,6 +126,8 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
       if (action === "key") return result(await sendNamedKey(paneId, str(body.key, 16)));
       const text = str(body.text, MAX_LINE_CHARS + 1);
       if (!text || text.length > MAX_LINE_CHARS) return fail(400, `Text must be 1-${MAX_LINE_CHARS} characters.`);
+      // A manual send is the answer to a still-open routing proposal, if one carried this message.
+      liveCollect().noticeSend(paneId, text);
       return result(await sendText(paneId, text));
     }
     return null;
