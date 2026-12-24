@@ -149,6 +149,12 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
     hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · N note · Enter open · Esc back";
+  } else if (m.k === "steward") {
+    const win = scrollSlice(stewardLines(m, w), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· steward")}`, w, PALETTE.brushedTitanium), ...win.rows.map((r) => t.soft(r))];
+    hint = "↑↓ scroll · Esc back";
   } else if (m.k === "queued") {
     const raw = queuedLines(m.items, m.sel, w);
     const styled = m.items.length
@@ -165,12 +171,6 @@ export function renderApp(app: App, spare = 0): string[] {
     const head = paintRow(
       `${t.purple("▎")} ${t.bold(m.title)}${openHere ? ` ${t.green(`· open ${openHere.label}`)}` : ""}`,
       w,
-  } else if (m.k === "steward") {
-    const win = scrollSlice(stewardLines(m, w), m.from, body - 1);
-    m.from = win.from;
-    m.at = win.start;
-    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· steward")}`, w, PALETTE.brushedTitanium), ...win.rows.map((r) => t.soft(r))];
-    hint = "↑↓ scroll · Esc back";
       PALETTE.brushedTitanium,
     );
     lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium))];

@@ -1274,6 +1274,7 @@ export class App {
       else this.say("Only a pane running an agent has a transcript.", true);
     }
     else if (k === "Q") await this.showQueued(m);
+    else if (k === "w") await this.openSteward(m);
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {
       await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
@@ -1308,7 +1309,6 @@ export class App {
     const step = consoleKey(m, k);
     if (step === "back") {
       this.mode = m.back;
-    else if (k === "w") await this.openSteward(m);
       if (this.mode.k === "pane") await this.peek(); // the pane went on while the Console was open
     } else if (step === "choose") {
       const p = shownPicks(m)[m.pick?.sel ?? 0];
@@ -1572,6 +1572,8 @@ export class App {
     void this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`).then((acc) => {
       if (acc?.context?.model && m.model === box && box.text === "") (box.text = acc.context.model), this.redraw();
     }, () => {});
+  }
+
   /** `w` in an open pane: the steward's plain-words report, for a tmux or a rex pane alike. */
   private async openSteward(m: Extract<Mode, { k: "pane" }>): Promise<void> {
     const s: Extract<Mode, { k: "steward" }> = { k: "steward", id: m.id, title: m.title, from: 0, ...stewardWorking() };
@@ -1585,9 +1587,6 @@ export class App {
     if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
     scrollKey(m, 0, Math.max(3, this.size().h - 6), k);
   }
-
-  }
-
   /** The model name, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
   private async modelBoxKey(m: Extract<Mode, { k: "pane" }>, box: ModelBox, k: string): Promise<void> {
     const step = modelKey(box, k);
