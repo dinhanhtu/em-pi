@@ -28,8 +28,30 @@ describe(". repeats the last change", () => {
   test("yank, undo, motions and visual commands are not changes; with none made . does nothing", () => {
     expect(run("esc 0 x y w w .", "abc def").t).toBe("bc ef");
     expect(run("esc 0 x u .", "abc").t).toBe("bc");
-    expect(run("esc 0 x v l d .", "abcdef").t).toBe("ef"); // the visual d is no change to repeat, so . runs the x again
     expect(run("esc .", "abc").t).toBe("abc");
+  });
+
+  test("3. swaps the count: 3x then 2. takes 2, and a bare 3. runs a change that had none three times", () => {
+    expect(run("esc 0 3 x 2 .", "abcdefgh").t).toBe("fgh");
+    expect(run("esc 0 x 3 .", "abcdef").t).toBe("ef");
+    expect(run("esc 0 d w 2 .", "a b c d e").t).toBe("d e");
+    expect(run("esc 0 2 d w 1 .", "a b c d e").t).toBe("d e");
+    expect(run("esc 0 d 2 w 3 .", "a b c d e f g").t).toBe("f g");
+    expect(run("esc 0 r x l 3 .", "abcd").t).toBe("xxxx");
+    expect(run("esc 0 ~ 2 .", "abcd").t).toBe("ABCd");
+  });
+
+  test("3. repeats typed text three times after i, a, I and A", () => {
+    expect(run("esc A a b esc 3 .", "x").t).toBe("xabababab");
+    expect(run("esc 0 i - esc 2 .", "ab").t).toBe("---ab");
+    expect(run("esc 0 c w X esc w 2 .", "ab cd ef gh").t).toBe("X X gh");
+  });
+
+  test(". after a visual change runs it on as many characters from the cursor", () => {
+    expect(run("esc 0 v l d .", "abcdef").t).toBe("ef");
+    expect(run("esc 0 v e d w .", "foo bar baz").t).toBe("  baz");
+    expect(run("esc 0 v l c X esc w .", "ab cd ef").t).toBe("X X ef");
+    expect(run("esc 0 v l ~ l l .", "abcdef").t).toBe("ABCDef");
   });
 
   test(". is one undo step per repeat and cannot end the box", () => {

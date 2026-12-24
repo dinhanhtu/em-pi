@@ -1,6 +1,7 @@
 // The message box editor's state and the edits every mode shares.
 
 import type { Find } from "./line-motion.ts";
+import type { Rep } from "./line-repeat.ts";
 
 /** Window (ms) in which pressing `k` right after `j` exits insert mode. */
 export const JK_WINDOW_MS = 400;
@@ -24,10 +25,12 @@ export interface Edit {
   run: boolean;
   orig: string[];
   rstart: number;
-  /** For `.`: the keys of the normal-mode command being typed, the last change's keys, and a change still inserting text. */
+  /** For `.`: the keys and counts of the command being typed, the last change, and a change still inserting text. */
   cmd: string[];
-  last: string[];
-  rec: string[] | null;
+  cpre: string;
+  cpost: string;
+  last: Rep | null;
+  rec: Rep | null;
   /** When a j was last typed in insert mode (0: the last key was no j); a k within JK_WINDOW_MS leaves insert. */
   jAt: number;
 }
@@ -40,7 +43,7 @@ export interface Step {
 }
 
 export const newEdit = (text: string, reg = ""): Edit => ({
-  cur: [...text].length, mode: "insert", anchor: 0, count: "", opn: 1, op: null, pend: null, reg, find: null, undo: [], redo: [], run: false, orig: [], rstart: 0, cmd: [], last: [], rec: null, jAt: 0,
+  cur: [...text].length, mode: "insert", anchor: 0, count: "", opn: 1, op: null, pend: null, reg, find: null, undo: [], redo: [], run: false, orig: [], rstart: 0, cmd: [], cpre: "", cpost: "", last: null, rec: null, jAt: 0,
 });
 
 export const reset = (ed: Edit): void => {
