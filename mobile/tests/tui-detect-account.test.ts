@@ -55,7 +55,7 @@ describe("asking omp which account it uses", () => {
     const app = await open();
     await press(app, "D");
     expect(posts).toEqual([{ path: "/api/panes/%251/detect-account", body: {} }]);
-    expect(app.toast.text).toContain("Asked omp");
+    expect(app.toast?.text).toContain("Asked omp");
   });
 
   test("D posts nothing when omp already says its account or the pane is not omp", async () => {
