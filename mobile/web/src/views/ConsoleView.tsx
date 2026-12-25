@@ -26,6 +26,9 @@ const SNIPPETS = ["|", "/", "~", "-", "--", "&&", ">", "$", "*", '"', "'", ".", 
 /** The folder a Console runs in comes from a pane, or from a project named directly (the global Console, which needs no open pane). */
 type Owner = { id: string; project?: undefined; above?: undefined } | { id?: undefined; project: string; above: ReactNode };
 
+/** How a run stands: running for how long, or its exit and how long it took. Shown in the header and under the output box, which stays in view when the header has scrolled away. */
+const runStatus = (r: Run) => (r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} \u00b7 ${took(r.started, r.ended)}`);
+
 /** Commands run on this machine in the pane's project folder, their output kept as a log: no terminal screen. */
 export function ConsoleView({ id, project, above }: Owner) {
   const base = project !== undefined ? `/api/projects/${encodeURIComponent(project)}/console` : `/api/panes/${encodeURIComponent(id)}/console`;
@@ -237,7 +240,7 @@ export function ConsoleView({ id, project, above }: Owner) {
               {(full[r.id] ?? r.output) && <button className="fold" aria-expanded={!folded.has(r.id)} aria-label={folded.has(r.id) ? "Show this output" : "Hide this output"} onClick={() => setFolded((s) => { const n = new Set(s); if (!n.delete(r.id)) n.add(r.id); return n; })}>{folded.has(r.id) ? "\u25b8" : "\u25be"}</button>}
               {r.label && <b className="run-label">{r.label}</b>}
               <code>$ {r.command}</code>
-              <small>{r.ended === null ? `running ${took(r.started, null)}` : `${r.exit === 0 ? "done" : `exit ${r.exit}`} · ${took(r.started, r.ended)}`}{r.pinned ? " · pinned" : ""}</small>
+              <small>{runStatus(r)}{r.pinned ? " · pinned" : ""}</small>
               {(full[r.id] ?? r.output) && <button aria-label="Copy all of this output" aria-live="polite" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>}
               {r.ended !== null && r.exit !== 0 && (full[r.id] ?? r.output) && <button aria-label="Scroll to the first error line" onClick={() => void jumpTo(r)}>Error</button>}
               {r.ended === null ? (
@@ -285,6 +288,7 @@ export function ConsoleView({ id, project, above }: Owner) {
               <div className="run-out">
                 <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={(pre) => keepSel(r.id, pre)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} sent={answered} />
                 <button className="out-copy" aria-label="Copy all of this output" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>
+                <small className="out-status">{runStatus(r)}</small>
               </div>
             )}
             {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} onSent={() => { follow.current = true; setAnswered((n) => n + 1); }} />}

@@ -9,6 +9,8 @@
 .console-run .run-out { position: relative; }
 /* Over the box's top right corner, clear of the scrollbar; the box's own text scrolls beneath it. */
 .console-run .out-copy { position: absolute; top: 6px; right: 14px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; opacity: 0.92; }
+.console-run .out-status { display: block; padding: 4px 10px; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+.console-run.failed .out-status { color: var(--bad); }
 .console-run .more { display: block; width: 100%; min-height: 40px; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--muted); }
 .console-files { max-height: 34dvh; overflow-y: auto; background: var(--surface-bar); border-top: 1px solid var(--border); }
 .console-files button { display: flex; width: 100%; gap: 8px; min-height: 44px; align-items: center; justify-content: space-between; text-align: left; border: 0; border-radius: 0; border-bottom: 1px solid var(--border); background: transparent; font: 13px ui-monospace, monospace; padding: 0 12px; }
