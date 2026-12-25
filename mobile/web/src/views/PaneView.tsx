@@ -57,6 +57,9 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const data = screen.data;
   const text = data?.lines ?? "";
 
+  // A key or command sent from here prints at the screen's end, so the screen follows it even if it was scrolled up.
+  const [follow, setFollow] = useState(0);
+  const followOutput = () => setFollow((n) => n + 1);
   const act = async <T,>(run: () => Promise<T>): Promise<T | undefined> => {
     setMessage(null);
     try {
@@ -233,7 +236,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       ) : (
         <>
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}
-          <Screen text={text} wrap={wrap} bump={bump} find={find} />
+          <Screen text={text} wrap={wrap} bump={bump} find={find} follow={follow} />
         </>
       )}
       {data?.agent && !reading && <PaneImages paneId={id} />}
@@ -249,7 +252,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <>
             {(!data.launch || data.launch === "shell") && (
               <>
-                <Composer shell keyRow={(slots) => <TermKeys paneId={id} mods={mods} onMods={setMods} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${id}`} onSend={(line) => act(() => post(`${base}/termkey`, { line }))} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void act(() => post(`${base}/termkey`, { key })); }} />
+                <Composer shell keyRow={(slots) => <TermKeys paneId={id} mods={mods} onMods={setMods} onSent={followOutput} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${id}`} onSend={(line) => { followOutput(); return act(() => post(`${base}/termkey`, { line })); }} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); followOutput(); void act(() => post(`${base}/termkey`, { key })); }} />
               </>
             )}
             {data.launch && <OpenAgent where={data.launch} onOpen={(agent, model) => act(() => post(`${base}/open`, { agent, model: model ?? undefined }))} />}
