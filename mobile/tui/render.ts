@@ -40,6 +40,7 @@ import { deviceLines, devicesHint } from "./devices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
+import { PANE_BACKEND_NOTICE } from "./pane-backend.ts";
 import { routineNames } from "./routine-filter.ts";
 import { hintRows } from "./hint-rows.ts";
 import { attachPrompt } from "./attach.ts";
@@ -58,6 +59,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const notices = [
     app.autopilotUntil ? `⚡ Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : "",
     app.snoozeUntil ? `☾ ${snoozeNotice(app.snoozeUntil)}` : "",
+    app.inProcessPanes ? PANE_BACKEND_NOTICE : "",
   ].filter(Boolean);
   const ap = notices.length ? notices.join("  ") : null;
   const body = Math.max(3, h - 4 - spare);

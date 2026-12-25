@@ -2,6 +2,7 @@
 // is a call to the dashboard, and the next poll shows the result.
 
 import { paneTitle, projectOf } from "../web/src/logic.ts";
+import { panesInProcess } from "./pane-backend.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
@@ -164,6 +165,7 @@ export class App {
   quota: Quota | null = null;
   autopilotUntil: number | null = null;
   snoozeUntil: number | null = null;
+  inProcessPanes = false;
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
@@ -198,13 +200,14 @@ export class App {
   poll = coalesce(() => this.pollOnce());
 
   private async pollOnce(): Promise<void> {
-    const [panes, gates, runs, quota, ap, snooze] = await Promise.all([
+    const [panes, gates, runs, quota, ap, snooze, system] = await Promise.all([
       this.run(() => this.api.get<{ panes?: Pane[] } | Pane[]>("/api/panes")),
       this.run(() => this.api.get<{ gates: GateItem[] }>("/api/gates")),
       this.run(() => this.api.get<{ runs: RoutineRun[]; known?: KnownRoutine[] }>("/api/routines")),
       this.run(() => this.api.get<Quota>("/api/quota")),
       this.run(() => this.api.get<{ active: boolean; settings: { until: number | null } }>("/api/autopilot")),
       this.api.get<{ until?: unknown }>(SNOOZE_PATH).catch(() => undefined), // a missing answer keeps what the header shows
+      this.api.get<{ panes?: { backend?: unknown } }>("/api/system").catch(() => undefined),
     ]);
     if (panes) this.panes = Array.isArray(panes) ? panes : (panes.panes ?? []);
     if (gates) this.gates = gates.gates.filter((g) => g.status === "open");
@@ -212,6 +215,7 @@ export class App {
     if (quota) this.quota = quota;
     if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
     if (snooze) this.snoozeUntil = snoozeEnd(snooze);
+    if (system) this.inProcessPanes = panesInProcess(system);
     void this.loadSpend();
     if (this.tab === "monitor" && this.mode.k === "list") void this.loadMonitor(); // the list is the one thing here that moves while it is watched
     if (this.tab === "tasks" && this.mode.k === "list") void this.loadTasks();
