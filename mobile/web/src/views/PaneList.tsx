@@ -28,12 +28,13 @@ import { StewardDesk } from "../ui/StewardDesk.tsx";
 import { PaneName } from "../ui/PaneName.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
 import { ReplyFoot } from "../ui/ReplyFoot.tsx";
+import { cachedPrefs, fetchPrefs, setProjectPrefs, viOn, type TranslatePrefs } from "../translateLogic.ts";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { CodeRunTarget } from "../ui/CodeRun.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 
-function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapseAll: boolean; query: string; onChange: () => void }) {
+function PaneCard({ pane, collapseAll, query, onChange, prefs, onPrefs }: { pane: Pane; collapseAll: boolean; query: string; onChange: () => void; prefs: TranslatePrefs | null; onPrefs: (p: TranslatePrefs) => void }) {
   const hit = searchHit(pane, query);
   const sending = usePendingSends().some((i) => i.paneId === pane.paneId && i.state === "waiting");
   const last = pane.preview.split("\n").filter(Boolean).pop() ?? "";
@@ -46,6 +47,20 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
   useEffect(() => setOverride(null), [collapseAll]);
   const collapsed = override ?? collapseAll;
   const replyText = pane.lastReplyMd ?? pane.lastReply;
+  const project = projectOf(pane.cwd);
+  const wantVi = viOn(prefs, project);
+  const [vi, setVi] = useState<{ src: string; vi: string } | null>(null);
+  useEffect(() => {
+    if (!wantVi || !replyText) return void setVi(null);
+    let live = true;
+    void post<{ vi?: string }>("/api/translate", { text: replyText, project })
+      .then((r) => live && r.vi && setVi({ src: replyText, vi: r.vi }))
+      .catch(() => {}); // a dead helper leaves the card in English, which is the point
+    return () => {
+      live = false;
+    };
+  }, [wantVi, replyText, project]);
+  const shownReply = (vi && vi.src === replyText ? vi.vi : replyText) ?? "";
   const canCollapse = isCollapsibleReply(replyText);
   const clamp = collapsed && canCollapse;
   const pinned = pane.pinnedAt !== null;
@@ -149,10 +164,18 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           title={canCollapse ? (collapsed ? "Tap to expand reply" : "Tap to collapse reply") : undefined}
           onClick={onReplyClick}
         >
-          <CodeRunTarget.Provider value={{ paneId: pane.paneId }}><RichText text={replyText} /></CodeRunTarget.Provider>
+          <CodeRunTarget.Provider value={{ paneId: pane.paneId }}><RichText text={shownReply} /></CodeRunTarget.Provider>
         </div>
       )}
-      {replyText && <ReplyFoot paneId={pane.paneId} text={replyText} />}
+      {replyText && (
+        <ReplyFoot
+          paneId={pane.paneId}
+          text={replyText}
+          project={project}
+          vi={wantVi}
+          onLang={(next) => void setProjectPrefs(project, next).then(onPrefs).catch(() => {})}
+        />
+      )}
       {pane.ghost && !pane.busy && (
         <div className="actions">
           <button className="primary ghost-send" disabled={sending} onClick={sendGhost} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {sending ? "Sending\u2026" : pane.ghost}</button>
@@ -226,6 +249,11 @@ export function PaneList({ panes, error, reload }: Props) {
   const [projectFilter, setProjectFilter] = useKept<string | null>("panes.project", null);
   const [byProject, setByProject] = useStoredFlag("em-pi.panes.byProject", false);
   const [collapseReplies, setCollapseReplies] = useStoredFlag("em-pi.panes.collapseReplies", true);
+  // which projects read in Vietnamese: one fetch for the visit, updated by the cards' VI button
+  const [prefs, setPrefs] = useState<TranslatePrefs | null>(() => cachedPrefs());
+  useEffect(() => {
+    void fetchPrefs().then(setPrefs).catch(() => {});
+  }, []);
   const listed = useMemo(() => (panes ? filterPanes(panes, showAll) : []), [panes, showAll]);
   const projects = useMemo(() => groupPanes(sortPanes(listed)), [listed]);
   // The chip row keeps the order it first had this visit, also across opening a pane and coming back.
@@ -347,10 +375,10 @@ export function PaneList({ panes, error, reload }: Props) {
         ? groupPanes(visible).map((g) => (
             <section key={g.key} className="pane-group" aria-label={g.title}>
               <h2 className="group-title">{g.title}<span className="sub">{g.panes.length}{g.waiting > 0 ? ` · ${g.waiting} need you` : ""}</span></h2>
-              {g.panes.map((p) => <PaneCard key={p.paneId} pane={p} collapseAll={collapseReplies} query={query} onChange={reload} />)}
+              {g.panes.map((p) => <PaneCard key={p.paneId} pane={p} collapseAll={collapseReplies} query={query} onChange={reload} prefs={prefs} onPrefs={setPrefs} />)}
             </section>
           ))
-        : visible.map((p) => <PaneCard key={p.paneId} pane={p} collapseAll={collapseReplies} query={query} onChange={reload} />)}
+        : visible.map((p) => <PaneCard key={p.paneId} pane={p} collapseAll={collapseReplies} query={query} onChange={reload} prefs={prefs} onPrefs={setPrefs} />)}
     </>
   );
 }

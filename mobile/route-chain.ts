@@ -19,6 +19,7 @@ import { handleUpload } from "./upload-routes.ts";
 import { handleMonitor } from "./monitor-routes.ts";
 import { handleSteward } from "./steward-routes.ts";
 import { handleRouter } from "./router-routes.ts";
+import { handleTranslate } from "./translate-routes.ts";
 import { handleConsole } from "./console-routes.ts";
 import { handleConsoleHistory } from "./console-history-routes.ts";
 import { handleExplorer } from "./explorer-routes.ts";
@@ -91,6 +92,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleUpload(req, url, token)) ??
     (await handleSteward(req, url, token)) ??
     (await handleRouter(req, url, token)) ??
+    (await handleTranslate(req, url, token)) ??
     (await handleMonitor(req, url, token)) ??
     (await handlePins(req, url, token)) ??
     (await handleSnippets(req, url, token)) ??
