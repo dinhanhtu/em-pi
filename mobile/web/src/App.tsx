@@ -56,7 +56,9 @@ export function App() {
   // A failed, stuck or refused routine waits on you like a question does, and its push can be missed, so the badge counts it too.
   const routines = usePoll<{ runs: RoutineRun[]; bad?: unknown[] }>(document.visibilityState !== "hidden" ? "/api/routines" : null, 60_000);
   const refused = routines.data?.bad?.length ?? 0;
-  const inbox = inboxCount(openGates, routines.data?.runs ?? [], refused);
+  const osNotices = usePoll<{ unread: number }>(document.visibilityState !== "hidden" ? "/api/os-notices" : null, 60_000);
+  const unreadNotices = osNotices.data?.unread ?? 0;
+  const inbox = inboxCount(openGates, routines.data?.runs ?? [], refused, Date.now(), unreadNotices);
 
   const needsYou = waiting + inbox;
   useEffect(() => {
@@ -105,7 +107,7 @@ export function App() {
       <header className="topbar">
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
-        <button className="icon-btn" data-track="Inbox" aria-label={inboxLabel(openGates, routines.data?.runs ?? [], refused)} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
+        <button className="icon-btn" data-track="Inbox" aria-label={inboxLabel(openGates, routines.data?.runs ?? [], refused, Date.now(), unreadNotices)} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
         <button className="icon-btn" data-track="Monitor" aria-label="Monitor: every pane, resources, issues and tomorrow's plan" title="Monitor" onClick={() => go("#/monitor")}><GaugeIcon /></button>
         <button className="icon-btn" data-track="This PC" aria-label="This PC: screen, volume, display" title="This PC" onClick={() => go("#/pc")}><MonitorIcon /></button>
         <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>

@@ -35,6 +35,7 @@ import { paneSnapshot } from "./snapshot.ts";
 import { handleTerminal, terminalSocket, type WsData } from "./terminal-routes.ts";
 import { takeWatch } from "./pane-watches.ts";
 import { CommandWatch } from "./command-watch.ts";
+import { OsNoticeListener } from "./os-notice-listener.ts";
 import { finishNote, onRunFinish } from "./console-runs.ts";
 import { queue } from "./queued.ts";
 import { startQueueRunner } from "./queue-start.ts";
@@ -97,6 +98,7 @@ new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true
 startQueueRunner(queue(), deliver);
 new GateWatch(deliver).start();
 new CommandWatch(deliver).start();
+new OsNoticeListener().start(); // the desktop's own notifications, for the Inbox
 // A long command run from the phone's Console announces itself when it ends, the same way a watched pane does.
 onRunFinish((r) => {
   void deliver({ title: `Console finished · ${basename(r.cwd)}`, body: finishNote(r), paneId: r.paneId, tag: `console-${r.id}`, kind: "finish" });

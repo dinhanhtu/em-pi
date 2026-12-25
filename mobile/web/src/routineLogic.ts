@@ -220,17 +220,17 @@ export const fileName = (path: string): string => path.split("/").pop() ?? path;
 const isFailedRun = (r: RoutineRun): boolean => r.status === "failed";
 const isStuckRun = (r: RoutineRun, now = Date.now()): boolean => liveNote(r, now)?.tone === "stuck";
 
-/** What the header's Inbox button counts: open questions plus routines whose latest run failed, both waiting on you. */
-export function inboxCount(questions: number, runs: RoutineRun[], refused = 0, now = Date.now()): number {
-  return questions + refused + runs.filter((r) => isFailedRun(r) || isStuckRun(r, now)).length;
+/** What the header's Inbox button counts: open questions plus routines whose latest run failed, both waiting on you, and the PC's unread notifications. */
+export function inboxCount(questions: number, runs: RoutineRun[], refused = 0, now = Date.now(), notices = 0): number {
+  return questions + refused + notices + runs.filter((r) => isFailedRun(r) || isStuckRun(r, now)).length;
 }
 
 /** The button's screen-reader name, which says what the number is made of. A stuck run is one the card shows in red: nothing is running it. */
-export function inboxLabel(questions: number, runs: RoutineRun[], refused = 0, now = Date.now()): string {
+export function inboxLabel(questions: number, runs: RoutineRun[], refused = 0, now = Date.now(), notices = 0): string {
   const failed = runs.filter(isFailedRun).length;
   const stuck = runs.filter((r) => isStuckRun(r, now)).length;
   const n = (c: number, one: string, many: string) => c > 0 && `${c} ${c === 1 ? one : many}`;
-  const parts = [n(questions, "routine question waiting", "routine questions waiting"), n(failed, "failed routine", "failed routines"), n(stuck, "stuck routine", "stuck routines"), n(refused, "routine file em refuses", "routine files em refuses")].filter(Boolean);
+  const parts = [n(questions, "routine question waiting", "routine questions waiting"), n(failed, "failed routine", "failed routines"), n(stuck, "stuck routine", "stuck routines"), n(refused, "routine file em refuses", "routine files em refuses"), n(notices, "unread PC notification", "unread PC notifications")].filter(Boolean);
   return parts.length ? `Inbox, ${parts.join(", ")}` : "Inbox";
 }
 

@@ -85,6 +85,12 @@ describe("the Inbox button", () => {
     expect(inboxLabel(0, [])).toBe("Inbox");
   });
 
+  test("unread PC notifications count in the number and the name", () => {
+    expect(inboxCount(1, runs, 0, Date.now(), 4)).toBe(7);
+    expect(inboxLabel(0, [], 0, Date.now(), 1)).toBe("Inbox, 1 unread PC notification");
+    expect(inboxLabel(0, [], 0, Date.now(), 3)).toBe("Inbox, 3 unread PC notifications");
+  });
+
   test("also counts a run nothing is running and a file em refuses, which no push announces", () => {
     const late = NOW + 31 * 60_000;
     const stuck = run({ routine: "s", status: "running", live: false });

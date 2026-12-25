@@ -1120,6 +1120,8 @@ storage, a hand-edited line) opens Panes as if nothing was kept (`adoptDeepLink`
 
 **OK all.** When two or more open Inbox questions only offer *OK*, a button above them says *OK all N* and answers them one after another. It stops at the first one the server refuses and shows why, so the rest stay on the list for you to read (`AckAll`, `ackGates` and `answerEach`). A question with other options never counts.
 
+**From your PC.** While the server runs it listens on the desktop's session bus (`busctl --user monitor`, `os-notice-listener.ts`) and keeps every desktop notification (Teams, mail, whatever the notification daemon shows) for 14 days or 300, in `~/.config/em-pi/os-notices.json`. The Inbox lists them under *From your PC*: tick some (or *Select all*), *Mark N read*, and the read ones fold into *Read · N* with *Clear read*. Unread ones count in the Inbox button's number. `GET /api/os-notices`, `POST /api/os-notices/read` `{ids, read?}`, `POST /api/os-notices/clear` (write token). Notifications that arrive while the server is down are not recorded.
+
 - **Panes**: agent panes sorted *needs you*, *idle* (finished, waiting for your next prompt), *working* (most recent first),
   each with its last omp prompt. Status is a heuristic: output changing in the
   last 4 s is *working*; quiet output whose last lines ask a question (`y/n`,

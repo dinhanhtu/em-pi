@@ -1,4 +1,4 @@
-// The desktop notifications the PC's voice agent forwards (Teams, chat, mail, whatever the notification daemon shows), kept for
+// The desktop notifications os-notice-listener.ts hears on the PC (Teams, chat, mail, whatever the notification daemon shows), kept for
 // the Inbox so they can be read later and marked read in a batch. Private to the owner (the texts quote messages); at most MAX
 // entries, none older than two weeks. Unlike alert-log.ts these are not pushes of ours: they only wait here.
 

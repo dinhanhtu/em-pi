@@ -53,10 +53,10 @@ describe("os notice routes", () => {
     new Request(`http://x${path}`, { method: "POST", headers: auth ? { authorization: "Bearer tok" } : {}, body: JSON.stringify(body) });
   const call = (req: Request, log: OsNoticeLog) => handleOsNotices(req, new URL(req.url), "tok", log);
 
-  test("an anonymous post is refused, a bad ids list is a 400, and a forward then a bulk mark round-trips", async () => {
+  test("an anonymous mark is refused, a bad ids list is a 400, and a bulk mark round-trips", async () => {
     const log = new OsNoticeLog(file(), () => 10_000);
-    expect((await call(post("/api/os-notices", { title: "hi" }, false), log))?.status).toBe(401);
-    expect(await (await call(post("/api/os-notices", { app: "Teams", title: "hi", body: "there" }), log))?.json()).toEqual({ ok: true, added: true });
+    log.add({ app: "Teams", title: "hi", body: "there" });
+    expect((await call(post("/api/os-notices/read", { ids: [] }, false), log))?.status).toBe(401);
     expect((await call(post("/api/os-notices/read", { ids: "all" }), log))?.status).toBe(400);
     const id = log.list()[0]!.id;
     expect(await (await call(post("/api/os-notices/read", { ids: [id] }), log))?.json()).toEqual({ ok: true, changed: 1 });
