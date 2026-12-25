@@ -51,7 +51,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
       {error && <div className="error" role="alert">{error}</div>}
       {paneId && base ? (
         <>
-          <Screen text={screen.data?.lines ?? ""} />
+          <Screen text={screen.data?.lines ?? ""} wrap />
           <Composer shell keyRow={(slots) => <TermKeys paneId={paneId} mods={mods} onMods={setMods} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${paneId}`} onSend={(line) => send({ line })} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void send({ key }); }} />
         </>
       ) : !error && <div className="notice">Opening a shell in {project}…</div>}
