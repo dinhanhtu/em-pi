@@ -43,7 +43,10 @@ const START_GRACE_MS = 90_000;
 /** What is left on the account a pane uses. An omp pane that does not say which of several Anthropic accounts it is on counts with the best of them, so only a run where every candidate is low is stopped. */
 export function paneWindows(p: MonPane, snap: QuotaSnapshot, active = readActive(p.paneId)): QuotaWindow[] {
   const a = accountFor(p.agent, p.agent === "omp" ? active : null, snap);
-  if (a.provider === "alibaba-token-plan") return snap.providers.find((x) => x.id === "alibaba")?.windows ?? [];
+  if (a.provider === "alibaba-token-plan") {
+    const plan = snap.providers.find((x) => x.id === "alibaba");
+    return plan && plan.staleAt === undefined ? plan.windows : []; // an old reading must not stop a run
+  }
   if (a.windows.length) return a.windows;
   const best = new Map<string, QuotaWindow>();
   for (const c of a.candidates ?? []) for (const w of c.windows) if (!best.has(w.key) || w.remaining > best.get(w.key)!.remaining) best.set(w.key, w);

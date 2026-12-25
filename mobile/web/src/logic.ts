@@ -243,7 +243,7 @@ return providers
 const w = p.windows.reduce((a, b) => (b.remaining < a.remaining ? b : a));
 const pct = w.remaining < 10 ? w.remaining.toFixed(1) : String(Math.round(w.remaining));
 const name = p.windows.length > 1 ? `${w.label ?? w.key} ` : "";
-return { id: p.id, label: p.label, text: `${name}${pct}%`, tone: quotaTone(w.remaining) };
+return { id: p.id, label: p.label, text: `${name}${pct}%${p.staleAt === undefined ? "" : " stale"}`, tone: quotaTone(w.remaining) };
 })
 .sort((a, b) => rank[a.tone] - rank[b.tone]);
 }

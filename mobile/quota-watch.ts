@@ -38,6 +38,7 @@ export function lowWindows(snap: QuotaSnapshot, seen: Seen, limit = DEFAULT_LEVE
   const next: Seen = { ...seen };
   const due: LowWindow[] = [];
   for (const p of snap.providers) {
+    if (p.staleAt !== undefined) continue; // an old reading says nothing about now
     for (const w of p.windows) {
       if (w.remaining > limit) continue;
       const key = `${p.id}|${w.key}`;

@@ -19,6 +19,7 @@ export interface QuotaProvider {
   label: string;
   accountId?: string; // the provider account these numbers are for, when the cache says
   email?: string; // who it belongs to, for the omp accounts (the cache has none for Claude)
+  staleAt?: number; // unix seconds the numbers were read, set only when they are the last known and not a current reading
   windows: QuotaWindow[];
 }
 

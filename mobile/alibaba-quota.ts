@@ -2,12 +2,15 @@
 // status-bar quota cache. omp already reads it from the Qwen Cloud console; this asks `omp usage --json`,
 // keeps the answer for five minutes, and hands the strip one "month" window. omp holds the credential.
 
+import { Database } from "bun:sqlite";
 import { readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { CONFIG_DIR } from "./auth.ts";
 import type { QuotaProvider } from "./quota.ts";
 
 const CACHE = () => process.env.EM_PI_ALIBABA_QUOTA ?? join(CONFIG_DIR, "alibaba-quota.json");
+const OMP_DB = () => process.env.EM_PI_OMP_AUTH_DB ?? join(homedir(), ".omp", "agent", "agent.db");
 
 /** Re-asking costs an `omp usage` run (a couple of seconds), and the plan moves by fractions of a percent a day. */
 export const ALIBABA_TTL_MS = 5 * 60_000;
@@ -32,16 +35,39 @@ export function parseAlibaba(payload: unknown): { label: string; provider: Quota
     const window = obj(limit.window);
     const resetsMs = num(window?.resetsAt);
     const label = (typeof window?.label === "string" && window.label) || (typeof limit.label === "string" && limit.label) || "credits";
-    return {
-      label,
-      provider: {
-        id: "alibaba",
-        label: "Alibaba",
-        windows: [{ key: "month", label, remaining: Math.min(100, Math.max(0, remaining)), resetsAt: resetsMs === null ? null : Math.round(resetsMs / 1000) }],
-      },
-    };
+    return { label, provider: planProvider(label, remaining, resetsMs) };
   }
   return null;
+}
+
+function planProvider(label: string, remaining: number, resetsMs: number | null, staleAtMs?: number): QuotaProvider {
+  return {
+    id: "alibaba",
+    label: "Alibaba",
+    ...(staleAtMs === undefined ? {} : { staleAt: Math.round(staleAtMs / 1000) }),
+    windows: [{ key: "month", label, remaining: Math.min(100, Math.max(0, remaining)), resetsAt: resetsMs === null ? null : Math.round(resetsMs / 1000) }],
+  };
+}
+
+/**
+ * omp writes every good reading of the plan into its auth database. When the console cannot be read now (the stored
+ * cookie expired), the newest such row is the last number known; it is shown marked stale, and dropped once its
+ * billing window has reset because the number then describes a month that is over.
+ */
+export function lastKnownAlibaba(file = OMP_DB(), now = Date.now()): QuotaProvider | null {
+  let db: Database | null = null;
+  try {
+    db = new Database(file, { readonly: true });
+    const row = db
+      .query("SELECT recorded_at, label, used_fraction, resets_at FROM usage_history WHERE provider = 'alibaba-token-plan' AND used_fraction IS NOT NULL ORDER BY id DESC LIMIT 1")
+      .get() as { recorded_at: number; label: string; used_fraction: number; resets_at: number | null } | null;
+    if (!row || (row.resets_at !== null && row.resets_at <= now)) return null;
+    return planProvider(row.label || "credits", (1 - row.used_fraction) * 100, row.resets_at, row.recorded_at);
+  } catch {
+    return null;
+  } finally {
+    db?.close();
+  }
 }
 
 export interface AlibabaRead {
@@ -59,11 +85,13 @@ export function readAlibaba(file = CACHE(), now = Date.now()): AlibabaRead | nul
     const w = Array.isArray(p?.windows) ? obj(p.windows[0]) : null;
     const remaining = num(w?.remaining);
     if (!w || remaining === null) return { at, provider: null };
+    const staleAt = num(p!.staleAt);
     return {
       at,
       provider: {
         id: String(p!.id),
         label: String(p!.label),
+        ...(staleAt === null ? {} : { staleAt }),
         windows: [{ key: "month", label: typeof w.label === "string" ? w.label : "credits", remaining, resetsAt: num(w.resetsAt) }],
       },
     };
@@ -85,7 +113,7 @@ export function refreshAlibaba(now = Date.now()): Promise<AlibabaRead | null> {
       const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]).finally(() => clearTimeout(timer));
       if (code === 0) {
         const parsed = parseAlibaba(JSON.parse(out));
-        const next = { at: Date.now(), provider: parsed?.provider ?? null };
+        const next = { at: Date.now(), provider: parsed?.provider ?? lastKnownAlibaba() };
         try {
           writeFileSync(CACHE(), JSON.stringify(next), { mode: 0o600 });
         } catch {

@@ -47,7 +47,10 @@ export function QuotaStrip() {
         <div className="quota-body">
           {data.providers.filter((p) => p.windows.length > 0).map((p) => (
             <div className="quota-row" key={p.id}>
-              <span className="quota-name">{p.label}</span>
+              <span className="quota-name">
+                {p.label}
+                {p.staleAt !== undefined && <span className="quota-old" title="omp cannot read this plan now; these are the last numbers it saw">stale · read {timeAgo(p.staleAt * 1000)} ago</span>}
+              </span>
               {p.windows.map((w) => <Meter key={w.key} w={w} />)}
             </div>
           ))}

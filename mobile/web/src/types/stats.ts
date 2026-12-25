@@ -77,6 +77,8 @@ export interface QuotaWindow {
 export interface QuotaProvider {
   id: string;
   label: string;
+  /** Unix seconds the numbers were read, set only when they are the last known and not a current reading. */
+  staleAt?: number;
   windows: QuotaWindow[];
 }
 
