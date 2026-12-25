@@ -5,6 +5,7 @@ import { NO_MODS, type Mods } from "../keys.ts";
 import { paneGone } from "../logic.ts";
 import type { Screen as ScreenData } from "../types.ts";
 import { Composer } from "./Composer.tsx";
+import { trimBlankTail } from "../screenTail.ts";
 import { Screen } from "./Screen.tsx";
 import { TermKeys } from "./TermKeys.tsx";
 
@@ -54,7 +55,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
       {error && <div className="error" role="alert">{error}</div>}
       {paneId && base ? (
         <>
-          <Screen text={screen.data?.lines ?? ""} wrap follow={follow} />
+          <Screen text={trimBlankTail(screen.data?.lines ?? "")} wrap follow={follow} />
           <Composer shell keyRow={(slots) => <TermKeys paneId={paneId} mods={mods} onMods={setMods} onSent={() => { followOutput(); window.setTimeout(() => screen.reload(), 300); }} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${paneId}`} onSend={(line) => send({ line })} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void send({ key }); }} />
         </>
       ) : !error && <div className="notice">Opening a shell in {project}…</div>}
