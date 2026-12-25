@@ -33,4 +33,8 @@ describe("splitReplyMode", () => {
     expect(splitReplyMode("fix it [mode: chat]")).toEqual({ mode: null, body: "fix it [mode: chat]" });
     expect(splitReplyMode("[mode: loud] hi")).toEqual({ mode: null, body: "[mode: loud] hi" });
   });
+  test("a note behind the @refs of an attached send is still a chip, and the refs stay in the text", () => {
+    expect(splitReplyMode("@/home/travis/.cache/em-pi/uploads/a.jpg [mode: chat, under 100 words, answer in English] push")).toEqual({ mode: "chat", body: "@/home/travis/.cache/em-pi/uploads/a.jpg push" });
+    expect(splitReplyMode("@a.jpg\n@b.txt\n[mode: routine] do it")).toEqual({ mode: "routine", body: "@a.jpg\n@b.txt\ndo it" });
+  });
 });

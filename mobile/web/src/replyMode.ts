@@ -39,7 +39,8 @@ export function withReplyMode(text: string, mode: ReplyMode): string {
   return `${note} ${body}`;
 }
 
-const NOTE_AT_START = /^\[mode: (explain|chat|routine)[^\]]*\]\s*/;
+// An attached send puts its `@path` refs in front of the note (`Composer`, `lineOf`), so the note may sit behind them.
+const NOTE_AT_START = /^((?:@\S+[ \n]*)*)\[mode: (explain|chat|routine)[^\]]*\][ \n]*/;
 
 /** What omp's input hook leaves of the note in the transcript: the chip's own glyph and label, as the status line shows it. */
 export const replyModeChip = (mode: ReplyMode): string => `${REPLY_MODE_GLYPH[mode]} ${REPLY_MODE_LABEL[mode]}`;
@@ -51,7 +52,7 @@ const CHIP_AT_START = new RegExp(`^(${REPLY_MODES.map((m) => replyModeChip(m)).j
  */
 export function splitReplyMode(text: string): { mode: ReplyMode | null; body: string } {
   const m = NOTE_AT_START.exec(text);
-  if (m) return { mode: m[1] as ReplyMode, body: text.slice(m[0].length) };
+  if (m) return { mode: m[2] as ReplyMode, body: m[1] + text.slice(m[0].length) };
   const c = CHIP_AT_START.exec(text);
   return c ? { mode: REPLY_MODES.find((x) => replyModeChip(x) === c[1])!, body: text.slice(c[0].length) } : { mode: null, body: text };
 }
