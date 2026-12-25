@@ -35,6 +35,7 @@ import { copyToClipboard } from "./clipboard.ts";
 import { exportSession } from "./copy-session.ts";
 import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
+import { handoverAsk, handoverTarget } from "./handover.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
@@ -411,6 +412,12 @@ export class App {
     this.startPane(`Hand "${s.title || s.project}" over to ${to}? (y/n)`, `/api/sessions/${encodeURIComponent(s.id)}/handover`, { to }, (id) => `Started ${to} in pane ${id}.`);
   }
 
+  private handoverPane(m: Extract<Mode, { k: "read" }>, which: 0 | 1): void {
+    const t = handoverTarget(m.back?.k === "pane" ? this.paneAgent(m.back.id) : null, which);
+    if ("refuse" in t) return this.say(t.refuse, true);
+    this.startPane(handoverAsk(m.title.replace(/ · transcript$/, ""), t.to), `/api/sessions/${encodeURIComponent(m.id)}/handover`, { to: t.to }, (id) => `Started ${t.to} in pane ${id}.`);
+  }
+
   private resume(): void {
     const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
     if (!s) return;
@@ -685,6 +692,7 @@ export class App {
     } else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
     else if (k === "p" && !m.back) await this.openSessionPane(m.id);
     else if (k === "s") await this.openSubAgents(m);
+    else if ((k === "h" || k === "H") && m.back?.k === "pane") this.handoverPane(m, k === "h" ? 0 : 1);
     else if (k === "y") await this.copySession(m);
     else if (k === "o") await this.older();
   }

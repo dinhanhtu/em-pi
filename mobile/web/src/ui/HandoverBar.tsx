@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
+import { HANDOVER_TO } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 
-const OTHERS: Record<string, ("omp" | "agy")[]> = { omp: ["agy"], agy: ["omp"], claude: ["omp", "agy"] };
 
 /**
  * Continues this session in another agent, in a new tmux window in the same folder, and opens that pane here. The other agent
@@ -17,7 +17,7 @@ export function HandoverBar({ id, agent, onError }: { id: string; agent: string;
     const t = setTimeout(() => setState(null), 4000);
     return () => clearTimeout(t);
   }, [state]);
-  const targets = OTHERS[agent] ?? [];
+  const targets = HANDOVER_TO[agent] ?? [];
   if (targets.length === 0) return null;
 
   const press = async (to: string) => {

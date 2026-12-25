@@ -785,3 +785,6 @@ export function isCollapsibleReply(text: string | null | undefined): boolean {
   if (!text) return false;
   return text.includes("\n") || text.length > 110;
 }
+
+/** The agents a session can be continued in, by the agent it runs in (omp or agy; the phone's HandoverBar and the text client's `h`). */
+export const HANDOVER_TO: Record<string, ("omp" | "agy")[]> = { omp: ["agy"], agy: ["omp"], claude: ["omp", "agy"] };
