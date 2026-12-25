@@ -21,6 +21,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
+import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
 import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
@@ -1300,6 +1301,7 @@ export class App {
     else if (k === "X") this.closeOpen(m.id);
     else if (RELAUNCH_KEYS[k]) this.askRelaunch(m, RELAUNCH_KEYS[k]);
     else if (k === "P") await this.openPin(m);
+    else if (k === "D") await this.askAccount(m);
     else if (k === ";") await this.openSnippets(m);
     else if (k === "T") {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
@@ -1723,6 +1725,24 @@ export class App {
     }
   }
 
+  /** The phone's "Ask omp which account": only an omp that published none, and only when idle, so a busy one is waited out in the background. */
+  private async askAccount(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    if (this.paneAgent(m.id) !== "omp") return this.say("Only an omp pane can be asked which account it uses.", true);
+    if (this.pinFor === m.id) return this.say(detectWaiting, true);
+    const path = `/api/panes/${encodeURIComponent(m.id)}/account`;
+    const acc = await this.run(() => this.api.get<PaneAccount>(path));
+    if (!acc || this.mode !== m) return;
+    if (!canAsk(acc)) return this.say(detectedNote(acc) ?? "omp already says which account it uses: there is nothing to ask.", true);
+    this.pinFor = m.id;
+    const left = () => this.mode.k !== "pane" || this.mode.id !== m.id;
+    let told = false;
+    const end = await this.run(() => detectAccount(this.api, m.id, { stopped: left, onWaiting: () => told || ((told = true), this.say(detectWaiting)) }));
+    this.pinFor = null;
+    if (end === "done") this.say("Asked omp: it pinned the account it was using to the session.");
+    else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press D again when it is idle.", true);
+    else if (end === "stopped") this.say("Left the pane: omp was not asked.", true);
+    if (!left()) await this.peek();
+  }
 
   /** Choose with the arrows, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
   private async pinBoxKey(m: Extract<Mode, { k: "pane" }>, box: PinBox, k: string): Promise<void> {
