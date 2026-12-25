@@ -22,6 +22,7 @@ const styleOf = (s: Span["style"]): React.CSSProperties => {
  * them instead, at 12 to 16 px: a narrow screen still grows to fill the width.
  * `bump` makes the text bigger or smaller than that, so a larger size scrolls sideways.
  * The text stays natively selectable, so a long press selects and copies it.
+ * `follow` going up scrolls to the latest line and keeps following, as after running a command.
  * With `find`, the matches are marked and the screen stops following new output; `find.focus` changes each time the
  * current match should be scrolled into view (a step or a new query), not on every refresh.
  */
@@ -32,7 +33,7 @@ export interface Find {
   focus: number;
 }
 
-export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: string; wrap?: boolean; bump?: number; find?: Find; boxRef?: React.RefObject<HTMLPreElement | null> }) {
+export function Screen({ text, wrap = false, bump = 0, find, boxRef, follow = 0 }: { text: string; wrap?: boolean; bump?: number; find?: Find; boxRef?: React.RefObject<HTMLPreElement | null>; follow?: number }) {
   const own = useRef<HTMLPreElement>(null);
   const box = boxRef ?? own;
   const pinned = useRef(true);
@@ -43,7 +44,11 @@ export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: s
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setWidth(el.clientWidth - 24); // minus the left and right padding
+    const measure = () => {
+      setWidth(el.clientWidth - 24); // minus the left and right padding
+      // A shorter box (the keyboard opened) leaves the bottom behind unless a reader at the bottom is carried along.
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -57,10 +62,15 @@ export function Screen({ text, wrap = false, bump = 0, find, boxRef }: { text: s
   // positions are counted in the whole text.
   const shown = wrap && !find ? clipRules(text, colsFor(width, size)) : text;
 
+  // `follow` goes up when the reader acts on the screen (runs a command): from then on its output is followed even if
+  // they had scrolled up to read, and the new text arrives a moment later, so the pin must outlast this render.
+  useEffect(() => {
+    if (follow) pinned.current = true;
+  }, [follow]);
   useEffect(() => {
     const el = box.current;
     if (el && pinned.current && !find) el.scrollTop = el.scrollHeight;
-  }, [text, find]);
+  }, [text, find, follow]);
 
   useEffect(() => {
     if (find) box.current?.querySelector("mark.current")?.scrollIntoView({ block: "center", inline: "center" });

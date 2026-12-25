@@ -16,6 +16,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
   const [paneId, setPaneId] = useState<string | null>(shells.get(project) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [mods, setMods] = useState<Mods>(NO_MODS);
+  const [follow, setFollow] = useState(0);
   const opening = useRef(false);
   const base = paneId ? `/api/panes/${encodeURIComponent(paneId)}` : null;
   const screen = usePoll<ScreenData>(base && `${base}/screen?lines=120&color=1`, 1500);
@@ -37,6 +38,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
 
   const send = async (body: { line?: string; key?: string }): Promise<void | false> => {
     if (!base) return false;
+    setFollow((n) => n + 1);
     try {
       await post(`${base}/termkey`, body);
       setError(null);
@@ -51,7 +53,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
       {error && <div className="error" role="alert">{error}</div>}
       {paneId && base ? (
         <>
-          <Screen text={screen.data?.lines ?? ""} wrap />
+          <Screen text={screen.data?.lines ?? ""} wrap follow={follow} />
           <Composer shell keyRow={(slots) => <TermKeys paneId={paneId} mods={mods} onMods={setMods} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${paneId}`} onSend={(line) => send({ line })} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void send({ key }); }} />
         </>
       ) : !error && <div className="notice">Opening a shell in {project}…</div>}
