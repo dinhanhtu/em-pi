@@ -244,6 +244,7 @@ export function discussPrompt(m: Monitor, plan: Plan, message: string, quota: Qu
   });
   const talk = (plan.chat ?? []).slice(-8).map((t) => `${t.from === "you" ? "Person" : "You"}: ${cut(t.text, 300)}`);
   return `You are talking with a person about the plan for ${plan.for}, which they will give to coding agents in tmux panes. You only talk and revise the plan: you cannot run commands or message any agent.
+Always write the reply in English, whatever language the person writes in.
 Reply with JSON only, no Markdown fences, in this shape:
 {"reply":"<at most 80 words of plain sentences: answer, or say what you changed>","lines":[...]}
 Include "lines" only when the plan must change, and then give the WHOLE revised list, each as {"task":"<the task text or id as listed>","project":"<project>","minutes":<estimate>,"stage":<1-9>,"pane":<number from the pane list, or null to let the system choose>,"why":"<at most 15 words>","skip":<true or false>}. Leave "lines" out to keep the plan as it is.

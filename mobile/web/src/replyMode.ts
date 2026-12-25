@@ -13,16 +13,16 @@ export const REPLY_MODE_LABEL: Record<ReplyMode, string> = { explain: "Explain",
 export const REPLY_MODE_GLYPH: Record<ReplyMode, string> = { explain: "◆", chat: "●", routine: "▲" };
 
 export const REPLY_MODE_HINT: Record<ReplyMode, string> = {
-  explain: "Full answers: sections, lists, reasons, the checks run.",
-  chat: "Short plain replies, under 100 words.",
-  routine: "No chat; one final report. Says why if it needs you.",
+  explain: "Full answers in English: sections, lists, reasons, the checks run.",
+  chat: "Short plain replies in English, under 100 words.",
+  routine: "No chat; one final report in English. Says why if it needs you.",
 };
 
 /** One line, put before the message. */
 const NOTE: Record<ReplyMode, string> = {
-  explain: "[mode: explain]",
-  chat: "[mode: chat, under 100 words]",
-  routine: "[mode: routine, no text until the final report; say why only if you need me]",
+  explain: "[mode: explain, answer in English]",
+  chat: "[mode: chat, under 100 words, answer in English]",
+  routine: "[mode: routine, no text until the final report; say why only if you need me; answer in English]",
 };
 
 export const replyModeKey = (paneId: string): string => `reply-mode:${paneId}`;

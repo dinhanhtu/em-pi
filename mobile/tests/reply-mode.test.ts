@@ -7,6 +7,7 @@ describe("withReplyMode", () => {
       const out = withReplyMode("  fix the build ", m);
       expect(out.startsWith(`[mode: ${m}`)).toBe(true);
       expect(out.endsWith("] fix the build")).toBe(true);
+      expect(out).toContain("answer in English");
       expect(out).not.toContain("\n");
     }
   });
@@ -15,7 +16,7 @@ describe("withReplyMode", () => {
   });
   test("a message that already starts with a note gets the chosen mode's note, not a second one", () => {
     expect(withReplyMode(withReplyMode("yes push it", "chat"), "chat")).toBe(withReplyMode("yes push it", "chat"));
-    expect(withReplyMode(withReplyMode("yes push it", "chat"), "explain")).toBe("[mode: explain] yes push it");
+    expect(withReplyMode(withReplyMode("yes push it", "chat"), "explain")).toBe("[mode: explain, answer in English] yes push it");
   });
   test("a slash or bang command and an empty message are left alone", () => {
     expect(withReplyMode("/compact", "routine")).toBe("/compact");
