@@ -1,6 +1,6 @@
 import { pieces } from "./speechText.ts";
 
-// The natural voice the host makes (Piper, see mobile/tts.ts): the page asks for one short piece of text at a time, plays each
+// The natural voice the host makes (Piper for English, VieNeu for Vietnamese, see mobile/tts.ts): the page asks for one short piece of text at a time, plays each
 // as it arrives, and fetches the next while one plays. Anything that goes wrong (no host voice, a slow or failed request, a
 // browser that will not play sound unasked) hands that piece to the device's own voice, so nothing is left unread.
 // Typed with local interfaces, not the DOM lib, because the server's type check reads this file through its tests.
@@ -41,6 +41,7 @@ const live = new Set<() => void>(); // the end callbacks of readings not yet fin
 async function fetchClip(text: string): Promise<string | null> {
   try {
     const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+    if (r.status === 501) return null; // no host voice for this piece's language: the device reads it, and the host stays in use
     if (!r.ok) throw new Error(String(r.status));
     return URL.createObjectURL(await r.blob());
   } catch {
