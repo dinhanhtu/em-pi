@@ -72,10 +72,19 @@ export function LabelBar({ initial, onSave, onCancel }: { initial: string; onSav
   );
 }
 
-/** A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read. */
-export function RunOutput({ text, running, onLift, query, cur, only }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean }) {
+/**
+ * A run's output box. A running command's box follows its end while it is scrolled to the end; scrolled up, it holds still so older output can be read.
+ * `sent` goes up when an answer is sent to the command: its reply prints at the end, so the box follows again.
+ */
+export function RunOutput({ text, running, onLift, query, cur, only, sent }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean; sent: number }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || sent === 0) return;
+    follow.current = true;
+    el.scrollTop = el.scrollHeight;
+  }, [sent]);
   useLayoutEffect(() => {
     const el = box.current;
     if (el && running && follow.current) el.scrollTop = el.scrollHeight;
@@ -86,9 +95,12 @@ export function RunOutput({ text, running, onLift, query, cur, only }: { text: s
 }
 
 /** An answer to the command that is running: a prompt such as y/n waits on it, and Ctrl-D ends a command that reads until the end. */
-export function RunInput({ url, onError }: { url: string; onError: (m: string) => void }) {
+export function RunInput({ url, onError, onSent }: { url: string; onError: (m: string) => void; onSent: () => void }) {
   const [line, setLine] = useState("");
-  const send = (body: { line: string } | { eof: true }) => post(url, body).then(() => undefined, (e: Error) => onError(e.message));
+  const send = (body: { line: string } | { eof: true }) => {
+    onSent();
+    return post(url, body).then(() => undefined, (e: Error) => onError(e.message));
+  };
   return (
     <form className="run-input" onSubmit={(e) => { e.preventDefault(); void send({ line }).then(() => setLine("")); }}>
       <input type="text" aria-label="Answer the running command" placeholder="Answer…" value={line} onChange={(e) => setLine(e.target.value)} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />

@@ -83,10 +83,11 @@ export function ConsoleView({ id, project, above }: Owner) {
   // The log follows its end while the reader is at the end; scrolling up to read holds it still.
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const [answered, setAnswered] = useState(0); // goes up when an answer goes to a running command
   useLayoutEffect(() => {
     const el = log.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [list.data, terminal]);
+  }, [list.data, terminal, answered]);
   const history = runs.map((r) => r.command).reverse().filter((c, i, all) => all.indexOf(c) === i);
   const files = usePoll<{ files: RecentFile[] }>(recent ? `${base}/recent` : null);
 
@@ -271,8 +272,8 @@ export function ConsoleView({ id, project, above }: Owner) {
                 ))}
               </div>
             )}
-            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={(pre) => keepSel(r.id, pre)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} />}
-            {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} />}
+            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={(pre) => keepSel(r.id, pre)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} sent={answered} />}
+            {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} onSent={() => { follow.current = true; setAnswered((n) => n + 1); }} />}
             {r.shortened && full[r.id] === undefined && !folded.has(r.id) && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
             )}
