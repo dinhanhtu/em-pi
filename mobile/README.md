@@ -1261,6 +1261,8 @@ It only reports: the model runs with no tools and nothing is typed into the pane
 - `POST /api/panes/:id/steward` `{ask?, focus?, model?}` starts a job (needs the write token) and returns `{id}`.
 - `GET /api/steward/:id` returns `{state: working|done|failed, text?, error?, model}`; a job is kept 15 minutes.
 - Runs headless `omp -p --no-tools` (`EM_ROUTINE_OMP_BIN` overrides the binary), the way routine drafts do.
+- The report is always in English whatever language the ask or transcript is in, because the spoken voice is an English one; weak models
+  turn garbage when made to answer in Vietnamese, so translation stays a separate step (`/api/translate`, see *Vietnamese replies*).
 - `POST /api/steward` `{ask?, focus?, model?}` is the same for all agent panes at once (the desk above the pane list: who
   needs you, what is worth a look, and "which first?"); the job is polled on the same `GET /api/steward/:id`. A question that names
   a pane or project adds its transcript; the poll may carry `sends: [{paneId, name, text}]`, messages the steward proposes for panes

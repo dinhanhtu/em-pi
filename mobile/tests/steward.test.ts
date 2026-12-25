@@ -29,6 +29,7 @@ describe("prompt", () => {
     expect(p).toContain("Shall I push?");
     expect(p).toContain("Allow tool? [y/n]");
     expect(p).toContain("Report:");
+    expect(p).toContain("Always write in English");
   });
   test("a question replaces the report, and the focus is carried", () => {
     const p = prompt(facts, { ask: "did the tests pass?", focus: "failing tests" });
