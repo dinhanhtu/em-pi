@@ -37,6 +37,17 @@ describe("saved messages in an open pane", () => {
         list = [...list, snip];
         return { ok: true, snippet: snip };
       }
+      if (path === "/api/snippets/move") {
+        const b = body as { id: string; by: -1 | 1 | "top" }; // the fake holds the list in order and refuses the moves the server refuses
+        const i = list.findIndex((s) => s.id === b.id);
+        const j = b.by === "top" ? 0 : i + b.by;
+        if (i < 0 || j < 0 || j >= list.length || i === j) throw new Error("It cannot move that way.");
+        const rows = [...list];
+        if (b.by === "top") rows.unshift(...rows.splice(i, 1));
+        else [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+        list = rows;
+        return { ok: true, snippets: list };
+      }
       return { ok: true };
     }) as typeof api.post;
     api.put = (async (path: string, body: unknown) => {
@@ -73,6 +84,9 @@ describe("saved messages in an open pane", () => {
     expect(snippetKey(box, "x")).toEqual({ drop: saved[0]! });
     expect(snippetKey(box, "n")).toEqual({ add: true });
     expect(snippetKey(box, "m")).toEqual({ fix: saved[0]! });
+    expect(snippetKey(box, "K")).toEqual({ shift: saved[0]!, by: -1 });
+    expect(snippetKey(box, "J")).toEqual({ shift: saved[0]!, by: 1 });
+    expect(snippetKey(box, "T")).toEqual({ shift: saved[0]!, by: "top" });
     expect(snippetKey(box, "esc")).toBe("cancel");
     expect(startSnippets([saved[2]!], "em-pi")).toBeNull();
     const fix = { text: "keep", project: "", id: "a" };
@@ -219,6 +233,36 @@ describe("saved messages in an open pane", () => {
     await press(app, "enter", ";", "n", "s", "esc");
     expect(posts).toEqual([]);
     expect(renderApp(app).join("\n")).toContain("Saved (1/3) › continue");
+    list = saved;
+  });
+
+  test("J and K move the shown message, T puts it first, and the picker follows it", async () => {
+    posts.length = 0;
+    list = saved;
+    const app = make();
+    await app.poll();
+    await press(app, "enter", ";");
+    expect(renderApp(app).join("\n")).toContain("K/J move"); // the hint row lists the new keys
+    await press(app, "J");
+    expect(posts[0]).toEqual({ path: "/api/snippets/move", body: { id: "a", by: 1 } });
+    expect(renderApp(app).join("\n")).toContain("Saved (2/3) \u203a continue");
+    await press(app, "J"); // past "ship the other one", kept for another project: the list holds the whole order, this pane sees three
+    expect(renderApp(app).join("\n")).toContain("Saved (2/3) \u203a continue");
+    expect(app.toast?.text).toContain("another project");
+    expect(app.toast?.bad).not.toBe(true);
+    await press(app, "J");
+    expect(renderApp(app).join("\n")).toContain("Saved (3/3) \u203a continue");
+    await press(app, "K");
+    expect(renderApp(app).join("\n")).toContain("Saved (2/3) \u203a continue");
+    await press(app, "T");
+    expect(list[0]!.id).toBe("a"); // the whole list, not just the shown ones: "continue" first again
+    expect(renderApp(app).join("\n")).toContain("Saved (1/3) \u203a continue");
+    await press(app, "K");
+    expect(app.toast?.bad).toBe(true);
+    expect(app.toast?.text).toContain("cannot move");
+    expect(renderApp(app).join("\n")).toContain("Saved (1/3) \u203a continue"); // the picker stayed open on it
+    await press(app, "enter");
+    expect(posts.at(-1)).toEqual({ path: "/api/panes/%251/send", body: { text: "continue" } });
     list = saved;
   });
 

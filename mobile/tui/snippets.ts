@@ -15,9 +15,9 @@ export function startSnippets(all: Snippet[], project: string): SnippetBox | nul
   return list.length ? { list, sel: 0 } : null;
 }
 
-export type SnippetStep = "choosing" | "cancel" | { send: string } | { edit: string } | { drop: Snippet } | { add: true } | { fix: Snippet };
+export type SnippetStep = "choosing" | "cancel" | { send: string } | { edit: string } | { drop: Snippet } | { add: true } | { fix: Snippet } | { shift: Snippet; by: -1 | 1 | "top" };
 
-/** One key at the picker: arrows or Tab move (wrapping), Enter sends the one shown, `i` puts it in the message box to change first, `m` rewrites the saved text itself, `n` adds a new one, `x` asks to delete the one shown. */
+/** One key at the picker: arrows or Tab move (wrapping), Enter sends the one shown, `i` puts it in the message box to change first, `m` rewrites the saved text itself, `n` adds a new one, `x` asks to delete the one shown, `K`/`J` move it one place up or down and `T` to the top. */
 export function snippetKey(b: SnippetBox, k: string): SnippetStep {
   if (k === "esc") return "cancel";
   if (k === "enter") return { send: b.list[b.sel]!.text };
@@ -25,6 +25,7 @@ export function snippetKey(b: SnippetBox, k: string): SnippetStep {
   if (k === "m") return { fix: b.list[b.sel]! };
   if (k === "x") return { drop: b.list[b.sel]! };
   if (k === "n") return { add: true };
+  if (k === "K" || k === "J" || k === "T") return { shift: b.list[b.sel]!, by: k === "K" ? -1 : k === "J" ? 1 : "top" };
   const n = b.list.length;
   if (k === "down" || k === "right" || k === "tab" || k === "j") b.sel = (b.sel + 1) % n;
   else if (k === "up" || k === "left" || k === "shift-tab" || k === "k") b.sel = (b.sel + n - 1) % n;
@@ -36,7 +37,7 @@ export function snippetPrompt(b: SnippetBox): string {
   return `Saved (${b.sel + 1}/${b.list.length}) \u203a ${b.list[b.sel]!.text.replace(/\n/g, " \u23ce ")}`;
 }
 
-export const snippetHint = "↑↓ choose · Enter send · i edit first · m change it · n add · x remove · Esc cancel";
+export const snippetHint = "↑↓ choose · Enter send · i edit first · m change it · n add · x remove · K/J move · T top · Esc cancel";
 
 export async function loadSnippets(api: Api): Promise<Snippet[]> {
   return (await api.get<{ snippets: Snippet[] }>("/api/snippets")).snippets;
@@ -80,6 +81,12 @@ export function snipNewPrompt(b: SnippetNew): string {
 }
 
 export const snipNewHint = "Enter save · Esc back";
+
+/** Moves one on the phone's list (a place up or down, or to the top); the route answers with the list as it now stands. */
+export async function shiftSaved(api: Api, id: string, by: -1 | 1 | "top"): Promise<{ list: Snippet[]; id: string }> {
+  const r = await api.post<{ snippets: Snippet[] }>("/api/snippets/move", { id, by });
+  return { list: r.snippets, id };
+}
 
 /** Adds one to the phone's list on the server and reads the list as it now stands, with the new message's id. */
 export async function addSaved(api: Api, box: SnippetNew): Promise<{ list: Snippet[]; id: string }> {

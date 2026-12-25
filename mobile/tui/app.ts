@@ -24,7 +24,7 @@ import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
-import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
+import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, shiftSaved, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { coalesce } from "./coalesce.ts";
@@ -1686,6 +1686,17 @@ export class App {
       const s = step.fix;
       if (s.text.includes("\n")) return this.say("That message runs over several lines: change it on the phone.", true);
       return void (m.snipNew = { text: s.text, project: s.project ?? "", id: s.id });
+    }
+    if ("shift" in step) {
+      const s = step.shift;
+      const out = await this.run(() => shiftSaved(this.api, s.id, step.by)); // a move the server refuses says why and leaves the picker where it was
+      if (!out) return;
+      const again = startSnippets(out.list, projectOf(this.panes.find((p) => p.paneId === m.id)?.cwd ?? ""));
+      if (!again) return void (m.snip = undefined);
+      again.sel = Math.max(0, again.list.findIndex((x) => x.id === s.id)); // the picker follows the message it moved
+      m.snip = again;
+      if (again.sel === box.sel) this.say("Its place in this list did not change: it moved past a message kept for another project.");
+      return;
     }
     if ("drop" in step) {
       const gone = step.drop;
