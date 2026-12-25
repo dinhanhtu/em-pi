@@ -40,10 +40,3 @@ export async function translateText(text: string, project: string): Promise<stri
     return null;
   }
 }
-
-/** What a transcript needs to show the VI/EN foot button: the project, whether it is on, and the flip. */
-export interface ViCtl {
-  project: string;
-  on: boolean;
-  toggle: () => void;
-}

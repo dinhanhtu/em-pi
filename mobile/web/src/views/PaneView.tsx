@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { parseAnsi } from "../ansi.ts";
 import { findStarts } from "../find.ts";
 import { post, upload } from "../api.ts";
@@ -39,8 +39,6 @@ import { BarSlotsProvider, StewardBody, TopbarSlot } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
-import { cachedPrefs, fetchPrefs, setProjectPrefs, viOn, type TranslatePrefs } from "../translateLogic.ts";
-
 export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | null }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
   const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
@@ -57,10 +55,6 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     void act(() => post(`${base}/clear`, {}));
   };
   const data = screen.data;
-  // VI in a message foot flips the whole project, as the card's button does; one fetch per visit, the module keeps it.
-  const [prefs, setPrefs] = useState<TranslatePrefs | null>(cachedPrefs());
-  useEffect(() => { void fetchPrefs().then(setPrefs).catch(() => {}); }, []);
-  const vi = data?.project ? { project: data.project, on: viOn(prefs, data.project), toggle: () => void setProjectPrefs(data.project!, !viOn(prefs, data.project)).then(setPrefs).catch(() => {}) } : undefined;
   const text = data?.lines ?? "";
 
   const act = async <T,>(run: () => Promise<T>): Promise<T | undefined> => {
@@ -235,7 +229,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       )}
       {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={paneGit} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
-        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<CodeRunTarget.Provider value={{ paneId: id }}><TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} vi={vi} /></CodeRunTarget.Provider></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
+        session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<CodeRunTarget.Provider value={{ paneId: id }}><TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></CodeRunTarget.Provider></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
         <>
           {finding && <FindBar query={query} onQuery={(q) => { setQuery(q); setAt((a) => ({ index: -1, focus: a.focus + 1 })); }} count={starts.length} index={current} onStep={step} onClose={() => setFinding(false)} />}

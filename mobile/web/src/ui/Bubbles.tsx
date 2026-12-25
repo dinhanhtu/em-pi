@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Entry } from "../types.ts";
-import { translateText, type ViCtl } from "../translateLogic.ts";
+import { translateText } from "../translateLogic.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 import { Linkified } from "./Linkified.tsx";
@@ -33,24 +33,29 @@ const EntryFoot = ({ e, pin, copy, time, speak, lang }: { e: Entry; pin?: PinSta
     <div className="msg-foot">
       {time ? <time>{time}</time> : <span />}
       {pin && e.at !== undefined && <button aria-pressed={pin.on} aria-label={pin.on ? "Unpin this entry" : "Pin this entry"} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>}
-      {lang && <button type="button" aria-pressed={lang.on} aria-label={lang.on ? "Read this project back in English" : "Read this project in Vietnamese"} onClick={lang.toggle}>{lang.on ? "EN" : "VI"}</button>}
+      {lang && <button type="button" aria-pressed={lang.on} aria-label={lang.on ? "Read this message in English" : "Read this message in Vietnamese"} onClick={lang.toggle}>{lang.on ? "EN" : "VI"}</button>}
       {speak && <SpeakButton text={speak} />}
       {copy !== undefined && <CopyButton text={() => copy} onError={(m) => window.alert(m)} />}
     </div>
   ) : null;
 
-export function Bubble({ e, hit = false, pin, vi }: { e: Entry; hit?: boolean; pin?: PinState; vi?: ViCtl }) {
+export function Bubble({ e, hit = false, pin, project }: { e: Entry; hit?: boolean; pin?: PinState; project?: string }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
-  // The transcript shows the agent's own words; VI swaps them for the helper's translation of this message, cached per text.
+  // VI swaps this one message's words for the helper's translation, cached per text; a failed one goes back to English so a tap retries.
+  const [inVi, setInVi] = useState(false);
   const [out, setOut] = useState<{ src: string; vi: string } | null>(null);
   useEffect(() => {
-    if (!vi?.on || e.kind !== "assistant" || out?.src === text) return;
+    if (!inVi || !project || out?.src === text) return;
     let dead = false;
-    void translateText(text, vi.project).then((t) => { if (t && !dead) setOut({ src: text, vi: t }); });
+    void translateText(text, project).then((t) => {
+      if (dead) return;
+      if (t) setOut({ src: text, vi: t });
+      else setInVi(false);
+    });
     return () => { dead = true; };
-  }, [vi?.on, vi?.project, text, e.kind]);
-  const shown = vi?.on && e.kind === "assistant" && out && out.src === text ? out.vi : text;
+  }, [inVi, project, text]);
+  const shown = inVi && out?.src === text ? out.vi : text;
   if (e.kind === "marker") return <div className="marker" data-mid={e.id}>— {e.text} —</div>;
   if (e.kind === "tool" && e.diff) {
     return (
@@ -101,7 +106,7 @@ export function Bubble({ e, hit = false, pin, vi }: { e: Entry; hit?: boolean; p
         time={stamp(e.ts)}
         speak={e.kind === "user" ? splitReplyMode(e.text).body : e.text}
         copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : shown}
-        lang={e.kind === "assistant" && vi ? { on: vi.on, toggle: vi.toggle } : undefined}
+        lang={e.kind === "assistant" && project ? { on: inVi, toggle: () => setInVi((v) => !v) } : undefined}
       />
     </div>
   );
