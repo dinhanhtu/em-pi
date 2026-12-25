@@ -22,6 +22,7 @@ import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
 import { capturePane, cursorOf, listPanes, type PaneInfo } from "./panes.ts";
 import { isRex } from "./rex.ts";
 import { mapLimit, singleFlight } from "./single-flight.ts";
+import { withoutNoteWords } from "./web/src/replyMode.ts";
 
 const READ_AT_ONCE = 4;
 
@@ -94,7 +95,7 @@ async function buildSnapshot() {
       lastReply: reply?.plain ?? null,
       lastReplyMd: reply?.md ?? null,
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
-      ghost: await paneGhost(p, agent, target?.kind === "nested", file, busy, lastChange),
+      ghost: withoutNoteWords((await paneGhost(p, agent, target?.kind === "nested", file, busy, lastChange)) ?? "") || null,
       context: file ? contextOfFile(file, "omp", now) : claudeLog ? contextOfFile(claudeLog.file, "claude", now) : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,

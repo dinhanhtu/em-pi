@@ -57,6 +57,8 @@ function addLine(base: string | string[], line: string): string | string[] {
   return Array.isArray(base) ? [...base, line] : `${base}\n\n${line}`;
 }
 
+const NOTE_FIRST = /^(?:@\S+[ \n]*)*\[/;
+
 export default function replyMode(pi: ExtensionAPI): void {
   let mode = startMode();
   const show = (ctx: ExtensionContext) => ctx.ui.setStatus(KEY, chips(mode, ctx.ui.theme));
@@ -69,7 +71,8 @@ export default function replyMode(pi: ExtensionAPI): void {
     if (event.source !== "interactive" || !ctx.hasUI) return { action: "continue" as const };
     const text = event.text.trim();
     const { mode: tagged, body } = splitReplyMode(text);
-    if (!tagged || !text.startsWith("[")) return { action: "continue" as const };
+    // An attached send puts its `@path` refs in front of the note; a chip already in place is left as it is.
+    if (!tagged || !NOTE_FIRST.test(text)) return { action: "continue" as const };
     return { action: "transform" as const, text: body ? `${replyModeChip(tagged)} ${body}` : text, images: event.images };
   });
 

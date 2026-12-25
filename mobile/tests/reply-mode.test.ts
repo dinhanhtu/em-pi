@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_REPLY_MODE, REPLY_MODES, splitReplyMode, withReplyMode } from "../web/src/replyMode.ts";
+import { DEFAULT_REPLY_MODE, REPLY_MODES, splitReplyMode, withReplyMode, withoutNoteWords } from "../web/src/replyMode.ts";
 
 describe("withReplyMode", () => {
   test("every mode puts one line naming it before the message", () => {
@@ -36,5 +36,13 @@ describe("splitReplyMode", () => {
   test("a note behind the @refs of an attached send is still a chip, and the refs stay in the text", () => {
     expect(splitReplyMode("@/home/travis/.cache/em-pi/uploads/a.jpg [mode: chat, under 100 words, answer in English] push")).toEqual({ mode: "chat", body: "@/home/travis/.cache/em-pi/uploads/a.jpg push" });
     expect(splitReplyMode("@a.jpg\n@b.txt\n[mode: routine] do it")).toEqual({ mode: "routine", body: "@a.jpg\n@b.txt\ndo it" });
+  });
+});
+
+describe("withoutNoteWords", () => {
+  test("drops the note's words an agent's suggestion ends on, and nothing a person would mean", () => {
+    expect(withoutNoteWords("merged !41, now retarget !42, under 100 words")).toBe("merged !41, now retarget !42");
+    expect(withoutNoteWords("push it. Under 100 words, answer in English.")).toBe("push it.");
+    expect(withoutNoteWords("write a summary under 100 words of the diff")).toBe("write a summary under 100 words of the diff");
   });
 });

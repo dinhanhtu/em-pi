@@ -39,6 +39,12 @@ export function withReplyMode(text: string, mode: ReplyMode): string {
   return `${note} ${body}`;
 }
 
+// The agent's own suggested next message copies the habit of earlier messages and can end on the note's words ("…, under 100 words").
+const NOTE_WORDS_AT_END = /(?:[,;]?\s*(?:under \d+ words|answer in English))+\.?\s*$/i;
+
+/** A suggestion without the note's words it ends on: they were never the person's, and the mode note already says them. */
+export const withoutNoteWords = (suggestion: string): string => suggestion.replace(NOTE_WORDS_AT_END, "");
+
 // An attached send puts its `@path` refs in front of the note (`Composer`, `lineOf`), so the note may sit behind them.
 const NOTE_AT_START = /^((?:@\S+[ \n]*)*)\[mode: (explain|chat|routine)[^\]]*\][ \n]*/;
 

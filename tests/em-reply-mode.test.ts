@@ -61,6 +61,8 @@ describe("the extension", () => {
     expect(typed).toEqual({ action: "transform", text: "◆ Explain why is it slow", images: undefined });
     expect(turn("◆ Explain why is it slow")).toEqual({ systemPrompt: ["base", modeLine("explain")] });
     expect(status.at(-1)).toBe("<accent>◆ Explain  ● Chat  ▲ Routine");
+    const attached = on.input!({ source: "interactive", text: "@/up/a.png [mode: chat, under 100 words, answer in English] yes" }, { ...ctx, hasUI: true });
+    expect(attached).toEqual({ action: "transform", text: "● Chat @/up/a.png yes", images: undefined });
     expect(turn("● Chat hi")).toEqual({ systemPrompt: ["base", modeLine("chat")] }); // chat too: the chip is the only note now
   });
 
