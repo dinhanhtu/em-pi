@@ -22,6 +22,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
+import { launchOf, openAgentIn, openKey, openRefusal, type OpenBox } from "./open-agent.ts";
 import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
 import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, shiftSaved, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
@@ -82,6 +83,7 @@ export type Mode =
       later?: Later;
       model?: ModelBox;
       attach?: AttachBox;
+      open?: OpenBox;
       pin?: PinBox;
       snip?: SnippetBox;
       snipNew?: SnippetNew;
@@ -1240,6 +1242,7 @@ export class App {
     const id = encodeURIComponent(m.id);
     if (m.later) return this.laterKey(m, m.later, k);
     if (m.model) return this.modelBoxKey(m, m.model, k);
+    if (m.open) return this.openBoxKey(m, m.open, k);
     if (m.pin) return this.pinBoxKey(m, m.pin, k);
     if (m.attach) return this.attachBoxKey(m, m.attach, k);
     if (m.snipNew) return this.snippetNewKey(m, m.snipNew, k);
@@ -1308,6 +1311,7 @@ export class App {
     else if (k === "f") await this.openExplorer(m);
     else if (k === "l") this.openLater(m);
     else if (k === "M") this.openModel(m);
+    else if (k === "O") await this.askOpen(m);
     else if (k === "C") this.askCompact(m);
     else if (k === "L") this.askClear(m);
     else if (k === "X") this.closeOpen(m.id);
@@ -1648,6 +1652,26 @@ export class App {
     else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press M again when it is idle.", true);
     else if (end === "stopped") this.say("Left the pane: the model was not changed.", true);
     if (!left()) await this.peek();
+  }
+
+  /** `O`: the server says where an agent could start (a rex block left at a shell prompt, or an nvim float), as it does for the phone's buttons. */
+  private async askOpen(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const running = this.paneAgent(m.id);
+    if (running) return this.say(openRefusal(running), true);
+    const where = await this.run(() => launchOf(this.api, m.id));
+    if (where === undefined || this.mode !== m) return;
+    if (!where) return this.say(openRefusal(null), true);
+    m.find = undefined;
+    m.open = { where, agent: null, model: "" };
+  }
+
+  private async openBoxKey(m: Extract<Mode, { k: "pane" }>, box: OpenBox, k: string): Promise<void> {
+    const step = openKey(box, k);
+    if (step === "typing") return;
+    m.open = undefined;
+    if (step === "cancel") return;
+    if (await this.run(async () => (await openAgentIn(this.api, m.id, step.agent, step.model), true))) this.say(`Opening ${step.agent}.`);
+    await this.peek();
   }
 
   /** `;` in an open pane: the saved messages kept for every project and for this pane's. */

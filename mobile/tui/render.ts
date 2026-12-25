@@ -14,6 +14,7 @@ import { editHint, editRows } from "./edit-rows.ts";
 import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
+import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
 import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
@@ -74,7 +75,7 @@ export function renderApp(app: App, spare = 0): string[] {
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
-    const box = m.later || m.model || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
+    const box = m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -88,6 +89,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines.push(...offered);
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.open) lines.push(paintRow(`${t.cyan(openPrompt(m.open))}${m.open.agent ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
@@ -99,7 +101,7 @@ export function renderApp(app: App, spare = 0): string[] {
     }
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
     const hintForFind = find ? (find.typing ? "type to find · Enter keep · Esc close" : "n next · N previous · / edit · Esc close") : "";
-    hint = m.keys
+    hint = m.open ? openHint(m.open) : m.keys
       ? keysHint
       : find
         ? hintForFind
