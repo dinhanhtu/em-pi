@@ -88,6 +88,14 @@ export function ConsoleView({ id, project, above }: Owner) {
     const el = log.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
   }, [list.data, terminal, answered]);
+  // The keyboard opening shortens the log; a reader at its end is carried along instead of left above the new bottom.
+  useEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => { if (follow.current) el.scrollTop = el.scrollHeight; });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [terminal]);
   const history = runs.map((r) => r.command).reverse().filter((c, i, all) => all.indexOf(c) === i);
   const files = usePoll<{ files: RecentFile[] }>(recent ? `${base}/recent` : null);
 
