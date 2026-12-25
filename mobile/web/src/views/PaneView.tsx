@@ -39,6 +39,7 @@ import { BarSlotsProvider, StewardBody, TopbarSlot } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
 import { Screen } from "../ui/Screen.tsx";
+import { trimBlankTail } from "../screenTail.ts";
 export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | null }) {
   const base = `/api/panes/${encodeURIComponent(id)}`;
   const [closed, setClosed] = useState(false); // once the pane is gone or the address is one the server never accepts, every poll would only fail again, and each failure reached the usage log
@@ -55,7 +56,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
     void act(() => post(`${base}/clear`, {}));
   };
   const data = screen.data;
-  const text = data?.lines ?? "";
+  const text = data && !data.agent ? trimBlankTail(data.lines) : data?.lines ?? ""; // a shell's empty rows under the prompt would hide the cursor line
 
   // A key or command sent from here prints at the screen's end, so the screen follows it even if it was scrolled up.
   const [follow, setFollow] = useState(0);
