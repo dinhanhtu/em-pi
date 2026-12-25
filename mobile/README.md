@@ -602,12 +602,8 @@ with omp sessions, newest first. Each item carries `agent: "omp"` or `agent: "ag
 - **Text size** (*More*, **A−** / **A+**): the pane screen's text is fitted to the width, often 8 px. A+ makes it 1 px
   bigger each tap (up to 12 px more), A− smaller (2 px less); a bigger size than fits scrolls sideways, and *Wrap*
   keeps it in view instead. *Reset* appears once changed. The choice is kept on the phone.
-- **Magnifier**: hold a finger on the screen text (about a third of a second) and a strip of the lines around it appears
-  above the finger at about 2.7 times the size, with the character under the finger in the middle; drag to move along
-  and between lines, lift to dismiss. The same column is shown on the lines above and below, so a column of numbers or
-  a path reads straight down. The text is shrunk to fit the pane's width, often to 8 px, which is why a loupe helps. A
-  move before the hold is up is an ordinary scroll, and while the loupe shows the screen does not scroll and the system's
-  text selection does not start. It is on the pane's screen only, not in transcripts.
+- **Copying**: the pane's screen text is plain selectable text: long-press selects a word and the system handles drag and
+  copy. (An earlier magnifier took the long press and blocked selection; it is gone.)
 - **Share to em-pi** (Android app only): pictures or text shared from another app open *Send to…* (`#/share`): pick an
   agent pane and the text lands in its message box with the pictures attached, ready for you to add words and press
   Send. See `android/README.md`.
