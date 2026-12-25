@@ -31,6 +31,7 @@ import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
 import { copyToClipboard } from "./clipboard.ts";
+import { exportSession } from "./copy-session.ts";
 import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
 import { paneSession } from "./pane-transcript.ts";
@@ -285,6 +286,13 @@ export class App {
     }
     const [approval, ask] = await dialogs;
     if (shown && this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), this.redraw(); // a failed screen read leaves the dialogs as they were, too
+  }
+
+  private async copySession(m: Extract<Mode, { k: "read" }>): Promise<void> {
+    const r = await exportSession(this.api, m.id);
+    if ("error" in r) return this.say(r.error, true);
+    copyToClipboard(r.text);
+    this.say(r.note);
   }
 
   private async older(): Promise<void> {
@@ -676,6 +684,7 @@ export class App {
     } else if (scrollKey(m, Math.max(0, transcriptLines(m.entries, this.size().w).length - view), page, k)) return;
     else if (k === "p" && !m.back) await this.openSessionPane(m.id);
     else if (k === "s") await this.openSubAgents(m);
+    else if (k === "y") await this.copySession(m);
     else if (k === "o") await this.older();
   }
 

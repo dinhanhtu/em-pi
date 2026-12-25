@@ -1491,6 +1491,8 @@ A session's messages and a routine question's text are drawn as Markdown (`tui/m
 
 **Recent alerts in the text client.** `!` on any tab lists the phone's Recent alerts, the last week's notifications newest first, including those a snooze or a pane's mute kept back: two rows each, a dot (orange for a held or muted one), the title and the phone's sub-line (*needs you · 12m ago · held by snooze*), then the text. `/` filters with the phone's words, `H` keeps only the held and muted ones, and Esc undoes the filter before it leaves. Enter opens the pane the alert was about (*That pane has closed.* when it is gone) or the tab its screen stands for (Stats, Inbox or Monitor); `x` empties the list after a yes, as the phone's *Clear* does (`POST /api/alerts/clear`; with nothing listed it does nothing, and a refusal keeps the list); `q` returns (`tui/alerts.ts`).
 
+**Copying a session in the text client.** `y` in an open transcript (a rex pane's `T`, or a session of the Sessions tab) copies the whole conversation as Markdown to the clipboard, as the phone's "Copy all" does, and says how many messages it took; a long session that the server cut says the phone's Download has the rest (`GET /api/sessions/:id?export=md`, `tui/copy-session.ts`). `bun test ./mobile/tests/tui-copy-session.test.ts`
+
 **Route in the text client.** `R` on the Panes tab opens the phone's paneless ask box: type the message, Enter sends it to the steward
 (`POST /api/router`), the grammar-bound GGUF that names which pane, agent or doc should take it. The card shows the proposal's label and,
 for a forwarded message, exactly what the agent will receive once the addressing words are dropped; a dangerous call lists its exact

@@ -184,7 +184,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium))];
     hint = m.typing != null
       ? editHint(m.ed ?? newEdit(m.typing))
-      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · s sub-agents${m.back?.k === "pane" ? " · i type" : ""} · q back`;
+      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · s sub-agents · y copy all${m.back?.k === "pane" ? " · i type" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
     m.from = win.from;
