@@ -9,6 +9,7 @@ import { handleCompactions } from "./compaction-routes.ts";
 import { handlePaneModel, handlePanesModel } from "./pane-model.ts";
 import { handlePaneAccountPin } from "./pane-pin.ts";
 import { handleAlerts } from "./alert-routes.ts";
+import { handleOsNotices } from "./os-notice-routes.ts";
 import { handleGates } from "./gate-routes.ts";
 import { handleRoutines } from "./routine-routes.ts";
 import { handleAnswer } from "./answer-routes.ts";
@@ -82,6 +83,7 @@ export async function handleRoutes(req: Request, url: URL, token: string | null,
     (await handleQueued(req, url, token)) ??
     (await handleSnooze(req, url, token)) ??
     (await handleAlerts(req, url, token)) ??
+    (await handleOsNotices(req, url, token)) ??
     (await handleGates(req, url, token)) ??
     (await handleRoutines(req, url, token)) ??
     (await handlePaneMute(req, url, token)) ??

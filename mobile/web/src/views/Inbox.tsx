@@ -13,6 +13,7 @@ import { OutputText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
+import { OsNotices } from "../ui/OsNotices.tsx";
 import { useProjectChoices } from "../ui/ProjectFolders.tsx";
 import { RoutineRuns } from "../ui/RoutineRuns.tsx";
 import { BackIcon } from "../ui/icons.tsx";
@@ -177,6 +178,7 @@ export function Inbox() {
         {open.map((g) => (
           <GateCard key={g.id} gate={g} project={projectOf(known.find((k) => k.name === g.routine))} onAnswered={list.reload} />
         ))}
+        <OsNotices />
         <RoutineRuns runs={runs} known={known} bad={bad} listed={routines.data?.listed ?? false} pick={pick} choices={choices} onChoices={reloadChoices} onStarted={routines.reload} />
         {done.length > 0 && (
           <>
