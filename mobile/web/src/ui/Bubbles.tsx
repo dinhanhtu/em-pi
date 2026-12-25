@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import type { Entry } from "../types.ts";
-import { translateText } from "../translateLogic.ts";
+import { useVi } from "../useVi.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 import { Linkified } from "./Linkified.tsx";
@@ -42,20 +41,8 @@ const EntryFoot = ({ e, pin, copy, time, speak, lang }: { e: Entry; pin?: PinSta
 export function Bubble({ e, hit = false, pin, project }: { e: Entry; hit?: boolean; pin?: PinState; project?: string }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
-  // VI swaps this one message's words for the helper's translation, cached per text; a failed one goes back to English so a tap retries.
-  const [inVi, setInVi] = useState(false);
-  const [out, setOut] = useState<{ src: string; vi: string } | null>(null);
-  useEffect(() => {
-    if (!inVi || !project || out?.src === text) return;
-    let dead = false;
-    void translateText(text, project).then((t) => {
-      if (dead) return;
-      if (t) setOut({ src: text, vi: t });
-      else setInVi(false);
-    });
-    return () => { dead = true; };
-  }, [inVi, project, text]);
-  const shown = inVi && out?.src === text ? out.vi : text;
+  const vi = useVi(text, project);
+  const shown = vi.shown;
   if (e.kind === "marker") return <div className="marker" data-mid={e.id}>— {e.text} —</div>;
   if (e.kind === "tool" && e.diff) {
     return (
@@ -106,7 +93,7 @@ export function Bubble({ e, hit = false, pin, project }: { e: Entry; hit?: boole
         time={stamp(e.ts)}
         speak={e.kind === "user" ? splitReplyMode(e.text).body : e.text}
         copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : shown}
-        lang={e.kind === "assistant" && project ? { on: inVi, toggle: () => setInVi((v) => !v) } : undefined}
+        lang={e.kind === "assistant" && project ? { on: vi.on, toggle: vi.toggle } : undefined}
       />
     </div>
   );

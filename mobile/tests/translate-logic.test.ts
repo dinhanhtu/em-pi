@@ -1,12 +1,12 @@
-// The web side of VI: translateText answers null instead of throwing when the helper is down,
-// and viOn keeps a project that is not in the list in English. The api layer is real; only fetch is stubbed.
+// The web side of VI: translateText answers null instead of throwing when the helper is down.
+// The api layer is real; only fetch is stubbed.
 
 process.env.EM_PI_USAGE = "0";
 import { afterAll, describe, expect, test } from "bun:test";
 
 (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const realFetch = globalThis.fetch;
-const { translateText, viOn } = await import("../web/src/translateLogic.ts");
+const { translateText } = await import("../web/src/translateLogic.ts");
 
 afterAll(() => { globalThis.fetch = realFetch; });
 
@@ -29,13 +29,5 @@ describe("translateText", () => {
     globalThis.fetch = (() => { called++; return answer({ ok: true, vi: "x" }); }) as unknown as typeof fetch;
     expect(await translateText("   ", "em-pi")).toBeNull();
     expect(called).toBe(0);
-  });
-});
-
-describe("viOn", () => {
-  test("no prefs yet, or a project not listed, stays English", () => {
-    expect(viOn(null, "em-pi")).toBe(false);
-    expect(viOn({ vi: ["phisio"], words: {} }, "phisio")).toBe(true);
-    expect(viOn({ vi: ["phisio"], words: {} }, "em-pi")).toBe(false);
   });
 });
