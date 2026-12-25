@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { get } from "../api.ts";
 import { canHighlight } from "../highlight.ts";
 import { groupEntries, mergeLatest, olderOnTop, scrollEnds, sessionGone } from "../logic.ts";
+import type { ViCtl } from "../translateLogic.ts";
 import { forgetSpot, rememberSpot, spotOf, type Spot } from "../scrollMemory.ts";
 import type { Entry, Hit, Jump, SessionRow } from "../types.ts";
 import { Bubble, ToolGroup } from "./Bubbles.tsx";
@@ -61,7 +62,7 @@ function placeSpot(el: HTMLElement, want: Spot): boolean {
 }
 
 /** One session's transcript: totals, sub-agents and messages. `live` keeps adding new messages while it is open; `readOnOpen` reads the last one aloud once and `readNew` reads each one that arrives after. */
-export function TranscriptBody({ id, live = false, jump, onPage, readOnOpen = false, readNew = false }: { id: string; live?: boolean; jump?: Jump; onPage?: (p: Page) => void; readOnOpen?: boolean; readNew?: boolean }) {
+export function TranscriptBody({ id, live = false, jump, onPage, readOnOpen = false, readNew = false, vi }: { id: string; live?: boolean; jump?: Jump; onPage?: (p: Page) => void; readOnOpen?: boolean; readNew?: boolean; vi?: ViCtl }) {
   const [page, setPage] = useState<Page | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -287,7 +288,7 @@ export function TranscriptBody({ id, live = false, jump, onPage, readOnOpen = fa
         {error && <div className="error" role="alert">Could not load transcript: {error}</div>}
         {entries.length > 0 && !selecting && <CopyAll key={id} id={id}>{pins.length > 0 && <button className="chip-btn" onClick={() => setShowPins(true)}>Pinned {pins.length}</button>}</CopyAll>}
         {page?.cursor != null && <button className="chip-btn" style={{ width: "100%", marginBottom: 8 }} disabled={busy} onClick={() => load(page.cursor, "older")}>Load earlier</button>}
-        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} pinOf={pinOf} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} pin={pinOf(b.entry)} />))}
+        {groupEntries(entries).map((b) => (b.type === "tools" ? <ToolGroup key={b.entries[0]!.id} entries={b.entries} hitId={hitId} pinOf={pinOf} /> : <Bubble key={b.entry.id} e={b.entry} hit={b.entry.id === hitId} pin={pinOf(b.entry)} vi={vi} />))}
         {gone && entries.length > 0 && <div className="notice">This session is no longer there — these are its last messages.</div>}
         {later !== null && <button className="chip-btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => load(later, "later")}>Load later</button>}
         {page && entries.length === 0 && <div className="notice">Nothing to show yet.</div>}

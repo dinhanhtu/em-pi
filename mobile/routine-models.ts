@@ -11,7 +11,7 @@ let cached: { at: number; bin: string; models: string[] } | null = null;
 export const MODEL_RE = /^[A-Za-z0-9][\w./:@+-]{0,119}$/;
 
 /** omp ships a built-in Bedrock catalog the person no longer uses; pickers must not offer it. */
-const HIDDEN_PROVIDERS: Record<string, true> = { "amazon-bedrock": true, bedrock: true };
+const HIDDEN_PROVIDERS: Record<string, true> = { "amazon-bedrock": true, bedrock: true, "bedrock-mantle": true };
 
 export function parseModels(raw: string): string[] | null {
   try {

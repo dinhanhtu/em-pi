@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import type { Entry } from "../types.ts";
+import { translateText, type ViCtl } from "../translateLogic.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 import { Linkified } from "./Linkified.tsx";
@@ -25,20 +27,30 @@ const DiffLines = ({ diff }: { diff: string }) => (
 
 type PinState = { on: boolean; toggle: () => void };
 
-/** Shared footer for messages, opened tool results, and diffs: optional timestamp, Pin toggle, Speak (messages only) and Copy button. */
-const EntryFoot = ({ e, pin, copy, time, speak }: { e: Entry; pin?: PinState; copy?: string; time?: string; speak?: string }) =>
-  time || copy !== undefined || (pin && e.at !== undefined) ? (
+/** Shared footer for messages, opened tool results, and diffs: optional timestamp, Pin toggle, VI/EN (agent words only), Speak (messages only) and Copy button. */
+const EntryFoot = ({ e, pin, copy, time, speak, lang }: { e: Entry; pin?: PinState; copy?: string; time?: string; speak?: string; lang?: { on: boolean; toggle: () => void } }) =>
+  time || copy !== undefined || lang || (pin && e.at !== undefined) ? (
     <div className="msg-foot">
       {time ? <time>{time}</time> : <span />}
       {pin && e.at !== undefined && <button aria-pressed={pin.on} aria-label={pin.on ? "Unpin this entry" : "Pin this entry"} onClick={pin.toggle}>{pin.on ? "Unpin" : "Pin"}</button>}
+      {lang && <button type="button" aria-pressed={lang.on} aria-label={lang.on ? "Read this project back in English" : "Read this project in Vietnamese"} onClick={lang.toggle}>{lang.on ? "EN" : "VI"}</button>}
       {speak && <SpeakButton text={speak} />}
       {copy !== undefined && <CopyButton text={() => copy} onError={(m) => window.alert(m)} />}
     </div>
   ) : null;
 
-export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?: PinState }) {
+export function Bubble({ e, hit = false, pin, vi }: { e: Entry; hit?: boolean; pin?: PinState; vi?: ViCtl }) {
   const mark = hit ? " hit" : "";
   const text = e.truncated ? `${e.text}\n… (truncated)` : e.text;
+  // The transcript shows the agent's own words; VI swaps them for the helper's translation of this message, cached per text.
+  const [out, setOut] = useState<{ src: string; vi: string } | null>(null);
+  useEffect(() => {
+    if (!vi?.on || e.kind !== "assistant" || out?.src === text) return;
+    let dead = false;
+    void translateText(text, vi.project).then((t) => { if (t && !dead) setOut({ src: text, vi: t }); });
+    return () => { dead = true; };
+  }, [vi?.on, vi?.project, text, e.kind]);
+  const shown = vi?.on && e.kind === "assistant" && out && out.src === text ? out.vi : text;
   if (e.kind === "marker") return <div className="marker" data-mid={e.id}>— {e.text} —</div>;
   if (e.kind === "tool" && e.diff) {
     return (
@@ -81,14 +93,15 @@ export function Bubble({ e, hit = false, pin }: { e: Entry; hit?: boolean; pin?:
   const sent = e.kind === "user" ? splitReplyMode(text) : null;
   return (
     <div className={`msg ${e.kind}${mark}`} data-mid={e.id}>
-      {e.kind === "assistant" ? <Markdown text={text} /> : sent ? <>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}<Linkified text={sent.body} /></> : <Linkified text={text} />}
+      {e.kind === "assistant" ? <Markdown text={shown} /> : sent ? <>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}<Linkified text={sent.body} /></> : <Linkified text={text} />}
       {e.images && <Images urls={e.images} />}
       <EntryFoot
         e={e}
         pin={pin}
         time={stamp(e.ts)}
         speak={e.kind === "user" ? splitReplyMode(e.text).body : e.text}
-        copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : e.text}
+        copy={e.truncated ? `${e.text}\n… (cut short in the transcript view; Copy all has the whole message)` : shown}
+        lang={e.kind === "assistant" && vi ? { on: vi.on, toggle: vi.toggle } : undefined}
       />
     </div>
   );

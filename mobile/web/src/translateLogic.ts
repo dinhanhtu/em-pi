@@ -30,3 +30,20 @@ export async function setProjectPrefs(project: string, on: boolean, words?: stri
   cached = await post<TranslatePrefs>("/api/translate/settings", { project, on, words });
   return cached;
 }
+
+/** One message in Vietnamese, or null when the helper is down — the caller keeps the English words. */
+export async function translateText(text: string, project: string): Promise<string | null> {
+  if (!text.trim()) return null;
+  try {
+    return (await post<{ vi?: string }>("/api/translate", { text, project })).vi ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** What a transcript needs to show the VI/EN foot button: the project, whether it is on, and the flip. */
+export interface ViCtl {
+  project: string;
+  on: boolean;
+  toggle: () => void;
+}
