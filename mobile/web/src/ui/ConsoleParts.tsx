@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { post } from "../api.ts";
 import { parseAnsi, type Style } from "../ansi.ts";
 import { findAll, keepLines, markPieces } from "../consoleLogic.ts";
@@ -79,6 +79,15 @@ export function LabelBar({ initial, onSave, onCancel }: { initial: string; onSav
 export function RunOutput({ text, running, onLift, query, cur, only, sent }: { text: string; running: boolean; onLift: (pre: HTMLPreElement) => void; query: string; cur: number; only: boolean; sent: number }) {
   const box = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
+  const scrolled = useRef(false); // a finished run that was never scrolled shows its start, so only a box the reader moved is carried along
+  // The keyboard opening shortens the box (its height is a share of the screen); one at its end stays at its end.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => { if (follow.current && (running || scrolled.current)) el.scrollTop = el.scrollHeight; });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [running]);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || sent === 0) return;
@@ -90,7 +99,7 @@ export function RunOutput({ text, running, onLift, query, cur, only, sent }: { t
     if (el && running && follow.current) el.scrollTop = el.scrollHeight;
   }, [text, running]);
   return (
-    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={(e) => onLift(e.currentTarget)} onTouchEnd={(e) => onLift(e.currentTarget)}><Ansi text={text} query={query} cur={cur} only={only} /></pre>
+    <pre ref={box} onScroll={(e) => { const t = e.currentTarget; scrolled.current = true; follow.current = scrollEnds(t.scrollTop, t.scrollHeight, t.clientHeight).atBottom; }} onMouseUp={(e) => onLift(e.currentTarget)} onTouchEnd={(e) => onLift(e.currentTarget)}><Ansi text={text} query={query} cur={cur} only={only} /></pre>
   );
 }
 
