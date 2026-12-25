@@ -280,7 +280,13 @@ export function ConsoleView({ id, project, above }: Owner) {
                 ))}
               </div>
             )}
-            {(full[r.id] ?? r.output) && !folded.has(r.id) && <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={(pre) => keepSel(r.id, pre)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} sent={answered} />}
+            {(full[r.id] ?? r.output) && !folded.has(r.id) && (
+              // The button sits on the box, not in the scrolling text, so it stays in reach while a long output is read; the header's scrolls away.
+              <div className="run-out">
+                <RunOutput text={full[r.id] ?? r.output} running={r.ended === null} onLift={(pre) => keepSel(r.id, pre)} only={only} query={query} cur={here - counts.slice(0, i).reduce((a, b) => a + b, 0)} sent={answered} />
+                <button className="out-copy" aria-label="Copy all of this output" onClick={() => void copyOutput(r)}>{copied === r.id ? "Copied" : "Copy"}</button>
+              </div>
+            )}
             {r.ended === null && !folded.has(r.id) && <RunInput url={`${base}/${r.id}/input`} onError={setError} onSent={() => { follow.current = true; setAnswered((n) => n + 1); }} />}
             {r.shortened && full[r.id] === undefined && !folded.has(r.id) && (
               <button className="more" onClick={() => get<{ run: Run }>(`${base}/${r.id}`).then((x) => setFull((f) => ({ ...f, [r.id]: x.run.output })), (e: Error) => setError(e.message))}>Show all output</button>
