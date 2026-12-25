@@ -19,6 +19,7 @@ import { syncFor, type GitSync } from "./git-sync.ts";
 import type { GitBranch } from "../web/src/types/git.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
+import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
 import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
@@ -76,6 +77,7 @@ export type Mode =
       ed?: Edit;
       later?: Later;
       model?: ModelBox;
+      attach?: AttachBox;
       pin?: PinBox;
       snip?: SnippetBox;
       snipNew?: SnippetNew;
@@ -1217,6 +1219,7 @@ export class App {
     if (m.later) return this.laterKey(m, m.later, k);
     if (m.model) return this.modelBoxKey(m, m.model, k);
     if (m.pin) return this.pinBoxKey(m, m.pin, k);
+    if (m.attach) return this.attachBoxKey(m, m.attach, k);
     if (m.snipNew) return this.snippetNewKey(m, m.snipNew, k);
     if (m.snip) return this.snippetBoxKey(m, m.snip, k);
     if (m.keys) {
@@ -1277,6 +1280,7 @@ export class App {
     else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
+    else if (k === "a") m.attach = startAttach();
     else if (k === "b") await this.openGit(m);
     else if (k === "~") await this.openConsole();
     else if (k === "f") await this.openExplorer(m);
@@ -1693,6 +1697,23 @@ export class App {
     m.find = undefined;
     m.pin = box;
   }
+
+  /** The path of a file on this machine, typed in: it is uploaded and `@<path on the server>` is added to the message box. */
+  private async attachBoxKey(m: Extract<Mode, { k: "pane" }>, box: AttachBox, k: string): Promise<void> {
+    const step = attachKey(box, k);
+    if (step === "typing") return;
+    m.attach = undefined;
+    if (step === "cancel") return;
+    try {
+      this.say("Uploading...");
+      const path = await attachFile(this.api, m.id, box.text);
+      (m.typing = withAttached(m.typing ?? "", path)), (m.ed = undefined);
+      this.say("Attached: press Enter to send it.");
+    } catch (e) {
+      this.say(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+
 
   /** Choose with the arrows, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
   private async pinBoxKey(m: Extract<Mode, { k: "pane" }>, box: PinBox, k: string): Promise<void> {

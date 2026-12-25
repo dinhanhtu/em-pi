@@ -48,6 +48,11 @@ export class Api {
     return this.read<T>(await this.send(path, { method: "POST", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
   }
 
+  /** Raw bytes, as the phone's attach does: the content type says what they are. */
+  async upload<T = { ok: boolean }>(path: string, bytes: Uint8Array, contentType: string): Promise<T> {
+    return this.read<T>(await this.send(path, { method: "POST", headers: { ...this.headers(), "content-type": contentType }, body: bytes }));
+  }
+
   async put<T = { ok: boolean }>(path: string, data?: unknown): Promise<T> {
     return this.read<T>(await this.send(path, { method: "PUT", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
   }

@@ -42,6 +42,7 @@ import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
 import { routineNames } from "./routine-filter.ts";
 import { hintRows } from "./hint-rows.ts";
+import { attachPrompt } from "./attach.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
 
@@ -71,7 +72,7 @@ export function renderApp(app: App, spare = 0): string[] {
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
-    const box = m.later || m.model || m.pin || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
+    const box = m.later || m.model || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length : find ? 1 : 0;
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -87,6 +88,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)));
     else if (find) {
@@ -101,11 +103,13 @@ export function renderApp(app: App, spare = 0): string[] {
         ? hintForFind
         : m.later
           ? "Enter next · Esc cancel"
-          : m.typing !== null
-            ? editHint(m.ed ?? newEdit(m.typing))
-            : m.ask?.typing != null
-              ? answer.replace(/ · $/, "")
-              : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+          : m.attach
+            ? "Enter upload · Esc cancel"
+            : m.typing !== null
+              ? editHint(m.ed ?? newEdit(m.typing))
+              : m.ask?.typing != null
+                ? answer.replace(/ · $/, "")
+                : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
