@@ -6,6 +6,7 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -62,6 +63,8 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private int topInsetPx; // the status bar's height (the cut-out's, when taller), which the page pads its header by
+    private int insetBottomPx; // what the window insets report below the page: the navigation bar, and the keyboard when the ROM says so
+    private int keyboardPx; // how far the keyboard covers the window, read off the visible frame
     private Speech speech;
     private Recorder recorder;
     private AppBridge bridge;
@@ -88,14 +91,18 @@ public final class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-                v.setPadding(bars.left, 0, bars.right, bars.bottom);
+                insetBottomPx = bars.bottom;
+                v.setPadding(bars.left, 0, bars.right, Math.max(insetBottomPx, keyboardPx));
                 setTopInset(bars.top);
             } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), 0, insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                insetBottomPx = insets.getSystemWindowInsetBottom();
+                v.setPadding(insets.getSystemWindowInsetLeft(), 0, insets.getSystemWindowInsetRight(), Math.max(insetBottomPx, keyboardPx));
                 setTopInset(insets.getSystemWindowInsetTop());
             }
             return insets;
         });
+        // Some ROMs never put the keyboard in the window insets, so the page stayed under it; the visible frame always shrinks.
+        root.getViewTreeObserver().addOnGlobalLayoutListener(this::fitKeyboard);
         setContentView(root);
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -112,6 +119,19 @@ public final class MainActivity extends Activity {
             startNotifications();
         } else showPairScreen(null);
         if (!offerHelper(getIntent())) MessageListener.offerOnce(this);
+    }
+
+    private void fitKeyboard() {
+        Rect frame = new Rect();
+        root.getWindowVisibleDisplayFrame(frame);
+        int[] at = new int[2];
+        root.getLocationOnScreen(at);
+        int covered = at[1] + root.getHeight() - frame.bottom;
+        // A navigation bar is a few per cent of the screen; anything taller is the keyboard.
+        int px = covered > root.getHeight() / 5 ? covered : 0;
+        if (px == keyboardPx) return;
+        keyboardPx = px;
+        root.setPadding(root.getPaddingLeft(), 0, root.getPaddingRight(), Math.max(insetBottomPx, keyboardPx));
     }
 
     /** Tells the page how tall the status bar is; it resets on every full page load, so onPageFinished repeats it. */
