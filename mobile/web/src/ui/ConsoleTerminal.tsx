@@ -36,9 +36,10 @@ export function ConsoleTerminal({ project }: { project: string }) {
     if (paneId && paneGone(screen.error)) { shells.delete(project); setPaneId(null); open(); }
   }, [screen.error]);
 
+  const followOutput = () => setFollow((n) => n + 1);
   const send = async (body: { line?: string; key?: string }): Promise<void | false> => {
     if (!base) return false;
-    setFollow((n) => n + 1);
+    followOutput();
     try {
       await post(`${base}/termkey`, body);
       setError(null);
@@ -54,7 +55,7 @@ export function ConsoleTerminal({ project }: { project: string }) {
       {paneId && base ? (
         <>
           <Screen text={screen.data?.lines ?? ""} wrap follow={follow} />
-          <Composer shell keyRow={(slots) => <TermKeys paneId={paneId} mods={mods} onMods={setMods} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${paneId}`} onSend={(line) => send({ line })} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void send({ key }); }} />
+          <Composer shell keyRow={(slots) => <TermKeys paneId={paneId} mods={mods} onMods={setMods} onSent={() => { followOutput(); window.setTimeout(() => screen.reload(), 300); }} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`cmd:${paneId}`} onSend={(line) => send({ line })} working={false} onStop={() => {}} mods={mods} onModKey={(key) => { setMods(NO_MODS); void send({ key }); }} />
         </>
       ) : !error && <div className="notice">Opening a shell in {project}…</div>}
     </>
