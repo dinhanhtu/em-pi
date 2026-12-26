@@ -67,6 +67,7 @@ import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, talkRequest, type PlanState } from "./monitor-plan.ts";
 import type { PlanData } from "../web/src/monitorLogic.ts";
+import { scopeKey, scopeRequest, startScope } from "./plan-scope.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
 import { setTaskStatus, startStatusPick, statusKey, type TaskStatusPick } from "./task-status.ts";
@@ -1689,9 +1690,11 @@ export class App {
 
   /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run, a line number and `s`, `<` or `>` edit that line, `d`, `o`, `t` and `m` set the daily writing, `c` asks about the plan; the server's refusal (a plan being written, a run going) is shown as worded. */
   private async planKey(m: Extract<Mode, { k: "plan" }>, k: string): Promise<void> {
+    if (m.scope) return this.scopeKey(m, m.scope, k);
     const step = planKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
     if (step === "reload") return this.loadPlan(m);
+    if (step === "panes") return this.openScope(m);
     if (!step) return;
     if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
     const req = typeof step !== "object" ? planRequest(step) : "edit" in step ? lineRequest(step.edit) : "talk" in step ? talkRequest(step.talk) : settingsRequest(m.data!.settings, step.set);
@@ -1701,6 +1704,27 @@ export class App {
     if (talk !== null && (!r || r.started === false)) m.typed = { field: "talk", text: talk };
     if (talk !== null && r?.started === false) this.say("A plan is being written: send it again when it is done.", true);
     else if (r) this.say(req.done);
+    await this.loadPlan(m);
+  }
+
+  /** The panes the plan is for are those the monitor lists, read again so a pane opened a moment ago is there. */
+  private async openScope(m: Extract<Mode, { k: "plan" }>): Promise<void> {
+    const r = await this.run(() => this.api.get<MonitorData>("/api/monitor"));
+    if (!r || this.mode !== m || !m.data) return;
+    if (r.panes.length < 2) return this.say("Only one pane is open, so the plan is for it.", true);
+    m.scope = startScope(r.panes, m.data.settings.paneIds);
+  }
+
+  /** The choice of panes: a tick is saved at once; a refusal leaves the boxes as they were. */
+  private async scopeKey(m: Extract<Mode, { k: "plan" }>, s: NonNullable<Extract<Mode, { k: "plan" }>["scope"]>, k: string): Promise<void> {
+    const step = scopeKey(s, k);
+    if (step === "back") return void (m.scope = null);
+    if (!step) return;
+    if ("bad" in step) return this.say(step.bad, true);
+    const req = scopeRequest(step.save);
+    if (!(await this.run(() => this.api.post(req.path, req.body)))) return;
+    s.chosen = step.save;
+    this.say(req.done);
     await this.loadPlan(m);
   }
 

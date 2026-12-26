@@ -12,6 +12,7 @@ import { branchesHead, branchesHint, branchLines } from "./git-branches.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { settingsHint, settingsLines } from "./alert-settings.ts";
 import { planHint, planLines } from "./monitor-plan.ts";
+import { scopeHint, scopeLines } from "./plan-scope.ts";
 import { inputRows } from "./input-box.ts";
 import { editHint, editRows } from "./edit-rows.ts";
 import { newEdit } from "./line-edit.ts";
@@ -151,6 +152,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "pcNotices") {
     lines = noticeLines(m, body, w);
     hint = noticesHint(m);
+  } else if (m.k === "plan" && m.scope) {
+    lines = scopeLines(m.scope, body, w);
+    hint = scopeHint;
   } else if (m.k === "plan") {
     const win = scrollSlice(planLines(m, w), m.from, body);
     (m.from = win.from), (m.at = win.start);
