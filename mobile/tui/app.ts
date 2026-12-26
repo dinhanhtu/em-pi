@@ -67,6 +67,7 @@ import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, talkRequest, type PlanState } from "./monitor-plan.ts";
 import type { PlanData } from "../web/src/monitorLogic.ts";
+import { linePaneKey, linePaneRequest, startLinePane } from "./plan-pane.ts";
 import { scopeKey, scopeRequest, startScope } from "./plan-scope.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
@@ -1691,12 +1692,14 @@ export class App {
   /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run, a line number and `s`, `<` or `>` edit that line, `d`, `o`, `t` and `m` set the daily writing, `c` asks about the plan; the server's refusal (a plan being written, a run going) is shown as worded. */
   private async planKey(m: Extract<Mode, { k: "plan" }>, k: string): Promise<void> {
     if (m.scope) return this.scopeKey(m, m.scope, k);
+    if (m.linePane) return this.linePaneKey(m, m.linePane, k);
     const step = planKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
     if (step === "reload") return this.loadPlan(m);
     if (step === "panes") return this.openScope(m);
     if (!step) return;
     if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
+    if (typeof step === "object" && "pane" in step) return this.openLinePane(m, step.pane);
     const req = typeof step !== "object" ? planRequest(step) : "edit" in step ? lineRequest(step.edit) : "talk" in step ? talkRequest(step.talk) : settingsRequest(m.data!.settings, step.set);
     const r = await this.run(() => this.api.post<{ started?: boolean }>(req.path, req.body));
     // A question put while a plan is being written is dropped by the server; the text stays typed so it is not lost, as after a refusal.
@@ -1713,6 +1716,28 @@ export class App {
     if (!r || this.mode !== m || !m.data) return;
     if (r.panes.length < 2) return this.say("Only one pane is open, so the plan is for it.", true);
     m.scope = startScope(r.panes, m.data.settings.paneIds);
+  }
+
+  /** The panes a line can go to are those the monitor lists, read again so a pane opened a moment ago is there. */
+  private async openLinePane(m: Extract<Mode, { k: "plan" }>, index: number): Promise<void> {
+    const line = m.data?.plan?.lines[index];
+    const r = await this.run(() => this.api.get<MonitorData>("/api/monitor"));
+    if (!r || this.mode !== m || !line) return;
+    if (!r.panes.length) return this.say("No pane is open: open one for the project first.", true);
+    m.linePane = startLinePane(index, line.task, r.panes, line.paneId);
+  }
+
+  /** The pane of one line: a pick is saved at once; a refusal (a pane waiting on you, one closed meanwhile) is shown as worded and the list stays. */
+  private async linePaneKey(m: Extract<Mode, { k: "plan" }>, s: NonNullable<Extract<Mode, { k: "plan" }>["linePane"]>, k: string): Promise<void> {
+    const step = linePaneKey(s, k);
+    if (step === "back") return void (m.linePane = null);
+    if (!step) return;
+    if ("bad" in step) return this.say(step.bad, true);
+    const req = linePaneRequest(s, step.set);
+    if (!(await this.run(() => this.api.post(req.path, req.body)))) return;
+    m.linePane = null;
+    this.say(req.done);
+    await this.loadPlan(m);
   }
 
   /** The choice of panes: a tick is saved at once; a refusal leaves the boxes as they were. */

@@ -2,10 +2,11 @@
 // automatic run. `n` writes a plan now and `a` starts or stops the automatic run; a line's number then `s`, `<` or `>` skips it or moves its
 // stage; `d`, `o`, `t` and `m` set whether and when the plan is written each day, whether it notifies and the model that writes it;
 // `c` types what to change and asks the model, which answers in the plan's last answer; `p` chooses the panes the plan is for
-// (plan-scope.ts); moving a line's pane stays on the phone.
+// (plan-scope.ts); a line's number then `@` sends that line to another pane (plan-pane.ts).
 
 import { agoLabel } from "../web/src/logic.ts";
 import { dayLabel, hoursLabel, stageNo, type PlanData, type PlanLine } from "../web/src/monitorLogic.ts";
+import type { LinePaneState } from "./plan-pane.ts";
 import type { ScopeState } from "./plan-scope.ts";
 import { wrap } from "./term.ts";
 import { t } from "./theme.ts";
@@ -33,6 +34,8 @@ export interface PlanState {
   typed: { field: "time" | "model" | "talk"; text: string } | null;
   /** The pane choice, shown in place of the plan while it is open. */
   scope: ScopeState | null;
+  /** The pane choice for one line, shown in place of the plan while it is open. */
+  linePane: LinePaneState | null;
 }
 
 export type PlanSettings = PlanData["settings"];
@@ -42,20 +45,21 @@ export interface LineEdit {
   change: { skip?: boolean; stage?: number };
 }
 
-export type PlanStep = "back" | "reload" | "now" | "start" | "stop" | "panes" | { edit: LineEdit } | { set: Partial<Pick<PlanSettings, "enabled" | "notify" | "time" | "model">> } | { talk: string } | { bad: string } | null;
+export type PlanStep = "back" | "reload" | "now" | "start" | "stop" | "panes" | { pane: number } | { edit: LineEdit } | { set: Partial<Pick<PlanSettings, "enabled" | "notify" | "time" | "model">> } | { talk: string } | { bad: string } | null;
 
-export const startPlan = (data: PlanData | null): PlanState => ({ data, from: 0, at: 0, pick: "", typed: null, scope: null });
+export const startPlan = (data: PlanData | null): PlanState => ({ data, from: 0, at: 0, pick: "", typed: null, scope: null, linePane: null });
 
 /** The automatic run is on while it plans or runs; the server refuses a second start then. */
 export const autoOn = (d: PlanData): boolean => d.auto.state === "planning" || d.auto.state === "running";
 
 /** The edit a typed line number and `s`, `<` or `>` ask for, or why it cannot be made. */
-function lineEdit(s: PlanState, k: "s" | "<" | ">"): PlanStep {
+function lineEdit(s: PlanState, k: "s" | "<" | ">" | "@"): PlanStep {
   const n = Number(s.pick);
   s.pick = "";
   const l = s.data?.plan?.lines[n - 1];
   if (!n) return { bad: "Type a line's number first, as in 2s (skip line 2) or 2> (a later stage)." };
   if (!l) return { bad: `The plan has no line ${n}.` };
+  if (k === "@") return { pane: n - 1 };
   if (k === "s") return { edit: { index: n - 1, change: { skip: !l.skip } } };
   if (k === "<" && stageNo(l) <= 1) return { bad: `Line ${n} is in the first stage already.` };
   return { edit: { index: n - 1, change: { stage: stageNo(l) + (k === ">" ? 1 : -1) } } };
@@ -87,7 +91,7 @@ export function planKey(s: PlanState, k: string): PlanStep {
     s.pick = (s.pick + k).replace(/^0+/, "").slice(0, 3);
     return null;
   }
-  if (k === "s" || k === "<" || k === ">") return lineEdit(s, k);
+  if (k === "s" || k === "<" || k === ">" || k === "@") return lineEdit(s, k);
   if (k === "r") return "reload";
   if (k === "p") return "panes";
   if (s.data && (k === "d" || k === "o")) return { set: k === "d" ? { enabled: !s.data.settings.enabled } : { notify: !s.data.settings.notify } };
@@ -160,7 +164,7 @@ export function planLines(s: PlanState, w: number, now = Date.now()): string[] {
 }
 
 export const planHint = (s: PlanState): string =>
-  s.typed ? "Enter save · Esc cancel" : `${s.pick ? `line ${s.pick}: s skip · < > stage · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage"} · d daily · o notify · t time · m model · p panes · c talk about it · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
+  s.typed ? "Enter save · Esc cancel" : `${s.pick ? `line ${s.pick}: s skip · < > stage · @ pane · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage · 2@ its pane"} · d daily · o notify · t time · m model · p panes · c talk about it · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
 
 /** What a step sends, and the words that say it was done; the caller shows a refusal as the server words it. */
 export function planRequest(step: "now" | "start" | "stop"): { path: string; body?: unknown; done: string } {

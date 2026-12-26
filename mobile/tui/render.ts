@@ -12,6 +12,7 @@ import { branchesHead, branchesHint, branchLines } from "./git-branches.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { settingsHint, settingsLines } from "./alert-settings.ts";
 import { planHint, planLines } from "./monitor-plan.ts";
+import { linePaneHint, linePaneLines } from "./plan-pane.ts";
 import { scopeHint, scopeLines } from "./plan-scope.ts";
 import { inputRows } from "./input-box.ts";
 import { editHint, editRows } from "./edit-rows.ts";
@@ -152,6 +153,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "pcNotices") {
     lines = noticeLines(m, body, w);
     hint = noticesHint(m);
+  } else if (m.k === "plan" && m.linePane) {
+    lines = linePaneLines(m.linePane, body, w);
+    hint = linePaneHint;
   } else if (m.k === "plan" && m.scope) {
     lines = scopeLines(m.scope, body, w);
     hint = scopeHint;
