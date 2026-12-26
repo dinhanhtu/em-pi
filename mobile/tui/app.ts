@@ -65,7 +65,7 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
-import { PLAN_PATH, planKey, planRequest, startPlan, type PlanState } from "./monitor-plan.ts";
+import { lineRequest, PLAN_PATH, planKey, planRequest, startPlan, type PlanState } from "./monitor-plan.ts";
 import type { PlanData } from "../web/src/monitorLogic.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
@@ -1687,13 +1687,14 @@ export class App {
     await this.loadPlan(m);
   }
 
-  /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run; the server's refusal (a plan being written, a run going) is shown as worded. */
+  /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run, a line number and `s`, `<` or `>` edit that line; the server's refusal (a plan being written, a run going) is shown as worded. */
   private async planKey(m: Extract<Mode, { k: "plan" }>, k: string): Promise<void> {
     const step = planKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
     if (step === "reload") return this.loadPlan(m);
     if (!step) return;
-    const req = planRequest(step);
+    if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
+    const req = typeof step === "object" ? lineRequest(step.edit) : planRequest(step);
     if (await this.run(() => this.api.post(req.path, req.body))) this.say(req.done);
     await this.loadPlan(m);
   }

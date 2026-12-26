@@ -83,4 +83,35 @@ describe("The Monitor's plan in the text client", () => {
     await press(app, "q");
     expect(plain(renderApp(app))).not.toContain("Stage 1");
   });
+
+  test("a line's number then s, > or < skips it, brings it back or moves its stage, as the phone's line editor does", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P", "1", "s", "2", "s", "3", "<", "1", ">");
+    expect(posts).toEqual([
+      ["/api/monitor/plan/line", { index: 0, skip: true }],
+      ["/api/monitor/plan/line", { index: 1, skip: false }],
+      ["/api/monitor/plan/line", { index: 2, stage: 1 }],
+      ["/api/monitor/plan/line", { index: 0, stage: 2 }],
+    ]);
+  });
+
+  test("an edit without a line number, for a line that is not there or below the first stage says so and sends nothing", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P", "s");
+    expect(plain(renderApp(app))).toContain("Type a line's number first");
+    await press(app, "9", "s");
+    expect(plain(renderApp(app))).toContain("The plan has no line 9.");
+    await press(app, "1", "<");
+    expect(plain(renderApp(app))).toContain("Line 1 is in the first stage already.");
+    expect(posts).toEqual([]);
+  });
+
+  test("Esc drops the digits typed before it goes back, and the lines carry their numbers", async () => {
+    const { app } = make(plan());
+    await press(app, "5", "P", "2");
+    expect(plain(renderApp(app))).toContain("line 2:");
+    await press(app, "esc");
+    expect(plain(renderApp(app))).toContain("Plan for");
+    expect(plain(renderApp(app))).toMatch(/\b3 +• Build the screen/);
+  });
 });

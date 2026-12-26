@@ -1,5 +1,6 @@
 // The Monitor's plan for the next work day, in the text client: the saved plan by stage, whether one is being written and the
-// automatic run. `n` writes a plan now and `a` starts or stops the automatic run; editing a line and talking about the plan stay on the phone.
+// automatic run. `n` writes a plan now and `a` starts or stops the automatic run; a line's number then `s`, `<` or `>` skips it or moves its
+// stage; moving its pane and talking about the plan stay on the phone.
 
 import { agoLabel } from "../web/src/logic.ts";
 import { dayLabel, hoursLabel, stageNo, type PlanData, type PlanLine } from "../web/src/monitorLogic.ts";
@@ -8,6 +9,7 @@ import { t } from "./theme.ts";
 
 export const PLAN_PATH = "/api/monitor/plan";
 export const AUTO_PATH = "/api/monitor/auto";
+export const LINE_PATH = "/api/monitor/plan/line";
 
 export interface PlanState {
   data: PlanData | null;
@@ -15,18 +17,46 @@ export interface PlanState {
   from: number;
   /** First line actually shown, which the screen writes back: a step is taken from there, not from an out-of-range ask. */
   at: number;
+  /** Digits typed so far: the number of the line a following `s`, `<` or `>` changes, as a count in front of a command. */
+  pick: string;
 }
 
-export type PlanStep = "back" | "reload" | "now" | "start" | "stop" | null;
+export interface LineEdit {
+  index: number;
+  change: { skip?: boolean; stage?: number };
+}
 
-export const startPlan = (data: PlanData | null): PlanState => ({ data, from: 0, at: 0 });
+export type PlanStep = "back" | "reload" | "now" | "start" | "stop" | { edit: LineEdit } | { bad: string } | null;
+
+export const startPlan = (data: PlanData | null): PlanState => ({ data, from: 0, at: 0, pick: "" });
 
 /** The automatic run is on while it plans or runs; the server refuses a second start then. */
 export const autoOn = (d: PlanData): boolean => d.auto.state === "planning" || d.auto.state === "running";
 
+/** The edit a typed line number and `s`, `<` or `>` ask for, or why it cannot be made. */
+function lineEdit(s: PlanState, k: "s" | "<" | ">"): PlanStep {
+  const n = Number(s.pick);
+  s.pick = "";
+  const l = s.data?.plan?.lines[n - 1];
+  if (!n) return { bad: "Type a line's number first, as in 2s (skip line 2) or 2> (a later stage)." };
+  if (!l) return { bad: `The plan has no line ${n}.` };
+  if (k === "s") return { edit: { index: n - 1, change: { skip: !l.skip } } };
+  if (k === "<" && stageNo(l) <= 1) return { bad: `Line ${n} is in the first stage already.` };
+  return { edit: { index: n - 1, change: { stage: stageNo(l) + (k === ">" ? 1 : -1) } } };
+}
+
 /** One key: scrolls, or names what to ask the server; the caller sends it. */
 export function planKey(s: PlanState, k: string): PlanStep {
+  if (k === "esc" && s.pick) {
+    s.pick = "";
+    return null;
+  }
   if (k === "q" || k === "esc") return "back";
+  if (/^[0-9]$/.test(k)) {
+    s.pick = (s.pick + k).replace(/^0+/, "").slice(0, 3);
+    return null;
+  }
+  if (k === "s" || k === "<" || k === ">") return lineEdit(s, k);
   if (k === "r") return "reload";
   if (k === "n") return "now";
   if (k === "a") return s.data && autoOn(s.data) ? "stop" : "start";
@@ -47,11 +77,11 @@ function status(d: PlanData): string[] {
   return out;
 }
 
-function lineRows(l: PlanLine, w: number): string[] {
+function lineRows(l: PlanLine, no: number, w: number): string[] {
   const who = l.pane ? `@${l.pane}` : "no pane";
   const mark = l.skip ? t.muted("✕") : t.green("•");
   const task = l.skip ? t.muted(l.task) : t.fg(l.task);
-  const first = `  ${mark} ${task}  ${t.muted(`${l.project} · ${hoursLabel(l.minutes)} · ${who}${l.skip ? " · skipped" : ""}`)}`;
+  const first = `${t.muted(String(no).padStart(3))} ${mark} ${task}  ${t.muted(`${l.project} · ${hoursLabel(l.minutes)} · ${who}${l.skip ? " · skipped" : ""}`)}`;
   return [first, ...(l.why ? wrap(l.why, Math.max(10, w - 6)).map((r) => `      ${t.muted(r)}`) : [])];
 }
 
@@ -66,10 +96,10 @@ export function planLines(s: PlanState, w: number, now = Date.now()): string[] {
   if (p.summary) out.push(...wrap(p.summary, Math.max(10, w - 4)).map((r) => `  ${t.soft(r)}`));
   const stages = [...new Set(p.lines.map(stageNo))].sort((a, b) => a - b);
   for (const n of stages) {
-    const lines = p.lines.filter((l) => stageNo(l) === n);
-    const live = lines.filter((l) => !l.skip);
+    const lines = p.lines.map((l, i) => ({ l, no: i + 1 })).filter((x) => stageNo(x.l) === n);
+    const live = lines.filter((x) => !x.l.skip).map((x) => x.l);
     out.push("", `${t.accent(`Stage ${n}`)} ${t.muted(`${live.length} task${live.length === 1 ? "" : "s"}${live.length > 1 ? ", together" : ""} · ${hoursLabel(live.reduce((a, l) => a + l.minutes, 0))}`)}`);
-    out.push(...lines.flatMap((l) => lineRows(l, w)));
+    out.push(...lines.flatMap((x) => lineRows(x.l, x.no, w)));
   }
   const talk = p.chat?.filter((c) => c.from === "plan").at(-1);
   if (talk) out.push("", t.accent("Last answer about the plan"), ...wrap(talk.text, Math.max(10, w - 4)).map((r) => `  ${t.soft(r)}`));
@@ -77,10 +107,17 @@ export function planLines(s: PlanState, w: number, now = Date.now()): string[] {
 }
 
 export const planHint = (s: PlanState): string =>
-  `↑↓ PgUp/PgDn scroll · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
+  `${s.pick ? `line ${s.pick}: s skip · < > stage · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage"} · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
 
 /** What a step sends, and the words that say it was done; the caller shows a refusal as the server words it. */
 export function planRequest(step: "now" | "start" | "stop"): { path: string; body?: unknown; done: string } {
   if (step === "now") return { path: PLAN_PATH, done: "Writing the plan…" };
   return { path: AUTO_PATH, body: { action: step }, done: step === "start" ? "Planning and running automatically." : "Stopped the automatic run." };
 }
+
+/** What a line edit sends, and the words that say it was done. */
+export const lineRequest = (e: LineEdit): { path: string; body: unknown; done: string } => ({
+  path: LINE_PATH,
+  body: { index: e.index, ...e.change },
+  done: e.change.stage ? `Line ${e.index + 1} is in stage ${e.change.stage}.` : e.change.skip ? `Line ${e.index + 1} is skipped.` : `Line ${e.index + 1} is back in the plan.`,
+});
