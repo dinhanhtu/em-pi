@@ -41,7 +41,7 @@ function SubAgents({ subs, agent }: { subs: NonNullable<Pane["subs"]>; agent: st
 }
 
 /** What an agent pane did in the last half hour as coloured runs, the tool it is in the middle of, and the sub-agents it ran. */
-export function ActivityStrip({ pane }: { pane: Pick<Pane, "activity" | "tool" | "busy" | "subs" | "jobs" | "agent"> }) {
+export function ActivityStrip({ pane }: { pane: Pick<Pane, "activity" | "tool" | "busy" | "subs" | "jobs" | "agent" | "status"> }) {
   const segments = pane.activity ?? [];
   const track = worthShowing(segments, pane.busy && !!pane.tool);
   const subs = pane.subs ?? [];
@@ -54,7 +54,10 @@ export function ActivityStrip({ pane }: { pane: Pick<Pane, "activity" | "tool" |
       {track && (
         <>
           <div className="activity-track" role="img" aria-label={`Last 30 minutes: ${summary || "nothing yet"}`}>
-            {activityBars(segments, now).map((b, i) => <i key={i} className={`act ${b.s}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} />)}
+            {activityBars(segments, now).map((b, i, all) => (
+              // The newest run is the one still going while the pane is in that status.
+              <i key={i} className={`act ${b.s}${i === all.length - 1 && b.s === pane.status && b.s !== "idle" ? " live" : ""}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} />
+            ))}
           </div>
           {pane.tool ? (
             <div className="activity-tool"><span className="act-tool-name">{pane.tool.name}</span> {pane.tool.text}</div>

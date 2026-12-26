@@ -25,3 +25,19 @@
 .act-sub.working { color: inherit; }
 .act-sub-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--act-idle); opacity: 0.5; }
 .act-sub.working .act-sub-dot { background: var(--act-work); opacity: 1; }
+
+/* Motion says what is going on right now; it stops for anyone who asked their device for less. */
+.activity { animation: act-in 0.35s ease-out; }
+.act { transition: left 0.8s ease, width 0.8s ease; }
+.act.live { background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); background-size: 60% 100%; background-repeat: no-repeat; animation: act-sweep 1.6s linear infinite; }
+.activity-tool .act-tool-name::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--act-tool); animation: act-pulse 1.2s ease-in-out infinite; }
+.act-sub.working .act-sub-dot { animation: act-ring 1.4s ease-out infinite; }
+.act-job-bar > i { transition: width 0.8s ease; background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.28) 0 6px, transparent 6px 12px); background-size: 17px 17px; animation: act-stripes 0.9s linear infinite; }
+@keyframes act-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes act-sweep { from { background-position: -80% 0; } to { background-position: 180% 0; } }
+@keyframes act-pulse { 50% { opacity: 0.25; } }
+@keyframes act-ring { from { box-shadow: 0 0 0 0 var(--act-work); } to { box-shadow: 0 0 0 6px transparent; } }
+@keyframes act-stripes { to { background-position: 17px 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .activity, .act, .act.live, .activity-tool .act-tool-name::before, .act-sub.working .act-sub-dot, .act-job-bar > i { animation: none; transition: none; }
+}
