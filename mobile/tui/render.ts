@@ -16,6 +16,7 @@ import { linePaneHint, linePaneLines } from "./plan-pane.ts";
 import { scopeHint, scopeLines } from "./plan-scope.ts";
 import { inputRows } from "./input-box.ts";
 import { editHint, editRows } from "./edit-rows.ts";
+import { atRows } from "./at-projects.ts";
 import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
@@ -91,9 +92,10 @@ export function renderApp(app: App, spare = 0): string[] {
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
     const tones = m.typing !== null ? app.wordingFor(m) : null;
+    const at = m.typing !== null && !tones ? atRows(app.atOffer(m), w) : [];
     const waiting = app.waitingElsewhere(m.id);
     // The banner takes a row the screen gives up, as the box under it does.
-    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) : find ? 1 : 0) + (waiting ? 1 : 0);
+    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0);
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -112,7 +114,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
-    else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []));
+    else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)));
     else if (find) {
       const count = !find.query ? "" : hits.length ? t.muted(` ${hits.indexOf(hit!) + 1}/${hits.length}`) : t.red(" no match");
       lines.push(paintRow(`${t.cyan("/")} ${t.fg(find.query)}${find.typing ? t.cyan("▌") : ""}${count}`, w, PALETTE.darkTitanium));
@@ -222,7 +224,8 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "read") {
     const typed = m.typing != null ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
     const tones = m.typing != null ? app.wordingFor(m) : null;
-    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length - (tones ? 2 : 0));
+    const at = m.typing != null && !tones ? atRows(app.atOffer(m), w) : [];
+    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length - (tones ? 2 : 0) - at.length);
     m.from = win.from;
     m.at = win.start;
     const openHere = m.back ? undefined : app.openSessions.get(m.id); // a pane's own transcript needs no way back to it
@@ -231,7 +234,7 @@ export function renderApp(app: App, spare = 0): string[] {
       w,
       PALETTE.brushedTitanium,
     );
-    lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : [])];
+    lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium))];
     hint = m.typing != null
       ? tones ? pickHint(tones) : editHint(m.ed ?? newEdit(m.typing))
       : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · s sub-agents · y copy all${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;

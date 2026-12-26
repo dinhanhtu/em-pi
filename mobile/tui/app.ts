@@ -34,6 +34,8 @@ import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, shiftSaved, sn
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { readConsoleBadge, type ConsoleBadge } from "./console-badge.ts";
+import { atOffers, atTab, loadAtProjects } from "./at-projects.ts";
+import { atPrefix, type AtProject } from "../web/src/atProjects.ts";
 import { coalesce } from "./coalesce.ts";
 import { askBlocked, askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
@@ -208,6 +210,8 @@ export class App {
   edit: ((text: string, file: string) => Promise<string>) | null = null; // the person's editor; only a real terminal has one
   private wording: { owner: object; pick: WordingPick } | null = null; // the tone row open under a message box
   private lastTone: Tone = DEFAULT_TONE;
+  private atProjects: AtProject[] | null = null; // read when the first @ is typed in a message box, then kept
+  private atAsked = false; // the read is under way or failed, so each key typed meanwhile does not start another
   private worded: { box: object; before: string; after: string } | null = null; // the last rewrite, so Ctrl-T then u can undo it
   private editReg = ""; // what the message box last yanked or cut, kept for the next box
   private editMacros = newMacros(); // the macros recorded in message boxes, kept for the next box
@@ -814,6 +818,21 @@ export class App {
     return this.wording?.owner === m ? this.wording.pick : null;
   }
 
+  /** The projects a trailing @ in this box could be finished with, for the row under it. */
+  atOffer(m: { typing?: string | null }): AtProject[] {
+    return this.atProjects && m.typing ? atOffers(m.typing, this.atProjects) : [];
+  }
+
+  /** Tab at a trailing @ finishes it with the first project offered; any other Tab is the box's own. True when it was spent on that. */
+  private atKey(m: { typing?: string | null; ed?: Edit }, k: string): boolean {
+    if (k !== "tab" || (m.ed && m.ed.mode !== "insert") || !this.atProjects) return false;
+    const done = atTab(m.typing ?? "", this.atProjects);
+    if (done === null) return false;
+    m.typing = done;
+    m.ed = undefined;
+    return true;
+  }
+
   /** Ctrl-T in a message box opens the tone row; at the row a digit rewords the draft in that tone. True when the key was the row's. */
   private async wordingKey(m: { typing?: string | null; ed?: Edit }, k: string): Promise<boolean> {
     const pick = this.wordingFor(m);
@@ -851,12 +870,18 @@ export class App {
     if (step.yanked) copyToClipboard(step.yanked);
     if (step.out) (m.typing = null), (m.ed = undefined);
     else m.typing = step.text;
+    if (step.out || atPrefix(step.text) === null) this.atAsked = this.atProjects !== null; // a failed read is tried again at the next @, not at every key typed after it
+    else if (!this.atAsked) {
+      this.atAsked = true;
+      void loadAtProjects(this.api).then((p) => ((this.atProjects = p), this.redraw()));
+    }
     return step;
   }
 
   /** Typing in a pane's transcript sends to that pane, as typing on its screen does. */
   private async readTyping(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
     if (await this.wordingKey(m, k)) return;
+    if (this.atKey(m, k)) return;
     const step = this.editBox(m, k);
     const pane = m.back?.k === "pane" ? m.back.id : null;
     if (step.out === "send" && pane && step.text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text: step.text })))) this.say("Sent to the pane.");
@@ -1524,6 +1549,7 @@ export class App {
     }
     if (m.typing !== null) {
       if (await this.wordingKey(m, k)) return;
+      if (this.atKey(m, k)) return;
       const step = this.editBox(m, k);
       if (step.out === "send") {
         if (step.text.trim() && !(await this.forward(m, step.text))) {
