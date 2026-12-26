@@ -1,0 +1,86 @@
+import { describe, expect, test } from "bun:test";
+import { Api } from "../tui/api.ts";
+import { App } from "../tui/app.ts";
+import { planKey, planLines, startPlan } from "../tui/monitor-plan.ts";
+import { renderApp } from "../tui/render.ts";
+import type { PlanData } from "../web/src/monitorLogic.ts";
+
+const line = (task: string, stage: number, over: Record<string, unknown> = {}) => ({ task, taskId: null, project: "em-pi", minutes: 30, paneId: "p1", pane: "web", stage, why: "", ...over });
+
+const plan = (over: Partial<PlanData> = {}): PlanData => ({
+  settings: { enabled: true, time: "17:30", tz: "UTC", notify: true, model: "", paneIds: null },
+  plan: { for: "2026-12-27", madeAt: Date.now() - 3_600_000, summary: "API first, then the web.", lines: [line("Add the route", 1), line("Skip me", 1, { skip: true }), line("Build the screen", 2, { why: "needs the route" })] },
+  status: { state: "idle" },
+  auto: { state: "off", at: 0, stage: 0, message: "" },
+  ...over,
+});
+
+const plain = (rows: string[]) => rows.join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+
+describe("The Monitor's plan in the text client", () => {
+  test("the plan reads by stage, with a skipped line marked and the first stage's tasks counted without it", () => {
+    const text = plain(planLines(startPlan(plan()), 80));
+    expect(text).toContain("Stage 1 1 task · 30 min");
+    expect(text).toContain("Stage 2 1 task");
+    expect(text).toContain("Skip me");
+    expect(text).toContain("skipped");
+    expect(text).toContain("needs the route");
+    expect(text.indexOf("Add the route")).toBeLessThan(text.indexOf("Build the screen"));
+  });
+
+  test("without a plan it says when one is written, and a failed or running write shows above that", () => {
+    const text = plain(planLines(startPlan(plan({ plan: null, status: { state: "failed", error: "model down" } })), 80));
+    expect(text).toContain("The last plan failed: model down");
+    expect(text).toContain("written each day at 17:30");
+  });
+
+  test("a stepped scroll starts from the line shown, not from an end that was asked for", () => {
+    const s = startPlan(plan());
+    s.from = Number.MAX_SAFE_INTEGER;
+    s.at = 7;
+    planKey(s, "up");
+    expect(s.from).toBe(6);
+  });
+
+  test("a stops an automatic run that is going and starts one otherwise", () => {
+    const s = startPlan(plan());
+    expect(planKey(s, "a")).toBe("start");
+    s.data = plan({ auto: { state: "running", at: 0, stage: 2, message: "waiting on web" } });
+    expect(planKey(s, "a")).toBe("stop");
+    expect(plain(planLines(s, 80))).toContain("Automatic run running · stage 2 · waiting on web");
+  });
+
+  const make = (data: PlanData, refuse = "") => {
+    const posts: [string, unknown][] = [];
+    const api = new Api("http://x", null);
+    api.get = (async (path: string) => (path === "/api/monitor/plan" ? { ok: true, ...data } : { ok: true, gates: [], runs: [], sessions: [], panes: [], issues: [], projects: [], failedBoards: [], openTasks: 0 })) as typeof api.get;
+    api.post = (async (path: string, body?: unknown) => {
+      posts.push([path, body]);
+      if (refuse) throw new Error(refuse);
+      return { ok: true };
+    }) as typeof api.post;
+    return { app: new App(api, () => ({ w: 100, h: 24 }), () => {}), posts };
+  };
+  const press = async (app: App, ...keys: string[]) => {
+    for (const k of keys) {
+      app.key(k);
+      await Bun.sleep(5);
+    }
+  };
+
+  test("P on the Monitor tab opens the plan, n writes one and a starts the automatic run", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P");
+    expect(plain(renderApp(app))).toContain("Plan for");
+    await press(app, "n", "a");
+    expect(posts).toEqual([["/api/monitor/plan", undefined], ["/api/monitor/auto", { action: "start" }]]);
+  });
+
+  test("a refusal from the server is shown as it is worded and q goes back to the Monitor", async () => {
+    const { app } = make(plan(), "A plan is being written: wait for it.");
+    await press(app, "5", "P", "a");
+    expect(plain(renderApp(app))).toContain("A plan is being written: wait for it.");
+    await press(app, "q");
+    expect(plain(renderApp(app))).not.toContain("Stage 1");
+  });
+});

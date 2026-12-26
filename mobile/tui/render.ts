@@ -11,6 +11,7 @@ import { docLines, docsHead, docsLines } from "./git-docs.ts";
 import { branchesHead, branchesHint, branchLines } from "./git-branches.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
 import { settingsHint, settingsLines } from "./alert-settings.ts";
+import { planHint, planLines } from "./monitor-plan.ts";
 import { inputRows } from "./input-box.ts";
 import { editHint, editRows } from "./edit-rows.ts";
 import { newEdit } from "./line-edit.ts";
@@ -149,6 +150,11 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "pcNotices") {
     lines = noticeLines(m, body, w);
     hint = noticesHint(m);
+  } else if (m.k === "plan") {
+    const win = scrollSlice(planLines(m, w), m.from, body);
+    (m.from = win.from), (m.at = win.start);
+    lines = win.rows;
+    hint = planHint(m);
   } else if (m.k === "settings") {
     lines = settingsLines(m, w);
     hint = settingsHint(m);
@@ -312,7 +318,7 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (app.tab === "monitor") {
     const projects = projectLines(app.monitor, app.panes, w);
     lines = [...monitorLines(app.monitor, app.sel.monitor, Math.max(6, body - projects.length), w), ...projects];
-    hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · ! alerts · r refresh · Tab switch · q quit`;
+    hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · P the plan · ! alerts · r refresh · Tab switch · q quit`;
   } else {
     lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions, app.panes);
     const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;

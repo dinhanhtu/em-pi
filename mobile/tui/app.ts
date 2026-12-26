@@ -63,6 +63,8 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
+import { PLAN_PATH, planKey, planRequest, startPlan, type PlanState } from "./monitor-plan.ts";
+import type { PlanData } from "../web/src/monitorLogic.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
 import { setTaskStatus, startStatusPick, statusKey, type TaskStatusPick } from "./task-status.ts";
@@ -121,6 +123,7 @@ export type Mode =
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
   | ({ k: "settings" } & SettingsState)
+  | ({ k: "plan" } & PlanState)
   | ({ k: "pcNotices" } & NoticesState)
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
@@ -234,6 +237,7 @@ export class App {
     if (system) this.inProcessPanes = panesInProcess(system);
     void this.loadSpend();
     if (this.tab === "monitor" && this.mode.k === "list") void this.loadMonitor(); // the list is the one thing here that moves while it is watched
+    if (this.mode.k === "plan") void this.loadPlan(this.mode); // a plan being written or run appears without a keypress
     if (this.tab === "tasks" && this.mode.k === "list") void this.loadTasks();
     this.redraw();
   }
@@ -569,6 +573,7 @@ export class App {
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "settings") return this.settingsKey(m, k);
+    if (m.k === "plan") return this.planKey(m, k);
     if (m.k === "pcNotices") return this.noticesKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
@@ -667,6 +672,7 @@ export class App {
     else if (k === "!") await this.openAlerts();
     else if (k === "D") await this.openDevices();
     else if (k === "W") await this.openSettings();
+    else if (k === "P" && this.tab === "monitor") await this.openPlan();
     else if (k === "N") await this.openNotices();
     else if (k === "p" && this.tab === "sessions") {
       const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
@@ -1630,6 +1636,28 @@ export class App {
     if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
     const note = await this.run(() => applySetting(this.api, m, step));
     if (note) this.say(note);
+  }
+
+  private async loadPlan(m: Extract<Mode, { k: "plan" }>): Promise<void> {
+    const r = await this.run(() => this.api.get<PlanData & { ok: boolean }>(PLAN_PATH));
+    if (r && this.mode === m) m.data = r;
+  }
+
+  private async openPlan(): Promise<void> {
+    const m: Extract<Mode, { k: "plan" }> = { k: "plan", ...startPlan(null) };
+    this.mode = m;
+    await this.loadPlan(m);
+  }
+
+  /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run; the server's refusal (a plan being written, a run going) is shown as worded. */
+  private async planKey(m: Extract<Mode, { k: "plan" }>, k: string): Promise<void> {
+    const step = planKey(m, k);
+    if (step === "back") return void (this.mode = { k: "list" });
+    if (step === "reload") return this.loadPlan(m);
+    if (!step) return;
+    const req = planRequest(step);
+    if (await this.run(() => this.api.post(req.path, req.body))) this.say(req.done);
+    await this.loadPlan(m);
   }
 
   private async openNotices(): Promise<void> {
