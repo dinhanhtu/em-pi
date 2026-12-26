@@ -6,12 +6,14 @@ import { renderApp } from "../tui/render.ts";
 describe("The server-wide alert settings in the text client", () => {
   const make = (refuse = false) => {
     let level = 10;
+    let notify = { on: false, model: "ollama/qwen", focus: "failing tests" };
     let digest = { enabled: false, time: "18:00", tz: "UTC", budget: null as number | null, routineBudget: null as number | null };
     const calls: string[] = [];
     const api = new Api("http://x", null);
     api.get = (async (path: string) => {
       if (path === "/api/quota/level") return { ok: true, level, levels: [5, 10, 20, 30] };
       if (path === "/api/digest") return { ok: true, ...digest };
+      if (path === "/api/steward-notify") return { ok: true, ...notify };
       return { ok: true, gates: [], runs: [], sessions: [] };
     }) as typeof api.get;
     api.post = (async (path: string, body?: Record<string, unknown>) => {
@@ -19,6 +21,7 @@ describe("The server-wide alert settings in the text client", () => {
       if (refuse) throw new ApiError("Not a valid daily summary setting.");
       if (path === "/api/quota/level") level = body!.level as number;
       else if (path === "/api/digest/test") return { ok: true, sent: 0 };
+      else if (path === "/api/steward-notify") return { ok: true, ...(notify = body as typeof notify) };
       else digest = { ...digest, ...(body as typeof digest) };
       return { ok: true, level, ...digest };
     }) as typeof api.post;
@@ -54,6 +57,17 @@ describe("The server-wide alert settings in the text client", () => {
     expect(calls.at(-1)).toContain('"time":"07:30"');
     await press(app, "enter", "backspace", "backspace", "backspace", "backspace", "enter");
     expect(calls.at(-1)).toContain('"budget":null');
+  });
+
+  test("the steward's-words switch keeps the model and focus the phone copied to the server", async () => {
+    const { app, calls } = make();
+    await press(app, "W", "down", "down", "down", "down", "down");
+    expect(screen(app)).toMatch(/Notify in the steward's words\s+off/);
+    await press(app, "enter");
+    expect(calls).toEqual(['/api/steward-notify {"on":true,"model":"ollama/qwen","focus":"failing tests"}']);
+    expect(screen(app)).toMatch(/steward's words\s+on\s+\(ollama\/qwen\)/);
+    await press(app, "enter");
+    expect(calls.at(-1)).toBe('/api/steward-notify {"on":false,"model":"ollama/qwen","focus":"failing tests"}');
   });
 
   test("a time that is not HH:MM is refused on the screen and nothing is sent", async () => {

@@ -1,5 +1,6 @@
 // The phone's Notifications settings that belong to the whole server, in the text client: at how much left a quota warning is
-// pushed (`/api/quota/level`) and the daily summary (`/api/digest`: on or off, its time, the two cost limits, send it now).
+// pushed (`/api/quota/level`), the daily summary (`/api/digest`: on or off, its time, the two cost limits, send it now) and whether
+// finish and question notifications are written in the steward's words (`/api/steward-notify`).
 // The per-device switches (which kinds a phone is pushed, its quiet hours) stay on the phone, where the subscription lives.
 
 import type { Api } from "./api.ts";
@@ -7,6 +8,7 @@ import { selectRow, t } from "./theme.ts";
 
 export const LEVEL_PATH = "/api/quota/level";
 export const DIGEST_PATH = "/api/digest";
+export const NOTIFY_PATH = "/api/steward-notify";
 
 export interface Digest {
   enabled: boolean;
@@ -16,23 +18,31 @@ export interface Digest {
   routineBudget: number | null;
 }
 
-export type SettingRow = "level" | "enabled" | "time" | "budget" | "routineBudget" | "test";
-export const SETTING_ROWS: SettingRow[] = ["level", "enabled", "time", "budget", "routineBudget", "test"];
+/** The model and focus are the ones the phone copied to the server; a switch here sends them back unchanged. */
+export interface Notify {
+  on: boolean;
+  model: string;
+  focus: string;
+}
+
+export type SettingRow = "level" | "enabled" | "time" | "budget" | "routineBudget" | "notify" | "test";
+export const SETTING_ROWS: SettingRow[] = ["level", "enabled", "time", "budget", "routineBudget", "notify", "test"];
 
 export interface SettingsState {
   level: number;
   levels: number[];
   digest: Digest;
+  notify: Notify;
   sel: number;
   /** The text being typed for the chosen row, or null. */
   typed: string | null;
 }
 
-export type SettingsStep = "back" | "test" | { level: number } | { digest: Partial<Digest> } | { bad: string } | null;
+export type SettingsStep = "back" | "test" | { level: number } | { digest: Partial<Digest> } | { notify: boolean } | { bad: string } | null;
 
-export const startSettings = (level: { level: number; levels: number[] }, digest: Digest): SettingsState => ({ level: level.level, levels: level.levels, digest, sel: 0, typed: null });
+export const startSettings = (level: { level: number; levels: number[] }, digest: Digest, notify: Notify): SettingsState => ({ level: level.level, levels: level.levels, digest, notify, sel: 0, typed: null });
 
-export const readSettings = async (api: Api): Promise<SettingsState> => startSettings(await api.get(LEVEL_PATH), await api.get(DIGEST_PATH));
+export const readSettings = async (api: Api): Promise<SettingsState> => startSettings(await api.get(LEVEL_PATH), await api.get(DIGEST_PATH), await api.get(NOTIFY_PATH));
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -70,6 +80,7 @@ export function settingsKey(s: SettingsState, k: string): SettingsStep {
     return { level: s.levels[(at + (back ? s.levels.length - 1 : 1)) % s.levels.length]! };
   } else if (k === "enter" || k === " ") {
     if (row === "enabled") return { digest: { enabled: !s.digest.enabled } };
+    if (row === "notify") return { notify: !s.notify.on };
     if (row === "test") return "test";
     if (row === "time" || row === "budget" || row === "routineBudget") s.typed = current(s, row);
   }
@@ -85,6 +96,7 @@ const label = (s: SettingsState, row: SettingRow): [string, string] => {
   if (row === "time") return ["Summary at", `${d.time} (${d.tz})`];
   if (row === "budget") return ["Warn when a day's cost passes", money(d.budget)];
   if (row === "routineBudget") return ["Warn when one routine's day passes", money(d.routineBudget)];
+  if (row === "notify") return ["Notify in the steward's words", s.notify.on ? `on${s.notify.model ? `  (${s.notify.model})` : ""}` : "off"];
   return ["Send today's summary now", ""];
 };
 
@@ -110,6 +122,11 @@ export async function applySetting(api: Api, s: SettingsState, step: Exclude<Set
   if ("level" in step) {
     s.level = (await api.post<{ level: number }>(LEVEL_PATH, { level: step.level })).level;
     return `Quota warnings start at ${s.level}% left.`;
+  }
+  if ("notify" in step) {
+    const { model, focus } = s.notify;
+    s.notify = await api.post<Notify>(NOTIFY_PATH, { on: step.notify, model, focus });
+    return step.notify ? "Notifications are written in the steward's words." : "Notifications are the agent's own last line again.";
   }
   const { enabled, time, tz, budget, routineBudget } = { ...s.digest, ...step.digest };
   s.digest = await api.post<Digest>(DIGEST_PATH, { enabled, time, tz, budget, routineBudget });
