@@ -12,6 +12,7 @@ import { flowLines } from "./flow.ts";
 import { gitRows, type GitPick } from "./git.ts";
 import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from "./git-diff.ts";
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
+import { copyExplorerTarget } from "./explorer-copy.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
@@ -1025,7 +1026,7 @@ export class App {
   private async openExplorer(m: Extract<Mode, { k: "pane" }>): Promise<void> {
     const r = await this.readExplorer(m.id, "");
     if (r && this.mode === m) {
-      const state: ExplorerState = { id: m.id, title: m.title, rootName: r.dir.rootName, path: r.dir.path, entries: r.dir.entries, truncated: r.dir.truncated, changed: r.changed, sel: 0, filter: "", filtering: false, file: null };
+      const state: ExplorerState = { id: m.id, title: m.title, root: r.dir.root, rootName: r.dir.rootName, path: r.dir.path, entries: r.dir.entries, truncated: r.dir.truncated, changed: r.changed, sel: 0, filter: "", filtering: false, file: null };
       state.sel = firstEntryRow(explorerRows(state));
       this.mode = { k: "explorer", ...state, back: m };
     }
@@ -1048,6 +1049,7 @@ export class App {
   private async explorerDir(m: Extract<Mode, { k: "explorer" }>, path: string): Promise<void> {
     const r = await this.readExplorer(m.id, path);
     if (!r || this.mode !== m) return;
+    m.root = r.dir.root;
     m.rootName = r.dir.rootName;
     m.path = r.dir.path;
     m.entries = r.dir.entries;
@@ -1061,6 +1063,7 @@ export class App {
   private async reloadExplorer(m: Extract<Mode, { k: "explorer" }>): Promise<void> {
     const r = await this.readExplorer(m.id, m.path);
     if (!r || this.mode !== m) return;
+    m.root = r.dir.root;
     m.rootName = r.dir.rootName;
     m.entries = r.dir.entries;
     m.truncated = r.dir.truncated;
@@ -1090,6 +1093,7 @@ export class App {
       if (k === "q" || k === "esc" || k === "backspace") m.file = null;
       else if (k === "r") await this.openExplorerFile(m, f.path, f.tail);
       else if (k === "t") await this.openExplorerFile(m, f.path, !f.tail);
+      else if (k === "y" || k === "L") await this.copyExplorer(m, k === "L");
       else scrollKey(f, Math.max(0, explorerFileLines(f, this.size().w).length - view), page, k);
       return;
     }
@@ -1132,6 +1136,12 @@ export class App {
       const up = parentDirPath(m.path);
       if (up !== null) await this.explorerDir(m, up);
     } else if (k === "r") await this.reloadExplorer(m);
+    else if (k === "y" || k === "L") await this.copyExplorer(m, k === "L");
+  }
+
+  private async copyExplorer(m: Extract<Mode, { k: "explorer" }>, link: boolean): Promise<void> {
+    const note = await this.run(() => copyExplorerTarget(this.api, m, link, copyToClipboard));
+    if (note) this.say(note.text, note.bad);
   }
 
   /** `T` in an agent pane: its conversation as a transcript, the view the phone opens a pane on. `q` goes back to the screen. */

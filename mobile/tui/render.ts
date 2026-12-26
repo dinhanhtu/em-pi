@@ -264,7 +264,7 @@ export function renderApp(app: App, spare = 0): string[] {
       file.from = win.from;
       file.at = win.start;
       lines = [paintRow(`${t.blue("▎")} ${t.bold(file.path)} ${t.muted(explorerFileMeta(file))}`, w, PALETTE.brushedTitanium), ...win.rows];
-      hint = file.binary ? "r read again · q back" : `↑↓ PgUp/PgDn scroll · g/G top/bottom · t ${file.tail ? "start" : "end"} · r read again · q back`;
+      hint = file.binary ? "y path · L link · r read again · q back" : `↑↓ PgUp/PgDn scroll · g/G top/bottom · t ${file.tail ? "start" : "end"} · y path · L link · r read again · q back`;
     } else {
       const bar = m.filtering || m.filter !== "";
       const all = explorerLines(m, w);
@@ -283,7 +283,7 @@ export function renderApp(app: App, spare = 0): string[] {
       ];
       hint = m.filtering
         ? "type to filter · Enter open · Esc clear"
-        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · r read again · q back`;
+        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · y path · L link · r read again · q back`;
     }
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);

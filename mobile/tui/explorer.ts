@@ -23,6 +23,7 @@ export interface ExplorerFileView extends ExplorerFile {
 export interface ExplorerState {
   id: string;
   title: string;
+  root: string;
   rootName: string;
   path: string;
   entries: ExplorerEntry[];
