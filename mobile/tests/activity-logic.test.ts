@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ACTIVITY_WINDOW_MS as W, activityBars, activitySummary, worthShowing } from "../web/src/activityLogic.ts";
+import { ACTIVITY_WINDOW_MS as W, activityBars, activitySummary, subRows, worthShowing } from "../web/src/activityLogic.ts";
 
 const MIN = 60_000;
 const now = 100 * MIN;
@@ -29,5 +29,13 @@ describe("worthShowing", () => {
     expect(worthShowing(idle, false)).toBe(false);
     expect(worthShowing(idle, true)).toBe(true);
     expect(worthShowing([{ from: 0, to: 1, s: "working" }], false)).toBe(true);
+  });
+});
+
+describe("subRows", () => {
+  test("each sub-agent sits right below the one that spawned it, one level deeper", () => {
+    const sub = (id: string, parent: string | null) => ({ id, name: id, parent, working: false });
+    const rows = subRows([sub("a", null), sub("c", "b"), sub("b", "a"), sub("d", null)]);
+    expect(rows.map((r) => [r.id, r.depth])).toEqual([["a", 0], ["b", 1], ["c", 2], ["d", 0]]);
   });
 });

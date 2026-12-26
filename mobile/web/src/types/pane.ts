@@ -30,6 +30,10 @@ export interface Pane {
   activity?: { from: number; to: number; s: Status }[];
   /** The tool a working agent has called and has no result for yet. */
   tool?: { name: string; text: string } | null;
+  /** Background jobs an omp is waiting on, read off its screen. */
+  jobs?: { kind: string; label: string; done: number | null; total: number | null; elapsed: string }[];
+  /** Sub-agents it ran in the last half hour; `parent` is the sub-agent that spawned it, null for the agent itself. */
+  subs?: { id: string; name: string; parent: string | null; working: boolean }[];
   lastChange: number;
   /** When the run that is going on began (ms), for a working omp whose log reaches back to it. */
   runStart?: number | null;

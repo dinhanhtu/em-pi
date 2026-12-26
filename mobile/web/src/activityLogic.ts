@@ -44,3 +44,21 @@ export function activitySummary(segments: ActivitySegment[], now: number): strin
 
 /** A flat idle strip says nothing; show it once something happened or runs now. */
 export const worthShowing = (segments: ActivitySegment[], running: boolean): boolean => running || segments.some((g) => g.s !== "idle");
+
+export interface SubAgent {
+  id: string;
+  name: string;
+  parent: string | null;
+  working: boolean;
+}
+
+export interface SubRow extends SubAgent {
+  depth: number;
+}
+
+/** The sub-agents as an indented list, each right below the one that spawned it; `parent` is a path prefix, so it never loops. */
+export function subRows(subs: SubAgent[]): SubRow[] {
+  const below = (parent: string | null, depth: number): SubRow[] =>
+    subs.filter((s) => s.parent === parent).flatMap((s) => [{ ...s, depth }, ...below(s.id, depth + 1)]);
+  return below(null, 0);
+}

@@ -14,3 +14,14 @@
 .activity-cap, .activity-tool { margin-top: 4px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-tool { font-family: ui-monospace, monospace; }
 .act-tool-name { color: var(--act-tool); font-weight: 600; }
+.act-job { margin-top: 6px; font-size: 12px; }
+.act-job-line { display: flex; gap: 6px; align-items: baseline; }
+.act-job-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-job-meta { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.act-job-bar { margin-top: 3px; height: 4px; border-radius: 3px; overflow: hidden; background: light-dark(#e5e7eb, #1e293b); }
+.act-job-bar > i { display: block; height: 100%; background: var(--act-work); }
+.activity-subs { margin-top: 6px; }
+.act-sub { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-sub.working { color: inherit; }
+.act-sub-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--act-idle); opacity: 0.5; }
+.act-sub.working .act-sub-dot { background: var(--act-work); opacity: 1; }

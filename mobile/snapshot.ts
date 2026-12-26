@@ -9,6 +9,8 @@ import { ghostIn, latestOffer } from "./ghost.ts";
 import { contextOfFile } from "./pane-context.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { paneActivity } from "./pane-activity.ts";
+import { jobsOnScreen } from "./pane-jobs.ts";
+import { claudePaneSubs, ompPaneSubs } from "./pane-subagents.ts";
 import { toolNow } from "./tool-now.ts";
 import { parseLine } from "./transcript.ts";
 import { claudePaneLog, directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
@@ -95,6 +97,8 @@ async function buildSnapshot() {
       status,
       activity: agent ? paneActivity().of(p.paneId, now) : [],
       tool,
+      jobs: agent === "omp" ? jobsOnScreen(captured) : [],
+      subs: file ? ompPaneSubs(file, now) : claudeLog ? claudePaneSubs(claudeLog, now) : [],
       lastChange,
       runStart: runningSince(agent, file, busy),
       lastPrompt,
