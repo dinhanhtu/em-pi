@@ -1,10 +1,12 @@
 /* Sits in the message box's right-hand cluster beside the mic; the menu opens upward over the box. */
 .wording { display: inline-flex; } /* not positioned: the menu anchors to the box's .field-mic, so it ends at the box's right edge */
-:is(.composer, .quick-send) .field-mic .wording-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; }
-:is(.composer, .quick-send) .field-mic .wording-btn svg { width: 20px; height: 20px; }
-:is(.composer, .quick-send) .field-mic .wording-btn.undo { color: var(--accent, currentColor); }
-:is(.composer, .quick-send) .field-mic .wording-btn.busy { opacity: 0.5; animation: pulse 1.2s ease-in-out infinite; }
+.wording-row { position: relative; display: flex; justify-content: flex-end; }
+:is(.composer, .quick-send) .field-mic .wording-btn, .wording-row .wording-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; }
+:is(.composer, .quick-send) .field-mic .wording-btn svg, .wording-row .wording-btn svg { width: 20px; height: 20px; }
+:is(.composer, .quick-send) .field-mic .wording-btn.undo, .wording-row .wording-btn.undo { color: var(--accent, currentColor); }
+:is(.composer, .quick-send) .field-mic .wording-btn.busy, .wording-row .wording-btn.busy { opacity: 0.5; animation: pulse 1.2s ease-in-out infinite; }
 .wording-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; width: max-content; max-width: min(230px, calc(100vw - 120px)); padding: 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0,0,0,.18); }
 .wording-menu button { min-width: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; text-transform: capitalize; }
 .wording-menu button.on { border-color: var(--accent, currentColor); }
 .wording-menu .wording-undo { flex-basis: 100%; }
+.wording-row .wording-menu { bottom: auto; top: calc(100% + 6px); } /* a box higher on the page has no room above it */

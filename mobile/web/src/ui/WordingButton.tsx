@@ -10,7 +10,7 @@ import "./wording.css";
  * used is marked); while the box still holds the rewrite the menu also offers to put the original back. A helper that
  * fails leaves the draft alone and says why.
  */
-export function WordingButton({ text, onText, disabled, onError }: { text: string; onText: (t: string) => void; disabled?: boolean; onError: (why: string) => void }) {
+export function WordingButton({ text, onText, disabled, onError, maxLength }: { text: string; onText: (t: string) => void; disabled?: boolean; onError: (why: string) => void; maxLength?: number }) {
   const [tone, setTone] = useStoredChoice<Tone>("wording-tone", TONES, DEFAULT_TONE);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,7 +32,8 @@ export function WordingButton({ text, onText, disabled, onError }: { text: strin
     setBusy(true);
     try {
       const after = await rewordDraft(text, t);
-      if (after !== text) {
+      if (maxLength !== undefined && after.length > maxLength) onError(`The reworded text is over the ${maxLength}-character limit of this box.`);
+      else if (after !== text) {
         setDone({ before: text, after });
         onText(after);
       } else onError("Wording suggests no change.");
@@ -55,4 +56,9 @@ export function WordingButton({ text, onText, disabled, onError }: { text: strin
       )}
     </span>
   );
+}
+
+/** The button for a box that has no mic cluster of its own: its own right-aligned line under the box, empty until there is text. */
+export function WordingRow(props: Parameters<typeof WordingButton>[0]) {
+  return <div className="wording-row"><WordingButton {...props} /></div>;
 }

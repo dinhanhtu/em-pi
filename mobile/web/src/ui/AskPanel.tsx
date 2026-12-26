@@ -4,6 +4,7 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import type { AskDeck, AskDeckState, AskInfo } from "../types.ts";
 import { GhostInput } from "./GhostInput.tsx";
+import { WordingRow } from "./WordingButton.tsx";
 
 /** What the form already has ticked: the last radio, every checkbox. */
 function initial(ask: AskInfo): number[][] {
@@ -93,6 +94,7 @@ function AskForm({ paneId, ask, onUpdate, onDone, onGone }: { paneId: string; as
                   onKeyDown={(e) => { if (e.key === "Enter" && ask.fields.length === 1 && ready && !sending) void send(); }}
                 />
               </label>
+              <WordingRow text={typed[qi] ?? ""} onText={(v) => type(qi, v)} disabled={sending} onError={setError} maxLength={q.text.maxLength ?? 1000} />
               {typed[qi]!.trim() !== "" && boxProblem(q.text, typed[qi]!.trim()) && <p className="ask-note" role="status">{boxProblem(q.text, typed[qi]!.trim())}</p>}
             </>
           )}
@@ -111,6 +113,7 @@ function AskForm({ paneId, ask, onUpdate, onDone, onGone }: { paneId: string; as
               <GhostInput type="text" value={typed[qi] ?? ""} maxLength={300} placeholder="Type your own answer" autoCapitalize="sentences" onValue={(v) => type(qi, v)} />
             </label>
           )}
+          {q.other && !q.text && <WordingRow text={typed[qi] ?? ""} onText={(v) => type(qi, v)} disabled={sending} onError={setError} maxLength={300} />}
         </fieldset>
       ))}
       {error && <div className="error" role="alert">{error}</div>}

@@ -7,6 +7,7 @@ import type { PaneAccount, Queued } from "../types.ts";
 import { AttachButton, AttachmentThumbs, RecentStrip, useAttachments } from "./Attachments.tsx";
 import { useAsk } from "./AskBox.tsx";
 import { GhostTextarea } from "./GhostTextarea.tsx";
+import { WordingRow } from "./WordingButton.tsx";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -73,6 +74,7 @@ export function QueuePanel({ paneId, items, reload }: { paneId: string; items: Q
         <AttachButton pics={pics} />
         <GhostTextarea boxRef={box} aria-label="Message to send later" rows={2} value={text} placeholder="Message to send later" onValue={setText} />
       </div>
+      <WordingRow text={text} onText={setText} disabled={pics.uploading > 0} onError={setError} />
       <div className="queue-when" role="radiogroup" aria-label="When to send">
         <label><input type="radio" name="when" checked={picked === "idle"} onChange={() => setWhen("idle")} /> When the agent is idle</label>
         <label><input type="radio" name="when" checked={picked === "in30"} onChange={() => setWhen("in30")} /> In 30 minutes</label>
