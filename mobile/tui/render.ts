@@ -2,7 +2,7 @@
 
 import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
-import { gateStrips } from "./activity.ts";
+import { folderStrips, gateStrips } from "./activity.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { untilLabel } from "../web/src/autopilotBanner.ts";
 import { clip } from "./term.ts";
@@ -156,10 +156,11 @@ export function renderApp(app: App, spare = 0): string[] {
     if (m.pick) lines = [head, ...pickLines(m, body - 1, w)];
     else {
       const typed = m.typed !== null ? inputRows(m.typed, w) : [];
-      const win = scrollSlice(consoleLines(m, w), m.from, Math.max(1, body - 1 - typed.length));
+      const strips = folderStrips(app.panes, m.cwd, false, w).slice(0, Math.floor(body / 3)); // the log keeps most of the screen
+      const win = scrollSlice(consoleLines(m, w), m.from, Math.max(1, body - 1 - strips.length - typed.length));
       m.from = win.from;
       m.at = win.start;
-      lines = [head, ...win.rows, ...typedLines(typed, w)];
+      lines = [head, ...strips, ...win.rows, ...typedLines(typed, w)];
     }
     hint = consoleHint(m);
   } else if (m.k === "projects") {

@@ -72,9 +72,12 @@ function stripRows({ shown, more }: { shown: Pane[]; more: number }, where: stri
   return out;
 }
 
-/** Under a routine's question: the agents working in that routine's project, each with its strip. */
+/** The agents working in a folder, each with its strip. */
+export const folderStrips = (panes: readonly Pane[], folder: string | null, on: boolean, w: number): string[] => stripRows(gatePanes(panes, folder), " in this project", on, w);
+
+/** Under a routine's question: the agents working in that routine's project. */
 export const gateStrips = (g: GateItem, known: readonly KnownRoutine[], panes: readonly Pane[], on: boolean, w: number): string[] =>
-  stripRows(gatePanes(panes, projectOf(known.find((k) => k.name === g.routine))), " in this project", on, w);
+  folderStrips(panes, projectOf(known.find((k) => k.name === g.routine)), on, w);
 
 /** Every agent working now, as in the phone's Devices screen; no rows when none has anything to show. */
 export function busyStrips(panes: readonly Pane[], w: number): string[] {

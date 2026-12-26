@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Pane } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
+import { folderStrips } from "../tui/activity.ts";
 import { App } from "../tui/app.ts";
 import { consoleLines, startConsole, type ConsoleRun } from "../tui/console.ts";
 import { renderApp } from "../tui/render.ts";
@@ -29,6 +30,19 @@ describe("what a run looks like", () => {
     expect(out).toContain("  … 20 earlier lines");
     expect(out).toContain("  line 59");
     expect(out).not.toContain("  line 19");
+  });
+});
+
+describe("the agents shown above a Console's log", () => {
+  const at = (paneId: string, cwd: string, busy: boolean) => ({ paneId, cwd, agent: "omp", status: busy ? "working" : "idle", name: null, pinnedAt: null, lastChange: 0, busy, tool: busy ? { name: "bash", text: "run the tests" } : null, activity: [], subs: [], jobs: [] }) as unknown as Pane;
+
+  test("an agent in the project folder or below it shows its strip; one elsewhere, a folder that only shares the prefix, or an idle one does not", () => {
+    const panes = [at("%1", "/h/em-pi", true), at("%2", "/h/em-pi/mobile", true), at("%3", "/h/em-pi-old", true), at("%4", "/h/shop", true), at("%5", "/h/em-pi", false)];
+    const out = folderStrips(panes, "/h/em-pi", false, 80).map(plain).join("\n");
+    expect(out).toContain("bash run the tests");
+    expect(out.match(/@/g)).toHaveLength(2);
+    expect(out).not.toContain("em-pi-old");
+    expect(folderStrips(panes, "", false, 80)).toEqual([]);
   });
 });
 

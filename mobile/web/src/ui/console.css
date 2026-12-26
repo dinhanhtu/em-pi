@@ -57,3 +57,5 @@
 /* The global Console's project switch, under its header. */
 .console-project { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--muted); font-size: 13px; }
 .console-project select { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--border); border-radius: 8px; }
+.console-agents { padding: 0 12px 4px; font-size: 13px; }
+.console-agents:empty { display: none; }

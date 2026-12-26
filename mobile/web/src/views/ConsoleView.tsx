@@ -7,7 +7,10 @@ import { usePoll, useStoredFlag } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
+import type { Pane } from "../types.ts";
+import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { ConsoleTerminal } from "../ui/ConsoleTerminal.tsx";
+import { GatePanes } from "../ui/GatePanes.tsx";
 import { LabelBar, plainOf, RunInput, RunOutput, ShareBar, type Run } from "../ui/ConsoleParts.tsx";
 import { useLineJump, type LineJump } from "../ui/useLineJump.ts";
 import { PaperclipIcon, BackIcon } from "../ui/icons.tsx";
@@ -35,6 +38,8 @@ export function ConsoleView({ id, project, above }: Owner) {
   // A command that is running is read often enough for its output to arrive as it is printed.
   const [live, setLive] = useState(false);
   const list = usePoll<{ cwd: string; project?: string | null; runs: Run[] }>(base, live ? 300 : 1000, consoleGone);
+  const panes = usePoll<Pane[]>("/api/panes", 10_000);
+  const mine = id === undefined ? undefined : panes.data?.find((p) => p.paneId === id);
   const [line, setLine] = useState(() => takeConsoleDraft() ?? ""); // a command sent here from a reply's code block
   const [at, setAt] = useState<number | null>(null); // a place in the history while stepping through it
   const [error, setError] = useState<string | null>(null);
@@ -219,6 +224,8 @@ export function ConsoleView({ id, project, above }: Owner) {
         {!terminal && running && <button className="primary stop" onClick={() => void post(`${base}/${running.id}/stop`).then(list.reload, (e: Error) => setError(e.message))}>Stop</button>}
       </header>
       {above}
+      {/* Not over the real shell, which needs the whole height. A pane's own Console shows that agent; the global one, the agents in its folder. */}
+      {!terminal && <div className="console-agents">{id === undefined ? <GatePanes panes={panes.data ?? []} folder={list.data?.cwd ?? null} /> : mine && <ActivityStrip pane={mine} />}</div>}
       {terminal && list.data ? <ConsoleTerminal project={list.data.project ?? projectOf(list.data.cwd)} /> : <>
       <OfflineNote />
       {(error || (list.error && !down)) && <div className="error" role="alert">{error ?? list.error}</div>}
