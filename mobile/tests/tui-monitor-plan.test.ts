@@ -139,6 +139,47 @@ describe("The Monitor's plan in the text client", () => {
     ]);
   });
 
+  test("c types what to change, spaces and all, and Enter asks the model about the plan", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P", "c", "r", "u", "n", " ", "a", "p", "i", " ", "f", "i", "r", "s", "t");
+    expect(plain(renderApp(app))).toContain("What to change in the plan");
+    expect(plain(renderApp(app))).toContain("run api first");
+    await press(app, "enter");
+    expect(posts).toEqual([["/api/monitor/plan/discuss", { message: "run api first" }]]);
+    expect(plain(renderApp(app))).toContain("Asked.");
+    expect(plain(renderApp(app))).not.toContain("What to change in the plan");
+  });
+
+  test("c without a plan, or an empty message, says so and sends nothing", async () => {
+    const none = make(plan({ plan: null }));
+    await press(none.app, "5", "P", "c");
+    expect(plain(renderApp(none.app))).toContain("Write a plan first, then talk about it.");
+    const { app, posts } = make(plan());
+    await press(app, "5", "P", "c", " ", "enter");
+    expect(plain(renderApp(app))).toContain("Write what you want changed");
+    expect(plain(renderApp(app))).toContain("What to change in the plan");
+    expect(posts).toEqual([]);
+  });
+
+  test("a message the server drops because a plan is being written stays typed, as after a refusal", async () => {
+    const { app, posts } = make(plan());
+    app["api"].post = (async (path: string, body?: unknown) => {
+      posts.push([path, body]);
+      return { ok: true, started: false };
+    }) as never;
+    await press(app, "5", "P", "c", "h", "i", "enter");
+    expect(plain(renderApp(app))).toContain("A plan is being written: send it again");
+    expect(plain(renderApp(app))).toContain("What to change in the plan");
+    expect(plain(renderApp(app))).toContain("hi");
+  });
+
+  test("a message stops growing at the length the server takes", () => {
+    const s = startPlan(plan());
+    planKey(s, "c");
+    for (let i = 0; i < 1005; i++) planKey(s, "x");
+    expect(s.typed?.text.length).toBe(1000);
+  });
+
   test("Esc drops what was typed without sending it", async () => {
     const { app, posts } = make(plan());
     await press(app, "5", "P", "m", "x", "esc");

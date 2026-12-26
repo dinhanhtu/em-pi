@@ -65,7 +65,7 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
-import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, type PlanState } from "./monitor-plan.ts";
+import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, talkRequest, type PlanState } from "./monitor-plan.ts";
 import type { PlanData } from "../web/src/monitorLogic.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
@@ -1687,15 +1687,20 @@ export class App {
     await this.loadPlan(m);
   }
 
-  /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run, a line number and `s`, `<` or `>` edit that line, `d`, `o`, `t` and `m` set the daily writing; the server's refusal (a plan being written, a run going) is shown as worded. */
+  /** The Monitor's plan: `n` writes one now and `a` starts or stops the automatic run, a line number and `s`, `<` or `>` edit that line, `d`, `o`, `t` and `m` set the daily writing, `c` asks about the plan; the server's refusal (a plan being written, a run going) is shown as worded. */
   private async planKey(m: Extract<Mode, { k: "plan" }>, k: string): Promise<void> {
     const step = planKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
     if (step === "reload") return this.loadPlan(m);
     if (!step) return;
     if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
-    const req = typeof step !== "object" ? planRequest(step) : "edit" in step ? lineRequest(step.edit) : settingsRequest(m.data!.settings, step.set);
-    if (await this.run(() => this.api.post(req.path, req.body))) this.say(req.done);
+    const req = typeof step !== "object" ? planRequest(step) : "edit" in step ? lineRequest(step.edit) : "talk" in step ? talkRequest(step.talk) : settingsRequest(m.data!.settings, step.set);
+    const r = await this.run(() => this.api.post<{ started?: boolean }>(req.path, req.body));
+    // A question put while a plan is being written is dropped by the server; the text stays typed so it is not lost, as after a refusal.
+    const talk = typeof step === "object" && "talk" in step ? step.talk : null;
+    if (talk !== null && (!r || r.started === false)) m.typed = { field: "talk", text: talk };
+    if (talk !== null && r?.started === false) this.say("A plan is being written: send it again when it is done.", true);
+    else if (r) this.say(req.done);
     await this.loadPlan(m);
   }
 
