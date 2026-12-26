@@ -12,7 +12,8 @@ import { useStewardNotify } from "./useStewardNotify.ts";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
 import { useTellDirect } from "./useTellDirect.ts";
-import { confirmTell, startQuestion, tellDone, tryTell } from "../tell.ts";
+import { confirmTell, tryTell } from "../tell.ts";
+import { startQuestion, tellDone } from "../tellLogic.ts";
 import { useAsk } from "./AskBox.tsx";
 
 const SHOWN = 3;

@@ -45,6 +45,7 @@ import { projectChips, projectNote, stepProject } from "./project-filter.ts";
 import type { PaneGroup } from "../web/src/groupPanes.ts";
 import { askSteward, stewardWorking, type StewardReport } from "./steward.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
+import { forwardTell } from "./tell.ts";
 import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
@@ -737,6 +738,24 @@ export class App {
     if (step.out === "send" && pane && step.text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text: step.text })))) this.say("Sent to the pane.");
   }
 
+  /** An agent pane's message that opens like "tell raspberry to ..." goes to that pane instead, after a yes unless the server sends without asking. True when handled here; the draft stays unless it went through. */
+  private async forward(m: Extract<Mode, { k: "pane" }>, text: string): Promise<boolean> {
+    if (!this.paneAgent(m.id)) return false;
+    const f = await this.run(() => forwardTell(this.api, text, m.id));
+    if (f === null) return false;
+    if (f && "say" in f) return this.say(f.say), true;
+    m.typing = text;
+    if (!f) return true; // the server could not say: the error is shown and the message waits
+    const { ask, go } = f;
+    const run = async () => {
+      const said = await this.run(go);
+      if (said !== undefined) (m.typing = null), this.say(said);
+      await this.peek();
+    };
+    this.mode = { k: "confirm", text: ask, back: m, run };
+    return true;
+  }
+
   /** `b` in an open pane: its project as git sees it, the view the phone's Git chip opens. The state is read, not changed here. */
   private async openGit(m: Extract<Mode, { k: "pane" }>): Promise<void> {
     const r = await this.run(() => this.api.get<{ repo: GitRepo | null }>(`/api/panes/${encodeURIComponent(m.id)}/git`));
@@ -1265,7 +1284,7 @@ export class App {
     if (m.typing !== null) {
       const step = this.editBox(m, k);
       if (step.out === "send") {
-        if (step.text.trim()) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));
+        if (step.text.trim() && !(await this.forward(m, step.text))) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));
         await this.peek();
       }
       return;

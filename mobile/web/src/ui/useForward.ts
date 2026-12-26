@@ -1,5 +1,6 @@
 import { post } from "../api.ts";
-import { confirmTell, startQuestion, tellDone, tryTell } from "../tell.ts";
+import { confirmTell, tryTell } from "../tell.ts";
+import { startQuestion, tellDone } from "../tellLogic.ts";
 
 /**
  * What a message typed in an agent pane's box does when it is "tell <other pane> ...": it goes to that pane and not to this
