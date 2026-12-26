@@ -55,7 +55,10 @@ export const shownPicks = (s: ConsoleState): Project[] => filterProjects(s.proje
 /** The newest run that has not finished: what `s` stops. */
 export const runningRun = (s: ConsoleState): ConsoleRun | undefined => [...s.runs].reverse().find((r) => r.ended === null);
 
-export type ConsoleStep = "back" | "choose" | "run" | "stop" | "reload" | "projects" | null;
+export type ConsoleStep = "back" | "choose" | "run" | "stop" | "reload" | "projects" | "complete" | null;
+
+/** The host's zsh history, as the phone's Console input ghosts it: the newest command that continues the line. */
+export const historyPath = (line: string): string => `/api/console/history?prefix=${encodeURIComponent(line)}&limit=1`;
 
 /** One key: the picker filters and chooses, the command line types, otherwise the keys read. Scrolling is left to the caller. */
 export function consoleKey(s: ConsoleState, k: string): ConsoleStep {
@@ -77,6 +80,7 @@ export function consoleKey(s: ConsoleState, k: string): ConsoleStep {
   if (s.typed !== null) {
     if (k === "esc") s.typed = null;
     else if (k === "enter") return s.typed.trim() ? "run" : null;
+    else if (k === "tab") return "complete";
     else if (k === "up" || k === "down") {
       const past = [...s.runs].reverse();
       const at = Math.min(past.length - 1, Math.max(-1, s.recall + (k === "up" ? 1 : -1)));
@@ -128,5 +132,5 @@ export const consoleHint = (s: ConsoleState): string =>
   s.pick
     ? "type to filter · ↑↓ choose · Enter pick · Esc back"
     : s.typed !== null
-      ? "Enter run · ↑↓ earlier commands · Esc read"
+      ? "Enter run · ↑↓ earlier commands · Tab finish from shell history · Esc read"
       : `↑↓ PgUp/PgDn scroll · g/G top/bottom · i type${runningRun(s) ? " · s stop" : ""} · p project · r reload · q back`;

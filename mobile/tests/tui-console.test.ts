@@ -119,4 +119,31 @@ describe("the global Console in the text client", () => {
     await press(app, "esc", "q", "enter", "~");
     expect(calls.get.at(-1)).toBe("/api/projects/beta/console");
   });
+  test("Tab finishes the typed line from the host's shell history, keeps it when nothing continues it, and drops an answer that came after another key", async () => {
+    const { app, calls } = make();
+    const get = app.api.get;
+    let reply: string[] = ["git status --short"];
+    let hold = false;
+    app.api.get = (async (path: string) => {
+      if (!path.startsWith("/api/console/history")) return get(path);
+      calls.get.push(path);
+      if (hold) await Bun.sleep(60);
+      return { ok: true, commands: reply };
+    }) as typeof app.api.get;
+    await app.poll();
+    await press(app, "~", "enter", "g", "i", "t", " ", "s", "tab");
+    expect(calls.get.at(-1)).toBe("/api/console/history?prefix=git%20s&limit=1");
+    expect(screen(app)).toContain("› git status --short");
+    reply = [];
+    await press(app, "esc", "i", "x", "tab");
+    expect(screen(app)).toContain("› x");
+    expect(screen(app)).toContain("Nothing in the shell history");
+    reply = ["xargs -n1"];
+    hold = true;
+    app.key("tab");
+    await Bun.sleep(10);
+    app.key("y");
+    await Bun.sleep(100);
+    expect(screen(app)).toContain("› xy");
+  });
 });

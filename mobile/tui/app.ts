@@ -73,7 +73,7 @@ import type { TaskDetail } from "../web/src/types/task.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
-import { consoleKey, consoleLines, consolePath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
+import { consoleKey, consoleLines, consolePath, historyPath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
 import { routeAsk, routeConfirm, routeDecline, routeKey, startRoute, type RouteState } from "./route.ts";
 import { where } from "./usage-context.ts";
 import type { TuiUsage } from "./usage.ts";
@@ -1452,6 +1452,12 @@ export class App {
         (m.typed = ""), (m.recall = -1), (m.from = Number.MAX_SAFE_INTEGER);
         await this.loadConsole(m);
       }
+    } else if (step === "complete" && m.typed !== null) {
+      const line = m.typed;
+      const r = await this.run(() => this.api.get<{ commands: string[] }>(historyPath(line)));
+      if (!r || this.mode !== m || m.typed !== line) return; // a key typed meanwhile wins over the answer
+      if (r.commands[0]) (m.typed = r.commands[0]), (m.recall = -1), this.redraw();
+      else this.say("Nothing in the shell history continues this line.", true);
     } else if (step === "stop") {
       const r = runningRun(m);
       if (!r) this.say("Nothing is running.", true);
