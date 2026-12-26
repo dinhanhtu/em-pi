@@ -10,6 +10,7 @@ import { logHint, logLines } from "./git-log.ts";
 import { docLines, docsHead, docsLines } from "./git-docs.ts";
 import { branchesHead, branchesHint, branchLines } from "./git-branches.ts";
 import { findHits, hitAt, markRow } from "./find.ts";
+import { settingsHint, settingsLines } from "./alert-settings.ts";
 import { inputRows } from "./input-box.ts";
 import { editHint, editRows } from "./edit-rows.ts";
 import { newEdit } from "./line-edit.ts";
@@ -69,7 +70,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const body = Math.max(3, h - 4 - spare);
   const scroll = "from" in m ? { from: m.from, at: (m as { at?: number }).at } : null;
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · N PC notices · ~ console · q quit";
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · W alert settings · N PC notices · ~ console · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
@@ -148,6 +149,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "pcNotices") {
     lines = noticeLines(m, body, w);
     hint = noticesHint(m);
+  } else if (m.k === "settings") {
+    lines = settingsLines(m, w);
+    hint = settingsHint(m);
   } else if (m.k === "devices") {
     lines = deviceLines(m, body, w, Date.now(), app.panes);
     hint = devicesHint(m);

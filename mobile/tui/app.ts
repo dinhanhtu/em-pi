@@ -53,6 +53,7 @@ import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts"
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
 import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
+import { applySetting, readSettings, settingsKey, type SettingsState } from "./alert-settings.ts";
 import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
@@ -119,6 +120,7 @@ export type Mode =
   | ({ k: "pins" } & PinsState)
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
+  | ({ k: "settings" } & SettingsState)
   | ({ k: "pcNotices" } & NoticesState)
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
@@ -566,6 +568,7 @@ export class App {
     if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
+    if (m.k === "settings") return this.settingsKey(m, k);
     if (m.k === "pcNotices") return this.noticesKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
@@ -663,6 +666,7 @@ export class App {
     else if (k === "~") await this.openConsole();
     else if (k === "!") await this.openAlerts();
     else if (k === "D") await this.openDevices();
+    else if (k === "W") await this.openSettings();
     else if (k === "N") await this.openNotices();
     else if (k === "p" && this.tab === "sessions") {
       const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
@@ -1611,6 +1615,21 @@ export class App {
   private async openDevices(): Promise<void> {
     const r = await this.run(() => this.api.get<{ devices: DeviceItem[] }>(DEVICES_PATH));
     if (r) this.mode = { k: "devices", ...startDevices(r.devices) };
+  }
+
+  private async openSettings(): Promise<void> {
+    const r = await this.run(() => readSettings(this.api));
+    if (r) this.mode = { k: "settings", ...r };
+  }
+
+  /** The server-wide alert settings: a key changes the chosen row and sends it at once; a refused change leaves the row as it was. */
+  private async settingsKey(m: Extract<Mode, { k: "settings" }>, k: string): Promise<void> {
+    const step = settingsKey(m, k);
+    if (step === "back") return void (this.mode = { k: "list" });
+    if (!step) return;
+    if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
+    const note = await this.run(() => applySetting(this.api, m, step));
+    if (note) this.say(note);
   }
 
   private async openNotices(): Promise<void> {
