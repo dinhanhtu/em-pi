@@ -63,6 +63,35 @@ describe("Steward report in the text client", () => {
     expect(screen).toContain("web is waiting on you");
   });
 
+  test("a digit past the messages opens omp in that project once and goes to its pane; a refusal keeps its reason", async () => {
+    const { api } = fakeApi([{ state: "done", text: "Two projects.", sends: [{ paneId: "%1", name: "api", text: "rebase" }], opens: ["web", "docs"] }]);
+    const opened: string[] = [];
+    api.post = (async (path: string, body?: unknown) => {
+      if (path !== "/api/projects/open") return { id: "j1" };
+      opened.push(JSON.stringify(body));
+      if ((body as { name: string }).name === "docs") throw new Error("docs is not a project folder");
+      return { paneId: "%9" };
+    }) as typeof api.post;
+    const app = new App(api, () => ({ w: 80, h: 20 }), () => {});
+    await app.poll();
+    app.key("enter");
+    await Bun.sleep(10);
+    app.key("w");
+    await Bun.sleep(1200);
+    const screen = () => renderApp(app).map(plain).join("\n");
+    expect(screen()).toContain("2. web");
+    expect(screen()).toContain("3. docs");
+    app.key("4");
+    app.key("3");
+    await Bun.sleep(20);
+    expect(screen()).toContain("docs is not a project folder");
+    app.key("2");
+    app.key("2");
+    await Bun.sleep(20);
+    expect(opened).toEqual(['{"name":"docs","agent":"omp"}', '{"name":"web","agent":"omp"}']);
+    expect(screen()).toContain("▎ web");
+  });
+
   test("w opens the report on the screen and Esc returns to the pane", async () => {
     const { api } = fakeApi([{ state: "done", text: "Waiting on your review." }]);
     const app = new App(api, () => ({ w: 80, h: 20 }), () => {});

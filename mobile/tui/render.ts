@@ -198,7 +198,7 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· steward")}`, w, PALETTE.brushedTitanium), ...win.rows.map((r) => t.soft(r))];
-    hint = m.sends.length ? "↑↓ scroll · 1-9 send what it proposes · Esc back" : "↑↓ scroll · Esc back";
+    hint = m.sends.length || m.opens.length ? `↑↓ scroll · 1-9 ${m.sends.length ? "send what it proposes" : ""}${m.sends.length && m.opens.length ? " or " : ""}${m.opens.length ? "open a project" : ""} · Esc back` : "↑↓ scroll · Esc back";
   } else if (m.k === "queued") {
     const raw = queuedLines(m.items, m.sel, w);
     const styled = m.items.length

@@ -87,7 +87,7 @@ export async function sendNote(api: Pick<Api, "post">, name: string, text: strin
 }
 
 /** The new pane's id, or the note to show when the open did not come back clean. A reply that never arrived is checked against the live open count, as the phone does, so a retry cannot open a second window. */
-export async function openIn(api: Pick<Api, "get" | "post">, p: Project, start: number, wait: (ms: number) => Promise<void> = Bun.sleep): Promise<{ paneId: string } | { note: string; bad: boolean }> {
+export async function openIn(api: Pick<Api, "get" | "post">, p: Pick<Project, "name" | "open">, start: number, wait: (ms: number) => Promise<void> = Bun.sleep): Promise<{ paneId: string } | { note: string; bad: boolean }> {
   const agent = start > 0 ? STARTS[start] : undefined;
   try {
     return await api.post<{ paneId: string }>("/api/projects/open", { name: p.name, ...(agent && { agent }) });

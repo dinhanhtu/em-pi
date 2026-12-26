@@ -1,9 +1,10 @@
 // The steward's report on one open pane, as the phone's steward band gives it: POST /api/panes/:id/steward starts a job
 // (no message goes to the pane), GET /api/steward/:id is followed until it ends. The server takes any pane id, so a rex
-// `rx:` pane is reported on the same way as a tmux one; what the steward proposes to open is only listed here, and what it
-// proposes to send waits for the person's digit (`sendProposal`), as the phone's Send button does.
+// `rx:` pane is reported on the same way as a tmux one; what the steward proposes to pass on or to open waits for the person's
+// digit (`sendProposal`, `openProposal`), as the phone's Send and Open buttons do. The digits run through the messages first, then the projects.
 
 import type { Api } from "./api.ts";
+import { openIn } from "./projects.ts";
 import { wrap } from "./term.ts";
 
 // The same shape as the phone's Send, kept here so the text client does not pull the phone's DOM code into its typecheck.
@@ -19,7 +20,7 @@ export interface StewardReport {
   error: string | null;
   sends: Send[];
   opens: string[];
-  /** What came of sending each proposed message (by its place in `sends`): "sent", or the reason it was refused. */
+  /** What came of each proposal (by its place in `sends`, then `opens`): "sent", "opening", or the reason it was refused. */
   outcome?: Record<number, string>;
 }
 
@@ -75,18 +76,36 @@ export async function sendProposal(api: Api, r: StewardReport, n: number): Promi
   }
 }
 
-/** The report's rows: its words, then what it would pass on (numbered, with what came of sending it) or open. */
+/** Starts omp in project `n` (0-based among `opens`) as the phone's Open does; the new pane's id, or null when nothing was opened (the reason stays on the row). */
+export async function openProposal(api: Api, r: StewardReport, n: number): Promise<{ paneId: string; name: string } | null> {
+  const name = r.opens[n];
+  const at = r.sends.length + n;
+  if (name === undefined || r.outcome?.[at] === "opening") return null;
+  r.outcome = { ...r.outcome, [at]: "opening" };
+  const opened = await openIn(api, { name, open: 0 }, 1);
+  if ("paneId" in opened) return (delete r.outcome[at], { paneId: opened.paneId, name });
+  r.outcome = { ...r.outcome, [at]: opened.note };
+  return null;
+}
+
+const digit = (i: number): string => (i < 9 ? String(i + 1) : "-");
+
+/** The report's rows: its words, then what it would pass on or open (numbered, with what came of each). */
 export function stewardLines(r: StewardReport, width: number): string[] {
   if (r.state === "working") return ["The steward is reading the pane…"];
   if (r.state === "failed") return wrap(r.error ?? "The steward could not answer.", width);
   const rows = wrap(r.text || "The steward had nothing to add.", width);
+  const outcome = (at: number, done: string): string[] => {
+    const o = r.outcome?.[at];
+    return o === "sent" ? [`   ${done}`] : o === "opening" ? ["   Opening\u2026"] : o ? wrap(`   ${o}`, width) : [];
+  };
   if (r.sends.length) {
     rows.push("", "It would pass on:");
-    r.sends.forEach((s, i) => {
-      const o = r.outcome?.[i];
-      rows.push(...wrap(`${i < 9 ? i + 1 : "-"}. ${s.name}: ${s.text}`, width), ...(o === "sent" ? [`   Sent to ${s.name}.`] : o ? wrap(`   ${o}`, width) : []));
-    });
+    r.sends.forEach((s, i) => rows.push(...wrap(`${digit(i)}. ${s.name}: ${s.text}`, width), ...outcome(i, `Sent to ${s.name}.`)));
   }
-  if (r.opens.length) rows.push("", `No agent open for: ${r.opens.join(", ")}`);
+  if (r.opens.length) {
+    rows.push("", "No agent open for (omp starts there):");
+    r.opens.forEach((name, i) => rows.push(...wrap(`${digit(r.sends.length + i)}. ${name}`, width), ...outcome(r.sends.length + i, "")));
+  }
   return rows;
 }

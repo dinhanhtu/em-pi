@@ -49,7 +49,7 @@ import type { PaneGroup } from "../web/src/groupPanes.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { forwardTell } from "./tell.ts";
 import { queuedMove } from "./queued.ts";
-import { askSteward, sendProposal, stewardWorking, type StewardReport } from "./steward.ts";
+import { askSteward, openProposal, sendProposal, stewardWorking, type StewardReport } from "./steward.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
@@ -1838,11 +1838,25 @@ export class App {
   private async stewardKey(m: Extract<Mode, { k: "steward" }>, k: string): Promise<void> {
     if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
     if (/^[1-9]$/.test(k) && m.state === "done") {
-      const said = await sendProposal(this.api, m, Number(k) - 1);
+      const n = Number(k) - 1;
+      if (n >= m.sends.length) return this.openProposed(m, n - m.sends.length);
+      const said = await sendProposal(this.api, m, n);
       if (said) this.say(said);
       return this.redraw();
     }
     scrollKey(m, 0, Math.max(3, this.size().h - 6), k);
+  }
+
+  /** A digit past the proposed messages opens the project the steward found no agent in, and goes to its new pane. */
+  private async openProposed(m: Extract<Mode, { k: "steward" }>, n: number): Promise<void> {
+    const pending = openProposal(this.api, m, n);
+    this.redraw();
+    const r = await pending;
+    if (!r) return this.redraw();
+    this.recentProjects = pushRecent(this.recentProjects, r.name);
+    this.tab = "panes";
+    this.mode = { k: "pane", id: r.paneId, title: r.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+    await this.peek();
   }
 
   /** What waits for this pane: ↑↓ choose, `e` edits in Later, `x` takes one back out, Esc returns to the pane. */
