@@ -53,6 +53,14 @@ export class Api {
     return this.read<T>(await this.send(path, { method: "POST", headers: { ...this.headers(), "content-type": contentType }, body: bytes }));
   }
 
+  /** A file the server hosts (a session's picture): the bytes and what the server says they are. */
+  async bytes(path: string): Promise<{ bytes: Uint8Array; type: string }> {
+    const res = await this.send(path, { headers: this.headers() });
+    if (res.status === 401) throw new ApiError("The token was refused: set MOBILE_DASHBOARD_TOKEN or pass --token.");
+    if (!res.ok) throw new ApiError(`The server answered ${res.status} for that file.`);
+    return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "" };
+  }
+
   async put<T = { ok: boolean }>(path: string, data?: unknown): Promise<T> {
     return this.read<T>(await this.send(path, { method: "PUT", headers: this.headers(true), body: data === undefined ? undefined : JSON.stringify(data) }));
   }

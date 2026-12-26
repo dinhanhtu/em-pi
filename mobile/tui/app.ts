@@ -80,6 +80,7 @@ import { linePaneKey, linePaneRequest, startLinePane } from "./plan-pane.ts";
 import { scopeKey, scopeRequest, startScope } from "./plan-scope.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
+import { fetchImages, imageKey, saveImage, type ImagePick } from "./pane-images.ts";
 import { setTaskStatus, startStatusPick, statusKey, type TaskStatusPick } from "./task-status.ts";
 import { addNote, noteKey, startTaskDetail, taskDetailLines, taskDetailPath, type TaskDetailState } from "./task-detail.ts";
 import type { TaskDetail } from "../web/src/types/task.ts";
@@ -145,6 +146,7 @@ export type Mode =
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
   | ({ k: "route"; back: Mode } & RouteState)
   | ({ k: "subagents"; id: string; title: string; back: Extract<Mode, { k: "read" }> } & SubAgentPick)
+  | ({ k: "images"; id: string; title: string; back: Extract<Mode, { k: "pane" }> } & ImagePick)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -614,6 +616,7 @@ export class App {
     if (m.k === "pcNotices") return this.noticesKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
+    if (m.k === "images") return this.imagesKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "gitlog") return this.gitLogKey(m, k);
@@ -776,6 +779,24 @@ export class App {
     if (!r || this.mode !== m) return;
     if (!r.children?.length) return this.say("This session spawned no sub-agents.");
     this.mode = { k: "subagents", id: m.id, title: m.title, back: m, ...startSubAgents(r.children) };
+  }
+
+  private async openImages(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    if (!this.paneAgent(m.id)) return this.say("Only a pane running an agent has pictures.", true);
+    const r = await this.run(() => fetchImages(this.api, m.id));
+    if (!r || this.mode !== m) return;
+    if ("note" in r) return this.say(r.note, true);
+    this.mode = { k: "images", id: m.id, title: m.title, back: m, ...r };
+  }
+
+  private async imagesKey(m: Extract<Mode, { k: "images" }>, k: string): Promise<void> {
+    const step = imageKey(m, k);
+    if (step === null) return;
+    if (step === "back") return void (this.mode = m.back);
+    const path = await this.run(() => saveImage(this.api, step));
+    if (!path) return;
+    copyToClipboard(path);
+    this.say(`Saved ${path} (path copied).`);
   }
 
   private async subAgentsKey(m: Extract<Mode, { k: "subagents" }>, k: string): Promise<void> {
@@ -1567,6 +1588,7 @@ export class App {
       if (this.paneAgent(m.id)) await this.openTranscript(m);
       else this.say("Only a pane running an agent has a transcript.", true);
     }
+    else if (k === "I") await this.openImages(m);
     else if (k === "Q") await this.showQueued(m);
     else if (k === "w") await this.openSteward(m);
     else if (k === "r") await this.peek();
