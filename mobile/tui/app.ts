@@ -29,7 +29,7 @@ import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, shiftSaved, sn
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
 import { coalesce } from "./coalesce.ts";
-import { askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
+import { askBlocked, askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
@@ -1271,6 +1271,8 @@ export class App {
       return;
     }
     if (m.ask?.info && !m.approval?.shown) {
+      const blocked = k === "enter" ? askBlocked(m.ask) : null;
+      if (blocked) this.say(blocked, true);
       const step = askKey(m.ask, k);
       if (step === "send") {
         const form = m.ask;

@@ -39,6 +39,16 @@ export async function readAsk(api: Api, paneId: string, agent: string | null, pr
 const ready = (a: PaneAsk, qi: number): boolean => (a.picks[qi]?.length ?? 0) > 0 || (a.typed[qi] ?? "").trim() !== "";
 const allReady = (a: PaneAsk): boolean => a.info!.fields.every((_, qi) => ready(a, qi));
 
+/** Why an Enter now would do nothing, or null: the usage log caught Enter rage-pressed on a form whose answer was blank, with no word on why. */
+export function askBlocked(a: PaneAsk): string | null {
+  const info = a.info;
+  if (!info || a.typing !== null) return null;
+  const f = info.fields[a.q]!;
+  if (!ready(a, a.q)) return `Choose an answer first: press its number${f.other ? ", or o to type one" : ""}.`;
+  if (a.q === info.fields.length - 1 && !allReady(a)) return "An earlier question has no answer yet: Backspace goes back to it.";
+  return null;
+}
+
 /** "send" when the last Enter completes the form; "handled" when the key was the form's; null when it is the pane's own key. */
 export function askKey(a: PaneAsk, k: string): "send" | "handled" | null {
   const info = a.info;

@@ -61,6 +61,18 @@ describe("Answering an agent's question form", () => {
     expect((await readAsk(api, "rx:a1b2c3", "omp", done, 6000)).info?.id).toBe("a1");
   });
 
+  test("Enter on a question with no answer says what to do instead of staying silent, and stays quiet once it is answered", async () => {
+    const { app, posts, press } = setup({ ask: form });
+    await app.poll();
+    await press("enter");
+    await Bun.sleep(20);
+    await press("enter");
+    expect(app.toast).toEqual({ text: "Choose an answer first: press its number, or o to type one.", bad: true });
+    await press("1", "enter");
+    expect(app.toast?.text ?? "").not.toContain("Choose an answer");
+    expect(posts).toEqual([]);
+  });
+
   test("a pane without an omp agent never asks the server, and a failed read keeps the form open", async () => {
     const { api } = setup({ ask: form });
     expect((await readAsk(api, "rx:a1b2c3", null)).info).toBeNull();
