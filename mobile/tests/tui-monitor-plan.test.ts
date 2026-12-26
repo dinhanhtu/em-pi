@@ -114,4 +114,35 @@ describe("The Monitor's plan in the text client", () => {
     expect(plain(renderApp(app))).toContain("Plan for");
     expect(plain(renderApp(app))).toMatch(/\b3 +• Build the screen/);
   });
+
+  test("d and o switch the daily plan and its notice, sending the settings the server takes together", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P");
+    expect(plain(renderApp(app))).toContain("Written each day on at 17:30  Notifies on");
+    await press(app, "d", "o");
+    expect(posts).toEqual([
+      ["/api/monitor/settings", { enabled: false, time: "17:30", tz: "UTC", notify: true, model: "" }],
+      ["/api/monitor/settings", { enabled: true, time: "17:30", tz: "UTC", notify: false, model: "" }],
+    ]);
+  });
+
+  test("t types a new time, a wrong one is refused and kept for correcting, and m sets the model", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P", "t", "backspace", "backspace", "backspace", "backspace", "backspace", "9", "9", ":", "0", "0", "enter");
+    expect(plain(renderApp(app))).toContain("The time is HH:MM");
+    expect(posts).toEqual([]);
+    await press(app, "backspace", "backspace", "backspace", "backspace", "backspace", "0", "8", ":", "1", "5", "enter");
+    await press(app, "m", "o", "p", "u", "s", "enter");
+    expect(posts.map(([, b]) => b)).toEqual([
+      { enabled: true, time: "08:15", tz: "UTC", notify: true, model: "" },
+      { enabled: true, time: "17:30", tz: "UTC", notify: true, model: "opus" },
+    ]);
+  });
+
+  test("Esc drops what was typed without sending it", async () => {
+    const { app, posts } = make(plan());
+    await press(app, "5", "P", "m", "x", "esc");
+    expect(plain(renderApp(app))).not.toContain("Model (empty");
+    expect(posts).toEqual([]);
+  });
 });

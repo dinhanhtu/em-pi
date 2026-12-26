@@ -1,6 +1,7 @@
 // The Monitor's plan for the next work day, in the text client: the saved plan by stage, whether one is being written and the
 // automatic run. `n` writes a plan now and `a` starts or stops the automatic run; a line's number then `s`, `<` or `>` skips it or moves its
-// stage; moving its pane and talking about the plan stay on the phone.
+// stage; `d`, `o`, `t` and `m` set whether and when the plan is written each day, whether it notifies and the model that writes it;
+// moving a line's pane, choosing the panes the plan is for and talking about the plan stay on the phone.
 
 import { agoLabel } from "../web/src/logic.ts";
 import { dayLabel, hoursLabel, stageNo, type PlanData, type PlanLine } from "../web/src/monitorLogic.ts";
@@ -10,6 +11,9 @@ import { t } from "./theme.ts";
 export const PLAN_PATH = "/api/monitor/plan";
 export const AUTO_PATH = "/api/monitor/auto";
 export const LINE_PATH = "/api/monitor/plan/line";
+export const SETTINGS_PATH = "/api/monitor/settings";
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export interface PlanState {
   data: PlanData | null;
@@ -19,16 +23,20 @@ export interface PlanState {
   at: number;
   /** Digits typed so far: the number of the line a following `s`, `<` or `>` changes, as a count in front of a command. */
   pick: string;
+  /** The daily time or the model being typed; Enter saves it, so a wrong time can be corrected without retyping the key. */
+  typed: { field: "time" | "model"; text: string } | null;
 }
+
+export type PlanSettings = PlanData["settings"];
 
 export interface LineEdit {
   index: number;
   change: { skip?: boolean; stage?: number };
 }
 
-export type PlanStep = "back" | "reload" | "now" | "start" | "stop" | { edit: LineEdit } | { bad: string } | null;
+export type PlanStep = "back" | "reload" | "now" | "start" | "stop" | { edit: LineEdit } | { set: Partial<Pick<PlanSettings, "enabled" | "notify" | "time" | "model">> } | { bad: string } | null;
 
-export const startPlan = (data: PlanData | null): PlanState => ({ data, from: 0, at: 0, pick: "" });
+export const startPlan = (data: PlanData | null): PlanState => ({ data, from: 0, at: 0, pick: "", typed: null });
 
 /** The automatic run is on while it plans or runs; the server refuses a second start then. */
 export const autoOn = (d: PlanData): boolean => d.auto.state === "planning" || d.auto.state === "running";
@@ -45,8 +53,22 @@ function lineEdit(s: PlanState, k: "s" | "<" | ">"): PlanStep {
   return { edit: { index: n - 1, change: { stage: stageNo(l) + (k === ">" ? 1 : -1) } } };
 }
 
+/** A key while the time or the model is typed: the typed text is kept after a refused time, as on the Settings screen. */
+function typedKey(s: PlanState, typed: NonNullable<PlanState["typed"]>, k: string): PlanStep {
+  if (k === "esc") s.typed = null;
+  else if (k === "enter") {
+    const v = typed.text.trim();
+    if (typed.field === "time" && !HHMM.test(v)) return { bad: "The time is HH:MM, such as 17:30." };
+    s.typed = null;
+    return { set: { [typed.field]: v } };
+  } else if (k === "backspace") typed.text = [...typed.text].slice(0, -1).join("");
+  else if ([...k].length === 1) typed.text += k;
+  return null;
+}
+
 /** One key: scrolls, or names what to ask the server; the caller sends it. */
 export function planKey(s: PlanState, k: string): PlanStep {
+  if (s.typed) return typedKey(s, s.typed, k);
   if (k === "esc" && s.pick) {
     s.pick = "";
     return null;
@@ -58,6 +80,8 @@ export function planKey(s: PlanState, k: string): PlanStep {
   }
   if (k === "s" || k === "<" || k === ">") return lineEdit(s, k);
   if (k === "r") return "reload";
+  if (s.data && (k === "d" || k === "o")) return { set: k === "d" ? { enabled: !s.data.settings.enabled } : { notify: !s.data.settings.notify } };
+  if (s.data && (k === "t" || k === "m")) s.typed = k === "t" ? { field: "time", text: s.data.settings.time } : { field: "model", text: s.data.settings.model };
   if (k === "n") return "now";
   if (k === "a") return s.data && autoOn(s.data) ? "stop" : "start";
   const step = k === "up" || k === "k" ? -1 : k === "down" || k === "j" ? 1 : k === "pgup" || k === "ctrl-u" ? -10 : k === "pgdn" || k === "ctrl-d" ? 10 : 0;
@@ -77,6 +101,15 @@ function status(d: PlanData): string[] {
   return out;
 }
 
+const onOff = (b: boolean): string => (b ? t.green("on") : t.muted("off"));
+
+function settingRows(s: PlanState, d: PlanData): string[] {
+  const { enabled, time, notify, model } = d.settings;
+  const row = `  ${t.fg("Written each day")} ${onOff(enabled)}${t.muted(` at ${time}`)}  ${t.fg("Notifies")} ${onOff(notify)}  ${t.fg("Model")} ${t.muted(model || "omp's own default")}`;
+  if (!s.typed) return [row];
+  return [row, `  ${t.accent(s.typed.field === "time" ? "Time (HH:MM)" : "Model (empty: omp's own default)")} ${t.fg(s.typed.text)}${t.cyan("▏")}`];
+}
+
 function lineRows(l: PlanLine, no: number, w: number): string[] {
   const who = l.pane ? `@${l.pane}` : "no pane";
   const mark = l.skip ? t.muted("✕") : t.green("•");
@@ -89,7 +122,7 @@ function lineRows(l: PlanLine, no: number, w: number): string[] {
 export function planLines(s: PlanState, w: number, now = Date.now()): string[] {
   const d = s.data;
   if (!d) return [t.muted("  Reading the plan…")];
-  const out = [...status(d)];
+  const out = [...status(d), ...settingRows(s, d)];
   const p = d.plan;
   if (!p) return [...out, t.muted(`  No plan yet. One is written each day at ${d.settings.time}${d.settings.enabled ? "" : " (switched off)"}; n writes one now.`)];
   out.push(`  ${t.accent(`Plan for ${dayLabel(p.for)}`)}  ${t.muted(`written ${agoLabel(p.madeAt, now)}${p.model ? ` · ${p.model}` : ""}`)}`);
@@ -107,12 +140,19 @@ export function planLines(s: PlanState, w: number, now = Date.now()): string[] {
 }
 
 export const planHint = (s: PlanState): string =>
-  `${s.pick ? `line ${s.pick}: s skip · < > stage · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage"} · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
+  s.typed ? "Enter save · Esc cancel" : `${s.pick ? `line ${s.pick}: s skip · < > stage · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage"} · d daily · o notify · t time · m model · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
 
 /** What a step sends, and the words that say it was done; the caller shows a refusal as the server words it. */
 export function planRequest(step: "now" | "start" | "stop"): { path: string; body?: unknown; done: string } {
   if (step === "now") return { path: PLAN_PATH, done: "Writing the plan…" };
   return { path: AUTO_PATH, body: { action: step }, done: step === "start" ? "Planning and running automatically." : "Stopped the automatic run." };
+}
+
+/** What a changed setting sends: the server takes the four together, so the unchanged ones are sent as they are. */
+export function settingsRequest(cur: PlanSettings, set: Partial<PlanSettings>): { path: string; body: unknown; done: string } {
+  const { enabled, time, tz, notify, model } = { ...cur, ...set };
+  const done = "enabled" in set ? `The plan is ${enabled ? "written" : "no longer written"} each day.` : "notify" in set ? `The plan ${notify ? "notifies you" : "no longer notifies you"}.` : "time" in set ? `The plan is written at ${time}.` : model ? `The plan is written by ${model}.` : "The plan is written by omp's own default model.";
+  return { path: SETTINGS_PATH, body: { enabled, time, tz, notify, model }, done };
 }
 
 /** What a line edit sends, and the words that say it was done. */
