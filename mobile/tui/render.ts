@@ -39,6 +39,7 @@ import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
 import { deviceLines, devicesHint } from "./devices.ts";
+import { noticeLines, noticesHint } from "./os-notices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
@@ -67,7 +68,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const body = Math.max(3, h - 4 - spare);
   const scroll = "from" in m ? { from: m.from, at: (m as { at?: number }).at } : null;
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · ~ console · q quit";
+  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · N PC notices · ~ console · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
@@ -143,6 +144,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "taskStatus") {
     lines = roundBox(statusLines(m), Math.min(w, 44), "Set Status", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 or 1-5 choose \u00b7 Enter set it \u00b7 Esc back";
+  } else if (m.k === "pcNotices") {
+    lines = noticeLines(m, body, w);
+    hint = noticesHint(m);
   } else if (m.k === "devices") {
     lines = deviceLines(m, body, w);
     hint = devicesHint(m);

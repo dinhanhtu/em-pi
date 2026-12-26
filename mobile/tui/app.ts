@@ -52,6 +52,7 @@ import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
+import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
@@ -118,6 +119,7 @@ export type Mode =
   | ({ k: "pins" } & PinsState)
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
+  | ({ k: "pcNotices" } & NoticesState)
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
   | ({ k: "route"; back: Mode } & RouteState)
@@ -560,6 +562,7 @@ export class App {
     if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
+    if (m.k === "pcNotices") return this.noticesKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
@@ -656,6 +659,7 @@ export class App {
     else if (k === "~") await this.openConsole();
     else if (k === "!") await this.openAlerts();
     else if (k === "D") await this.openDevices();
+    else if (k === "N") await this.openNotices();
     else if (k === "p" && this.tab === "sessions") {
       const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
       if (s) await this.openSessionPane(s.id);
@@ -1603,6 +1607,32 @@ export class App {
   private async openDevices(): Promise<void> {
     const r = await this.run(() => this.api.get<{ devices: DeviceItem[] }>(DEVICES_PATH));
     if (r) this.mode = { k: "devices", ...startDevices(r.devices) };
+  }
+
+  private async openNotices(): Promise<void> {
+    const r = await this.run(() => this.api.get<{ notices: Notice[] }>(NOTICES_PATH));
+    if (r) this.mode = { k: "pcNotices", ...startNotices(r.notices) };
+  }
+
+  /** The PC's desktop notifications: Enter marks the chosen one read, `M` all of them, `u` one unread again, `x` drops the read ones after a yes. */
+  private async noticesKey(m: Extract<Mode, { k: "pcNotices" }>, k: string): Promise<void> {
+    const step = noticesKey(m, k);
+    if (!step) return;
+    if (step === "back") return void (this.mode = { k: "list" });
+    const at = shownNotices(m)[m.sel];
+    const mark = (ids: string[], read: boolean) => this.run(() => markNotices(this.api, ids, read));
+    const done = (left: Notice[] | undefined, text = "") => {
+      if (!left) return;
+      setNotices(m, left);
+      if (text) this.say(text);
+    };
+    if (step === "reload") return done(await this.run(() => this.api.get<{ notices: Notice[] }>(NOTICES_PATH).then((r) => r.notices)));
+    if (step === "read" && at) return done(await mark([at.id], true));
+    if (step === "unread" && at) return done(await mark([at.id], false));
+    if (step === "readAll") return done(await mark(m.notices.filter((n) => n.readAt === null).map((n) => n.id), true), "Marked every notice read.");
+    if (step === "clear") {
+      this.mode = { k: "confirm", text: CLEAR_READ_QUESTION, back: m, run: async () => done(await this.run(() => clearReadNotices(this.api)), "Dropped the read notices.") };
+    }
   }
 
   /** The paired devices: `x` signs the chosen one out and `X` every other, each after a yes; `r` reads the list again. */
