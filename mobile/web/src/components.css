@@ -783,3 +783,4 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .autopilot-banner-text strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .autopilot-banner-text span { flex: none; color: var(--muted); }
 .autopilot-banner > .danger { flex: none; min-height: 44px; }
+.explorer-agents { padding: 0 12px 4px; font-size: 13px; }

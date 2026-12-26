@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api.ts";
-import { useRecent, useScrollTarget } from "../hooks.ts";
+import { usePoll, useRecent, useScrollTarget } from "../hooks.ts";
 import {
   absolutePath,
   explorerCrumbs,
@@ -18,6 +18,8 @@ import {
 } from "../explorerLogic.ts";
 import { recallPlace, recallSort, recallWrap, rememberPlace, rememberSort, rememberWrap } from "../explorerMemory.ts";
 import { explorerHash, go, paneHash } from "../router.ts";
+import type { Pane } from "../types.ts";
+import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { RecentFiles, SortChoice } from "../ui/ExplorerChips.tsx";
 import { ExplorerFileView } from "../ui/ExplorerFileView.tsx";
 import { ExplorerRow } from "../ui/ExplorerRow.tsx";
@@ -34,6 +36,7 @@ const MAX_CHAIN = 12;
 /** Browse the pane project's folders and files, and inspect file contents on tap. */
 export function ExplorerView({ id }: { id: string }) {
   const base = `/api/panes/${encodeURIComponent(id)}/explorer`;
+  const pane = usePoll<Pane[]>("/api/panes", 10_000).data?.find((p) => p.paneId === id);
   const [start] = useState(() => recallPlace(id));
   // A kept folder that was deleted since is answered once by the root, not by an error with no way out.
   const restoring = useRef(start.dir !== "");
@@ -170,6 +173,8 @@ export function ExplorerView({ id }: { id: string }) {
         <h1>Explorer<small>{dir?.rootName ?? id}</small></h1>
         <button data-track="Refresh explorer" onClick={() => setReloadTick((n) => n + 1)}>Refresh</button>
       </header>
+      {/* Left out over an open file, which wants the whole height to read. */}
+      {pane && !openFile && <div className="explorer-agents"><ActivityStrip pane={pane} /></div>}
       <nav className="explorer-crumbs" aria-label="Breadcrumbs">
         <ol>
           {crumbs.map((c, i) => {

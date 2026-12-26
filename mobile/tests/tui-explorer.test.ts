@@ -174,4 +174,20 @@ describe("f in an open pane", () => {
     await press("esc");
     expect(plain(renderApp(app).join("\n"))).toContain("blob.bin");
   });
+
+  test("the folder list shows the strip of the pane it belongs to, and an open file does not", async () => {
+    const { app, press } = setup();
+    Object.assign(pane, { status: "working", busy: true, tool: { name: "bash", text: "run the tests" }, activity: [], subs: [], jobs: [] });
+    try {
+      await app.poll();
+      await press("enter", "f");
+      expect(plain(renderApp(app).join("\n"))).toContain("bash run the tests");
+      await press("/", "b", "l", "o", "b", "enter", "enter");
+      expect(plain(renderApp(app).join("\n"))).toContain("Binary file");
+      expect(plain(renderApp(app).join("\n"))).not.toContain("bash run the tests");
+    } finally {
+      for (const k of ["busy", "tool", "activity", "subs", "jobs"]) delete (pane as unknown as Record<string, unknown>)[k];
+      pane.status = "idle";
+    }
+  });
 });

@@ -2,7 +2,7 @@
 
 import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
-import { folderStrips, gateStrips } from "./activity.ts";
+import { activityRows, folderStrips, gateStrips } from "./activity.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { untilLabel } from "../web/src/autopilotBanner.ts";
 import { clip } from "./term.ts";
@@ -252,13 +252,16 @@ export function renderApp(app: App, spare = 0): string[] {
     } else {
       const bar = m.filtering || m.filter !== "";
       const all = explorerLines(m, w);
-      const view = Math.max(1, body - 1 - (bar ? 1 : 0));
+      const pane = app.panes.find((p) => p.paneId === m.id);
+      const strip = pane ? activityRows(pane, false, w).slice(0, Math.floor(body / 3)) : []; // the list keeps most of the screen
+      const view = Math.max(1, body - 1 - (bar ? 1 : 0) - strip.length);
       const start = windowStart(m.sel, all.length, view, 1);
       const selectable = explorerRows(m).length;
       const rows = all.slice(start, start + view).map((l, i) => (selectable > 0 && start + i === m.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : l));
       const head = `${m.title} · ${explorerHeading(m)}${m.truncated ? ` · first ${m.entries.length}` : ""}`;
       lines = [
         paintRow(`${t.blue("▎")} ${t.bold("Explorer")} ${t.muted(head)}`, w, PALETTE.brushedTitanium),
+        ...strip,
         ...(bar ? [paintRow(`${t.cyan("/")} ${t.fg(m.filter)}${m.filtering ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium)] : []),
         ...rows,
       ];
