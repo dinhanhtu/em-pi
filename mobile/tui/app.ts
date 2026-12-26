@@ -1853,7 +1853,6 @@ export class App {
     this.redraw();
     const r = await pending;
     if (!r) return this.redraw();
-    this.recentProjects = pushRecent(this.recentProjects, r.name);
     this.tab = "panes";
     this.mode = { k: "pane", id: r.paneId, title: r.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
     await this.peek();
