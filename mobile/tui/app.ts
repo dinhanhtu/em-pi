@@ -22,6 +22,8 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
+import { DEFAULT_TONE, type Tone } from "../web/src/wordingTones.ts";
+import { newPick, pickKey, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
 import { launchOf, openAgentIn, openKey, openRefusal, type OpenBox } from "./open-agent.ts";
 import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
@@ -172,6 +174,9 @@ export class App {
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
+  private wording: { owner: object; pick: WordingPick } | null = null; // the tone row open under a message box
+  private lastTone: Tone = DEFAULT_TONE;
+  private worded: { box: object; before: string; after: string } | null = null; // the last rewrite, so Ctrl-T then u can undo it
   private editReg = ""; // what the message box last yanked or cut, kept for the next box
   private editMacros = newMacros(); // the macros recorded in message boxes, kept for the next box
   private pasted = false;
@@ -719,6 +724,39 @@ export class App {
     if (r && this.mode === m) this.mode = { k: "read", id: step.id, title: step.agentName || step.title || step.id, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
+  /** The tone row open under message box `m`, if any; the renderer paints it. */
+  wordingFor(m: object): WordingPick | null {
+    return this.wording?.owner === m ? this.wording.pick : null;
+  }
+
+  /** Ctrl-T in a message box opens the tone row; at the row a digit rewords the draft in that tone. True when the key was the row's. */
+  private async wordingKey(m: { typing?: string | null; ed?: Edit }, k: string): Promise<boolean> {
+    const pick = this.wordingFor(m);
+    if (!pick) {
+      if (k !== WORDING_KEY) return false;
+      const text = m.typing ?? "";
+      if (!text.trim()) return this.say("Type a message first; Ctrl-T then rewords it.", true), true;
+      const undo = this.worded?.box === m && this.worded.after === text ? this.worded.before : undefined;
+      this.wording = { owner: m, pick: newPick(this.lastTone, undo) };
+      return true;
+    }
+    const step = pickKey(pick, k);
+    if (step === "stay") return true;
+    this.wording = null;
+    if (step === "cancel") return true;
+    if (step === "undo") return (m.typing = pick.undo ?? m.typing), (m.ed = undefined), (this.worded = null), true;
+    const before = m.typing ?? "";
+    const after = await this.run(() => rewordText(this.api, before, step.tone));
+    if (after === undefined) return true;
+    if (m.typing !== before) return this.say("The message changed while it was being reworded: left as you typed it.", true), true;
+    this.lastTone = step.tone;
+    if (after === before) return this.say("Wording suggests no change."), true;
+    this.worded = { box: m, before, after };
+    m.typing = after;
+    m.ed = undefined;
+    return true;
+  }
+
   /** One key in a message box, edited by line-edit.ts; a box a key ends is closed here and the step says how it ended. */
   private editBox(m: { typing?: string | null; ed?: Edit }, k: string): Step {
     const text = m.typing ?? "";
@@ -733,6 +771,7 @@ export class App {
 
   /** Typing in a pane's transcript sends to that pane, as typing on its screen does. */
   private async readTyping(m: Extract<Mode, { k: "read" }>, k: string): Promise<void> {
+    if (await this.wordingKey(m, k)) return;
     const step = this.editBox(m, k);
     const pane = m.back?.k === "pane" ? m.back.id : null;
     if (step.out === "send" && pane && step.text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text: step.text })))) this.say("Sent to the pane.");
@@ -1282,6 +1321,7 @@ export class App {
       return;
     }
     if (m.typing !== null) {
+      if (await this.wordingKey(m, k)) return;
       const step = this.editBox(m, k);
       if (step.out === "send") {
         if (step.text.trim() && !(await this.forward(m, step.text))) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));

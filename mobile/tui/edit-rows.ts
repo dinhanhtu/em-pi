@@ -51,5 +51,5 @@ function modeHint(ed: Edit): string {
   if (ed.mode === "visual") return "VISUAL · h l w b e move · y copy · d cut · c change · p paste · Enter send · Esc back";
   if (ed.mode === "replace") return "REPLACE · type over the text · Backspace undo · Enter send · Esc normal";
   if (ed.mode === "normal") return "NORMAL · i a I A insert · ←→ h l w b e 0 $ move · x d c y p edit · r R replace · v select · u undo · Enter send · Esc leave when empty";
-  return "INSERT · Enter send · Esc/jk normal · ←→ Home End move";
+  return "INSERT · Enter send · Esc/jk normal · ←→ Home End move · ^T reword";
 }
