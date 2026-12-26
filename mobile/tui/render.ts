@@ -25,6 +25,7 @@ import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
 import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
+import { badgeNote } from "./console-badge.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
 import { newestHint, newestLines } from "./explorer-newest.ts";
@@ -97,7 +98,7 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     const head = paintRow(
-      `${t.blue("▎")} ${t.bold(m.title)}${m.from < Number.MAX_SAFE_INTEGER ? ` ${t.orange("· scrolled (G bottom)")}` : ""}`,
+      `${t.blue("▎")} ${t.bold(m.title)}${m.from < Number.MAX_SAFE_INTEGER ? ` ${t.orange("· scrolled (G bottom)")}` : ""}${badgeNote(m.consoleBadge) ? ` ${t.orange(`· ${badgeNote(m.consoleBadge)}`)}` : ""}`,
       w,
       PALETTE.brushedTitanium,
     );

@@ -33,6 +33,7 @@ import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts"
 import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, shiftSaved, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
 import { switchFor, type AgentSwitch } from "./agent-switch.ts";
 import { answerApproval, approvalChoice, readApproval, type PaneApproval } from "./approval.ts";
+import { readConsoleBadge, type ConsoleBadge } from "./console-badge.ts";
 import { coalesce } from "./coalesce.ts";
 import { askBlocked, askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
@@ -110,6 +111,7 @@ export type Mode =
       snipNew?: SnippetNew;
       approval?: PaneApproval;
       ask?: PaneAsk;
+      consoleBadge?: ConsoleBadge;
       keys?: boolean;
       find?: { query: string; index: number; typing: boolean };
       from: number;
@@ -324,15 +326,15 @@ export class App {
     const id = this.mode.id;
     const agent = this.panes.find((p) => p.paneId === id)?.agent ?? null;
     // The screen and the pane's dialogs are three reads of the server; started together a key press waits for the slowest, not the sum.
-    const dialogs = Promise.all([readApproval(this.api, id, agent, this.mode.approval), readAsk(this.api, id, agent, this.mode.ask)]);
+    const dialogs = Promise.all([readApproval(this.api, id, agent, this.mode.approval), readAsk(this.api, id, agent, this.mode.ask), readConsoleBadge(this.api, id, this.mode.consoleBadge)]);
     const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`));
     const shown = !!r && this.mode.k === "pane" && this.mode.id === id;
     if (shown) {
       this.mode.lines = r.lines.split("\n");
       this.redraw();
     }
-    const [approval, ask] = await dialogs;
-    if (shown && this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), this.redraw(); // a failed screen read leaves the dialogs as they were, too
+    const [approval, ask, badge] = await dialogs;
+    if (shown && this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), (this.mode.consoleBadge = badge), this.redraw(); // a failed screen read leaves the dialogs as they were, too
   }
 
   private async copySession(m: Extract<Mode, { k: "read" }>): Promise<void> {
@@ -1603,6 +1605,7 @@ export class App {
     const r = await this.run(() => this.api.get<{ projects: Project[] }>("/api/projects"));
     if (!r) return;
     const back = this.mode;
+    if (back.k === "pane") delete back.consoleBadge; // read in the Console, so the count is asked again on return
     const own = back.k === "pane" ? projectOf(this.panes.find((p) => p.paneId === back.id)?.cwd ?? "") : null;
     const project = [own, this.consoleProject].find((n) => n && r.projects.some((p) => p.name === n)) ?? null;
     const m: Extract<Mode, { k: "console" }> = { k: "console", back, ...startConsole(r.projects, project) };
