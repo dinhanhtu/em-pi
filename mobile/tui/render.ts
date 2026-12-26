@@ -19,6 +19,7 @@ import { editHint, editRows } from "./edit-rows.ts";
 import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
+import { bulkPrompt } from "./bulk-model.ts";
 import { pickHint, pickRows } from "./wording.ts";
 import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
@@ -327,7 +328,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project);
-    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · R route · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
+    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · R route · o new · p pin · n name · w watch · M model · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     const pc = noticesLine(app.noticeUnread);
     lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];
@@ -354,12 +355,15 @@ export function renderApp(app: App, spare = 0): string[] {
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
   if (m.k === "list" && app.renaming) hint = "type a name · Enter save · empty clears · Esc cancel";
+  if (m.k === "list" && app.bulkModel) hint = "type a model · Enter change every listed pane · Esc cancel";
   if (m.k === "pane" && m.snip) hint = snippetHint; // the picker answers its own keys, whatever else the pane has open
   if (m.k === "pane" && m.snipNew) hint = snipNewHint; // while one is typed, the prompt answers Enter and Esc
-  const toast = m.k === "list" && (app.renaming || app.filtering) ? null : app.toast;
+  const toast = m.k === "list" && (app.renaming || app.bulkModel || app.filtering) ? null : app.toast;
   const scope = m.k === "list" && app.tab === "panes" ? projectNote(app.chips(), app.project) : "";
   const foot = m.k === "list" && app.renaming
     ? paintRow(`${t.cyan("Name:")} ${t.fg(app.renaming.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
+    : m.k === "list" && app.bulkModel
+    ? paintRow(`${t.cyan(bulkPrompt(app.bulkModel))}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : m.k === "list" && app.filtering
     ? paintRow(`${t.cyan("/")}${t.fg(activeFilter)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : activeFilter || scope

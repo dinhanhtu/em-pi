@@ -23,6 +23,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
+import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
 import { DEFAULT_TONE, type Tone } from "../web/src/wordingTones.ts";
 import { newPick, pickKey, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
 import { launchOf, openAgentIn, openKey, openRefusal, type OpenBox } from "./open-agent.ts";
@@ -173,6 +174,8 @@ export class App {
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
   renaming: Renaming | null = null;
+  /** The model typed for every listed pane (`M` on the Panes list), or null. */
+  bulkModel: BulkBox | null = null;
   panes: Pane[] = [];
   gates: GateItem[] = [];
   runs: RoutineRun[] = [];
@@ -522,6 +525,23 @@ export class App {
     }
   }
 
+  private openBulkModel(): void {
+    const n = bulkTargets(this.listed()).length;
+    if (n === 0) return this.say("No omp or Claude Code pane is listed to change.", true);
+    this.bulkModel = { text: "", count: n };
+  }
+
+  /** Enter sends the pick once to every listed omp or Claude Code pane; the server leaves a working one alone, so nothing is waited for. */
+  private async bulkModelKey(box: ModelBox, k: string): Promise<void> {
+    const step = modelKey(box, k);
+    if (step === "typing") return;
+    this.bulkModel = null;
+    if (step === "cancel") return;
+    const targets = bulkTargets(this.listed());
+    const note = await this.run(() => changeAll(this.api, targets, step.model));
+    if (note) this.say(note), await this.poll();
+  }
+
   private async autopilot(): Promise<void> {
     const on = this.autopilotUntil === null;
     await this.run(() => this.api.post("/api/autopilot", { minutes: on ? 240 : 0 }));
@@ -604,6 +624,7 @@ export class App {
     if (m.k === "options") return this.optionsKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
     if (m.k === "output") return this.outputKey(m, k);
+    if (this.bulkModel) return this.bulkModelKey(this.bulkModel, k);
     if (this.renaming) {
       const r = this.renaming;
       const done = renameKey(r, k);
@@ -676,6 +697,7 @@ export class App {
       const p = this.selectedPane();
       if (p) this.renaming = startRename(p);
     }
+    else if (k === "M" && this.tab === "panes") this.openBulkModel();
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "s" && this.tab === "panes") await this.sendOffer();
     else if (k === "S" && this.tab === "panes") this.jumpToOffer();

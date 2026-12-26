@@ -10,11 +10,11 @@ export interface Where {
   typing: boolean;
 }
 
-export function where(s: { mode: Mode; tab: Tab; renaming: unknown; filtering: boolean }): Where {
+export function where(s: { mode: Mode; tab: Tab; renaming: unknown; bulkModel: unknown; filtering: boolean }): Where {
   const m = s.mode;
   switch (m.k) {
     case "list":
-      return { screen: s.tab, typing: s.renaming !== null || s.filtering };
+      return { screen: s.tab, typing: s.renaming !== null || s.bulkModel !== null || s.filtering };
     case "pane":
       return { screen: "pane", typing: !!m.later || !!m.keys || m.typing !== null || !!m.find?.typing || (m.ask?.typing ?? null) !== null };
     case "read":
