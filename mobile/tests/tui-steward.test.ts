@@ -37,6 +37,32 @@ describe("Steward report in the text client", () => {
     expect(stewardLines(stewardWorking(), 40)[0]).toContain("reading");
   });
 
+  test("a digit sends the proposed message to its pane once; a refusal keeps its reason", async () => {
+    const { api, posts } = fakeApi([{ state: "done", text: "Two things.", sends: [{ paneId: "%1", name: "api", text: "rebase" }, { paneId: "%2", name: "web", text: "retry" }] }]);
+    const replies: string[] = [];
+    api.post = (async (path: string, body?: unknown) => {
+      if (!path.endsWith("/reply")) return (posts.push(path), { id: "j1" });
+      replies.push(`${path} ${JSON.stringify(body)}`);
+      if (path.includes("%252")) throw new Error("web is waiting on you");
+      return { ok: true };
+    }) as typeof api.post;
+    const app = new App(api, () => ({ w: 80, h: 20 }), () => {});
+    await app.poll();
+    app.key("enter");
+    await Bun.sleep(10);
+    app.key("w");
+    await Bun.sleep(1200);
+    app.key("1");
+    await Bun.sleep(20);
+    app.key("1");
+    app.key("2");
+    await Bun.sleep(20);
+    expect(replies).toEqual(['/api/panes/%251/reply {"text":"rebase"}', '/api/panes/%252/reply {"text":"retry"}']);
+    const screen = renderApp(app).map(plain).join("\n");
+    expect(screen).toContain("Sent to api.");
+    expect(screen).toContain("web is waiting on you");
+  });
+
   test("w opens the report on the screen and Esc returns to the pane", async () => {
     const { api } = fakeApi([{ state: "done", text: "Waiting on your review." }]);
     const app = new App(api, () => ({ w: 80, h: 20 }), () => {});

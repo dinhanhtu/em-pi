@@ -1,6 +1,7 @@
 // The steward's report on one open pane, as the phone's steward band gives it: POST /api/panes/:id/steward starts a job
 // (no message goes to the pane), GET /api/steward/:id is followed until it ends. The server takes any pane id, so a rex
-// `rx:` pane is reported on the same way as a tmux one; what the steward proposes to send or open is only listed here.
+// `rx:` pane is reported on the same way as a tmux one; what the steward proposes to open is only listed here, and what it
+// proposes to send waits for the person's digit (`sendProposal`), as the phone's Send button does.
 
 import type { Api } from "./api.ts";
 import { wrap } from "./term.ts";
@@ -18,6 +19,8 @@ export interface StewardReport {
   error: string | null;
   sends: Send[];
   opens: string[];
+  /** What came of sending each proposed message (by its place in `sends`): "sent", or the reason it was refused. */
+  outcome?: Record<number, string>;
 }
 
 export const stewardWorking = (): StewardReport => ({ state: "working", text: "", error: null, sends: [], opens: [] });
@@ -58,12 +61,32 @@ export async function askSteward(
   }
 }
 
-/** The report's rows: its words, then what it would pass on or open (nothing is sent from here). */
+/** Types proposal `n` (0-based) into its pane, as the phone's Send does; a refused one keeps its reason and can be tried again. */
+export async function sendProposal(api: Api, r: StewardReport, n: number): Promise<string | null> {
+  const s = r.sends[n];
+  if (!s || r.outcome?.[n] === "sent") return null;
+  try {
+    await api.post(`/api/panes/${encodeURIComponent(s.paneId)}/reply`, { text: s.text });
+    r.outcome = { ...r.outcome, [n]: "sent" };
+    return `Sent to ${s.name}.`;
+  } catch (err) {
+    r.outcome = { ...r.outcome, [n]: (err as Error).message };
+    return null;
+  }
+}
+
+/** The report's rows: its words, then what it would pass on (numbered, with what came of sending it) or open. */
 export function stewardLines(r: StewardReport, width: number): string[] {
   if (r.state === "working") return ["The steward is reading the pane…"];
   if (r.state === "failed") return wrap(r.error ?? "The steward could not answer.", width);
   const rows = wrap(r.text || "The steward had nothing to add.", width);
-  if (r.sends.length) rows.push("", "It would pass on:", ...r.sends.flatMap((s) => wrap(`  ${s.name}: ${s.text}`, width)), "(send these from the phone)");
+  if (r.sends.length) {
+    rows.push("", "It would pass on:");
+    r.sends.forEach((s, i) => {
+      const o = r.outcome?.[i];
+      rows.push(...wrap(`${i < 9 ? i + 1 : "-"}. ${s.name}: ${s.text}`, width), ...(o === "sent" ? [`   Sent to ${s.name}.`] : o ? wrap(`   ${o}`, width) : []));
+    });
+  }
   if (r.opens.length) rows.push("", `No agent open for: ${r.opens.join(", ")}`);
   return rows;
 }

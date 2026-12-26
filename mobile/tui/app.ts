@@ -46,10 +46,10 @@ import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/e
 import { stepPane } from "./pane-step.ts";
 import { projectChips, projectNote, stepProject } from "./project-filter.ts";
 import type { PaneGroup } from "../web/src/groupPanes.ts";
-import { askSteward, stewardWorking, type StewardReport } from "./steward.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { forwardTell } from "./tell.ts";
 import { queuedMove } from "./queued.ts";
+import { askSteward, sendProposal, stewardWorking, type StewardReport } from "./steward.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
@@ -1826,6 +1826,25 @@ export class App {
     if (r) this.mode = { k: "queued", id: m.id, title: m.title, items: r.items, sel: 0 };
   }
 
+  /** `w` in an open pane: the steward's plain-words report, for a tmux or a rex pane alike. */
+  private async openSteward(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const s: Extract<Mode, { k: "steward" }> = { k: "steward", id: m.id, title: m.title, from: 0, ...stewardWorking() };
+    this.mode = s;
+    this.redraw();
+    const r = await askSteward(this.api, m.id, () => this.mode !== s);
+    if (r && this.mode === s) (Object.assign(s, r), this.redraw());
+  }
+
+  private async stewardKey(m: Extract<Mode, { k: "steward" }>, k: string): Promise<void> {
+    if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
+    if (/^[1-9]$/.test(k) && m.state === "done") {
+      const said = await sendProposal(this.api, m, Number(k) - 1);
+      if (said) this.say(said);
+      return this.redraw();
+    }
+    scrollKey(m, 0, Math.max(3, this.size().h - 6), k);
+  }
+
   /** What waits for this pane: ↑↓ choose, `e` edits in Later, `x` takes one back out, Esc returns to the pane. */
   private async queuedKey(m: Extract<Mode, { k: "queued" }>, k: string): Promise<void> {
     if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
@@ -1862,19 +1881,6 @@ export class App {
     }, () => {});
   }
 
-  /** `w` in an open pane: the steward's plain-words report, for a tmux or a rex pane alike. */
-  private async openSteward(m: Extract<Mode, { k: "pane" }>): Promise<void> {
-    const s: Extract<Mode, { k: "steward" }> = { k: "steward", id: m.id, title: m.title, from: 0, ...stewardWorking() };
-    this.mode = s;
-    this.redraw();
-    const r = await askSteward(this.api, m.id, () => this.mode !== s);
-    if (r && this.mode === s) (Object.assign(s, r), this.redraw());
-  }
-
-  private async stewardKey(m: Extract<Mode, { k: "steward" }>, k: string): Promise<void> {
-    if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
-    scrollKey(m, 0, Math.max(3, this.size().h - 6), k);
-  }
   /** The model name, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */
   private async modelBoxKey(m: Extract<Mode, { k: "pane" }>, box: ModelBox, k: string): Promise<void> {
     const step = modelKey(box, k);
