@@ -45,6 +45,7 @@ import { handoverAsk, handoverTarget } from "./handover.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
+import { otherWaiting, type OtherWaiting } from "./other-waiting.ts";
 import { projectChips, projectNote, stepProject } from "./project-filter.ts";
 import type { PaneGroup } from "../web/src/groupPanes.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
@@ -1368,6 +1369,22 @@ export class App {
     await this.openPane(listed[at]!);
   }
 
+  /** Another agent pane that waits on you while `id` is open: the banner under the title and what `o` does. */
+  waitingElsewhere(id: string): OtherWaiting | null {
+    return otherWaiting(this.panes, id);
+  }
+
+  /** `o` in an open pane: the one pane that waits opens (the list's cursor follows when it is listed), several land on the Panes list. */
+  private async openWaiting(fromId: string): Promise<void> {
+    const n = this.waitingElsewhere(fromId);
+    if (!n) return this.say("No other pane needs you.", true);
+    const target = n.id ? this.panes.find((p) => p.paneId === n.id) : undefined;
+    if (!target) return void ((this.tab = "panes"), (this.mode = { k: "list" }));
+    const at = this.listed().findIndex((p) => p.paneId === target.paneId);
+    if (at >= 0) this.sel.panes = at;
+    await this.openPane(target);
+  }
+
   /** Whether the list holds a pane besides this one, which is when the hint offers `[` and `]`. */
   otherPane(id: string): boolean {
     return stepPane(this.listed(), id, 1) >= 0;
@@ -1497,6 +1514,7 @@ export class App {
       await this.peek();
     } else if (k === "S") await this.openNextOffer(m.id);
     else if (k === "]" || k === "[") await this.openStepPane(m.id, k === "]" ? 1 : -1);
+    else if (k === "o") await this.openWaiting(m.id);
     else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
     else if (k === "i") (m.find = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;

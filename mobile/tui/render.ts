@@ -41,6 +41,7 @@ import { taskHead, taskLines } from "./tasks.ts";
 import { subAgentLines } from "./subagents.ts";
 import { statusLines } from "./task-status.ts";
 import { offerRows } from "./offer-rows.ts";
+import { otherWaitingRow } from "./other-waiting.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
@@ -87,7 +88,9 @@ export function renderApp(app: App, spare = 0): string[] {
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
     const tones = m.typing !== null ? app.wordingFor(m) : null;
-    const box = m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) : find ? 1 : 0;
+    const waiting = app.waitingElsewhere(m.id);
+    // The banner takes a row the screen gives up, as the box under it does.
+    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) : find ? 1 : 0) + (waiting ? 1 : 0);
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -97,7 +100,7 @@ export function renderApp(app: App, spare = 0): string[] {
       PALETTE.brushedTitanium,
     );
     const rows = win.rows.map((l, i) => `${clip(find ? markRow(l, find.query, hit?.row === win.start + i ? hit.at : -1) : l, w)}\x1b[0m`); // colour the agent drew must not run into the next row
-    lines = [head, ...rows, ...ask];
+    lines = [head, ...(waiting ? [otherWaitingRow(waiting, w)] : []), ...rows, ...ask];
     lines.push(...offered);
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
@@ -125,7 +128,7 @@ export function renderApp(app: App, spare = 0): string[] {
               ? tones ? pickHint(tones) : editHint(m.ed ?? newEdit(m.typing))
               : m.ask?.typing != null
                 ? answer.replace(/ · $/, "")
-                : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+                : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${waiting ? " · o waiting pane" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
