@@ -54,6 +54,7 @@ import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type Sear
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
 import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { applySetting, readSettings, settingsKey, type SettingsState } from "./alert-settings.ts";
+import { COMPACTIONS_PATH, compactionsKey, startCompactions, type CompactionsState, type CompactionSummary } from "./compactions.ts";
 import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
@@ -122,6 +123,7 @@ export type Mode =
   | ({ k: "pins" } & PinsState)
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
+  | ({ k: "compactions" } & CompactionsState)
   | ({ k: "settings" } & SettingsState)
   | ({ k: "plan" } & PlanState)
   | ({ k: "pcNotices" } & NoticesState)
@@ -572,6 +574,7 @@ export class App {
     if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
+    if (m.k === "compactions") return this.compactionsKey(m, k);
     if (m.k === "settings") return this.settingsKey(m, k);
     if (m.k === "plan") return this.planKey(m, k);
     if (m.k === "pcNotices") return this.noticesKey(m, k);
@@ -671,6 +674,7 @@ export class App {
     else if (k === "~") await this.openConsole();
     else if (k === "!") await this.openAlerts();
     else if (k === "D") await this.openDevices();
+    else if (k === "c" && this.tab === "stats") await this.openCompactions();
     else if (k === "W") await this.openSettings();
     else if (k === "P" && this.tab === "monitor") await this.openPlan();
     else if (k === "N") await this.openNotices();
@@ -1627,6 +1631,24 @@ export class App {
   private async openDevices(): Promise<void> {
     const r = await this.run(() => this.api.get<{ devices: DeviceItem[] }>(DEVICES_PATH));
     if (r) this.mode = { k: "devices", ...startDevices(r.devices) };
+  }
+
+  private async loadCompactions(m: Extract<Mode, { k: "compactions" }>): Promise<void> {
+    const r = await this.run(() => this.api.get<{ summary: CompactionSummary }>(COMPACTIONS_PATH));
+    if (r && this.mode === m) m.report = r.summary;
+  }
+
+  private async openCompactions(): Promise<void> {
+    const m: Extract<Mode, { k: "compactions" }> = { k: "compactions", ...startCompactions(null) };
+    this.mode = m;
+    await this.loadCompactions(m);
+  }
+
+  /** What the compactions freed: scroll, `r` reads the logs again. */
+  private async compactionsKey(m: Extract<Mode, { k: "compactions" }>, k: string): Promise<void> {
+    const step = compactionsKey(m, k);
+    if (step === "back") this.mode = { k: "list" };
+    else if (step === "reload") await this.loadCompactions(m);
   }
 
   private async openSettings(): Promise<void> {

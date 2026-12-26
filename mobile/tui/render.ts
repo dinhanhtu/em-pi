@@ -41,6 +41,7 @@ import { offerRows } from "./offer-rows.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
+import { compactionLines, compactionsHint } from "./compactions.ts";
 import { deviceLines, devicesHint } from "./devices.ts";
 import { noticeLines, noticesHint, noticesLine } from "./os-notices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
@@ -158,6 +159,11 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "settings") {
     lines = settingsLines(m, w);
     hint = settingsHint(m);
+  } else if (m.k === "compactions") {
+    const win = scrollSlice(compactionLines(m, w), m.from, body);
+    (m.from = win.from), (m.at = win.start);
+    lines = win.rows;
+    hint = compactionsHint;
   } else if (m.k === "devices") {
     lines = deviceLines(m, body, w, Date.now(), app.panes);
     hint = devicesHint(m);
@@ -311,7 +317,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (ok) hint = `↑↓ move · Enter open${ok} · Tab switch · r refresh · A autopilot · q quit`;
   } else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
-    hint = "[ ] change the range · r refresh · Tab switch · q quit";
+    hint = "[ ] change the range · c compaction log · r refresh · Tab switch · q quit";
   } else if (app.tab === "tasks") {
     lines = [...taskHead(app.taskList, app.taskStatus, app.taskProject), ...taskLines(app.taskList, app.sel.tasks, Math.max(3, body - 2), w, app.panes)];
     hint = `↑↓ move${app.taskList?.tasks.length ? " · Enter send to an agent · v read the task · s set its status" : ""} · [ ] status · p project · r refresh · Tab switch · q quit`;
