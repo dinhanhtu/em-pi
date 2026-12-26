@@ -75,7 +75,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const body = Math.max(3, h - 4 - spare);
   const scroll = "from" in m ? { from: m.from, at: (m as { at?: number }).at } : null;
   let lines: string[];
-  let hint = "↑↓ move · Enter open · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · W alert settings · N PC notices · ~ console · q quit";
+  let hint = "↑↓ move · Enter open · n new routine · Tab switch · r refresh · A autopilot · R route · z snooze · D devices · W alert settings · N PC notices · ~ console · q quit";
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
@@ -305,7 +305,7 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     lines = win.rows;
-    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · e edit · d describe a change · w save · q back to the flow";
+    hint = `↑↓ PgUp/PgDn scroll · g/G top/bottom · e edit · d describe a change · w ${m.create ? "create it" : "save"} · q back${m.create ? "" : " to the flow"}`;
   } else if (m.k === "history") {
     lines = app.historyText(m).slice(0, body);
     hint = "↑↓ choose · Enter/o output · f flow · p pane · q back";
@@ -328,8 +328,8 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
     const ok = okAllHint(app.gates);
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · Tab switch · r refresh · A autopilot · q quit`;
-    else if (ok) hint = `↑↓ move · Enter open${ok} · Tab switch · r refresh · A autopilot · q quit`;
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · n new routine · Tab switch · r refresh · A autopilot · q quit`;
+    else if (ok) hint = `↑↓ move · Enter open${ok} · n new routine · Tab switch · r refresh · A autopilot · q quit`;
   } else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · c compaction log · r refresh · Tab switch · q quit";

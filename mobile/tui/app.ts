@@ -66,6 +66,7 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { draftRoutineChange } from "./routine-draft.ts";
 import { editRoutineFile, routineFileEdited, routineFileLines, routineFilePath, type RoutineFileState } from "./routine-file.ts";
+import { createRoutineFile, draftNewRoutine } from "./routine-new.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, talkRequest, type PlanState } from "./monitor-plan.ts";
@@ -706,6 +707,7 @@ export class App {
       if (r) this.mode = { k: "flow", routine: r.routine, from: 0 };
       else this.say("Pick a routine row first.", true);
     }
+    else if (k === "n" && this.tab === "inbox") await this.newRoutine();
     else if (k === "h" && this.tab === "inbox") {
       const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
       if (r) await this.openHistory(r.routine);
@@ -1160,11 +1162,21 @@ export class App {
     if (r && this.mode === m) this.mode = { k: "read", id: s.id, title: `${m.title} · transcript`, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
-  /** A routine's file: scroll, `e` edits it in the person's editor, `d` has it rewritten from words, `w` saves (the server checks again), `q` leaves, `Q` leaves with unsaved edits. */
+  /** `n` on Inbox: a new routine from words (routine-new.ts); the draft opens as a routine file that `w` creates. */
+  private async newRoutine(): Promise<void> {
+    const edit = this.edit;
+    if (!edit) return this.say("There is no editor here.", true);
+    const r = await this.run(() => draftNewRoutine(this.api, (text) => edit(text, "new-routine.md"), (text) => this.say(text)));
+    if (!r) return;
+    if ("state" in r) this.mode = { k: "routineFile", ...r.state };
+    this.say(r.text, r.bad);
+  }
+
+  /** A routine's file: scroll, `e` edits it in the person's editor, `d` has it rewritten from words, `w` saves (the server checks again), `q` leaves, `Q` leaves with unsaved edits. A new routine's draft: `w` creates it. */
   private async routineFileKey(m: Extract<Mode, { k: "routineFile" }>, k: string): Promise<void> {
-    const flow: Mode = { k: "flow", routine: m.routine, from: 0 };
+    const flow: Mode = this.known.some((r) => r.name === m.routine) ? { k: "flow", routine: m.routine, from: 0 } : { k: "list" };
     if (k === "q" || k === "esc") {
-      if (routineFileEdited(m)) this.say("Unsaved edits: w saves them, Q leaves without them.", true);
+      if (routineFileEdited(m)) this.say(m.create ? "Not created yet: w creates it, Q leaves without it." : "Unsaved edits: w saves them, Q leaves without them.", true);
       else this.mode = flow;
     } else if (k === "Q") this.mode = flow;
     else if (k === "e") {
@@ -1178,6 +1190,11 @@ export class App {
       const r = await this.run(() => draftRoutineChange(this.api, m, (text) => edit(text, `${m.routine}-change.md`), (text) => this.say(text)));
       if (r) this.say(r.text, r.bad);
     } else if (k === "w") {
+      if (m.create) {
+        const made = await this.run(() => createRoutineFile(this.api, m));
+        if (made) this.say(made.text, made.bad);
+        return void (made && (await this.poll()));
+      }
       if (!routineFileEdited(m)) return this.say("Nothing to save.", true);
       if (await this.run(() => this.api.put("/api/routine-file", { file: m.file, yaml: m.yaml }))) (m.saved = m.yaml), this.say("Saved.");
     } else scrollKey(m, Math.max(0, routineFileLines(m, this.size().w).length - Math.max(1, this.size().h - 5)), Math.max(3, this.size().h - 6), k);
