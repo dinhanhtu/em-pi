@@ -6,6 +6,7 @@ import { totalsVersus } from "../web/src/statsCompare.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { activityRows } from "./activity.ts";
+import { autopilotRows } from "./autopilot-note.ts";
 import { cardWindow } from "./card-window.ts";
 import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
@@ -93,6 +94,7 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
       .join(t.muted(" · "));
     const out = [selectRow(`${DOT[p.status]} ${pin}${t.bold(paneTitle(p))}  ${facts}`, on, w)];
     if (!p.name && p.sessionTitle) out.push(sessionTitleRow(p.sessionTitle, on, w));
+    out.push(...autopilotRows(p, on, w));
     out.push(...activityRows(p, on, w));
     const preview = (p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ").trim();
     const offer = on ? paneSuggestion(p) : null; // the agent's own next message, sent from here with `s`
