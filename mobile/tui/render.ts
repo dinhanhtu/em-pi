@@ -63,6 +63,7 @@ import { hintRows } from "./hint-rows.ts";
 import { attachPrompt } from "./attach.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { flagMarks } from "./pane-flags.ts";
+import { statusNote } from "./pane-status.ts";
 import { gateForm, headerLines, inboxItems, listedSessions, liveRuns, paneItems, scrollSlice, sessionItems, statsItems, transcriptLines, windowStart } from "./views.ts";
 
 /** The rows of a message being typed, with the cursor after the last one. */
@@ -101,7 +102,7 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     const head = paintRow(
-      `${t.blue("▎")} ${t.bold(m.title)}${flagMarks(app.panes.find((p) => p.paneId === m.id)) ? ` ${t.yellow(`· ${flagMarks(app.panes.find((p) => p.paneId === m.id))}`)}` : ""}${m.from < Number.MAX_SAFE_INTEGER ? ` ${t.orange("· scrolled (G bottom)")}` : ""}${badgeNote(m.consoleBadge) ? ` ${t.orange(`· ${badgeNote(m.consoleBadge)}`)}` : ""}`,
+      `${t.blue("▎")} ${t.bold(m.title)}${statusNote(app.panes.find((p) => p.paneId === m.id))}${flagMarks(app.panes.find((p) => p.paneId === m.id)) ? ` ${t.yellow(`· ${flagMarks(app.panes.find((p) => p.paneId === m.id))}`)}` : ""}${m.from < Number.MAX_SAFE_INTEGER ? ` ${t.orange("· scrolled (G bottom)")}` : ""}${badgeNote(m.consoleBadge) ? ` ${t.orange(`· ${badgeNote(m.consoleBadge)}`)}` : ""}`,
       w,
       PALETTE.brushedTitanium,
     );

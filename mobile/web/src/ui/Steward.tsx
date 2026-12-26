@@ -7,7 +7,7 @@ import type { Pane, PaneAccount, Status } from "../types.ts";
 import { useBarSlots } from "./barSlots.tsx";
 import { StatusChip } from "./Chip.tsx";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
-import { statusHint } from "./PaneStatusBar.tsx";
+import { statusHint } from "../statusHint.ts";
 import { PaneAccount as AccountDetails } from "./PaneAccount.tsx";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";

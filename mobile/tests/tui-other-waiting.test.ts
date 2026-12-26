@@ -43,7 +43,7 @@ describe("another pane waiting while one is open", () => {
     await press("o");
     expect(app.mode).toMatchObject({ k: "pane", id: "rx:abc12" });
     expect(app.sel.panes).toBe(0);
-    expect(plain(renderApp(app).join("\n"))).not.toContain("needs you");
+    expect(plain(renderApp(app).join("\n"))).not.toContain("o opens it"); // the open pane itself waits, so its title says "needs you"
   });
 
   test("with several waiting o goes to the Panes list", async () => {
@@ -60,7 +60,7 @@ describe("another pane waiting while one is open", () => {
     const { app, press } = setup([pane("a"), pane("b")]);
     await app.poll();
     await press("enter");
-    expect(plain(renderApp(app).join("\n"))).not.toContain("needs you");
+    expect(plain(renderApp(app).join("\n"))).not.toContain("o opens it"); // the open pane itself waits, so its title says "needs you"
     await press("o");
     expect(app.mode).toMatchObject({ k: "pane", id: "a" });
     expect(app.toast).toEqual({ text: "No other pane needs you.", bad: true });
