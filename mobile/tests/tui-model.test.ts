@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Pane, PaneAccount } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { changeModel, modelAgent, modelKey, modelPrompt } from "../tui/model.ts";
+import { changeModel, modelAgent, modelKey, modelPrompt, type ModelBox } from "../tui/model.ts";
 import { renderApp } from "../tui/render.ts";
 
 const pane = (agent: string | null): Pane => ({ paneId: "%1", target: "0:1.1", session: "0", windowName: "w", command: "node", cwd: "/work/em-pi", focused: false, isOmp: agent === "omp", agent, nested: false, busy: false, status: "idle", lastChange: Date.now() }) as Pane;
@@ -17,6 +17,20 @@ describe("the model prompt", () => {
     expect(modelKey({ text: "  " }, "enter")).toBe("cancel");
     expect(modelKey({ text: "a" }, "esc")).toBe("cancel");
     expect(modelPrompt(b)).toContain("qwen3.8-max");
+  });
+
+  test("a name the server would refuse stays in the box with the reason, and the next key clears it", () => {
+    const b: ModelBox = { text: "" };
+    for (const ch of "gpt 5") modelKey(b, ch);
+    expect(modelKey(b, "enter")).toBe("typing");
+    expect(modelPrompt(b)).toContain("one word");
+    expect(modelPrompt(b)).toContain("gpt 5");
+    modelKey(b, "backspace");
+    expect(modelPrompt(b)).not.toContain("one word");
+    modelKey(b, "backspace"); // the first one dropped the 5; now the space
+    modelKey(b, "-");
+    modelKey(b, "5");
+    expect(modelKey(b, "enter")).toEqual({ model: "gpt-5" });
   });
 
   test("only omp and Claude Code panes are offered it", () => {

@@ -2,10 +2,13 @@
 // into an omp or Claude Code pane only while the agent is idle, so a busy one is waited out as the phone does (idleRetry.ts).
 
 import { whenIdle, type Retry } from "../web/src/idleRetry.ts";
+import { isModelName } from "../launch.ts";
 import type { Api } from "./api.ts";
 
 export interface ModelBox {
   text: string;
+  /** Why the last Enter was refused; cleared by the next key. */
+  note?: string;
 }
 
 /** The agents the server can switch (pane-model.ts); agy's slash command is not verified. */
@@ -13,16 +16,26 @@ export const modelAgent = (agent: string | null): boolean => agent === "omp" || 
 
 export type ModelStep = "typing" | "cancel" | { model: string };
 
-/** One key at the model prompt: edits what is typed, or finishes it. An empty name is nothing to change. */
+const notAName = "A model name is one word: letters, digits, . / : @ _ + -";
+
+/** One key at the model prompt: edits what is typed, or finishes it. An empty name is nothing to change; a name the server would
+ * refuse (400) stays in the box with the reason, so the doomed request is never sent. */
 export function modelKey(b: ModelBox, k: string): ModelStep {
+  b.note = undefined;
   if (k === "esc") return "cancel";
-  if (k === "enter") return b.text.trim() === "" ? "cancel" : { model: b.text.trim() };
+  if (k === "enter") {
+    const name = b.text.trim();
+    if (name === "") return "cancel";
+    if (isModelName(name)) return { model: name };
+    b.note = notAName;
+    return "typing";
+  }
   if (k === "backspace") b.text = [...b.text].slice(0, -1).join("");
   else if ([...k].length === 1) b.text += k;
   return "typing";
 }
 
-export const modelPrompt = (b: ModelBox): string => `Model (typed as /model once the agent is idle) \u203a ${b.text}`;
+export const modelPrompt = (b: ModelBox): string => `${b.note ?? "Model (typed as /model once the agent is idle)"} \u203a ${b.text}`;
 
 export const modelWaiting = "The agent is working: the model changes when it is idle. Leave the pane to cancel.";
 
