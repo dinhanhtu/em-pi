@@ -40,7 +40,7 @@ import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
 import { deviceLines, devicesHint } from "./devices.ts";
-import { noticeLines, noticesHint } from "./os-notices.ts";
+import { noticeLines, noticesHint, noticesLine } from "./os-notices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
@@ -59,7 +59,7 @@ const typedLines = (rows: string[], w: number): string[] =>
 export function renderApp(app: App, spare = 0): string[] {
   const { w, h } = app.size();
   const m = app.mode;
-  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs), sessions: 0, stats: 0, monitor: 0, tasks: 0 };
+  const badges = { panes: app.panes.filter((p) => p.agent && p.status === "attention").length, inbox: inboxCount(app.gates.length, app.runs, 0, Date.now(), app.noticeUnread), sessions: 0, stats: 0, monitor: 0, tasks: 0 };
   const notices = [
     app.autopilotUntil ? `⚡ Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : "",
     app.snoozeUntil ? `☾ ${snoozeNotice(app.snoozeUntil)}` : "",
@@ -293,7 +293,8 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project);
     hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · R route · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
-    lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w));
+    const pc = noticesLine(app.noticeUnread);
+    lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
     const ok = okAllHint(app.gates);
     if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · Tab switch · r refresh · A autopilot · q quit`;

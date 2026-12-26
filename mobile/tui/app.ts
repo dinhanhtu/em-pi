@@ -52,7 +52,7 @@ import { queuedMove } from "./queued.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
-import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, type Notice, type NoticesState } from "./os-notices.ts";
+import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
@@ -147,6 +147,8 @@ export class App {
   mode: Mode = { k: "list" };
   sel: Record<Tab, number> = { panes: 0, inbox: 0, sessions: 0, stats: 0, monitor: 0, tasks: 0 };
   showAll = false;
+  /** The PC's notifications nobody has read, for the Inbox tab's badge; a missed read keeps the last count. */
+  noticeUnread = 0;
   /** The folder the Panes list is limited to, null for all of them. */
   project: string | null = null;
   /** The folder the global Console ran in last, so `~` comes back to it. */
@@ -210,7 +212,7 @@ export class App {
   poll = coalesce(() => this.pollOnce());
 
   private async pollOnce(): Promise<void> {
-    const [panes, gates, runs, quota, ap, snooze, system] = await Promise.all([
+    const [panes, gates, runs, quota, ap, snooze, system, pc] = await Promise.all([
       this.run(() => this.api.get<{ panes?: Pane[] } | Pane[]>("/api/panes")),
       this.run(() => this.api.get<{ gates: GateItem[] }>("/api/gates")),
       this.run(() => this.api.get<{ runs: RoutineRun[]; known?: KnownRoutine[] }>("/api/routines")),
@@ -218,7 +220,9 @@ export class App {
       this.run(() => this.api.get<{ active: boolean; settings: { until: number | null } }>("/api/autopilot")),
       this.api.get<{ until?: unknown }>(SNOOZE_PATH).catch(() => undefined), // a missing answer keeps what the header shows
       this.api.get<{ panes?: { backend?: unknown } }>("/api/system").catch(() => undefined),
+      this.api.get<{ unread?: unknown }>(NOTICES_PATH).catch(() => undefined),
     ]);
+    if (typeof pc?.unread === "number") this.noticeUnread = pc.unread;
     if (panes) this.panes = Array.isArray(panes) ? panes : (panes.panes ?? []);
     if (gates) this.gates = gates.gates.filter((g) => g.status === "open");
     if (runs) (this.runs = runs.runs), (this.known = runs.known ?? this.known);
@@ -1611,7 +1615,9 @@ export class App {
 
   private async openNotices(): Promise<void> {
     const r = await this.run(() => this.api.get<{ notices: Notice[] }>(NOTICES_PATH));
-    if (r) this.mode = { k: "pcNotices", ...startNotices(r.notices) };
+    if (!r) return;
+    this.noticeUnread = unreadNotices(r.notices);
+    this.mode = { k: "pcNotices", ...startNotices(r.notices) };
   }
 
   /** The PC's desktop notifications: Enter marks the chosen one read, `M` all of them, `u` one unread again, `x` drops the read ones after a yes. */
@@ -1624,6 +1630,7 @@ export class App {
     const done = (left: Notice[] | undefined, text = "") => {
       if (!left) return;
       setNotices(m, left);
+      this.noticeUnread = unreadNotices(left);
       if (text) this.say(text);
     };
     if (step === "reload") return done(await this.run(() => this.api.get<{ notices: Notice[] }>(NOTICES_PATH).then((r) => r.notices)));

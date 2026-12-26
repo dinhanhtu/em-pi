@@ -11,7 +11,7 @@ describe("The PC's notifications in the text client", () => {
     let list = initial;
     const calls: string[] = [];
     const api = new Api("http://x", null);
-    api.get = (async (path: string) => (path === "/api/os-notices" ? { ok: true, notices: list } : { ok: true, gates: [], runs: [], sessions: [] })) as typeof api.get;
+    api.get = (async (path: string) => (path === "/api/os-notices" ? { ok: true, notices: list, unread: list.filter((n) => n.readAt === null).length } : { ok: true, gates: [], runs: [], sessions: [] })) as typeof api.get;
     api.post = (async (path: string, body?: { ids: string[]; read: boolean }) => {
       calls.push(`${path} ${JSON.stringify(body ?? null)}`);
       if (path.endsWith("/read")) list = list.map((n) => (body!.ids.includes(n.id) ? { ...n, readAt: body!.read ? Date.now() : null } : n));
@@ -67,5 +67,28 @@ describe("The PC's notifications in the text client", () => {
     await press(app, "N", "M");
     expect(calls).toEqual(['/api/os-notices/read {"ids":["a","b"],"read":true}']);
     expect(screen(app)).toContain("Nothing unread.");
+  });
+
+  test("the Inbox tab counts the unread notices and says so, and the count follows what is read", async () => {
+    const { app } = make([notice("a"), notice("b"), notice("c", { readAt: Date.now() })]);
+    await app.poll();
+    app.key("tab");
+    await Bun.sleep(5);
+    expect(app.tab).toBe("inbox");
+    expect(screen(app)).toContain("2 unread from your PC");
+    expect(screen(app)).toContain("Inbox (2)");
+    await press(app, "N", "M", "q");
+    expect(app.noticeUnread).toBe(0);
+    expect(screen(app)).not.toContain("unread from your PC");
+  });
+
+  test("a failed read of the notices keeps the last count", async () => {
+    const { app } = make([notice("a")]);
+    await app.poll();
+    expect(app.noticeUnread).toBe(1);
+    const get = app.api.get.bind(app.api);
+    app.api.get = ((path: string) => (path === "/api/os-notices" ? Promise.reject(new Error("down")) : get(path))) as typeof app.api.get;
+    await app.poll();
+    expect(app.noticeUnread).toBe(1);
   });
 });

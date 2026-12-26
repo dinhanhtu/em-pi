@@ -35,6 +35,12 @@ export function setNotices(s: NoticesState, notices: Notice[]): void {
   s.sel = Math.min(s.sel, Math.max(0, shownNotices(s).length - 1));
 }
 
+export const unreadNotices = (notices: Notice[]): number => notices.filter((n) => n.readAt === null).length;
+
+/** The Inbox's line for the notices the PC sent and nobody read; nothing at all when none wait. */
+export const noticesLine = (unread: number): string[] =>
+  unread > 0 ? ["", `${t.orange("●")} ${t.fg(`${unread} unread from your PC`)} ${t.muted("· N reads them")}`] : [];
+
 export const CLEAR_READ_QUESTION = "Drop the notices already marked read? (y/n)";
 
 /** ↑↓ choose; "read", "unread", "readAll", "clear" and "reload" are for the caller to send. */
@@ -71,7 +77,7 @@ export async function clearReadNotices(api: Api): Promise<Notice[]> {
 
 /** Each notice is two rows: the app, its title and when, then the text. */
 export function noticeLines(s: NoticesState, rows: number, w: number, now = Date.now()): string[] {
-  const unread = s.notices.filter((n) => n.readAt === null).length;
+  const unread = unreadNotices(s.notices);
   const head = [`  ${t.accent("From your PC")}  ${t.muted(`${unread} unread${s.notices.length > unread ? ` · ${s.notices.length - unread} read${s.showRead ? "" : " (H shows them)"}` : ""}`)}`];
   const shown = shownNotices(s);
   if (!shown.length) return [...head, t.muted(s.notices.length ? "  Nothing unread." : "  The PC has sent no notifications in the last two weeks.")];
