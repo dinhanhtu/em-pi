@@ -41,6 +41,7 @@ import { copyToClipboard } from "./clipboard.ts";
 import { exportSession } from "./copy-session.ts";
 import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
+import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
@@ -837,6 +838,13 @@ export class App {
     if (step.out === "send" && pane && step.text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text: step.text })))) this.say("Sent to the pane.");
   }
 
+  /** A line typed in a pane at a shell prompt is a command for it, as the phone's Run a command box; a refused one stays in the box. */
+  private async runCommand(m: Extract<Mode, { k: "pane" }>, text: string): Promise<void> {
+    const no = lineRefusal(text);
+    if (no) return (m.typing = text), this.say(no, true);
+    if (!(await this.run(async () => (await runLine(this.api, m.id, text), true)))) m.typing = text;
+  }
+
   /** An agent pane's message that opens like "tell raspberry to ..." goes to that pane instead, after a yes unless the server sends without asking. True when handled here; the draft stays unless it went through. */
   private async forward(m: Extract<Mode, { k: "pane" }>, text: string): Promise<boolean> {
     if (!this.paneAgent(m.id)) return false;
@@ -1459,7 +1467,7 @@ export class App {
     if (m.keys) {
       if (k === KEYS_EXIT) m.keys = false;
       else if (paneKeyName(k)) {
-        await this.run(() => pressKey(this.api, m.id, paneKeyName(k)!));
+        await this.run(() => pressKey(this.api, m.id, paneKeyName(k)!, isShellPane(this.panes, m.id)));
         await this.peek();
       } else if ([...k].length === 1) this.say(keysRefusal);
       return;
@@ -1475,7 +1483,10 @@ export class App {
       if (await this.wordingKey(m, k)) return;
       const step = this.editBox(m, k);
       if (step.out === "send") {
-        if (step.text.trim() && !(await this.forward(m, step.text))) await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));
+        if (step.text.trim() && !(await this.forward(m, step.text))) {
+          if (isShellPane(this.panes, m.id)) await this.runCommand(m, step.text);
+          else await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));
+        }
         await this.peek();
       }
       return;
@@ -1540,7 +1551,7 @@ export class App {
     else if (k === "w") await this.openSteward(m);
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {
-      await this.run(() => this.api.post(`/api/panes/${id}/key`, { key: PANE_KEYS[k] }));
+      await this.run(() => this.api.post(keyRoute(m.id, isShellPane(this.panes, m.id)), { key: PANE_KEYS[k] }));
       await this.peek();
     }
   }
