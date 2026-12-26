@@ -51,6 +51,7 @@ import { pinLines, pinsHint } from "./pins.ts";
 import { snoozeNotice } from "./snooze.ts";
 import { PANE_BACKEND_NOTICE } from "./pane-backend.ts";
 import { routineNames } from "./routine-filter.ts";
+import { routineFileLines } from "./routine-file.ts";
 import { hintRows } from "./hint-rows.ts";
 import { attachPrompt } from "./attach.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
@@ -298,7 +299,13 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     lines = win.rows;
-    hint = "↑↓ PgUp/PgDn scroll · h history · o output · p pane · q back";
+    hint = "↑↓ PgUp/PgDn scroll · h history · o output · p pane · v file · q back";
+  } else if (m.k === "routineFile") {
+    const win = scrollSlice(routineFileLines(m, w), m.from, body - 1);
+    m.from = win.from;
+    m.at = win.start;
+    lines = win.rows;
+    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · q back to the flow";
   } else if (m.k === "history") {
     lines = app.historyText(m).slice(0, body);
     hint = "↑↓ choose · Enter/o output · f flow · p pane · q back";
