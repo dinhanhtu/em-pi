@@ -11,7 +11,8 @@ export interface PaneJob {
 
 const HEADER = /waiting on \d+ jobs?\b/i;
 const ROW = /\u27e8([^\u27e9]+)\u27e9\s+(.+)$/u;
-const ELAPSED = /\s((?:\d+h)?(?:\d+m)?\d+s)\s*$/;
+// omp drops the units that have run out: "31m1s", then "1h" at the hour, "1h2m" after.
+const ELAPSED = /\s(\d+h(?:\d+m)?(?:\d+s)?|\d+m(?:\d+s)?|\d+s)\s*$/;
 const DONE = /\bdone\s+(\d+)\s*\/\s*(\d+)/i;
 const BAR_COUNT = /(\d+)\s*\/\s*(\d+)\s*$/;
 const NEAR_BOTTOM = 14; // lines: an old header in scrollback must not count

@@ -17,6 +17,10 @@ describe("jobsOnScreen", () => {
     const rows = ["\u27e8bash\u27e9 build  12s", "\u27e8eval\u27e9 probe  1h02m03s"];
     expect(jobsOnScreen(screen(rows)).map((j) => [j.kind, j.label, j.done, j.elapsed])).toEqual([["bash", "build", null, "12s"], ["eval", "probe", null, "1h02m03s"]]);
   });
+  test("an elapsed time that has dropped its smaller units still reads", () => {
+    const row = (e: string) => `\u27e8bash\u27e9 grade  done 14 /25  ${e}`;
+    expect(["1h", "1h2m", "5m", "1h2m3s"].map((e) => jobsOnScreen(screen([row(e)]))[0]!.elapsed)).toEqual(["1h", "1h2m", "5m", "1h2m3s"]);
+  });
   test("no header, or one far up in scrollback, means no jobs", () => {
     expect(jobsOnScreen("just output\n⟨bash⟩ x  1s")).toEqual([]);
     const far = screen([ROW]).split("\n");
