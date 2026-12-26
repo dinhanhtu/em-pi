@@ -305,7 +305,7 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     lines = win.rows;
-    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · e edit · w save · q back to the flow";
+    hint = "↑↓ PgUp/PgDn scroll · g/G top/bottom · e edit · d describe a change · w save · q back to the flow";
   } else if (m.k === "history") {
     lines = app.historyText(m).slice(0, body);
     hint = "↑↓ choose · Enter/o output · f flow · p pane · q back";

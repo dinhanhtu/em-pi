@@ -64,6 +64,7 @@ import type { AlertItem, Pin } from "../web/src/types.ts";
 import { openIn, projectsKey, sendNote, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
+import { draftRoutineChange } from "./routine-draft.ts";
 import { editRoutineFile, routineFileEdited, routineFileLines, routineFilePath, type RoutineFileState } from "./routine-file.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
@@ -1159,7 +1160,7 @@ export class App {
     if (r && this.mode === m) this.mode = { k: "read", id: s.id, title: `${m.title} · transcript`, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
-  /** A routine's file: scroll, `e` edits it in the person's editor, `w` saves (the server checks again), `q` leaves, `Q` leaves with unsaved edits. */
+  /** A routine's file: scroll, `e` edits it in the person's editor, `d` has it rewritten from words, `w` saves (the server checks again), `q` leaves, `Q` leaves with unsaved edits. */
   private async routineFileKey(m: Extract<Mode, { k: "routineFile" }>, k: string): Promise<void> {
     const flow: Mode = { k: "flow", routine: m.routine, from: 0 };
     if (k === "q" || k === "esc") {
@@ -1170,6 +1171,11 @@ export class App {
       const edit = this.edit;
       if (!edit) return this.say("There is no editor here.", true);
       const r = await this.run(() => editRoutineFile(this.api, m, (text) => edit(text, `${m.routine}.yml`)));
+      if (r) this.say(r.text, r.bad);
+    } else if (k === "d") {
+      const edit = this.edit;
+      if (!edit) return this.say("There is no editor here.", true);
+      const r = await this.run(() => draftRoutineChange(this.api, m, (text) => edit(text, `${m.routine}-change.md`), (text) => this.say(text)));
       if (r) this.say(r.text, r.bad);
     } else if (k === "w") {
       if (!routineFileEdited(m)) return this.say("Nothing to save.", true);
