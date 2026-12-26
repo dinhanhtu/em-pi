@@ -1,11 +1,12 @@
 // The phone's Devices screen in the text client: the phones and browsers paired with the dashboard, and the revoke that signs a
-// lost one out. Pairing a new one (the QR code) stays on the phone. A client that signed in with the shared token is no paired
-// device itself, so "the others" is every pairing here; the server says which one is this client's when it has a device token.
+// lost one out, and pairing a new one with a QR code. A client that signed in with the shared token is no paired device itself,
+// so "the others" is every pairing here; the server says which one is this client's when it has a device token.
 
 import { agoLabel } from "../web/src/logic.ts";
 import type { Pane } from "../web/src/types.ts";
 import { busyStrips } from "./activity.ts";
 import type { Api } from "./api.ts";
+import { pairHint, pairLines, type PairCode } from "./pair-qr.ts";
 import { selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
@@ -22,13 +23,21 @@ export interface DeviceItem {
 export interface DevicesState {
   devices: DeviceItem[];
   sel: number;
+  /** The pairing code on screen, which takes the whole screen until it is closed. */
+  pair?: PairCode;
 }
 
 export const startDevices = (devices: DeviceItem[]): DevicesState => ({ devices, sel: 0 });
 
 /** ↑↓ choose; "revoke" and "revokeOthers" are for the caller to confirm and send. */
-export function devicesKey(s: DevicesState, k: string): "back" | "revoke" | "revokeOthers" | "reload" | null {
+export function devicesKey(s: DevicesState, k: string): "back" | "revoke" | "revokeOthers" | "reload" | "pair" | "copy" | null {
   const last = Math.max(0, s.devices.length - 1);
+  if (s.pair) {
+    // A device that paired is on the list once the code is closed, so closing reads it again.
+    if (k === "q" || k === "esc") return (s.pair = undefined), "reload";
+    return k === "p" ? "pair" : k === "y" ? "copy" : null;
+  }
+  if (k === "p") return "pair";
   if (k === "q" || k === "esc") return "back";
   if (k === "r") return "reload";
   if (k === "x") return s.devices.length ? "revoke" : null; // not Enter: signing a device out is never the key that opens things
@@ -61,6 +70,7 @@ export function setDevices(s: DevicesState, devices: DeviceItem[]): void {
 }
 
 export function deviceLines(s: DevicesState, rows: number, w: number, now = Date.now(), panes: readonly Pane[] = []): string[] {
+  if (s.pair) return pairLines(s.pair, rows, w, now);
   const strips = busyStrips(panes, w);
   const head = [`  ${t.accent("Paired devices")}  ${t.muted(String(s.devices.length))}`];
   if (!s.devices.length) return [...head, t.muted("  No paired devices yet. This client signed in with the access token."), ...strips];
@@ -77,4 +87,4 @@ export function deviceLines(s: DevicesState, rows: number, w: number, now = Date
 }
 
 export const devicesHint = (s: DevicesState): string =>
-  `↑↓ choose · x revoke${s.devices.filter((d) => !d.current).length > 1 ? " · X revoke the others" : ""} · r read again · q back`;
+  s.pair ? pairHint : `↑↓ choose · x revoke${s.devices.filter((d) => !d.current).length > 1 ? " · X revoke the others" : ""} · p pair a device · r read again · q back`;

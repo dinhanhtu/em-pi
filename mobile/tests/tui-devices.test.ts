@@ -4,22 +4,26 @@ import { App } from "../tui/app.ts";
 import { deviceLines, devicesKey, revokeOthersQuestion, setDevices, startDevices, type DeviceItem } from "../tui/devices.ts";
 import type { Pane } from "../web/src/types.ts";
 import { renderApp } from "../tui/render.ts";
+import { pairLines } from "../tui/pair-qr.ts";
 
 const device = (id: string, over: Partial<DeviceItem> = {}): DeviceItem => ({ id, name: `Phone ${id}`, createdAt: Date.now() - 86_400_000, lastSeen: Date.now() - 120_000, current: false, ...over });
 
 describe("Devices in the text client", () => {
-  const make = (initial: DeviceItem[]) => {
+  const make = (initial: DeviceItem[], h = 20) => {
     let list = initial;
     const calls: string[] = [];
     const api = new Api("http://x", null);
     api.get = (async (path: string) => (path === "/api/devices" ? { ok: true, devices: list } : { ok: true, gates: [], runs: [], sessions: [] })) as typeof api.get;
-    api.post = (async () => ({ ok: true })) as typeof api.post;
+    api.post = (async (path: string) => {
+      calls.push(`POST ${path}`);
+      return path === "/api/pair" ? { ok: true, url: "https://pc.ts.net:4790/pair?code=abc123", expiresIn: 300 } : { ok: true };
+    }) as typeof api.post;
     api.del = (async (path: string) => {
       calls.push(path);
       list = path === "/api/devices" ? list.filter((d) => d.current) : list.filter((d) => !path.endsWith(`/${d.id}`));
       return { ok: true };
     }) as typeof api.del;
-    return { app: new App(api, () => ({ w: 100, h: 20 }), () => {}), calls };
+    return { app: new App(api, () => ({ w: 100, h }), () => {}), calls };
   };
   const press = async (app: App, ...keys: string[]) => {
     for (const k of keys) {
@@ -82,6 +86,33 @@ describe("Devices in the text client", () => {
     devicesKey(s, "G");
     setDevices(s, [device("a")]);
     expect(s.sel).toBe(0);
+  });
+
+  test("p shows a one-use pairing code as a QR and a link, q closes it and reads the list again", async () => {
+    const { app, calls } = make([device("a")], 40);
+    await press(app, "D", "p");
+    expect(calls).toEqual(["POST /api/pair"]);
+    const rows = renderApp(app).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+    expect(rows).toContain("expires in 5 min");
+    expect(rows).toContain("https://pc.ts.net:4790/pair?code=abc123");
+    expect(rows).toMatch(/[▀▄█]{8}/);
+    expect(rows).not.toContain("Phone a");
+    await press(app, "x"); // nothing is revoked from behind the code
+    expect(app.mode.k).toBe("devices");
+    await press(app, "q");
+    expect(screen(app)).toContain("Phone a");
+    expect(calls).toEqual(["POST /api/pair"]);
+  });
+
+  test("a terminal too small for the QR keeps the link, and an old code says it expired", () => {
+    const pair = { url: "https://pc/pair?code=z", until: 1_000_000, qr: Array.from({ length: 17 }, () => "█".repeat(33)) };
+    const small = pairLines(pair, 6, 80, 0).join("\n");
+    expect(small).toContain("too small for the QR code");
+    expect(small).toContain("https://pc/pair?code=z");
+    expect(pairLines(pair, 18, 80, 0)).toHaveLength(18); // the QR first, the link cut when the rows run out
+    const old = pairLines(pair, 30, 80, 2_000_000).join("\n");
+    expect(old).toContain("expired");
+    expect(old).not.toContain("█");
   });
 
   test("with nobody paired it says so", async () => {
