@@ -35,6 +35,14 @@ describe("the Tasks tab's pure parts", () => {
     expect(taskLines(list({ tasks: [] }), 0, 5, 80).map(plain).join("")).toContain("No tasks with this status.");
   });
 
+  test("the selected task shows the strip of the agent it would go to; the others stay one row", () => {
+    const busy = { ...pane("%1", "/x/em-pi", "working"), busy: true, tool: { name: "bash", text: "run the tests" }, activity: [], subs: [], jobs: [] } as unknown as Pane;
+    const out = taskLines(list(), 0, 8, 80, [busy]).map(plain);
+    expect(out.findIndex((r) => r.includes("T2"))).toBe(out.findIndex((r) => r.includes("T1")) + 3);
+    expect(out[2]).toContain("bash run the tests");
+    expect(taskLines(list(), 1, 8, 80, [pane("%9", "/x/other", "idle")]).map(plain)).toHaveLength(2);
+  });
+
   test("a task goes only to an agent open in its own project, idle before working", () => {
     const panes = [pane("%1", "/x/other", "idle"), pane("%2", "/x/em-pi", "working"), pane("%3", "/x/em-pi", "idle")];
     expect(taskTarget(panes, task("T1", "d"), list())?.paneId).toBe("%3");

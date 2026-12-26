@@ -5,6 +5,8 @@ import { agentTargets, projectOf, taskPrompt } from "../web/src/logic.ts";
 import type { Pane } from "../web/src/types.ts";
 import type { Task } from "../web/src/types/task.ts";
 import type { Api } from "./api.ts";
+import { activityRows } from "./activity.ts";
+import { cardWindow } from "./card-window.ts";
 import { PALETTE, selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
@@ -37,15 +39,18 @@ export function taskHead(list: TaskList | null, status: TaskStatus, project: str
   return [`  ${t.accent("Tasks")}  ${t.fg(status)} ${t.muted("·")} ${t.fg(where)}${list?.failed.length ? t.muted(`  (could not read ${list.failed.join(", ")})`) : ""}`, ""];
 }
 
-export function taskLines(list: TaskList | null, sel: number, rows: number, w: number): string[] {
+export function taskLines(list: TaskList | null, sel: number, rows: number, w: number, panes: Pane[] = []): string[] {
   if (!list) return [t.muted("  Reading the task board…")];
   if (!list.tasks.length) return [t.muted("  No tasks with this status.")];
-  const first = windowStart(sel, list.tasks.length, rows, 1);
-  return list.tasks.slice(first, first + rows).map((k, n) => {
+  const cards = list.tasks.map((k, i) => {
     const tag = list.project === "all" ? `${t.muted(projectOfTask(k, list))} ` : "";
     const status = (COLOR[k.status] ?? t.muted)(k.status === "in-progress" ? "▶" : "●");
-    return selectRow(`${status} ${tag}${t.muted(k.task_id)}  ${t.fg(k.description.replace(/\s+/g, " ").trim())}`, first + n === sel, w, PALETTE.borderAccent);
+    const row = selectRow(`${status} ${tag}${t.muted(k.task_id)}  ${t.fg(k.description.replace(/\s+/g, " ").trim())}`, i === sel, w, PALETTE.borderAccent);
+    // Only the selected task: it is the one Enter would hand to that agent, and the strip says whether the agent is free.
+    const target = i === sel ? taskTarget(panes, k, list) : undefined;
+    return [row, ...(target ? activityRows(target, true, w) : [])];
   });
+  return cardWindow(cards, sel, windowStart(sel, list.tasks.length, rows, 1), rows);
 }
 
 /** The agent to hand a task to: one already open in the task's own project, never another project's, idle ones first. */

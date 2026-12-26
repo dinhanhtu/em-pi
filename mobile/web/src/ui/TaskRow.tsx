@@ -4,6 +4,7 @@ import { usePoll } from "../hooks.ts";
 import { agentTargets, paneTitle, taskPrompt } from "../logic.ts";
 import { go, paneHash } from "../router.ts";
 import type { Pane, Task } from "../types.ts";
+import { ActivityStrip } from "./ActivityStrip.tsx";
 import { TaskDetailView } from "./TaskDetailView.tsx";
 
 const SETTABLE = ["todo", "in-progress", "done", "blocked", "failed"] as const;
@@ -56,6 +57,8 @@ function TaskActions({ task, project, onChanged }: { task: Task; project: string
           >Send to agent</button>
         </div>
       )}
+      {/* Whether that agent is free to take it: what it did lately and what it runs now. */}
+      {target && <ActivityStrip pane={target} />}
       {note && (sentTo ? (
         <div className="task-sent" role="status">
           <span>{note}</span>
