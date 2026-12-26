@@ -197,7 +197,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = roundBox(subAgentLines(m), Math.min(w, 90), `Sub-agents · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter read it \u00b7 Esc back";
   } else if (m.k === "steward") {
-    const win = scrollSlice(stewardLines(m, w), m.from, body - (m.asking ? 2 : 1));
+    const win = scrollSlice(stewardLines(m, w, m.id === null), m.from, body - (m.asking ? 2 : 1));
     m.from = win.from;
     m.at = win.start;
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· steward")}`, w, PALETTE.brushedTitanium), ...win.rows.map((r) => t.soft(r))];
@@ -329,7 +329,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project);
-    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · R route · o new · p pin · n name · w watch · M model · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
+    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · R route · t steward · o new · p pin · n name · w watch · M model · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     const pc = noticesLine(app.noticeUnread);
     lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];

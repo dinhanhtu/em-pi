@@ -115,7 +115,7 @@ export type Mode =
   | ({ k: "projects" } & ProjectsState)
   | ({ k: "console"; back: Mode } & ConsoleState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
-  | ({ k: "steward"; id: string; title: string; from: number; at?: number; asking?: { text: string } } & StewardReport)
+  | ({ k: "steward"; id: string | null; title: string; from: number; at?: number; asking?: { text: string } } & StewardReport)
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
@@ -702,6 +702,7 @@ export class App {
     else if (k === "s" && this.tab === "panes") await this.sendOffer();
     else if (k === "S" && this.tab === "panes") this.jumpToOffer();
     else if (k === "R" && this.tab === "panes") this.openRoute();
+    else if (k === "t" && this.tab === "panes") await this.openDeskSteward();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
@@ -1941,6 +1942,13 @@ export class App {
     await this.reportTo(s, "");
   }
 
+  /** `t` on the Panes list: the steward's report across every agent pane, as the phone's band above the list gives it; `a` asks it a question. */
+  private async openDeskSteward(): Promise<void> {
+    const s: Extract<Mode, { k: "steward" }> = { k: "steward", id: null, title: "All panes", from: 0, ...stewardWorking() };
+    this.mode = s;
+    await this.reportTo(s, "");
+  }
+
   /** Asks for the report, or for the answer to `ask`; the screen shows the working row meanwhile and the answer when it lands. */
   private async reportTo(s: Extract<Mode, { k: "steward" }>, ask: string): Promise<void> {
     Object.assign(s, stewardWorking(ask), { from: 0, asking: undefined });
@@ -1958,7 +1966,10 @@ export class App {
       return step === "ask" ? this.reportTo(m, text) : this.redraw();
     }
     if (k === "a" && m.state !== "working") return void ((m.asking = { text: "" }), this.redraw());
-    if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
+    if (k === "q" || k === "esc") {
+      if (m.id === null) return void (this.mode = { k: "list" });
+      return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
+    }
     if (/^[1-9]$/.test(k) && m.state === "done") {
       const n = Number(k) - 1;
       if (n >= m.sends.length) return this.openProposed(m, n - m.sends.length);

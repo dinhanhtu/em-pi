@@ -131,4 +131,31 @@ describe("Steward report in the text client", () => {
     expect(screen()).toContain("You asked: where is it?");
     expect(screen()).toContain("third test");
   });
+
+  test("t on the Panes list asks about all the panes at once, a asks it a question, and Esc returns to the list", async () => {
+    const { api } = fakeApi([{ state: "done", text: "Two panes need you.", sends: [{ paneId: "%1", name: "api", text: "rebase" }] }, { state: "done", text: "Start with api." }]);
+    const posts: { path: string; body: unknown }[] = [];
+    api.post = (async (path: string, body?: unknown) => (posts.push({ path, body }), { id: "j1" })) as typeof api.post;
+    const app = new App(api, () => ({ w: 80, h: 20 }), () => {});
+    await app.poll();
+    const screen = () => renderApp(app).map(plain).join("\n");
+    expect(screen()).toContain("t steward");
+    app.key("t");
+    expect(screen()).toContain("reading the panes");
+    await Bun.sleep(1200);
+    expect(posts).toEqual([{ path: "/api/steward", body: {} }]);
+    expect(screen()).toContain("▎ All panes");
+    expect(screen()).toContain("Two panes need you.");
+    expect(screen()).toContain("1. api: rebase");
+    app.key("a");
+    for (const c of "which first?") app.key(c);
+    app.key("enter");
+    await Bun.sleep(1200);
+    expect(posts[1]).toEqual({ path: "/api/steward", body: { ask: "which first?" } });
+    expect(screen()).toContain("Start with api.");
+    app.key("esc");
+    await Bun.sleep(20);
+    expect(screen()).not.toContain("Start with api.");
+    expect(screen()).toContain("t steward");
+  });
 });

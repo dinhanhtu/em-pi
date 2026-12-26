@@ -1,5 +1,5 @@
 // The steward's report on one open pane, as the phone's steward band gives it: POST /api/panes/:id/steward starts a job
-// (no message goes to the pane), GET /api/steward/:id is followed until it ends. The server takes any pane id, so a rex
+// (no message goes to the pane; no pane id means the desk-wide report across every agent pane, POST /api/steward), GET /api/steward/:id is followed until it ends. The server takes any pane id, so a rex
 // `rx:` pane is reported on the same way as a tmux one; what the steward proposes to pass on or to open waits for the person's
 // digit (`sendProposal`, `openProposal`), as the phone's Send and Open buttons do. The digits run through the messages first, then the projects.
 
@@ -48,10 +48,10 @@ interface Job {
 const POLL_MS = 1000;
 const GIVE_UP_MS = 100_000;
 
-/** Starts the report (or the answer to `ask`, as the phone's question box does) and waits for it; `stale` ends the wait when the person has left the screen. */
+/** Starts the report (or the answer to `ask`, as the phone's question box does) and waits for it; `stale` ends the wait when the person has left the screen. A null `paneId` asks about all the agent panes at once. */
 export async function askSteward(
   api: Api,
-  paneId: string,
+  paneId: string | null,
   ask: string,
   stale: () => boolean,
   sleep: (ms: number) => Promise<unknown> = (ms) => Bun.sleep(ms),
@@ -60,7 +60,7 @@ export async function askSteward(
 ): Promise<StewardReport | null> {
   const failed = (error: string): StewardReport => ({ ...stewardWorking(ask), state: "failed", error });
   try {
-    const { id } = await api.post<{ id: string }>(`/api/panes/${encodeURIComponent(paneId)}/steward`, ask ? { ask } : {});
+    const { id } = await api.post<{ id: string }>(paneId === null ? "/api/steward" : `/api/panes/${encodeURIComponent(paneId)}/steward`, ask ? { ask } : {});
     for (let waited = 0; waited < giveUpMs; waited += pollMs) {
       await sleep(pollMs);
       if (stale()) return null;
@@ -103,9 +103,9 @@ export async function openProposal(api: Api, r: StewardReport, n: number): Promi
 const digit = (i: number): string => (i < 9 ? String(i + 1) : "-");
 
 /** The report's rows: its words, then what it would pass on or open (numbered, with what came of each). */
-export function stewardLines(r: StewardReport, width: number): string[] {
+export function stewardLines(r: StewardReport, width: number, desk = false): string[] {
   const asked = r.asked ? [...wrap(`You asked: ${r.asked}`, width), ""] : [];
-  if (r.state === "working") return [...asked, "The steward is reading the pane…"];
+  if (r.state === "working") return [...asked, `The steward is reading the ${desk ? "panes" : "pane"}…`];
   if (r.state === "failed") return [...asked, ...wrap(r.error ?? "The steward could not answer.", width)];
   const rows = [...asked, ...wrap(r.text || "The steward had nothing to add.", width)];
   const outcome = (at: number, done: string): string[] => {
