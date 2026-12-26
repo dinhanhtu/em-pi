@@ -14,6 +14,7 @@ import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from ".
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { copyExplorerTarget } from "./explorer-copy.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
+import { newestKey, readNewest } from "./explorer-newest.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
 import { messageKey, moveAll, moveFile, stagedCount, type GitMove } from "./git-stage.ts";
@@ -1142,6 +1143,7 @@ export class App {
       else scrollKey(f, Math.max(0, explorerFileLines(f, this.size().w).length - view), page, k);
       return;
     }
+    if (m.newest) return this.newestListKey(m, m.newest, k);
     const rows = explorerRows(m);
     if (m.filtering) {
       if (k === "esc") {
@@ -1181,7 +1183,25 @@ export class App {
       const up = parentDirPath(m.path);
       if (up !== null) await this.explorerDir(m, up);
     } else if (k === "r") await this.reloadExplorer(m);
+    else if (k === "n") await this.readNewestList(m, { files: [], truncated: false, q: "", word: null, sel: 0 });
     else if (k === "y" || k === "L") await this.copyExplorer(m, k === "L");
+  }
+
+  /** Reads the newest files for the list's own words; a failed read leaves the list as it was, or closed if it was never shown. */
+  private async readNewestList(m: Extract<Mode, { k: "explorer" }>, s: NonNullable<ExplorerState["newest"]>): Promise<void> {
+    const r = await this.run(() => readNewest(this.api, m.id, s.q));
+    if (!r || this.mode !== m) return;
+    s.files = r.files;
+    s.truncated = r.truncated;
+    s.sel = 0;
+    m.newest = s;
+  }
+
+  private async newestListKey(m: Extract<Mode, { k: "explorer" }>, s: NonNullable<ExplorerState["newest"]>, k: string): Promise<void> {
+    const act = newestKey(s, k);
+    if (act === "close") m.newest = null;
+    else if (act === "read") await this.readNewestList(m, s);
+    else if (act === "open") await this.openExplorerFile(m, s.files[s.sel]!.path, false);
   }
 
   private async copyExplorer(m: Extract<Mode, { k: "explorer" }>, link: boolean): Promise<void> {

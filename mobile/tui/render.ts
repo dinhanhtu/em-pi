@@ -27,6 +27,7 @@ import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
+import { newestHint, newestLines } from "./explorer-newest.ts";
 import { keysHint } from "./pane-keys.ts";
 import { searchHint, searchLines } from "./content-search.ts";
 import { routeHint, routeLines } from "./route.ts";
@@ -280,6 +281,19 @@ export function renderApp(app: App, spare = 0): string[] {
       file.at = win.start;
       lines = [paintRow(`${t.blue("▎")} ${t.bold(file.path)} ${t.muted(explorerFileMeta(file))}`, w, PALETTE.brushedTitanium), ...win.rows];
       hint = file.binary ? "y path · L link · r read again · q back" : `↑↓ PgUp/PgDn scroll · g/G top/bottom · t ${file.tail ? "start" : "end"} · y path · L link · r read again · q back`;
+    } else if (m.newest) {
+      const s = m.newest;
+      const all = newestLines(s, w);
+      const bar = s.word !== null || s.q !== "";
+      const view = Math.max(1, body - 1 - (bar ? 1 : 0));
+      const start = windowStart(s.sel, all.length, view, 1);
+      const rows = all.slice(start, start + view).map((l, i) => (s.files.length > 0 && start + i === s.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : l));
+      lines = [
+        paintRow(`${t.blue("▎")} ${t.bold("Newest")} ${t.muted(`${m.title} · ${m.rootName}`)}`, w, PALETTE.brushedTitanium),
+        ...(bar ? [paintRow(`${t.cyan("/")} ${t.fg(s.word ?? s.q)}${s.word !== null ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium)] : []),
+        ...rows,
+      ];
+      hint = newestHint(s);
     } else {
       const bar = m.filtering || m.filter !== "";
       const all = explorerLines(m, w);
@@ -298,7 +312,7 @@ export function renderApp(app: App, spare = 0): string[] {
       ];
       hint = m.filtering
         ? "type to filter · Enter open · Esc clear"
-        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · y path · L link · r read again · q back`;
+        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · n newest · y path · L link · r read again · q back`;
     }
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
