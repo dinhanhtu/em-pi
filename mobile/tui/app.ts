@@ -64,7 +64,7 @@ import type { AlertItem, Pin } from "../web/src/types.ts";
 import { openIn, projectsKey, sendNote, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
-import { routineFileLines, routineFilePath, type RoutineFileState } from "./routine-file.ts";
+import { editRoutineFile, routineFileEdited, routineFileLines, routineFilePath, type RoutineFileState } from "./routine-file.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, talkRequest, type PlanState } from "./monitor-plan.ts";
@@ -191,6 +191,7 @@ export class App {
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
+  edit: ((text: string, file: string) => Promise<string>) | null = null; // the person's editor; only a real terminal has one
   private wording: { owner: object; pick: WordingPick } | null = null; // the tone row open under a message box
   private lastTone: Tone = DEFAULT_TONE;
   private worded: { box: object; before: string; after: string } | null = null; // the last rewrite, so Ctrl-T then u can undo it
@@ -595,11 +596,7 @@ export class App {
     if (m.k === "branches") return this.branchesKey(m, k);
     if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
-    if (m.k === "routineFile") {
-      if (k === "q" || k === "esc") this.mode = { k: "flow", routine: m.routine, from: 0 };
-      else scrollKey(m, Math.max(0, routineFileLines(m, this.size().w).length - Math.max(1, this.size().h - 5)), Math.max(3, this.size().h - 6), k);
-      return;
-    }
+    if (m.k === "routineFile") return this.routineFileKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
     if (m.k === "output") return this.outputKey(m, k);
     if (this.renaming) {
@@ -1162,6 +1159,24 @@ export class App {
     if (r && this.mode === m) this.mode = { k: "read", id: s.id, title: `${m.title} · transcript`, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
+  /** A routine's file: scroll, `e` edits it in the person's editor, `w` saves (the server checks again), `q` leaves, `Q` leaves with unsaved edits. */
+  private async routineFileKey(m: Extract<Mode, { k: "routineFile" }>, k: string): Promise<void> {
+    const flow: Mode = { k: "flow", routine: m.routine, from: 0 };
+    if (k === "q" || k === "esc") {
+      if (routineFileEdited(m)) this.say("Unsaved edits: w saves them, Q leaves without them.", true);
+      else this.mode = flow;
+    } else if (k === "Q") this.mode = flow;
+    else if (k === "e") {
+      const edit = this.edit;
+      if (!edit) return this.say("There is no editor here.", true);
+      const r = await this.run(() => editRoutineFile(this.api, m, (text) => edit(text, `${m.routine}.yml`)));
+      if (r) this.say(r.text, r.bad);
+    } else if (k === "w") {
+      if (!routineFileEdited(m)) return this.say("Nothing to save.", true);
+      if (await this.run(() => this.api.put("/api/routine-file", { file: m.file, yaml: m.yaml }))) (m.saved = m.yaml), this.say("Saved.");
+    } else scrollKey(m, Math.max(0, routineFileLines(m, this.size().w).length - Math.max(1, this.size().h - 5)), Math.max(3, this.size().h - 6), k);
+  }
+
   /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, h history, o output, p pane, v file, Esc back. */
   private async flowKey(m: Extract<Mode, { k: "flow" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
@@ -1171,7 +1186,7 @@ export class App {
       const file = this.known.find((r) => r.name === m.routine)?.file;
       if (!file) return this.say("This routine has no file listed.", true);
       const res = await this.run(() => this.api.get<{ yaml: string }>(routineFilePath(file)));
-      if (res && this.mode === m) this.mode = { k: "routineFile", routine: m.routine, yaml: res.yaml, from: 0 };
+      if (res && this.mode === m) this.mode = { k: "routineFile", routine: m.routine, file, yaml: res.yaml, saved: res.yaml, from: 0 };
     } else if (k === "o") {
       const run = this.runs.find((r) => r.routine === m.routine);
       if (run) await this.openOutput(m.routine, run.key, m);

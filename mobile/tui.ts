@@ -8,6 +8,7 @@ import { App } from "./tui/app.ts";
 import { TuiUsage } from "./tui/usage.ts";
 import { where } from "./tui/usage-context.ts";
 import { renderApp } from "./tui/render.ts";
+import { externalEdit } from "./tui/external-edit.ts";
 import { ENTER_SCREEN, LEAVE_SCREEN, Screen, parseKeys } from "./tui/term.ts";
 
 function option(name: string): string | undefined {
@@ -27,9 +28,11 @@ if (!process.stdin.isTTY || !process.stdout.isTTY) {
 const api = new Api((option("--url") ?? process.env.EM_PI_URL ?? "http://127.0.0.1:4790").replace(/\/$/, ""), option("--token") ?? loadToken());
 const size = () => ({ w: process.stdout.columns || 80, h: process.stdout.rows || 24 });
 let dirty = false;
+let editing = false; // an editor has the terminal: neither a key nor a repaint may reach it
 const screen = new Screen();
 const draw = () => {
   dirty = false;
+  if (editing) return;
   const { w, h } = size();
   const out = screen.paint(renderApp(app), w, h);
   if (out) process.stdout.write(out);
@@ -42,6 +45,23 @@ const app = new App(api, size, redraw);
 const usage = new TuiUsage((events) => api.post("/api/usage", { events }));
 api.onResult = (method, path, status, gatewayPage) => usage.request(method, path, status, gatewayPage);
 app.usage = usage;
+app.edit = (text, file) =>
+  externalEdit(text, file, {
+    before: () => {
+      editing = true;
+      process.stdin.setRawMode(false);
+      process.stdin.pause();
+      process.stdout.write(LEAVE_SCREEN);
+    },
+    after: () => {
+      process.stdout.write(ENTER_SCREEN);
+      process.stdin.setRawMode(true);
+      process.stdin.resume();
+      editing = false;
+      screen.reset();
+      redraw();
+    },
+  });
 usage.screen(where(app));
 
 const stop = new AbortController();
@@ -63,6 +83,7 @@ process.stdout.write(ENTER_SCREEN);
 process.stdin.setRawMode(true);
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (data: string) => {
+  if (editing) return;
   const keys = parseKeys(data);
   for (const k of keys) {
     if (leaving) return;

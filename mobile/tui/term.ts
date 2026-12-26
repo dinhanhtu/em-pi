@@ -113,6 +113,11 @@ export class Screen {
   private shown: string[] | null = null;
   private size = "";
 
+  /** The next paint writes every row: something else (an editor) used the terminal meanwhile. */
+  reset(): void {
+    this.shown = null;
+  }
+
   paint(lines: string[], width: number, height: number): string {
     const next = lines.slice(0, height).map((l) => `\x1b[0m${l}`);
     const prev = this.shown;
