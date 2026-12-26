@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { projectPanes } from "../web/src/gatePanes.ts";
+import { busyPanes, projectPanes } from "../web/src/gatePanes.ts";
 import type { Pane } from "../web/src/types.ts";
 
 const busy = (paneId: string, cwd: string, status = "working") =>
@@ -17,6 +17,13 @@ describe("the agents shown under a project's row in the stats", () => {
     const three = [quiet, busy("%1", "/h/em-pi"), busy("%2", "/h/em-pi"), busy("%3", "/h/em-pi")];
     const out = projectPanes(three, "em-pi");
     expect(out.shown).toHaveLength(2);
+    expect(out.more).toBe(1);
+  });
+
+  test("the Devices list takes agents from every folder, still two at most, and leaves idle ones out", () => {
+    const quiet = { ...busy("%0", "/h/em-pi", "idle"), busy: false, tool: null } as unknown as Pane;
+    const out = busyPanes([quiet, busy("%1", "/h/a"), busy("%2", "/h/b"), busy("%3", "/h/c")]);
+    expect(out.shown.map((p) => p.paneId)).toHaveLength(2);
     expect(out.more).toBe(1);
   });
 });

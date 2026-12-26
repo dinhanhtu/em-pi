@@ -3,6 +3,8 @@
 // device itself, so "the others" is every pairing here; the server says which one is this client's when it has a device token.
 
 import { agoLabel } from "../web/src/logic.ts";
+import type { Pane } from "../web/src/types.ts";
+import { busyStrips } from "./activity.ts";
 import type { Api } from "./api.ts";
 import { selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
@@ -58,10 +60,11 @@ export function setDevices(s: DevicesState, devices: DeviceItem[]): void {
   s.sel = Math.min(s.sel, Math.max(0, devices.length - 1));
 }
 
-export function deviceLines(s: DevicesState, rows: number, w: number, now = Date.now()): string[] {
+export function deviceLines(s: DevicesState, rows: number, w: number, now = Date.now(), panes: readonly Pane[] = []): string[] {
+  const strips = busyStrips(panes, w);
   const head = [`  ${t.accent("Paired devices")}  ${t.muted(String(s.devices.length))}`];
-  if (!s.devices.length) return [...head, t.muted("  No paired devices yet. This client signed in with the access token.")];
-  const room = Math.max(1, Math.floor((rows - head.length) / 2));
+  if (!s.devices.length) return [...head, t.muted("  No paired devices yet. This client signed in with the access token."), ...strips];
+  const room = Math.max(1, Math.floor((rows - head.length - strips.length) / 2));
   const first = windowStart(s.sel, s.devices.length, room * 2, 2);
   const body = s.devices.slice(first, first + room).flatMap((d, n) => {
     const on = first + n === s.sel;
@@ -70,7 +73,7 @@ export function deviceLines(s: DevicesState, rows: number, w: number, now = Date
       selectRow(`  ${t.muted(`Paired ${agoLabel(d.createdAt, now)} · last seen ${agoLabel(d.lastSeen, now)}`)}`, on, w),
     ];
   });
-  return [...head, ...body];
+  return [...head, ...body, ...strips];
 }
 
 export const devicesHint = (s: DevicesState): string =>

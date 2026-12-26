@@ -149,7 +149,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = noticeLines(m, body, w);
     hint = noticesHint(m);
   } else if (m.k === "devices") {
-    lines = deviceLines(m, body, w);
+    lines = deviceLines(m, body, w, Date.now(), app.panes);
     hint = devicesHint(m);
   } else if (m.k === "console") {
     const head = paintRow(`${t.green("▎")} ${t.bold("Console")}${m.project ? ` ${t.muted(`· ${m.project}`)}` : ""}`, w, PALETTE.brushedTitanium);

@@ -1,4 +1,4 @@
-import { gatePanes, projectPanes } from "../gatePanes.ts";
+import { busyPanes, gatePanes, projectPanes } from "../gatePanes.ts";
 import { paneTitle } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
@@ -10,7 +10,19 @@ export const GatePanes = ({ panes, folder }: { panes: readonly Pane[]; folder: s
 /** The same under a project's row in the stats. */
 export const ProjectPanes = ({ panes, name }: { panes: readonly Pane[]; name: string }) => <PaneStrips {...projectPanes(panes, name)} />;
 
-function PaneStrips({ shown, more }: { shown: Pane[]; more: number }) {
+/** Under Notifications in Devices: who is working now, so a ping you get has a face. Nothing when no agent has anything to show. */
+export function BusyPanes({ panes }: { panes: readonly Pane[] }) {
+  const busy = busyPanes(panes);
+  if (busy.shown.length === 0) return null;
+  return (
+    <>
+      <h2 className="section">Agents working now</h2>
+      <PaneStrips {...busy} where="" />
+    </>
+  );
+}
+
+function PaneStrips({ shown, more, where = " in this project" }: { shown: Pane[]; more: number; where?: string }) {
   if (shown.length === 0) return null;
   return (
     <div className="gate-panes">
@@ -20,7 +32,7 @@ function PaneStrips({ shown, more }: { shown: Pane[]; more: number }) {
           <ActivityStrip pane={{ ...p, subs: [] }} />
         </div>
       ))}
-      {more > 0 && <div className="sub">+{more} more agent{more === 1 ? "" : "s"} in this project</div>}
+      {more > 0 && <div className="sub">+{more} more agent{more === 1 ? "" : "s"}{where}</div>}
     </div>
   );
 }

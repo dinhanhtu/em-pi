@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { devicesKey, revokeOthersQuestion, setDevices, startDevices, type DeviceItem } from "../tui/devices.ts";
+import { deviceLines, devicesKey, revokeOthersQuestion, setDevices, startDevices, type DeviceItem } from "../tui/devices.ts";
+import type { Pane } from "../web/src/types.ts";
 import { renderApp } from "../tui/render.ts";
 
 const device = (id: string, over: Partial<DeviceItem> = {}): DeviceItem => ({ id, name: `Phone ${id}`, createdAt: Date.now() - 86_400_000, lastSeen: Date.now() - 120_000, current: false, ...over });
@@ -35,6 +36,17 @@ describe("Devices in the text client", () => {
     expect(text).toContain("Phone a");
     expect(text).toContain("last seen 2m ago");
     expect(text).toContain("this client");
+  });
+
+  test("the agents working now show under the devices with their strips, in any project, and an idle one adds nothing", () => {
+    const at = (paneId: string, cwd: string, busy: boolean) => ({ paneId, cwd, agent: "omp", status: busy ? "working" : "idle", name: null, pinnedAt: null, lastChange: 0, busy, tool: busy ? { name: "bash", text: "run the tests" } : null, activity: [], subs: [], jobs: [] }) as unknown as Pane;
+    const state = startDevices([device("a")]);
+    const out = deviceLines(state, 20, 90, Date.now(), [at("%1", "/h/em-pi", true), at("%2", "/h/shop", true), at("%3", "/h/quiet", false)]).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+    expect(out).toContain("Agents working now");
+    expect(out).toContain("@em-pi");
+    expect(out).toContain("@shop");
+    expect(out).not.toContain("@quiet");
+    expect(deviceLines(state, 20, 90, Date.now(), [at("%3", "/h/quiet", false)]).join("\n")).not.toContain("Agents working now");
   });
 
   test("x revokes the chosen device only after a yes, and the list shows what is left", async () => {

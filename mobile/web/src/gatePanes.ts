@@ -20,5 +20,8 @@ export function gatePanes(panes: readonly Pane[], folder: string | null): { show
   return livePanes(panes, (p) => inFolder(p.cwd, folder));
 }
 
+/** Every agent that has something to show, wherever it runs. */
+export const busyPanes = (panes: readonly Pane[]): { shown: Pane[]; more: number } => livePanes(panes, () => true);
+
 /** The same for a project known only by name, as the stats rank it: the folder a pane runs in ends with that name. */
 export const projectPanes = (panes: readonly Pane[], name: string): { shown: Pane[]; more: number } => livePanes(panes, (p) => projectOf(p.cwd) === name);

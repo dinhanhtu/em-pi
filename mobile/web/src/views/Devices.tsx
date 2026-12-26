@@ -9,9 +9,11 @@ import { BackIcon } from "../ui/icons.tsx";
 import { AndroidNotify } from "../ui/AndroidNotify.tsx";
 import { DigestSettings } from "../ui/DigestSettings.tsx";
 import { NotifyPrefs } from "../ui/NotifyPrefs.tsx";
+import { BusyPanes } from "../ui/GatePanes.tsx";
 import { PairQr } from "../ui/PairQr.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
 import { useState } from "react";
+import type { Pane } from "../types.ts";
 
 interface Device {
   id: string;
@@ -26,6 +28,7 @@ export function Devices() {
   const app = useBarInsets();
   const list = usePoll<{ devices: Device[] }>("/api/devices");
   const addresses = usePoll<{ url: string; tailnet?: string | null }>("/api/public-url");
+  const panes = usePoll<Pane[]>("/api/panes", 10_000);
   const [error, setError] = useState<string | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const { ask, node } = useAsk();
@@ -81,6 +84,7 @@ export function Devices() {
             <NotifyPrefs />
           </>
         )}
+        <BusyPanes panes={panes.data ?? []} />
         <h2 className="section">Paired devices</h2>
         {others > 1 && (
           <div className="toolbar chips">
