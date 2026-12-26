@@ -14,7 +14,7 @@ export function ActivityStrip({ pane }: { pane: Pick<Pane, "activity" | "tool" |
         {activityBars(segments, now).map((b, i) => <i key={i} className={`act ${b.s}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} />)}
       </div>
       {pane.tool ? (
-        <div className="activity-tool"><span className="act-tool-name">{pane.tool.name}</span> {pane.tool.text.replace(/^[^:]*:\s*/, "")}</div>
+        <div className="activity-tool"><span className="act-tool-name">{pane.tool.name}</span> {pane.tool.text}</div>
       ) : summary ? (
         <div className="activity-cap">{summary}</div>
       ) : null}

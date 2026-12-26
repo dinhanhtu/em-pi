@@ -14,6 +14,19 @@ const SHOWN = 90;
 
 const cache = new Map<string, { size: number; mtime: number; tool: ToolNow | null }>();
 
+/** The call's own words: a transcript line is "name: argument", and for a tool with no single main argument the argument is its whole JSON, where omp's `i` is the intent it stated. */
+function whatItDoes(name: string, text: string): string {
+  const rest = text.startsWith(`${name}: `) ? text.slice(name.length + 2) : text;
+  if (!rest.startsWith("{")) return rest;
+  try {
+    const args = JSON.parse(rest) as Record<string, unknown>;
+    const said = args.i ?? args.description;
+    return typeof said === "string" ? said : "";
+  } catch {
+    return ""; // cut off mid-JSON by the transcript's own limit: the name alone is better than half an object
+  }
+}
+
 /** Pure: the newest entry in this tail, as a running tool when it is a call. */
 export function toolNowIn(tail: string, parser: LineParser): ToolNow | null {
   const lines = tail.split("\n");
@@ -22,8 +35,9 @@ export function toolNowIn(tail: string, parser: LineParser): ToolNow | null {
     const last = entries.at(-1);
     if (!last) continue;
     if (last.kind !== "tool") return null;
-    const text = last.text.replace(/\s+/g, " ").trim();
-    return { name: last.tool ?? "tool", text: text.length > SHOWN ? `${text.slice(0, SHOWN - 1).trimEnd()}\u2026` : text };
+    const name = last.tool ?? "tool";
+    const text = whatItDoes(name, last.text).replace(/\s+/g, " ").trim();
+    return { name, text: text.length > SHOWN ? `${text.slice(0, SHOWN - 1).trimEnd()}\u2026` : text };
   }
   return null;
 }
