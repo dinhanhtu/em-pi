@@ -304,7 +304,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [...monitorLines(app.monitor, app.sel.monitor, Math.max(6, body - projects.length), w), ...projects];
     hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · ! alerts · r refresh · Tab switch · q quit`;
   } else {
-    lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions);
+    lines = sessionItems(app.sessions, app.sel.sessions, body, w, app.filter.sessions, app.openSessions, app.panes);
     const cur = app.sessions.length ? listedSessions(app.sessions, app.filter.sessions)[app.sel.sessions] : undefined;
     const openCur = cur ? app.openSessions.get(cur.id) : undefined;
     hint = `↑↓ read${openCur ? " · p pane" : ""} · h hand over · R resume · f search inside · P pinned · / filter${app.filter.sessions ? " · Esc clear" : ""} · r refresh · q quit`;

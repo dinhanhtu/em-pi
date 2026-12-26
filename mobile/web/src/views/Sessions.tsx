@@ -5,9 +5,10 @@ import { dayHeadings } from "../sessionDays.ts";
 import { SESSION_FILTER_KEYS, validRoutinePick } from "../sessionFilter.ts";
 import { agoLabel, compact, filterSessions, money, sessionsLine, sizeLabel, summarizeSessions } from "../logic.ts";
 import { ALIBABA } from "../modelLogic.ts";
+import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
-import type { OpenSession, SessionAgent, SessionRow } from "../types.ts";
+import type { OpenSession, Pane, SessionAgent, SessionRow } from "../types.ts";
 import { SearchField } from "../ui/SearchField.tsx";
 import { useKept } from "../visitState.ts";
 
@@ -29,6 +30,9 @@ export function Sessions() {
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
   const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 5000);
   const openBy = new Map((open.data?.sessions ?? []).map((o) => [o.id, o]));
+  // What an open session's agent is doing now; a closed one has no live strip, and its sub-agents are listed on the card already.
+  const panes = usePoll<Pane[]>(openBy.size ? "/api/panes" : null, 5000);
+  const paneBy = new Map((panes.data ?? []).map((p) => [p.paneId, p]));
   const rows = (list.data?.sessions ?? []).map((r) => ({ ...r, agent: r.agent ?? "omp" }));
   const openCount = rows.filter((r) => openBy.has(r.id)).length;
   const routineCount = rows.filter((r) => r.routine).length;
@@ -132,6 +136,7 @@ export function Sessions() {
               <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}{s.tokens ? ` · ${compact(s.tokens)} tokens` : ""}</div>
             </a>
             {openBy.has(s.id) && <button className="chip-btn open-pane" onClick={() => go(paneHash(openBy.get(s.id)!.paneId))}>Open the pane · {openBy.get(s.id)!.label}</button>}
+            {openBy.has(s.id) && paneBy.has(openBy.get(s.id)!.paneId) && <ActivityStrip pane={{ ...paneBy.get(openBy.get(s.id)!.paneId)!, subs: [] }} />}
             <SubAgents rows={s.children ?? []} />
           </article>
         </Fragment>

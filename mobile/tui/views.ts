@@ -6,6 +6,7 @@ import { totalsVersus } from "../web/src/statsCompare.ts";
 import { agoLabel, cardContext, compact, filterPanes, filterSessions, gitLabel, money, paneTitle, projectOf, runLength, searchPanes, sortPanes, sumTotals, timeAgo, tokenSplit, totalsLabel } from "../web/src/logic.ts";
 import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun, SessionRow, StatsRange } from "../web/src/types.ts";
 import { activityRows } from "./activity.ts";
+import { cardWindow } from "./card-window.ts";
 import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
 import { inProject } from "./project-filter.ts";
@@ -99,13 +100,7 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
     return out;
   };
   const cards = list.map((p, i) => card(p, i === sel));
-  // A card may run to three rows, so the window made for two is moved on until the selected one is whole.
-  let start = windowStart(sel, list.length, rows, 2);
-  while (start < sel && cards.slice(start, sel + 1).reduce((n, c) => n + c.length, 0) > rows) start++;
-  const out: string[] = [];
-  for (let i = start; i < list.length && out.length + cards[i]!.length <= rows; i++) out.push(...cards[i]!);
-  if (!out.length) out.push(...cards[start]!.slice(0, rows));
-  return out;
+  return cardWindow(cards, sel, windowStart(sel, list.length, rows, 2), rows);
 }
 
 /** Live, failed and waiting routines shown in the TUI Inbox, urgency first. */
@@ -135,19 +130,19 @@ export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, r
   return out;
 }
 
-export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number, query = "", openBy?: ReadonlyMap<string, OpenSession>): string[] {
+export function sessionItems(rows: SessionRow[], sel: number, avail: number, w: number, query = "", openBy?: ReadonlyMap<string, OpenSession>, panes: readonly Pane[] = []): string[] {
   const shown = listedSessions(rows, query);
   if (!shown.length) return [t.muted(query.trim() ? "  No matching sessions." : "  No sessions.")];
-  const out: string[] = [];
-  for (let i = windowStart(sel, shown.length, avail, 1); i < shown.length && out.length < avail; i++) {
-    const s = shown[i]!;
+  const cards = shown.map((s, i) => {
     const open = openBy?.get(s.id);
     const badge = open ? `${fillBg(t.green(`open ${open.label}`), PALETTE.okBg)} ` : "";
     const cost = s.cost ? t.yellow(money(s.cost)) : s.tokens ? t.cyan(`${compact(s.tokens)} tok`) : "";
     const line = `${agentColor(s.agent, pad(s.agent, 6))} ${t.pink(pad(s.project, 16))} ${t.fg(pad(s.title || "(untitled)", Math.max(10, w - (open ? 64 : 54))))} ${badge}${t.muted(agoLabel(s.updated))}  ${cost}`;
-    out.push(selectRow(line, i === sel, w));
-  }
-  return out;
+    // An open session's agent is at work in its pane: the strip says what it does now. A closed one has none.
+    const pane = open && panes.find((p) => p.paneId === open.paneId);
+    return [selectRow(line, i === sel, w), ...(pane ? activityRows({ ...pane, subs: [] }, i === sel, w) : [])];
+  });
+  return cardWindow(cards, sel, windowStart(sel, shown.length, avail, 1), avail);
 }
 
 /** Requests, cost and tokens per agent for a range, as the phone's Stats screen lists them. */
