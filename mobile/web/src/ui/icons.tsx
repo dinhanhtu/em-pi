@@ -34,3 +34,5 @@ export const SpeakerIcon = ({ stop = false }: { stop?: boolean }) => svg(<><path
 export const FolderIcon = () => svg(<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.5h6.5A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" />);
 export const FileIcon = () => svg(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5" /></>);
 export const ClearIcon = () => svg(<path d="m7 7 10 10M17 7 7 17" />);
+
+export const WordingIcon = () => svg(<><path d="m4 20 9-9M13 11l3-3 3 3-3 3z" /><path d="M7 4v3M5.5 5.5h3M18 15v3M16.5 16.5h3" /></>);

@@ -15,6 +15,7 @@ import { fromList } from "./ghostList.ts";
 import { ghostWasSent, markGhostSent } from "../ghostSent.ts";
 import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
+import { WordingButton } from "./WordingButton.tsx";
 import { AtProjects } from "./AtProjects.tsx";
 import { useAutosize } from "./useAutosize.ts";
 import { useGhost } from "./useGhost.ts";
@@ -312,7 +313,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
         <GhostLayer line={text} ghost={ghostBox} />
         {/* Inside the box, so a recording in progress is always in view and the row has one control fewer. */}
         {!shell && modeKey && <ReplyModeMini mode={mode} onChange={setMode} />}
-        {!shell && <span className="field-mic"><PaperclipButton pics={pics} className="field-clip" /><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
+        {!shell && <span className="field-mic"><WordingButton text={text} onText={setText} disabled={busy || uploading > 0} onError={setError} /><PaperclipButton pics={pics} className="field-clip" /><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
         </ClearField>
         {stop ? (
           <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>

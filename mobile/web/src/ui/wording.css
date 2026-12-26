@@ -1,0 +1,7 @@
+/* Sits in the message box's right-hand cluster beside the mic; the box's side padding grows by this button's width. */
+:is(.composer, .quick-send) .field-mic .wording-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; }
+:is(.composer, .quick-send) .field-mic .wording-btn svg { width: 20px; height: 20px; }
+:is(.composer, .quick-send) .field-mic .wording-btn.undo { color: var(--accent, currentColor); }
+:is(.composer, .quick-send) .field-mic .wording-btn.busy { opacity: 0.5; animation: pulse 1.2s ease-in-out infinite; }
+.composer .clearable:has(.field-mic .wording-btn) > textarea { padding-right: 78px; }
+.composer .clearable.filled:has(.field-mic .wording-btn) > textarea { padding-right: 116px; }
