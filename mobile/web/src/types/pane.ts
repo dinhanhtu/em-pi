@@ -26,6 +26,10 @@ export interface Pane {
   nested: boolean;
   busy: boolean;
   status: Status;
+  /** The last half hour as runs of one status (ms), for agent panes. */
+  activity?: { from: number; to: number; s: Status }[];
+  /** The tool a working agent has called and has no result for yet. */
+  tool?: { name: string; text: string } | null;
   lastChange: number;
   /** When the run that is going on began (ms), for a working omp whose log reaches back to it. */
   runStart?: number | null;

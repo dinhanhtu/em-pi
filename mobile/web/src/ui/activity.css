@@ -1,0 +1,16 @@
+/* The colours of archify's diagrams: emerald emphasis arrows for work, rose security strokes for a wait on you, slate for rest, violet dashes for a tool call. */
+.activity {
+  --act-work: light-dark(#059669, #34d399);
+  --act-ask: light-dark(#b43b57, #e28295);
+  --act-idle: light-dark(#64748b, #94a3b8);
+  --act-tool: light-dark(#6d4fc2, #9d8df1);
+  margin-top: 8px;
+}
+.activity-track { position: relative; height: 8px; border-radius: 6px; overflow: hidden; background: light-dark(#ffffff, rgba(15, 23, 42, 0.5)); border: 1px solid light-dark(#e5e7eb, #1e293b); }
+.act { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.act.working { background: var(--act-work); }
+.act.attention { background: var(--act-ask); }
+.act.idle { background: var(--act-idle); opacity: 0.35; }
+.activity-cap, .activity-tool { margin-top: 4px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-tool { font-family: ui-monospace, monospace; }
+.act-tool-name { color: var(--act-tool); font-weight: 600; }

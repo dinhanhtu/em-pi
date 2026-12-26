@@ -1,0 +1,44 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { toolNow, toolNowIn } from "../tool-now.ts";
+import { parseLine } from "../transcript.ts";
+
+const msg = (role: string, content: unknown, extra = {}) => JSON.stringify({ type: "message", id: Math.random().toString(36).slice(2), timestamp: "t", message: { role, content, ...extra } });
+const call = (cmd: string) => msg("assistant", [{ type: "toolCall", name: "bash", arguments: { command: cmd } }]);
+const result = msg("toolResult", [{ type: "text", text: "ok" }], { toolName: "bash" });
+const say = msg("assistant", [{ type: "text", text: "Done." }]);
+const usage = JSON.stringify({ type: "custom", data: 1 });
+
+describe("toolNowIn", () => {
+  test("a call with no result after it is running, past lines that are not messages", () => {
+    expect(toolNowIn([say, call("bun test"), usage].join("\n"), parseLine)).toEqual({ name: "bash", text: "bash: bun test" });
+  });
+  test("a result, a reply or an empty log means nothing is running", () => {
+    expect(toolNowIn([call("ls"), result].join("\n"), parseLine)).toBeNull();
+    expect(toolNowIn([call("ls"), result, say].join("\n"), parseLine)).toBeNull();
+    expect(toolNowIn("", parseLine)).toBeNull();
+  });
+  test("a long command is cut to one short line", () => {
+    const t = toolNowIn(call(`echo ${"x".repeat(300)}`), parseLine)!;
+    expect(t.text.length).toBe(90);
+    expect(t.text.endsWith("\u2026")).toBe(true);
+  });
+});
+
+describe("toolNow", () => {
+  const dir = mkdtempSync(join(tmpdir(), "toolnow-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  test("reads only the end of a big log and follows it as it grows", () => {
+    const f = join(dir, "s.jsonl");
+    writeFileSync(f, `${call("old")}\n${"x".repeat(200_000)}\n${call("ls -la")}\n`);
+    expect(toolNow(f, parseLine)?.text).toBe("bash: ls -la");
+    appendFileSync(f, `${result}\n`);
+    expect(toolNow(f, parseLine)).toBeNull();
+  });
+  test("a missing log or none at all shows nothing", () => {
+    expect(toolNow(join(dir, "nope"), parseLine)).toBeNull();
+    expect(toolNow(null, parseLine)).toBeNull();
+  });
+});

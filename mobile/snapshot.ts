@@ -8,6 +8,9 @@ import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { ghostIn, latestOffer } from "./ghost.ts";
 import { contextOfFile } from "./pane-context.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
+import { paneActivity } from "./pane-activity.ts";
+import { toolNow } from "./tool-now.ts";
+import { parseLine } from "./transcript.ts";
 import { claudePaneLog, directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { paneMutes } from "./pane-mutes.ts";
 import { paneNames } from "./pane-names.ts";
@@ -52,6 +55,7 @@ async function buildSnapshot() {
   const now = Date.now();
   const seen = new Set(panes.map((p) => p.paneId));
   for (const id of ghosts.keys()) if (!seen.has(id)) ghosts.delete(id);
+  paneActivity().keepOnly(seen);
   paneGits().keepOnly(new Set(panes.map((p) => p.cwd)));
   // Each pane's screen is read through a process of its own, so a list of 25 panes took as long as 25 reads one after another;
   // a few at a time keeps the order and the child count bounded (see single-flight.ts).
@@ -68,6 +72,9 @@ async function buildSnapshot() {
     const busy = agentBusy(agent, screenBusy, file, captured);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     const reply = file ? lastReplyParts(file) : claudeReplyParts(claudeLog);
+    const status = paneStatus(agent, captured, busy, file);
+    if (agent) paneActivity().note(p.paneId, status, now);
+    const tool = busy ? (file ? toolNow(file, parseLine) : claudeLog ? toolNow(claudeLog.file, claudeLineParser(claudeLog.id)) : null) : null;
     return {
       paneId: p.paneId,
       target: p.target,
@@ -85,7 +92,9 @@ async function buildSnapshot() {
       agent,
       nested: target?.kind === "nested",
       busy,
-      status: paneStatus(agent, captured, busy, file),
+      status,
+      activity: agent ? paneActivity().of(p.paneId, now) : [],
+      tool,
       lastChange,
       runStart: runningSince(agent, file, busy),
       lastPrompt,

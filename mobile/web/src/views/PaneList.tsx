@@ -21,6 +21,7 @@ import type { Pane, SystemInfo } from "../types.ts";
 import { AgentChip, StatusChip } from "../ui/Chip.tsx";
 import { useBulkModel } from "../ui/BulkModel.tsx";
 import { useAsk } from "../ui/AskBox.tsx";
+import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { AutopilotCountdown } from "../ui/AutopilotCountdown.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
 import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
@@ -140,6 +141,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
           {pane.agent && <StatusChip status={pane.status} />}
         </div>
+        {pane.agent && <ActivityStrip pane={pane} />}
         {sent ? <div className="prompt"><span>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}{sent.body}</span></div> : <div className="prompt dim">{last || "(no output)"}</div>}
       </a>
       {hit && (
