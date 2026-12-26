@@ -56,7 +56,7 @@ import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts
 import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { applySetting, readSettings, settingsKey, type SettingsState } from "./alert-settings.ts";
 import { COMPACTIONS_PATH, compactionsKey, startCompactions, type CompactionsState, type CompactionSummary } from "./compactions.ts";
-import { DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
+import { connectionOf, DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { makePair } from "./pair-qr.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
@@ -1652,7 +1652,7 @@ export class App {
 
   private async openDevices(): Promise<void> {
     const r = await this.run(() => this.api.get<{ devices: DeviceItem[] }>(DEVICES_PATH));
-    if (r) this.mode = { k: "devices", ...startDevices(r.devices) };
+    if (r) this.mode = { k: "devices", ...startDevices(r.devices, await connectionOf(this.api)) };
   }
 
   private async loadCompactions(m: Extract<Mode, { k: "compactions" }>): Promise<void> {

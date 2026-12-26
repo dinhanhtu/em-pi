@@ -42,6 +42,28 @@ describe("Devices in the text client", () => {
     expect(text).toContain("this client");
   });
 
+  test("Devices says how this client reaches the server, with the phone's hint when it came by the public tunnel", async () => {
+    const { app } = make([device("a")]);
+    const get = app["api"].get.bind(app["api"]);
+    app["api"].get = (async (path: string) => (path === "/api/public-url" ? { ok: true, url: "https://x", tailnet: "https://pc.ts.net:4790" } : get(path))) as typeof app["api"]["get"];
+    await press(app, "D");
+    const text = screen(app);
+    expect(text).toContain("Connection: Public tunnel");
+    expect(text).toContain("The app tries pc.ts.net first");
+  });
+
+  test("a server that gives no addresses leaves the connection card out and still lists the devices", async () => {
+    const { app } = make([device("a")]);
+    const get = app["api"].get.bind(app["api"]);
+    app["api"].get = (async (path: string) => {
+      if (path === "/api/public-url") throw new Error("404");
+      return get(path);
+    }) as typeof app["api"]["get"];
+    await press(app, "D");
+    expect(screen(app)).not.toContain("Connection:");
+    expect(screen(app)).toContain("Phone a");
+  });
+
   test("the agents working now show under the devices with their strips, in any project, and an idle one adds nothing", () => {
     const at = (paneId: string, cwd: string, busy: boolean) => ({ paneId, cwd, agent: "omp", status: busy ? "working" : "idle", name: null, pinnedAt: null, lastChange: 0, busy, tool: busy ? { name: "bash", text: "run the tests" } : null, activity: [], subs: [], jobs: [] }) as unknown as Pane;
     const state = startDevices([device("a")]);

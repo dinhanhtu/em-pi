@@ -2,15 +2,18 @@
 // lost one out, and pairing a new one with a QR code. A client that signed in with the shared token is no paired device itself,
 // so "the others" is every pairing here; the server says which one is this client's when it has a device token.
 
+import { connection, type Connection } from "../web/src/connection.ts";
 import { agoLabel } from "../web/src/logic.ts";
 import type { Pane } from "../web/src/types.ts";
 import { busyStrips } from "./activity.ts";
 import type { Api } from "./api.ts";
 import { pairHint, pairLines, type PairCode } from "./pair-qr.ts";
 import { selectRow, t } from "./theme.ts";
+import { wrap } from "./term.ts";
 import { windowStart } from "./views.ts";
 
 export const DEVICES_PATH = "/api/devices";
+const ADDRESSES_PATH = "/api/public-url";
 
 export interface DeviceItem {
   id: string;
@@ -23,11 +26,24 @@ export interface DeviceItem {
 export interface DevicesState {
   devices: DeviceItem[];
   sel: number;
+  /** How this client reaches the server, as the phone's Devices card says it; absent when the server did not give its addresses. */
+  via?: Connection;
   /** The pairing code on screen, which takes the whole screen until it is closed. */
   pair?: PairCode;
 }
 
-export const startDevices = (devices: DeviceItem[]): DevicesState => ({ devices, sel: 0 });
+export const startDevices = (devices: DeviceItem[], via?: Connection): DevicesState => ({ devices, sel: 0, via });
+
+/** Which of the server's addresses this client was started with; the address list is only a nicety, so a server that will not give it leaves the card out. */
+export async function connectionOf(api: Api): Promise<Connection | undefined> {
+  const a = await api.get<{ url?: string; tailnet?: string | null }>(ADDRESSES_PATH).catch(() => null);
+  const hostOf = (url?: string | null) => (url ? new URL(url).hostname : null);
+  try {
+    return a ? connection(new URL(api.base).hostname.replace(/^\[|\]$/g, ""), hostOf(a.url), hostOf(a.tailnet)) : undefined;
+  } catch {
+    return undefined; // an address the server reports that is no URL
+  }
+}
 
 /** ↑↓ choose; "revoke" and "revokeOthers" are for the caller to confirm and send. */
 export function devicesKey(s: DevicesState, k: string): "back" | "revoke" | "revokeOthers" | "reload" | "pair" | "copy" | null {
@@ -72,7 +88,8 @@ export function setDevices(s: DevicesState, devices: DeviceItem[]): void {
 export function deviceLines(s: DevicesState, rows: number, w: number, now = Date.now(), panes: readonly Pane[] = []): string[] {
   if (s.pair) return pairLines(s.pair, rows, w, now);
   const strips = busyStrips(panes, w);
-  const head = [`  ${t.accent("Paired devices")}  ${t.muted(String(s.devices.length))}`];
+  const via = s.via ? [`  ${t.accent(`Connection: ${s.via.label}`)}  ${t.muted(s.via.host)}`, ...(s.via.hint ? wrap(s.via.hint, w - 2).map((l) => `  ${t.muted(l)}`) : [])] : [];
+  const head = [...via, `  ${t.accent("Paired devices")}  ${t.muted(String(s.devices.length))}`];
   if (!s.devices.length) return [...head, t.muted("  No paired devices yet. This client signed in with the access token."), ...strips];
   const room = Math.max(1, Math.floor((rows - head.length - strips.length) / 2));
   const first = windowStart(s.sel, s.devices.length, room * 2, 2);
