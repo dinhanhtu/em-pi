@@ -5,13 +5,14 @@ import { usePoll, useScrollPlace } from "../hooks.ts";
 import { minutesLabel, timeAgo } from "../logic.ts";
 import { accountSummary } from "../logic.ts";
 import { dayLabel, hoursLabel, planByPane, sendText, stageNo, stageRuns, type MonitorData, type MonPane, type PaneWork, type PlanData } from "../monitorLogic.ts";
-import type { PaneAccount } from "../types.ts";
+import type { Pane, PaneAccount } from "../types.ts";
 import { ModelField } from "../ui/ModelField.tsx";
 import { pinLeft } from "../ui/PaneAccount.tsx";
 import { go, } from "../router.ts";
 import { paneHash } from "../hash.ts";
 import { backTabHash } from "../tabMemory.ts";
 import { useAsk } from "../ui/AskBox.tsx";
+import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
@@ -20,14 +21,18 @@ import { SystemStrip } from "../ui/SystemStrip.tsx";
 
 const STATE = { attention: "waits for you", working: "working", idle: "idle" } as const;
 
-function PaneRow({ p }: { p: MonPane }) {
+function PaneRow({ p, live }: { p: MonPane; live?: Pane }) {
   const bits = [`${STATE[p.status]} ${minutesLabel(Math.max(1, Math.round(p.forMs / 60_000)))}`, p.contextPercent === null ? "" : `context ${Math.round(p.contextPercent)}%`, p.ahead > 0 ? `↑${p.ahead} unpushed` : "", p.changed > 0 ? `${p.changed} changed` : ""].filter(Boolean);
   return (
-    <button className={`mon-pane ${p.status}`} onClick={() => go(paneHash(p.paneId))}>
-      <strong>{p.name}</strong>
-      {p.title && <span className="mon-title">{p.title}</span>}
-      <small>{bits.join(" · ")}</small>
-    </button>
+    <>
+      <button className={`mon-pane ${p.status}`} onClick={() => go(paneHash(p.paneId))}>
+        <strong>{p.name}</strong>
+        {p.title && <span className="mon-title">{p.title}</span>}
+        <small>{bits.join(" · ")}</small>
+      </button>
+      {/* Beside the button, not inside it: the strip has its own text and bars, and a button may hold only phrasing content. */}
+      {live && <ActivityStrip pane={live} />}
+    </>
   );
 }
 
@@ -302,6 +307,7 @@ export function Monitor() {
   const place = useScrollPlace("monitor");
   const mon = usePoll<MonitorData>("/api/monitor", 10_000);
   const d = mon.data;
+  const live = usePoll<Pane[]>("/api/panes", 10_000);
   const working = d?.panes.filter((p) => p.status === "working").length ?? 0;
   const waiting = d?.panes.filter((p) => p.status === "attention").length ?? 0;
   return (
@@ -349,7 +355,7 @@ export function Monitor() {
                     <small>{pr.panes === 0 ? "no pane" : `${pr.working} working, ${pr.waiting} waiting, ${pr.idle} idle`}</small>
                   </div>
                   {t && <small className="muted">{open === 0 ? "no open tasks" : `${t.inProgress} in progress, ${t.todo} to do${t.blocked ? `, ${t.blocked} blocked` : ""}${t.failed ? `, ${t.failed} failed` : ""}`} · {t.done} done</small>}
-                  {d.panes.filter((p) => p.folder === pr.project).map((p) => <PaneRow key={p.paneId} p={p} />)}
+                  {d.panes.filter((p) => p.folder === pr.project).map((p) => <PaneRow key={p.paneId} p={p} live={live.data?.find((x) => x.paneId === p.paneId)} />)}
                 </div>
               );
             })}

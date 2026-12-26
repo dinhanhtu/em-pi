@@ -4,6 +4,7 @@ import { App } from "../tui/app.ts";
 import { monitorHead, monitorLines, projectLines } from "../tui/monitor.ts";
 import { renderApp } from "../tui/render.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
+import type { Pane } from "../web/src/types.ts";
 
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 const pane = (paneId: string, status: "attention" | "working" | "idle") => ({ paneId, name: paneId, folder: "em-pi", agent: "omp", status, forMs: 0, model: null, contextPercent: null, branch: null, changed: 0, ahead: 0, lastPrompt: null });
@@ -41,6 +42,18 @@ describe("the Monitor tab's lines", () => {
   test("each project gets a line with its panes and open work", () => {
     expect(projectLines(data()).map(plain).join("\n")).toMatch(/em-pi\s+1 working, 1 waiting, 1 idle · 1 in progress, 2 to do/);
     expect(projectLines({ ...data(), projects: [] })).toEqual([]);
+  });
+
+  test("a project lists the strips of its busy agents by pane id, and an agent with nothing to show adds no rows", () => {
+    const busy = { paneId: "%2", cwd: "/home/x/em-pi", agent: "omp", status: "working", name: "api", pinnedAt: null, lastChange: 0, busy: true, tool: { name: "bash", text: "run the tests" }, activity: [], subs: [], jobs: [] } as unknown as Pane;
+    const quiet = { ...busy, paneId: "%3", name: "idle one", busy: false, tool: null, status: "idle" } as unknown as Pane;
+    const other = { ...busy, paneId: "%9", name: "elsewhere" } as unknown as Pane;
+    const out = projectLines(data(), [busy, quiet, other], 80).map(plain).join("\n");
+    expect(out).toContain("@api");
+    expect(out).toContain("bash run the tests");
+    expect(out).not.toContain("idle one");
+    expect(out).not.toContain("elsewhere");
+    expect(projectLines(data(), [quiet], 80)).toEqual(projectLines(data()));
   });
 });
 

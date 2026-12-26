@@ -301,7 +301,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [...taskHead(app.taskList, app.taskStatus, app.taskProject), ...taskLines(app.taskList, app.sel.tasks, Math.max(3, body - 2), w, app.panes)];
     hint = `↑↓ move${app.taskList?.tasks.length ? " · Enter send to an agent · v read the task · s set its status" : ""} · [ ] status · p project · r refresh · Tab switch · q quit`;
   } else if (app.tab === "monitor") {
-    const projects = projectLines(app.monitor);
+    const projects = projectLines(app.monitor, app.panes, w);
     lines = [...monitorLines(app.monitor, app.sel.monitor, Math.max(6, body - projects.length), w), ...projects];
     hint = `↑↓ move${issueAt(app.monitor, app.sel.monitor)?.paneId ? " · Enter open the pane" : ""} · ! alerts · r refresh · Tab switch · q quit`;
   } else {
