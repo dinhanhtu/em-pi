@@ -1,8 +1,9 @@
 process.env.EM_PI_USAGE = "0";
-import { describe, expect, test } from "bun:test";
+(globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+import { afterAll, describe, expect, test } from "bun:test";
 import { handleWording } from "../wording-routes.ts";
 import { rewriteDraft, type Run } from "../wording.ts";
-import { canUndo } from "../web/src/wordingLogic.ts";
+import { canUndo, rewordDraft } from "../web/src/wordingLogic.ts";
 
 const TOKEN = "test-tok";
 const req = (body: unknown, auth: string | null = `Bearer ${TOKEN}`) =>
@@ -52,5 +53,23 @@ describe("undo", () => {
     expect(canUndo("Please fix.", done)).toBe(true);
     expect(canUndo("Please fix. Now", done)).toBe(false);
     expect(canUndo("Please fix.", null)).toBe(false);
+  });
+});
+
+describe("rewordDraft", () => {
+  const realFetch = globalThis.fetch;
+  afterAll(() => { globalThis.fetch = realFetch; });
+  test("posts the draft with the chosen tone and gives back the rewrite", async () => {
+    let sent: unknown = null;
+    globalThis.fetch = (async (_u: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ ok: true, text: "Hello." }), { headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+    expect(await rewordDraft("hi", "friendly")).toBe("Hello.");
+    expect(sent).toEqual({ text: "hi", tone: "friendly" });
+  });
+  test("the server's reason is thrown for the box to show", async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ ok: false, error: "The wording helper took too long." }), { status: 502, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+    await expect(rewordDraft("hi", "neutral")).rejects.toThrow("took too long");
   });
 });

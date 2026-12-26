@@ -6,9 +6,8 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { TONES } from "./web/src/wordingTones.ts";
 
-export const TONES = ["neutral", "professional", "simple", "casual", "formal", "meeting", "concise", "friendly", "academic"] as const;
-export const DEFAULT_TONE = "neutral";
 export const DRAFT_CHARS = 4000; // the same cap a reply gets for the helper
 const TIMEOUT_MS = 25_000; // a rewrite is a model call
 

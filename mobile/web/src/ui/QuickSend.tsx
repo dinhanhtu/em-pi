@@ -9,6 +9,7 @@ import { ClearField } from "./ClearField.tsx";
 import { GhostLayer } from "./Ghost.tsx";
 import { fromList } from "./ghostList.ts";
 import { MicButton } from "./MicButton.tsx";
+import { WordingButton } from "./WordingButton.tsx";
 import { useAutosize } from "./useAutosize.ts";
 import { useGhost } from "./useGhost.ts";
 
@@ -63,6 +64,7 @@ export function QuickSend({ paneId, name, onSent }: { paneId: string; name: stri
           <GhostLayer line={text} ghost={ghost} />
           {/* The paperclip sits in the box; camera and Recent are behind the +, so the card spends one row on the message. */}
           <span className="field-mic">
+            <WordingButton text={text} onText={setText} disabled={busy || uploading > 0} onError={setError} />
             <PaperclipButton pics={pics} className="field-clip" />
             <button type="button" className="field-plus" aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide camera and recent pictures" : "Show camera and recent pictures"} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "\u00d7" : "+"}</button>
             <MicButton disabled={busy} onText={(said) => setText((old) => (old.trim() ? `${old.trimEnd()} ${said}` : said))} />

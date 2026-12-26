@@ -1,26 +1,37 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useStoredChoice } from "../hooks.ts";
 import { canUndo, rewordDraft } from "../wordingLogic.ts";
+import { DEFAULT_TONE, TONES, type Tone } from "../wordingTones.ts";
 import { WordingIcon } from "./icons.tsx";
 import "./wording.css";
 
 /**
- * Rewords the message in the box through the computer's wording helper. After a rewrite the same button puts the
- * original back until the person edits; a helper that fails leaves the draft alone and says why.
+ * Rewords the message in the box through the computer's wording helper. The button opens a menu of tones (the last one
+ * used is marked); while the box still holds the rewrite the menu also offers to put the original back. A helper that
+ * fails leaves the draft alone and says why.
  */
 export function WordingButton({ text, onText, disabled, onError }: { text: string; onText: (t: string) => void; disabled?: boolean; onError: (why: string) => void }) {
+  const [tone, setTone] = useStoredChoice<Tone>("wording-tone", TONES, DEFAULT_TONE);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ before: string; after: string } | null>(null);
+  const root = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
   if (!text.trim()) return null;
   const undo = canUndo(text, done);
-  const tap = async () => {
-    if (undo && done) {
-      onText(done.before);
-      setDone(null);
-      return;
-    }
+  const reword = async (t: Tone) => {
+    setOpen(false);
+    setTone(t);
     setBusy(true);
     try {
-      const after = await rewordDraft(text);
+      const after = await rewordDraft(text, t);
       if (after !== text) {
         setDone({ before: text, after });
         onText(after);
@@ -31,10 +42,17 @@ export function WordingButton({ text, onText, disabled, onError }: { text: strin
       setBusy(false);
     }
   };
-  const label = undo ? "Undo wording" : "Improve wording";
   return (
-    <button type="button" className={`wording-btn${busy ? " busy" : ""}${undo ? " undo" : ""}`} aria-label={label} title={label} disabled={disabled || busy} onClick={() => void tap()}>
-      <WordingIcon />
-    </button>
+    <span className="wording" ref={root}>
+      <button type="button" className={`wording-btn${busy ? " busy" : ""}${undo ? " undo" : ""}`} aria-label="Improve wording" aria-expanded={open} title="Improve wording" disabled={disabled || busy} onClick={() => setOpen(!open)}>
+        <WordingIcon />
+      </button>
+      {open && (
+        <div className="wording-menu" role="menu">
+          {undo && done && <button type="button" role="menuitem" className="wording-undo" onClick={() => { onText(done.before); setDone(null); setOpen(false); }}>Undo</button>}
+          {TONES.map((t) => <button key={t} type="button" role="menuitem" className={t === tone ? "on" : ""} onClick={() => void reword(t)}>{t}</button>)}
+        </div>
+      )}
+    </span>
   );
 }

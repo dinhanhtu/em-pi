@@ -2,7 +2,8 @@
 // the reason, and the phone keeps the draft as it was.
 
 import { requireWrite } from "./auth.ts";
-import { DEFAULT_TONE, rewriteDraft, type Run } from "./wording.ts";
+import { rewriteDraft, type Run } from "./wording.ts";
+import { DEFAULT_TONE } from "./web/src/wordingTones.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 

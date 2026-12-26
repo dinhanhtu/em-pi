@@ -1,10 +1,11 @@
 // The web side of the message box's wording button (see ui/WordingButton.tsx): one call, and the draft to put back on undo.
 
 import { post } from "./api.ts";
+import type { Tone } from "./wordingTones.ts";
 
-/** The draft reworded; throws the server's reason (helper down, nothing to reword) for the box to show. */
-export async function rewordDraft(text: string): Promise<string> {
-  const r = await post<{ text?: string }>("/api/wording", { text });
+/** The draft reworded in `tone`; throws the server's reason (helper down, nothing to reword) for the box to show. */
+export async function rewordDraft(text: string, tone: Tone): Promise<string> {
+  const r = await post<{ text?: string }>("/api/wording", { text, tone });
   if (!r.text) throw new Error("The wording helper returned nothing.");
   return r.text;
 }
