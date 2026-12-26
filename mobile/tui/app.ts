@@ -66,6 +66,7 @@ import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { draftRoutineChange } from "./routine-draft.ts";
 import { editRoutineFile, routineFileEdited, routineFileLines, routineFilePath, type RoutineFileState } from "./routine-file.ts";
+import { optionsKey, type OptionsState } from "./routine-options.ts";
 import { createRoutineFile, draftNewRoutine } from "./routine-new.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
@@ -126,6 +127,7 @@ export type Mode =
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
   | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
   | ({ k: "routineFile" } & RoutineFileState)
+  | ({ k: "options" } & OptionsState)
   | { k: "gate"; form: Form }
   | ({ k: "search" } & SearchState)
   | ({ k: "pins" } & PinsState)
@@ -599,6 +601,7 @@ export class App {
     if (m.k === "explorer") return this.explorerKey(m, k);
     if (m.k === "flow") return this.flowKey(m, k);
     if (m.k === "routineFile") return this.routineFileKey(m, k);
+    if (m.k === "options") return this.optionsKey(m, k);
     if (m.k === "history") return this.historyKey(m, k);
     if (m.k === "output") return this.outputKey(m, k);
     if (this.renaming) {
@@ -1200,7 +1203,20 @@ export class App {
     } else scrollKey(m, Math.max(0, routineFileLines(m, this.size().w).length - Math.max(1, this.size().h - 5)), Math.max(3, this.size().h - 6), k);
   }
 
-  /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, h history, o output, p pane, v file, Esc back. */
+  /** A routine's options: a key steps the chosen one through its choices and sends it at once; a refusal leaves the value as it was. */
+  private async optionsKey(m: Extract<Mode, { k: "options" }>, k: string): Promise<void> {
+    const options = this.known.find((r) => r.name === m.routine)?.options ?? [];
+    const step = optionsKey(m, options, k);
+    if (step === "back") return void (this.mode = { k: "flow", routine: m.routine, from: 0 });
+    if (!step) return;
+    if (!(await this.run(() => this.api.post(`/api/routines/${encodeURIComponent(m.routine)}/option`, step)))) return;
+    const o = options.find((x) => x.key === step.key);
+    if (o) o.value = step.value;
+    this.say(`${o?.label ?? step.key} is ${step.value} for ${m.routine}'s next step.`);
+    await this.poll();
+  }
+
+  /** A routine's plan as a flow: ↑↓ PgUp/PgDn scroll, g/G top/bottom, h history, o output, p pane, v file, O options, Esc back. */
   private async flowKey(m: Extract<Mode, { k: "flow" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
     if (k === "q" || k === "esc") this.mode = { k: "list" };
@@ -1210,7 +1226,8 @@ export class App {
       if (!file) return this.say("This routine has no file listed.", true);
       const res = await this.run(() => this.api.get<{ yaml: string }>(routineFilePath(file)));
       if (res && this.mode === m) this.mode = { k: "routineFile", routine: m.routine, file, yaml: res.yaml, saved: res.yaml, from: 0 };
-    } else if (k === "o") {
+    } else if (k === "O") this.mode = { k: "options", routine: m.routine, sel: 0 };
+    else if (k === "o") {
       const run = this.runs.find((r) => r.routine === m.routine);
       if (run) await this.openOutput(m.routine, run.key, m);
       else this.say("No run recorded for this routine.", true);

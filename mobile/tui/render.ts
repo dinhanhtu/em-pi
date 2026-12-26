@@ -52,6 +52,7 @@ import { snoozeNotice } from "./snooze.ts";
 import { PANE_BACKEND_NOTICE } from "./pane-backend.ts";
 import { routineNames } from "./routine-filter.ts";
 import { routineFileLines } from "./routine-file.ts";
+import { optionLines, optionsHint } from "./routine-options.ts";
 import { hintRows } from "./hint-rows.ts";
 import { attachPrompt } from "./attach.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
@@ -299,7 +300,11 @@ export function renderApp(app: App, spare = 0): string[] {
     m.from = win.from;
     m.at = win.start;
     lines = win.rows;
-    hint = "↑↓ PgUp/PgDn scroll · h history · o output · p pane · v file · q back";
+    hint = "↑↓ PgUp/PgDn scroll · h history · o output · p pane · v file · O options · q back";
+  } else if (m.k === "options") {
+    const options = app.known.find((r) => r.name === m.routine)?.options ?? [];
+    lines = optionLines(m, options, w);
+    hint = optionsHint(options);
   } else if (m.k === "routineFile") {
     const win = scrollSlice(routineFileLines(m, w), m.from, body - 1);
     m.from = win.from;
