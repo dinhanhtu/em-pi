@@ -13,6 +13,19 @@ export interface Proposal {
   danger: "safe" | "confirm";
 }
 
+/** `GET /api/router/status`: the cached probe of the host model server and how many decisions were collected. */
+export interface RouterStatus {
+  up: boolean;
+  lastError: string | null;
+  p50Ms: number | null;
+  lastAt: number;
+  rows: number;
+}
+
+/** The one-line health readout, the same words on the phone's steward settings and in the text client's Route box. */
+export const healthLine = (s: RouterStatus): string =>
+  s.up ? `router up · p50 ${s.p50Ms ?? "—"} ms · ${s.rows} decisions collected` : `router down (${s.lastError ?? "not probed"})`;
+
 export interface Exec {
   kind: "send" | "open" | "doc" | "call";
   url: string;

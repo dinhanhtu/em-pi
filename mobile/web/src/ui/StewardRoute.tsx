@@ -4,16 +4,8 @@
 
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
-import { confirmBody, displayArgs, execRequest, reasonLine, refusalFor, showRoute, type Proposal } from "../routerLogic.ts";
+import { confirmBody, displayArgs, execRequest, healthLine, reasonLine, refusalFor, showRoute, type Proposal, type RouterStatus } from "../routerLogic.ts";
 import { paneHash } from "../router.ts";
-
-export interface RouterStatus {
-  up: boolean;
-  lastError: string | null;
-  p50Ms: number | null;
-  lastAt: number;
-  rows: number;
-}
 
 export function useRouterStatus(): [RouterStatus | null, (s: RouterStatus | null) => void] {
   const [status, setStatus] = useState<RouterStatus | null>(null);
@@ -28,7 +20,7 @@ export function RouterHealth() {
   if (!status) return null;
   return (
     <p className="sub" role="status">
-      {status.up ? `router up · p50 ${status.p50Ms ?? "—"} ms · ${status.rows} decisions collected` : `router down (${status.lastError ?? "not probed"})`}
+      {healthLine(status)}
     </p>
   );
 }

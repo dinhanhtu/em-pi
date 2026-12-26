@@ -3,7 +3,7 @@
 // through the routes this client already has, `x` declines. Every answer is collected by the server
 // to model/data/live.jsonl, so the next fine-tune learns from these choices.
 
-import { confirmBody, displayArgs, execRequest, reasonLine, refusalFor, type Proposal } from "../web/src/routerLogic.ts";
+import { confirmBody, displayArgs, execRequest, healthLine, reasonLine, refusalFor, type Proposal, type RouterStatus } from "../web/src/routerLogic.ts";
 import type { Api } from "./api.ts";
 import { clip, wrap } from "./term.ts";
 import { t } from "./theme.ts";
@@ -22,9 +22,15 @@ export interface RouteState {
   /** Why Confirm refused; the card stays, so the message can still be declined or sent by hand. */
   outcome: string | null;
   busy: boolean;
+  /** The router's health line, read when the box opens; null until it arrives. */
+  health: string | null;
 }
 
-export const startRoute = (): RouteState => ({ typed: "", card: null, outcome: null, busy: false });
+export const startRoute = (): RouteState => ({ typed: "", card: null, outcome: null, busy: false, health: null });
+
+/** An unanswered probe reads as down, as on the phone, so a dead router is told before a message is typed for it. */
+export const routeHealth = (api: Api): Promise<string> =>
+  api.get<RouterStatus>("/api/router/status").then(healthLine, () => healthLine({ up: false, lastError: "unreachable", p50Ms: null, lastAt: 0, rows: 0 }));
 
 export type RouteStep = "ask" | "confirm" | "decline" | "back" | null;
 
@@ -75,7 +81,7 @@ export async function routeConfirm(api: Api, card: RouteCard): Promise<RouteOutc
 
 /** The rows under the head: what Route is while typing, then the card the way the phone paints it. */
 export function routeLines(s: RouteState, w: number): string[] {
-  if (s.typed !== null) return [t.muted("The steward names the pane, agent or doc this message should reach.")];
+  if (s.typed !== null) return [t.muted("The steward names the pane, agent or doc this message should reach."), ...(s.health ? [t.muted(clip(s.health, w))] : [])];
   const p = s.card?.p;
   if (!p) return [];
   if (p.state !== "proposed") return [t.red(reasonLine(p))];

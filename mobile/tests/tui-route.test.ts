@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Pane } from "../web/src/types.ts";
 import { Api } from "../tui/api.ts";
 import { App } from "../tui/app.ts";
-import { routeAsk, routeConfirm, routeDecline, routeKey, routeLines, startRoute, type RouteCard, type RouteState } from "../tui/route.ts";
+import { routeAsk, routeConfirm, routeDecline, routeHealth, routeKey, routeLines, startRoute, type RouteCard, type RouteState } from "../tui/route.ts";
 import type { Proposal } from "../web/src/routerLogic.ts";
 
 const proposal = (over: Partial<Proposal> = {}): Proposal => ({
@@ -157,5 +157,23 @@ describe("the card rows", () => {
     expect(rows.join("\n")).toContain("minutes=240");
     const dead = { ...startRoute(), typed: null, card: { p: proposal({ state: "off", reason: "timeout" as const }), text: "go" } };
     expect(routeLines(dead, 40).join(" ")).toContain("too long");
+  });
+});
+
+describe("the router's health line", () => {
+  test("is read from the status route and worded as on the phone", async () => {
+    const up = { up: true, lastError: null, p50Ms: 310, lastAt: 1, rows: 42 };
+    expect(await routeHealth(fakeApi([], { "/api/router/status": up }))).toBe("router up · p50 310 ms · 42 decisions collected");
+    const down = { up: false, lastError: "connection refused", p50Ms: null, lastAt: 1, rows: 0 };
+    expect(await routeHealth(fakeApi([], { "/api/router/status": down }))).toBe("router down (connection refused)");
+  });
+  test("an unanswered probe reads as down, and the line shows under the box's own", async () => {
+    const api = { get: async () => { throw new Error("no answer"); } } as unknown as Api;
+    const health = await routeHealth(api);
+    expect(health).toBe("router down (unreachable)");
+    const rows = routeLines({ ...startRoute(), health }, 60);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toContain("router down");
+    expect(routeLines(startRoute(), 60)).toHaveLength(1);
   });
 });

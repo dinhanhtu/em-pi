@@ -78,7 +78,7 @@ import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
 import { consoleKey, consoleLines, consolePath, historyPath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
-import { routeAsk, routeConfirm, routeDecline, routeKey, startRoute, type RouteState } from "./route.ts";
+import { routeAsk, routeConfirm, routeDecline, routeHealth, routeKey, startRoute, type RouteState } from "./route.ts";
 import { where } from "./usage-context.ts";
 import type { TuiUsage } from "./usage.ts";
 
@@ -669,7 +669,7 @@ export class App {
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "s" && this.tab === "panes") await this.sendOffer();
     else if (k === "S" && this.tab === "panes") this.jumpToOffer();
-    else if (k === "R" && this.tab === "panes") this.mode = { k: "route", back: this.mode, ...startRoute() };
+    else if (k === "R" && this.tab === "panes") this.openRoute();
     else if (k === "h" && this.tab === "sessions") this.handover();
     else if (k === "R" && this.tab === "sessions") this.resume();
     else if (k === "f" && this.tab === "sessions") this.mode = { k: "search", ...startSearch() };
@@ -1295,6 +1295,15 @@ export class App {
   /** What the agent in a pane suggests as its next message, if anything: an open pane offers it and `s` sends it. */
   suggestedFor(id: string): string | null {
     return paneSuggestion(this.panes.find((p) => p.paneId === id));
+  }
+
+  private openRoute(): void {
+    const box: Extract<Mode, { k: "route" }> = { k: "route", back: this.mode, ...startRoute() };
+    this.mode = box;
+    void routeHealth(this.api).then((line) => {
+      box.health = line;
+      if (this.mode === box) this.redraw();
+    });
   }
 
   /** The Route box: type, Enter asks the steward, Enter on a card runs it, `x` declines and closes. */
