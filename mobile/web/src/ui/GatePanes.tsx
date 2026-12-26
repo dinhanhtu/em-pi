@@ -1,12 +1,16 @@
-import { gatePanes } from "../gatePanes.ts";
+import { gatePanes, projectPanes } from "../gatePanes.ts";
 import { paneTitle } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import type { Pane } from "../types.ts";
 import { ActivityStrip } from "./ActivityStrip.tsx";
 
 /** What the agents in the routine's project are doing now, under its question; a tap on the name opens the pane. */
-export function GatePanes({ panes, folder }: { panes: readonly Pane[]; folder: string | null }) {
-  const { shown, more } = gatePanes(panes, folder);
+export const GatePanes = ({ panes, folder }: { panes: readonly Pane[]; folder: string | null }) => <PaneStrips {...gatePanes(panes, folder)} />;
+
+/** The same under a project's row in the stats. */
+export const ProjectPanes = ({ panes, name }: { panes: readonly Pane[]; name: string }) => <PaneStrips {...projectPanes(panes, name)} />;
+
+function PaneStrips({ shown, more }: { shown: Pane[]; more: number }) {
   if (shown.length === 0) return null;
   return (
     <div className="gate-panes">

@@ -4,8 +4,9 @@ import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import { go } from "../router.ts";
 import { saveRoutineFilter } from "../sessionFilter.ts";
 import { restLabel, shareLabel, versusBefore } from "../statsCompare.ts";
-import type { StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
+import type { Pane, StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
+import { ProjectPanes } from "../ui/GatePanes.tsx";
 import { RoutineSpend } from "../ui/RoutineSpend.tsx";
 import { QuotaStrip } from "../ui/QuotaStrip.tsx";
 import { SystemStrip } from "../ui/SystemStrip.tsx";
@@ -47,7 +48,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-function Ranking({ title, rows, label, m, whole }: { title: string; rows: StatsGroup[]; label: (name: string) => string; m: Metric; whole: number }) {
+function Ranking({ title, rows, label, m, whole, panes }: { title: string; rows: StatsGroup[]; label: (name: string) => string; m: Metric; whole: number; panes?: readonly Pane[] }) {
   const max = Math.max(...rows.map(m.value), 0.0001);
   const rest = restLabel(rows.map(m.value), whole, m.show);
   return (
@@ -61,6 +62,7 @@ function Ranking({ title, rows, label, m, whole }: { title: string; rows: StatsG
           </div>
           <span className="meter-track"><span className="meter-fill ok" style={{ width: `${Math.max(2, (m.value(r) / max) * 100)}%` }} /></span>
           <div className="rank-sub">{rankSub(r, m === COST)}</div>
+          {panes && <ProjectPanes panes={panes} name={label(r.name)} />}
         </div>
       ))}
       {rest && <div className="rank-sub">{rest}</div>}
@@ -74,6 +76,7 @@ export function Stats() {
   const { data, error, loading } = usePoll<StatsReport>(`/api/stats?range=${range}&source=${source}`, 60000);
   const o = data?.overall;
   const shown = data?.range === range && data.source === source ? data : null;
+  const panes = usePoll<Pane[]>("/api/panes", 10_000);
   const [rangeOpen, setRangeOpen] = useState(false);
   const m = source === "agy" || source === "alibaba" ? TOKENS : COST;
 
@@ -114,7 +117,7 @@ export function Stats() {
           </div>
           {shown.series.length > 1 && <StatsBars series={shown.series} value={(s) => (m === COST ? s.cost : s.tokens)} show={m.show} noun={m.noun} />}
           <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} whole={m.value({ name: "", ...o })} />
-          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} whole={m.value({ name: "", ...o })} />
+          <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} whole={m.value({ name: "", ...o })} panes={panes.data ?? []} />
           {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}
