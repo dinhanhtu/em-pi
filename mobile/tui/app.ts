@@ -39,6 +39,7 @@ import { atPrefix, type AtProject } from "../web/src/atProjects.ts";
 import { coalesce } from "./coalesce.ts";
 import { askBlocked, askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
+import { flipFlag, type PaneFlag } from "./pane-flags.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
 import { copyToClipboard } from "./clipboard.ts";
@@ -1619,11 +1620,19 @@ export class App {
     else if (k === "I") await this.openImages(m);
     else if (k === "Q") await this.showQueued(m);
     else if (k === "w") await this.openSteward(m);
+    else if (k === "p" || k === "W") await this.flagOpen(m.id, k === "p" ? "pin" : "watch");
     else if (k === "r") await this.peek();
     else if (PANE_KEYS[k]) {
       await this.run(() => this.api.post(keyRoute(m.id, isShellPane(this.panes, m.id)), { key: PANE_KEYS[k] }));
       await this.peek();
     }
+  }
+
+  /** `p` and `W` in an open pane: pin it, or ask for a note when its run ends; the next poll puts the mark on its title. */
+  private async flagOpen(id: string, flag: PaneFlag): Promise<void> {
+    const p = this.panes.find((x) => x.paneId === id);
+    const note = p && (await this.run(() => flipFlag(this.api, p, flag)));
+    if (note) this.say(note), await this.poll();
   }
 
   /** `~` from the lists or an open pane: the Console of the last project used, or of the pane's own project, or a picker. */
