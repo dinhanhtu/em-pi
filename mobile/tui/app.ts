@@ -50,7 +50,7 @@ import type { PaneGroup } from "../web/src/groupPanes.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
 import { forwardTell } from "./tell.ts";
 import { queuedMove } from "./queued.ts";
-import { askSteward, openProposal, sendProposal, stewardWorking, type StewardReport } from "./steward.ts";
+import { askBoxKey, askSteward, openProposal, sendProposal, stewardWorking, type StewardReport } from "./steward.ts";
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
@@ -115,9 +115,9 @@ export type Mode =
   | ({ k: "projects" } & ProjectsState)
   | ({ k: "console"; back: Mode } & ConsoleState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
+  | ({ k: "steward"; id: string; title: string; from: number; at?: number; asking?: { text: string } } & StewardReport)
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
-  | ({ k: "steward"; id: string; title: string; from: number; at?: number } & StewardReport)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
   | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
@@ -1938,12 +1938,26 @@ export class App {
   private async openSteward(m: Extract<Mode, { k: "pane" }>): Promise<void> {
     const s: Extract<Mode, { k: "steward" }> = { k: "steward", id: m.id, title: m.title, from: 0, ...stewardWorking() };
     this.mode = s;
+    await this.reportTo(s, "");
+  }
+
+  /** Asks for the report, or for the answer to `ask`; the screen shows the working row meanwhile and the answer when it lands. */
+  private async reportTo(s: Extract<Mode, { k: "steward" }>, ask: string): Promise<void> {
+    Object.assign(s, stewardWorking(ask), { from: 0, asking: undefined });
     this.redraw();
-    const r = await askSteward(this.api, m.id, () => this.mode !== s);
+    const r = await askSteward(this.api, s.id, ask, () => this.mode !== s);
     if (r && this.mode === s) (Object.assign(s, r), this.redraw());
   }
 
   private async stewardKey(m: Extract<Mode, { k: "steward" }>, k: string): Promise<void> {
+    if (m.asking) {
+      const step = askBoxKey(m.asking, k);
+      if (step === "typing") return;
+      const text = m.asking.text.trim();
+      m.asking = undefined;
+      return step === "ask" ? this.reportTo(m, text) : this.redraw();
+    }
+    if (k === "a" && m.state !== "working") return void ((m.asking = { text: "" }), this.redraw());
     if (k === "q" || k === "esc") return void (this.mode = { k: "pane", id: m.id, title: m.title, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER }), await this.peek();
     if (/^[1-9]$/.test(k) && m.state === "done") {
       const n = Number(k) - 1;

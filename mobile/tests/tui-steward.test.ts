@@ -21,7 +21,7 @@ function fakeApi(jobs: object[]) {
 describe("Steward report in the text client", () => {
   test("a rex pane is asked, then polled until done", async () => {
     const { api, posts } = fakeApi([{ state: "working" }, { state: "done", text: "It is fixing the build.", sends: [{ paneId: "%1", name: "api", text: "rebase" }], opens: ["web"] }]);
-    const r = await askSteward(api, "rx:a1b2c3", () => false, nap);
+    const r = await askSteward(api, "rx:a1b2c3", "", () => false, nap);
     expect(posts).toEqual(["/api/panes/rx%3Aa1b2c3/steward"]);
     expect(r?.state).toBe("done");
     const rows = stewardLines(r!, 60).join("\n");
@@ -31,9 +31,9 @@ describe("Steward report in the text client", () => {
   });
 
   test("failure and giving up say so, and leaving drops the answer", async () => {
-    expect((await askSteward(fakeApi([{ state: "failed" }]).api, "rx:a1b2c3", () => false, nap))?.error).toBe("The steward could not answer.");
-    expect((await askSteward(fakeApi([{ state: "working" }]).api, "rx:a1b2c3", () => false, nap, 1000, 3000))?.error).toBe("The steward took too long.");
-    expect(await askSteward(fakeApi([{ state: "done", text: "x" }]).api, "rx:a1b2c3", () => true, nap)).toBeNull();
+    expect((await askSteward(fakeApi([{ state: "failed" }]).api, "rx:a1b2c3", "", () => false, nap))?.error).toBe("The steward could not answer.");
+    expect((await askSteward(fakeApi([{ state: "working" }]).api, "rx:a1b2c3", "", () => false, nap, 1000, 3000))?.error).toBe("The steward took too long.");
+    expect(await askSteward(fakeApi([{ state: "done", text: "x" }]).api, "rx:a1b2c3", "", () => true, nap)).toBeNull();
     expect(stewardLines(stewardWorking(), 40)[0]).toContain("reading");
   });
 
@@ -104,5 +104,31 @@ describe("Steward report in the text client", () => {
     app.key("esc");
     await Bun.sleep(20);
     expect(renderApp(app).map(plain).join("\n")).not.toContain("Waiting on your review.");
+  });
+
+  test("a asks the steward a question: its words go as `ask`, the answer shows under them, and an empty box or Esc asks nothing", async () => {
+    const { api } = fakeApi([{ state: "done", text: "Report." }, { state: "done", text: "It is on the third test." }]);
+    const bodies: unknown[] = [];
+    api.post = (async (_path: string, body?: unknown) => (bodies.push(body), { id: "j1" })) as typeof api.post;
+    const app = new App(api, () => ({ w: 80, h: 20 }), () => {});
+    await app.poll();
+    app.key("enter");
+    await Bun.sleep(10);
+    app.key("w");
+    await Bun.sleep(1200);
+    const screen = () => renderApp(app).map(plain).join("\n");
+    app.key("a");
+    expect(screen()).toContain("Ask the steward:");
+    app.key("enter");
+    app.key("a");
+    app.key("esc");
+    expect(bodies).toEqual([{}]);
+    app.key("a");
+    for (const c of "where is it?") app.key(c);
+    app.key("enter");
+    await Bun.sleep(1200);
+    expect(bodies).toEqual([{}, { ask: "where is it?" }]);
+    expect(screen()).toContain("You asked: where is it?");
+    expect(screen()).toContain("third test");
   });
 });

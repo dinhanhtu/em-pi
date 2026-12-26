@@ -197,11 +197,12 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = roundBox(subAgentLines(m), Math.min(w, 90), `Sub-agents · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter read it \u00b7 Esc back";
   } else if (m.k === "steward") {
-    const win = scrollSlice(stewardLines(m, w), m.from, body - 1);
+    const win = scrollSlice(stewardLines(m, w), m.from, body - (m.asking ? 2 : 1));
     m.from = win.from;
     m.at = win.start;
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· steward")}`, w, PALETTE.brushedTitanium), ...win.rows.map((r) => t.soft(r))];
-    hint = m.sends.length || m.opens.length ? `↑↓ scroll · 1-9 ${m.sends.length ? "send what it proposes" : ""}${m.sends.length && m.opens.length ? " or " : ""}${m.opens.length ? "open a project" : ""} · Esc back` : "↑↓ scroll · Esc back";
+    if (m.asking) lines.push(paintRow(`${t.cyan(`Ask the steward: ${m.asking.text}`)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    hint = m.asking ? "Enter ask · Esc cancel" : m.sends.length || m.opens.length ? `↑↓ scroll · 1-9 ${m.sends.length ? "send what it proposes" : ""}${m.sends.length && m.opens.length ? " or " : ""}${m.opens.length ? "open a project" : ""} · a ask · Esc back` : "↑↓ scroll · a ask a question · Esc back";
   } else if (m.k === "queued") {
     const raw = queuedLines(m.items, m.sel, w);
     const styled = m.items.length

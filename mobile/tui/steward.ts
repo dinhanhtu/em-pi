@@ -22,9 +22,20 @@ export interface StewardReport {
   opens: string[];
   /** What came of each proposal (by its place in `sends`, then `opens`): "sent", "opening", or the reason it was refused. */
   outcome?: Record<number, string>;
+  /** The question this report answers; "" for the plain report. */
+  asked: string;
 }
 
-export const stewardWorking = (): StewardReport => ({ state: "working", text: "", error: null, sends: [], opens: [] });
+export const stewardWorking = (asked = ""): StewardReport => ({ state: "working", text: "", error: null, sends: [], opens: [], asked });
+
+/** One key in the question box: `text` is edited in place; "ask" and "cancel" end the typing. */
+export function askBoxKey(box: { text: string }, k: string): "ask" | "cancel" | "typing" {
+  if (k === "esc") return "cancel";
+  if (k === "enter") return box.text.trim() === "" ? "cancel" : "ask";
+  if (k === "backspace") box.text = [...box.text].slice(0, -1).join("");
+  else if ([...k].length === 1 && k >= " ") box.text += k;
+  return "typing";
+}
 
 interface Job {
   state: "working" | "done" | "failed";
@@ -37,23 +48,24 @@ interface Job {
 const POLL_MS = 1000;
 const GIVE_UP_MS = 100_000;
 
-/** Starts the report and waits for it; `stale` ends the wait when the person has left the screen. */
+/** Starts the report (or the answer to `ask`, as the phone's question box does) and waits for it; `stale` ends the wait when the person has left the screen. */
 export async function askSteward(
   api: Api,
   paneId: string,
+  ask: string,
   stale: () => boolean,
   sleep: (ms: number) => Promise<unknown> = (ms) => Bun.sleep(ms),
   pollMs = POLL_MS,
   giveUpMs = GIVE_UP_MS,
 ): Promise<StewardReport | null> {
-  const failed = (error: string): StewardReport => ({ ...stewardWorking(), state: "failed", error });
+  const failed = (error: string): StewardReport => ({ ...stewardWorking(ask), state: "failed", error });
   try {
-    const { id } = await api.post<{ id: string }>(`/api/panes/${encodeURIComponent(paneId)}/steward`, {});
+    const { id } = await api.post<{ id: string }>(`/api/panes/${encodeURIComponent(paneId)}/steward`, ask ? { ask } : {});
     for (let waited = 0; waited < giveUpMs; waited += pollMs) {
       await sleep(pollMs);
       if (stale()) return null;
       const j = await api.get<Job>(`/api/steward/${encodeURIComponent(id)}`);
-      if (j.state === "done") return { state: "done", text: j.text ?? "", error: null, sends: j.sends ?? [], opens: j.opens ?? [] };
+      if (j.state === "done") return { state: "done", text: j.text ?? "", error: null, sends: j.sends ?? [], opens: j.opens ?? [], asked: ask };
       if (j.state === "failed") return failed(j.error ?? "The steward could not answer.");
     }
     return failed("The steward took too long.");
@@ -92,9 +104,10 @@ const digit = (i: number): string => (i < 9 ? String(i + 1) : "-");
 
 /** The report's rows: its words, then what it would pass on or open (numbered, with what came of each). */
 export function stewardLines(r: StewardReport, width: number): string[] {
-  if (r.state === "working") return ["The steward is reading the pane…"];
-  if (r.state === "failed") return wrap(r.error ?? "The steward could not answer.", width);
-  const rows = wrap(r.text || "The steward had nothing to add.", width);
+  const asked = r.asked ? [...wrap(`You asked: ${r.asked}`, width), ""] : [];
+  if (r.state === "working") return [...asked, "The steward is reading the pane…"];
+  if (r.state === "failed") return [...asked, ...wrap(r.error ?? "The steward could not answer.", width)];
+  const rows = [...asked, ...wrap(r.text || "The steward had nothing to add.", width)];
   const outcome = (at: number, done: string): string[] => {
     const o = r.outcome?.[at];
     return o === "sent" ? [`   ${done}`] : o === "opening" ? ["   Opening\u2026"] : o ? wrap(`   ${o}`, width) : [];
