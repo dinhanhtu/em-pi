@@ -2,6 +2,7 @@
 
 import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
+import { gateStrips } from "./activity.ts";
 import { inboxCount } from "../web/src/routineLogic.ts";
 import { untilLabel } from "../web/src/autopilotBanner.ts";
 import { clip } from "./term.ts";
@@ -288,7 +289,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project);
     hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""} · R route · o new · p pin · n name · w watch · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
-    lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n));
+    lines = inboxItems(app.gates, app.runs, app.sel.inbox, body, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w));
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
     const ok = okAllHint(app.gates);
     if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · Tab switch · r refresh · A autopilot · q quit`;

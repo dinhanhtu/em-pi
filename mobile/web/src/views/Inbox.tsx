@@ -4,13 +4,14 @@ import { post } from "../api.ts";
 import { usePoll, useScrollPlace, useStoredText } from "../hooks.ts";
 import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
-import type { BadRoutineFile, GateItem, KnownRoutine, RoutineRun } from "../types.ts";
+import type { BadRoutineFile, GateItem, KnownRoutine, Pane, RoutineRun } from "../types.ts";
 import { INBOX_ALL, inProject, projectAttention, projectChips, projectName, projectOf, validProjectPick } from "../routineLogic.ts";
 import { ackGates, answeredText, answerLabel, answerError, isAckGate, isApproveGate, isTextGate, selectionValid, submitLabel, expiresLabel, askedLabel } from "../gateLogic.ts";
 import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { AckAll } from "../ui/AckAll.tsx";
 import { OutputText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
+import { GatePanes } from "../ui/GatePanes.tsx";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
 import { OsNotices } from "../ui/OsNotices.tsx";
@@ -18,7 +19,7 @@ import { useProjectChoices } from "../ui/ProjectFolders.tsx";
 import { RoutineRuns } from "../ui/RoutineRuns.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 
-function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: string | null; onAnswered: () => void }) {
+function GateCard({ gate, project, panes, onAnswered }: { gate: GateItem; project: string | null; panes: readonly Pane[]; onAnswered: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -66,6 +67,7 @@ function GateCard({ gate, project, onAnswered }: { gate: GateItem; project: stri
       <div className="sub">{[gate.routine, project && projectName(project), asked, expiry].filter(Boolean).join(" · ")}</div>
       {isApprove && project && <GateGit routine={gate.routine} />}
       {gate.body && <OutputText text={gate.body} />}
+      <GatePanes panes={panes} folder={project} />
       {error && !gone && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 
       {gone ? (
@@ -134,6 +136,7 @@ export function Inbox() {
   const pick = validProjectPick(rawPick, chips);
   const mine = (g: GateItem) => inProject(pick, known.find((k) => k.name === g.routine));
   const openAll = (list.data?.gates ?? []).filter((g) => g.status === "open");
+  const panes = usePoll<Pane[]>(openAll.length ? "/api/panes" : null, 5_000);
   const open = openAll.filter(mine);
   const done = (list.data?.gates ?? []).filter((g) => g.status !== "open" && mine(g));
   const [projectsOpen, setProjectsOpen] = useState(false);
@@ -176,7 +179,7 @@ export function Inbox() {
         )}
         <AckAll gates={ackGates(open)} onDone={list.reload} />
         {open.map((g) => (
-          <GateCard key={g.id} gate={g} project={projectOf(known.find((k) => k.name === g.routine))} onAnswered={list.reload} />
+          <GateCard key={g.id} gate={g} project={projectOf(known.find((k) => k.name === g.routine))} panes={panes.data ?? []} onAnswered={list.reload} />
         ))}
         <OsNotices />
         <RoutineRuns runs={runs} known={known} bad={bad} listed={routines.data?.listed ?? false} pick={pick} choices={choices} onChoices={reloadChoices} onStarted={routines.reload} />

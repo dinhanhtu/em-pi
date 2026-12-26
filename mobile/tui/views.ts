@@ -107,17 +107,17 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
 export const liveRuns = (runs: RoutineRun[]): RoutineRun[] =>
   sortRuns(runs.filter((r) => r.status === "running" || r.status === "failed" || r.status === "waiting")).slice(0, 5);
 
-export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, rows: number, w: number, spend: (routine: string) => string = () => ""): string[] {
+export function inboxItems(gates: GateItem[], runs: RoutineRun[], sel: number, rows: number, w: number, spend: (routine: string) => string = () => "", strips: (g: GateItem, on: boolean) => string[] = () => []): string[] {
   const out: string[] = [];
   const live = liveRuns(runs);
   const gateRows = Math.max(1, rows - (live.length ? live.length + 2 : 0));
   if (!gates.length) out.push(t.muted("  Nothing is waiting for you."));
   const gateSel = Math.min(sel, Math.max(0, gates.length - 1));
-  for (let i = windowStart(gateSel, gates.length, gateRows, 1); i < gates.length && out.length < gateRows; i++) {
-    const g = gates[i]!;
+  const cards = gates.map((g, i) => {
     const meta = `${t.pink(g.routine)} ${t.muted(`· ${agoLabel(Date.parse(g.created))}${expiresLabel(g) ? ` · ${expiresLabel(g)}` : ""}`)}`;
-    out.push(selectRow(`${t.red("●")} ${t.bold(g.title)}  ${meta}`, i === sel, w, PALETTE.red));
-  }
+    return [selectRow(`${t.red("●")} ${t.bold(g.title)}  ${meta}`, i === sel, w, PALETTE.red), ...strips(g, i === sel)];
+  });
+  if (cards.length) out.push(...cardWindow(cards, gateSel, windowStart(gateSel, gates.length, gateRows, 1), gateRows));
   if (live.length) out.push("", `${t.accent("Routines")} ${t.border("─".repeat(Math.max(4, w - 10)))}`);
   for (let i = 0; i < live.length; i++) {
     const r = live[i]!;

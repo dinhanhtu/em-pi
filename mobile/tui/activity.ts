@@ -1,5 +1,8 @@
 import { ACTIVITY_WINDOW_MS, type ActivitySegment, activitySummary, subRows, worthShowing } from "../web/src/activityLogic.ts";
-import type { Pane, Status } from "../web/src/types.ts";
+import { gatePanes } from "../web/src/gatePanes.ts";
+import { paneTitle } from "../web/src/logic.ts";
+import { projectOf } from "../web/src/routineLogic.ts";
+import type { GateItem, KnownRoutine, Pane, Status } from "../web/src/types.ts";
 import { clip } from "./term.ts";
 import { fg, PALETTE, paintRow, t } from "./theme.ts";
 
@@ -60,5 +63,13 @@ export function activityRows(p: Pick<Pane, "activity" | "tool" | "busy" | "subs"
       if (rows.length > SHOWN) out.push(row(t.muted(`+${rows.length - SHOWN} more`)));
     }
   }
+  return out;
+}
+
+/** Under a routine's question: the agents working in that routine's project, each with its strip. */
+export function gateStrips(g: GateItem, known: readonly KnownRoutine[], panes: readonly Pane[], on: boolean, w: number): string[] {
+  const { shown, more } = gatePanes(panes, projectOf(known.find((k) => k.name === g.routine)));
+  const out = shown.flatMap((p) => [clip(`    ${t.cyan(`@${paneTitle(p)}`)}`, w), ...activityRows({ ...p, subs: [] }, on, w)]);
+  if (more) out.push(clip(`    ${t.muted(`+${more} more agent${more === 1 ? "" : "s"} in this project`)}`, w));
   return out;
 }
