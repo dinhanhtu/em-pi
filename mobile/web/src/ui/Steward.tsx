@@ -9,6 +9,8 @@ import { StatusChip } from "./Chip.tsx";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
 import { statusHint } from "../statusHint.ts";
 import { PaneAccount as AccountDetails } from "./PaneAccount.tsx";
+import { PaneAccountActions } from "./PaneAccountActions.tsx";
+import { PaneModel } from "./PaneModel.tsx";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
 
@@ -19,6 +21,7 @@ interface Props {
   since: number | null;
   runStart?: number | null;
   git: Pane["git"];
+  agent: string | null;
 }
 
 /**
@@ -27,7 +30,7 @@ interface Props {
  * words that a cheap model writes on request (or when a run ends) and that can be read aloud. A typed or spoken question
  * is answered from the same facts. The steward only reports: it types nothing into the pane.
  */
-export function Steward({ paneId, name, status, since, runStart, git }: Props) {
+export function Steward({ paneId, name, status, since, runStart, git, agent }: Props) {
   const account = usePoll<PaneAccount>(`/api/panes/${encodeURIComponent(paneId)}/account`, 20000);
   const { report, run } = useSteward(`/api/panes/${encodeURIComponent(paneId)}/steward`);
   const [open, setOpen] = useStoredFlag("steward-open", false);
@@ -62,6 +65,12 @@ export function Steward({ paneId, name, status, since, runStart, git }: Props) {
   const more = (
     <>
       {open && <AccountDetails paneId={paneId} inline />}
+      {open && (
+        <div className="steward-actions">
+          {(agent === "omp" || agent === "claude") && <PaneModel paneId={paneId} />}
+          <PaneAccountActions paneId={paneId} />
+        </div>
+      )}
       <StewardReport report={report} open={open} />
       {open && <StewardTalk bare report={report} ask={ask} prefs={prefs} autoLabel="Report when a run ends" autoTitle="Write a report each time a run ends (one model call each)" voiceTitle="Say it aloud when a run ends, and read each answer" />}
     </>

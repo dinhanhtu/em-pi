@@ -8,9 +8,9 @@ import { ModelField } from "./ModelField.tsx";
 
 /**
  * The pane's model, shut as one button naming it; a tap opens the box. The change is typed into the pane as `/model <name>`, and a
- * busy agent is waited out (a retry every 4 s for up to 10 minutes) because the server only types into an idle one. `onDone` runs once it went in.
+ * busy agent is waited out (a retry every 4 s for up to 10 minutes) because the server only types into an idle one.
  */
-export function PaneModel({ paneId, onDone }: { paneId: string; onDone: () => void }) {
+export function PaneModel({ paneId }: { paneId: string }) {
   const { data } = usePoll<PaneAccount>(`/api/panes/${encodeURIComponent(paneId)}/account`, 30000);
   const [open, setOpen] = useState(false);
   const [wanted, setWanted] = useState("");
@@ -34,7 +34,7 @@ export function PaneModel({ paneId, onDone }: { paneId: string; onDone: () => vo
     setError(null);
     try {
       const end = await whenIdle(() => post(`/api/panes/${encodeURIComponent(paneId)}/model`, { model: wanted.trim() }), { stopped: () => stop.current, onWaiting: () => setPending("waiting") });
-      if (end === "done") onDone();
+      if (end === "done") setOpen(false);
       else if (end === "gave up") setError("The agent stayed busy for 10 minutes: tap Change model again when it is idle.");
     } catch (err) {
       setError((err as Error).message);

@@ -11,11 +11,11 @@ import { pinLeft } from "./PaneAccount.tsx";
 type Command = "compact" | "ask" | "pin";
 
 /**
- * What can be done to the pane's agent account and context, kept in the pane's Settings: Compact context, pick the Claude account
+ * What can be done to the pane's agent account and context, kept in the steward's details: Compact context, pick the Claude account
  * to pin, and ask omp which account it uses. Each types a command into the pane, so it waits for the agent to be idle.
- * `onDone` runs once a command went in. Nothing renders when the agent offers none of them.
+ * Nothing renders when the agent offers none of them.
  */
-export function PaneAccountActions({ paneId, onDone }: { paneId: string; onDone: () => void }) {
+export function PaneAccountActions({ paneId }: { paneId: string }) {
   const { data, reload } = usePoll<Account>(`/api/panes/${encodeURIComponent(paneId)}/account`, 30000);
   const [askError, setAskError] = useState<string | null>(null);
   const [pinWanted, setPinWanted] = useState("");
@@ -36,7 +36,7 @@ export function PaneAccountActions({ paneId, onDone }: { paneId: string; onDone:
     setAskError(null);
     try {
       const end = await whenIdle(command, { stopped: () => stop.current, onWaiting: () => setPending({ kind, waiting: true }) });
-      if (end === "done") { done(); onDone(); }
+      if (end === "done") done();
       else if (end === "gave up") setAskError(gaveUp);
     } catch (err) {
       setAskError((err as Error).message);
