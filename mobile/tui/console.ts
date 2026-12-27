@@ -33,18 +33,21 @@ export interface ConsoleState {
   /** Which earlier command ↑ shows (0 = newest), or -1 while the line is the user's own. */
   recall: number;
   pick: { query: string; sel: number } | null;
+  /** A command waiting for a project to be picked: it goes into the input line once one is (a code block sent from a transcript). */
+  draft?: string;
   from: number;
   at?: number;
 }
 
-export const startConsole = (projects: Project[], project: string | null): ConsoleState => ({
+export const startConsole = (projects: Project[], project: string | null, draft = ""): ConsoleState => ({
   projects,
   project,
   cwd: "",
   runs: [],
-  typed: project ? "" : null,
+  typed: project ? draft : null,
   recall: -1,
   pick: project ? null : { query: "", sel: 0 },
+  ...(!project && draft ? { draft } : {}),
   from: Number.MAX_SAFE_INTEGER,
 });
 

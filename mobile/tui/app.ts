@@ -101,6 +101,7 @@ import type { TaskDetail } from "../web/src/types/task.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
+import { blockAt } from "./code-run.ts";
 import { consoleKey, consoleLines, consolePath, historyPath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
 import { routeAsk, routeConfirm, routeDecline, routeHealth, routeKey, startRoute, type RouteState } from "./route.ts";
 import { where } from "./usage-context.ts";
@@ -142,7 +143,7 @@ export type Mode =
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
   | ({ k: "branches"; id: string; title: string; back: Extract<Mode, { k: "git" }> } & BranchesState)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
-  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null; ed?: Edit; jump?: Jump }
+  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null; ed?: Edit; jump?: Jump; codeAt?: number }
   | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
   | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
@@ -803,6 +804,7 @@ export class App {
     else if (k === "s") await this.openSubAgents(m);
     else if ((k === "h" || k === "H") && m.back?.k === "pane") this.handoverPane(m, k === "h" ? 0 : 1);
     else if (k === "y") await this.copySession(m);
+    else if (k === "r") await this.runCode(m);
     else if (k === "t") await this.askJump(m);
     else if (k === "o") await this.older();
   }
@@ -825,6 +827,15 @@ export class App {
     const r = spot && (await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(afterPath(m.id, spot.at))));
     if (!r || this.mode !== m) return;
     Object.assign(m, { entries: r.entries, cursor: r.cursor, from: 0, jump: undefined });
+  }
+
+  /** `r` in a transcript: the newest code block, then each older one on the next press, waits in the Console of the pane's project. */
+  private async runCode(m: Extract<Mode, { k: "read" }>): Promise<void> {
+    const b = blockAt(m.entries, m.codeAt ?? 0);
+    if (!b) return this.say("No code block in the replies read here.");
+    m.codeAt = b.next;
+    await this.openConsole(b.code, m.back?.k === "pane" ? m.back.id : undefined);
+    if (b.of > 1 && this.mode.k === "console") this.say(`Code block ${b.n} of ${b.of}, newest first: r in the transcript takes the next older one.`);
   }
 
   private async openSubAgents(m: Extract<Mode, { k: "read" }>): Promise<void> {
@@ -1749,14 +1760,15 @@ export class App {
   }
 
   /** `~` from the lists or an open pane: the Console of the last project used, or of the pane's own project, or a picker. */
-  private async openConsole(): Promise<void> {
+  private async openConsole(draft = "", paneId?: string): Promise<void> {
     const r = await this.run(() => this.api.get<{ projects: Project[] }>("/api/projects"));
     if (!r) return;
     const back = this.mode;
     if (back.k === "pane") delete back.consoleBadge; // read in the Console, so the count is asked again on return
-    const own = back.k === "pane" ? projectOf(this.panes.find((p) => p.paneId === back.id)?.cwd ?? "") : null;
+    const from = back.k === "pane" ? back.id : paneId;
+    const own = from ? projectOf(this.panes.find((p) => p.paneId === from)?.cwd ?? "") : null;
     const project = [own, this.consoleProject].find((n) => n && r.projects.some((p) => p.name === n)) ?? null;
-    const m: Extract<Mode, { k: "console" }> = { k: "console", back, ...startConsole(r.projects, project) };
+    const m: Extract<Mode, { k: "console" }> = { k: "console", back, ...startConsole(r.projects, project, draft) };
     this.mode = m;
     await this.loadConsole(m);
   }
@@ -1780,7 +1792,7 @@ export class App {
     } else if (step === "choose") {
       const p = shownPicks(m)[m.pick?.sel ?? 0];
       if (!p) return;
-      (m.project = p.name), (m.runs = []), (m.pick = null), (m.typed = ""), (m.from = Number.MAX_SAFE_INTEGER);
+      (m.project = p.name), (m.runs = []), (m.pick = null), (m.typed = m.draft ?? ""), (m.draft = undefined), (m.from = Number.MAX_SAFE_INTEGER);
       this.consoleProject = p.name;
       await this.loadConsole(m);
     } else if (step === "projects") m.pick = { query: "", sel: Math.max(0, m.projects.findIndex((p) => p.name === m.project)) };
