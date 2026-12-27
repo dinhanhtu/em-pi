@@ -24,6 +24,10 @@ final class PaneTxView implements PaneTxModel.Listener {
     private final PaneTxList list;
     private final LinearLayout foot;
     private final TextView parent;
+    private final TextView away;
+    private final LinearLayout items;
+    private final PaneTxTrail trail = new PaneTxTrail();
+    private final PaneTxSelect select;
     private final PaneTxBar bar;
     private final PaneTxCopyAll copyAll;
     private final PaneTxSearch search;
@@ -33,7 +37,9 @@ final class PaneTxView implements PaneTxModel.Listener {
     private Palette p;
     private Button latest;
     private boolean live;
+    private boolean homeLive;
     private boolean shown;
+    private boolean selecting;
 
     /** `pane` is the pane whose session this shows: the pictures in an agent's reply are files on its host. */
     PaneTxView(Activity host, Palette p, String pane) {
@@ -48,22 +54,30 @@ final class PaneTxView implements PaneTxModel.Listener {
         parent = UiKit.text(host, "", 13, p.accentText, false);
         parent.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 8), UiKit.dp(host, 14), UiKit.dp(host, 8));
         parent.setVisibility(View.GONE);
-        bar = new PaneTxBar(host, p, this::top, () -> search.open(model.id()), pinned::open);
+        parent.setOnClickListener(v -> go(model.page.parentId));
+        away = UiKit.text(host, "\u2039 Back", 13, p.accentText, true);
+        away.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 8), UiKit.dp(host, 14), UiKit.dp(host, 8));
+        away.setVisibility(View.GONE);
+        away.setOnClickListener(v -> back());
+        bar = new PaneTxBar(host, p, this::top, () -> search.open(model.id()), pinned::open, this::startSelecting, this::go);
         copyAll = new PaneTxCopyAll(host, p);
         ScrollView scroll = new ScrollView(host);
         LinearLayout content = UiKit.column(host);
         int side = UiKit.dp(host, 12);
         content.setPadding(side, UiKit.dp(host, 8), side, UiKit.dp(host, 72));
         head = UiKit.column(host);
-        LinearLayout items = UiKit.column(host);
+        items = UiKit.column(host);
         list = new PaneTxList(host, p, items, pane, pins);
+        select = new PaneTxSelect(host, p, items, this::stopSelecting);
         foot = UiKit.column(host);
         content.addView(head);
         content.addView(items);
         content.addView(foot);
         scroll.addView(content);
+        col.addView(away);
         col.addView(parent);
         col.addView(bar.view());
+        col.addView(select.view());
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
         root.addView(search.view(), new FrameLayout.LayoutParams(-1, -1));
@@ -79,8 +93,19 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     /** A different session starts over; the same one is left as it is. */
     void open(String sessionId, boolean isLive) {
+        homeLive = isLive;
+        if (trail.away()) {
+            trail.rehome(sessionId);
+            return;
+        }
         live = isLive;
         if (sessionId.equals(model.id())) return;
+        start(sessionId);
+    }
+
+    private void start(String sessionId) {
+        selecting = false;
+        select.stop();
         model.reset(sessionId);
         copyAll.setSession(sessionId);
         pins.open(sessionId);
@@ -88,6 +113,28 @@ final class PaneTxView implements PaneTxModel.Listener {
         list.reset();
         refresh();
         model.load(null, PaneTxModel.Mode.REPLACE);
+    }
+
+    /** A parent or sub-agent link: read that session here, with the way back to this one. */
+    private void go(String sessionId) {
+        if (sessionId == null || sessionId.isEmpty() || sessionId.equals(model.id())) return;
+        trail.leave(model.id());
+        live = false;
+        start(sessionId);
+    }
+
+    private void startSelecting() {
+        selecting = true;
+        select.start();
+        chrome();
+    }
+
+    private void stopSelecting() {
+        selecting = false;
+        select.stop();
+        // Drawing the messages afresh makes the text plain again and drops the selection.
+        list.reset();
+        refresh();
     }
 
     void show() {
@@ -106,14 +153,24 @@ final class PaneTxView implements PaneTxModel.Listener {
         search.release();
     }
 
-    /** Closes the search or the pinned list if one is open; false when there was nothing to close, so the page may go back. */
+    /** Closes the search, the pinned list or select mode, else goes back along the sub-agent links; false when there was nothing to undo, so the page may go back. */
     boolean back() {
         if (pinned.isOpen()) {
             pinned.close();
             return true;
         }
-        if (!search.isOpen()) return false;
-        search.close();
+        if (search.isOpen()) {
+            search.close();
+            return true;
+        }
+        if (selecting) {
+            stopSelecting();
+            return true;
+        }
+        if (!trail.away()) return false;
+        String to = trail.back();
+        live = !trail.away() && homeLive;
+        start(to);
         return true;
     }
 
@@ -128,6 +185,8 @@ final class PaneTxView implements PaneTxModel.Listener {
         bar.relook(p);
         copyAll.relook(p);
         search.relook(p);
+        select.relook(p);
+        away.setTextColor(p.accentText);
         pins.relook(p);
         pinned.relook(p);
         root.removeView(latest);
@@ -161,7 +220,7 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     private void tick() {
         if (!shown) return;
-        if (live && model.later == null && !model.gone) model.load(null, PaneTxModel.Mode.MERGE);
+        if (live && !selecting && model.later == null && !model.gone) model.load(null, PaneTxModel.Mode.MERGE);
         handler.postDelayed(tick, LIVE_MS);
     }
 
@@ -176,15 +235,16 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     /** Reaching the top reads on backwards by itself. */
     private void reached(PaneTxLogic.Ends ends) {
-        Long older = follow.userMoved() ? PaneTxLogic.olderOnTop(ends, model.cursor, model.busy, model.gone) : null;
+        Long older = follow.userMoved() && !selecting ? PaneTxLogic.olderOnTop(ends, model.cursor, model.busy, model.gone) : null;
         if (older != null) model.load(older, PaneTxModel.Mode.OLDER);
         chrome();
     }
 
     private void chrome() {
-        latest.setVisibility(follow.away() || model.later != null ? View.VISIBLE : View.GONE);
+        latest.setVisibility(!selecting && (follow.away() || model.later != null) ? View.VISIBLE : View.GONE);
+        away.setVisibility(trail.away() ? View.VISIBLE : View.GONE);
         if (model.page != null) pins.describe(model.page.project, model.page.title);
-        if (model.entries.isEmpty()) bar.view().setVisibility(View.GONE);
+        if (model.entries.isEmpty() || selecting) bar.view().setVisibility(View.GONE);
         else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy, pins.list().size());
         boolean sub = model.page != null && model.page.parentId != null;
         parent.setVisibility(sub ? View.VISIBLE : View.GONE);
@@ -198,6 +258,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         if (!model.entries.isEmpty()) head.addView(copyAll.view(), UiKit.lp(-2, -2, 0, 0, 0, UiKit.dp(host, 8)));
         if (model.cursor != null) head.addView(more("Load earlier", model.cursor, PaneTxModel.Mode.OLDER), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
         list.draw(model.entries);
+        if (selecting) select.enable();
         if (model.gone && !model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "This session is no longer there \u2014 these are its last messages.", p.muted));
         if (model.later != null) foot.addView(more("Load later", model.later, PaneTxModel.Mode.LATER), UiKit.lp(-1, -2, 0, UiKit.dp(host, 8), 0, 0));
         if (model.page != null && model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "Nothing to show yet.", p.muted));

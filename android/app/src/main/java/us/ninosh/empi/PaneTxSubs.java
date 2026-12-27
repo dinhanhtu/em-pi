@@ -16,6 +16,7 @@ final class PaneTxSubs {
     /** One line of the list; `depth` is how many sub-agents deep it sits. */
     static final class Row {
         final int depth;
+        final String id;
         final String agentName;
         final String title;
         final String usage;
@@ -24,6 +25,7 @@ final class PaneTxSubs {
 
         private Row(int depth, JSONObject r) {
             this.depth = depth;
+            id = r.optString("id");
             agentName = r.optString("agentName");
             title = r.optString("title");
             usage = usageLine(r);

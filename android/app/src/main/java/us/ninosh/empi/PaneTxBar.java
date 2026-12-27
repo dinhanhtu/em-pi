@@ -14,10 +14,17 @@ import java.util.List;
 
 /** The slim row above the messages (web TranscriptBar.tsx): what the session cost, tap for the split and its sub-agents, and the way back to the first message. */
 final class PaneTxBar {
+    /** What the bar asks of the page: it holds no session of its own. */
+    interface Opener {
+        void open(String sessionId);
+    }
+
     private final Activity host;
     private final Runnable onTop;
     private final Runnable onSearch;
     private final Runnable onPins;
+    private final Runnable onSelect;
+    private final Opener opener;
     private final LinearLayout box;
     private Palette p;
     private JSONObject totals;
@@ -28,12 +35,14 @@ final class PaneTxBar {
     private boolean allSubs;
     private int pinned;
 
-    PaneTxBar(Activity host, Palette p, Runnable onTop, Runnable onSearch, Runnable onPins) {
+    PaneTxBar(Activity host, Palette p, Runnable onTop, Runnable onSearch, Runnable onPins, Runnable onSelect, Opener opener) {
         this.host = host;
         this.p = p;
         this.onTop = onTop;
         this.onSearch = onSearch;
         this.onPins = onPins;
+        this.onSelect = onSelect;
+        this.opener = opener;
         box = UiKit.column(host);
         box.setVisibility(View.GONE);
     }
@@ -61,7 +70,8 @@ final class PaneTxBar {
         box.setBackground(UiKit.shape(host, p.sheet, p.border, 0, 0));
         String io = totals == null ? "" : PaneHeadFormat.tokenSplit(totals);
         String split = totals == null ? "" : PaneTxSubs.splitLabel(totals);
-        boolean more = !io.isEmpty() || !split.isEmpty() || children != null;
+        // Select text lives in the detail, so there is always one to open.
+        boolean more = true;
         String label = totals != null && totals.optDouble("tokens", 0) > 0 ? PaneHeadFormat.totalsLabel(totals) : "Session";
         LinearLayout row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -96,6 +106,12 @@ final class PaneTxBar {
         d.setPadding(UiKit.dp(host, 14), 0, UiKit.dp(host, 14), UiKit.dp(host, 6));
         if (!io.isEmpty()) d.addView(UiKit.text(host, io, 12, p.muted, false));
         if (!split.isEmpty()) d.addView(UiKit.text(host, split, 12, p.muted, false));
+        Button select = UiKit.button(host, p, "Select text", UiKit.PLAIN, v -> {
+            open = false;
+            onSelect.run();
+        });
+        select.setContentDescription("Select text to copy");
+        d.addView(select, UiKit.lp(-2, -2, 0, UiKit.dp(host, 4), 0, 0));
         if (children == null) return d;
         long now = System.currentTimeMillis();
         List<PaneTxSubs.Row> shown = PaneTxSubs.rows(children, allSubs, now);
@@ -107,6 +123,11 @@ final class PaneTxBar {
             String when = PaneOrder.timeAgo(r.updated, now);
             String small = (r.usage.isEmpty() ? "" : r.usage + " \u00b7 ") + (when.equals("now") ? "just now" : when + " ago") + (r.tokens > 0 ? " \u00b7 " + PaneHeadFormat.compact(r.tokens) : "");
             line.addView(UiKit.text(host, small, 12, p.muted, false));
+            line.setMinimumHeight(UiKit.dp(host, 44));
+            line.setOnClickListener(v -> {
+                open = false;
+                opener.open(r.id);
+            });
             d.addView(line);
         }
         int hidden = PaneTxSubs.rows(children, true, now).size() - shown.size();
