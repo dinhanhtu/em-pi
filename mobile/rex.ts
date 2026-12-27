@@ -245,6 +245,7 @@ const NAMED: Record<string, string> = {
   Enter: "enter",
   Escape: "esc",
   Tab: "tab",
+  Space: "space", // without it the word is typed into the block, as a space bar press in a picker is meant to tick a box
   BSpace: "backspace",
   BTab: "shift+tab",
   Home: "home",
