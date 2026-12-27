@@ -180,6 +180,32 @@ describe("The Monitor's plan in the text client", () => {
     expect(s.typed?.text.length).toBe(1000);
   });
 
+  test("Tab in the plan's model box finishes the name from omp's and agy's models, and lists the choices when there are several", async () => {
+    const { app, posts } = make(plan());
+    const get = app["api"].get.bind(app["api"]);
+    app["api"].get = (async (path: string) =>
+      path === "/api/routines/models" ? { ok: true, models: ["alibaba-token-plan/qwen4-max", "anthropic/claude-sonnet-5-5", "anthropic/claude-opus-5"] }
+      : path === "/api/routines/agy-models" ? { ok: true, models: ["agy/gemini-3-pro"] }
+      : get(path)) as never;
+    await press(app, "5", "P", "m");
+    await press(app, "q", "w", "tab");
+    expect(plain(renderApp(app))).toContain("alibaba-token-plan/qwen4-max");
+    await press(app, "enter");
+    expect(posts.at(-1)?.[1]).toMatchObject({ model: "alibaba-token-plan/qwen4-max" });
+    await press(app, "m", "a", "n", "t", "tab");
+    expect(plain(renderApp(app))).toContain("2 match");
+    expect(plain(renderApp(app))).toContain("anthropic/claude-");
+    await press(app, "esc", "m", "g", "e", "m", "tab");
+    expect(plain(renderApp(app))).toContain("agy/gemini-3-pro");
+  });
+
+  test("Tab in the time box does nothing", () => {
+    const s = startPlan(plan());
+    planKey(s, "t");
+    planKey(s, "tab");
+    expect(s.typed).toMatchObject({ field: "time", text: "17:30" });
+  });
+
   test("Esc drops what was typed without sending it", async () => {
     const { app, posts } = make(plan());
     await press(app, "5", "P", "m", "x", "esc");

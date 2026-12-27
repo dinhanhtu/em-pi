@@ -27,7 +27,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
-import { loadModels } from "./model-complete.ts";
+import { loadModels, loadPlanModels } from "./model-complete.ts";
 import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
 import { DEFAULT_TONE, type Tone } from "../web/src/wordingTones.ts";
 import { newPick, pickKey, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
@@ -1948,6 +1948,9 @@ export class App {
     if (m.scope) return this.scopeKey(m, m.scope, k);
     if (m.linePane) return this.linePaneKey(m, m.linePane, k);
     const step = planKey(m, k);
+    const box = m.typed;
+    // The model list is asked when the box opens, so Tab has it by the time a name is half typed.
+    if (box?.field === "model" && !box.models) void loadPlanModels(this.api).then((models) => void (box.models = models));
     if (step === "back") return void (this.mode = { k: "list" });
     if (step === "reload") return this.loadPlan(m);
     if (step === "panes") return this.openScope(m);

@@ -4,7 +4,7 @@
 import { whenIdle, type Retry } from "../web/src/idleRetry.ts";
 import { isModelName } from "../launch.ts";
 import type { Api } from "./api.ts";
-import { completeModel } from "./model-complete.ts";
+import { tabInto } from "./model-complete.ts";
 
 export interface ModelBox {
   text: string;
@@ -29,16 +29,7 @@ export function modelKey(b: ModelBox, k: string): ModelStep {
   b.note = undefined;
   b.options = undefined;
   if (k === "esc") return "cancel";
-  if (k === "tab") {
-    if (!b.models?.length) b.note = "No model list from the server yet: type the name.";
-    else {
-      const c = completeModel(b.models, b.text);
-      b.text = c.text;
-      if (c.options.length > 0) b.options = c.options;
-      if (c.matches === 0) b.note = "No model matches. Any name omp takes works: type it.";
-    }
-    return "typing";
-  }
+  if (k === "tab") return tabInto(b), "typing";
   if (k === "enter") {
     const name = b.text.trim();
     if (name === "") return "cancel";

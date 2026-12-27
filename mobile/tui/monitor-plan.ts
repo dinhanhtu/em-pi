@@ -5,6 +5,7 @@
 // (plan-scope.ts); a line's number then `@` sends that line to another pane (plan-pane.ts).
 
 import { agoLabel } from "../web/src/logic.ts";
+import { modelOptionsRow, tabInto, type ModelTab } from "./model-complete.ts";
 import { dayLabel, hoursLabel, stageNo, type PlanData, type PlanLine } from "../web/src/monitorLogic.ts";
 import type { LinePaneState } from "./plan-pane.ts";
 import type { ScopeState } from "./plan-scope.ts";
@@ -30,8 +31,8 @@ export interface PlanState {
   at: number;
   /** Digits typed so far: the number of the line a following `s`, `<` or `>` changes, as a count in front of a command. */
   pick: string;
-  /** The daily time or the model being typed; Enter saves it, so a wrong time can be corrected without retyping the key. */
-  typed: { field: "time" | "model" | "talk"; text: string } | null;
+  /** The daily time or the model being typed; Enter saves it, so a wrong time can be corrected without retyping the key. Tab finishes a model from `models`. */
+  typed: ({ field: "time" | "model" | "talk" } & ModelTab) | null;
   /** The pane choice, shown in place of the plan while it is open. */
   scope: ScopeState | null;
   /** The pane choice for one line, shown in place of the plan while it is open. */
@@ -67,7 +68,9 @@ function lineEdit(s: PlanState, k: "s" | "<" | ">" | "@"): PlanStep {
 
 /** A key while the time or the model is typed: the typed text is kept after a refused time, as on the Settings screen. */
 function typedKey(s: PlanState, typed: NonNullable<PlanState["typed"]>, k: string): PlanStep {
-  if (k === "esc") s.typed = null;
+  typed.note = typed.options = undefined;
+  if (k === "tab") typed.field === "model" && tabInto(typed);
+  else if (k === "esc") s.typed = null;
   else if (k === "enter") {
     const v = typed.text.trim();
     if (typed.field === "time" && !HHMM.test(v)) return { bad: "The time is HH:MM, such as 17:30." };
@@ -131,7 +134,8 @@ function settingRows(s: PlanState, d: PlanData, w: number): string[] {
     rows[rows.length - 1] += "\0";
     return [row, `  ${t.accent("What to change in the plan")}`, ...rows.map((r) => `  ${t.fg(r.replace("\0", t.cyan("▏")))}`)];
   }
-  return [row, `  ${t.accent(field === "time" ? "Time (HH:MM)" : "Model (empty: omp's own default)")} ${t.fg(text)}${t.cyan("▏")}`];
+  const { note, options } = s.typed;
+  return [row, `  ${t.accent(field === "time" ? "Time (HH:MM)" : "Model (empty: omp's own default; Tab finishes)")} ${t.fg(text)}${t.cyan("▏")}`, ...(note ? [`  ${t.orange(note)}`] : []), ...(options?.length ? [t.muted(modelOptionsRow(options))] : [])];
 }
 
 function lineRows(l: PlanLine, no: number, w: number): string[] {
@@ -164,7 +168,7 @@ export function planLines(s: PlanState, w: number, now = Date.now()): string[] {
 }
 
 export const planHint = (s: PlanState): string =>
-  s.typed ? "Enter save · Esc cancel" : `${s.pick ? `line ${s.pick}: s skip · < > stage · @ pane · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage · 2@ its pane"} · d daily · o notify · t time · m model · p panes · c talk about it · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
+  s.typed ? (s.typed.field === "model" ? "Enter save · Tab finish the name · Esc cancel" : "Enter save · Esc cancel") : `${s.pick ? `line ${s.pick}: s skip · < > stage · @ pane · Esc drop` : "↑↓ PgUp/PgDn scroll · 2s skip line 2 · 2< 2> its stage · 2@ its pane"} · d daily · o notify · t time · m model · p panes · c talk about it · n plan now · a ${s.data && autoOn(s.data) ? "stop the automatic run" : "plan and run automatically"} · r read again · q back`;
 
 /** What a step sends, and the words that say it was done; the caller shows a refusal as the server words it. */
 export function planRequest(step: "now" | "start" | "stop"): { path: string; body?: unknown; done: string } {
