@@ -4,11 +4,16 @@
 import { whenIdle, type Retry } from "../web/src/idleRetry.ts";
 import { isModelName } from "../launch.ts";
 import type { Api } from "./api.ts";
+import { completeModel } from "./model-complete.ts";
 
 export interface ModelBox {
   text: string;
-  /** Why the last Enter was refused; cleared by the next key. */
+  /** Why the last Enter or Tab had nothing to do; cleared by the next key. */
   note?: string;
+  /** omp's models once the server has answered; Tab finishes the typed name from them. */
+  models?: string[];
+  /** What Tab found when more than one model matched; cleared by the next key. */
+  options?: string[];
 }
 
 /** The agents the server can switch (pane-model.ts); agy's slash command is not verified. */
@@ -22,7 +27,18 @@ const notAName = "A model name is one word: letters, digits, . / : @ _ + -";
  * refuse (400) stays in the box with the reason, so the doomed request is never sent. */
 export function modelKey(b: ModelBox, k: string): ModelStep {
   b.note = undefined;
+  b.options = undefined;
   if (k === "esc") return "cancel";
+  if (k === "tab") {
+    if (!b.models?.length) b.note = "No model list from the server yet: type the name.";
+    else {
+      const c = completeModel(b.models, b.text);
+      b.text = c.text;
+      if (c.options.length > 0) b.options = c.options;
+      if (c.matches === 0) b.note = "No model matches. Any name omp takes works: type it.";
+    }
+    return "typing";
+  }
   if (k === "enter") {
     const name = b.text.trim();
     if (name === "") return "cancel";

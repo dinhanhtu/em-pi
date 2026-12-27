@@ -20,6 +20,7 @@ import { atRows } from "./at-projects.ts";
 import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
+import { modelOptionsRow } from "./model-complete.ts";
 import { bulkPrompt } from "./bulk-model.ts";
 import { pickHint, pickRows } from "./wording.ts";
 import { openHint, openPrompt } from "./open-agent.ts";
@@ -98,7 +99,8 @@ export function renderApp(app: App, spare = 0): string[] {
     const at = m.typing !== null && !tones ? atRows(app.atOffer(m), w) : [];
     const waiting = app.waitingElsewhere(m.id);
     // The banner takes a row the screen gives up, as the box under it does.
-    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0);
+    const picks = m.model?.options?.length ? paintRow(t.muted(modelOptionsRow(m.model.options)), w, PALETTE.darkTitanium) : null;
+    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0) + (picks ? 1 : 0);
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -111,7 +113,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [head, ...(waiting ? [otherWaitingRow(waiting, w)] : []), ...rows, ...ask];
     lines.push(...offered);
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
-    else if (m.model) lines.push(paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.model) lines.push(...(picks ? [picks] : []), paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.open) lines.push(paintRow(`${t.cyan(openPrompt(m.open))}${m.open.agent ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
@@ -390,7 +392,7 @@ export function renderApp(app: App, spare = 0): string[] {
   const activeFilter = m.k === "list" && (app.tab === "panes" || app.tab === "sessions") ? app.filter[app.tab] : "";
   if (m.k === "list" && app.filtering && (app.tab === "panes" || app.tab === "sessions")) hint = "type to filter · Enter keep · Esc clear";
   if (m.k === "list" && app.renaming) hint = "type a name · Enter save · empty clears · Esc cancel";
-  if (m.k === "list" && app.bulkModel) hint = "type a model · Enter change every listed pane · Esc cancel";
+  if (m.k === "list" && app.bulkModel) hint = "type a model · Tab finish it · Enter change every listed pane · Esc cancel";
   if (m.k === "pane" && m.snip) hint = snippetHint; // the picker answers its own keys, whatever else the pane has open
   if (m.k === "pane" && m.snipNew) hint = snipNewHint; // while one is typed, the prompt answers Enter and Esc
   const toast = m.k === "list" && (app.renaming || app.bulkModel || app.filtering) ? null : app.toast;
@@ -406,7 +408,8 @@ export function renderApp(app: App, spare = 0): string[] {
       : m.k === "list" && app.tab === "sessions" && routineNames(app.sessions).length > 0
         ? paintRow(t.muted(" o: one routine's sessions"), w)
         : paintRow("", w);
-  const feet = toast ? toastRows(toast, w) : [foot]; // a notice may take rows from the body, never from the hints
+  const bulkPicks = m.k === "list" && app.bulkModel?.options?.length ? [paintRow(t.muted(modelOptionsRow(app.bulkModel.options)), w, PALETTE.darkTitanium)] : [];
+  const feet = toast ? toastRows(toast, w) : [...bulkPicks, foot]; // a notice may take rows from the body, never from the hints
   const keys = hintRows(hint, w).map((r) => paintRow(` ${formatHints(r)}`, w, PALETTE.darkTitanium));
   // The windows above were cut to one hint row; a longer hint redraws them shorter, so the newest line is not what is lost.
   if (keys.length - 1 > spare) {

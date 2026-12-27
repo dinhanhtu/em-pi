@@ -27,6 +27,7 @@ import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
+import { loadModels } from "./model-complete.ts";
 import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
 import { DEFAULT_TONE, type Tone } from "../web/src/wordingTones.ts";
 import { newPick, pickKey, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
@@ -545,7 +546,9 @@ export class App {
   private openBulkModel(): void {
     const n = bulkTargets(this.listed()).length;
     if (n === 0) return this.say("No omp or Claude Code pane is listed to change.", true);
-    this.bulkModel = { text: "", count: n };
+    const box: BulkBox = { text: "", count: n };
+    this.bulkModel = box;
+    void loadModels(this.api).then((models) => void (box.models = models));
   }
 
   /** Enter sends the pick once to every listed omp or Claude Code pane; the server leaves a working one alone, so nothing is waited for. */
@@ -2171,8 +2174,9 @@ export class App {
     if (!modelAgent(this.paneAgent(m.id))) return this.say("Only an omp or Claude Code pane can change its model.", true);
     if (this.modelFor === m.id) return this.say(modelWaiting, true);
     m.find = undefined;
-    const box = { text: "" };
+    const box: ModelBox = { text: "" };
     m.model = box;
+    void loadModels(this.api).then((models) => void (box.models = models));
     void this.api.get<PaneAccount>(`/api/panes/${encodeURIComponent(m.id)}/account`).then((acc) => {
       if (acc?.context?.model && m.model === box && box.text === "") (box.text = acc.context.model), this.redraw();
     }, () => {});
