@@ -30,9 +30,8 @@ takes deep links). Its tabs:
   steward details) completes what you type to a name another pane carries: grey text after the caret, tap the line under
   the box to take it. Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. Not native yet:
-  Mermaid/KaTeX,
-  and the notification tap (still opens the dashboard's pane page).
+  tray are not kept. A tap on a notification opens its pane's native page, or the native Inbox; other views
+  (stats, projects, a pane's Console/Git/Explorer) open on the dashboard. Not native yet: Mermaid/KaTeX.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

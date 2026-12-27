@@ -15,6 +15,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -124,6 +125,39 @@ public final class NativeHomeActivity extends Activity {
                 requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
             }
             EventService.start(this);
+        }
+        // A recreated activity keeps its intent; the tap that started it must not reopen its pane.
+        if (state == null) follow(getIntent());
+    }
+
+    /** A tap on a notification while the app is open (the intent is singleTop). */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        follow(intent);
+    }
+
+    /** Opens what a notification names: its pane's page, the Inbox, or a dashboard page; a plain tap only brings the app forward. */
+    private void follow(Intent from) {
+        NoticeTap tap = NoticeTap.of(from.getStringExtra(Notices.EXTRA_PANE), from.getStringExtra(DashboardLink.EXTRA_VIEW));
+        switch (tap.kind) {
+            case PANE:
+                if (pinsOpen()) closePins();
+                if (pane != null && tap.value.equals(paneId)) return;
+                List<String> walk = panes.walkOrder();
+                showPane(tap.value, walk.contains(tap.value) ? walk : Collections.singletonList(tap.value));
+                break;
+            case INBOX:
+                if (pinsOpen()) closePins();
+                if (pane != null) closePane();
+                select(inbox);
+                break;
+            case DASHBOARD:
+                openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
+                break;
+            default:
+                break;
         }
     }
 

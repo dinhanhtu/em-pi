@@ -40,7 +40,7 @@ final class Notices {
     }
 
     static Notification ongoing(Context ctx) {
-        Intent open = new Intent(ctx, MainActivity.class);
+        Intent open = new Intent(ctx, NativeHomeActivity.class);
         return new Notification.Builder(ctx, CH_SERVICE)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(ctx.getString(R.string.service_title))
@@ -76,7 +76,7 @@ final class Notices {
         String tag = ev.optString("tag", "event");
         String body = ev.optString("body");
 
-        Intent open = new Intent(ctx, MainActivity.class).putExtra(EXTRA_PANE, pane).putExtra(DashboardLink.EXTRA_VIEW, DashboardLink.validView(view) ? view : null).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent open = new Intent(ctx, NativeHomeActivity.class).putExtra(EXTRA_PANE, pane).putExtra(DashboardLink.EXTRA_VIEW, DashboardLink.validView(view) ? view : null).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         Notification.Builder b = new Notification.Builder(ctx, channel)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(ev.optString("title", "em-pi"))
