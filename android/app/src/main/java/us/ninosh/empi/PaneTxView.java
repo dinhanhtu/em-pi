@@ -103,7 +103,18 @@ final class PaneTxView implements PaneTxModel.Listener {
         start(sessionId);
     }
 
+    /** A session read from the all-sessions pin list: it opens at the pinned message and does not follow the end. */
+    void openAt(String sessionId, long at) {
+        homeLive = false;
+        live = false;
+        start(sessionId, at);
+    }
+
     private void start(String sessionId) {
+        start(sessionId, null);
+    }
+
+    private void start(String sessionId, Long at) {
         selecting = false;
         select.stop();
         model.reset(sessionId);
@@ -112,7 +123,8 @@ final class PaneTxView implements PaneTxModel.Listener {
         follow.followEnd();
         list.reset();
         refresh();
-        model.load(null, PaneTxModel.Mode.REPLACE);
+        if (at == null) model.load(null, PaneTxModel.Mode.REPLACE);
+        else model.load(at, PaneTxModel.Mode.START);
     }
 
     /** A parent or sub-agent link: read that session here, with the way back to this one. */

@@ -25,6 +25,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     interface Hooks extends StewardHost {
         /** The "+ Project" chip: the dashboard's projects page. */
         void openProjects();
+
+        /** The "Pinned" chip: the list of every pinned message. */
+        void openPins();
     }
 
     private final Consumer<String> openPane;
@@ -60,6 +63,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         this.hooks = hooks != null ? hooks : new Hooks() {
             @Override
             public void openProjects() {}
+
+            @Override
+            public void openPins() {}
 
             @Override
             public void openPane(String paneId) {
@@ -122,6 +128,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openProjects() {
                 hooks.openProjects();
+            }
+
+            @Override
+            public void openPins() {
+                hooks.openPins();
             }
         });
         bulk = new BulkModelView(host, p, this::refresh);

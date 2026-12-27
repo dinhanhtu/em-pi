@@ -36,6 +36,7 @@ public final class NativeHomeActivity extends Activity {
     private FrameLayout content;
     private PanesScreen panes;
     private InboxScreen inbox;
+    private PinsFlow pins;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -84,6 +85,11 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
+            public void openPins() {
+                NativeHomeActivity.this.openPins();
+            }
+
+            @Override
             public boolean canPickFile() {
                 return true;
             }
@@ -103,6 +109,9 @@ public final class NativeHomeActivity extends Activity {
         inbox = new InboxScreen(this, p, () -> openDashboard(DashboardLink.EXTRA_VIEW, "inbox"), this::tabs);
         content.addView(panes.view());
         content.addView(inbox.view());
+        pins = new PinsFlow(this, p, this::closePins);
+        pins.view().setVisibility(View.GONE);
+        content.addView(pins.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -130,6 +139,7 @@ public final class NativeHomeActivity extends Activity {
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
         if (pane != null) pane.show();
+        else if (pinsOpen()) pins.show();
         else current.show();
     }
 
@@ -142,8 +152,13 @@ public final class NativeHomeActivity extends Activity {
     }
 
     private void back() {
-        if (pane == null) finish();
-        else if (!pane.back()) closePane();
+        if (pinsOpen()) {
+            if (!pins.back()) closePins();
+        } else if (pane == null) {
+            finish();
+        } else if (!pane.back()) {
+            closePane();
+        }
     }
 
     @Override
@@ -151,6 +166,7 @@ public final class NativeHomeActivity extends Activity {
         resumed = false;
         if (current != null) current.hide();
         if (pane != null) pane.hide();
+        if (pins != null) pins.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -158,6 +174,7 @@ public final class NativeHomeActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (pane != null) pane.release();
+        if (pins != null) pins.release();
         if (panes != null) panes.shutdown();
         super.onDestroy();
     }
@@ -204,6 +221,7 @@ public final class NativeHomeActivity extends Activity {
         barColors();
         panes.relook(p);
         inbox.relook(p);
+        pins.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -256,6 +274,28 @@ public final class NativeHomeActivity extends Activity {
 
     private void openPane(String id) {
         showPane(id, panes.walkOrder());
+    }
+
+    private boolean pinsOpen() {
+        return pins != null && pins.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** Every pinned message over the tabs, like a pane page; the way back is its own Back button. */
+    private void openPins() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        pins.view().setVisibility(View.VISIBLE);
+        if (resumed) pins.show();
+    }
+
+    private void closePins() {
+        pins.hide();
+        pins.release();
+        pins.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        if (resumed) current.show();
     }
 
     /** One pane's own page over the tabs. A walk to a neighbour makes a new page, so nothing of the old pane's sections carries over. */
