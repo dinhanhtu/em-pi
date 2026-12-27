@@ -26,6 +26,7 @@ final class PaneListPrefs {
     static final String STEWARD_AUTO = "steward-auto";
     static final String VOICE_NAME = "steward-voice-name";
     static final String RATE = "steward-rate";
+    static final String USAGE_OFF = "em-pi.no-usage";
 
     private PaneListPrefs() {}
 

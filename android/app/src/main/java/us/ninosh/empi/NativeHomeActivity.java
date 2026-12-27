@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -53,6 +54,7 @@ public final class NativeHomeActivity extends Activity {
             finish();
             return;
         }
+        Usage.start(this);
         appliedLook = Look.selected(this);
         p = Look.palette(this);
         stage = new FrameLayout(this);
@@ -170,6 +172,7 @@ public final class NativeHomeActivity extends Activity {
             return;
         }
         resumed = true;
+        Usage.resume();
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
         if (pane != null) pane.show();
@@ -198,6 +201,7 @@ public final class NativeHomeActivity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        Usage.pause();
         if (current != null) current.hide();
         if (pane != null) pane.hide();
         if (pins != null) pins.hide();
@@ -225,9 +229,18 @@ public final class NativeHomeActivity extends Activity {
         if (root != null) applyLook();
     }
 
+    /** Told to the touch watchers and the usage log before the screen handles it. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        TouchWatch.dispatch(e);
+        UsageTouch.touch(this, e);
+        return super.dispatchTouchEvent(e);
+    }
+
     private void select(PollingScreen next) {
         if (current != null && resumed) current.hide();
         current = next;
+        Usage.screen(next == panes ? "panes" : "inbox");
         panes.view().setVisibility(next == panes ? View.VISIBLE : View.GONE);
         inbox.view().setVisibility(next == inbox ? View.VISIBLE : View.GONE);
         if (resumed) next.show();
@@ -320,6 +333,7 @@ public final class NativeHomeActivity extends Activity {
         current.view().setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
         pins.view().setVisibility(View.VISIBLE);
+        Usage.screen("pins");
         if (resumed) pins.show();
     }
 
@@ -329,6 +343,7 @@ public final class NativeHomeActivity extends Activity {
         pins.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
+        Usage.screen(current == panes ? "panes" : "inbox");
         if (resumed) current.show();
     }
 
@@ -364,6 +379,7 @@ public final class NativeHomeActivity extends Activity {
         inbox.view().setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
         content.addView(pane.view());
+        Usage.screen("pane");
         if (resumed) pane.show();
     }
 

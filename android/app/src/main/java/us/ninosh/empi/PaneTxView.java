@@ -77,7 +77,6 @@ final class PaneTxView implements PaneTxModel.Listener {
         scroll.addView(content);
         col.addView(away);
         col.addView(parent);
-        col.addView(bar.view());
         col.addView(select.view());
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
@@ -91,6 +90,22 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     View view() {
         return root;
+    }
+
+    /** The transcript is what the page shows, or the terminal screen is: the chip in the header goes with it. */
+    void visible(boolean on) {
+        root.setVisibility(on ? View.VISIBLE : View.GONE);
+        bar.cover(!on);
+    }
+
+    /** The totals chip, for the page's header row. */
+    View chip() {
+        return bar.chip();
+    }
+
+    /** What the chip opens, for the place under the header. */
+    View detail() {
+        return bar.detail();
     }
 
     /** A different session starts over; the same one is left as it is. */
@@ -174,6 +189,7 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     void release() {
         hide();
+        bar.release();
         search.release();
         list.release();
     }
@@ -284,7 +300,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         latest.setVisibility(!selecting && (follow.away() || model.later != null) ? View.VISIBLE : View.GONE);
         away.setVisibility(trail.away() ? View.VISIBLE : View.GONE);
         describe();
-        if (model.entries.isEmpty() || selecting) bar.view().setVisibility(View.GONE);
+        if (model.entries.isEmpty() || selecting) bar.hide();
         else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy, pins.list().size());
         boolean sub = model.page != null && model.page.parentId != null;
         parent.setVisibility(sub ? View.VISIBLE : View.GONE);

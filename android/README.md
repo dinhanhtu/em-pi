@@ -36,7 +36,11 @@ takes deep links). Its tabs:
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
   message at or after it). A search result, a pin or a jump opens the transcript at that message with an accent outline, and a diff, result or tool group that holds it
   is opened. Reopening a transcript within 30 minutes brings back the message at the top of the view (`PaneTxSpots`, `em-pi.reading-spots`; up to 12 older pages are
-  read to find it), and Latest forgets it.
+  read to find it), and Latest forgets it. The session's totals sit in the pane page's header as a chip (the figure and a chevron); it opens the
+  reading tools (First message, Pinned, Search, Select text), the token split and the sub-agents under the header, and a touch anywhere else closes them.
+  The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
+  tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
+  records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

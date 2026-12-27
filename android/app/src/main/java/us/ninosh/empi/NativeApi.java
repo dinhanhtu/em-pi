@@ -77,6 +77,7 @@ final class NativeApi {
             c.setReadTimeout(TIMEOUT_MS);
             int status = c.getResponseCode();
             answered = true;
+            Usage.request("GET", path, status, c.getContentType());
             if (status >= 200 && status < 300) {
                 try (InputStream in = c.getInputStream()) {
                     ByteArrayOutputStream buf = new ByteArrayOutputStream();
@@ -125,6 +126,7 @@ final class NativeApi {
             }
             int status = c.getResponseCode();
             answered = true;
+            Usage.request(method, path, status, c.getContentType());
             if (status >= 200 && status < 300) {
                 try (InputStream in = c.getInputStream()) {
                     return read(in);

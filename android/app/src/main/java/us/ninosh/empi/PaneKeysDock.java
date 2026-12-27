@@ -40,6 +40,7 @@ final class PaneKeysDock {
             show();
         });
         holder = UiKit.column(host);
+        UsageTouch.keyboard(holder);
         show();
     }
 

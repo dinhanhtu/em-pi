@@ -75,6 +75,14 @@ final class PaneHeadFormat {
         return (cost != 0 ? money(cost) + " \u00b7 " : "") + compact(t.optDouble("tokens", 0)) + " tokens";
     }
 
+    /** The figure alone, for a chip with no room for a sentence: "$149", "570M tok", or "Session" with nothing counted. */
+    static String shortTotals(JSONObject t) {
+        double tokens = t == null ? 0 : t.optDouble("tokens", 0);
+        if (tokens <= 0) return "Session";
+        double cost = t.isNull("cost") ? 0 : t.optDouble("cost", 0);
+        return cost != 0 ? money(cost) : compact(tokens) + " tok";
+    }
+
     /** "in 2.1M · out 1.3M · cache 707M"; "" when the agent does not log the split. */
     static String tokenSplit(JSONObject t) {
         double in = t.optDouble("input", 0);

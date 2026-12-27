@@ -66,7 +66,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
     }
 
     /** A scroll box that never takes more than a share of the screen, so the transcript above it always keeps room. */
-    private static final class CappedScroll extends ScrollView {
+    static final class CappedScroll extends ScrollView {
         CappedScroll(Context ctx) {
             super(ctx);
         }
@@ -192,6 +192,9 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         words.addView(title);
         words.addView(label);
         head.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tx = new PaneTxView(host, p, id);
+        // The totals chip shares the header row with the steward's, so the page spends no line on it.
+        head.addView(tx.chip(), UiKit.lp(-2, -2, UiKit.dp(host, 4), 0, 0, 0));
         steward = new PaneStewSteward(host, p, stewHooks);
         head.addView(steward.chip(), UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
         more = UiKit.button(host, p, mini ? "Tools" : "More", UiKit.PLAIN, v -> {
@@ -202,6 +205,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         head.addView(more, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
         page.addView(head, UiKit.wide(host, 0));
         page.addView(steward.view(), UiKit.wide(host, mini ? 3 : 6));
+        page.addView(tx.detail(), UiKit.wide(host, mini ? 3 : 6));
 
         hint = UiKit.row(host);
         hint.addView(UiKit.text(host, "Swipe left or right for the next or previous pane.", 13, p.muted, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -258,7 +262,6 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         page.addView(statusBar.view(), UiKit.wide(host, mini ? 3 : 6));
 
         body = new FrameLayout(host);
-        tx = new PaneTxView(host, p, id);
         term = new PaneTermScreen(host, p);
         bodyNote = UiKit.text(host, "Loading\u2026", 15, p.muted, false);
         body.addView(tx.view(), new FrameLayout.LayoutParams(-1, -1));
@@ -568,7 +571,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         }
         boolean showTx = ready && reading && sessionId != null;
         boolean showTerm = ready && !reading;
-        tx.view().setVisibility(showTx ? View.VISIBLE : View.GONE);
+        tx.visible(showTx);
         term.view().setVisibility(showTerm ? View.VISIBLE : View.GONE);
         bodyNote.setVisibility(showTx || showTerm ? View.GONE : View.VISIBLE);
         bodyNote.setText(!ready ? "Loading\u2026" : "Looking for this pane's session\u2026");
@@ -622,6 +625,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         tray.laterCount = waiting;
         tray.wrap = PaneListPrefs.flag(host, PaneListPrefs.SCREEN_WRAP, false);
         tray.mini = mini;
+        tray.noUsage = !Usage.on();
         tray.back = flag(PaneListPrefs.BACK_AFTER_SEND);
         tray.next = flag(PaneListPrefs.NEXT_AFTER_SEND);
         tray.bump = bump();
@@ -834,6 +838,13 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
     public void mini() {
         PaneMini.set(host, !mini);
         hooks.open(id, order);
+    }
+
+    @Override
+    public void usageLog() {
+        Usage.setOn(host, !Usage.on());
+        tray.settings = false;
+        drawTray();
     }
 
     @Override
