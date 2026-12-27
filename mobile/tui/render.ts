@@ -25,6 +25,7 @@ import { bulkPrompt } from "./bulk-model.ts";
 import { pickHint, pickRows } from "./wording.ts";
 import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
+import { afterSendHint } from "./after-send.ts";
 import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
 import { badgeNote } from "./console-badge.ts";
@@ -406,6 +407,7 @@ export function renderApp(app: App, spare = 0): string[] {
   if (m.k === "list" && app.bulkModel) hint = "type a model · Tab finish it · Enter change every listed pane · Esc cancel";
   if (m.k === "pane" && m.snip) hint = snippetHint; // the picker answers its own keys, whatever else the pane has open
   if (m.k === "pane" && m.snipNew) hint = snipNewHint; // while one is typed, the prompt answers Enter and Esc
+  if (m.k === "pane") hint = afterSendHint(hint, app.afterSend);
   const toast = m.k === "list" && (app.renaming || app.bulkModel || app.filtering) ? null : app.toast;
   const scope = m.k === "list" && app.tab === "panes" ? projectNote(app.chips(), app.project) : "";
   const foot = m.k === "list" && app.renaming

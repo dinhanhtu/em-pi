@@ -55,6 +55,7 @@ import { handoverAsk, handoverTarget } from "./handover.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
+import { afterSendNote, afterSendTarget, cycleAfterSend, type AfterSend } from "./after-send.ts";
 import { otherWaiting, type OtherWaiting } from "./other-waiting.ts";
 import { projectChips, projectNote, stepProject } from "./project-filter.ts";
 import type { PaneGroup } from "../web/src/groupPanes.ts";
@@ -193,6 +194,8 @@ export class App {
   project: string | null = null;
   /** The folder the global Console ran in last, so `~` comes back to it. */
   private consoleProject: string | null = null;
+  /** `B` in an open pane; kept for the session only, as the TUI has no settings file of its own. */
+  afterSend: AfterSend = "stay";
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
   renaming: Renaming | null = null;
@@ -1521,6 +1524,18 @@ export class App {
     await this.openPane(next);
   }
 
+  /** After a message went through or a prompt was answered in pane `m`: leave as `B` chose. True when the pane was left, so the caller skips reading it again. */
+  private async leaveAfterSend(m: Extract<Mode, { k: "pane" }>): Promise<boolean> {
+    const listed = this.listed();
+    const to = this.mode === m ? afterSendTarget(this.afterSend, listed.map((p) => p.paneId), m.id) : null;
+    if (!to) return false;
+    if (to === "list") return (this.mode = { k: "list" }), true;
+    const at = listed.findIndex((p) => p.paneId === to.pane);
+    this.sel.panes = at;
+    await this.openPane(listed[at]!);
+    return true;
+  }
+
   /** `]` and `[` in an open pane: the next or previous pane of the list opens at once, wrapping, with the cursor moved to it. */
   private async openStepPane(fromId: string, dir: 1 | -1): Promise<void> {
     const listed = this.listed();
@@ -1642,11 +1657,12 @@ export class App {
       if (this.atKey(m, k)) return;
       const step = this.editBox(m, k);
       if (step.out === "send") {
+        let sent = false;
         if (step.text.trim() && !(await this.forward(m, step.text))) {
           if (isShellPane(this.panes, m.id)) await this.runCommand(m, step.text);
-          else await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text }));
+          else sent = !!(await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text })));
         }
-        await this.peek();
+        if (!(sent && (await this.leaveAfterSend(m)))) await this.peek();
       }
       return;
     }
@@ -1658,7 +1674,7 @@ export class App {
         const form = m.ask;
         const done = await this.run(() => sendAsk(this.api, m.id, form));
         if (done) m.ask = done;
-        await this.peek();
+        if (!(done && (await this.leaveAfterSend(m)))) await this.peek();
       }
       if (step) return;
     }
@@ -1677,11 +1693,14 @@ export class App {
       const shown = m.approval.shown;
       const done = await this.run(() => answerApproval(this.api, m.id, shown, approvalChoice(shown, k)!));
       if (done) m.approval = done;
-      await this.peek();
+      if (!(done && (await this.leaveAfterSend(m)))) await this.peek();
     } else if (k === "s" && offer) {
       const note = await this.run(() => sendSuggestion(this.api, m.id, offer));
       if (note) this.say(note);
-      await this.peek();
+      if (!(note && (await this.leaveAfterSend(m)))) await this.peek();
+    } else if (k === "B") {
+      this.afterSend = cycleAfterSend(this.afterSend);
+      this.say(afterSendNote(this.afterSend));
     } else if (k === "S") await this.openNextOffer(m.id);
     else if (k === "]" || k === "[") await this.openStepPane(m.id, k === "]" ? 1 : -1);
     else if (k === "o") await this.openWaiting(m.id);
