@@ -78,7 +78,7 @@ export function TaskRow({ task, project, onChanged }: { task: Task; project: str
       <button className="task" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="id">{task.task_id}</span>
         <span className="desc">{task.description}</span>
-        <span className="chip">{task.status}</span>
+        <span className="chip" data-status={task.status}>{task.status}</span>
       </button>
       {open && <TaskActions task={task} project={project} onChanged={onChanged} />}
       {open && <TaskDetailView project={project} id={task.task_id} />}

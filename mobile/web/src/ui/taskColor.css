@@ -1,0 +1,17 @@
+/* Colour for the Tasks page: feature groups take turns in four Wada hues (edge, tint and count chip), and each task's status chip has its own colour. */
+.feature { --hue: var(--accent-text); }
+.feature:nth-of-type(4n+2) { --hue: light-dark(#1b7c83, #62c6bf); }
+.feature:nth-of-type(4n+3) { --hue: light-dark(#8a5a0f, #f7b955); }
+.feature:nth-of-type(4n+4) { --hue: light-dark(#34509b, #a3b6f0); }
+.feature {
+  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) 12%, transparent), transparent 60%);
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) 75%, transparent), var(--shadow-card), var(--glass-highlight);
+}
+.feature > summary .chip { background: color-mix(in oklab, var(--hue) 18%, transparent); color: var(--hue); font-weight: 600; }
+.task-wrap .chip { --tone: var(--muted); background: color-mix(in oklab, var(--tone) 16%, transparent); color: var(--tone); font-weight: 600; }
+.task-wrap .chip[data-status="todo"] { --tone: light-dark(#1b7c83, #62c6bf); }
+.task-wrap .chip[data-status="in-progress"] { --tone: light-dark(#34509b, #a3b6f0); }
+.task-wrap .chip[data-status="blocked"] { --tone: var(--warn); }
+.task-wrap .chip[data-status="failed"] { --tone: var(--bad); }
+.task-wrap .chip[data-status="done"] { --tone: var(--ok); }
+.section-label { color: var(--accent-text); font-weight: 600; }
