@@ -56,6 +56,12 @@ final class ComposeField extends EditText {
         });
     }
 
+    /** The pane page's compact message box (web `.pane-mini .composer textarea`). */
+    void compact() {
+        setPadding(UiKit.dp(getContext(), 14), UiKit.dp(getContext(), 7), UiKit.dp(getContext(), 14), UiKit.dp(getContext(), 7));
+        setMinHeight(UiKit.dp(getContext(), 38));
+    }
+
     /** Completes from names, not messages: case is ignored, as in the web's name box. */
     void caseBlind() {
         caseBlind = true;

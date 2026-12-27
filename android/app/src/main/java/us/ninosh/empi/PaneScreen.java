@@ -115,6 +115,8 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
     private final PaneTxView tx;
     private final PaneTxImages images;
     private final PaneHeadNameBox nameBox;
+    /** Built compact (see {@link PaneMini}); the Mini switch rebuilds the page. */
+    private final boolean mini;
     private final PaneStewSteward.Hooks stewHooks = new PaneStewSteward.Hooks() {
         @Override
         public void renamed() {
@@ -168,9 +170,10 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         this.base = "/api/panes/" + android.net.Uri.encode(id);
         this.order = order;
         this.hooks = hooks;
+        mini = PaneMini.on(host);
         int pad = UiKit.dp(host, 10);
         root = new PaneListSwipe(host, this::swiped);
-        root.setPadding(pad, pad / 2, pad, 0);
+        root.setPadding(pad, mini ? UiKit.dp(host, 2) : pad / 2, pad, 0);
         page = UiKit.column(host);
         root.addView(page, new LinearLayout.LayoutParams(-1, -1));
 
@@ -180,7 +183,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         back.setContentDescription("Back to panes");
         head.addView(back, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 8), 0));
         LinearLayout words = UiKit.column(host);
-        title = UiKit.text(host, "Pane", 18, p.text, true);
+        title = UiKit.text(host, "Pane", mini ? 16 : 18, p.text, true);
         title.setSingleLine();
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label = UiKit.text(host, id, 12, p.muted, false);
@@ -191,14 +194,14 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         head.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         steward = new PaneStewSteward(host, p, stewHooks);
         head.addView(steward.chip(), UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
-        more = UiKit.button(host, p, "More", UiKit.PLAIN, v -> {
+        more = UiKit.button(host, p, mini ? "Tools" : "More", UiKit.PLAIN, v -> {
             tray.more = !tray.more;
             tray.settings = false;
             drawTray();
         });
         head.addView(more, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
         page.addView(head, UiKit.wide(host, 0));
-        page.addView(steward.view(), UiKit.wide(host, 6));
+        page.addView(steward.view(), UiKit.wide(host, mini ? 3 : 6));
 
         hint = UiKit.row(host);
         hint.addView(UiKit.text(host, "Swipe left or right for the next or previous pane.", 13, p.muted, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -206,10 +209,10 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
             PaneListPrefs.setFlag(host, PaneListPrefs.PANE_SWIPE_HINT, true);
             drawHint();
         }));
-        page.addView(hint, UiKit.wide(host, 6));
+        page.addView(hint, UiKit.wide(host, mini ? 3 : 6));
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
-        page.addView(error, UiKit.wide(host, 6));
+        page.addView(error, UiKit.wide(host, mini ? 3 : 6));
 
         nameBox = new PaneHeadNameBox(host, p, new PaneHeadNameBox.Listener() {
             @Override
@@ -233,11 +236,11 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         });
         agentSlot = new FrameLayout(host);
         trayView = new PaneScreenTray(host, p, this, nameBox.view(), agentSlot);
-        page.addView(trayView.view(), UiKit.wide(host, 6));
+        page.addView(trayView.view(), UiKit.wide(host, mini ? 3 : 6));
 
         queue = new PaneQueuePanel(host, p);
         queue.useOutsideToggle();
-        page.addView(queue.view(), UiKit.wide(host, 6));
+        page.addView(queue.view(), UiKit.wide(host, mini ? 3 : 6));
         sections.add(queue);
 
         waitingRow = UiKit.row(host);
@@ -248,11 +251,11 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         waitingRow.addView(waitingText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         waitingRow.addView(UiKit.button(host, p, "Open", UiKit.PLAIN, v -> openWaiting()));
         waitingRow.setVisibility(View.GONE);
-        page.addView(waitingRow, UiKit.wide(host, 6));
+        page.addView(waitingRow, UiKit.wide(host, mini ? 3 : 6));
 
         statusBar = new PaneStewStatusBar(host, p);
         statusBar.view().setVisibility(View.GONE);
-        page.addView(statusBar.view(), UiKit.wide(host, 6));
+        page.addView(statusBar.view(), UiKit.wide(host, mini ? 3 : 6));
 
         body = new FrameLayout(host);
         tx = new PaneTxView(host, p, id);
@@ -608,7 +611,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
     private void drawTray() {
         int waiting = PaneQueueFeed.of(id).size();
         int hidden = pendingConsole + waiting;
-        more.setText(tray.more ? "Less" : "More" + (hidden > 0 ? " (" + hidden + ")" : ""));
+        more.setText(tray.more ? "Less" : (mini ? "Tools" : "More") + (hidden > 0 ? " (" + hidden + ")" : ""));
         tray.agent = agent() != null;
         tray.interactive = interactive();
         tray.reading = reading();
@@ -618,6 +621,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         tray.later = queue.isOpen();
         tray.laterCount = waiting;
         tray.wrap = PaneListPrefs.flag(host, PaneListPrefs.SCREEN_WRAP, false);
+        tray.mini = mini;
         tray.back = flag(PaneListPrefs.BACK_AFTER_SEND);
         tray.next = flag(PaneListPrefs.NEXT_AFTER_SEND);
         tray.bump = bump();
@@ -655,6 +659,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
             }
             bottom.addView(recap, UiKit.wide(host, 4));
             compose = new ComposeBox(host, p, this, "", new PaneKeysMods(), term::follow);
+            if (mini) compose.compact();
             ghostRow = new ComposeGhostRow(host, p, compose, this::reloadNow);
             bottom.addView(ghostRow.view(), UiKit.wide(host, 4));
             bottom.addView(compose.view(), UiKit.wide(host, 4));
@@ -823,6 +828,12 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         boolean pin = !pinned();
         tray.settings = false;
         act(() -> NativeApi.post(host, base + "/pin", "{\"pinned\":" + pin + "}"));
+    }
+
+    @Override
+    public void mini() {
+        PaneMini.set(host, !mini);
+        hooks.open(id, order);
     }
 
     @Override

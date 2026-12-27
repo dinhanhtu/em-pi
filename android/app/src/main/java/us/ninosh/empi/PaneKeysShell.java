@@ -78,6 +78,7 @@ final class PaneKeysShell {
         hit = UiKit.text(host, "", 13, p.accentText, false);
         hit.setVisibility(View.GONE);
         field = new ComposeField(host, p, "Run a command");
+        if (PaneMini.on(host)) field.compact();
         field.setContentDescription("Command to run");
         history = new PaneKeysHistory(host, field);
         run = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> send());

@@ -23,8 +23,8 @@ final class PaneKeysButtons {
         b.setGravity(Gravity.CENTER);
         b.setMinWidth(UiKit.dp(host, 48));
         b.setMinimumWidth(UiKit.dp(host, 48));
-        b.setMinHeight(UiKit.dp(host, 44));
-        b.setMinimumHeight(UiKit.dp(host, 44));
+        b.setMinHeight(PaneMini.dp(host, 44, 38));
+        b.setMinimumHeight(PaneMini.dp(host, 44, 38));
         b.setStateListAnimator(null);
         b.setPadding(UiKit.dp(host, 8), 0, UiKit.dp(host, 8), 0);
         b.setFocusable(false);

@@ -23,6 +23,7 @@ final class PaneScreenTray {
         boolean later;
         int laterCount;
         boolean wrap;
+        boolean mini;
         boolean back;
         boolean next;
         int bump;
@@ -51,6 +52,8 @@ final class PaneScreenTray {
         void pin();
 
         void wrap();
+
+        void mini();
 
         void backAfterSend();
 
@@ -93,7 +96,7 @@ final class PaneScreenTray {
         add(s.gitLabel, false, v -> actions.place("git"));
         add("Explorer", false, v -> actions.place("explorer"));
         if (!s.settings) {
-            add("Settings \u25be", s.pinned || s.later || s.laterCount > 0 || s.finding || s.watching || s.back || s.bump != 0, v -> actions.settings(true));
+            add("Settings \u25be", s.pinned || s.later || s.laterCount > 0 || s.finding || s.watching || s.back || s.mini || s.bump != 0, v -> actions.settings(true));
             return;
         }
         if (s.agent) add(s.reading ? "Screen" : "Transcript", false, v -> actions.flipTranscript());
@@ -102,6 +105,7 @@ final class PaneScreenTray {
         if (s.interactive) add(s.laterCount > 0 ? "Later (" + s.laterCount + ")" : "Later", s.later || s.laterCount > 0, v -> actions.later());
         add(s.pinned ? "Unpin" : "Pin", s.pinned, v -> actions.pin());
         if (!s.reading) add(s.wrap ? "Fit" : "Wrap", s.wrap, v -> actions.wrap());
+        add("Mini", s.mini, v -> actions.mini());
         add("Back after send", s.back && !s.next, v -> actions.backAfterSend());
         add("Next after send", s.back && s.next, v -> actions.nextAfterSend());
         if (nameBox != null) flow.addView(nameBox);

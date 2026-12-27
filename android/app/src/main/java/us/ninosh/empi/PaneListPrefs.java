@@ -17,6 +17,7 @@ final class PaneListPrefs {
     static final String BACK_AFTER_SEND = "pane-back-after-send";
     static final String SCREEN_WRAP = "screen-wrap";
     static final String SCREEN_BUMP = "screen-bump";
+    static final String PANE_MINI = "pane-mini";
     static final String SYSTEM_OPEN = "em-pi.system.open";
     static final String DESK_OPEN = "steward-desk-open";
     static final String STEWARD_MODEL = "steward-model";

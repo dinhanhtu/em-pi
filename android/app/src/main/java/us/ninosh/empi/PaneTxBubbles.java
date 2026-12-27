@@ -19,12 +19,15 @@ final class PaneTxBubbles {
     private final PaneTxPins pins;
     private final PaneTxVoice voice;
     private final String pane;
+    private final boolean mini;
 
     /** `pane` is the pane the session belongs to: the pictures an agent's reply names are files on its host. */
     PaneTxBubbles(Activity host, Palette p, String pane, PaneTxPins pins, PaneTxVoice voice) {
         this.host = host;
         this.p = p;
         this.pane = pane;
+        // the pinned messages of all panes have no pane and stay roomy: the web's .pane-mini only reaches the pane page
+        this.mini = pane != null && PaneMini.on(host);
         this.pins = pins;
         this.voice = voice;
         this.steps = new PaneTxSteps(host, p, pins);
@@ -33,7 +36,7 @@ final class PaneTxBubbles {
     /** What the list adds for one entry, margins included. */
     View entry(PaneTxEntry e) {
         View v;
-        LinearLayout.LayoutParams lp = UiKit.lp(-1, -2, 0, UiKit.dp(host, 8), 0, UiKit.dp(host, 8));
+        LinearLayout.LayoutParams lp = UiKit.lp(-1, -2, 0, gap(), 0, gap());
         if (PaneTxEntry.MARKER.equals(e.kind)) {
             TextView t = UiKit.text(host, "\u2014 " + e.text + " \u2014", 12, p.muted, false);
             t.setGravity(Gravity.CENTER);
@@ -47,22 +50,29 @@ final class PaneTxBubbles {
 
     View tools(List<PaneTxEntry> run) {
         View v = steps.group(run);
-        v.setLayoutParams(UiKit.lp(-1, -2, 0, UiKit.dp(host, 8), 0, UiKit.dp(host, 8)));
+        v.setLayoutParams(UiKit.lp(-1, -2, 0, gap(), 0, gap()));
         return v;
+    }
+
+    private int gap() {
+        return UiKit.dp(host, mini ? 5 : 8);
     }
 
     private View message(PaneTxEntry e) {
         boolean user = PaneTxEntry.USER.equals(e.kind);
         String text = e.truncated ? e.text + "\n\u2026 (truncated)" : e.text;
         LinearLayout box = UiKit.column(host);
-        box.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 10), UiKit.dp(host, 14), UiKit.dp(host, 10));
+        int across = UiKit.dp(host, mini ? 11 : 14);
+        int down = UiKit.dp(host, mini ? 7 : 10);
+        float size = mini ? 14 : 15;
+        box.setPadding(across, down, across, down);
         box.setBackground(bubble(user));
         PaneTxVoice.Vi vi = user ? null : voice.vi(e.id);
         // the agent's words are redrawn in place when VI turns them into Vietnamese and back
         LinearLayout words = UiKit.column(host);
         Runnable draw = () -> {
             words.removeAllViews();
-            new PaneReplyRender(host, p, () -> { }, pane).into(words, PaneReplyBlocks.parse(vi.shown(text)));
+            new PaneReplyRender(host, p, () -> { }, pane).size(size).into(words, PaneReplyBlocks.parse(vi.shown(text)));
             PaneTxFoot.selectable(words);
         };
         if (!user) {
@@ -71,7 +81,7 @@ final class PaneTxBubbles {
         } else {
             ComposeMode.Split sent = ComposeMode.split(text);
             if (sent.mode != null) box.addView(UiKit.chip(host, p, ComposeMode.label(sent.mode), p.blue, false), UiKit.lp(-2, -2, 0, 0, 0, UiKit.dp(host, 4)));
-            TextView body = UiKit.text(host, PaneReplySpans.build(PaneTxLogic.urlRuns(sent.body), p), 15, p.text, false);
+            TextView body = UiKit.text(host, PaneReplySpans.build(PaneTxLogic.urlRuns(sent.body), p), size, p.text, false);
             body.setTextIsSelectable(true);
             PaneReplySpans.linkTaps(body);
             box.addView(body);

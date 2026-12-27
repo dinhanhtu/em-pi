@@ -58,6 +58,11 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private String suggested;
     private boolean busy;
 
+    /** The pane page's compact message box (see {@link PaneMini}). */
+    void compact() {
+        field.compact();
+    }
+
     ComposeBox(Activity host, Palette p, Host card) {
         this(host, p, card, "");
     }

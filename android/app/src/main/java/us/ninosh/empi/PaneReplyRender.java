@@ -25,6 +25,13 @@ final class PaneReplyRender {
     private final Palette p;
     private final Runnable tap;
     private final String pane;
+    private float size = 15;
+
+    /** The text size of paragraphs, lists and quotes (the compact pane page reads 14). */
+    PaneReplyRender size(float sp) {
+        size = sp;
+        return this;
+    }
 
     /**
      * `tap` runs when prose is tapped away from a link: it folds the reply. A picture on the host is fetched through
@@ -87,12 +94,12 @@ final class PaneReplyRender {
         if (!PaneReplyInline.isHostPath(r.url)) {
             // A web address stays a link, so a reply cannot make the phone load it.
             boolean web = r.url.matches("(?i)^https?:.*");
-            return prose(Collections.singletonList(new PaneReplyInline.Run(r.text.isEmpty() ? r.url : r.text, 0, web ? r.url : null)), 15, p.text);
+            return prose(Collections.singletonList(new PaneReplyInline.Run(r.text.isEmpty() ? r.url : r.text, 0, web ? r.url : null)), size, p.text);
         }
         LinearLayout holder = UiKit.column(host);
         Runnable asText = () -> {
             holder.removeAllViews();
-            holder.addView(prose(Collections.singletonList(new PaneReplyInline.Run(name, PaneReplyInline.CODE, null)), 15, p.text));
+            holder.addView(prose(Collections.singletonList(new PaneReplyInline.Run(name, PaneReplyInline.CODE, null)), size, p.text));
         };
         if (pane == null) {
             asText.run();
@@ -106,7 +113,7 @@ final class PaneReplyRender {
     private View block(Block b) {
         switch (b.kind) {
             case HEADING: {
-                TextView t = prose(b.text, b.level == 1 ? 17 : b.level == 2 ? 16 : 15, p.text);
+                TextView t = prose(b.text, b.level == 1 ? 17 : b.level == 2 ? 16 : size, p.text);
                 t.setTypeface(t.getTypeface(), Typeface.BOLD);
                 t.setPadding(0, UiKit.dp(host, 4), 0, 0);
                 return t;
@@ -126,7 +133,7 @@ final class PaneReplyRender {
                 View bar = new View(host);
                 bar.setBackgroundColor(p.border);
                 row.addView(bar, new LinearLayout.LayoutParams(UiKit.dp(host, 3), ViewGroup.LayoutParams.MATCH_PARENT));
-                TextView t = prose(b.text, 15, p.muted);
+                TextView t = prose(b.text, size, p.muted);
                 t.setPadding(UiKit.dp(host, 10), 0, 0, 0);
                 row.addView(t);
                 return row;
@@ -138,7 +145,7 @@ final class PaneReplyRender {
             case CALLOUT:
                 return callout(b);
             default:
-                return body(b.text, 15, p.text);
+                return body(b.text, size, p.text);
         }
     }
 
@@ -171,10 +178,10 @@ final class PaneReplyRender {
         for (Item it : items) {
             LinearLayout row = UiKit.row(host);
             row.setGravity(Gravity.TOP);
-            TextView mark = UiKit.text(host, it.marker, 15, p.accentText, true);
+            TextView mark = UiKit.text(host, it.marker, size, p.accentText, true);
             mark.setMinWidth(UiKit.dp(host, 18));
             row.addView(mark);
-            row.addView(body(it.text, 15, p.text), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(body(it.text, size, p.text), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             col.addView(row, UiKit.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 16f * it.depth), UiKit.dp(host, 2), 0, 0));
         }
         return col;
@@ -220,7 +227,7 @@ final class PaneReplyRender {
         LinearLayout box = UiKit.column(host);
         box.setBackground(UiKit.shape(host, Palette.mix(hue, p.surface, 0.12f), 0, 0, 8));
         box.setPadding(UiKit.dp(host, 10), UiKit.dp(host, 4), UiKit.dp(host, 10), UiKit.dp(host, 6));
-        TextView title = UiKit.text(host, "\u25be " + b.text, 15, hue, true);
+        TextView title = UiKit.text(host, "\u25be " + b.text, size, hue, true);
         title.setMinHeight(UiKit.dp(host, 36));
         title.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout body = UiKit.column(host);

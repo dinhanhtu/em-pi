@@ -47,7 +47,8 @@ final class PaneStewStatusBar {
         if (status.isEmpty()) return;
         LinearLayout row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 8), UiKit.dp(host, 12), UiKit.dp(host, 8));
+        int down = PaneMini.dp(host, 8, 4);
+        row.setPadding(UiKit.dp(host, 12), down, UiKit.dp(host, 12), down);
         row.addView(PaneStewUi.statusChip(host, p, status), UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 8), 0));
         String hint = PaneStewLogic.statusHint(status, since, runStart, System.currentTimeMillis());
         TextView line = UiKit.text(host, hint, 12, p.muted, false);
