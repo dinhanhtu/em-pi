@@ -1,0 +1,21 @@
+/* Colour for the Panes list: a card shows its pane's state at the left edge, agent chips each get a hue, and the filter chips carry a faint tint. Needs-you cards keep the stronger .attention treatment from components.css. */
+.card:not(.attention):not(.failed):has(.chip.idle) { --state: var(--ok); }
+.card:not(.attention):not(.failed):has(.chip.working) { --state: var(--bad); }
+.card[class]:not(.attention):not(.failed):has(.chip.idle, .chip.working) {
+  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--state) 13%, transparent), transparent 62%);
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--state) 80%, transparent), var(--shadow-card), var(--glass-highlight);
+}
+
+.chip.idle { background: color-mix(in oklab, var(--ok) 16%, transparent); }
+.chip.working { background: color-mix(in oklab, var(--bad) 14%, transparent); }
+.chip.agent { --hue: var(--accent-text); background: color-mix(in oklab, var(--hue) 16%, transparent); color: var(--hue); font-weight: 600; }
+.chip.agent[data-agent="claude"] { --hue: light-dark(#8a5a0f, #f7b955); }
+.chip.agent[data-agent="agy"] { --hue: light-dark(#34509b, #a3b6f0); }
+
+.chips.scroll-row .chip-btn:not([aria-pressed="true"]), .project-chips .chip-btn:not([aria-pressed="true"]) {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  border-color: color-mix(in oklab, var(--accent-text) 30%, transparent);
+}
+.group-title { color: var(--accent-text); }
+.group-title::before { content: ""; flex: none; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-grad); }
+.group-title .sub { color: var(--muted); font-weight: 500; }

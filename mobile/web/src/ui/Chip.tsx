@@ -9,5 +9,5 @@ export const StatusChip = ({ status }: { status: Status }) => (
 );
 
 export const AgentChip = ({ agent, nested }: { agent: string; nested?: boolean }) => (
-  <span className="chip agent">{nested ? `${agent} · nvim` : agent}</span>
+  <span className="chip agent" data-agent={agent}>{nested ? `${agent} · nvim` : agent}</span>
 );
