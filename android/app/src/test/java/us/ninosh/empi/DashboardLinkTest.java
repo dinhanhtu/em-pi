@@ -21,5 +21,8 @@ public class DashboardLinkTest {
         assertEquals("https://s/#/stats", DashboardLink.of("https://s", null, "stats"));
         assertEquals("https://s/#/inbox", DashboardLink.of("https://s", null, "inbox"));
         assertEquals("https://s/", DashboardLink.of("https://s", "%1x", "http://evil"));
+        assertTrue(DashboardLink.validView("console/%1"));
+        assertEquals("https://s/", DashboardLink.of("https://s", null, "git/%1x"));
+        assertEquals("https://s/", DashboardLink.of("https://s", null, "console/../x"));
     }
 }

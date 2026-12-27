@@ -4,11 +4,13 @@
 // GET /api/panes/<id>/explorer/file?path=<rel>&tail=1 -> the same, but a file over 200 KB gives its last 200 KB (tail: true)
 // GET /api/panes/<id>/explorer/file?path=<rel>&download=1 -> the file's bytes as an attachment (the Android app saves it to Downloads)
 // GET /api/panes/<id>/explorer/file?path=<rel>&inline=1   -> an image file's bytes inline, for the file view's preview
+// GET /api/panes/<id>/explorer/image?path=<path> -> the picture a reply names, as bytes: a raster file in the project, ~/Pictures, the uploads or the temp folder (reply-image.ts)
 // GET /api/panes/<id>/explorer/find?q=<words>   -> {matches: [{path, name, kind}], truncated}: files and folders anywhere in the project
 // GET /api/panes/<id>/explorer/newest          -> {files: [{path, name, size, mtime}], truncated}: the files written last anywhere in the project, build output included; ?q= keeps those whose path holds every word
 // GET /api/panes/<id>/explorer/changed         -> {paths}: files git reports changed under the folder (a new folder ends in "/")
 // GET /api/panes/<id>/explorer/diff?path=<rel>  -> {diff, truncated}: that file's change since the last commit
-// Every path is resolved inside the pane's working folder; the browser never names an arbitrary host path.
+// Every path is resolved inside the pane's working folder; the browser never names an arbitrary host path (image is the one
+// route that reads outside it, for raster pictures in a few named folders only).
 
 import { PANE_ID_RE } from "./agents.ts";
 import { isAuthed } from "./auth.ts";
@@ -17,20 +19,13 @@ import { findInProject } from "./explorer-find.ts";
 import { newestInProject } from "./explorer-newest.ts";
 import { listExplorerDir, readExplorerFile, resolveExplorerDownload } from "./explorer-fs.ts";
 import { projectCwd } from "./pane-session.ts";
+import { imageMime, resolveReplyImage } from "./reply-image.ts";
 import { resolve } from "./screen.ts";
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 
-// Raster types the file view previews inline. SVG is left out on purpose: as a navigable same-origin
-// document it could run script, and an <img> only needs raster bytes anyway.
-const IMAGE_MIME: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
-  webp: "image/webp", avif: "image/avif", bmp: "image/bmp", ico: "image/x-icon",
-};
-const imageMime = (name: string): string | null => IMAGE_MIME[name.toLowerCase().split(".").pop() ?? ""] ?? null;
-
 export async function handleExplorer(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/explorer(?:\/(file|find|changed|diff|newest))?$/);
+  const m = url.pathname.match(/^\/api\/panes\/([^/]+)\/explorer(?:\/(file|find|changed|diff|newest|image))?$/);
   if (!m || req.method !== "GET") return null;
   if (!isAuthed(req, token)) return fail(401, "unauthorized");
 
@@ -41,6 +36,13 @@ export async function handleExplorer(req: Request, url: URL, token: string | nul
   const cwd = await projectCwd(r.pane, r.target);
   const relPath = url.searchParams.get("path") ?? "";
 
+  if (m[2] === "image") {
+    const out = resolveReplyImage(cwd, relPath);
+    if (!out.ok) return fail(out.status, out.error);
+    return new Response(Bun.file(out.file), {
+      headers: { "content-type": out.type, "content-length": String(out.size), "content-disposition": "inline", "cache-control": "no-store" },
+    });
+  }
   if (m[2] === "changed") return Response.json({ paths: await changedInFolder(cwd) });
   if (m[2] === "diff") {
     const out = resolveExplorerDownload(cwd, relPath);

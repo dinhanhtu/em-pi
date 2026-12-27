@@ -17,12 +17,17 @@ takes deep links). Its tabs:
   server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Tap the "waiting" /
   "needs approval" chip for the full-screen attention popup (approval, question, the reply, a message box with its own
   draft); its arrows and a sideways swipe walk the list, and "Next after send" goes on to the next pane after an answer.
-  The pane page itself still opens in the dashboard, which walks in its own order. Not native yet: Mermaid/KaTeX, shell
-  mode and the key row.
+  Tap a card's name to open the pane page natively (`PaneScreen`): the head with the state chip and the More tray
+  (Next, Console, Git and Explorer open the dashboard), the transcript with markdown, tool-call groups, search and
+  the sticky Session/Top bar, the steward status line, the message box and, for a shell pane, the terminal view with
+  the key pad; a swipe or Next walks the list in its order. Not native yet: transcript pins, Select text and Download .md,
+  Speak and VI/EN on a reply, sub-agent links, the steward's name suggestions and cards, Mini mode, Mermaid/KaTeX,
+  images in replies, and the notification tap (still opens the dashboard's pane page).
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.
-- **Look**: Original, Moderate or Colorful. The choice is one setting for the native screens and the web pages: the
+- **Look**: Aurora Glass (the default; the look of the pi-dash remote: a drifting aurora behind translucent glass cards,
+  native only), Original, Moderate or Colorful. The last three are one setting for the native screens and the web pages: the
   page reads it through the bridge ops `look` / `setLook` (the header's palette button cycles it), and the web CSS scales
   its tints with `--k` (0, 0.5, 1) just as `Look.tint` does natively.
 

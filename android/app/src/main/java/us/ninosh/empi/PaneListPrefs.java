@@ -13,6 +13,10 @@ final class PaneListPrefs {
     /** After a message is sent or a prompt answered in the attention popup, go to the next pane of the list; the web names it the same. */
     static final String NEXT_AFTER_SEND = "pane-next-after-send";
     static final String SWIPE_HINT = "em-pi.panes.swipeHintSeen";
+    static final String PANE_SWIPE_HINT = "em-pi.pane.swipeHintSeen";
+    static final String BACK_AFTER_SEND = "pane-back-after-send";
+    static final String SCREEN_WRAP = "screen-wrap";
+    static final String SCREEN_BUMP = "screen-bump";
     static final String SYSTEM_OPEN = "em-pi.system.open";
     static final String DESK_OPEN = "steward-desk-open";
     static final String STEWARD_MODEL = "steward-model";

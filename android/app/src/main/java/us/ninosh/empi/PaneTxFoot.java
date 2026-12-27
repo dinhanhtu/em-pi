@@ -1,0 +1,65 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
+
+/** What sits under a message, an opened result or a diff (web Bubbles.tsx EntryFoot): its time and a Copy button; and the selection that lets a reader copy part of a message. */
+final class PaneTxFoot {
+    private PaneTxFoot() {}
+
+    /** "Dec 27, 14:05" in the phone's language and zone; "" when there is no usable time. */
+    static String stamp(String ts) {
+        try {
+            return DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.getDefault()).format(Instant.parse(ts).atZone(ZoneId.systemDefault()));
+        } catch (DateTimeParseException e) {
+            return "";
+        }
+    }
+
+    /** `time` may be empty and `copy` null, but not both. */
+    static View row(Activity host, Palette p, String time, String copy) {
+        LinearLayout row = UiKit.row(host);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView when = UiKit.text(host, time, 12, p.muted, false);
+        row.addView(when, new LinearLayout.LayoutParams(0, -2, 1));
+        if (copy != null) {
+            Button b = PaneReplyCopy.button(host, p, "Copy", () -> copy);
+            b.setBackground(null);
+            b.setTextColor(p.muted);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            b.setMinWidth(UiKit.dp(host, 44));
+            row.addView(b, new LinearLayout.LayoutParams(-2, -2));
+        }
+        return row;
+    }
+
+    /** Every text in `v` can be pressed and held to select part of it; the buttons stay buttons. */
+    static void selectable(View v) {
+        if (v instanceof Button) return;
+        if (v instanceof TextView) ((TextView) v).setTextIsSelectable(true);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) selectable(g.getChildAt(i));
+        }
+    }
+
+    /** A centred line of small status text between the messages. */
+    static TextView note(Activity host, String text, int color) {
+        TextView t = UiKit.text(host, text, 13, color, false);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, UiKit.dp(host, 10), 0, UiKit.dp(host, 10));
+        return t;
+    }
+}

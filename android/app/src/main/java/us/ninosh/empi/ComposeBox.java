@@ -14,7 +14,9 @@ import java.util.List;
 /**
  * The message box of a pane card (web Composer): reply-mode chips, the box with ghost text from recent messages, @project
  * chips, attachments (a file, or the camera and recent pictures behind "+"), Later, saved messages, dictation and Send. A
- * refused send keeps the text and shows the server's words. The draft is kept per pane on this phone.
+ * refused send keeps the text and shows the server's words. The draft is kept per pane on this phone. On the pane page the box is
+ * made with a {@link PaneKeysMods}: it then has a Keys button that opens the quick keys under it ({@link PaneKeysDock}), and a letter
+ * typed with Ctrl or Alt armed is sent as that chord instead of landing in the box. {@link #onSent} tells the page a message went out.
  */
 final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.Use {
     /** What the card gives the box. */
@@ -45,8 +47,14 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final StewardAtProjects at;
     private final ComposeSnippets snippets;
     private final ComposeMic mic;
+    /** Null on a pane card: only the pane page has the key row. */
+    private final PaneKeysDock keys;
     private PaneInfo pane;
     private String restoredFor;
+    private String before = "";
+    /** Set while the box is changed by the code, not by typing: such a change is never a chord. */
+    private boolean quiet;
+    private Runnable sentListener;
     private String suggested;
     private boolean busy;
 
@@ -55,6 +63,11 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     }
 
     ComposeBox(Activity host, Palette p, Host card, String draftPrefix) {
+        this(host, p, card, draftPrefix, null, null);
+    }
+
+    /** The pane page's box: `mods` is shared with the page, `keySent` runs after a key of the row went through. */
+    ComposeBox(Activity host, Palette p, Host card, String draftPrefix, PaneKeysMods mods, Runnable keySent) {
         this.host = host;
         this.p = p;
         this.card = card;
@@ -92,7 +105,9 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         Button clip = UiKit.button(host, p, "\uD83D\uDCCE", UiKit.PLAIN, v -> attach.pick());
         clip.setMinWidth(UiKit.dp(host, 44));
         clip.setContentDescription("Attach a picture or file");
+        keys = mods == null ? null : new PaneKeysDock(host, p, mods, false, keySent);
         tools.addView(tray.plus());
+        if (keys != null) tools.addView(keys.toggle(), gap());
         tools.addView(clip, gap());
         tools.addView(later, gap());
         tools.addView(snippets.button(), gap());
@@ -105,6 +120,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         root.addView(note, UiKit.wide(host, 4));
         root.addView(error, UiKit.wide(host, 4));
         root.addView(tools, UiKit.wide(host, 6));
+        if (keys != null) root.addView(keys.view(), UiKit.wide(host, 6));
         root.addView(tray.view(), UiKit.wide(host, 6));
         root.addView(snippets.list(), UiKit.wide(host, 6));
         hit.setVisibility(View.GONE);
@@ -115,6 +131,12 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     /** The card is gone: stop the microphone if it is listening. */
     void release() {
         mic.release();
+        if (keys != null) keys.release();
+    }
+
+    /** `r` runs after a message went out (not one kept for later): the page's Back or Next after send. */
+    void onSent(Runnable r) {
+        sentListener = r;
     }
 
     private void pickMode(String mode) {
@@ -165,9 +187,10 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     public void update(PaneInfo next, long now) {
         pane = next;
         root.setVisibility(next.agent == null ? View.GONE : View.VISIBLE);
+        if (keys != null) keys.pane(next.id);
         if (!next.id.equals(restoredFor)) {
             restoredFor = next.id;
-            field.setText(store.draft(draftPrefix + next.id, now));
+            quietly(() -> field.setText(store.draft(draftPrefix + next.id, now)));
             chips.show(store.mode(next.id));
         }
         field.setHint(next.needsYou() ? "Reply to " + next.title() : "Message " + next.title());
@@ -181,7 +204,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     void suggest(String text) {
         if (!field.getText().toString().trim().isEmpty() || text == null) return;
         suggested = text;
-        field.setText(text);
+        quietly(() -> field.setText(text));
         field.setSelection(text.length());
         field.requestFocus();
         buttons();
@@ -191,8 +214,22 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         return field.getText().toString().trim().isEmpty() && attach.empty();
     }
 
+    private void quietly(Runnable change) {
+        quiet = true;
+        change.run();
+        quiet = false;
+    }
+
     private void typed() {
         String text = field.getText().toString();
+        String was = before;
+        before = text;
+        if (keys != null && !quiet && keys.typed(was, text)) {
+            // The letter went to the pane as a chord: the box keeps what it had.
+            quietly(() -> field.setText(was));
+            field.setSelection(was.length());
+            return;
+        }
         if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(draftPrefix + pane.id, text, System.currentTimeMillis());
         at.update(text);
         buttons();
@@ -222,7 +259,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
 
     private void add(String words) {
         String old = field.getText().toString();
-        field.setText(old.trim().isEmpty() ? words : old.replaceAll("\\s+$", "") + " " + words);
+        quietly(() -> field.setText(old.trim().isEmpty() ? words : old.replaceAll("\\s+$", "") + " " + words));
         field.setSelection(field.getText().length());
         field.requestFocus();
     }
@@ -263,6 +300,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
             say(null);
             card.changed();
             buttons();
+            if (sentListener != null) sentListener.run();
         });
     }
 

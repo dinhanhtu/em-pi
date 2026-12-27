@@ -50,6 +50,21 @@ final class PaneQueuePanel implements PaneSection {
         PaneQueueFeed.listen(redraw);
     }
 
+    /** The pane page opens and shuts the panel from its Settings chip, so the panel's own button goes. */
+    void useOutsideToggle() {
+        toggle.setVisibility(View.GONE);
+    }
+
+    boolean isOpen() {
+        return open;
+    }
+
+    void setOpen(boolean on) {
+        open = on;
+        if (open) PaneQueueFeed.refresh(host, System.currentTimeMillis(), true, true);
+        render();
+    }
+
     /** The card is gone: stop listening to the shared feed. */
     void release() {
         PaneQueueFeed.unlisten(redraw);

@@ -1,5 +1,6 @@
 package us.ninosh.empi;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -9,10 +10,12 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -26,12 +29,17 @@ public final class NativeHomeActivity extends Activity {
 
     private Palette p;
     private int appliedLook;
+    private FrameLayout stage;
+    private AuroraView aurora;
     private LinearLayout root;
     private LinearLayout bar;
     private FrameLayout content;
     private PanesScreen panes;
     private InboxScreen inbox;
     private PollingScreen current;
+    private PaneScreen pane;
+    private String paneId;
+    private List<String> paneOrder;
     private boolean resumed;
     private String barKey = "";
 
@@ -43,8 +51,9 @@ public final class NativeHomeActivity extends Activity {
             finish();
             return;
         }
-        appliedLook = Look.get(this);
+        appliedLook = Look.selected(this);
         p = Look.palette(this);
+        stage = new FrameLayout(this);
         root = UiKit.column(this);
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -94,8 +103,10 @@ public final class NativeHomeActivity extends Activity {
         inbox = new InboxScreen(this, p, () -> openDashboard(DashboardLink.EXTRA_VIEW, "inbox"), this::tabs);
         content.addView(panes.view());
         content.addView(inbox.view());
-        root.setBackgroundColor(p.bg);
-        setContentView(root);
+        stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        dress();
+        setContentView(stage);
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         barColors();
         select(panes);
 
@@ -117,20 +128,36 @@ public final class NativeHomeActivity extends Activity {
         }
         resumed = true;
         // the look may have been changed by the dashboard page meanwhile
-        if (Look.get(this) != appliedLook) applyLook();
-        current.show();
+        if (Look.selected(this) != appliedLook) applyLook();
+        if (pane != null) pane.show();
+        else current.show();
+    }
+
+    // Before API 33 the system calls this; from 33 the registered callback handles back.
+    @Override
+    @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation") // API 33+ goes through the registered callback instead
+    public void onBackPressed() {
+        back();
+    }
+
+    private void back() {
+        if (pane == null) finish();
+        else if (!pane.back()) closePane();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
         if (current != null) current.hide();
+        if (pane != null) pane.hide();
         panes.stopSteward();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (pane != null) pane.release();
         if (panes != null) panes.shutdown();
         super.onDestroy();
     }
@@ -156,16 +183,29 @@ public final class NativeHomeActivity extends Activity {
         tabs();
     }
 
+    /** The backdrop: the aurora behind clear screens in the glass look, else the page colour. */
+    private void dress() {
+        if (aurora != null) stage.removeView(aurora);
+        aurora = null;
+        if (p.glass) {
+            aurora = new AuroraView(this, p);
+            stage.addView(aurora, 0, new FrameLayout.LayoutParams(-1, -1));
+        }
+        root.setBackgroundColor(p.page);
+        stage.setBackgroundColor(p.bg);
+    }
+
     /** The colours of the chrome and of both screens, from the current look and night mode. */
     private void applyLook() {
-        appliedLook = Look.get(this);
+        appliedLook = Look.selected(this);
         p = Look.palette(this);
-        root.setBackgroundColor(p.bg);
+        dress();
         barKey = "";
         barColors();
         panes.relook(p);
         inbox.relook(p);
         tabs();
+        if (pane != null) showPane(paneId, paneOrder);
     }
 
     @SuppressWarnings("deprecation")
@@ -215,7 +255,51 @@ public final class NativeHomeActivity extends Activity {
     }
 
     private void openPane(String id) {
-        openDashboard(Notices.EXTRA_PANE, id);
+        showPane(id, panes.walkOrder());
+    }
+
+    /** One pane's own page over the tabs. A walk to a neighbour makes a new page, so nothing of the old pane's sections carries over. */
+    private void showPane(String id, List<String> order) {
+        boolean first = pane == null;
+        if (!first) {
+            pane.release();
+            content.removeView(pane.view());
+        } else {
+            if (current != null) current.hide();
+            panes.stopSteward();
+        }
+        paneId = id;
+        paneOrder = order;
+        pane = new PaneScreen(this, p, id, order, new PaneScreen.Hooks() {
+            @Override
+            public void back() {
+                closePane();
+            }
+
+            @Override
+            public void open(String next, List<String> walk) {
+                showPane(next, walk);
+            }
+
+            @Override
+            public void dashboard(String view) {
+                openDashboard(DashboardLink.EXTRA_VIEW, view);
+            }
+        });
+        panes.view().setVisibility(View.GONE);
+        inbox.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        content.addView(pane.view());
+        if (resumed) pane.show();
+    }
+
+    private void closePane() {
+        if (pane == null) return;
+        pane.release();
+        content.removeView(pane.view());
+        pane = null;
+        bar.setVisibility(View.VISIBLE);
+        select(current);
     }
 
     /** The dashboard (a page of it when `extra` names one) over this screen; Home stays below it. */

@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
-import { type Align, type Block, SINGLE_MATH, anchorOf, outline, parseBlocks, singleMath, splitCallouts, splitUrls, tintOf } from "../markdown.ts";
+import { type Align, type Block, SINGLE_MATH, anchorOf, imageOf, outline, parseBlocks, singleMath, splitCallouts, splitUrls, tintOf } from "../markdown.ts";
 import { fenceLang } from "../logic.ts";
 import { diagramOf } from "../diagrams.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { MathBlock, MathInline } from "./Math.tsx";
 import { PathCode } from "./PathCode.tsx";
+import { ReplyImage } from "./ReplyImage.tsx";
 import { chatPane, pathOfCode, splitPaths } from "../pathLogic.ts";
 
 // A small subset on purpose: fenced code, math, headings, lists, quotes, tables, links, `code`, **bold** and *italic*.
 // Built as React nodes, never as HTML, so agent output cannot inject markup.
-const INLINE = new RegExp(`(\`[^\`\\n]+\`|\\$\\$(?:(?!\\$\\$)[^\\n])+\\$\\$|${SINGLE_MATH.source}|\\*\\*[^*\\n]+\\*\\*|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*\\n]*\\*)`, "g");
+const INLINE = new RegExp(`(\`[^\`\\n]+\`|\\$\\$(?:(?!\\$\\$)[^\\n])+\\$\\$|${SINGLE_MATH.source}|\\*\\*[^*\\n]+\\*\\*|<img\\s[^>]*>|!\\[[^\\]\\n]*\\]\\([^)\\s]+\\)|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*\\n]*\\*)`, "g");
 const LINK = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/;
 const FILE_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
@@ -44,6 +45,8 @@ function inline(text: string, key: string, files?: FileLinks): ReactNode[] {
     const tex1 = singleMath(part);
     if (tex1 !== null) return tinted(tex1, k) ?? <MathInline key={k} tex={tex1.trim()} delim="$" />;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={k}>{inline(part.slice(2, -2), k, files)}</strong>;
+    const image = imageOf(part);
+    if (image) return <ReplyImage key={k} pane={chatPane(location.hash)} src={image.src} alt={image.alt} />;
     const link = LINK.exec(part);
     if (link) return <a key={k} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
     const rel = files && FILE_LINK.exec(part);

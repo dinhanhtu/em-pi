@@ -264,14 +264,7 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public List<String> walk() {
-                List<String> ids = new ArrayList<>();
-                if (order == null) return ids;
-                for (String row : order) {
-                    if (row.startsWith("group:")) continue;
-                    PaneInfo pane = PanesScreen.this.pane(row);
-                    if (pane != null && pane.agent != null) ids.add(row);
-                }
-                return ids;
+                return walkOrder();
             }
 
             @Override
@@ -285,6 +278,18 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             }
         });
         popup.show(paneId);
+    }
+
+    /** The agent panes in the order the list shows them: what a swipe on a pane's page steps through. */
+    List<String> walkOrder() {
+        List<String> ids = new ArrayList<>();
+        if (order == null) return ids;
+        for (String row : order) {
+            if (row.startsWith("group:")) continue;
+            PaneInfo pane = pane(row);
+            if (pane != null && pane.agent != null) ids.add(row);
+        }
+        return ids;
     }
 
     private PaneInfo pane(String id) {

@@ -1,0 +1,194 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/** A session's transcript, the body of a pane page (web TranscriptBody.tsx): totals bar, messages that follow the end while the reader is there, older ones above, the newest merged in every few seconds. */
+final class PaneTxView implements PaneTxModel.Listener {
+    private static final long LIVE_MS = 4000;
+
+    private final Activity host;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final PaneTxModel model;
+    private final FrameLayout root;
+    private final PaneTxFollow follow;
+    private final LinearLayout head;
+    private final PaneTxList list;
+    private final LinearLayout foot;
+    private final TextView parent;
+    private final PaneTxBar bar;
+    private final PaneTxCopyAll copyAll;
+    private final PaneTxSearch search;
+    private final Runnable tick = this::tick;
+    private Palette p;
+    private Button latest;
+    private boolean live;
+    private boolean shown;
+
+    PaneTxView(Activity host, Palette p) {
+        this.host = host;
+        this.p = p;
+        model = new PaneTxModel(host, this);
+        root = new FrameLayout(host);
+        search = new PaneTxSearch(host, p, at -> model.load(at, PaneTxModel.Mode.START));
+        LinearLayout col = UiKit.column(host);
+        parent = UiKit.text(host, "", 13, p.accentText, false);
+        parent.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 8), UiKit.dp(host, 14), UiKit.dp(host, 8));
+        parent.setVisibility(View.GONE);
+        bar = new PaneTxBar(host, p, this::top, () -> search.open(model.id()));
+        copyAll = new PaneTxCopyAll(host, p);
+        ScrollView scroll = new ScrollView(host);
+        LinearLayout content = UiKit.column(host);
+        int side = UiKit.dp(host, 12);
+        content.setPadding(side, UiKit.dp(host, 8), side, UiKit.dp(host, 72));
+        head = UiKit.column(host);
+        LinearLayout items = UiKit.column(host);
+        list = new PaneTxList(host, p, items);
+        foot = UiKit.column(host);
+        content.addView(head);
+        content.addView(items);
+        content.addView(foot);
+        scroll.addView(content);
+        col.addView(parent);
+        col.addView(bar.view());
+        col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(search.view(), new FrameLayout.LayoutParams(-1, -1));
+        follow = new PaneTxFollow(host, scroll, content, this::reached);
+        makeLatest();
+        paint();
+    }
+
+    View view() {
+        return root;
+    }
+
+    /** A different session starts over; the same one is left as it is. */
+    void open(String sessionId, boolean isLive) {
+        live = isLive;
+        if (sessionId.equals(model.id())) return;
+        model.reset(sessionId);
+        copyAll.setSession(sessionId);
+        follow.followEnd();
+        list.reset();
+        refresh();
+        model.load(null, PaneTxModel.Mode.REPLACE);
+    }
+
+    void show() {
+        shown = true;
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+    }
+
+    void hide() {
+        shown = false;
+        handler.removeCallbacks(tick);
+    }
+
+    void release() {
+        hide();
+        search.release();
+    }
+
+    /** Closes the search if it is open; false when there was nothing to close, so the page may go back. */
+    boolean back() {
+        if (!search.isOpen()) return false;
+        search.close();
+        return true;
+    }
+
+    void relook(Palette next) {
+        p = next;
+        list.relook(p);
+        bar.relook(p);
+        copyAll.relook(p);
+        search.relook(p);
+        root.removeView(latest);
+        makeLatest();
+        paint();
+        refresh();
+    }
+
+    private void paint() {
+        root.setBackgroundColor(p.page);
+        parent.setTextColor(p.accentText);
+    }
+
+    private void makeLatest() {
+        latest = UiKit.button(host, p, "Latest", UiKit.PRIMARY, v -> {
+            model.forgetAutoLoads();
+            model.load(null, PaneTxModel.Mode.REPLACE);
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, UiKit.dp(host, 12), UiKit.dp(host, 14));
+        // Under the search panel, over the messages.
+        root.addView(latest, 1, lp);
+        latest.setVisibility(View.GONE);
+    }
+
+    /** With older messages not loaded, the session's real first message, not just the oldest one loaded. */
+    private void top() {
+        if (model.cursor != null) model.load(0L, PaneTxModel.Mode.START);
+        else follow.scrollToTop();
+    }
+
+    private void tick() {
+        if (!shown) return;
+        if (live && model.later == null && !model.gone) model.load(null, PaneTxModel.Mode.MERGE);
+        handler.postDelayed(tick, LIVE_MS);
+    }
+
+    @Override
+    public void changed(PaneTxModel.Mode how) {
+        if (how == PaneTxModel.Mode.REPLACE) follow.followEnd();
+        else if (how == PaneTxModel.Mode.START) follow.startAtTop();
+        else if (how == PaneTxModel.Mode.OLDER) follow.holdPlace();
+        refresh();
+        if (model.error == null && !model.gone) model.pageBackIfSparse();
+    }
+
+    /** Reaching the top reads on backwards by itself. */
+    private void reached(PaneTxLogic.Ends ends) {
+        Long older = follow.userMoved() ? PaneTxLogic.olderOnTop(ends, model.cursor, model.busy, model.gone) : null;
+        if (older != null) model.load(older, PaneTxModel.Mode.OLDER);
+        chrome();
+    }
+
+    private void chrome() {
+        latest.setVisibility(follow.away() || model.later != null ? View.VISIBLE : View.GONE);
+        if (model.entries.isEmpty()) bar.view().setVisibility(View.GONE);
+        else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy);
+        boolean sub = model.page != null && model.page.parentId != null;
+        parent.setVisibility(sub ? View.VISIBLE : View.GONE);
+        if (sub) parent.setText(model.page.parentLine());
+    }
+
+    private void refresh() {
+        head.removeAllViews();
+        foot.removeAllViews();
+        if (model.error != null) head.addView(PaneTxFoot.note(host, "Could not load transcript: " + model.error, p.bad));
+        if (!model.entries.isEmpty()) head.addView(copyAll.view(), UiKit.lp(-2, -2, 0, 0, 0, UiKit.dp(host, 8)));
+        if (model.cursor != null) head.addView(more("Load earlier", model.cursor, PaneTxModel.Mode.OLDER), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
+        list.draw(model.entries);
+        if (model.gone && !model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "This session is no longer there \u2014 these are its last messages.", p.muted));
+        if (model.later != null) foot.addView(more("Load later", model.later, PaneTxModel.Mode.LATER), UiKit.lp(-1, -2, 0, UiKit.dp(host, 8), 0, 0));
+        if (model.page != null && model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "Nothing to show yet.", p.muted));
+        if (model.busy && model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "Loading\u2026", p.muted));
+        chrome();
+    }
+
+    private Button more(String label, Long at, PaneTxModel.Mode mode) {
+        Button b = UiKit.button(host, p, label, UiKit.PLAIN, v -> model.load(at, mode));
+        b.setEnabled(!model.busy);
+        return b;
+    }
+}

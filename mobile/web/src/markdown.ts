@@ -252,3 +252,15 @@ export function splitUrls(text: string): UrlPart[] {
   if (at < text.length) out.push({ text: text.slice(at) });
   return out;
 }
+
+/** The `src` and alt text of a picture a reply writes as `<img src="..." alt="...">` or `![alt](src)`, or null for anything else. */
+export function imageOf(part: string): { src: string; alt: string } | null {
+  const md = /^!\[([^\]\n]*)\]\(([^)\s]+)\)$/.exec(part);
+  if (md) return { src: md[2]!, alt: md[1]! };
+  if (!/^<img\s[^>]*>$/i.test(part)) return null;
+  const attr = (name: string) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(part);
+  const src = attr("src");
+  const alt = attr("alt");
+  const from = src?.[1] ?? src?.[2];
+  return from ? { src: from, alt: alt?.[1] ?? alt?.[2] ?? "" } : null;
+}

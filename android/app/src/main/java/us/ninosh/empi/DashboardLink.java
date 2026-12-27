@@ -9,11 +9,25 @@ final class DashboardLink {
     private DashboardLink() {}
 
     static boolean validView(String view) {
-        return "stats".equals(view) || "inbox".equals(view) || "projects".equals(view);
+        if ("stats".equals(view) || "inbox".equals(view) || "projects".equals(view)) return true;
+        return place(view) != null;
+    }
+
+    /** A pane's Console, Git or Explorer page, named "console/<pane id>"; null for anything else. */
+    private static String[] place(String view) {
+        if (view == null) return null;
+        int cut = view.indexOf('/');
+        if (cut < 0) return null;
+        String page = view.substring(0, cut);
+        String id = view.substring(cut + 1);
+        boolean known = "console".equals(page) || "git".equals(page) || "explorer".equals(page);
+        return known && PaneIds.valid(id) ? new String[] {page, id} : null;
     }
 
     static String of(String server, String pane, String view) {
         if (PaneIds.valid(pane)) return server + "/#/pane/" + Uri.encode(pane);
+        String[] at = place(view);
+        if (at != null) return server + "/#/" + at[0] + "/" + Uri.encode(at[1]);
         return validView(view) ? server + "/#/" + view : server + "/";
     }
 }
