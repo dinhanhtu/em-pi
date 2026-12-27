@@ -148,6 +148,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         compose.release();
         ghost.release();
         queue.release();
+        replyFoot.release();
     }
 
     @Override

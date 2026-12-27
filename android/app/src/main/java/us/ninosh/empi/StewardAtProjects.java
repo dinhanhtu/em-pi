@@ -15,10 +15,15 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** "ask to @em-pi ...": once the text ends in "@", the project folders that fit what follows it, as chips that finish the name (web/src/atProjects.ts). */
+/**
+ * "ask to @em-pi ...": once the text ends in "@", the project folders that fit what follows it, as chips that finish the name
+ * (web/src/atProjects.ts). Used under the steward's Ask box and under a pane's message box; `onText` gets the finished text.
+ */
 final class StewardAtProjects {
     private static final Pattern AT = Pattern.compile("(^|\\s)@([^\\s@]*)$");
     private static final int LIMIT = 6;
+    /** Panes open and close while a card lives, and the chips list open ones first: the list is read again once it is this old. */
+    private static final long STALE_MS = 60_000;
 
     /** One project folder as `GET /api/projects` lists it; `open` is the panes already working in it. */
     static final class Project {
@@ -40,6 +45,7 @@ final class StewardAtProjects {
     private final LinearLayout row;
     private List<Project> list = new ArrayList<>();
     private boolean fetching;
+    private long loadedAt;
     private String text = "";
 
     StewardAtProjects(Activity host, Palette p, Consumer<String> onText) {
@@ -98,7 +104,7 @@ final class StewardAtProjects {
             view.setVisibility(View.GONE);
             return;
         }
-        if (list.isEmpty() && !fetching) load();
+        if ((list.isEmpty() || System.currentTimeMillis() - loadedAt > STALE_MS) && !fetching) load();
         draw(prefix);
     }
 
@@ -114,7 +120,10 @@ final class StewardAtProjects {
             return out;
         }, (got, e) -> {
             fetching = false;
-            if (got != null) list = got;
+            if (got != null) {
+                list = got;
+                loadedAt = System.currentTimeMillis();
+            }
             String prefix = prefix(text);
             if (prefix != null) draw(prefix);
         });

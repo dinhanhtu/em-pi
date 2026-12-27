@@ -2,8 +2,10 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.provider.MediaStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +22,8 @@ import java.util.List;
 final class ComposePicker {
     /** The request code the host's onActivityResult passes to {@link #deliver}. */
     static final int REQUEST = 4417;
+    /** The request code of the camera; {@link #deliver} takes it too, so the host needs nothing more. */
+    static final int CAMERA = 4419;
 
     private static final String[] TYPES = {
         "image/*", "application/pdf", "text/*", "application/json", "application/msword",
@@ -35,6 +39,9 @@ final class ComposePicker {
 
     // One picker is open at a time; if the process is killed meanwhile the pick is lost, as in the WebView's own chooser.
     private static Listener waiting;
+    // The camera writes into this file; deliver has no Context of its own to check it with.
+    private static Uri shot;
+    private static Context shotContext;
 
     private ComposePicker() {}
 
@@ -50,13 +57,39 @@ final class ComposePicker {
         }
     }
 
-    /** Hands a picker result to whoever asked; false when the request code is not this picker's. */
+    /** Opens the camera app for one photo; false when the phone has none (the listener is not called then). */
+    static boolean camera(Activity host, Listener listener) {
+        Uri out = CameraShots.create(host);
+        if (out == null) return false;
+        Intent take = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, out)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        take.setClipData(ClipData.newRawUri("photo", out)); // the grant goes to the clip's uris
+        shot = out;
+        shotContext = host.getApplicationContext();
+        waiting = listener;
+        try {
+            host.startActivityForResult(take, CAMERA);
+            return true;
+        } catch (RuntimeException e) {
+            waiting = null;
+            shot = null;
+            shotContext = null;
+            return false;
+        }
+    }
+
+    /** Hands a picker or camera result to whoever asked; false when the request code is not ours. */
     static boolean deliver(int requestCode, int resultCode, Intent data) {
-        if (requestCode != REQUEST) return false;
+        if (requestCode != REQUEST && requestCode != CAMERA) return false;
         Listener l = waiting;
         waiting = null;
         List<Uri> uris = new ArrayList<>();
-        if (resultCode == Activity.RESULT_OK && data != null) {
+        if (requestCode == CAMERA) {
+            // A cancelled or crashed camera app leaves an empty file: that is no photo.
+            if (resultCode == Activity.RESULT_OK && shot != null && shotContext != null && CameraShots.taken(shotContext, shot)) uris.add(shot);
+            shot = null;
+            shotContext = null;
+        } else if (resultCode == Activity.RESULT_OK && data != null) {
             ClipData clip = data.getClipData();
             if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
             else if (data.getData() != null) uris.add(data.getData());

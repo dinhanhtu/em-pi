@@ -8,125 +8,109 @@ import android.widget.LinearLayout;
 import android.widget.Spinner;
 
 import org.json.JSONArray;
-import org.json.JSONObject;
+import org.json.JSONException;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * Reads the steward's reports aloud with the phone's own voice (web/src/speech.ts, StewardTalk's VoiceSettings): speed and
- * voice are chosen once for every report, and a change is tried out at once. A phone with no speech engine says so instead of staying silent.
+ * Reads the steward's reports aloud through the shared {@link Speaker} (web/src/speech.ts, StewardTalk's VoiceSettings), so they
+ * obey the same voice and speed as a card's Speak button: speed and voice are chosen once, and a change is tried out at once.
+ * A phone with no speech engine and a host with no voice says so instead of staying silent.
  */
 final class StewardVoice {
     static final String SAMPLE = "This is how the steward sounds.";
-    private static final List<String> RATES = Arrays.asList("1", "1.15", "1.3", "1.5", "1.75", "2");
-    private static final String DEFAULT_RATE = "1.3";
 
     /** The speed and voice pickers, or the note that there is no voice. */
     final LinearLayout settings;
     private final Activity host;
     private final Palette p;
     private final Runnable changed;
-    private final Speech speech;
-    private boolean ready;
-    private boolean reading;
-    private int utterance;
+    private final Speaker speaker;
+    private final Runnable listener = this::speakerChanged;
     private final List<String> voiceNames = new ArrayList<>();
+    private String drawn;
 
-    /** `changed` runs when `reading()` flips, so the speaker button can follow. */
+    /** `changed` runs when `reading()` flips or a voice comes up, so the speaker button can follow. */
     StewardVoice(Activity host, Palette p, Runnable changed) {
         this.host = host;
         this.p = p;
         this.changed = changed;
         settings = UiKit.column(host);
-        speech = new Speech(host, event -> host.runOnUiThread(() -> end(event)));
-        Bg.run(host, () -> {
-            boolean ok = "ready".equals(speech.awaitState());
-            return ok ? speech.voices(Locale.getDefault().toLanguageTag()) : null;
-        }, (voices, e) -> {
-            ready = voices != null;
-            draw(voices);
-        });
+        speaker = Speaker.shared(host);
+        speaker.listen(listener);
+        draw();
     }
 
     boolean available() {
-        return ready;
+        return speaker.can();
     }
 
     boolean reading() {
-        return reading;
+        return speaker.speaking(this);
     }
 
-    /** The end of an utterance arrives as a pushed event; only the last one started ends the reading. */
-    private void end(String event) {
-        try {
-            if (new JSONObject(event).optString("id").equals("steward-" + utterance) && reading) {
-                reading = false;
-                changed.run();
-            }
-        } catch (org.json.JSONException ignored) {
-            // an event that is not ours
-        }
-    }
-
-    /** Reads `text` now, replacing what is being read. Nothing happens when the phone has no voice. */
-    void speak(String text) {
-        if (!ready || text == null || text.isEmpty()) return;
-        reading = true;
-        String id = "steward-" + (++utterance);
-        speech.setRate(Float.parseFloat(rate()));
-        speech.speak(text, Locale.getDefault().toLanguageTag(), false, id, PaneListPrefs.text(host, PaneListPrefs.VOICE_NAME, ""));
+    private void speakerChanged() {
+        draw();
         changed.run();
+    }
+
+    /** Reads `text` now, replacing what is being read. Nothing happens when there is no voice. */
+    void speak(String text) {
+        speaker.speak(this, text);
     }
 
     /** The speaker button: stops what is being read, or reads `text`. */
     void toggle(String text) {
-        if (reading) stop();
+        if (reading()) stop();
         else speak(text);
     }
 
     void stop() {
-        speech.stop();
-        if (reading) {
-            reading = false;
-            changed.run();
-        }
+        speaker.stop();
     }
 
+    /** Leaving the screen for good: the reader itself stays, it is shared with the cards. */
     void shutdown() {
-        speech.shutdown();
+        speaker.unlisten(listener);
+        if (reading()) speaker.stop();
     }
 
-    private String rate() {
-        String r = PaneListPrefs.text(host, PaneListPrefs.RATE, DEFAULT_RATE);
-        return RATES.contains(r) ? r : DEFAULT_RATE;
-    }
-
-    private void draw(String voicesJson) {
+    private void draw() {
+        boolean device = speaker.deviceReady();
+        boolean hostVoice = speaker.hostVoice();
+        String key = device + "," + hostVoice + "," + speaker.deviceSettled();
+        if (key.equals(drawn)) return;
+        drawn = key;
         settings.removeAllViews();
-        if (voicesJson == null) {
-            settings.addView(UiKit.text(host, "This phone has no speech voice, so reports are shown but not read aloud.", 13, p.muted, false), UiKit.wide(host, 6));
+        if (!device && !hostVoice) {
+            if (speaker.deviceSettled()) settings.addView(UiKit.text(host, "This phone has no speech voice, so reports are shown but not read aloud.", 13, p.muted, false), UiKit.wide(host, 6));
             return;
         }
         List<String> rates = new ArrayList<>();
-        for (String r : RATES) rates.add("1".equals(r) ? "Normal" : r + "\u00d7");
+        for (String r : Speaker.RATES) rates.add("1".equals(r) ? "Normal" : r + "\u00d7");
+        int rateAt = Speaker.RATES.indexOf(Speaker.rateChoice(host));
         settings.addView(UiKit.text(host, "Speed", 13, p.muted, false), UiKit.wide(host, 8));
-        settings.addView(picker(rates, RATES.indexOf(rate()), i -> PaneListPrefs.setText(host, PaneListPrefs.RATE, RATES.get(i))), UiKit.wide(host, 2));
+        settings.addView(picker(rates, rateAt, i -> PaneListPrefs.setText(host, PaneListPrefs.RATE, Speaker.RATES.get(i))), UiKit.wide(host, 2));
         List<String> labels = new ArrayList<>();
         labels.add("Best available");
         voiceNames.clear();
         voiceNames.add("");
+        if (hostVoice) {
+            voiceNames.add(ServerVoice.NAME);
+            labels.add("Natural voice (from the host)");
+        }
         try {
-            JSONArray vs = new JSONArray(voicesJson);
+            JSONArray vs = new JSONArray(speaker.deviceVoices());
             for (int i = 0; i < vs.length(); i++) {
-                voiceNames.add(vs.getJSONObject(i).getString("name"));
+                String name = vs.getJSONObject(i).getString("name");
                 labels.add(vs.getJSONObject(i).getString("label"));
+                voiceNames.add(name);
             }
-        } catch (org.json.JSONException e) {
-            voiceNames.subList(1, voiceNames.size()).clear();
-            labels.subList(1, labels.size()).clear();
+        } catch (JSONException e) {
+            // a voice list that cannot be read offers no phone voices
+            voiceNames.subList(hostVoice ? 2 : 1, voiceNames.size()).clear();
+            labels.subList(hostVoice ? 2 : 1, labels.size()).clear();
         }
         if (labels.size() < 3) return; // one voice is no choice
         settings.addView(UiKit.text(host, "Voice", 13, p.muted, false), UiKit.wide(host, 8));

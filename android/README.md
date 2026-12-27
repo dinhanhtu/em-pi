@@ -11,10 +11,11 @@ takes deep links). Its tabs:
 
 - **Panes**: the pane list (polled every 3 s) with the system strip, the steward desk (report, ask, settings),
   search, agents / by-project / collapse / model filters, project chips with swipe, and per card the status chip,
-  notes, usage, activity, the last reply (collapse, translate, copy, pin), approvals, questions, the message box
-  (modes, saved messages, later, attach, mic, queue) and Pin / Name / Close. Tap a card's head to open the pane in
-  the dashboard. Not native yet: Speak, Mermaid/KaTeX, the camera strip, the @project picker, shell mode and the key
-  row, the attention popup and the prev/next pane walk.
+  notes, usage, activity, the last reply (collapse, translate, copy, pin, Speak), approvals, questions, the message box
+  (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue) and Pin /
+  Name / Close. Tap a card's head to open the pane in the dashboard. Speak reads with the host's natural voice when the
+  server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Not native yet:
+  Mermaid/KaTeX, shell mode and the key row, the attention popup and the prev/next pane walk.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

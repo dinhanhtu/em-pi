@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.view.Gravity;
@@ -81,6 +82,29 @@ final class ComposeAttach {
             if (uris.isEmpty()) fail("The picker gave no file. Try again, or pick from Gallery or Files.");
             for (Uri u : uris) upload(u);
         });
+    }
+
+    /** Opens the camera; the photo goes up like a picked file. */
+    void shoot() {
+        error = null;
+        boolean opened = ComposePicker.camera(host, uris -> {
+            if (uris.isEmpty()) fail("The camera gave no picture. Try again, or pick from Gallery or Files.");
+            for (Uri u : uris) upload(u);
+        });
+        if (!opened) fail("This phone has no camera app to open. Pick from Gallery or Files.");
+    }
+
+    /** Attaches a picture the server already has, by its path and without uploading it again (the web's choose). */
+    void add(String path, Bitmap thumb) {
+        error = null;
+        for (ComposeUpload.Sent s : files) {
+            if (s.path.equals(path)) {
+                render();
+                return;
+            }
+        }
+        files.add(new ComposeUpload.Sent(path, path.substring(path.lastIndexOf('/') + 1), thumb));
+        render();
     }
 
     private void upload(Uri uri) {

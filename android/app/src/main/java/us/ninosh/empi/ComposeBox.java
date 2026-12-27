@@ -12,9 +12,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The message box of a pane card (web Composer): reply-mode chips, the box with ghost text from recent messages, attachments,
- * Later, saved messages, dictation and Send. A refused send keeps the text and shows the server's words. The draft is kept per
- * pane on this phone.
+ * The message box of a pane card (web Composer): reply-mode chips, the box with ghost text from recent messages, @project
+ * chips, attachments (a file, or the camera and recent pictures behind "+"), Later, saved messages, dictation and Send. A
+ * refused send keeps the text and shows the server's words. The draft is kept per pane on this phone.
  */
 final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.Use {
     /** What the card gives the box. */
@@ -39,6 +39,8 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final TextView error;
     private final Button later;
     private final ComposeAttach attach;
+    private final ComposeTray tray;
+    private final StewardAtProjects at;
     private final ComposeSnippets snippets;
     private final ComposeMic mic;
     private PaneInfo pane;
@@ -55,10 +57,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         chips = new ComposeModeChips(host, p, this::pickMode);
         field = new ComposeField(host, p, "");
         field.recent(store.recent());
-        field.changed(() -> {
-            if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(pane.id, field.getText().toString(), System.currentTimeMillis());
-            buttons();
-        });
+        field.changed(this::typed);
         sendBtn = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> tapSend());
         hit = UiKit.text(host, "", 13, p.accentText, false);
         hit.setOnClickListener(v -> field.accept());
@@ -70,6 +69,12 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         note = UiKit.text(host, "", 12, p.muted, false);
         error = UiKit.text(host, "", 13, p.bad, false);
         attach = new ComposeAttach(host, p, this::buttons);
+        tray = new ComposeTray(host, p, attach);
+        at = new StewardAtProjects(host, p, next -> {
+            field.setText(next);
+            field.setSelection(next.length());
+            field.requestFocus(); // a tap on a chip must not take the keyboard away
+        });
         later = UiKit.button(host, p, "Later", UiKit.PLAIN, v -> defer());
         mic = new ComposeMic(host, p, store, this);
         snippets = new ComposeSnippets(host, p, store, this);
@@ -80,17 +85,20 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         Button clip = UiKit.button(host, p, "\uD83D\uDCCE", UiKit.PLAIN, v -> attach.pick());
         clip.setMinWidth(UiKit.dp(host, 44));
         clip.setContentDescription("Attach a picture or file");
-        tools.addView(clip);
+        tools.addView(tray.plus());
+        tools.addView(clip, gap());
         tools.addView(later, gap());
         tools.addView(snippets.button(), gap());
         tools.addView(mic.view(), gap());
         root.addView(chips.view());
         root.addView(line, UiKit.wide(host, 6));
         root.addView(hit, UiKit.wide(host, 4));
+        root.addView(at.view, UiKit.wide(host, 6));
         root.addView(attach.view());
         root.addView(note, UiKit.wide(host, 4));
         root.addView(error, UiKit.wide(host, 4));
         root.addView(tools, UiKit.wide(host, 6));
+        root.addView(tray.view(), UiKit.wide(host, 6));
         root.addView(snippets.list(), UiKit.wide(host, 6));
         hit.setVisibility(View.GONE);
         note.setVisibility(View.GONE);
@@ -176,7 +184,15 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         return field.getText().toString().trim().isEmpty() && attach.empty();
     }
 
+    private void typed() {
+        String text = field.getText().toString();
+        if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(pane.id, text, System.currentTimeMillis());
+        at.update(text);
+        buttons();
+    }
+
     private void buttons() {
+        tray.taken(attach.paths());
         boolean blank = empty();
         sendBtn.setText(pane != null && pane.needsYou() ? "Reply" : "Send");
         sendBtn.setEnabled(!busy && !attach.busy() && !blank);

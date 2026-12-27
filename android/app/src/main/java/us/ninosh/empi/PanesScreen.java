@@ -92,6 +92,7 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     /** The activity is going away: the speech engine is released too. */
     void shutdown() {
         if (desk != null) desk.shutdown();
+        Speaker.release();
     }
 
     @Override

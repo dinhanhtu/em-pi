@@ -14,8 +14,9 @@ import java.io.IOException;
 import java.net.URLEncoder;
 
 /**
- * Pin, VI and Copy for the reply a card shows (web ReplyFoot.tsx + useVi.ts). Slot: right-aligned row directly under
- * the reply. A pin looks up the session's newest assistant message when tapped, since the card only has the reply's text.
+ * Pin, VI, Speak and Copy for the reply a card shows (web ReplyFoot.tsx + useVi.ts + SpeakButton.tsx). Slot: right-aligned row
+ * directly under the reply. A pin looks up the session's newest assistant message when tapped, since the card only has the reply's text.
+ * Speak reads the text on show (the Vietnamese one while VI is on) through the shared {@link Speaker}.
  */
 final class PaneReplyFoot implements PaneSection {
     private final Activity host;
@@ -23,6 +24,11 @@ final class PaneReplyFoot implements PaneSection {
     private final LinearLayout row;
     private final Button pin;
     private final Button vi;
+    private final Button speak;
+    private final Speaker speaker;
+    private final Runnable speakerListener = this::showSpeak;
+    private String speakFor = "";
+    private boolean speakable;
     private String paneId = "";
     private String project = "";
     private boolean pinned;
@@ -38,10 +44,45 @@ final class PaneReplyFoot implements PaneSection {
         row.setGravity(Gravity.END);
         pin = UiKit.button(host, p, "Pin", UiKit.PLAIN, v -> togglePin());
         vi = UiKit.button(host, p, "VI", UiKit.PLAIN, v -> toggleVi());
+        speaker = Speaker.shared(host);
+        speak = UiKit.button(host, p, "Speak", UiKit.PLAIN, v -> toggleSpeak());
         row.addView(pin);
         row.addView(vi);
+        row.addView(speak);
         row.addView(PaneReplyCopy.button(host, p, "Copy", reply::text));
         row.setVisibility(View.GONE);
+        speaker.listen(speakerListener);
+    }
+
+    /** The card is going away: its listener is dropped, and it stops reading if it was the one being read. */
+    void release() {
+        speaker.unlisten(speakerListener);
+        if (speaker.speaking(this)) speaker.stop();
+    }
+
+    /** What the card shows right now: the translation while VI is on and current, else the reply. */
+    private String shown() {
+        String text = reply.text();
+        return viOn && viText != null && text.equals(viFrom) ? viText : text;
+    }
+
+    private void toggleSpeak() {
+        if (speaker.speaking(this)) speaker.stop();
+        else speaker.speak(this, SpeakText.spoken(shown()));
+    }
+
+    /** Absent when there is nothing to read or no voice to read it with. */
+    private void showSpeak() {
+        String text = shown();
+        // the poll calls this for every card, and a long reply is not worth rewriting to words each time
+        if (!text.equals(speakFor)) {
+            speakFor = text;
+            speakable = !SpeakText.spoken(text).isEmpty();
+        }
+        speak.setVisibility(speaker.can() && speakable ? View.VISIBLE : View.GONE);
+        boolean reading = speaker.speaking(this);
+        speak.setText(reading ? "Stop" : "Speak");
+        speak.setContentDescription(reading ? "Stop reading this message" : "Read this message aloud");
     }
 
     @Override
@@ -54,6 +95,7 @@ final class PaneReplyFoot implements PaneSection {
         paneId = pane.id;
         project = pane.project();
         row.setVisibility(reply.text().isEmpty() ? View.GONE : View.VISIBLE);
+        showSpeak();
         // the effect in useVi.ts: while VI is on, a new reply is translated as it arrives
         if (viOn && !translating && !reply.text().equals(viFrom)) translate();
     }
@@ -96,6 +138,7 @@ final class PaneReplyFoot implements PaneSection {
     private void show() {
         vi.setText(viOn ? "EN" : "VI");
         reply.translation(viOn ? viFrom : null, viOn ? viText : null);
+        showSpeak();
     }
 
     private void togglePin() {
