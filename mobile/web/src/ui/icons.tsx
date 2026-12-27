@@ -12,6 +12,7 @@ export const TasksIcon = () => svg(<><path d="M9 6h11M9 12h11M9 18h11" /><path d
 export const StatsIcon = () => svg(<><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></>);
 export const BellIcon = ({ on }: { on: boolean }) => svg(<><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />{!on && <path d="m4 4 16 16" />}</>);
 export const ThemeIcon = () => svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>);
+export const LookIcon = () => svg(<><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.2-.7-1-.2-2.3 1.2-2.3H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" /></>);
 export const PaperclipIcon = () => svg(<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7" />);
 export const CameraIcon = () => svg(<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>);
 export const MicIcon = () => svg(<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>);

@@ -1,8 +1,22 @@
 # em-pi Android app
 
-A thin shell around the em-pi mobile dashboard: a WebView plus a pairing screen. Plain Java, no AppCompat; the only
+A shell around the em-pi mobile dashboard: a WebView, a pairing screen and two native screens (Panes, Inbox). Plain Java, no AppCompat; the only
 library is Google's code scanner (`play-services-code-scanner`), which scans in a Play services screen, so the app
 needs no camera permission and has no camera code. Needs Google Play services. The other library is `androidx.webkit`, for the page bridge below.
+
+## Native home and the look
+
+The launcher opens `NativeHomeActivity` (`MainActivity` stays the pairing screen and the WebView dashboard, and still
+takes deep links). Its tabs:
+
+- **Panes**: the pane list (polled every 3 s) with search, agents-only, the Approve/Deny and Yes/No buttons and a
+  message box per pane. Tap a card to open the pane in the dashboard.
+- **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
+  routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
+- **Dashboard**: the WebView, for everything else.
+- **Look**: Original, Moderate or Colorful. The choice is one setting for the native screens and the web pages: the
+  page reads it through the bridge ops `look` / `setLook` (the header's palette button cycles it), and the web CSS scales
+  its tints with `--k` (0, 0.5, 1) just as `Look.tint` does natively.
 
 ## How it pairs
 

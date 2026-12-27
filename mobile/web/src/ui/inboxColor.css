@@ -6,13 +6,13 @@
 [data-page="inbox"] > .card[data-track="PC notice"]:not(.attention):not(.failed) { --hue: light-dark(#1b7c83, #6df0e4); }
 [data-page="inbox"] > .card[style*="opacity"]:not(.attention):not(.failed) { --hue: var(--ok); }
 [data-page="inbox"] > .card:not(.attention):not(.failed) {
-  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) 23%, transparent), transparent 60%);
-  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) 100%, transparent), var(--shadow-card), var(--glass-highlight);
+  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent), transparent 60%);
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 [data-page="inbox"] > .card:not(.attention):not(.failed) > .project { color: var(--hue); }
 [data-page="inbox"] > .card[aria-label="Autopilot"]:not(.attention):not(.failed) { --hue: var(--accent-text); }
 [data-page="inbox"] > .section-label { color: var(--accent-text); font-weight: 600; }
 [data-page="inbox"] > .actions[aria-label="Project"] button:not(.primary) {
-  background: color-mix(in oklab, var(--accent) 23%, transparent);
-  border-color: color-mix(in oklab, var(--accent-text) 45%, transparent);
+  background: color-mix(in oklab, var(--accent) calc(23% * var(--k, 1)), transparent);
+  border-color: color-mix(in oklab, var(--accent-text) calc(45% * var(--k, 1)), transparent);
 }

@@ -24,8 +24,9 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
 
+        <!-- What the launcher opens: the native Panes and Inbox screens, or the pairing screen of MainActivity until the app is paired. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".NativeHomeActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|layoutDirection|locale|colorMode|uiMode"
             android:exported="true"
             android:launchMode="singleTop"
@@ -34,6 +35,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|layoutDirection|locale|colorMode|uiMode"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
             <!-- The QR code from the Wording repo names the Reply helper to use; the app asks before saving it. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

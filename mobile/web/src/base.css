@@ -21,7 +21,7 @@
   --accent-2: #62c6bf; /* Venice Green */
   --accent-fg: #0d1a0a;
   --accent-text: light-dark(#1a7444, #afd472); /* Diamine Green */
-  --glow: 0 2px 14px color-mix(in oklab, var(--accent) 28%, transparent);
+  --glow: 0 2px 14px color-mix(in oklab, var(--accent) calc(28% * var(--k, 1)), transparent);
   --user-border: light-dark(rgba(26, 116, 68, 0.22), rgba(175, 212, 114, 0.24));
   --radius: 20px;
   --screen-fg: light-dark(#1a1a1a, #d8dee6);
@@ -41,18 +41,18 @@
   --font-sans: "Mona Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
 
   --backdrop-dark:
-    radial-gradient(78% 58% at 10% 8% var(--in-oklab), rgba(175, 226, 98, 0.50), transparent 66%),
-    radial-gradient(66% 52% at 90% 14% var(--in-oklab), rgba(60, 220, 208, 0.52), transparent 62%),
-    radial-gradient(58% 48% at 64% 48% var(--in-oklab), rgba(255, 210, 90, 0.26), transparent 60%),
-    radial-gradient(80% 60% at 22% 92% var(--in-oklab), rgba(130, 150, 255, 0.50), transparent 68%),
-    radial-gradient(62% 52% at 86% 86% var(--in-oklab), rgba(50, 190, 120, 0.48), transparent 64%),
+    radial-gradient(78% 58% at 10% 8% var(--in-oklab), rgba(175, 226, 98, calc(0.50 * var(--k, 1))), transparent 66%),
+    radial-gradient(66% 52% at 90% 14% var(--in-oklab), rgba(60, 220, 208, calc(0.52 * var(--k, 1))), transparent 62%),
+    radial-gradient(58% 48% at 64% 48% var(--in-oklab), rgba(255, 210, 90, calc(0.26 * var(--k, 1))), transparent 60%),
+    radial-gradient(80% 60% at 22% 92% var(--in-oklab), rgba(130, 150, 255, calc(0.50 * var(--k, 1))), transparent 68%),
+    radial-gradient(62% 52% at 86% 86% var(--in-oklab), rgba(50, 190, 120, calc(0.48 * var(--k, 1))), transparent 64%),
     linear-gradient(155deg var(--in-oklab), #0a1412 0%, #0f1a22 46%, #0f1320 100%);
   --backdrop-light:
-    radial-gradient(76% 56% at 10% 8% var(--in-oklab), rgba(120, 230, 180, 0.95), transparent 62%),
-    radial-gradient(66% 54% at 90% 12% var(--in-oklab), rgba(110, 225, 235, 0.95), transparent 60%),
-    radial-gradient(58% 48% at 68% 46% var(--in-oklab), rgba(255, 228, 110, 0.80), transparent 62%),
-    radial-gradient(76% 56% at 20% 90% var(--in-oklab), rgba(160, 170, 250, 0.72), transparent 64%),
-    radial-gradient(60% 50% at 88% 88% var(--in-oklab), rgba(165, 225, 90, 0.72), transparent 60%),
+    radial-gradient(76% 56% at 10% 8% var(--in-oklab), rgba(120, 230, 180, calc(0.95 * var(--k, 1))), transparent 62%),
+    radial-gradient(66% 54% at 90% 12% var(--in-oklab), rgba(110, 225, 235, calc(0.95 * var(--k, 1))), transparent 60%),
+    radial-gradient(58% 48% at 68% 46% var(--in-oklab), rgba(255, 228, 110, calc(0.80 * var(--k, 1))), transparent 62%),
+    radial-gradient(76% 56% at 20% 90% var(--in-oklab), rgba(160, 170, 250, calc(0.72 * var(--k, 1))), transparent 64%),
+    radial-gradient(60% 50% at 88% 88% var(--in-oklab), rgba(165, 225, 90, calc(0.72 * var(--k, 1))), transparent 60%),
     linear-gradient(155deg var(--in-oklab), #e4f3ea 0%, #e2eef6 48%, #ebe8f6 100%);
   --backdrop: var(--backdrop-dark);
 
@@ -62,6 +62,9 @@
 
   --accent-grad: linear-gradient(135deg var(--in-oklab), var(--accent), var(--accent-2));
 }
+/* How much of the colourful tint shows: the Look button picks 0 (original), 0.5 (moderate) or 1 (colourful). */
+:root[data-look="moderate"] { --k: 0.5; }
+:root[data-look="original"] { --k: 0; }
 @supports (background: linear-gradient(in oklab, white, black)) {
   :root { --in-oklab: in oklab; }
 }
@@ -193,7 +196,7 @@ a { color: var(--accent-text); }
 .bottom-nav a { flex: 1; min-height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); text-decoration: none; font-size: 12px; transition: color 150ms ease; }
 .bottom-nav a svg { width: 24px; height: 24px; }
 .bottom-nav a[aria-current="page"] { color: var(--accent-text); font-weight: 600; }
-.bottom-nav a[aria-current="page"] svg { filter: drop-shadow(0 0 8px color-mix(in oklab, var(--accent) 45%, transparent)); }
+.bottom-nav a[aria-current="page"] svg { filter: drop-shadow(0 0 8px color-mix(in oklab, var(--accent) calc(45% * var(--k, 1)), transparent)); }
 .bottom-nav .count { position: absolute; transform: translate(14px, -14px); background: var(--warn); color: #111; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 18px; padding: 0 5px; text-align: center; }
 .bottom-nav .tab { position: relative; display: contents; }
 .notice { color: var(--muted); text-align: center; padding: 32px 8px; }

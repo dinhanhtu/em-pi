@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { appBridge } from "../appBridge.ts";
+import { initLook } from "../look.ts";
+import { LookButton } from "./LookButton.tsx";
 import { ThemeIcon } from "./icons.tsx";
 
 type Theme = "auto" | "light" | "dark";
@@ -27,6 +29,7 @@ function apply(t: Theme) {
 }
 
 export function initTheme(): void {
+  initLook();
   apply((localStorage.getItem(KEY) as Theme | null) ?? "auto");
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", syncThemeColor);
 }
@@ -40,8 +43,11 @@ export function ThemeButton() {
     setTheme(next);
   };
   return (
-    <button className="icon-btn" aria-label={`Theme: ${theme}. Tap to change`} title={`Theme: ${theme}`} onClick={cycle}>
-      <ThemeIcon />
-    </button>
+    <>
+      <LookButton />
+      <button className="icon-btn" aria-label={`Theme: ${theme}. Tap to change`} title={`Theme: ${theme}`} onClick={cycle}>
+        <ThemeIcon />
+      </button>
+    </>
   );
 }

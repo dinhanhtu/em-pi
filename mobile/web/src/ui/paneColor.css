@@ -2,19 +2,19 @@
 .card:not(.attention):not(.failed):has(.chip.idle) { --state: var(--ok); }
 .card:not(.attention):not(.failed):has(.chip.working) { --state: var(--bad); }
 .card[class]:not(.attention):not(.failed):has(.chip.idle, .chip.working) {
-  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--state) 25%, transparent), transparent 62%);
-  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--state) 100%, transparent), var(--shadow-card), var(--glass-highlight);
+  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--state) calc(25% * var(--k, 1)), transparent), transparent 62%);
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--state) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 
-.chip.idle { background: color-mix(in oklab, var(--ok) 30%, transparent); }
-.chip.working { background: color-mix(in oklab, var(--bad) 27%, transparent); }
-.chip.agent { --hue: var(--accent-text); background: color-mix(in oklab, var(--hue) 30%, transparent); color: var(--hue); font-weight: 600; }
+.chip.idle { background: color-mix(in oklab, var(--ok) calc(30% * var(--k, 1)), transparent); }
+.chip.working { background: color-mix(in oklab, var(--bad) calc(27% * var(--k, 1)), transparent); }
+.chip.agent { --hue: var(--accent-text); background: color-mix(in oklab, var(--hue) calc(30% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }
 .chip.agent[data-agent="claude"] { --hue: light-dark(#8a5a0f, #ffc94d); }
 .chip.agent[data-agent="agy"] { --hue: light-dark(#34509b, #b4c6ff); }
 
 .chips.scroll-row .chip-btn:not([aria-pressed="true"]), .project-chips .chip-btn:not([aria-pressed="true"]) {
-  background: color-mix(in oklab, var(--accent) 23%, transparent);
-  border-color: color-mix(in oklab, var(--accent-text) 45%, transparent);
+  background: color-mix(in oklab, var(--accent) calc(23% * var(--k, 1)), transparent);
+  border-color: color-mix(in oklab, var(--accent-text) calc(45% * var(--k, 1)), transparent);
 }
 .group-title { color: var(--accent-text); }
 .group-title::before { content: ""; flex: none; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-grad); }

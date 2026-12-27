@@ -1,5 +1,6 @@
 package us.ninosh.empi;
 
+import android.content.Context;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +13,8 @@ import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.Collections;
 import java.util.concurrent.ExecutorService;
@@ -50,6 +53,8 @@ final class AppBridge implements WebViewCompat.WebMessageListener {
     private final ExecutorService quick = Executors.newSingleThreadExecutor();
     private final ExecutorService slow = Executors.newSingleThreadExecutor();
     private volatile JavaScriptReplyProxy page;
+    // The look lives in the app's preferences, which the Host (about the paired server) does not reach; the asking WebView's context does.
+    private volatile Context context;
     private String bound;
 
     AppBridge(Host host, Speech speech, Recorder recorder) {
@@ -98,6 +103,7 @@ final class AppBridge implements WebViewCompat.WebMessageListener {
         AppMessage request = AppMessage.parse(message.getData());
         if (request == null) return;
         page = reply;
+        context = view.getContext().getApplicationContext();
         (slow(request.op) ? slow : quick).execute(() -> answer(request, reply));
     }
 
@@ -124,8 +130,26 @@ final class AppBridge implements WebViewCompat.WebMessageListener {
         });
     }
 
+    /** {@code {look: 0|1|2}}: the look the native screens use, so the page can follow it. */
+    private JSONObject lookValue() {
+        try {
+            return new JSONObject().put("look", Look.get(context));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private JSONObject setLook(JSONObject args) {
+        int look = args == null ? -1 : args.optInt("look", -1);
+        if (!Look.valid(look)) throw new IllegalArgumentException("Unknown look.");
+        Look.set(context, look);
+        return lookValue();
+    }
+
     private Object run(String op, JSONArray a) {
         switch (op) {
+            case "look": return lookValue();
+            case "setLook": return setLook(a.optJSONObject(0));
             case "notify.get": return host.notificationsOn();
             case "notify.set": host.setNotifications(a.optBoolean(0)); return null;
             case "prefs.get": return host.notifyPrefs();

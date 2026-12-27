@@ -1,0 +1,183 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+/**
+ * What the launcher opens: the native Panes and Inbox screens. Every other page is the dashboard in {@link MainActivity},
+ * which this activity starts on top of itself. Until the app is paired there is nothing to show, so the pairing screen of
+ * MainActivity comes instead.
+ */
+public final class NativeHomeActivity extends Activity {
+    private static final int REQ_NOTIFY = 2;
+
+    private Palette p;
+    private int appliedLook;
+    private LinearLayout root;
+    private LinearLayout bar;
+    private FrameLayout content;
+    private PanesScreen panes;
+    private InboxScreen inbox;
+    private PollingScreen current;
+    private boolean resumed;
+    private String barKey = "";
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (Session.server(this) == null) {
+            startActivity(new Intent(this, MainActivity.class));
+            finish();
+            return;
+        }
+        appliedLook = Look.get(this);
+        p = Look.palette(this);
+        root = UiKit.column(this);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+        bar = UiKit.row(this);
+        int pad = UiKit.dp(this, 8);
+        bar.setPadding(pad, pad, pad, pad / 2);
+        root.addView(bar);
+        content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        panes = new PanesScreen(this, p, this::openPane, this::tabs);
+        inbox = new InboxScreen(this, p, () -> openDashboard(DashboardLink.EXTRA_VIEW, "inbox"), this::tabs);
+        content.addView(panes.view());
+        content.addView(inbox.view());
+        root.setBackgroundColor(p.bg);
+        setContentView(root);
+        barColors();
+        select(panes);
+
+        if (Session.wanted(this)) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+            }
+            EventService.start(this);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // back from the pairing screen without pairing: nothing to show, and finishing here ends the loop with it
+        if (Session.server(this) == null) {
+            finish();
+            return;
+        }
+        resumed = true;
+        // the look may have been changed by the dashboard page meanwhile
+        if (Look.get(this) != appliedLook) applyLook();
+        current.show();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        if (current != null) current.hide();
+        super.onPause();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (root != null) applyLook();
+    }
+
+    private void select(PollingScreen next) {
+        if (current != null && resumed) current.hide();
+        current = next;
+        panes.view().setVisibility(next == panes ? View.VISIBLE : View.GONE);
+        inbox.view().setVisibility(next == inbox ? View.VISIBLE : View.GONE);
+        if (resumed) next.show();
+        tabs();
+    }
+
+    /** The colours of the chrome and of both screens, from the current look and night mode. */
+    private void applyLook() {
+        appliedLook = Look.get(this);
+        p = Look.palette(this);
+        root.setBackgroundColor(p.bg);
+        barKey = "";
+        barColors();
+        panes.relook(p);
+        inbox.relook(p);
+        tabs();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void barColors() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            c.setSystemBarsAppearance(p.dark ? 0 : light, light);
+        } else {
+            getWindow().setStatusBarColor(p.bg);
+            getWindow().setNavigationBarColor(p.bg);
+            View d = getWindow().getDecorView();
+            int flags = d.getSystemUiVisibility();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+            d.setSystemUiVisibility(p.dark ? flags & ~light : flags | light);
+        }
+    }
+
+    /** The top bar; made again only when a label or the selection changed, so a poll does not flicker it. */
+    private void tabs() {
+        String panesLabel = label("Panes", panes.badge());
+        String inboxLabel = label("Inbox", inbox.badge());
+        String key = panesLabel + "|" + inboxLabel + "|" + (current == panes);
+        if (key.equals(barKey)) return;
+        barKey = key;
+        bar.removeAllViews();
+        tab(panesLabel, current == panes, v -> select(panes));
+        tab(inboxLabel, current == inbox, v -> select(inbox));
+        tab("Dashboard", false, v -> openDashboard(null, null));
+        tab("Look", false, v -> Look.pick(this, this::applyLook));
+    }
+
+    private static String label(String name, int badge) {
+        return badge > 0 ? name + " " + badge : name;
+    }
+
+    private void tab(String label, boolean selected, View.OnClickListener onClick) {
+        Button b = UiKit.button(this, p, label, selected ? UiKit.PRIMARY : UiKit.PLAIN, onClick);
+        b.setMinWidth(0);
+        b.setTextSize(14);
+        int pad = UiKit.dp(this, 6);
+        b.setPadding(pad, 0, pad, 0);
+        LinearLayout.LayoutParams l = UiKit.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 3), 0, UiKit.dp(this, 3), 0);
+        l.weight = 1f;
+        bar.addView(b, l);
+    }
+
+    private void openPane(String id) {
+        openDashboard(Notices.EXTRA_PANE, id);
+    }
+
+    /** The dashboard (a page of it when `extra` names one) over this screen; Home stays below it. */
+    private void openDashboard(String extra, String value) {
+        Intent open = new Intent(this, MainActivity.class);
+        if (extra != null) open.putExtra(extra, value).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(open);
+    }
+}

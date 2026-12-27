@@ -1,0 +1,76 @@
+package us.ninosh.empi;
+
+/**
+ * Every colour the native screens use, taken from the web dashboard's palette (web/src/base.css: Sanzo Wada pairs, the
+ * dark tone for light surfaces and the pale tone for dark ones) and scaled by the look's tint, the same multiplier the web
+ * CSS calls {@code --k}. At tint 0 a card is its plain surface colour: no stripe, no wash.
+ */
+final class Palette {
+    final boolean dark;
+    final float k;
+
+    final int bg;
+    final int surface;
+    final int border;
+    final int text;
+    final int muted;
+    final int accent;
+    final int accentFg;
+    final int accentText;
+    final int ok;
+    final int warn;
+    final int bad;
+    final int teal;
+    final int amber;
+    final int blue;
+
+    Palette(boolean dark, float tint) {
+        this.dark = dark;
+        this.k = tint;
+        bg = dark ? 0xFF090D12 : 0xFFEAF0F2;
+        // The web's translucent surface, already laid over its background.
+        surface = dark ? 0xFF152426 : 0xFFF7FAF5;
+        text = dark ? 0xFFEDF1F5 : 0xFF12171E;
+        muted = dark ? 0xFF9DA8B6 : 0xFF4B5563;
+        accent = 0xFFAFD472;
+        accentFg = 0xFF0D1A0A;
+        accentText = dark ? 0xFFAFD472 : 0xFF1A7444;
+        ok = dark ? 0xFF5FD391 : 0xFF1A7444;
+        warn = dark ? 0xFFFFB037 : 0xFF8A5A0F;
+        bad = dark ? 0xFFFF7A73 : 0xFFA62C37;
+        teal = dark ? 0xFF6DF0E4 : 0xFF1B7C83;
+        amber = dark ? 0xFFFFC94D : 0xFF8A5A0F;
+        blue = dark ? 0xFFB4C6FF : 0xFF34509B;
+        border = mix(accentText, surface, 0.20f);
+    }
+
+    /** `top` laid over `base` with the given opacity. */
+    static int mix(int top, int base, float amount) {
+        float a = Math.max(0f, Math.min(1f, amount));
+        return 0xFF000000 | channel(top, base, a, 16) | channel(top, base, a, 8) | channel(top, base, a, 0);
+    }
+
+    private static int channel(int top, int base, float a, int shift) {
+        int c = Math.round(((top >> shift) & 0xFF) * a + ((base >> shift) & 0xFF) * (1 - a));
+        return c << shift;
+    }
+
+    /** A wash of `hue` on the card surface, as strong as `strength` times the tint. */
+    int wash(int hue, float strength) {
+        return mix(hue, surface, strength * k);
+    }
+
+    /** The hue of an agent's chip, as in the web's paneColor.css: claude amber, agy blue, the rest the accent. */
+    int agent(String agent) {
+        if ("claude".equals(agent)) return amber;
+        if ("agy".equals(agent)) return blue;
+        return accentText;
+    }
+
+    /** A pane's state colour: attention warns, idle is ok, working is the web's red. */
+    int state(String status) {
+        if ("attention".equals(status)) return warn;
+        if ("idle".equals(status)) return ok;
+        return bad;
+    }
+}
