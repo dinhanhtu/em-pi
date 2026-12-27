@@ -524,7 +524,8 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .pane-account-ask { min-height: 44px; margin-top: 6px; padding: 0 14px; }
 .steward-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 6px 0; }
 .steward-actions > button, .steward-actions > .pane-model { min-height: 44px; }
-.steward-actions > .pane-model { flex: 1 1 100%; }
+.steward-actions > .pane-model, .steward-actions .name-box { flex: 1 1 100%; }
+.steward-actions .agent-menu summary { min-height: 44px; display: inline-flex; align-items: center; }
 .pane-account-error { color: var(--bad); }
 .pane-account { gap: 0; padding-top: 0; padding-bottom: 0; }
 .pane-account-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; border-radius: 0; background: transparent; text-align: left; }

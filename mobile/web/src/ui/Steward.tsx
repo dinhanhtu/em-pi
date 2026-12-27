@@ -9,9 +9,11 @@ import { StatusChip } from "./Chip.tsx";
 import { ChevronIcon, SpeakerIcon } from "./icons.tsx";
 import { statusHint } from "../statusHint.ts";
 import { PaneAccount as AccountDetails } from "./PaneAccount.tsx";
+import { AgentControls } from "./AgentControls.tsx";
 import { PaneAccountActions } from "./PaneAccountActions.tsx";
 import { PaneModel } from "./PaneModel.tsx";
-import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
+import { PaneName } from "./PaneName.tsx";
+import { StewardReport, StewardSwitches, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
 import { useSteward } from "./useSteward.ts";
 
 interface Props {
@@ -22,6 +24,12 @@ interface Props {
   runStart?: number | null;
   git: Pane["git"];
   agent: string | null;
+  /** The name the pane carries, empty when it has none: `name` above is what to call it either way. */
+  given: string;
+  onRename: (next: string) => Promise<unknown>;
+  /** A Rex pane's agent can be closed but not started again. */
+  closeOnly: boolean;
+  onAct: (path: "new" | "resume" | "restart" | "close") => Promise<{ paneClosed?: boolean } | undefined>;
 }
 
 /**
@@ -30,7 +38,7 @@ interface Props {
  * words that a cheap model writes on request (or when a run ends) and that can be read aloud. A typed or spoken question
  * is answered from the same facts. The steward only reports: it types nothing into the pane.
  */
-export function Steward({ paneId, name, status, since, runStart, git, agent }: Props) {
+export function Steward({ paneId, name, status, since, runStart, git, agent, given, onRename, closeOnly, onAct }: Props) {
   const account = usePoll<PaneAccount>(`/api/panes/${encodeURIComponent(paneId)}/account`, 20000);
   const { report, run } = useSteward(`/api/panes/${encodeURIComponent(paneId)}/steward`);
   const [open, setOpen] = useStoredFlag("steward-open", false);
@@ -69,6 +77,9 @@ export function Steward({ paneId, name, status, since, runStart, git, agent }: P
         <div className="steward-actions">
           {(agent === "omp" || agent === "claude") && <PaneModel paneId={paneId} />}
           <PaneAccountActions paneId={paneId} />
+          {agent && <StewardSwitches />}
+          <PaneName name={given} onSave={onRename} />
+          {agent && <AgentControls agent={agent} closeOnly={closeOnly} onAct={onAct} />}
         </div>
       )}
       <StewardReport report={report} open={open} />

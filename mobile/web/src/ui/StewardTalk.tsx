@@ -32,13 +32,13 @@ export function useStewardPrefs() {
 }
 export type Prefs = ReturnType<typeof useStewardPrefs>;
 
-/** The two switches the pane page keeps in its Settings chip, one shut sub-chip: say updates aloud, write a report when a run ends. `onDone` runs after a switch is used. */
-export function StewardSwitches({ onDone }: { onDone: () => void }) {
+/** The two switches the steward's details keep behind one shut sub-chip: say updates aloud, write a report when a run ends. */
+export function StewardSwitches() {
   const [open, setOpen] = useState(false);
   const [voice, setVoice] = useStoredFlag(VOICE_UPDATES_KEY, true);
   const [auto, setAuto] = useStoredFlag(AUTO_REPORT_KEY, false);
   const speaks = canSpeak();
-  const on = (flip: () => void) => () => { flip(); setOpen(false); onDone(); };
+  const on = (flip: () => void) => () => { flip(); setOpen(false); };
   if (!open) return <button aria-expanded={false} aria-pressed={auto || (speaks && voice)} aria-label="Reports. Tap to change" onClick={() => setOpen(true)}>Reports {"\u25be"}</button>;
   return (
     <>

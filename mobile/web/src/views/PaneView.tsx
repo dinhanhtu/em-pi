@@ -32,7 +32,6 @@ import { PaneName } from "../ui/PaneName.tsx";
 import { BackIcon, WalkBackIcon, WalkNextIcon } from "../ui/icons.tsx";
 import { PaneStatusBar } from "../ui/PaneStatusBar.tsx";
 import { Steward } from "../ui/Steward.tsx";
-import { StewardSwitches } from "../ui/StewardTalk.tsx";
 import { BarSlotsProvider, StewardBody, TopbarSlot } from "../ui/barSlots.tsx";
 import { PaneAccount } from "../ui/PaneAccount.tsx";
 import { QueuePanel } from "../ui/QueuePanel.tsx";
@@ -44,6 +43,8 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const screen = usePoll<ScreenData>(closed ? null : `${base}/screen?lines=120&color=1`, 1500);
   // A rex block has no tmux session, so its agent menu offers Close only; the composer plus Keys is how it is typed into.
   const rex = rexPane(id);
+  const renamePane = (next: string) => act(() => post(`${base}/name`, { name: next }));
+  const agentAct = (path: string) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}));
   if (!closed && (paneGone(screen.error) || badPaneId(screen.error))) setClosed(true);
   const [message, setMessage] = useState<string | null>(null);
   const { ask, node } = useAsk();
@@ -198,8 +199,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 {!reading && <button aria-pressed={wrap} onClick={() => { setWrap(!wrap); setSettingsOpen(false); }}>{wrap ? "Fit" : "Wrap"}</button>}
                 <button data-track="Back after send" aria-pressed={backAfterSend && !nextAfterSend} title="After a message is sent or a prompt answered, return to the pane list" onClick={() => { setBackAfterSend(!(backAfterSend && !nextAfterSend)); setNextAfterSend(false); setSettingsOpen(false); }}>Back after send</button>
                 <button data-track="Next after send" aria-pressed={backAfterSend && nextAfterSend} title="After a message is sent or a prompt answered, open the next pane of the list" onClick={() => { setBackAfterSend(!(backAfterSend && nextAfterSend)); setNextAfterSend(true); setSettingsOpen(false); }}>Next after send</button>
-                {data.interactive && data.agent && <StewardSwitches onDone={() => setSettingsOpen(false)} />}
-                <PaneName name={data.name ?? ""} onClose={() => setSettingsOpen(false)} onSave={(next) => act(() => post(`${base}/name`, { name: next }))} />
+                {!(data.interactive && data.agent) && <PaneName name={data.name ?? ""} onClose={() => setSettingsOpen(false)} onSave={renamePane} />}
                 {/* Sizing takes several taps, so unlike the rest it leaves the chip open until the close button. */}
                 {!reading && (
                   <span className="text-size" role="group" aria-label="Text size">
@@ -210,7 +210,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
                 )}
                 {/* The screen and session resets are rarely wanted, so they wait in here with the other settings. */}
                 {!reading && (data.agent || data.launch === "shell") && <button onClick={() => { setSettingsOpen(false); void clearScreen(); }}>Clear</button>}
-                {data.agent && <AgentControls agent={data.agent} closeOnly={rex} onDone={() => setSettingsOpen(false)} onAct={(path) => act(() => post<{ paneClosed?: boolean }>(`${base}/${path}`, {}))} />}
+                {data.agent && !data.interactive && <AgentControls agent={data.agent} closeOnly={rex} onDone={() => setSettingsOpen(false)} onAct={agentAct} />}
                 <button aria-label="Close settings" onClick={() => setSettingsOpen(false)}>{"\u00d7"}</button>
               </>
             ) : (
@@ -227,7 +227,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
           <span className="other-waiting-go" aria-hidden="true">Open</span>
         </a>
       )}
-      {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={paneGit} agent={data.agent} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
+      {data?.interactive && (data.agent ? <Steward paneId={id} name={data.name ?? data.project} status={data.agentStatus} since={data.since} runStart={data.runStart} git={paneGit} agent={data.agent} given={data.name ?? ""} onRename={renamePane} closeOnly={rex} onAct={agentAct} /> : <PaneStatusBar status={data.agentStatus} since={data.since} runStart={data.runStart} />)}
       {reading ? (
         session.data ? <>{!(data?.interactive && data.agent) && <PaneAccount paneId={id} />}<CodeRunTarget.Provider value={{ paneId: id }}><TranscriptBody key={session.data.id} id={session.data.id} live readOnOpen={readOnOpen && data.agentStatus === "attention"} readNew={readNew} /></CodeRunTarget.Provider></> : <div className="notice screen-wrap">{session.error ?? "Finding this pane's session…"}</div>
       ) : (
