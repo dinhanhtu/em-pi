@@ -1,4 +1,12 @@
-import type { AgentTotal, StatsRange, StatsReport } from "./types.ts";
+import type { AgentTotal, StatsRange, StatsReport, StatsSource } from "./types.ts";
+
+/** The line under a source's Stats figures: where they come from and how far to trust them. `ago` is how long since the newest request. */
+export const STATS_FOOT: Record<StatsSource, (ago: string) => string> = {
+  omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
+  agy: (ago) => `Decoded from agy conversation logs, newest request ${ago}. Token counts are approximate.`,
+  alibaba: (ago) => `The part of omp's data served by the Alibaba Token Plan, newest request ${ago}. A flat monthly plan has no per-token price, so figures are tokens; the plan's credits are in the quota strip.`,
+  claude: (ago) => `From Claude Code session logs, newest request ${ago}. Cost is each session's recorded total spread over its requests; output tokens are under-reported by the logs. Only sessions still on disk count.`,
+};
 
 const AGAINST: Record<StatsRange, string | null> = { today: "yesterday so far", "7d": "the 7 days before", "30d": "the 30 days before", all: null };
 

@@ -3,7 +3,7 @@ import { usePoll, useStoredChoice } from "../hooks.ts";
 import { agoLabel, compact, folderLabel, money, rankSub } from "../logic.ts";
 import { go } from "../router.ts";
 import { saveRoutineFilter } from "../sessionFilter.ts";
-import { restLabel, shareLabel, versusBefore } from "../statsCompare.ts";
+import { restLabel, shareLabel, STATS_FOOT, versusBefore } from "../statsCompare.ts";
 import type { Pane, StatsGroup, StatsRange, StatsReport, StatsSource } from "../types.ts";
 import { AgentTotals } from "../ui/AgentTotals.tsx";
 import { ProjectPanes } from "../ui/GatePanes.tsx";
@@ -24,13 +24,6 @@ const RANGES = [
 const RANGE_IDS: readonly StatsRange[] = RANGES.map((r) => r.id);
 // The per-agent table above the numbers is how a source is picked.
 const SOURCE_IDS: readonly StatsSource[] = ["omp", "agy", "claude", "alibaba"];
-
-const FOOT: Record<StatsSource, (ago: string) => string> = {
-  omp: (ago) => `Data from omp stats, newest request ${ago}. Costs are estimates, not bills.`,
-  agy: (ago) => `Decoded from agy conversation logs, newest request ${ago}. Token counts are approximate.`,
-  alibaba: (ago) => `The part of omp's data served by the Alibaba Token Plan, newest request ${ago}. A flat monthly plan has no per-token price, so figures are tokens; the plan's credits are in the quota strip.`,
-  claude: (ago) => `From Claude Code session logs, newest request ${ago}. Cost is each session's recorded total spread over its requests; output tokens are under-reported by the logs. Only sessions still on disk count.`,
-};
 
 const tokensOf = (r: StatsGroup): number => r.input + r.output + r.cacheRead + r.cacheWrite;
 // omp reports estimated cost; agy is quota-based, so its figures are tokens.
@@ -118,7 +111,7 @@ export function Stats() {
           {shown.series.length > 1 && <StatsBars series={shown.series} value={(s) => (m === COST ? s.cost : s.tokens)} show={m.show} noun={m.noun} />}
           <Ranking title="By model" rows={shown.byModel} label={(n) => n} m={m} whole={m.value({ name: "", ...o })} />
           <Ranking title="By project" rows={shown.byFolder} label={source === "omp" || source === "alibaba" ? folderLabel : (n) => n} m={m} whole={m.value({ name: "", ...o })} panes={panes.data ?? []} />
-          {shown.asOf && <div className="stats-foot">{FOOT[source](agoLabel(shown.asOf))}</div>}
+          {shown.asOf && <div className="stats-foot">{STATS_FOOT[source](agoLabel(shown.asOf))}</div>}
         </>
       )}
       <CompactionCard />

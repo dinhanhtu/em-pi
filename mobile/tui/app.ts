@@ -4,7 +4,7 @@
 import { paneTitle, projectOf } from "../web/src/logic.ts";
 import { panesInProcess } from "./pane-backend.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
-import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange } from "../web/src/types.ts";
+import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange, StatsReport } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
 import { isApproveGate } from "../web/src/gateLogic.ts";
@@ -67,6 +67,7 @@ import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type Sear
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
 import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { applySetting, readSettings, settingsKey, type SettingsState } from "./alert-settings.ts";
+import { breakdownKey, breakdownPath, startBreakdown, type BreakdownState } from "./breakdown.ts";
 import { COMPACTIONS_PATH, compactionsKey, startCompactions, type CompactionsState, type CompactionSummary } from "./compactions.ts";
 import { connectionOf, DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, revokeQuestion, setDevices, startDevices, type DeviceItem, type DevicesState } from "./devices.ts";
 import { makePair } from "./pair-qr.ts";
@@ -149,6 +150,7 @@ export type Mode =
   | ({ k: "alerts" } & AlertsState)
   | ({ k: "devices" } & DevicesState)
   | ({ k: "compactions" } & CompactionsState)
+  | ({ k: "breakdown" } & BreakdownState)
   | ({ k: "settings" } & SettingsState)
   | ({ k: "plan" } & PlanState)
   | ({ k: "pcNotices" } & NoticesState)
@@ -627,6 +629,7 @@ export class App {
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "compactions") return this.compactionsKey(m, k);
+    if (m.k === "breakdown") return this.breakdownKey(m, k);
     if (m.k === "settings") return this.settingsKey(m, k);
     if (m.k === "plan") return this.planKey(m, k);
     if (m.k === "pcNotices") return this.noticesKey(m, k);
@@ -734,6 +737,7 @@ export class App {
     else if (k === "!") await this.openAlerts();
     else if (k === "D") await this.openDevices();
     else if (k === "c" && this.tab === "stats") await this.openCompactions();
+    else if (k === "b" && this.tab === "stats") await this.openBreakdown();
     else if (k === "W") await this.openSettings();
     else if (k === "P" && this.tab === "monitor") await this.openPlan();
     else if (k === "N") await this.openNotices();
@@ -1915,6 +1919,28 @@ export class App {
     const step = compactionsKey(m, k);
     if (step === "back") this.mode = { k: "list" };
     else if (step === "reload") await this.loadCompactions(m);
+  }
+
+  private async loadBreakdown(m: Extract<Mode, { k: "breakdown" }>): Promise<void> {
+    const { source, range } = m;
+    const r = await this.run(() => this.api.get<StatsReport>(breakdownPath(m)));
+    // The agent or range may have moved on while the answer was on its way.
+    if (r && this.mode === m && m.source === source && m.range === range) m.report = r;
+  }
+
+  /** Opens on the agent with the most requests in the range, the one most likely to be asked about. */
+  private async openBreakdown(): Promise<void> {
+    const busiest = this.stats.filter((a) => a.available).sort((a, b) => b.requests - a.requests)[0];
+    const m: Extract<Mode, { k: "breakdown" }> = { k: "breakdown", ...startBreakdown(busiest?.source ?? "omp", this.range) };
+    this.mode = m;
+    await this.loadBreakdown(m);
+  }
+
+  /** Models and projects of one agent: arrows pick the agent, brackets the range, `r` reads again. */
+  private async breakdownKey(m: Extract<Mode, { k: "breakdown" }>, k: string): Promise<void> {
+    const step = breakdownKey(m, k);
+    if (step === "back") this.mode = { k: "list" };
+    else if (step === "reload") await this.loadBreakdown(m);
   }
 
   private async openSettings(): Promise<void> {
