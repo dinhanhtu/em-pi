@@ -126,7 +126,7 @@ export function Projects() {
         {!list.data && !list.error && <div className="notice">Loading projects…</div>}
         {list.data && shown.length === 0 && <div className="notice">{filtered ? "No project matches." : "No project folders found."}</div>}
         {shown.map(({ project: p, recent: isRecent }) => (
-          <div className="card project-row" key={p.name}>
+          <div className="card project-row" key={p.name} data-kind={p.git ? "git" : "folder"} data-open={p.open > 0 ? "" : undefined}>
             <button className="grow project-open" data-track="Open a project" disabled={opening !== null || checking !== null} onClick={() => void open(p)}>
               <span className="project">{p.name}</span>
               <span className="sub">{[isRecent ? "recent" : null, p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>

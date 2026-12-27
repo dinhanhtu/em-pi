@@ -1,0 +1,10 @@
+/* Colour for the Projects page: git folders are teal, plain folders blue, and a project with panes open turns green; the Start buttons carry an accent tint. */
+.project-row { --hue: light-dark(#1b7c83, #62c6bf); }
+.project-row[data-kind="folder"] { --hue: light-dark(#34509b, #a3b6f0); }
+.project-row[data-open] { --hue: var(--ok); }
+.project-row {
+  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) 12%, transparent), transparent 60%);
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) 75%, transparent), var(--shadow-card), var(--glass-highlight);
+}
+.project-row .project-agents button { background: color-mix(in oklab, var(--hue) 16%, transparent); border-color: color-mix(in oklab, var(--hue) 40%, transparent); color: var(--hue); font-weight: 600; }
+.project-row[data-open] .sub { color: var(--ok); font-weight: 600; }
