@@ -47,6 +47,10 @@ final class NativeApi {
         return text(call(ctx, "POST", path, json, "application/json"));
     }
 
+    static String delete(Context ctx, String path) throws IOException {
+        return text(call(ctx, "DELETE", path, null, "application/json"));
+    }
+
     /** A POST whose answer is not text (the host's voice answers with audio): the bytes the server sent. */
     static byte[] postBytes(Context ctx, String path, String json) throws IOException {
         return call(ctx, "POST", path, json, "*/*");

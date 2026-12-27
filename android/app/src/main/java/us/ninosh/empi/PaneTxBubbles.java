@@ -14,11 +14,16 @@ final class PaneTxBubbles {
     private final Activity host;
     private final Palette p;
     private final PaneTxSteps steps;
+    private final PaneTxPins pins;
+    private final String pane;
 
-    PaneTxBubbles(Activity host, Palette p) {
+    /** `pane` is the pane the session belongs to: the pictures an agent's reply names are files on its host. */
+    PaneTxBubbles(Activity host, Palette p, String pane, PaneTxPins pins) {
         this.host = host;
         this.p = p;
-        this.steps = new PaneTxSteps(host, p);
+        this.pane = pane;
+        this.pins = pins;
+        this.steps = new PaneTxSteps(host, p, pins);
     }
 
     /** What the list adds for one entry, margins included. */
@@ -49,7 +54,7 @@ final class PaneTxBubbles {
         box.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 10), UiKit.dp(host, 14), UiKit.dp(host, 10));
         box.setBackground(bubble(user));
         if (!user) {
-            new PaneReplyRender(host, p, () -> { }).into(box, PaneReplyBlocks.parse(text));
+            new PaneReplyRender(host, p, () -> { }, pane).into(box, PaneReplyBlocks.parse(text));
             PaneTxFoot.selectable(box);
         } else {
             ComposeMode.Split sent = ComposeMode.split(text);
@@ -59,9 +64,9 @@ final class PaneTxBubbles {
             PaneReplySpans.linkTaps(body);
             box.addView(body);
         }
-        for (String url : e.images) box.addView(PaneTxPicture.inline(host, p, url), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
+        for (String url : e.images) box.addView(PaneTxPicture.inline(host, p, url, null), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
         String copy = e.truncated ? e.text + "\n\u2026 (cut short in the transcript view; Copy all has the whole message)" : text;
-        box.addView(PaneTxFoot.row(host, p, PaneTxFoot.stamp(e.ts), copy), UiKit.lp(-1, -2, 0, UiKit.dp(host, 4), 0, 0));
+        box.addView(PaneTxFoot.row(host, p, PaneTxFoot.stamp(e.ts), copy, pins.button(e)), UiKit.lp(-1, -2, 0, UiKit.dp(host, 4), 0, 0));
         // The bubble is at most 92% wide, and yours sits at the right edge.
         int gap = Math.round(PaneTxPicture.screenWidth(host) * 0.08f);
         LinearLayout side = UiKit.column(host);

@@ -18,11 +18,12 @@ takes deep links). Its tabs:
   "needs approval" chip for the full-screen attention popup (approval, question, the reply, a message box with its own
   draft); its arrows and a sideways swipe walk the list, and "Next after send" goes on to the next pane after an answer.
   Tap a card's name to open the pane page natively (`PaneScreen`): the head with the state chip and the More tray
-  (Next, Console, Git and Explorer open the dashboard), the transcript with markdown, tool-call groups, search and
+  (Next, Console, Git and Explorer open the dashboard), the transcript with markdown, pictures an agent's reply names (a path on the host, as on the web; a web address stays a
+  link), tool-call groups, Pin / Unpin under a message, result or diff, the Pinned list of the session, search and
   the sticky Session/Top bar, the steward status line, the message box and, for a shell pane, the terminal view with
-  the key pad; a swipe or Next walks the list in its order. Not native yet: transcript pins, Select text and Download .md,
+  the key pad; a swipe or Next walks the list in its order. Not native yet: the all-sessions pin list, Select text and Download .md,
   Speak and VI/EN on a reply, sub-agent links, the steward's name suggestions and cards, Mini mode, Mermaid/KaTeX,
-  images in replies, and the notification tap (still opens the dashboard's pane page).
+  and the notification tap (still opens the dashboard's pane page).
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

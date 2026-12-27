@@ -27,23 +27,28 @@ final class PaneTxView implements PaneTxModel.Listener {
     private final PaneTxBar bar;
     private final PaneTxCopyAll copyAll;
     private final PaneTxSearch search;
+    private final PaneTxPins pins;
+    private final PaneTxPinsPanel pinned;
     private final Runnable tick = this::tick;
     private Palette p;
     private Button latest;
     private boolean live;
     private boolean shown;
 
-    PaneTxView(Activity host, Palette p) {
+    /** `pane` is the pane whose session this shows: the pictures in an agent's reply are files on its host. */
+    PaneTxView(Activity host, Palette p, String pane) {
         this.host = host;
         this.p = p;
         model = new PaneTxModel(host, this);
         root = new FrameLayout(host);
         search = new PaneTxSearch(host, p, at -> model.load(at, PaneTxModel.Mode.START));
+        pins = new PaneTxPins(host, p, this::pinsChanged);
+        pinned = new PaneTxPinsPanel(host, p, pins, at -> model.load(at, PaneTxModel.Mode.START));
         LinearLayout col = UiKit.column(host);
         parent = UiKit.text(host, "", 13, p.accentText, false);
         parent.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 8), UiKit.dp(host, 14), UiKit.dp(host, 8));
         parent.setVisibility(View.GONE);
-        bar = new PaneTxBar(host, p, this::top, () -> search.open(model.id()));
+        bar = new PaneTxBar(host, p, this::top, () -> search.open(model.id()), pinned::open);
         copyAll = new PaneTxCopyAll(host, p);
         ScrollView scroll = new ScrollView(host);
         LinearLayout content = UiKit.column(host);
@@ -51,7 +56,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         content.setPadding(side, UiKit.dp(host, 8), side, UiKit.dp(host, 72));
         head = UiKit.column(host);
         LinearLayout items = UiKit.column(host);
-        list = new PaneTxList(host, p, items);
+        list = new PaneTxList(host, p, items, pane, pins);
         foot = UiKit.column(host);
         content.addView(head);
         content.addView(items);
@@ -62,6 +67,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
         root.addView(search.view(), new FrameLayout.LayoutParams(-1, -1));
+        root.addView(pinned.view(), new FrameLayout.LayoutParams(-1, -1));
         follow = new PaneTxFollow(host, scroll, content, this::reached);
         makeLatest();
         paint();
@@ -77,6 +83,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         if (sessionId.equals(model.id())) return;
         model.reset(sessionId);
         copyAll.setSession(sessionId);
+        pins.open(sessionId);
         follow.followEnd();
         list.reset();
         refresh();
@@ -99,11 +106,20 @@ final class PaneTxView implements PaneTxModel.Listener {
         search.release();
     }
 
-    /** Closes the search if it is open; false when there was nothing to close, so the page may go back. */
+    /** Closes the search or the pinned list if one is open; false when there was nothing to close, so the page may go back. */
     boolean back() {
+        if (pinned.isOpen()) {
+            pinned.close();
+            return true;
+        }
         if (!search.isOpen()) return false;
         search.close();
         return true;
+    }
+
+    private void pinsChanged() {
+        pinned.update();
+        chrome();
     }
 
     void relook(Palette next) {
@@ -112,6 +128,8 @@ final class PaneTxView implements PaneTxModel.Listener {
         bar.relook(p);
         copyAll.relook(p);
         search.relook(p);
+        pins.relook(p);
+        pinned.relook(p);
         root.removeView(latest);
         makeLatest();
         paint();
@@ -130,7 +148,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         lp.setMargins(0, 0, UiKit.dp(host, 12), UiKit.dp(host, 14));
-        // Under the search panel, over the messages.
+        // Under the search and pinned panels, over the messages.
         root.addView(latest, 1, lp);
         latest.setVisibility(View.GONE);
     }
@@ -165,8 +183,9 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     private void chrome() {
         latest.setVisibility(follow.away() || model.later != null ? View.VISIBLE : View.GONE);
+        if (model.page != null) pins.describe(model.page.project, model.page.title);
         if (model.entries.isEmpty()) bar.view().setVisibility(View.GONE);
-        else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy);
+        else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy, pins.list().size());
         boolean sub = model.page != null && model.page.parentId != null;
         parent.setVisibility(sub ? View.VISIBLE : View.GONE);
         if (sub) parent.setText(model.page.parentLine());

@@ -12,20 +12,24 @@ import java.util.Map;
 final class PaneTxList {
     private final Activity host;
     private final LinearLayout column;
+    private final String pane;
+    private final PaneTxPins pins;
     private PaneTxBubbles bubbles;
     private Map<String, View> views = new HashMap<>();
     private Map<String, String> signatures = new HashMap<>();
     private List<PaneTxEntry> drawn;
 
-    PaneTxList(Activity host, Palette p, LinearLayout column) {
+    PaneTxList(Activity host, Palette p, LinearLayout column, String pane, PaneTxPins pins) {
         this.host = host;
         this.column = column;
-        bubbles = new PaneTxBubbles(host, p);
+        this.pane = pane;
+        this.pins = pins;
+        bubbles = new PaneTxBubbles(host, p, pane, pins);
     }
 
     /** Draws again with the new colours. */
     void relook(Palette p) {
-        bubbles = new PaneTxBubbles(host, p);
+        bubbles = new PaneTxBubbles(host, p, pane, pins);
         reset();
     }
 

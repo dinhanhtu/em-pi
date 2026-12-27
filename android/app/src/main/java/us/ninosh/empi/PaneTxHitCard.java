@@ -41,7 +41,7 @@ final class PaneTxHitCard {
         return c;
     }
 
-    private static String who(String kind) {
+    static String who(String kind) {
         switch (kind) {
             case "user": return "You";
             case "assistant": return "Agent";

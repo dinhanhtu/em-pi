@@ -13,6 +13,8 @@ final class PaneReplyInline {
     static final int ITALIC = 2;
     static final int CODE = 4;
     static final int MATH = 8;
+    /** A picture the reply names: `text` is its alt text and `url` its source, which is not a link. */
+    static final int IMAGE = 16;
 
     /** `url` is set on a link; a tinted word (`$\textcolor{red}{words}$`) carries its colours as ARGB. */
     static final class Run {
@@ -32,7 +34,10 @@ final class PaneReplyInline {
 
     // A dollar sign next to a space or a digit is money; a span with no TeX in it ("$HOME/$PATH") is a shell variable.
     private static final String SINGLE_MATH = "\\$(?![\\s$])(?:[^$\\n\\\\]|\\\\.)+?(?<!\\s)\\$(?![\\d$])";
-    private static final Pattern INLINE = Pattern.compile("(`[^`\\n]+`|\\$\\$(?:(?!\\$\\$)[^\\n])+\\$\\$|" + SINGLE_MATH + "|\\*\\*[^*\\n]+\\*\\*|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*\\n]*\\*)");
+    private static final Pattern INLINE = Pattern.compile("(`[^`\\n]+`|\\$\\$(?:(?!\\$\\$)[^\\n])+\\$\\$|" + SINGLE_MATH + "|\\*\\*[^*\\n]+\\*\\*|<img\\s[^>]*>|!\\[[^\\]\\n]*\\]\\([^)\\s]+\\)|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*\\n]*\\*)");
+    private static final Pattern MD_IMAGE = Pattern.compile("^!\\[([^\\]\\n]*)\\]\\(([^)\\s]+)\\)$");
+    private static final Pattern IMG_TAG = Pattern.compile("^<img\\s[^>]*>$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SCHEME = Pattern.compile("^[a-z][a-z0-9+.-]*:", Pattern.CASE_INSENSITIVE);
     private static final Pattern LINK = Pattern.compile("^\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)$");
     private static final Pattern WRAP = Pattern.compile("^\\\\(textcolor|colorbox|fcolorbox)\\{([a-zA-Z]+|#[0-9a-fA-F]{3,8})\\}(?:\\{([a-zA-Z]+|#[0-9a-fA-F]{3,8})\\})?\\{(.*)\\}$", Pattern.DOTALL);
     private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"'`]+");
@@ -75,6 +80,11 @@ final class PaneReplyInline {
                 return;
             }
         }
+        Run image = image(part, flags);
+        if (image != null) {
+            out.add(image);
+            return;
+        }
         String tex = singleMath(part);
         if (tex != null) {
             Run tinted = tint(tex, flags);
@@ -95,6 +105,27 @@ final class PaneReplyInline {
             return;
         }
         plain(part, flags, out);
+    }
+
+    /** The picture a reply writes as `<img src="..." alt="...">` or `![alt](src)` (web markdown.ts imageOf), or null for anything else. */
+    static Run image(String part, int flags) {
+        Matcher md = MD_IMAGE.matcher(part);
+        if (md.matches()) return new Run(md.group(1), flags | IMAGE, md.group(2));
+        if (!IMG_TAG.matcher(part).matches()) return null;
+        String src = attribute(part, "src");
+        String alt = attribute(part, "alt");
+        return src == null || src.isEmpty() ? null : new Run(alt == null ? "" : alt, flags | IMAGE, src);
+    }
+
+    private static String attribute(String tag, String name) {
+        Matcher m = Pattern.compile("\\s" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", Pattern.CASE_INSENSITIVE).matcher(tag);
+        if (!m.find()) return null;
+        return m.group(1) != null ? m.group(1) : m.group(2);
+    }
+
+    /** Whether a picture's source names a file on the host: a web address or any other scheme is not one, a file: address is. */
+    static boolean isHostPath(String src) {
+        return !SCHEME.matcher(src).find() || src.regionMatches(true, 0, "file:", 0, 5);
     }
 
     /** Inline `$...$` math is only math when it holds TeX. */

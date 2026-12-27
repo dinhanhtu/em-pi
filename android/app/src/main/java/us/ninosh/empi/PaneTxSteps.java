@@ -16,10 +16,12 @@ import java.util.List;
 final class PaneTxSteps {
     private final Activity host;
     private final Palette p;
+    private final PaneTxPins pins;
 
-    PaneTxSteps(Activity host, Palette p) {
+    PaneTxSteps(Activity host, Palette p, PaneTxPins pins) {
         this.host = host;
         this.p = p;
+        this.pins = pins;
     }
 
     private static String shown(PaneTxEntry e) {
@@ -68,7 +70,7 @@ final class PaneTxSteps {
         return PaneTxFold.make(host, shown(e), 12, p.accentText, true, () -> {
             LinearLayout body = UiKit.column(host);
             body.addView(diff(e.diff));
-            body.addView(PaneTxFoot.row(host, p, "", e.diff));
+            body.addView(PaneTxFoot.row(host, p, "", e.diff, pins.button(e)));
             return body;
         }, false);
     }
@@ -84,14 +86,14 @@ final class PaneTxSteps {
             pre.setTypeface(Typeface.MONOSPACE);
             pre.setTextIsSelectable(true);
             body.addView(pre);
-            body.addView(PaneTxFoot.row(host, p, "", e.text));
+            body.addView(PaneTxFoot.row(host, p, "", e.text, pins.button(e)));
             return body;
         }, e.hasImages()));
         return box;
     }
 
     private void pictures(LinearLayout into, PaneTxEntry e) {
-        for (String url : e.images) into.addView(PaneTxPicture.inline(host, p, url), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
+        for (String url : e.images) into.addView(PaneTxPicture.inline(host, p, url, null), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
     }
 
     /** Lines starting + are green, - red and the rest (the file or operation) quiet, as the web's diff. */

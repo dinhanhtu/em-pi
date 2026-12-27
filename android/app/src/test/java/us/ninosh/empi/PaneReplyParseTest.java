@@ -119,4 +119,29 @@ public class PaneReplyParseTest {
         assertTrue(PaneReplyView.isCollapsible("a\nb"));
         assertTrue(!PaneReplyView.isCollapsible("short"));
     }
+
+    @Test
+    public void aPictureIsReadFromEitherFormAndIsNotALink() {
+        List<PaneReplyInline.Run> md = runs("see ![the chart](out/a.png) and ![x](out/c.png)");
+        assertEquals(4, md.size());
+        assertEquals("the chart", md.get(1).text);
+        // a space ends the source, so a path with one is not a picture and stays text
+        assertEquals("![the chart](out/a b.png)", runs("![the chart](out/a b.png)").get(0).text);
+        PaneReplyInline.Run tag = runs("<img alt='A \"quoted\" one' src=\"/tmp/x.png\">").get(0);
+        assertEquals("/tmp/x.png", tag.url);
+        assertEquals("A \"quoted\" one", tag.text);
+        assertTrue((tag.flags & PaneReplyInline.IMAGE) != 0);
+        assertEquals(1, runs("<img alt=\"no source\">").size());
+        assertEquals(0, runs("<img alt=\"no source\">").get(0).flags & PaneReplyInline.IMAGE);
+    }
+
+    @Test
+    public void onlyAPathOrAFileAddressIsFetchedFromTheHost() {
+        assertTrue(PaneReplyInline.isHostPath("out/a.png"));
+        assertTrue(PaneReplyInline.isHostPath("/tmp/a.png"));
+        assertTrue(PaneReplyInline.isHostPath("file:///tmp/a.png"));
+        assertTrue(PaneReplyInline.isHostPath("FILE:///tmp/a.png"));
+        assertTrue(!PaneReplyInline.isHostPath("https://example.com/a.png"));
+        assertTrue(!PaneReplyInline.isHostPath("data:image/png;base64,AAAA"));
+    }
 }

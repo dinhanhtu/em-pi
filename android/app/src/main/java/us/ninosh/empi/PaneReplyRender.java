@@ -2,6 +2,7 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +12,8 @@ import android.widget.TableLayout;
 import android.widget.TableRow;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import us.ninosh.empi.PaneReplyBlocks.Block;
@@ -21,12 +24,17 @@ final class PaneReplyRender {
     private final Activity host;
     private final Palette p;
     private final Runnable tap;
+    private final String pane;
 
-    /** `tap` runs when prose is tapped away from a link: it folds the reply. */
-    PaneReplyRender(Activity host, Palette p, Runnable tap) {
+    /**
+     * `tap` runs when prose is tapped away from a link: it folds the reply. A picture on the host is fetched through
+     * `pane`; with none (a card in a list, as on the web) it stays as its name.
+     */
+    PaneReplyRender(Activity host, Palette p, Runnable tap, String pane) {
         this.host = host;
         this.p = p;
         this.tap = tap;
+        this.pane = pane;
     }
 
     void into(LinearLayout out, List<Block> blocks) {
@@ -37,10 +45,62 @@ final class PaneReplyRender {
     }
 
     private TextView prose(String text, float sp, int color) {
-        TextView t = UiKit.text(host, PaneReplySpans.build(PaneReplyInline.parse(text), p), sp, color, false);
+        return prose(PaneReplyInline.parse(text), sp, color);
+    }
+
+    private TextView prose(List<PaneReplyInline.Run> runs, float sp, int color) {
+        TextView t = UiKit.text(host, PaneReplySpans.build(runs, p), sp, color, false);
         PaneReplySpans.linkTaps(t);
         t.setOnClickListener(v -> tap.run());
         return t;
+    }
+
+    /** Prose that may hold pictures: they sit between the lines of text around them, since a text view cannot flow around one. */
+    private View body(String text, float sp, int color) {
+        List<PaneReplyInline.Run> runs = PaneReplyInline.parse(text);
+        boolean pictures = false;
+        for (PaneReplyInline.Run r : runs) pictures |= (r.flags & PaneReplyInline.IMAGE) != 0;
+        if (!pictures) return prose(runs, sp, color);
+        LinearLayout col = UiKit.column(host);
+        List<PaneReplyInline.Run> words = new ArrayList<>();
+        for (PaneReplyInline.Run r : runs) {
+            if ((r.flags & PaneReplyInline.IMAGE) == 0) {
+                words.add(r);
+                continue;
+            }
+            say(col, words, sp, color);
+            col.addView(picture(r), UiKit.wide(host, 6));
+        }
+        say(col, words, sp, color);
+        return col;
+    }
+
+    private void say(LinearLayout col, List<PaneReplyInline.Run> words, float sp, int color) {
+        boolean blank = true;
+        for (PaneReplyInline.Run r : words) blank &= r.text.trim().isEmpty();
+        if (!blank) col.addView(prose(new ArrayList<>(words), sp, color));
+        words.clear();
+    }
+
+    private View picture(PaneReplyInline.Run r) {
+        String name = r.text.isEmpty() ? r.url : r.text + " (" + r.url + ")";
+        if (!PaneReplyInline.isHostPath(r.url)) {
+            // A web address stays a link, so a reply cannot make the phone load it.
+            boolean web = r.url.matches("(?i)^https?:.*");
+            return prose(Collections.singletonList(new PaneReplyInline.Run(r.text.isEmpty() ? r.url : r.text, 0, web ? r.url : null)), 15, p.text);
+        }
+        LinearLayout holder = UiKit.column(host);
+        Runnable asText = () -> {
+            holder.removeAllViews();
+            holder.addView(prose(Collections.singletonList(new PaneReplyInline.Run(name, PaneReplyInline.CODE, null)), 15, p.text));
+        };
+        if (pane == null) {
+            asText.run();
+            return holder;
+        }
+        String url = PaneHeadHttp.path(pane, "explorer/image") + "?path=" + Uri.encode(r.url);
+        holder.addView(PaneTxPicture.inline(host, p, url, asText), new LinearLayout.LayoutParams(-1, -2));
+        return holder;
     }
 
     private View block(Block b) {
@@ -78,7 +138,7 @@ final class PaneReplyRender {
             case CALLOUT:
                 return callout(b);
             default:
-                return prose(b.text, 15, p.text);
+                return body(b.text, 15, p.text);
         }
     }
 
@@ -114,7 +174,7 @@ final class PaneReplyRender {
             TextView mark = UiKit.text(host, it.marker, 15, p.accentText, true);
             mark.setMinWidth(UiKit.dp(host, 18));
             row.addView(mark);
-            row.addView(prose(it.text, 15, p.text));
+            row.addView(body(it.text, 15, p.text), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             col.addView(row, UiKit.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 16f * it.depth), UiKit.dp(host, 2), 0, 0));
         }
         return col;

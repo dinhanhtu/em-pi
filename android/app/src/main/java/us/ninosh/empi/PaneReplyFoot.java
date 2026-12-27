@@ -175,7 +175,7 @@ final class PaneReplyFoot implements PaneSection {
         boolean pinnedNow = false;
         JSONArray pins = new JSONObject(NativeApi.get(host, list)).optJSONArray("pins");
         for (int i = 0; pins != null && i < pins.length(); i++) if (entryId.equals(pins.getJSONObject(i).optString("id"))) pinnedNow = true;
-        if (on && pinnedNow) PaneHeadHttp.delete(host, list + "&id=" + URLEncoder.encode(entryId, "UTF-8"));
+        if (on && pinnedNow) NativeApi.delete(host, list + "&id=" + URLEncoder.encode(entryId, "UTF-8"));
         else if (!pinnedNow) {
             JSONObject body = new JSONObject().put("session", session).put("id", entryId).put("at", last.get("at"))
                     .put("kind", last.optString("kind")).put("snippet", pinSnippet(last.optString("kind"), last.optString("tool", null), last.optString("text")))

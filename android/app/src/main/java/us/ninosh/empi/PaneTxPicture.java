@@ -60,8 +60,8 @@ final class PaneTxPicture {
         return host.getResources().getDisplayMetrics().widthPixels;
     }
 
-    /** A picture inside a message: as wide as the message allows, at most 280 dp tall, rounded. */
-    static ImageView inline(Activity host, Palette p, String url) {
+    /** A picture inside a message: as wide as the message allows, at most 280 dp tall, rounded. `failed` (may be null) runs when it cannot be read. */
+    static ImageView inline(Activity host, Palette p, String url, Runnable failed) {
         ImageView v = new ImageView(host);
         v.setAdjustViewBounds(true);
         v.setMaxHeight(UiKit.dp(host, 280));
@@ -72,7 +72,10 @@ final class PaneTxPicture {
         rounded(host, v);
         v.setOnClickListener(x -> open(host, p, url));
         load(host, url, screenWidth(host), bmp -> {
-            if (bmp == null) return;
+            if (bmp == null) {
+                if (failed != null) failed.run();
+                return;
+            }
             v.setMinimumHeight(0);
             v.setImageBitmap(bmp);
         });

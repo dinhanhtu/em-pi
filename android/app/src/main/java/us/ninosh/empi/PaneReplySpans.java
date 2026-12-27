@@ -28,7 +28,8 @@ final class PaneReplySpans {
         SpannableStringBuilder out = new SpannableStringBuilder();
         for (PaneReplyInline.Run r : runs) {
             int from = out.length();
-            out.append(r.text);
+            // A picture that is shown as text (not fetched) reads as its alt text, or its source when it has none.
+            out.append((r.flags & PaneReplyInline.IMAGE) != 0 && r.text.isEmpty() ? r.url : r.text);
             int to = out.length();
             if (to == from) continue;
             int mode = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
@@ -43,7 +44,7 @@ final class PaneReplySpans {
             }
             if (r.color != null) out.setSpan(new ForegroundColorSpan(r.color), from, to, mode);
             if (r.bg != null) out.setSpan(new BackgroundColorSpan(r.bg), from, to, mode);
-            if (r.url != null) out.setSpan(new Link(r.url, p.accentText), from, to, mode);
+            if (r.url != null && (r.flags & PaneReplyInline.IMAGE) == 0) out.setSpan(new Link(r.url, p.accentText), from, to, mode);
         }
         return out;
     }

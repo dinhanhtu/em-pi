@@ -17,6 +17,7 @@ final class PaneTxBar {
     private final Activity host;
     private final Runnable onTop;
     private final Runnable onSearch;
+    private final Runnable onPins;
     private final LinearLayout box;
     private Palette p;
     private JSONObject totals;
@@ -25,12 +26,14 @@ final class PaneTxBar {
     private boolean busy;
     private boolean open;
     private boolean allSubs;
+    private int pinned;
 
-    PaneTxBar(Activity host, Palette p, Runnable onTop, Runnable onSearch) {
+    PaneTxBar(Activity host, Palette p, Runnable onTop, Runnable onSearch, Runnable onPins) {
         this.host = host;
         this.p = p;
         this.onTop = onTop;
         this.onSearch = onSearch;
+        this.onPins = onPins;
         box = UiKit.column(host);
         box.setVisibility(View.GONE);
     }
@@ -44,7 +47,8 @@ final class PaneTxBar {
         draw();
     }
 
-    void update(JSONObject totals, JSONArray children, boolean canTop, boolean busy) {
+    void update(JSONObject totals, JSONArray children, boolean canTop, boolean busy, int pinned) {
+        this.pinned = pinned;
         this.totals = totals;
         this.children = children;
         this.canTop = canTop;
@@ -76,6 +80,9 @@ final class PaneTxBar {
             top.setEnabled(!busy);
             row.addView(top, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, UiKit.dp(host, 4), 0));
         }
+        Button pins = UiKit.button(host, p, pinned > 0 ? "Pinned " + pinned : "Pinned", UiKit.PLAIN, v -> onPins.run());
+        pins.setContentDescription("Pinned messages (" + pinned + ")");
+        row.addView(pins, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 4), 0));
         Button search = UiKit.button(host, p, "Search", UiKit.PLAIN, v -> onSearch.run());
         search.setContentDescription("Search this session");
         row.addView(search, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 10), 0));

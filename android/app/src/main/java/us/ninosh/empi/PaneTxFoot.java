@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
-/** What sits under a message, an opened result or a diff (web Bubbles.tsx EntryFoot): its time and a Copy button; and the selection that lets a reader copy part of a message. */
+/** What sits under a message, an opened result or a diff (web Bubbles.tsx EntryFoot): its time, Pin and a Copy button; and the selection that lets a reader copy part of a message. */
 final class PaneTxFoot {
     private PaneTxFoot() {}
 
@@ -28,18 +28,24 @@ final class PaneTxFoot {
         }
     }
 
-    /** `time` may be empty and `copy` null, but not both. */
-    static View row(Activity host, Palette p, String time, String copy) {
+    /** The small, flat look of the buttons under a message. */
+    static void quiet(Activity host, Palette p, Button b) {
+        b.setBackground(null);
+        b.setTextColor(p.muted);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        b.setMinWidth(UiKit.dp(host, 44));
+    }
+
+    /** `time` may be empty and `copy` null, but not both. `pin` (may be null) sits before Copy. */
+    static View row(Activity host, Palette p, String time, String copy, Button pin) {
         LinearLayout row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView when = UiKit.text(host, time, 12, p.muted, false);
         row.addView(when, new LinearLayout.LayoutParams(0, -2, 1));
+        if (pin != null) row.addView(pin, new LinearLayout.LayoutParams(-2, -2));
         if (copy != null) {
             Button b = PaneReplyCopy.button(host, p, "Copy", () -> copy);
-            b.setBackground(null);
-            b.setTextColor(p.muted);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            b.setMinWidth(UiKit.dp(host, 44));
+            quiet(host, p, b);
             row.addView(b, new LinearLayout.LayoutParams(-2, -2));
         }
         return row;

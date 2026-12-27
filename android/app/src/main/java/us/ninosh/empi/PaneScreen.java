@@ -255,7 +255,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         page.addView(statusBar.view(), UiKit.wide(host, 6));
 
         body = new FrameLayout(host);
-        tx = new PaneTxView(host, p);
+        tx = new PaneTxView(host, p, id);
         term = new PaneTermScreen(host, p);
         bodyNote = UiKit.text(host, "Loading\u2026", 15, p.muted, false);
         body.addView(tx.view(), new FrameLayout.LayoutParams(-1, -1));
