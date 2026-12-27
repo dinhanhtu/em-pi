@@ -35,6 +35,13 @@ final class ComposeGhost {
         return plain.isEmpty() ? null : plain;
     }
 
+    /** The first name that continues `line` ignoring case, so `rea` completes to `README` (web ghostList.ts fromLists), or null. */
+    static String completeName(List<String> names, String line) {
+        if (line.isEmpty()) return null;
+        for (String t : names) if (t.length() > line.length() && t.regionMatches(true, 0, line, 0, line.length()) && t.indexOf('\n') < 0) return t;
+        return null;
+    }
+
     /** The whole recent message that continues `line` (newest first), or null; a multi-line one cannot sit in a one-line ghost. */
     static String complete(List<String> recent, String line) {
         if (line.isEmpty()) return null;

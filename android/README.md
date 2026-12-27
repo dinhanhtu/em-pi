@@ -26,8 +26,10 @@ takes deep links). Its tabs:
   every session (search, one project at a time, Unpin); a tap reads that session at the message, with Back to the list.
   "Export" above a transcript copies the whole conversation as Markdown or saves it as a .md file in Downloads (the
   system's download manager, so a huge session comes whole). Under each message, Speak reads it (the same voice as on
-  a card) and, on the agent's words, VI/EN swaps them for a Vietnamese translation of the same text. Not native yet:
-  the steward's name suggestions and cards, Mini mode, Mermaid/KaTeX,
+  a card) and, on the agent's words, VI/EN swaps them for a Vietnamese translation of the same text. Naming a pane (Name or Rename on a card, the pane page or its
+  steward details) completes what you type to a name another pane carries: grey text after the caret, tap the line under
+  the box to take it. Not native yet:
+  the steward's cards, Mini mode, Mermaid/KaTeX,
   and the notification tap (still opens the dashboard's pane page).
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).

@@ -44,4 +44,11 @@ public class ComposeGhostTest {
         assertNull(ComposeGhost.complete(Arrays.asList("hello"), "hello"));
         assertNull(ComposeGhost.complete(Arrays.asList("hello"), ""));
     }
+
+    @Test
+    public void aNameCompletesIgnoringCaseButOnlyToALongerOne() {
+        assertEquals("README", ComposeGhost.completeName(Arrays.asList("docs", "README"), "rea"));
+        assertNull(ComposeGhost.completeName(Arrays.asList("README"), "readme"));
+        assertNull(ComposeGhost.completeName(Arrays.asList("README"), ""));
+    }
 }

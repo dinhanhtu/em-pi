@@ -23,6 +23,7 @@ final class ComposeField extends EditText {
     private List<String> recent = new ArrayList<>();
     private String hit;
     private Runnable onHit;
+    private boolean caseBlind;
 
     ComposeField(Context ctx, Palette p, String hint) {
         super(ctx);
@@ -55,6 +56,11 @@ final class ComposeField extends EditText {
         });
     }
 
+    /** Completes from names, not messages: case is ignored, as in the web's name box. */
+    void caseBlind() {
+        caseBlind = true;
+    }
+
     void recent(List<String> messages) {
         recent = messages;
         look();
@@ -77,7 +83,7 @@ final class ComposeField extends EditText {
         boolean atEnd = getSelectionStart() == getSelectionEnd() && getSelectionEnd() == line.length();
         // A line that wraps has no room beside it for the ghost.
         boolean oneLine = getLayout() == null || getLayout().getLineCount() <= 1;
-        String next = atEnd && oneLine ? ComposeGhost.complete(recent, line) : null;
+        String next = !atEnd || !oneLine ? null : caseBlind ? ComposeGhost.completeName(recent, line) : ComposeGhost.complete(recent, line);
         if (next == null ? hit == null : next.equals(hit)) {
             invalidate();
             return;

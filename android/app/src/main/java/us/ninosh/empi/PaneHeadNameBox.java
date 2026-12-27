@@ -4,11 +4,18 @@ import android.app.Activity;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextWatcher;
+import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
-/** The box a pane is named in (web/src/ui/PaneName.tsx): empty clears the name, Save waits until the draft differs from the name. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The box a pane is named in (web/src/ui/PaneName.tsx): empty clears the name, Save waits until the draft differs from the name.
+ * What is typed completes to a name another pane carries, as grey text after the caret and a line to tap under the box.
+ */
 final class PaneHeadNameBox {
     interface Listener {
         void save(String next);
@@ -19,15 +26,29 @@ final class PaneHeadNameBox {
         void invalid(String why);
     }
 
-    private final LinearLayout row;
-    private final EditText field;
+    private final Activity host;
+    private final LinearLayout column;
+    private final ComposeField field;
     private final Button save;
+    private final TextView hit;
     private String current = "";
+    private int asked;
 
     PaneHeadNameBox(Activity host, Palette p, Listener listener) {
-        row = UiKit.row(host);
-        field = UiKit.field(host, p, "No name yet", false);
+        this.host = host;
+        LinearLayout row = UiKit.row(host);
+        column = UiKit.column(host);
+        field = new ComposeField(host, p, "No name yet");
+        field.caseBlind();
         field.setSingleLine();
+        hit = UiKit.text(host, "", 13, p.accentText, false);
+        hit.setVisibility(View.GONE);
+        hit.setOnClickListener(v -> field.accept());
+        field.onHit(() -> {
+            String h = field.hit();
+            hit.setText(h == null ? "" : "\u21e5 " + h);
+            hit.setVisibility(h == null ? View.GONE : View.VISIBLE);
+        });
         field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(PaneHeadName.MAX)});
         field.setContentDescription("Name for this pane");
         save = UiKit.button(host, p, "Save", UiKit.PRIMARY, v -> {
@@ -55,15 +76,26 @@ final class PaneHeadNameBox {
         row.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(save, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, 0, 0));
         row.addView(UiKit.button(host, p, "Cancel", UiKit.PLAIN, v -> listener.cancel()), UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, 0, 0));
+        column.addView(row);
+        column.addView(hit);
     }
 
     LinearLayout view() {
-        return row;
+        return column;
     }
 
-    /** Opens on the pane's present name ("" for none). */
+    /** Opens on the pane's present name ("" for none); the other panes' names are read while the box is open. */
     void open(String name) {
         current = name;
+        int mine = ++asked;
+        field.recent(new ArrayList<>());
+        Bg.run(host, () -> PaneInfo.parse(NativeApi.get(host, "/api/panes")), (panes, err) -> {
+            // a box opened again meanwhile asks for itself; a host that does not answer just leaves the box without suggestions
+            if (err != null || panes == null || mine != asked) return;
+            List<String> names = new ArrayList<>();
+            for (PaneInfo q : panes) if (q.name != null && !q.name.isEmpty() && !q.name.equals(current) && !names.contains(q.name)) names.add(q.name);
+            field.recent(names);
+        });
         field.setHint(name.isEmpty() ? "No name yet" : "Empty clears the name");
         field.setText(name);
         field.setSelection(field.getText().length());
