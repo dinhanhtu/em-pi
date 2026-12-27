@@ -25,8 +25,9 @@ takes deep links). Its tabs:
   the key pad; a swipe or Next walks the list in its order. The "Pinned" chip on the list opens every pinned message of
   every session (search, one project at a time, Unpin); a tap reads that session at the message, with Back to the list.
   "Export" above a transcript copies the whole conversation as Markdown or saves it as a .md file in Downloads (the
-  system's download manager, so a huge session comes whole). Not native yet:
-  Speak and VI/EN on a reply, the steward's name suggestions and cards, Mini mode, Mermaid/KaTeX,
+  system's download manager, so a huge session comes whole). Under each message, Speak reads it (the same voice as on
+  a card) and, on the agent's words, VI/EN swaps them for a Vietnamese translation of the same text. Not native yet:
+  the steward's name suggestions and cards, Mini mode, Mermaid/KaTeX,
   and the notification tap (still opens the dashboard's pane page).
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).

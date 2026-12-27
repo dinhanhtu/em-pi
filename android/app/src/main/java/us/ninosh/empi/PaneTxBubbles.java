@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /** One entry of the transcript as a view (web Bubbles.tsx Bubble): your words and the agent's as bubbles, a marker as a line, the tool side through {@link PaneTxSteps}. */
 final class PaneTxBubbles {
@@ -15,14 +17,16 @@ final class PaneTxBubbles {
     private final Palette p;
     private final PaneTxSteps steps;
     private final PaneTxPins pins;
+    private final PaneTxVoice voice;
     private final String pane;
 
     /** `pane` is the pane the session belongs to: the pictures an agent's reply names are files on its host. */
-    PaneTxBubbles(Activity host, Palette p, String pane, PaneTxPins pins) {
+    PaneTxBubbles(Activity host, Palette p, String pane, PaneTxPins pins, PaneTxVoice voice) {
         this.host = host;
         this.p = p;
         this.pane = pane;
         this.pins = pins;
+        this.voice = voice;
         this.steps = new PaneTxSteps(host, p, pins);
     }
 
@@ -53,9 +57,17 @@ final class PaneTxBubbles {
         LinearLayout box = UiKit.column(host);
         box.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 10), UiKit.dp(host, 14), UiKit.dp(host, 10));
         box.setBackground(bubble(user));
+        PaneTxVoice.Vi vi = user ? null : voice.vi(e.id);
+        // the agent's words are redrawn in place when VI turns them into Vietnamese and back
+        LinearLayout words = UiKit.column(host);
+        Runnable draw = () -> {
+            words.removeAllViews();
+            new PaneReplyRender(host, p, () -> { }, pane).into(words, PaneReplyBlocks.parse(vi.shown(text)));
+            PaneTxFoot.selectable(words);
+        };
         if (!user) {
-            new PaneReplyRender(host, p, () -> { }, pane).into(box, PaneReplyBlocks.parse(text));
-            PaneTxFoot.selectable(box);
+            draw.run();
+            box.addView(words);
         } else {
             ComposeMode.Split sent = ComposeMode.split(text);
             if (sent.mode != null) box.addView(UiKit.chip(host, p, ComposeMode.label(sent.mode), p.blue, false), UiKit.lp(-2, -2, 0, 0, 0, UiKit.dp(host, 4)));
@@ -66,7 +78,10 @@ final class PaneTxBubbles {
         }
         for (String url : e.images) box.addView(PaneTxPicture.inline(host, p, url, null), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
         String copy = e.truncated ? e.text + "\n\u2026 (cut short in the transcript view; Copy all has the whole message)" : text;
-        box.addView(PaneTxFoot.row(host, p, PaneTxFoot.stamp(e.ts), copy, pins.button(e)), UiKit.lp(-1, -2, 0, UiKit.dp(host, 4), 0, 0));
+        Button lang = user ? null : voice.lang(p, vi, text, draw);
+        Button speak = voice.speak(p, user ? ComposeMode.split(e.text).body : e.text);
+        Supplier<String> copied = () -> e.truncated || user ? copy : vi.shown(copy);
+        box.addView(PaneTxFoot.row(host, p, PaneTxFoot.stamp(e.ts), copied, pins.button(e), lang, speak), UiKit.lp(-1, -2, 0, UiKit.dp(host, 4), 0, 0));
         // The bubble is at most 92% wide, and yours sits at the right edge.
         int gap = Math.round(PaneTxPicture.screenWidth(host) * 0.08f);
         LinearLayout side = UiKit.column(host);

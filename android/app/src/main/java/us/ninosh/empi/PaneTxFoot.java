@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /** What sits under a message, an opened result or a diff (web Bubbles.tsx EntryFoot): its time, Pin and a Copy button; and the selection that lets a reader copy part of a message. */
 final class PaneTxFoot {
@@ -38,13 +39,19 @@ final class PaneTxFoot {
 
     /** `time` may be empty and `copy` null, but not both. `pin` (may be null) sits before Copy. */
     static View row(Activity host, Palette p, String time, String copy, Button pin) {
+        return row(host, p, time, copy == null ? null : () -> copy, pin);
+    }
+
+    /** As above, with `more` (VI, Speak; nulls skipped) between Pin and Copy, and the text to copy read when Copy is tapped. */
+    static View row(Activity host, Palette p, String time, Supplier<String> copy, Button pin, Button... more) {
         LinearLayout row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView when = UiKit.text(host, time, 12, p.muted, false);
         row.addView(when, new LinearLayout.LayoutParams(0, -2, 1));
         if (pin != null) row.addView(pin, new LinearLayout.LayoutParams(-2, -2));
+        for (Button b : more) if (b != null) row.addView(b, new LinearLayout.LayoutParams(-2, -2));
         if (copy != null) {
-            Button b = PaneReplyCopy.button(host, p, "Copy", () -> copy);
+            Button b = PaneReplyCopy.button(host, p, "Copy", copy);
             quiet(host, p, b);
             row.addView(b, new LinearLayout.LayoutParams(-2, -2));
         }

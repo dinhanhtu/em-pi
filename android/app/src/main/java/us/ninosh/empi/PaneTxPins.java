@@ -56,6 +56,10 @@ final class PaneTxPins {
         title = sessionTitle;
     }
 
+    String project() {
+        return project;
+    }
+
     void reload() {
         String mine = session;
         int mineRun = ++run;

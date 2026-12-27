@@ -163,6 +163,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     void release() {
         hide();
         search.release();
+        list.release();
     }
 
     /** Closes the search, the pinned list or select mode, else goes back along the sub-agent links; false when there was nothing to undo, so the page may go back. */
@@ -252,13 +253,17 @@ final class PaneTxView implements PaneTxModel.Listener {
         chrome();
     }
 
+    /** The session's project and title, which a pin, the translator and a downloaded file's name need. */
+    private void describe() {
+        if (model.page == null) return;
+        pins.describe(model.page.project, model.page.title);
+        copyAll.setTitle(model.page.title);
+    }
+
     private void chrome() {
         latest.setVisibility(!selecting && (follow.away() || model.later != null) ? View.VISIBLE : View.GONE);
         away.setVisibility(trail.away() ? View.VISIBLE : View.GONE);
-        if (model.page != null) {
-            pins.describe(model.page.project, model.page.title);
-            copyAll.setTitle(model.page.title);
-        }
+        describe();
         if (model.entries.isEmpty() || selecting) bar.view().setVisibility(View.GONE);
         else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy, pins.list().size());
         boolean sub = model.page != null && model.page.parentId != null;
@@ -272,6 +277,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         if (model.error != null) head.addView(PaneTxFoot.note(host, "Could not load transcript: " + model.error, p.bad));
         if (!model.entries.isEmpty()) head.addView(copyAll.view(), UiKit.lp(-2, -2, 0, 0, 0, UiKit.dp(host, 8)));
         if (model.cursor != null) head.addView(more("Load earlier", model.cursor, PaneTxModel.Mode.OLDER), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
+        describe();
         list.draw(model.entries);
         if (selecting) select.enable();
         if (model.gone && !model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "This session is no longer there \u2014 these are its last messages.", p.muted));

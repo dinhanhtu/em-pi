@@ -14,6 +14,7 @@ final class PaneTxList {
     private final LinearLayout column;
     private final String pane;
     private final PaneTxPins pins;
+    private final PaneTxVoice voice;
     private PaneTxBubbles bubbles;
     private Map<String, View> views = new HashMap<>();
     private Map<String, String> signatures = new HashMap<>();
@@ -24,17 +25,26 @@ final class PaneTxList {
         this.column = column;
         this.pane = pane;
         this.pins = pins;
-        bubbles = new PaneTxBubbles(host, p, pane, pins);
+        voice = new PaneTxVoice(host, pins::project);
+        bubbles = new PaneTxBubbles(host, p, pane, pins, voice);
     }
 
     /** Draws again with the new colours. */
     void relook(Palette p) {
-        bubbles = new PaneTxBubbles(host, p, pane, pins);
-        reset();
+        bubbles = new PaneTxBubbles(host, p, pane, pins, voice);
+        views = new HashMap<>();
+        signatures = new HashMap<>();
+        drawn = null;
     }
 
-    /** Forgets what was drawn, so the next draw makes every view anew. */
+    /** The reader is going away: what it was reading stops. */
+    void release() {
+        voice.release();
+    }
+
+    /** Forgets what was drawn, so the next draw makes every view anew; another session starts with no message on VI. */
     void reset() {
+        voice.forget();
         views = new HashMap<>();
         signatures = new HashMap<>();
         drawn = null;
