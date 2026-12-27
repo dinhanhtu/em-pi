@@ -12,11 +12,13 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** The search bar above the terminal text: a field, the "i/n" count and the previous, next and close buttons (the web's FindBar). */
+/**
+ * The search bar above the terminal text: a field, the "i/n" count and the previous, next and close buttons (the web's FindBar).
+ * What is typed completes to an earlier query that found something: grey text after the caret and a line to tap under the field.
+ */
 final class PaneTermFindBar {
     interface Listener {
         void onQuery(String query);
@@ -30,7 +32,10 @@ final class PaneTermFindBar {
     private final Listener listener;
     private final LinearLayout root;
     private Palette p;
-    private EditText field;
+    private final PaneTermRecent recent;
+    private final Runnable remember = this::keep;
+    private ComposeField field;
+    private TextView hit;
     private TextView label;
     private Button prev;
     private Button next;
@@ -43,6 +48,7 @@ final class PaneTermFindBar {
         this.p = p;
         this.listener = listener;
         root = UiKit.column(host);
+        recent = new PaneTermRecent(host);
         build();
     }
 
@@ -59,6 +65,7 @@ final class PaneTermFindBar {
         this.count = count;
         this.index = index;
         paintCount();
+        arm();
     }
 
     void focus() {
@@ -83,7 +90,9 @@ final class PaneTermFindBar {
         int pad = UiKit.dp(host, 8);
         root.setPadding(pad, UiKit.dp(host, 6), pad, 0);
 
-        field = UiKit.field(host, p, "Find in screen", false);
+        field = new ComposeField(host, p, "Find in screen");
+        field.caseBlind();
+        field.recent(recent.list());
         field.setContentDescription("Find in the terminal screen");
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setSingleLine(true);
@@ -93,6 +102,7 @@ final class PaneTermFindBar {
         field.setText(query);
         field.setOnEditorActionListener((v, action, e) -> {
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true;
+            if (PaneTermRecent.worth(query, count)) keep();
             listener.onStep(e != null && e.isShiftPressed() ? -1 : 1);
             return true;
         });
@@ -108,10 +118,24 @@ final class PaneTermFindBar {
 
             @Override public void afterTextChanged(Editable s) {
                 query = s.toString();
+                arm();
                 listener.onQuery(query);
             }
         });
         root.addView(field, UiKit.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0));
+        hit = UiKit.text(host, "", 13, p.accentText, false);
+        hit.setTypeface(Typeface.MONOSPACE);
+        hit.setVisibility(View.GONE);
+        hit.setOnClickListener(v -> field.accept());
+        Runnable paintHit = () -> {
+            String h = field.hit();
+            hit.setText(h == null ? "" : "\u21e5 " + h);
+            hit.setVisibility(h == null ? View.GONE : View.VISIBLE);
+        };
+        field.onHit(paintHit);
+        // A rebuilt bar (palette change) already holds a query whose suggestion was found before this line existed.
+        paintHit.run();
+        root.addView(hit, UiKit.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 4), UiKit.dp(host, 2), 0, 0));
 
         LinearLayout row = UiKit.row(host);
         label = UiKit.text(host, "", 13, p.muted, false);
@@ -133,6 +157,16 @@ final class PaneTermFindBar {
         rule.setBackgroundColor(p.border);
         root.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, UiKit.dp(host, 1))));
         paintCount();
+    }
+
+    private void arm() {
+        field.removeCallbacks(remember);
+        if (PaneTermRecent.worth(query, count)) field.postDelayed(remember, PaneTermRecent.IDLE_MS);
+    }
+
+    private void keep() {
+        recent.remember(query);
+        field.recent(recent.list());
     }
 
     private Button step(String glyph, String description, int by) {
