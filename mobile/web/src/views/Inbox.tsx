@@ -152,7 +152,7 @@ export function Inbox() {
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Inbox</h1>
       </header>
-      <main className="content" ref={place}>
+      <main className="content" data-page="inbox" ref={place}>
         <OfflineNote />
         <AutopilotCard />
         {list.error && <div className="error" role="alert">{list.error}</div>}
