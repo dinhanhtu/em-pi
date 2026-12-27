@@ -27,7 +27,9 @@ final class PaneKeysRow {
     private final Runnable modsChanged = this::paint;
     private final LinearLayout root;
     private final TextView error;
-    private final LinearLayout padHolder;
+    /** Zero height and always in the layout: the pad floats over it (PaneKeysFloat), so it costs the page no height. */
+    private final View padHolder;
+    private PaneKeysFloat floating;
     private final HorizontalScrollView scroll;
     private final LinearLayout strip;
     private final LinearLayout tail;
@@ -52,14 +54,14 @@ final class PaneKeysRow {
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         error.setContentDescription("Key error");
-        padHolder = UiKit.column(host);
+        padHolder = new View(host);
         scroll = new HorizontalScrollView(host);
         scroll.setHorizontalScrollBarEnabled(false);
         strip = UiKit.row(host);
         scroll.addView(strip);
         tail = UiKit.row(host);
         root.addView(error, UiKit.wide(host, 4));
-        root.addView(padHolder, UiKit.wide(host, 4));
+        root.addView(padHolder, new LinearLayout.LayoutParams(-1, 0));
         root.addView(scroll, UiKit.wide(host, 4));
         mods.listen(modsChanged);
         build();
@@ -86,6 +88,7 @@ final class PaneKeysRow {
     /** The row is gone: stop listening to the shared Ctrl and Alt. */
     void release() {
         mods.unlisten(modsChanged);
+        if (floating != null) floating.close();
     }
 
     void relook(Palette next) {
@@ -135,11 +138,10 @@ final class PaneKeysRow {
 
     private void build() {
         strip.removeAllViews();
-        padHolder.removeAllViews();
+        if (floating != null) floating.close();
         boolean pad = PaneListPrefs.flag(host, PAD_FLAG, false);
         boolean more = PaneListPrefs.flag(host, MORE_FLAG, false);
-        if (pad) padHolder.addView(PaneKeysPad.create(host, p, mods::apply, this::send));
-        padHolder.setVisibility(pad ? View.VISIBLE : View.GONE);
+        floating = pad ? new PaneKeysFloat(host, p, padHolder, paneId, mods::apply, this::send) : null;
         strip.addView(PaneKeysArrow.create(host, p, this::send), PaneKeysButtons.gap(host));
         Button padKey = PaneKeysButtons.key(host, p, "Pad", "Key pad");
         PaneKeysButtons.style(host, p, padKey, pad);
@@ -172,23 +174,15 @@ final class PaneKeysRow {
 
     /** What a shell needs and a phone keyboard lacks: punctuation that hides behind the symbols page, Ctrl letters and F-keys. */
     private void addShellExtras() {
-        for (char c : PaneKeysLogic.SYMBOLS.toCharArray()) {
-            String s = String.valueOf(c);
-            Button b = PaneKeysButtons.key(host, p, s, "Type " + s);
-            b.setOnClickListener(v -> post(PaneKeysLogic.textBody(s)));
-            strip.addView(b, PaneKeysButtons.gap(host));
-        }
-        for (String k : PaneKeysLogic.CTRL) {
-            Button b = PaneKeysButtons.key(host, p, "^" + k.substring(2).toUpperCase(Locale.ROOT), PaneKeysLogic.ctrlName(k));
-            b.setOnClickListener(v -> post(PaneKeysLogic.keyBody(k)));
-            strip.addView(b, PaneKeysButtons.gap(host));
-        }
-        for (int i = 1; i <= PaneKeysLogic.F_KEYS; i++) {
-            String k = "F" + i;
-            Button b = PaneKeysButtons.key(host, p, k, null);
-            b.setOnClickListener(v -> post(PaneKeysLogic.keyBody(k)));
-            strip.addView(b, PaneKeysButtons.gap(host));
-        }
+        for (char c : PaneKeysLogic.SYMBOLS.toCharArray()) extra(String.valueOf(c), "Type " + c, PaneKeysLogic.textBody(String.valueOf(c)));
+        for (String k : PaneKeysLogic.CTRL) extra("^" + k.substring(2).toUpperCase(Locale.ROOT), PaneKeysLogic.ctrlName(k), PaneKeysLogic.keyBody(k));
+        for (int i = 1; i <= PaneKeysLogic.F_KEYS; i++) extra("F" + i, null, PaneKeysLogic.keyBody("F" + i));
+    }
+
+    private void extra(String label, String description, String body) {
+        Button b = PaneKeysButtons.key(host, p, label, description);
+        b.setOnClickListener(v -> post(body));
+        strip.addView(b, PaneKeysButtons.gap(host));
     }
 
     /** Ctrl and Alt show what is armed. */

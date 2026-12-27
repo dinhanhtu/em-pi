@@ -22,7 +22,7 @@ takes deep links). Its tabs:
   link), tool-call groups, Pin / Unpin under a message, result or diff, the Pinned list of the session, search and
   the sticky Session/Top bar (tap a sub-agent in it, or the parent line of a sub-agent, to read that session with a Back
   link; Select text pauses the page so the phone's handles pick text, and Copy all takes every message shown), the steward status line, the message box and, for a shell pane, the terminal view with
-  the key pad (its search field completes to an earlier query that found something, `PaneTermRecent`, `search-recent.screen-find`: grey text after the caret, a line under the field to tap); a swipe or Next walks the list in its order. The "Pinned" chip on the list opens every pinned message of
+  the key pad (it floats over the page just above the key row, `PaneKeysFloat`, so it costs no height: drag its grip to move it, kept on the screen and per pane as `pane-key-pad-at:<pane>`; the terminal's search field completes to an earlier query that found something, `PaneTermRecent`, `search-recent.screen-find`: grey text after the caret, a line under the field to tap); a swipe or Next walks the list in its order. The "Pinned" chip on the list opens every pinned message of
   every session (search, one project at a time, Unpin); a tap reads that session at the message, with Back to the list.
   "Export" above a transcript copies the whole conversation as Markdown or saves it as a .md file in Downloads (the
   system's download manager, so a huge session comes whole). Under each message, Speak reads it (the same voice as on
