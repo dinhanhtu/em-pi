@@ -51,14 +51,28 @@ final class PaneOrder {
     }
 
     private static String haystack(PaneInfo p) {
-        // The session title counts only where the card shows it, under a pane with no name, so a match always has a reason on screen.
-        String title = p.name != null && !p.name.isEmpty() ? "" : orEmpty(p.sessionTitle);
-        return (orEmpty(p.name) + " " + title + " " + p.project() + " " + orEmpty(p.cwd) + " " + orEmpty(p.target) + " " + orEmpty(p.agent)
-                + " " + orEmpty(p.provider) + " " + orEmpty(p.status) + " " + orEmpty(p.lastPrompt) + " " + orEmpty(p.lastReply) + " " + p.preview)
-                .toLowerCase(Locale.ROOT);
+        String md = p.raw.isNull("lastReplyMd") ? "" : p.raw.optString("lastReplyMd", "");
+        return (shown(p) + " " + md + " " + p.preview).toLowerCase(Locale.ROOT);
     }
 
-    private static String orEmpty(String s) {
+    /** What the card itself shows of a pane: a search word found here needs no excerpt. */
+    static String shown(PaneInfo p) {
+        // The session title counts only where the card shows it, under a pane with no name, so a match always has a reason on screen.
+        String title = p.name != null && !p.name.isEmpty() ? "" : orEmpty(p.sessionTitle);
+        return orEmpty(p.name) + " " + title + " " + p.project() + " " + orEmpty(p.cwd) + " " + orEmpty(p.target) + " " + orEmpty(p.agent)
+                + " " + orEmpty(p.provider) + " " + orEmpty(p.status) + " " + orEmpty(p.lastPrompt) + " " + orEmpty(p.lastReply);
+    }
+
+    /** An idle agent pane whose box holds a suggested next message: the card's one-tap send. */
+    static boolean hasSuggestion(PaneInfo p) {
+        return p.raw.has("ghost") && !p.raw.isNull("ghost") && !p.raw.optString("ghost", "").isEmpty() && !p.raw.optBoolean("busy", false);
+    }
+
+    static boolean onAlibaba(PaneInfo p) {
+        return BulkModelLogic.ALIBABA.equals(p.provider);
+    }
+
+    static String orEmpty(String s) {
         return s == null ? "" : s;
     }
 

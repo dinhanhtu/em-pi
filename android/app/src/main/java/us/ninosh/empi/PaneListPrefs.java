@@ -1,0 +1,45 @@
+package us.ninosh.empi;
+
+import android.content.Context;
+
+/**
+ * The list's stored choices, which the web keeps in the page's localStorage (useStoredFlag, useStoredText). The WebView's
+ * storage is not readable from native code, so the app keeps its own, under the same names.
+ */
+final class PaneListPrefs {
+    static final String SHOW_ALL = "em-pi.panes.showAll";
+    static final String BY_PROJECT = "em-pi.panes.byProject";
+    static final String COLLAPSE = "em-pi.panes.collapseReplies";
+    static final String SWIPE_HINT = "em-pi.panes.swipeHintSeen";
+    static final String SYSTEM_OPEN = "em-pi.system.open";
+    static final String DESK_OPEN = "steward-desk-open";
+    static final String STEWARD_MODEL = "steward-model";
+    static final String STEWARD_FOCUS = "steward-focus";
+    static final String STEWARD_VOICE = "steward-voice";
+    static final String STEWARD_AUTO = "steward-auto";
+    static final String VOICE_NAME = "steward-voice-name";
+    static final String RATE = "steward-rate";
+
+    private PaneListPrefs() {}
+
+    static boolean flag(Context ctx, String key, boolean initial) {
+        return Session.prefs(ctx).getBoolean(key, initial);
+    }
+
+    static void setFlag(Context ctx, String key, boolean on) {
+        Session.prefs(ctx).edit().putBoolean(key, on).apply();
+    }
+
+    static String text(Context ctx, String key, String initial) {
+        return Session.prefs(ctx).getString(key, initial);
+    }
+
+    static void setText(Context ctx, String key, String value) {
+        Session.prefs(ctx).edit().putString(key, value).apply();
+    }
+
+    /** Whether the cards fold their long replies (the Collapse chip); a card reads it each time it is updated. */
+    static boolean collapseReplies(Context ctx) {
+        return flag(ctx, COLLAPSE, true);
+    }
+}

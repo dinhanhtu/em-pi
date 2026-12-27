@@ -11,6 +11,7 @@ public class DashboardLinkTest {
     public void onlyTheStatsAndInboxViewsAreNamed() {
         assertTrue(DashboardLink.validView("stats"));
         assertTrue(DashboardLink.validView("inbox"));
+        assertTrue(DashboardLink.validView("projects"));
         for (String v : new String[] {null, "", "devices", "stats/../x", "http://evil"}) assertFalse(DashboardLink.validView(v));
     }
 

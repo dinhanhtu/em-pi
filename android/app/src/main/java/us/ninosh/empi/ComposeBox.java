@@ -1,0 +1,263 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.content.Context;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The message box of a pane card (web Composer): reply-mode chips, the box with ghost text from recent messages, attachments,
+ * Later, saved messages, dictation and Send. A refused send keeps the text and shows the server's words. The draft is kept per
+ * pane on this phone.
+ */
+final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.Use {
+    /** What the card gives the box. */
+    interface Host {
+        /** The id of the permission dialog being shown for this pane, or null. */
+        String approvalId();
+
+        /** A write went through: the card should read the pane again. */
+        void changed();
+    }
+
+    private final Activity host;
+    private final Palette p;
+    private final Host card;
+    private final ComposeStore store;
+    private final LinearLayout root;
+    private final ComposeModeChips chips;
+    private final ComposeField field;
+    private final Button sendBtn;
+    private final TextView hit;
+    private final TextView note;
+    private final TextView error;
+    private final Button later;
+    private final ComposeAttach attach;
+    private final ComposeSnippets snippets;
+    private final ComposeMic mic;
+    private PaneInfo pane;
+    private String restoredFor;
+    private String suggested;
+    private boolean busy;
+
+    ComposeBox(Activity host, Palette p, Host card) {
+        this.host = host;
+        this.p = p;
+        this.card = card;
+        store = new ComposeStore(host);
+        root = UiKit.column(host);
+        chips = new ComposeModeChips(host, p, this::pickMode);
+        field = new ComposeField(host, p, "");
+        field.recent(store.recent());
+        field.changed(() -> {
+            if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(pane.id, field.getText().toString(), System.currentTimeMillis());
+            buttons();
+        });
+        sendBtn = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> tapSend());
+        hit = UiKit.text(host, "", 13, p.accentText, false);
+        hit.setOnClickListener(v -> field.accept());
+        field.onHit(() -> {
+            String h = field.hit();
+            hit.setText(h == null ? "" : "\u21e5 " + h);
+            hit.setVisibility(h == null ? View.GONE : View.VISIBLE);
+        });
+        note = UiKit.text(host, "", 12, p.muted, false);
+        error = UiKit.text(host, "", 13, p.bad, false);
+        attach = new ComposeAttach(host, p, this::buttons);
+        later = UiKit.button(host, p, "Later", UiKit.PLAIN, v -> defer());
+        mic = new ComposeMic(host, p, store, this);
+        snippets = new ComposeSnippets(host, p, store, this);
+        LinearLayout line = UiKit.row(host);
+        line.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(sendBtn, gap());
+        LinearLayout tools = UiKit.row(host);
+        Button clip = UiKit.button(host, p, "\uD83D\uDCCE", UiKit.PLAIN, v -> attach.pick());
+        clip.setMinWidth(UiKit.dp(host, 44));
+        clip.setContentDescription("Attach a picture or file");
+        tools.addView(clip);
+        tools.addView(later, gap());
+        tools.addView(snippets.button(), gap());
+        tools.addView(mic.view(), gap());
+        root.addView(chips.view());
+        root.addView(line, UiKit.wide(host, 6));
+        root.addView(hit, UiKit.wide(host, 4));
+        root.addView(attach.view());
+        root.addView(note, UiKit.wide(host, 4));
+        root.addView(error, UiKit.wide(host, 4));
+        root.addView(tools, UiKit.wide(host, 6));
+        root.addView(snippets.list(), UiKit.wide(host, 6));
+        hit.setVisibility(View.GONE);
+        note.setVisibility(View.GONE);
+        error.setVisibility(View.GONE);
+    }
+
+    /** The card is gone: stop the microphone if it is listening. */
+    void release() {
+        mic.release();
+    }
+
+    private void pickMode(String mode) {
+        if (pane != null) store.setMode(pane.id, mode);
+        chips.show(mode);
+    }
+
+    private LinearLayout.LayoutParams gap() {
+        return UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 6), 0, 0, 0);
+    }
+
+    @Override
+    public View view() {
+        return root;
+    }
+
+    @Override
+    public String project() {
+        return pane == null ? "" : pane.project();
+    }
+
+    @Override
+    public List<String> recent() {
+        return store.recent();
+    }
+
+    @Override
+    public void fill(String text) {
+        add(text);
+    }
+
+    @Override
+    public void send(String text) {
+        submit(text, Collections.emptyList(), false);
+    }
+
+    @Override
+    public void text(String words) {
+        add(words);
+    }
+
+    @Override
+    public void error(String message) {
+        fail(message);
+    }
+
+    @Override
+    public void update(PaneInfo next, long now) {
+        pane = next;
+        root.setVisibility(next.agent == null ? View.GONE : View.VISIBLE);
+        if (!next.id.equals(restoredFor)) {
+            restoredFor = next.id;
+            field.setText(store.draft(next.id, now));
+            chips.show(store.mode(next.id));
+        }
+        field.setHint(next.needsYou() ? "Reply to " + next.title() : "Message " + next.title());
+        field.recent(store.recent());
+        mic.refresh();
+        snippets.refresh();
+        buttons();
+    }
+
+    /** Puts a suggestion from the agent in the box (the ghost row's Edit), if nothing is being written there. */
+    void suggest(String text) {
+        if (!field.getText().toString().trim().isEmpty() || text == null) return;
+        suggested = text;
+        field.setText(text);
+        field.setSelection(text.length());
+        field.requestFocus();
+        buttons();
+    }
+
+    boolean empty() {
+        return field.getText().toString().trim().isEmpty() && attach.empty();
+    }
+
+    private void buttons() {
+        boolean blank = empty();
+        sendBtn.setText(pane != null && pane.needsYou() ? "Reply" : "Send");
+        sendBtn.setEnabled(!busy && !attach.busy() && !blank);
+        later.setVisibility(blank ? View.GONE : View.VISIBLE);
+        later.setEnabled(!busy && !attach.busy());
+        boolean same = suggested != null && suggested.equals(field.getText().toString());
+        if (same) say("The agent suggests this: send it as it is, or edit it.");
+        else if (note.getText().toString().startsWith("The agent suggests")) say(null);
+    }
+
+    private void say(String text) {
+        note.setText(text == null ? "" : text);
+        note.setVisibility(text == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void fail(String message) {
+        error.setText(message == null ? "" : message);
+        error.setVisibility(message == null || message.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void add(String words) {
+        String old = field.getText().toString();
+        field.setText(old.trim().isEmpty() ? words : old.replaceAll("\\s+$", "") + " " + words);
+        field.setSelection(field.getText().length());
+        field.requestFocus();
+    }
+
+    private void tapSend() {
+        if (pane == null || busy) return;
+        submit(field.getText().toString().trim(), attach.paths(), true);
+    }
+
+    /** `fromBox`: the words came from the box, so a send that goes through empties it with its files and draft. */
+    private void submit(String value, List<String> paths, boolean fromBox) {
+        if (pane == null || busy || attach.busy() || (value.isEmpty() && paths.isEmpty())) return;
+        String text = ComposeSend.text(paths, value, store.mode(pane.id));
+        String id = pane.id;
+        busy = true;
+        fail(null);
+        buttons();
+        ComposeSender.send(host, pane, card.approvalId(), text, (v, e) -> {
+            busy = false;
+            if (e != null) {
+                fail(ComposeSend.error(e));
+                // A pane that is gone or answered meanwhile: the card should read it again.
+                if (e instanceof NativeApi.Refusal && ((NativeApi.Refusal) e).status == 404) card.changed();
+                buttons();
+                return;
+            }
+            if (suggested != null) ComposeGhost.markSent(id, value, System.currentTimeMillis());
+            if (!value.isEmpty()) store.remember(value);
+            if (fromBox) {
+                suggested = null;
+                attach.clear();
+                field.setText("");
+                store.saveDraft(id, "", System.currentTimeMillis());
+                // The keyboard would hide the transcript where the reply lands; a refused message keeps it open.
+                InputMethodManager imm = (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            }
+            say(null);
+            card.changed();
+            buttons();
+        });
+    }
+
+    private void defer() {
+        if (pane == null || busy || attach.busy() || empty()) return;
+        String text = ComposeMode.with(field.getText().toString().trim(), store.mode(pane.id));
+        List<String> paths = attach.paths();
+        busy = true;
+        fail(null);
+        buttons();
+        ComposeSender.defer(host, pane.id, text, paths, (v, e) -> {
+            busy = false;
+            if (e == null) {
+                attach.clear();
+                field.setText("");
+                say("Saved for later.");
+            } else fail(ComposeSend.error(e));
+            buttons();
+        });
+    }
+}

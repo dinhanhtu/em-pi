@@ -3,6 +3,7 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -12,6 +13,8 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import java.util.function.Consumer;
+
 /**
  * What the launcher opens: the native Panes and Inbox screens. Every other page is the dashboard in {@link MainActivity},
  * which this activity starts on top of itself. Until the app is paired there is nothing to show, so the pairing screen of
@@ -19,6 +22,7 @@ import android.widget.LinearLayout;
  */
 public final class NativeHomeActivity extends Activity {
     private static final int REQ_NOTIFY = 2;
+    private static final int REQ_MIC = 3;
 
     private Palette p;
     private int appliedLook;
@@ -59,7 +63,34 @@ public final class NativeHomeActivity extends Activity {
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        panes = new PanesScreen(this, p, this::openPane, this::tabs);
+        panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
+            @Override
+            public void openProjects() {
+                openDashboard(DashboardLink.EXTRA_VIEW, "projects");
+            }
+
+            @Override
+            public void openPane(String paneId) {
+                NativeHomeActivity.this.openPane(paneId);
+            }
+
+            @Override
+            public boolean canPickFile() {
+                return true;
+            }
+
+            @Override
+            public void pickFile(Consumer<Uri> got) {
+                ComposePicker.start(NativeHomeActivity.this, uris -> {
+                    if (!uris.isEmpty()) got.accept(uris.get(0));
+                });
+            }
+
+            @Override
+            public void askMicrophone() {
+                requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            }
+        });
         inbox = new InboxScreen(this, p, () -> openDashboard(DashboardLink.EXTRA_VIEW, "inbox"), this::tabs);
         content.addView(panes.view());
         content.addView(inbox.view());
@@ -94,7 +125,20 @@ public final class NativeHomeActivity extends Activity {
     protected void onPause() {
         resumed = false;
         if (current != null) current.hide();
+        panes.stopSteward();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (panes != null) panes.shutdown();
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (ComposePicker.deliver(requestCode, resultCode, data)) return;
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override

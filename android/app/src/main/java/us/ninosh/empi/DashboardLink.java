@@ -9,7 +9,7 @@ final class DashboardLink {
     private DashboardLink() {}
 
     static boolean validView(String view) {
-        return "stats".equals(view) || "inbox".equals(view);
+        return "stats".equals(view) || "inbox".equals(view) || "projects".equals(view);
     }
 
     static String of(String server, String pane, String view) {

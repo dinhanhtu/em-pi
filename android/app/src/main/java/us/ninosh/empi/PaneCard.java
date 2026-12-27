@@ -1,19 +1,19 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * One pane of the Panes list. The same card object is updated on every refresh, so what is being typed into its message
- * box (and the keyboard) is not lost while the list changes under it.
+ * box (and the keyboard) is not lost while the list changes under it. Each part of the card is a {@link PaneSection}.
  */
-final class PaneCard {
+final class PaneCard implements AskHost, ComposeBox.Host {
     interface Callbacks {
         void open(String paneId);
 
@@ -29,15 +29,19 @@ final class PaneCard {
     private final TextView title;
     private final LinearLayout sub;
     private final TextView prompt;
-    private final LinearLayout approvalBox;
-    private final LinearLayout yesNo;
-    private final LinearLayout messageRow;
-    private final EditText field;
-    private final Button send;
-    private final TextView error;
+    private final PaneHeadNotes notes;
+    private final PaneHeadUsage usage;
+    private final PaneHeadActivity activity;
+    private final PaneReplyView reply;
+    private final PaneReplyFoot replyFoot;
+    private final ApprovalSection approval;
+    private final AskSection ask;
+    private final ComposeGhostRow ghost;
+    private final ComposeBox compose;
+    private final PaneQueuePanel queue;
+    private final PaneHeadActions actions;
+    private final List<PaneSection> sections = new ArrayList<>();
     private PaneInfo pane;
-    private ApprovalInfo approval;
-    private boolean busy;
 
     PaneCard(Activity host, Palette p, Callbacks cb) {
         this.host = host;
@@ -54,44 +58,57 @@ final class PaneCard {
         title.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         info.addView(head);
+        notes = new PaneHeadNotes(host, p);
+        info.addView(notes.view());
         sub = UiKit.row(host);
         info.addView(sub, UiKit.wide(host, 4));
+        usage = new PaneHeadUsage(host, p);
+        info.addView(usage.view());
+        activity = new PaneHeadActivity(host, p);
+        info.addView(activity.view());
         prompt = UiKit.text(host, "", 14, p.text, false);
         prompt.setMaxLines(3);
         prompt.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(prompt, UiKit.wide(host, 6));
         b.addView(info);
 
-        approvalBox = UiKit.column(host);
-        b.addView(approvalBox, UiKit.wide(host, 8));
-        yesNo = UiKit.row(host);
-        yesNo.addView(UiKit.button(host, p, "Yes", UiKit.PRIMARY, v -> answer("yes")));
-        yesNo.addView(UiKit.button(host, p, "No", UiKit.DANGER, v -> answer("no")), UiKit.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, 0, 0));
-        b.addView(yesNo, UiKit.wide(host, 8));
+        reply = new PaneReplyView(host, p);
+        b.addView(reply.view(), UiKit.wide(host, 8));
+        replyFoot = new PaneReplyFoot(host, p, reply);
+        b.addView(replyFoot.view(), UiKit.wide(host, 4));
+        approval = new ApprovalSection(host, p, this);
+        b.addView(approval.view(), UiKit.wide(host, 8));
+        ask = new AskSection(host, p, this);
+        b.addView(ask.view(), UiKit.wide(host, 8));
+        compose = new ComposeBox(host, p, this);
+        ghost = new ComposeGhostRow(host, p, compose, cb::changed);
+        b.addView(ghost.view(), UiKit.wide(host, 8));
+        b.addView(compose.view(), UiKit.wide(host, 8));
+        queue = new PaneQueuePanel(host, p);
+        b.addView(queue.view(), UiKit.wide(host, 6));
+        actions = new PaneHeadActions(host, p, reply, cb::changed);
+        b.addView(actions.view(), UiKit.wide(host, 6));
 
-        LinearLayout message = UiKit.row(host);
-        field = UiKit.field(host, p, "", true);
-        field.setMaxLines(4);
-        message.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        send = UiKit.button(host, p, "Send", UiKit.PLAIN, v -> message());
-        message.addView(send, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, 0, 0));
-        b.addView(message, UiKit.wide(host, 8));
-        error = UiKit.text(host, "", 13, p.bad, false);
-        error.setVisibility(View.GONE);
-        b.addView(error, UiKit.wide(host, 6));
-        messageRow = message;
+        // the reply is updated before its foot, which reads it
+        sections.add(notes);
+        sections.add(usage);
+        sections.add(activity);
+        sections.add(reply);
+        sections.add(replyFoot);
+        sections.add(approval);
+        sections.add(ask);
+        sections.add(ghost);
+        sections.add(compose);
+        sections.add(queue);
+        sections.add(actions);
     }
 
-    void update(PaneInfo next, ApprovalInfo open, long now) {
+    void update(PaneInfo next, long now) {
         pane = next;
-        boolean sameApproval = approval == null ? open == null : open != null && approval.id.equals(open.id);
-        approval = open;
         boolean needs = next.needsYou();
         card.style(p, p.state(next.status), needs ? 0.12f : 0.25f, needs);
         title.setText(next.title());
-
-        head.removeViews(1, head.getChildCount() - 1);
-        head.addView(UiKit.chip(host, p, PaneOrder.statusLabel(next, open != null), p.state(next.status), needs));
+        status();
 
         sub.removeAllViews();
         if (next.agent != null) sub.addView(UiKit.chip(host, p, next.agent, p.agent(next.agent), false));
@@ -102,83 +119,49 @@ final class PaneCard {
         TextView meta = UiKit.text(host, line, 13, p.muted, false);
         sub.addView(meta, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, next.agent != null ? UiKit.dp(host, 8) : 0, 0, 0, 0));
 
-        String said = next.lastPrompt != null && !next.lastPrompt.isEmpty() ? next.lastPrompt : next.sessionTitle != null && !next.sessionTitle.isEmpty() ? next.sessionTitle : next.lastLine();
+        // an unnamed pane shows the session title under its project name (PaneHeadNotes), so only a real prompt or the screen's last line goes here
+        String said = next.lastPrompt != null && !next.lastPrompt.isEmpty() ? next.lastPrompt : next.lastLine();
         prompt.setText(said);
         prompt.setVisibility(said.isEmpty() ? View.GONE : View.VISIBLE);
 
-        if (!sameApproval) showApproval();
-        yesNo.setVisibility(needs && open == null ? View.VISIBLE : View.GONE);
-        messageRow.setVisibility(next.agent == null ? View.GONE : View.VISIBLE);
-        field.setHint(needs ? "Reply to " + next.title() : "Message " + next.title());
-        send.setText(needs ? "Reply" : "Send");
-        enable(!busy);
-    }
-
-    private void showApproval() {
-        approvalBox.removeAllViews();
-        approvalBox.setVisibility(approval == null ? View.GONE : View.VISIBLE);
-        if (approval == null) return;
-        approvalBox.addView(UiKit.text(host, approval.question, 15, p.text, true));
-        if (!approval.detail.isEmpty()) {
-            TextView detail = UiKit.text(host, approval.detail, 12, p.muted, false);
-            detail.setTypeface(Typeface.MONOSPACE);
-            detail.setMaxLines(8);
-            detail.setEllipsize(TextUtils.TruncateAt.END);
-            approvalBox.addView(detail, UiKit.wide(host, 4));
-        }
-        for (int i = 0; i < approval.options.size(); i++) {
-            int row = i;
-            String label = approval.options.get(i);
-            int style = i == 0 ? UiKit.PRIMARY : ApprovalInfo.isDeny(label) ? UiKit.DANGER : UiKit.PLAIN;
-            approvalBox.addView(UiKit.button(host, p, label, style, v -> choose(row)), UiKit.wide(host, 6));
+        reply.setCollapseAll(PaneListPrefs.collapseReplies(host));
+        for (PaneSection s : sections) s.update(next, now);
+        if (next.agent == null) {
+            ghost.view().setVisibility(View.GONE);
+            compose.view().setVisibility(View.GONE);
+            queue.view().setVisibility(View.GONE);
+        } else {
+            compose.view().setVisibility(View.VISIBLE);
         }
     }
 
-    private void enable(boolean on) {
-        for (int i = 0; i < approvalBox.getChildCount(); i++) approvalBox.getChildAt(i).setEnabled(on);
-        for (int i = 0; i < yesNo.getChildCount(); i++) yesNo.getChildAt(i).setEnabled(on);
-        send.setEnabled(on);
+    /** The status word depends on whether a permission dialog is on screen, which the approval section finds out on its own. */
+    private void status() {
+        head.removeViews(1, head.getChildCount() - 1);
+        head.addView(UiKit.chip(host, p, PaneOrder.statusLabel(pane, approval.isOpen()), p.state(pane.status), pane.needsYou()));
     }
 
-    private String path(String leaf) {
-        // a tmux pane id starts with %, which a URL path must escape
-        return "/api/panes/" + pane.id.replace("%", "%25") + "/" + leaf;
+    /** The card left the list: no more polling, microphone or timers. */
+    void release() {
+        approval.release();
+        ask.release();
+        compose.release();
+        ghost.release();
+        queue.release();
     }
 
-    private void choose(int row) {
-        ApprovalInfo a = approval;
-        post("approval", a.body(row), null);
+    @Override
+    public String approvalId() {
+        return approval.openId();
     }
 
-    private void answer(String yesOrNo) {
-        post("answer", "{\"answer\":\"" + yesOrNo + "\"}", null);
+    @Override
+    public void changed() {
+        cb.changed();
     }
 
-    private void message() {
-        String text = field.getText().toString().trim();
-        if (text.isEmpty()) return;
-        boolean reply = pane.needsYou();
-        post(reply ? "reply" : "send", reply ? Answers.body("reply", approval == null ? null : approval.id, text) : "{\"text\":" + Answers.quote(text) + "}", field);
-    }
-
-    /** One write at a time per card; a refusal is shown in the card in the server's words. */
-    private void post(String leaf, String json, EditText clear) {
-        if (busy) return;
-        busy = true;
-        enable(false);
-        error.setVisibility(View.GONE);
-        Bg.run(host, () -> NativeApi.post(host, path(leaf), json), (value, e) -> {
-            busy = false;
-            enable(true);
-            if (e == null) {
-                if (clear != null) clear.setText("");
-                cb.changed();
-                return;
-            }
-            int status = e instanceof NativeApi.Refusal ? ((NativeApi.Refusal) e).status : 0;
-            error.setText(status == 409 && leaf.equals("approval") ? "That one was already answered. Showing what is on screen now." : status == 404 ? "That pane is gone." : e.getMessage());
-            error.setVisibility(View.VISIBLE);
-            if (status == 409 || status == 404) cb.changed();
-        });
+    @Override
+    public void shownChanged() {
+        if (pane != null) status();
     }
 }

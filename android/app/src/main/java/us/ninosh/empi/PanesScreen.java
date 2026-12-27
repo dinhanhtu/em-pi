@@ -1,52 +1,81 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.text.Editable;
-import android.text.TextWatcher;
+import android.net.Uri;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** The phone dashboard's Panes list (mobile/web/src/views/PaneList.tsx) as a native screen: the panes that wait for you come first. */
+/**
+ * The phone dashboard's Panes list (mobile/web/src/views/PaneList.tsx) as a native screen: the system strip, the steward
+ * desk, the filter and project chips, the bulk model picker, and the cards, those waiting for you first.
+ */
 final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     private static final long PERIOD_MS = 3000;
 
-    private static final class Snapshot {
-        final List<PaneInfo> panes;
-        final Map<String, ApprovalInfo> approvals;
-
-        Snapshot(List<PaneInfo> panes, Map<String, ApprovalInfo> approvals) {
-            this.panes = panes;
-            this.approvals = approvals;
-        }
+    /** What the screen needs from the app around it, beyond showing a pane. */
+    interface Hooks extends StewardHost {
+        /** The "+ Project" chip: the dashboard's projects page. */
+        void openProjects();
     }
 
     private final Consumer<String> openPane;
+    private final Hooks hooks;
+    private final Runnable badgeChanged;
+    private final PaneListFilter filter = new PaneListFilter();
     private final Map<String, PaneCard> cards = new HashMap<>();
     private List<PaneInfo> panes = new ArrayList<>();
-    private Map<String, ApprovalInfo> approvals = new HashMap<>();
     private boolean loaded;
-    private String query = "";
-    private boolean showAll;
-    private LinearLayout list;
+    private PaneListFilter.Result last;
     private List<String> order;
-    private TextView count;
-    private TextView empty;
-    private final Runnable badgeChanged;
+    private LinearLayout list;
+    private TextView loading;
+    private TextView ptyNote;
+    private LinearLayout emptyBox;
+    private TextView emptyText;
+    private Button showShells;
+    private StewardDesk desk;
+    private SystemStripView system;
+    private PaneListBar bar;
+    private BulkModelView bulk;
 
     PanesScreen(Activity host, Palette p, Consumer<String> openPane, Runnable badgeChanged) {
+        this(host, p, openPane, badgeChanged, null);
+    }
+
+    /** `hooks` null: no file picker, no microphone prompt and no "+ Project" page, so those parts stay out of sight. */
+    PanesScreen(Activity host, Palette p, Consumer<String> openPane, Runnable badgeChanged, Hooks hooks) {
         super(host, p, PERIOD_MS);
         this.openPane = openPane;
         this.badgeChanged = badgeChanged;
+        this.hooks = hooks != null ? hooks : new Hooks() {
+            @Override
+            public void openProjects() {}
+
+            @Override
+            public void openPane(String paneId) {
+                openPane.accept(paneId);
+            }
+
+            @Override
+            public boolean canPickFile() {
+                return false;
+            }
+
+            @Override
+            public void pickFile(Consumer<Uri> got) {}
+
+            @Override
+            public void askMicrophone() {}
+        };
         build();
     }
 
@@ -55,68 +84,81 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         return PaneOrder.waiting(panes);
     }
 
+    /** Leaving the Panes tab: nothing is read aloud or recorded, and a report still being written is dropped. */
+    void stopSteward() {
+        if (desk != null) desk.stop();
+    }
+
+    /** The activity is going away: the speech engine is released too. */
+    void shutdown() {
+        if (desk != null) desk.shutdown();
+    }
+
     @Override
     protected void header() {
-        EditText search = UiKit.field(host, p, "Search panes", false);
-        search.setSingleLine();
-        search.setText(query);
-        search.addTextChangedListener(new TextWatcher() {
+        if (desk != null) desk.shutdown();
+        PaneListSwipe swipe = new PaneListSwipe(host, this::swiped);
+        column.addView(swipe, UiKit.wide(host, 0));
+        system = new SystemStripView(host, p, backend -> {
+            ptyNote.setVisibility("pty".equals(backend) ? View.VISIBLE : View.GONE);
+        });
+        swipe.addView(system.view, UiKit.wide(host, 4));
+        desk = new StewardDesk(host, p, hooks);
+        desk.view.setVisibility(View.GONE);
+        swipe.addView(desk.view, UiKit.wide(host, 8));
+        ptyNote = UiKit.text(host, "Panes run inside this dashboard: tmux is not installed. They stop when it restarts, and no desktop terminal can attach. Install tmux to keep panes across restarts.", 13, p.warn, false);
+        ptyNote.setVisibility(View.GONE);
+        swipe.addView(ptyNote, UiKit.wide(host, 8));
+        bar = new PaneListBar(host, p, filter, new PaneListBar.Host() {
             @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                query = s.toString();
+            public void changed() {
                 render();
             }
-        });
-        column.addView(search, UiKit.wide(host, 4));
 
-        LinearLayout bar = UiKit.row(host);
-        count = UiKit.text(host, "", 14, p.muted, true);
-        bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button all = UiKit.button(host, p, showAll ? "All panes" : "Agents only", UiKit.PLAIN, null);
-        all.setOnClickListener(v -> {
-            showAll = !showAll;
-            all.setText(showAll ? "All panes" : "Agents only");
+            @Override
+            public void openProjects() {
+                hooks.openProjects();
+            }
+        });
+        bulk = new BulkModelView(host, p, this::refresh);
+        bar.bulkSlot.addView(bulk.panel);
+        swipe.addView(bar.view, UiKit.wide(host, 8));
+        loading = UiKit.text(host, "Loading panes\u2026", 15, p.muted, false);
+        swipe.addView(loading, UiKit.wide(host, 8));
+        emptyBox = UiKit.column(host);
+        emptyText = UiKit.text(host, "", 15, p.muted, false);
+        emptyBox.addView(emptyText);
+        showShells = UiKit.button(host, p, "", UiKit.PLAIN, v -> {
+            PaneListPrefs.setFlag(host, PaneListPrefs.SHOW_ALL, true);
             render();
         });
-        bar.addView(all);
-        bar.addView(UiKit.button(host, p, "Refresh", UiKit.PLAIN, v -> refresh()), UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, 0, 0));
-        column.addView(bar, UiKit.wide(host, 8));
+        emptyBox.addView(showShells, UiKit.wide(host, 8));
+        emptyBox.setVisibility(View.GONE);
+        swipe.addView(emptyBox, UiKit.wide(host, 16));
 
         // a build only happens for a new look: the old cards carry the old colours, so they are made again by the next render
-        if (list != null) list.removeAllViews();
+        for (PaneCard old : cards.values()) old.release();
         cards.clear();
         order = null;
         list = UiKit.column(host);
-        empty = UiKit.text(host, "", 15, p.muted, false);
-        empty.setPadding(0, UiKit.dp(host, 24), 0, 0);
-        column.addView(list, UiKit.wide(host, 10));
+        swipe.addView(list, UiKit.wide(host, 10));
+    }
+
+    /** A sideways swipe moves the project filter one chip, with All projects before the first. */
+    private void swiped(int step) {
+        if (last == null) return;
+        List<String> keys = PaneListBar.keys(last);
+        int to = PaneListSwipe.stepProject(keys, last.project, step);
+        if (to == PaneListSwipe.STAY) return;
+        bar.swiped();
+        bar.pick(to < 0 ? null : keys.get(to));
     }
 
     @Override
     protected void fetch() {
-        Bg.run(host, () -> {
-            List<PaneInfo> read = PaneInfo.parse(NativeApi.get(host, "/api/panes"));
-            Map<String, ApprovalInfo> open = new HashMap<>();
-            for (PaneInfo pane : read) {
-                if (!pane.needsYou() || !pane.canApprove()) continue;
-                try {
-                    ApprovalInfo a = ApprovalInfo.parse(NativeApi.get(host, "/api/panes/" + pane.id.replace("%", "%25") + "/approval"));
-                    if (a != null) open.put(pane.id, a);
-                } catch (IOException e) {
-                    // a pane that closed meanwhile, or a blip: its card offers Yes/No until the next read
-                }
-            }
-            return new Snapshot(read, open);
-        }, (s, e) -> {
-            if (s != null) {
-                panes = s.panes;
-                approvals = s.approvals;
+        Bg.run(host, () -> PaneInfo.parse(NativeApi.get(host, "/api/panes")), (read, e) -> {
+            if (read != null) {
+                panes = read;
                 loaded = true;
                 render();
                 badgeChanged.run();
@@ -128,34 +170,73 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        List<PaneInfo> shown = PaneOrder.search(PaneOrder.sort(PaneOrder.only(panes, showAll)), query);
-        int waiting = PaneOrder.waiting(panes);
-        count.setText(!loaded ? "Loading\u2026" : waiting > 0 ? waiting + " waiting for you" : "Nothing is waiting");
-        count.setTextColor(waiting > 0 ? p.warn : p.muted);
+        boolean showAll = PaneListPrefs.flag(host, PaneListPrefs.SHOW_ALL, false);
+        PaneListFilter.Result r = filter.apply(panes, showAll);
+        last = r;
+        loading.setVisibility(loaded ? View.GONE : View.VISIBLE);
+        system.poll(now);
+        bulk.update(r.visible);
+        boolean anyAgent = false;
+        for (PaneInfo pane : panes) anyAgent |= pane.agent != null;
+        desk.view.setVisibility(anyAgent ? View.VISIBLE : View.GONE);
+        desk.update(panes, now);
+        boolean byProject = PaneListPrefs.flag(host, PaneListPrefs.BY_PROJECT, false);
+        bar.update(r, showAll, byProject, PaneListPrefs.collapseReplies(host), PaneListPrefs.flag(host, PaneListPrefs.SWIPE_HINT, false), bulk.any() ? bulk.chip : null);
 
-        List<String> ids = new ArrayList<>();
         Map<String, PaneInfo> byId = new HashMap<>();
         for (PaneInfo pane : panes) byId.put(pane.id, pane);
-        cards.keySet().retainAll(byId.keySet());
-        for (PaneInfo pane : shown) {
-            ids.add(pane.id);
+        for (Iterator<Map.Entry<String, PaneCard>> it = cards.entrySet().iterator(); it.hasNext();) {
+            Map.Entry<String, PaneCard> gone = it.next();
+            if (byId.containsKey(gone.getKey())) continue;
+            gone.getValue().release();
+            it.remove();
+        }
+        List<PaneListGroups.Group> groups = byProject && r.project == null ? PaneListGroups.group(r.visible) : null;
+        List<String> rows = new ArrayList<>();
+        if (groups != null) {
+            for (PaneListGroups.Group g : groups) {
+                rows.add("group:" + g.key + "|" + g.title + "|" + g.panes.size() + "|" + g.waiting);
+                for (PaneInfo pane : g.panes) rows.add(pane.id);
+            }
+        } else {
+            for (PaneInfo pane : r.visible) rows.add(pane.id);
+        }
+        for (PaneInfo pane : r.visible) {
             PaneCard c = cards.get(pane.id);
             if (c == null) {
                 c = new PaneCard(host, p, this);
                 cards.put(pane.id, c);
             }
-            c.update(pane, approvals.get(pane.id), now);
+            c.update(pane, now);
         }
-        if (ids.equals(order)) return;
-        order = ids;
+        drawEmpty(r, showAll);
+        if (rows.equals(order)) return;
+        order = rows;
         list.removeAllViews();
-        if (ids.isEmpty()) {
-            empty.setText(!loaded ? "" : query.trim().isEmpty() ? showAll ? "No panes are open." : "No agent is running in a pane." : "No pane matches.");
-            empty.setVisibility(empty.getText().length() == 0 ? View.GONE : View.VISIBLE);
-            list.addView(empty);
+        if (groups != null) {
+            for (PaneListGroups.Group g : groups) {
+                list.addView(groupHeader(g), UiKit.wide(host, 12));
+                for (PaneInfo pane : g.panes) list.addView(cards.get(pane.id).card, UiKit.wide(host, 10));
+            }
             return;
         }
-        for (String id : ids) list.addView(cards.get(id).card, UiKit.wide(host, 10));
+        for (PaneInfo pane : r.visible) list.addView(cards.get(pane.id).card, UiKit.wide(host, 10));
+    }
+
+    private View groupHeader(PaneListGroups.Group g) {
+        LinearLayout row = UiKit.row(host);
+        row.addView(UiKit.text(host, g.title, 15, p.text, true), UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 8), 0));
+        row.addView(UiKit.text(host, g.panes.size() + (g.waiting > 0 ? " \u00b7 " + g.waiting + " need you" : ""), 13, g.waiting > 0 ? p.warn : p.muted, false));
+        return row;
+    }
+
+    private void drawEmpty(PaneListFilter.Result r, boolean showAll) {
+        boolean none = loaded && r.visible.isEmpty();
+        emptyBox.setVisibility(none ? View.VISIBLE : View.GONE);
+        if (!none) return;
+        emptyText.setText(filter.emptyText(r, showAll));
+        showShells.setVisibility(r.hiddenShellHits > 0 ? View.VISIBLE : View.GONE);
+        showShells.setText("Show " + r.hiddenShellHits + " shell pane" + (r.hiddenShellHits == 1 ? "" : "s"));
     }
 
     @Override

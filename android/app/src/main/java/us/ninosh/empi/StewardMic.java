@@ -1,0 +1,137 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.util.Base64;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.util.function.Consumer;
+
+/**
+ * Speak the question instead of typing it (web/src/ui/MicButton.tsx): the phone's recorder makes the clip, the host turns it into
+ * text (Whisper on the host, or Gemini when it offers both and the person picks it). Absent while the host has neither engine.
+ */
+final class StewardMic {
+    private static final String ENGINE_KEY = "stt-engine";
+    /** The mic and, when the host offers two engines, the switch between them. */
+    final LinearLayout view;
+    /** Why the last recording gave nothing; tap to dismiss. */
+    final TextView error;
+    private final Activity host;
+    private final Consumer<String> onText;
+    private final Recorder recorder;
+    private final Button mic;
+    private final Button swap;
+    private boolean whisper;
+    private boolean gemini;
+    /** idle, start, rec or work, as the web's MicPhase. */
+    private String phase = "idle";
+    private boolean disabled;
+
+    StewardMic(Activity host, Palette p, Runnable askPermission, Consumer<String> onText) {
+        this.host = host;
+        this.onText = onText;
+        recorder = new Recorder(host, askPermission);
+        view = UiKit.row(host);
+        view.setVisibility(View.GONE);
+        mic = UiKit.button(host, p, "Mic", UiKit.PLAIN, v -> tap());
+        swap = UiKit.button(host, p, "W", UiKit.PLAIN, v -> {
+            PaneListPrefs.setText(host, ENGINE_KEY, "whisper".equals(engine()) ? "gemini" : "whisper");
+            draw();
+        });
+        view.addView(mic);
+        view.addView(swap);
+        error = UiKit.text(host, "", 13, p.bad, false);
+        error.setVisibility(View.GONE);
+        error.setOnClickListener(v -> say(null));
+        Bg.run(host, () -> new JSONObject(NativeApi.get(host, "/api/stt")).optJSONObject("engines"), (engines, e) -> {
+            whisper = engines != null && engines.optBoolean("whisper");
+            gemini = engines != null && engines.optBoolean("gemini");
+            draw();
+        });
+    }
+
+    /** Whisper unless the person chose Gemini and the host runs it; the chosen one must actually be there. */
+    private String engine() {
+        String chosen = PaneListPrefs.text(host, ENGINE_KEY, "whisper");
+        if ("gemini".equals(chosen) && gemini) return "gemini";
+        if ("whisper".equals(chosen) && whisper) return "whisper";
+        return whisper ? "whisper" : "gemini";
+    }
+
+    void disable(boolean off) {
+        disabled = off;
+        draw();
+    }
+
+    /** Frees the microphone when the desk is left. */
+    void release() {
+        recorder.release();
+    }
+
+    private void say(String text) {
+        error.setText(text == null ? "" : text);
+        error.setVisibility(text == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void draw() {
+        view.setVisibility(whisper || gemini ? View.VISIBLE : View.GONE);
+        mic.setText("rec".equals(phase) ? "Stop" : "work".equals(phase) || "start".equals(phase) ? "\u2026" : "Mic");
+        mic.setContentDescription(label());
+        mic.setEnabled(!disabled && !"work".equals(phase) && !"start".equals(phase));
+        swap.setVisibility(whisper && gemini ? View.VISIBLE : View.GONE);
+        swap.setText("whisper".equals(engine()) ? "W" : "G");
+        swap.setContentDescription("Transcribe with " + ("whisper".equals(engine()) ? "Whisper" : "Gemini") + "; tap to switch");
+    }
+
+    private String label() {
+        switch (phase) {
+            case "rec": return "Stop and transcribe";
+            case "work": return "Transcribing";
+            case "start": return "Starting the microphone";
+            default: return "Record a voice message";
+        }
+    }
+
+    private void tap() {
+        if ("idle".equals(phase)) start();
+        else if ("rec".equals(phase)) stop();
+    }
+
+    private void start() {
+        say(null);
+        phase = "start"; // opening the microphone takes a moment; more taps must not start it again
+        draw();
+        Bg.run(host, recorder::start, (why, e) -> {
+            if (why == null || !why.isEmpty()) {
+                phase = "idle";
+                say("The microphone would not start (" + (why == null ? e.getMessage() : why) + ").");
+            } else {
+                phase = "rec";
+            }
+            draw();
+        });
+    }
+
+    private void stop() {
+        phase = "work";
+        draw();
+        String used = engine();
+        Bg.run(host, () -> {
+            String out = recorder.stop();
+            if (out.startsWith("!")) return out;
+            // the space keeps a transcript that starts with "!" apart from a recorder failure
+            return " " + StewardRaw.transcribe(host, used, Base64.decode(out, Base64.DEFAULT));
+        }, (out, e) -> {
+            phase = "idle";
+            if (out == null) say(e.getMessage());
+            else if (out.startsWith("!")) say(out.substring(1));
+            else onText.accept(out.substring(1));
+            draw();
+        });
+    }
+}

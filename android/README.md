@@ -9,8 +9,12 @@ needs no camera permission and has no camera code. Needs Google Play services. T
 The launcher opens `NativeHomeActivity` (`MainActivity` stays the pairing screen and the WebView dashboard, and still
 takes deep links). Its tabs:
 
-- **Panes**: the pane list (polled every 3 s) with search, agents-only, the Approve/Deny and Yes/No buttons and a
-  message box per pane. Tap a card to open the pane in the dashboard.
+- **Panes**: the pane list (polled every 3 s) with the system strip, the steward desk (report, ask, settings),
+  search, agents / by-project / collapse / model filters, project chips with swipe, and per card the status chip,
+  notes, usage, activity, the last reply (collapse, translate, copy, pin), approvals, questions, the message box
+  (modes, saved messages, later, attach, mic, queue) and Pin / Name / Close. Tap a card's head to open the pane in
+  the dashboard. Not native yet: Speak, Mermaid/KaTeX, the camera strip, the @project picker, shell mode and the key
+  row, the attention popup and the prev/next pane walk.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

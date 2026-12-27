@@ -72,6 +72,12 @@ public class PaneOrderTest {
     }
 
     @Test
+    public void searchAlsoReadsTheFullReplyMarkdown() throws JSONException {
+        List<PaneInfo> list = panes(pane("%1", "idle", 1, ",\"lastReplyMd\":\"the quokka migration\""), pane("%2", "idle", 1, ""));
+        assertEquals("%1", ids(PaneOrder.search(list, "quokka")));
+    }
+
+    @Test
     public void onlyAnAgentThatAsksCountsAsWaiting() throws JSONException {
         List<PaneInfo> list = panes(pane("%1", "attention", 1, ""), pane("%2", "idle", 1, ""), "{\"paneId\":\"%3\",\"status\":\"attention\"}");
         assertEquals(1, PaneOrder.waiting(list));

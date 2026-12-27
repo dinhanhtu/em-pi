@@ -9,6 +9,8 @@ import java.util.List;
 
 /** One pane of GET /api/panes, with the fields the native card shows (web/src/types/pane.ts has the rest). */
 final class PaneInfo {
+    /** The pane exactly as the server sent it, for the card sections that read fields this class does not name. */
+    final JSONObject raw;
     final String id;
     final String target;
     final String name;
@@ -29,6 +31,7 @@ final class PaneInfo {
     final long pinnedAt;
 
     private PaneInfo(JSONObject o) {
+        raw = o;
         id = text(o, "paneId");
         target = text(o, "target");
         name = text(o, "name");

@@ -1,0 +1,132 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * "This computer · battery 80% · CPU 12% · RAM 41% · disk 120 GB free", opening to bars (web/src/ui/SystemStrip.tsx). Read
+ * from GET /api/system at most once a minute, whenever the list refreshes; hidden while there is nothing to show.
+ */
+final class SystemStripView {
+    private static final long PERIOD_MS = 60_000;
+
+    final LinearLayout view;
+    private final Activity host;
+    private final Palette p;
+    private final Consumer<String> backend;
+    private SystemStripInfo info;
+    private long readAt;
+    private boolean reading;
+    private boolean open;
+
+    /** `backend` hears "tmux" or "pty" (or null) after each read: the list shows its notice for pty. */
+    SystemStripView(Activity host, Palette p, Consumer<String> backend) {
+        this.host = host;
+        this.p = p;
+        this.backend = backend;
+        open = PaneListPrefs.flag(host, PaneListPrefs.SYSTEM_OPEN, false);
+        view = UiKit.column(host);
+        view.setVisibility(View.GONE);
+    }
+
+    /** Reads again when the last read is a minute old. Errors keep what was shown: a blip is not worth a banner. */
+    void poll(long now) {
+        if (reading || now - readAt < PERIOD_MS) return;
+        reading = true;
+        Bg.run(host, () -> SystemStripInfo.parse(NativeApi.get(host, "/api/system")), (read, e) -> {
+            reading = false;
+            if (read == null) return;
+            readAt = System.currentTimeMillis();
+            info = read;
+            backend.accept(read.paneBackend);
+            draw();
+        });
+    }
+
+    private void draw() {
+        view.removeAllViews();
+        if (info == null || info.empty()) {
+            view.setVisibility(View.GONE);
+            return;
+        }
+        view.setVisibility(View.VISIBLE);
+        Card card = new Card(host);
+        card.style(p, p.border, 0, false);
+        TextView line = UiKit.text(host, summary(), 14, p.text, false);
+        line.setPadding(0, UiKit.dp(host, 6), 0, UiKit.dp(host, 6));
+        line.setOnClickListener(v -> {
+            open = !open;
+            PaneListPrefs.setFlag(host, PaneListPrefs.SYSTEM_OPEN, open);
+            draw();
+        });
+        line.setContentDescription("Host battery, CPU, memory and disk. " + (open ? "Hide the host details" : "Show battery, CPU, RAM and disk"));
+        card.body.addView(line);
+        if (open) {
+            if (info.battery != null) {
+                long min = info.battery.optLong("minutesLeft", 0);
+                row(card, "Battery", info.battery.optDouble("percent"), part("battery").tone, SystemStripInfo.num(info.battery.optDouble("percent")) + "% \u00b7 "
+                        + (min > 0 ? SystemStripInfo.minutesLabel(min) + " left" : info.battery.optString("status").toLowerCase(java.util.Locale.ROOT)));
+            }
+            if (info.cpu != null) {
+                String load = info.cpu.isNull("load1") ? "" : String.format(java.util.Locale.ROOT, " \u00b7 load %.1f", info.cpu.optDouble("load1"));
+                row(card, "CPU", info.cpu.optDouble("percent"), part("cpu").tone, SystemStripInfo.num(info.cpu.optDouble("percent")) + "% of " + info.cpu.optInt("cores") + " cores" + load);
+            }
+            if (info.memory != null) {
+                double swap = info.memory.optDouble("swapUsedBytes");
+                row(card, "RAM", info.ramUsedPct(), part("ram").tone, SystemStripInfo.bytesLabel(info.memory.optDouble("usedBytes")) + " of " + SystemStripInfo.bytesLabel(info.memory.optDouble("totalBytes"))
+                        + (swap >= 256.0 * 1024 * 1024 ? " \u00b7 swap " + SystemStripInfo.bytesLabel(swap) : ""));
+            }
+            if (info.disk != null) row(card, "Disk", info.diskFreePct(), part("disk").tone, SystemStripInfo.bytesLabel(info.disk.optDouble("freeBytes")) + " free");
+        }
+        view.addView(card, UiKit.wide(host, 8));
+    }
+
+    private SystemStripInfo.Part part(String key) {
+        for (SystemStripInfo.Part part : info.parts()) if (part.key.equals(key)) return part;
+        return null;
+    }
+
+    private int color(int tone) {
+        return tone == 0 ? p.ok : tone == 1 ? p.warn : p.bad;
+    }
+
+    private CharSequence summary() {
+        SpannableStringBuilder s = new SpannableStringBuilder("This computer");
+        List<SystemStripInfo.Part> parts = info.parts();
+        for (int i = 0; i < parts.size(); i++) {
+            s.append(" \u00b7 ");
+            int from = s.length();
+            s.append(parts.get(i).text);
+            if (parts.get(i).tone != 0) s.setSpan(new ForegroundColorSpan(color(parts.get(i).tone)), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        s.append(open ? "  \u25b4" : "  \u25be");
+        return s;
+    }
+
+    private void row(Card card, String name, double pct, int tone, String note) {
+        LinearLayout r = UiKit.row(host);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView n = UiKit.text(host, name, 13, p.muted, true);
+        r.addView(n, new LinearLayout.LayoutParams(UiKit.dp(host, 56), LinearLayout.LayoutParams.WRAP_CONTENT));
+        int shown = (int) Math.max(2, Math.min(100, Math.round(pct)));
+        LinearLayout track = UiKit.row(host);
+        track.setBackground(UiKit.shape(host, p.wash(p.muted, 0.15f), p.wash(p.muted, 0.15f), 0, 4));
+        View fill = new View(host);
+        fill.setBackground(UiKit.shape(host, color(tone), color(tone), 0, 4));
+        track.addView(fill, new LinearLayout.LayoutParams(0, UiKit.dp(host, 8), shown));
+        track.addView(new View(host), new LinearLayout.LayoutParams(0, UiKit.dp(host, 8), 100 - shown));
+        r.addView(track, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView t = UiKit.text(host, note, 13, p.text, false);
+        t.setPadding(UiKit.dp(host, 8), 0, 0, 0);
+        r.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        card.body.addView(r);
+    }
+}
