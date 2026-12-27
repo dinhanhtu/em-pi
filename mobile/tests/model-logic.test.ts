@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { modelMatches, modelProviders, providerOf } from "../web/src/modelLogic.ts";
+import { isModelName, modelMatches, modelProviders, providerOf } from "../web/src/modelLogic.ts";
+import { isModelName as serverAccepts } from "../launch.ts";
 
 const MODELS = [
   "alibaba-token-plan/qwen3.8-flash",
@@ -27,6 +28,12 @@ describe("models the routine draft box offers", () => {
     expect(modelMatches(MODELS, "")).toHaveLength(6);
     expect(modelMatches(MODELS, "", 2)).toEqual(MODELS.slice(0, 2));
     expect(modelMatches(MODELS, "no-such-model")).toEqual([]);
+  });
+
+  test("a typed model name passes only as one shell-safe word, and the phone's check agrees with the server's", () => {
+    const names = ["opus", "anthropic/claude-sonnet-5-5", "model:x@y+z", "omp; id", "a b", "--model", "", "x`id`", "$(id)", "a".repeat(121)];
+    expect(names.filter(isModelName)).toEqual(["opus", "anthropic/claude-sonnet-5-5", "model:x@y+z"]);
+    for (const n of names) expect(isModelName(n)).toBe(serverAccepts(n));
   });
 
   test("chips lead with the Alibaba plan and Anthropic, then follow how many models a provider has", () => {

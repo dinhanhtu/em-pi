@@ -3,12 +3,13 @@
 
 import { execFile } from "node:child_process";
 import { agyBin } from "./oneshot.ts";
+import { MODEL_RE } from "./web/src/modelLogic.ts";
 
 const TTL_MS = 10 * 60_000;
 let cached: { at: number; bin: string; models: string[] } | null = null;
 
-/** A model name omp accepts on `--model` ("opus", "anthropic/claude-opus-5"); nothing that could read as another flag or a shell word. */
-export const MODEL_RE = /^[A-Za-z0-9][\w./:@+-]{0,119}$/;
+// The rule is shared with the phone's model boxes (web/src/modelLogic.ts), which check it before they post.
+export { MODEL_RE };
 
 /** omp ships a built-in Bedrock catalog the person no longer uses; pickers must not offer it. */
 const HIDDEN_PROVIDERS: Record<string, true> = { "amazon-bedrock": true, bedrock: true, "bedrock-mantle": true };

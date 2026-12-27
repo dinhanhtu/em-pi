@@ -3,6 +3,7 @@ import { post } from "../api.ts";
 import { usePoll } from "../hooks.ts";
 import { whenIdle } from "../idleRetry.ts";
 import { shortModel } from "../logic.ts";
+import { isModelName, MODEL_NAME_RULE } from "../modelLogic.ts";
 import type { PaneAccount } from "../types.ts";
 import { ModelField } from "./ModelField.tsx";
 
@@ -29,6 +30,7 @@ export function PaneModel({ paneId }: { paneId: string }) {
   const change = async () => {
     if (pending === "waiting") { stop.current = true; return; } // a second tap cancels the wait
     if (pending) return;
+    if (!isModelName(wanted.trim())) { setError(MODEL_NAME_RULE); return; }
     stop.current = false;
     setPending("posting");
     setError(null);

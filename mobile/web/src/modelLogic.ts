@@ -5,6 +5,14 @@
 /** omp's provider id for the Alibaba Token Plan, on stats, sessions and panes alike. */
 export const ALIBABA = "alibaba-token-plan";
 
+/** A model name the agents take on `--model` ("opus", "anthropic/claude-opus-5"); nothing that could read as another flag or a shell word. */
+export const MODEL_RE = /^[A-Za-z0-9][\w./:@+-]{0,119}$/;
+
+export const isModelName = (v: string): boolean => MODEL_RE.test(v);
+
+/** Said where a name is typed, so a name the server would refuse with a 400 is never sent. */
+export const MODEL_NAME_RULE = "A model name is one word: letters, digits, . / : @ _ + -";
+
 /** "alibaba-token-plan/qwen4-max" reads "alibaba-token-plan"; a bare name like "opus" has no provider. */
 export function providerOf(selector: string): string {
   const i = selector.indexOf("/");

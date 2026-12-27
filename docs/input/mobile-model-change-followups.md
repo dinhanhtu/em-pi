@@ -14,3 +14,7 @@ The one rage cluster in the week's usage log that postdates the Enter fix (`2dfd
 ## Constraints
 - All three touch `mobile/tui/app.ts`, which another agent is actively editing (answer-send feature) — implement only once it is clean.
 - The phone's model box (`PaneAccount.tsx`, also dirty) posts the same route and should get the same pre-check as a follow-up slice.
+
+## Status
+- Text client: the model box validates with `isModelName` (built earlier).
+- Phone (row RY): `PaneModel.tsx` and `BulkModel.tsx` check the name with the same rule before posting. The empty-account 404 and the confirm↔pane `view` storm are not part of that slice and stay open.

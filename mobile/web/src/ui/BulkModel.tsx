@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { post } from "../api.ts";
 import { paneTitle } from "../logic.ts";
+import { isModelName, MODEL_NAME_RULE } from "../modelLogic.ts";
 import type { Pane } from "../types.ts";
 import { ModelField } from "./ModelField.tsx";
 
@@ -18,6 +19,7 @@ export function useBulkModel(panes: Pane[], onDone: () => void): { chip: ReactNo
   const [running, setRunning] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const run = async () => {
+    if (!isModelName(wanted.trim())) { setSummary(MODEL_NAME_RULE); return; }
     setRunning(true);
     setSummary(null);
     try {
@@ -46,6 +48,7 @@ export function useBulkModel(panes: Pane[], onDone: () => void): { chip: ReactNo
         <section className="card" aria-label="One model for every listed pane" style={{ width: "100%" }}>
           {panes.map((p) => <div key={p.paneId} className="sub" style={{ whiteSpace: "normal" }}>{paneTitle(p)}</div>)}
           <ModelField label="Model for these panes" placeholder="their model now" value={wanted} onChange={setWanted} disabled={running} hint="Typed as /model <name> in each pane listed here. A pane that is working keeps its model: change it once idle." />
+          {summary && <div className="error" role="alert">{summary}</div>}
           <div className="actions">
             <button className="primary" data-track="Change model on listed panes" disabled={running || !wanted.trim()} onClick={() => void run()}>
               {running ? "Changing…" : `Change it on ${panes.length} ${panes.length === 1 ? "pane" : "panes"}`}
