@@ -66,6 +66,7 @@ import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts"
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
 import { changeFolders, foldersKey, readFolders, setFolders, startFolders, type FoldersState } from "./project-folders.ts";
+import { afterPath, JUMP_BAD, jumpKey, spanPath, startJump, timePath, whenOf, type Jump } from "./jump-time.ts";
 import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { applySetting, readSettings, settingsKey, type SettingsState } from "./alert-settings.ts";
 import { breakdownKey, breakdownPath, startBreakdown, type BreakdownState } from "./breakdown.ts";
@@ -139,7 +140,7 @@ export type Mode =
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
   | ({ k: "branches"; id: string; title: string; back: Extract<Mode, { k: "git" }> } & BranchesState)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
-  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null; ed?: Edit }
+  | { k: "read"; id: string; title: string; entries: Entry[]; cursor: number | null; from: number; at?: number; back?: Mode; typing?: string | null; ed?: Edit; jump?: Jump }
   | { k: "flow"; routine: string; from: number; at?: number }
   | { k: "history"; routine: string; runs: RoutineHistoryRun[]; sel: number }
   | { k: "output"; routine: string; runKey: string; steps: StepOutput[]; md: boolean; from: number; at?: number; back?: Mode }
@@ -786,6 +787,7 @@ export class App {
     const view = Math.max(1, this.size().h - 5);
     const page = Math.max(3, view - 1);
     if (m.typing != null) return this.readTyping(m, k);
+    if (m.jump) return this.readJump(m, m.jump, k);
     if (k === "i" && m.back?.k === "pane") m.typing = "";
     else if (k === "backspace") this.mode = { k: "list" }; // straight to the list, past the pane the transcript was opened from
     else if (k === "q" || k === "esc") {
@@ -796,7 +798,28 @@ export class App {
     else if (k === "s") await this.openSubAgents(m);
     else if ((k === "h" || k === "H") && m.back?.k === "pane") this.handoverPane(m, k === "h" ? 0 : 1);
     else if (k === "y") await this.copySession(m);
+    else if (k === "t") await this.askJump(m);
     else if (k === "o") await this.older();
+  }
+
+  /** `t` in a transcript: the session's first and last message are read for the prompt, and a session without timestamps shows the server's refusal instead. */
+  private async askJump(m: Extract<Mode, { k: "read" }>): Promise<void> {
+    const r = await this.run(() => this.api.get<{ first: string; last: string }>(spanPath(m.id)));
+    const jump = r && startJump(r);
+    if (jump && this.mode === m) m.jump = jump;
+  }
+
+  /** A time typed in the transcript: Enter opens it from the first message at or after that time, a time not understood keeps the prompt. */
+  private async readJump(m: Extract<Mode, { k: "read" }>, j: Jump, k: string): Promise<void> {
+    const step = jumpKey(j, k);
+    if (step === "back") return void (m.jump = undefined);
+    if (step !== "go") return;
+    const ms = whenOf(j.text, j.span);
+    if (ms === null) return this.say(JUMP_BAD, true);
+    const spot = await this.run(() => this.api.get<{ at: number }>(timePath(m.id, ms)));
+    const r = spot && (await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(afterPath(m.id, spot.at))));
+    if (!r || this.mode !== m) return;
+    Object.assign(m, { entries: r.entries, cursor: r.cursor, from: 0, jump: undefined });
   }
 
   private async openSubAgents(m: Extract<Mode, { k: "read" }>): Promise<void> {

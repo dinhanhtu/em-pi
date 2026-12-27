@@ -55,6 +55,7 @@ import { breakdownHint, breakdownLines } from "./breakdown.ts";
 import { compactionLines, compactionsHint } from "./compactions.ts";
 import { deviceLines, devicesHint } from "./devices.ts";
 import { foldersHint, foldersLines } from "./project-folders.ts";
+import { JUMP_HINT, jumpPrompt } from "./jump-time.ts";
 import { noticeLines, noticesHint, noticesLine } from "./os-notices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
@@ -243,7 +244,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· waiting to be sent")}`, w, PALETTE.brushedTitanium), ...styled];
     hint = "↑↓ choose · e edit · x take back out · Esc back";
   } else if (m.k === "read") {
-    const typed = m.typing != null ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
+    const typed = m.typing != null ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : m.jump ? inputRows(jumpPrompt(m.jump), w).map((r, i, all) => (i === all.length - 1 ? `${r}▌` : r)) : [];
     const tones = m.typing != null ? app.wordingFor(m) : null;
     const at = m.typing != null && !tones ? atRows(app.atOffer(m), w) : [];
     const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length - (tones ? 2 : 0) - at.length);
@@ -256,9 +257,9 @@ export function renderApp(app: App, spare = 0): string[] {
       PALETTE.brushedTitanium,
     );
     lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium))];
-    hint = m.typing != null
+    hint = m.jump ? JUMP_HINT : m.typing != null
       ? tones ? pickHint(tones) : editHint(m.ed ?? newEdit(m.typing))
-      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · s sub-agents · y copy all${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;
+      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · t jump to a time · s sub-agents · y copy all${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
     m.from = win.from;
