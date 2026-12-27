@@ -11,6 +11,7 @@ import { cardWindow } from "./card-window.ts";
 import { gateGitRows, type GateGit } from "./gate-git.ts";
 import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
+import { searchHitRows } from "./search-hit.ts";
 import { inProject } from "./project-filter.ts";
 import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
@@ -100,6 +101,7 @@ export function paneItems(panes: Pane[], sel: number, rows: number, w: number, s
     const preview = (p.lastPrompt ?? p.lastReply ?? "").replace(/\s+/g, " ").trim();
     const offer = on ? paneSuggestion(p) : null; // the agent's own next message, sent from here with `s`
     out.push(...previewRows(offer ?? preview, offer ? "s" : "", on, w));
+    out.push(...searchHitRows(p, query, on, w));
     return out;
   };
   const cards = list.map((p, i) => card(p, i === sel));
