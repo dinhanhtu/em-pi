@@ -1,2 +1,7 @@
-.console-launcher { position: fixed; right: 0; top: 40%; z-index: 20; width: 30px; height: 46px; padding: 0; display: grid; place-items: center; color: var(--text); background: var(--surface-overlay); border: 1px solid var(--border); border-right: 0; border-radius: 12px 0 0 12px; opacity: 0.55; }
-.console-launcher:active, .console-launcher:focus-visible { opacity: 1; }
+/* A sliver as wide as the page's side margin (12px), not a tab: the full tab sat on top of text at the screen edge. The icon shows only while it is pressed or focused. */
+.console-launcher { position: fixed; right: 0; top: 40%; z-index: 20; width: 12px; min-width: 0; height: 64px; padding: 0; display: grid; place-items: center; color: var(--text); background: var(--surface-overlay); border: 1px solid var(--border); border-right: 0; border-radius: 9px 0 0 9px; opacity: 0.5; overflow: hidden; }
+.console-launcher svg { display: none; }
+.console-launcher::before { content: ""; width: 3px; height: 22px; border-radius: 2px; background: var(--muted); }
+.console-launcher:active, .console-launcher:focus-visible { opacity: 1; width: 44px; }
+.console-launcher:active svg, .console-launcher:focus-visible svg { display: block; }
+.console-launcher:active::before, .console-launcher:focus-visible::before { display: none; }
