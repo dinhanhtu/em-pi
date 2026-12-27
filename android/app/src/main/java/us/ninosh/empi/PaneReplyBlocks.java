@@ -30,6 +30,8 @@ final class PaneReplyBlocks {
         int level;
         String text = "";
         String lang = "";
+        /** A code fence with its closing line: one still being written is not drawn as a diagram. */
+        boolean closed;
         String name = "";
         List<Item> items = new ArrayList<>();
         List<String> head = new ArrayList<>();
@@ -122,6 +124,7 @@ final class PaneReplyBlocks {
             Block b = new Block(Kind.CODE);
             b.lang = nl < 0 ? segs[i].trim().toLowerCase() : segs[i].substring(0, nl).trim().split("\\s+")[0].toLowerCase();
             b.text = nl < 0 ? "" : segs[i].substring(nl + 1);
+            b.closed = i < segs.length - 1;
             out.add(b);
         }
     }

@@ -32,6 +32,16 @@ public class PaneReplyParseTest {
     }
 
     @Test
+    public void aFenceStillBeingWrittenIsNotClosedSoItIsNotDrawn() {
+        List<Block> open = PaneReplyBlocks.parse("text\n```mermaid\ngraph TD\n  A --> B");
+        assertEquals(Kind.CODE, open.get(1).kind);
+        assertEquals(false, open.get(1).closed);
+        List<Block> shut = PaneReplyBlocks.parse("```mermaid\ngraph TD\n  A --> B\n```\nafter");
+        assertEquals(true, shut.get(0).closed);
+        assertEquals("mermaid", shut.get(0).lang);
+    }
+
+    @Test
     public void aTableNeedsItsDividerRow() {
         List<Block> t = PaneReplyBlocks.parse("| a | b |\n|:--|--:|\n| 1 | 2 |\n| 3 |");
         assertEquals(1, t.size());

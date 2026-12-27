@@ -19,7 +19,7 @@ import java.util.List;
 import us.ninosh.empi.PaneReplyBlocks.Block;
 import us.ninosh.empi.PaneReplyBlocks.Item;
 
-/** A reply's blocks as native views (the web's Markdown.tsx): the same subset, with maths and diagrams left as their source. */
+/** A reply's blocks as native views (the web's Markdown.tsx): the same subset, with maths and diagrams drawn as pictures (PaneDiagram). */
 final class PaneReplyRender {
     private final Activity host;
     private final Palette p;
@@ -59,6 +59,7 @@ final class PaneReplyRender {
         TextView t = UiKit.text(host, PaneReplySpans.build(runs, p), sp, color, false);
         PaneReplySpans.linkTaps(t);
         t.setOnClickListener(v -> tap.run());
+        PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p)));
         return t;
     }
 
@@ -125,8 +126,10 @@ final class PaneReplyRender {
                 return v;
             }
             case MATH:
-                return mono(b.text, 13);
+                return PaneDiagram.of(host, p, false, b.text, mono(b.text, 13));
             case CODE:
+                if (b.closed && PaneDiagram.isMermaid(b.lang)) return PaneDiagram.of(host, p, true, b.text, code(b.text));
+                if (b.closed && PaneDiagram.isMath(b.lang)) return PaneDiagram.of(host, p, false, b.text, code(b.text));
                 return code(b.text);
             case QUOTE: {
                 LinearLayout row = UiKit.row(host);

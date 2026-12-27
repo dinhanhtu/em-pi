@@ -31,7 +31,9 @@ takes deep links). Its tabs:
   the box to take it. Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
   tray are not kept. A tap on a notification opens its pane's native page, or the native Inbox; other views
-  (stats, projects, a pane's Console/Git/Explorer) open on the dashboard. Not native yet: Mermaid/KaTeX.
+  (stats, projects, a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX and Mermaid
+  (`assets/diagram`, offline; about 2 MB more in the APK); a closed fence only, and one that fails to parse stays as its
+  source. Graphviz and Kroki fences stay source.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

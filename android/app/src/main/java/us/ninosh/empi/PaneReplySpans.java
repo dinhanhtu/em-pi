@@ -12,6 +12,7 @@ import android.text.style.BackgroundColorSpan;
 import android.text.style.ClickableSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.ReplacementSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.view.MotionEvent;
@@ -37,6 +38,10 @@ final class PaneReplySpans {
             boolean italic = (r.flags & PaneReplyInline.ITALIC) != 0 || (r.flags & PaneReplyInline.MATH) != 0;
             if (bold || italic) out.setSpan(new StyleSpan(bold && italic ? Typeface.BOLD_ITALIC : bold ? Typeface.BOLD : Typeface.ITALIC), from, to, mode);
             if (bold || (r.flags & PaneReplyInline.MATH) != 0) out.setSpan(new ForegroundColorSpan(p.accentText), from, to, mode);
+            if ((r.flags & PaneReplyInline.MATH) != 0) {
+                ReplacementSpan drawn = PaneInlineMath.span(p, r.text);
+                if (drawn != null) out.setSpan(drawn, from, to, mode);
+            }
             if ((r.flags & PaneReplyInline.CODE) != 0) {
                 out.setSpan(new TypefaceSpan("monospace"), from, to, mode);
                 out.setSpan(new RelativeSizeSpan(0.9f), from, to, mode);

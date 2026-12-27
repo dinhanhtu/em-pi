@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="katex.min.css">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  #box { position: absolute; left: 0; top: 0; width: max-content; white-space: nowrap; line-height: normal; }
+  .katex-display { margin: 0; }
+</style>
+<div id="box"></div>
+<script src="katex.min.js"></script>
+<script>
+// Draws one formula or diagram per call and reports its size to the app (DiagramRenderer.java), which snapshots the
+// page into a bitmap. Mermaid is 5 MB, so it loads on the first diagram only.
+const box = document.getElementById("box");
+
+const load = (src) => new Promise((ok, no) => {
+  const s = document.createElement("script");
+  s.src = src;
+  s.onload = ok;
+  s.onerror = no;
+  document.head.appendChild(s);
+});
+
+// Mermaid sizes the svg to its box, which shrinks a wide diagram past reading on a phone: pin the natural size.
+const naturalSize = (svg) => {
+  const vb = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(svg);
+  if (!vb) return svg;
+  return svg.replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\s(?:width|height|style)="[^"]*"/g, "").replace("<svg", `<svg width="${vb[1]}" height="${vb[2]}"`));
+};
+
+async function draw(id, kind, code, dark, color, display) {
+  try {
+    box.textContent = "";
+    box.style.color = color;
+    box.style.fontSize = "15px"; // KaTeX sets 1.21em of this: the size of a reply's text
+    if (kind === "mermaid") {
+      if (!window.mermaid) await load("mermaid.min.js");
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme: dark ? "dark" : "default", fontFamily: "sans-serif" });
+      box.innerHTML = naturalSize((await mermaid.render("m" + id, code)).svg);
+    } else {
+      katex.render(code, box, { displayMode: display, throwOnError: true, trust: false, strict: "ignore", maxExpand: 1000 });
+    }
+    await document.fonts.ready;
+    const mark = document.createElement("span");
+    mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+    box.appendChild(mark);
+    const r = box.getBoundingClientRect();
+    const below = Math.max(0, r.bottom - mark.getBoundingClientRect().top);
+    mark.remove();
+    Bridge.drawn(id, Math.ceil(r.width), Math.ceil(r.height), Math.round(below));
+  } catch (e) {
+    // a failed Mermaid parse leaves its own error picture in the body, which the next capture would include
+    document.querySelectorAll("body > :not(#box):not(script)").forEach((n) => n.remove());
+    Bridge.failed(id);
+  }
+}
+
+// The app resizes the view to the drawing, then asks for a signal once the page has laid out at that size.
+function settle(id) {
+  setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => Bridge.painted(id))), 30);
+}
+</script>
