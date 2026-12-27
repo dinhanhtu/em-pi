@@ -17,6 +17,7 @@ import "./ui/paneColor.css";
 import "./ui/sessionColor.css";
 import "./ui/taskColor.css";
 import "./ui/projectColor.css";
+import "./ui/statsColor.css";
 
 initTheme();
 if (androidNotify()) document.documentElement.classList.add("in-app");

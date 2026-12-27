@@ -1,0 +1,19 @@
+/* Colour for the Stats page: the four tiles and the ranking rows each take a Wada hue, and the bar chart and card titles pick up the accent. */
+.tiles > .tile { --hue: var(--accent-text); }
+.tiles > .tile:nth-child(4n+2) { --hue: light-dark(#8a5a0f, #f7b955); }
+.tiles > .tile:nth-child(4n+3) { --hue: light-dark(#1b7c83, #62c6bf); }
+.tiles > .tile:nth-child(4n+4) { --hue: light-dark(#34509b, #a3b6f0); }
+.tiles > .tile {
+  background-image: linear-gradient(135deg var(--in-oklab), color-mix(in oklab, var(--hue) 16%, transparent), transparent 75%);
+  box-shadow: inset 0 3px 0 color-mix(in oklab, var(--hue) 75%, transparent), var(--shadow-card), var(--glass-highlight);
+}
+.tile-value { color: var(--hue); }
+.rank h2 { color: var(--accent-text); }
+.rank-row { --hue: var(--accent-text); }
+.rank-row:nth-of-type(4n+2) { --hue: light-dark(#8a5a0f, #f7b955); }
+.rank-row:nth-of-type(4n+3) { --hue: light-dark(#1b7c83, #62c6bf); }
+.rank-row:nth-of-type(4n+4) { --hue: light-dark(#34509b, #a3b6f0); }
+.rank-row .meter-fill.ok { background: linear-gradient(90deg var(--in-oklab), color-mix(in oklab, var(--hue) 55%, transparent), var(--hue)); }
+.rank-row .meter-track { background: color-mix(in oklab, var(--hue) 14%, transparent); }
+.rank-name { color: var(--hue); }
+.bars { background-image: linear-gradient(180deg var(--in-oklab), color-mix(in oklab, var(--accent) 10%, transparent), transparent 70%); }
