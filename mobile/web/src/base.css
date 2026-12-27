@@ -6,14 +6,14 @@
   color-scheme: dark light;
   --in-oklab: ;
   --bg: light-dark(#eaf0f2, #090d12);
-  --surface: light-dark(rgba(255, 255, 255, 0.58), rgba(20, 27, 36, 0.56));
-  --surface-bar: light-dark(rgba(247, 250, 252, 0.72), rgba(13, 18, 25, 0.70));
-  --surface-overlay: light-dark(rgba(240, 245, 249, 0.82), rgba(11, 15, 21, 0.80));
-  --surface-2: light-dark(rgba(15, 23, 42, 0.065), rgba(255, 255, 255, 0.08));
-  --surface-hover: light-dark(rgba(15, 23, 42, 0.11), rgba(255, 255, 255, 0.13));
+  --surface: light-dark(rgba(250, 255, 245, 0.62), rgba(24, 38, 40, 0.58));
+  --surface-bar: light-dark(rgba(240, 250, 242, 0.74), rgba(14, 24, 28, 0.72));
+  --surface-overlay: light-dark(rgba(238, 248, 240, 0.84), rgba(12, 20, 24, 0.82));
+  --surface-2: light-dark(rgba(26, 116, 68, 0.10), rgba(175, 212, 114, 0.11));
+  --surface-hover: light-dark(rgba(26, 116, 68, 0.18), rgba(175, 212, 114, 0.19));
   --input-bg: light-dark(rgba(255, 255, 255, 0.68), rgba(9, 13, 18, 0.55));
-  --border: light-dark(rgba(15, 23, 42, 0.12), rgba(255, 255, 255, 0.14));
-  --border-strong: light-dark(rgba(15, 23, 42, 0.22), rgba(255, 255, 255, 0.24));
+  --border: light-dark(rgba(26, 116, 68, 0.20), rgba(175, 212, 114, 0.20));
+  --border-strong: light-dark(rgba(26, 116, 68, 0.36), rgba(175, 212, 114, 0.36));
   --text: light-dark(#12171e, #edf1f5);
   --muted: light-dark(#4b5563, #9da8b6);
   /* Palette from Sanzo Wada's A Dictionary of Color Combinations (names as in the book). Fills use the pale tones; text colours use the dark pair on light, since the pale ones are under 2:1 there. */
@@ -41,23 +41,23 @@
   --font-sans: "Mona Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
 
   --backdrop-dark:
-    radial-gradient(78% 58% at 10% 8% var(--in-oklab), rgba(175, 212, 114, 0.13), transparent 62%),
-    radial-gradient(66% 52% at 90% 14% var(--in-oklab), rgba(120, 205, 208, 0.15), transparent 58%),
-    radial-gradient(58% 48% at 64% 48% var(--in-oklab), rgba(98, 198, 191, 0.08), transparent 60%),
-    radial-gradient(80% 60% at 22% 92% var(--in-oklab), rgba(151, 172, 200, 0.17), transparent 64%),
-    radial-gradient(62% 52% at 86% 86% var(--in-oklab), rgba(72, 155, 110, 0.12), transparent 60%),
-    linear-gradient(155deg var(--in-oklab), #090e14 0%, #0f1722 46%, #0c121b 100%);
+    radial-gradient(78% 58% at 10% 8% var(--in-oklab), rgba(175, 212, 114, 0.34), transparent 66%),
+    radial-gradient(66% 52% at 90% 14% var(--in-oklab), rgba(98, 198, 191, 0.36), transparent 62%),
+    radial-gradient(58% 48% at 64% 48% var(--in-oklab), rgba(247, 214, 120, 0.14), transparent 60%),
+    radial-gradient(80% 60% at 22% 92% var(--in-oklab), rgba(140, 150, 214, 0.34), transparent 68%),
+    radial-gradient(62% 52% at 86% 86% var(--in-oklab), rgba(72, 155, 110, 0.32), transparent 64%),
+    linear-gradient(155deg var(--in-oklab), #0a1412 0%, #0f1a22 46%, #0f1320 100%);
   --backdrop-light:
-    radial-gradient(76% 56% at 10% 8% var(--in-oklab), rgba(181, 222, 204, 0.50), transparent 60%),
-    radial-gradient(66% 54% at 90% 12% var(--in-oklab), rgba(188, 228, 229, 0.55), transparent 58%),
-    radial-gradient(58% 48% at 68% 46% var(--in-oklab), rgba(245, 236, 194, 0.40), transparent 60%),
-    radial-gradient(76% 56% at 20% 90% var(--in-oklab), rgba(151, 172, 200, 0.28), transparent 62%),
-    radial-gradient(60% 50% at 88% 88% var(--in-oklab), rgba(175, 212, 114, 0.22), transparent 58%),
-    linear-gradient(155deg var(--in-oklab), #ebf4f1 0%, #e7eef6 48%, #eeeef7 100%);
+    radial-gradient(76% 56% at 10% 8% var(--in-oklab), rgba(150, 214, 184, 0.78), transparent 62%),
+    radial-gradient(66% 54% at 90% 12% var(--in-oklab), rgba(150, 218, 222, 0.80), transparent 60%),
+    radial-gradient(58% 48% at 68% 46% var(--in-oklab), rgba(250, 232, 150, 0.62), transparent 62%),
+    radial-gradient(76% 56% at 20% 90% var(--in-oklab), rgba(170, 176, 232, 0.55), transparent 64%),
+    radial-gradient(60% 50% at 88% 88% var(--in-oklab), rgba(175, 212, 114, 0.55), transparent 60%),
+    linear-gradient(155deg var(--in-oklab), #e4f3ea 0%, #e2eef6 48%, #ebe8f6 100%);
   --backdrop: var(--backdrop-dark);
 
-  --user-bg-dark: linear-gradient(135deg var(--in-oklab), rgba(44, 82, 66, 0.72), rgba(30, 60, 56, 0.64));
-  --user-bg-light: linear-gradient(135deg var(--in-oklab), rgba(220, 236, 200, 0.85), rgba(181, 222, 204, 0.75));
+  --user-bg-dark: linear-gradient(135deg var(--in-oklab), rgba(52, 100, 70, 0.78), rgba(32, 80, 76, 0.70));
+  --user-bg-light: linear-gradient(135deg var(--in-oklab), rgba(206, 232, 170, 0.92), rgba(150, 214, 190, 0.82));
   --user-bg: var(--user-bg-dark);
 
   --accent-grad: linear-gradient(135deg var(--in-oklab), var(--accent), var(--accent-2));
