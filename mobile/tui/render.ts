@@ -43,6 +43,7 @@ import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
 import { subAgentLines } from "./subagents.ts";
 import { imageLines } from "./pane-images.ts";
+import { viHint, viLines } from "./vi.ts";
 import { statusLines } from "./task-status.ts";
 import { offerRows } from "./offer-rows.ts";
 import { otherWaitingRow } from "./other-waiting.ts";
@@ -163,6 +164,12 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "taskStatus") {
     lines = roundBox(statusLines(m), Math.min(w, 44), "Set Status", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 or 1-5 choose \u00b7 Enter set it \u00b7 Esc back";
+  } else if (m.k === "vi") {
+    const win = scrollSlice(viLines(m.text, w), m.from, Math.max(1, body - 1));
+    m.from = win.from;
+    m.at = win.start;
+    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("in Vietnamese")}`, w, PALETTE.brushedTitanium), ...win.rows];
+    hint = viHint;
   } else if (m.k === "images") {
     lines = roundBox(imageLines(m), Math.min(w, 90), `Pictures · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
     hint = "↑↓ choose · Enter save it and copy its path · Esc back";

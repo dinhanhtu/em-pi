@@ -88,6 +88,7 @@ import { scopeKey, scopeRequest, startScope } from "./plan-scope.ts";
 import { nextProject, sendTask, stepStatus, taskAsk, taskTarget, tasksPath, type TaskList, type TaskStatus } from "./tasks.ts";
 import { fetchSubAgents, startSubAgents, subAgentKey, type SubAgentPick } from "./subagents.ts";
 import { fetchImages, imageKey, saveImage, type ImagePick } from "./pane-images.ts";
+import { translateReply, viLines, type ViState } from "./vi.ts";
 import { setTaskStatus, startStatusPick, statusKey, type TaskStatusPick } from "./task-status.ts";
 import { addNote, noteKey, startTaskDetail, taskDetailLines, taskDetailPath, type TaskDetailState } from "./task-detail.ts";
 import type { TaskDetail } from "../web/src/types/task.ts";
@@ -155,6 +156,7 @@ export type Mode =
   | ({ k: "route"; back: Mode } & RouteState)
   | ({ k: "subagents"; id: string; title: string; back: Extract<Mode, { k: "read" }> } & SubAgentPick)
   | ({ k: "images"; id: string; title: string; back: Extract<Mode, { k: "pane" }> } & ImagePick)
+  | ({ k: "vi"; title: string; back: Extract<Mode, { k: "pane" }> } & ViState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
@@ -628,6 +630,7 @@ export class App {
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
     if (m.k === "images") return this.imagesKey(m, k);
+    if (m.k === "vi") return this.viKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
     if (m.k === "git") return this.gitKey(m, k);
     if (m.k === "gitlog") return this.gitLogKey(m, k);
@@ -790,6 +793,22 @@ export class App {
     if (!r || this.mode !== m) return;
     if (!r.children?.length) return this.say("This session spawned no sub-agents.");
     this.mode = { k: "subagents", id: m.id, title: m.title, back: m, ...startSubAgents(r.children) };
+  }
+
+  private async openVi(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    const p = this.panes.find((x) => x.paneId === m.id);
+    if (!this.paneAgent(m.id) || !p) return this.say("Only a pane running an agent has a reply to translate.", true);
+    const r = await this.run(() => translateReply(this.api, p));
+    if (!r || this.mode !== m) return;
+    if ("error" in r) return this.say(r.error, true);
+    this.mode = { k: "vi", title: m.title, back: m, ...r };
+  }
+
+  private viKey(m: Extract<Mode, { k: "vi" }>, k: string): void {
+    const view = Math.max(1, this.size().h - 5);
+    if (k === "q" || k === "esc" || k === "backspace") this.mode = m.back;
+    else if (k === "y") (copyToClipboard(m.text), this.say("Copied the Vietnamese reply."));
+    else scrollKey(m, Math.max(0, viLines(m.text, this.size().w).length - view), Math.max(3, view - 1), k);
   }
 
   private async openImages(m: Extract<Mode, { k: "pane" }>): Promise<void> {
@@ -1640,6 +1659,7 @@ export class App {
       else this.say("Only a pane running an agent has a transcript.", true);
     }
     else if (k === "I") await this.openImages(m);
+    else if (k === "d") await this.openVi(m); // dịch: U is taken by relaunch-and-resume
     else if (k === "Q") await this.showQueued(m);
     else if (k === "w") await this.openSteward(m);
     else if (k === "p" || k === "W") await this.flagOpen(m.id, k === "p" ? "pin" : "watch");
