@@ -255,7 +255,10 @@ final class PaneTxView implements PaneTxModel.Listener {
     private void chrome() {
         latest.setVisibility(!selecting && (follow.away() || model.later != null) ? View.VISIBLE : View.GONE);
         away.setVisibility(trail.away() ? View.VISIBLE : View.GONE);
-        if (model.page != null) pins.describe(model.page.project, model.page.title);
+        if (model.page != null) {
+            pins.describe(model.page.project, model.page.title);
+            copyAll.setTitle(model.page.title);
+        }
         if (model.entries.isEmpty() || selecting) bar.view().setVisibility(View.GONE);
         else bar.update(model.page == null ? null : model.page.totals, model.page == null ? null : model.page.children, follow.down() || model.cursor != null, model.busy, pins.list().size());
         boolean sub = model.page != null && model.page.parentId != null;

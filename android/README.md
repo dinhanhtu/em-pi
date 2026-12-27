@@ -24,7 +24,8 @@ takes deep links). Its tabs:
   link; Select text pauses the page so the phone's handles pick text, and Copy all takes every message shown), the steward status line, the message box and, for a shell pane, the terminal view with
   the key pad; a swipe or Next walks the list in its order. The "Pinned" chip on the list opens every pinned message of
   every session (search, one project at a time, Unpin); a tap reads that session at the message, with Back to the list.
-  Not native yet: Download .md,
+  "Export" above a transcript copies the whole conversation as Markdown or saves it as a .md file in Downloads (the
+  system's download manager, so a huge session comes whole). Not native yet:
   Speak and VI/EN on a reply, the steward's name suggestions and cards, Mini mode, Mermaid/KaTeX,
   and the notification tap (still opens the dashboard's pane page).
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,

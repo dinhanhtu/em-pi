@@ -141,6 +141,13 @@ final class NativeApi {
         }
     }
 
+    /** The address the next request would go to, with a probe when the last choice is old: blocks, so never on the main thread. */
+    static String origin(Context ctx) throws IOException {
+        String server = Session.server(ctx);
+        if (server == null) throw new Refusal("Not paired.", 0);
+        return origin(ctx, server);
+    }
+
     private static String origin(Context ctx, String server) {
         long now = System.currentTimeMillis();
         String at = chosen;

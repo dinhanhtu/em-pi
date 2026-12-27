@@ -11,7 +11,10 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
-/** The whole conversation of a session as Markdown on the clipboard (web CopyAll.tsx): one chip and a line that says how it went. */
+/**
+ * The whole conversation of a session as Markdown (web CopyAll.tsx): shut it is one "Export" chip; a tap lists Copy all
+ * (to the clipboard) and Download .md (to the Downloads folder), and using one shuts it. A line says how it went.
+ */
 final class PaneTxCopyAll {
     private static final long NOTE_MS = 3000;
     private static final long ERROR_MS = 6000;
@@ -19,9 +22,10 @@ final class PaneTxCopyAll {
     private final Activity host;
     private final LinearLayout row;
     private final TextView note;
-    private TextView chip;
     private Palette p;
     private String id;
+    private String title = "";
+    private boolean open;
     private boolean busy;
     private int generation;
 
@@ -31,51 +35,80 @@ final class PaneTxCopyAll {
         row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
         note = UiKit.text(host, "", 12, p.muted, false);
-        row.addView(note);
-        newChip("Copy all");
+        draw();
         row.setVisibility(View.GONE);
-    }
-
-    private void newChip(String label) {
-        if (chip != null) row.removeView(chip);
-        chip = UiKit.chip(host, p, label, p.accentText, false);
-        chip.setGravity(Gravity.CENTER);
-        chip.setMinHeight(UiKit.dp(host, 44));
-        chip.setOnClickListener(v -> copy());
-        row.addView(chip, 0, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 10), 0));
     }
 
     View view() {
         return row;
     }
 
-    /** A different session starts over; no session hides the chip. */
+    /** A different session starts over; no session hides the chips. */
     void setSession(String next) {
         generation++;
         id = next;
+        title = "";
         busy = false;
+        open = false;
         say("", false);
-        chip.setText("Copy all");
+        draw();
         row.setVisibility(next == null ? View.GONE : View.VISIBLE);
+    }
+
+    /** Names the downloaded file; known once the first page of the session is in. */
+    void setTitle(String next) {
+        title = next == null ? "" : next;
     }
 
     void relook(Palette next) {
         p = next;
-        newChip(chip.getText().toString());
         note.setTextColor(p.muted);
+        draw();
+    }
+
+    private void draw() {
+        row.removeAllViews();
+        if (open) {
+            add("Copy all", v -> copy());
+            add("Download .md", v -> download());
+            TextView close = add("\u00d7", v -> shut());
+            close.setContentDescription("Hide the list");
+        } else {
+            add(busy ? "Copying\u2026" : "Export \u25be", v -> {
+                if (busy) return;
+                open = true;
+                draw();
+            });
+        }
+        row.addView(note);
+    }
+
+    private TextView add(String label, View.OnClickListener click) {
+        TextView chip = UiKit.chip(host, p, label, p.accentText, false);
+        chip.setGravity(Gravity.CENTER);
+        chip.setMinHeight(UiKit.dp(host, 44));
+        chip.setOnClickListener(click);
+        row.addView(chip, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 10), 0));
+        return chip;
+    }
+
+    private void shut() {
+        open = false;
+        draw();
     }
 
     private void copy() {
         if (busy || id == null) return;
+        shut();
         int mine = ++generation;
         busy = true;
-        chip.setText("Copying\u2026");
+        draw();
         say("", false);
         String path = "/api/sessions/" + id + "?export=md";
         Bg.run(host, () -> new JSONObject(NativeApi.get(host, path)), (out, e) -> {
             if (mine != generation) return;
             busy = false;
-            chip.setText("Copy all");
+            draw();
             if (out == null) {
                 say(e.getMessage(), true);
                 return;
@@ -87,7 +120,19 @@ final class PaneTxCopyAll {
             }
             cm.setPrimaryClip(ClipData.newPlainText("em-pi", out.optString("text")));
             int n = out.optInt("messages");
-            say("Copied " + n + " message" + (n == 1 ? "" : "s") + (out.optBoolean("complete") ? "" : " (the newest part)"), false);
+            say("Copied " + n + " message" + (n == 1 ? "" : "s") + (out.optBoolean("complete") ? "" : " (the newest part: Download has more)"), false);
+        });
+    }
+
+    private void download() {
+        if (id == null) return;
+        shut();
+        int mine = generation;
+        say("", false);
+        PaneTxDownload.start(host, id, title, (name, e) -> {
+            if (mine != generation) return;
+            if (name == null) say("Could not save the file: " + e.getMessage(), true);
+            else say("Saving " + name + " to Downloads", false);
         });
     }
 
