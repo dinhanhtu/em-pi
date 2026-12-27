@@ -54,6 +54,7 @@ import { alertLines, alertsHint } from "./alerts.ts";
 import { breakdownHint, breakdownLines } from "./breakdown.ts";
 import { compactionLines, compactionsHint } from "./compactions.ts";
 import { deviceLines, devicesHint } from "./devices.ts";
+import { foldersHint, foldersLines } from "./project-folders.ts";
 import { noticeLines, noticesHint, noticesLine } from "./os-notices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
@@ -176,6 +177,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "images") {
     lines = roundBox(imageLines(m), Math.min(w, 90), `Pictures · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
     hint = "↑↓ choose · Enter save it and copy its path · Esc back";
+  } else if (m.k === "folders") {
+    lines = foldersLines(m, body, w);
+    hint = foldersHint(m);
   } else if (m.k === "pcNotices") {
     lines = noticeLines(m, body, w);
     hint = noticesHint(m);
@@ -377,8 +381,8 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
     const ok = okAllHint(app.gates);
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · n new routine · Tab switch · r refresh · A autopilot · q quit`;
-    else if (ok) hint = `↑↓ move · Enter open${ok} · n new routine · Tab switch · r refresh · A autopilot · q quit`;
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · n new routine · F project folders · Tab switch · r refresh · A autopilot · q quit`;
+    else if (ok) hint = `↑↓ move · Enter open${ok} · n new routine · F project folders · Tab switch · r refresh · A autopilot · q quit`;
   } else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
     hint = "[ ] change the range · b models and projects · c compaction log · r refresh · Tab switch · q quit";

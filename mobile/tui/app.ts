@@ -65,6 +65,7 @@ import { askBoxKey, askSteward, openProposal, sendProposal, stewardWorking, type
 import { renameKey, renameToast, startRename, type Renaming } from "./rename.ts";
 import { hitPath, searchKey, searchPicks, searchSessions, startSearch, type SearchState } from "./content-search.ts";
 import { ALERTS_PATH, alertsKey, alertTarget, CLEAR_ALERTS_QUESTION, shownAlerts, startAlerts, type AlertsState } from "./alerts.ts";
+import { changeFolders, foldersKey, readFolders, setFolders, startFolders, type FoldersState } from "./project-folders.ts";
 import { clearReadNotices, CLEAR_READ_QUESTION, markNotices, NOTICES_PATH, noticesKey, setNotices, shownNotices, startNotices, unreadNotices, type Notice, type NoticesState } from "./os-notices.ts";
 import { applySetting, readSettings, settingsKey, type SettingsState } from "./alert-settings.ts";
 import { breakdownKey, breakdownPath, startBreakdown, type BreakdownState } from "./breakdown.ts";
@@ -154,6 +155,7 @@ export type Mode =
   | ({ k: "settings" } & SettingsState)
   | ({ k: "plan" } & PlanState)
   | ({ k: "pcNotices" } & NoticesState)
+  | ({ k: "folders" } & FoldersState)
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
   | ({ k: "route"; back: Mode } & RouteState)
@@ -633,6 +635,7 @@ export class App {
     if (m.k === "settings") return this.settingsKey(m, k);
     if (m.k === "plan") return this.planKey(m, k);
     if (m.k === "pcNotices") return this.noticesKey(m, k);
+    if (m.k === "folders") return this.foldersKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
     if (m.k === "images") return this.imagesKey(m, k);
@@ -761,6 +764,7 @@ export class App {
       else this.say("Pick a routine row first.", true);
     }
     else if (k === "n" && this.tab === "inbox") await this.newRoutine();
+    else if (k === "F" && this.tab === "inbox") await this.openFolders();
     else if (k === "h" && this.tab === "inbox") {
       const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
       if (r) await this.openHistory(r.routine);
@@ -2063,6 +2067,24 @@ export class App {
     if (step === "clear") {
       this.mode = { k: "confirm", text: CLEAR_READ_QUESTION, back: m, run: async () => done(await this.run(() => clearReadNotices(this.api)), "Dropped the read notices.") };
     }
+  }
+
+  private async openFolders(): Promise<void> {
+    const r = await this.run(() => readFolders(this.api));
+    if (r) this.mode = { k: "folders", ...startFolders(r) };
+  }
+
+  /** The folders routines are read from: Enter adds an open terminal's folder, `n` types one, `x` stops reading the chosen one; the server's refusal is shown as worded. */
+  private async foldersKey(m: Extract<Mode, { k: "folders" }>, k: string): Promise<void> {
+    const step = foldersKey(m, k);
+    if (!step) return;
+    if (step === "back") return void (this.mode = { k: "list" });
+    if (typeof step === "object" && "bad" in step) return this.say(step.bad, true);
+    const left = await this.run(() => (step === "reload" ? readFolders(this.api) : changeFolders(this.api, step)));
+    if (!left) return;
+    setFolders(m, left);
+    m.typed = null;
+    if (typeof step === "object") this.say("add" in step ? "Added; its routines show up on the Inbox." : "Stopped reading it.");
   }
 
   /** The paired devices: `x` signs the chosen one out and `X` every other, each after a yes; `r` reads the list again. */
