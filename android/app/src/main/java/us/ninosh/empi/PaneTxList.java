@@ -53,6 +53,11 @@ final class PaneTxList {
         drawn = null;
     }
 
+    /** The block of the message a search result or a jump opened; null when there is none or it is not drawn. */
+    View hitBlock() {
+        return hitId == null ? null : blockOf.get(hitId);
+    }
+
     /** The block (a message, or the run of tool steps that holds it) drawn for the message `id`; null when it is not drawn. */
     View blockOf(String id) {
         return blockOf.get(id);
@@ -71,9 +76,9 @@ final class PaneTxList {
         drawn = null;
     }
 
-    /** Does nothing when `entries` is the list drawn last. */
-    void draw(List<PaneTxEntry> entries) {
-        if (entries == drawn) return;
+    /** Does nothing when `entries` is the list drawn last; says whether it drew. */
+    boolean draw(List<PaneTxEntry> entries) {
+        if (entries == drawn) return false;
         drawn = entries;
         Map<String, View> nextViews = new HashMap<>();
         Map<String, String> nextSigs = new HashMap<>();
@@ -97,5 +102,6 @@ final class PaneTxList {
         blockOf = byEntry;
         views = nextViews;
         signatures = nextSigs;
+        return true;
     }
 }

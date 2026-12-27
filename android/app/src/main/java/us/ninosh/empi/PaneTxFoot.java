@@ -47,6 +47,7 @@ final class PaneTxFoot {
         LinearLayout row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView when = UiKit.text(host, time, 12, p.muted, false);
+        when.setTag(PaneTxMarks.SKIP);
         row.addView(when, new LinearLayout.LayoutParams(0, -2, 1));
         if (pin != null) row.addView(pin, new LinearLayout.LayoutParams(-2, -2));
         for (Button b : more) if (b != null) row.addView(b, new LinearLayout.LayoutParams(-2, -2));

@@ -35,7 +35,7 @@ takes deep links). Its tabs:
   (`assets/diagram`, offline; about 2 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
   message at or after it). A search result, a pin or a jump opens the transcript at that message with an accent outline, and a diff, result or tool group that holds it
-  is opened. Reopening a transcript within 30 minutes brings back the message at the top of the view (`PaneTxSpots`, `em-pi.reading-spots`; up to 12 older pages are
+  is opened. A search result also marks its word in every message drawn, with a bar of previous, next and clear under the header (`PaneTxMarks`; a fold never opened has no text to search, and Latest clears the marks). Reopening a transcript within 30 minutes brings back the message at the top of the view (`PaneTxSpots`, `em-pi.reading-spots`; up to 12 older pages are
   read to find it), and Latest forgets it. The session's totals sit in the pane page's header as a chip (the figure and a chevron); it opens the
   reading tools (First message, Pinned, Search, Select text), the token split and the sub-agents under the header, and a touch anywhere else closes them.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls

@@ -89,7 +89,7 @@ final class PaneTxJump {
         Bg.run(host, () -> new PaneTxAnswer.Hit(new JSONObject(NativeApi.get(host, "/api/sessions/" + asked + "?time=" + ms))), (hit, e) -> {
             if (!asked.equals(id)) return;
             busy = false;
-            if (hit != null) picker.pick(hit.id, hit.at);
+            if (hit != null) picker.pick(hit.id, hit.at, null);
             else error = e == null ? "Could not jump." : e.getMessage();
             draw();
         });

@@ -32,6 +32,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     private final PaneTxBar bar;
     private final PaneTxCopyAll copyAll;
     private final PaneTxSearch search;
+    private final PaneTxMarks marks;
     private final PaneTxPins pins;
     private final PaneTxPinsPanel pinned;
     private final Runnable tick = this::tick;
@@ -50,7 +51,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         root = new FrameLayout(host);
         search = new PaneTxSearch(host, p, this::pick);
         pins = new PaneTxPins(host, p, this::pinsChanged);
-        pinned = new PaneTxPinsPanel(host, p, pins, this::pick);
+        pinned = new PaneTxPinsPanel(host, p, pins, (id, at) -> pick(id, at, null));
         LinearLayout col = UiKit.column(host);
         parent = UiKit.text(host, "", 13, p.accentText, false);
         parent.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 8), UiKit.dp(host, 14), UiKit.dp(host, 8));
@@ -70,6 +71,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         items = UiKit.column(host);
         list = new PaneTxList(host, p, items, pane, pins);
         select = new PaneTxSelect(host, p, items, this::stopSelecting);
+        marks = new PaneTxMarks(host, p, items, scroll, content, list::hitBlock);
         foot = UiKit.column(host);
         content.addView(head);
         content.addView(items);
@@ -78,6 +80,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         col.addView(away);
         col.addView(parent);
         col.addView(select.view());
+        col.addView(marks.view());
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
         root.addView(search.view(), new FrameLayout.LayoutParams(-1, -1));
@@ -96,6 +99,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     void visible(boolean on) {
         root.setVisibility(on ? View.VISIBLE : View.GONE);
         bar.cover(!on);
+        if (on) marks.rescan(); // hidden texts are not searched
     }
 
     /** The totals chip, for the page's header row. */
@@ -131,10 +135,11 @@ final class PaneTxView implements PaneTxModel.Listener {
         start(sessionId, null, null);
     }
 
-    /** A search result or a jump: the message is outlined, and the session opens at it, not where it was left. */
-    private void pick(String hit, long at) {
+    /** A search result or a jump: the message is outlined, and the session opens at it, not where it was left. `query` is marked in every message drawn. */
+    private void pick(String hit, long at, String query) {
         memory.leave();
         list.hit(hit);
+        marks.show(query);
         model.load(at, PaneTxModel.Mode.START);
     }
 
@@ -142,6 +147,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         selecting = false;
         select.stop();
         model.reset(sessionId);
+        marks.clear();
         copyAll.setSession(sessionId);
         pins.open(sessionId);
         follow.followEnd();
@@ -230,6 +236,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         away.setTextColor(p.accentText);
         pins.relook(p);
         pinned.relook(p);
+        marks.relook(p);
         root.removeView(latest);
         makeLatest();
         paint();
@@ -246,6 +253,7 @@ final class PaneTxView implements PaneTxModel.Listener {
             model.forgetAutoLoads();
             memory.forget();
             list.hit(null);
+            marks.clear();
             model.load(null, PaneTxModel.Mode.REPLACE);
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -314,7 +322,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         if (!model.entries.isEmpty()) head.addView(copyAll.view(), UiKit.lp(-2, -2, 0, 0, 0, UiKit.dp(host, 8)));
         if (model.cursor != null) head.addView(more("Load earlier", model.cursor, PaneTxModel.Mode.OLDER), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
         describe();
-        list.draw(model.entries);
+        if (list.draw(model.entries)) marks.rescan();
         if (selecting) select.enable();
         if (model.gone && !model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "This session is no longer there \u2014 these are its last messages.", p.muted));
         if (model.later != null) foot.addView(more("Load later", model.later, PaneTxModel.Mode.LATER), UiKit.lp(-1, -2, 0, UiKit.dp(host, 8), 0, 0));

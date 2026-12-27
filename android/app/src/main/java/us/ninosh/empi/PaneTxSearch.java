@@ -20,8 +20,8 @@ import java.util.List;
  */
 final class PaneTxSearch {
     interface Picker {
-        /** Open the session at the message `id`, which starts at byte offset `at`. */
-        void pick(String id, long at);
+        /** Open the session at the message `id`, which starts at byte offset `at`; `query` is the word to mark, null for none. */
+        void pick(String id, long at, String query);
     }
 
     private final Activity host;
@@ -46,9 +46,9 @@ final class PaneTxSearch {
         this.host = host;
         this.p = p;
         this.picker = picker;
-        jump = new PaneTxJump(host, p, (hit, at) -> {
+        jump = new PaneTxJump(host, p, (hit, at, none) -> {
             close();
-            picker.pick(hit, at);
+            picker.pick(hit, at, null);
         });
         panel = UiKit.column(host);
         panel.setClickable(true);
@@ -187,7 +187,7 @@ final class PaneTxSearch {
         if (error != null) results.addView(PaneTxFoot.note(host, error, p.bad));
         for (PaneTxAnswer.Hit h : hits) results.addView(PaneTxHitCard.make(host, p, h, query, () -> {
             close();
-            picker.pick(h.id, h.at);
+            picker.pick(h.id, h.at, query);
         }), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
         Integer pct = PaneTxLogic.searchedPercent(cursor, size);
         if (searched && !busy && error == null && hits.isEmpty()) results.addView(PaneTxFoot.note(host, "No message has \u201c" + query + "\u201d.", p.muted));
