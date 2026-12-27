@@ -25,7 +25,7 @@ import { syncFor, type GitSync } from "./git-sync.ts";
 import type { GitBranch } from "../web/src/types/git.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
-import { attachFile, attachKey, startAttach, withAttached, type AttachBox } from "./attach.ts";
+import { attachFile, attachKey, recentPictures, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { loadModels, loadPlanModels } from "./model-complete.ts";
 import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
@@ -2334,8 +2334,17 @@ export class App {
   private async attachBoxKey(m: Extract<Mode, { k: "pane" }>, box: AttachBox, k: string): Promise<void> {
     const step = attachKey(box, k);
     if (step === "typing") return;
+    if (step === "recent") {
+      const list = await this.run(() => recentPictures(this.api));
+      if (list && m.attach === box) list.length ? (box.recent = { list, sel: 0 }) : this.say("No picture has been attached yet.", true);
+      return;
+    }
     m.attach = undefined;
     if (step === "cancel") return;
+    if (step === "chosen") {
+      (m.typing = withAttached(m.typing ?? "", box.recent!.list[box.recent!.sel]!.path)), (m.ed = undefined);
+      return this.say("Attached: press Enter to send it.");
+    }
     try {
       this.say("Uploading...");
       const path = await attachFile(this.api, m.id, box.text);

@@ -63,7 +63,7 @@ import { routineNames } from "./routine-filter.ts";
 import { routineFileLines } from "./routine-file.ts";
 import { optionLines, optionsHint } from "./routine-options.ts";
 import { hintRows } from "./hint-rows.ts";
-import { attachPrompt } from "./attach.ts";
+import { attachHint, attachPrompt } from "./attach.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { flagMarks } from "./pane-flags.ts";
 import { statusNote } from "./pane-status.ts";
@@ -118,7 +118,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (m.open) lines.push(paintRow(`${t.cyan(openPrompt(m.open))}${m.open.agent ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
-    else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${m.attach.recent ? "" : t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)));
     else if (find) {
@@ -134,7 +134,7 @@ export function renderApp(app: App, spare = 0): string[] {
         : m.later
           ? "Enter next · Esc cancel"
           : m.attach
-            ? "Enter upload · Esc cancel"
+            ? attachHint(m.attach)
             : m.typing !== null
               ? tones ? pickHint(tones) : editHint(m.ed ?? newEdit(m.typing))
               : m.ask?.typing != null
