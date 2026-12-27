@@ -20,11 +20,12 @@ import java.util.List;
  */
 final class PaneTxSearch {
     interface Picker {
-        /** Open the session at the message that starts at byte offset `at`. */
-        void pick(long at);
+        /** Open the session at the message `id`, which starts at byte offset `at`. */
+        void pick(String id, long at);
     }
 
     private final Activity host;
+    private final PaneTxJump jump;
     private final Picker picker;
     private final LinearLayout panel;
     private Palette p;
@@ -45,6 +46,10 @@ final class PaneTxSearch {
         this.host = host;
         this.p = p;
         this.picker = picker;
+        jump = new PaneTxJump(host, p, (hit, at) -> {
+            close();
+            picker.pick(hit, at);
+        });
         panel = UiKit.column(host);
         panel.setClickable(true);
         panel.setVisibility(View.GONE);
@@ -63,6 +68,7 @@ final class PaneTxSearch {
     void open(String sessionId) {
         if (!sessionId.equals(id)) clear();
         id = sessionId;
+        jump.open(sessionId);
         panel.setVisibility(View.VISIBLE);
         input.requestFocus();
     }
@@ -76,6 +82,7 @@ final class PaneTxSearch {
     void relook(Palette next) {
         text = input.getText().toString();
         p = next;
+        jump.relook(next);
         build();
     }
 
@@ -104,6 +111,7 @@ final class PaneTxSearch {
         x.setContentDescription("Close search");
         bar.addView(x, UiKit.lp(-2, -2, UiKit.dp(host, 4), 0, 0, 0));
         panel.addView(bar);
+        panel.addView(jump.view());
         ScrollView scroll = new ScrollView(host);
         results = UiKit.column(host);
         results.setPadding(UiKit.dp(host, 12), 0, UiKit.dp(host, 12), UiKit.dp(host, 24));
@@ -179,7 +187,7 @@ final class PaneTxSearch {
         if (error != null) results.addView(PaneTxFoot.note(host, error, p.bad));
         for (PaneTxAnswer.Hit h : hits) results.addView(PaneTxHitCard.make(host, p, h, query, () -> {
             close();
-            picker.pick(h.at);
+            picker.pick(h.id, h.at);
         }), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
         Integer pct = PaneTxLogic.searchedPercent(cursor, size);
         if (searched && !busy && error == null && hits.isEmpty()) results.addView(PaneTxFoot.note(host, "No message has \u201c" + query + "\u201d.", p.muted));

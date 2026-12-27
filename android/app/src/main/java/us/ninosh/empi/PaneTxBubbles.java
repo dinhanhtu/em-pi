@@ -34,7 +34,8 @@ final class PaneTxBubbles {
     }
 
     /** What the list adds for one entry, margins included. */
-    View entry(PaneTxEntry e) {
+    View entry(PaneTxEntry e, String hitId) {
+        boolean hit = e.id.equals(hitId);
         View v;
         LinearLayout.LayoutParams lp = UiKit.lp(-1, -2, 0, gap(), 0, gap());
         if (PaneTxEntry.MARKER.equals(e.kind)) {
@@ -42,14 +43,14 @@ final class PaneTxBubbles {
             t.setGravity(Gravity.CENTER);
             v = t;
         } else if (e.isMessage()) {
-            v = message(e);
-        } else v = steps.step(e);
+            v = message(e, hit);
+        } else v = steps.step(e, hit);
         v.setLayoutParams(lp);
         return v;
     }
 
-    View tools(List<PaneTxEntry> run) {
-        View v = steps.group(run);
+    View tools(List<PaneTxEntry> run, String hitId) {
+        View v = steps.group(run, hitId);
         v.setLayoutParams(UiKit.lp(-1, -2, 0, gap(), 0, gap()));
         return v;
     }
@@ -58,7 +59,7 @@ final class PaneTxBubbles {
         return UiKit.dp(host, mini ? 5 : 8);
     }
 
-    private View message(PaneTxEntry e) {
+    private View message(PaneTxEntry e, boolean hit) {
         boolean user = PaneTxEntry.USER.equals(e.kind);
         String text = e.truncated ? e.text + "\n\u2026 (truncated)" : e.text;
         LinearLayout box = UiKit.column(host);
@@ -66,7 +67,7 @@ final class PaneTxBubbles {
         int down = UiKit.dp(host, mini ? 7 : 10);
         float size = mini ? 14 : 15;
         box.setPadding(across, down, across, down);
-        box.setBackground(bubble(user));
+        box.setBackground(bubble(user, hit));
         PaneTxVoice.Vi vi = user ? null : voice.vi(e.id);
         // the agent's words are redrawn in place when VI turns them into Vietnamese and back
         LinearLayout words = UiKit.column(host);
@@ -100,10 +101,10 @@ final class PaneTxBubbles {
         return side;
     }
 
-    private GradientDrawable bubble(boolean user) {
+    private GradientDrawable bubble(boolean user, boolean hit) {
         int fill = user ? Palette.mix(p.accent, p.surface, p.dark ? 0.28f : 0.55f) : p.surface;
         int stroke = user ? Palette.mix(p.accentText, p.surface, 0.24f) : p.border;
-        GradientDrawable d = UiKit.shape(host, fill, stroke, 1, 18);
+        GradientDrawable d = hit ? UiKit.shape(host, fill, p.accent, 2, 18) : UiKit.shape(host, fill, stroke, 1, 18);
         float r = UiKit.dp(host, 18);
         float tail = UiKit.dp(host, 4);
         d.setCornerRadii(user ? new float[] {r, r, r, r, tail, tail, r, r} : new float[] {r, r, r, r, r, r, tail, tail});

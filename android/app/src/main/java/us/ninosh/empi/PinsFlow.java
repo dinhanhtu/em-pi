@@ -61,7 +61,7 @@ final class PinsFlow {
         closeReader();
     }
 
-    private void read(String id, long at) {
+    private void read(String id, String hit, long at) {
         list.hide();
         tx = new PaneTxView(host, p, null);
         reader = UiKit.column(host);
@@ -69,7 +69,7 @@ final class PinsFlow {
         reader.addView(bar());
         reader.addView(tx.view(), new LinearLayout.LayoutParams(-1, 0, 1));
         view.addView(reader, new FrameLayout.LayoutParams(-1, -1));
-        tx.openAt(id, at);
+        tx.openAt(id, hit, at);
         if (shown) tx.show();
     }
 

@@ -10,6 +10,7 @@ import java.util.List;
 /** One step of a session search: the matches found and where the next, older step starts (null at the start of the session). */
 final class PaneTxAnswer {
     static final class Hit {
+        final String id;
         final long at;
         final String kind;
         final String tool;
@@ -17,6 +18,7 @@ final class PaneTxAnswer {
         final String snippet;
 
         Hit(JSONObject o) {
+            id = o.optString("id");
             at = o.optLong("at");
             kind = o.optString("kind");
             tool = o.optString("tool");

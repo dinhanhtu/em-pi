@@ -33,7 +33,10 @@ takes deep links). Its tabs:
   tray are not kept. A tap on a notification opens its pane's native page, or the native Inbox; other views
   (stats, projects, a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX and Mermaid
   (`assets/diagram`, offline; about 2 MB more in the APK); a closed fence only, and one that fails to parse stays as its
-  source. Graphviz and Kroki fences stay source.
+  source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
+  message at or after it). A search result, a pin or a jump opens the transcript at that message with an accent outline, and a diff, result or tool group that holds it
+  is opened. Reopening a transcript within 30 minutes brings back the message at the top of the view (`PaneTxSpots`, `em-pi.reading-spots`; up to 12 older pages are
+  read to find it), and Latest forgets it.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

@@ -20,6 +20,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     private final PaneTxModel model;
     private final FrameLayout root;
     private final PaneTxFollow follow;
+    private final PaneTxMemory memory;
     private final LinearLayout head;
     private final PaneTxList list;
     private final LinearLayout foot;
@@ -47,9 +48,9 @@ final class PaneTxView implements PaneTxModel.Listener {
         this.p = p;
         model = new PaneTxModel(host, this);
         root = new FrameLayout(host);
-        search = new PaneTxSearch(host, p, at -> model.load(at, PaneTxModel.Mode.START));
+        search = new PaneTxSearch(host, p, this::pick);
         pins = new PaneTxPins(host, p, this::pinsChanged);
-        pinned = new PaneTxPinsPanel(host, p, pins, at -> model.load(at, PaneTxModel.Mode.START));
+        pinned = new PaneTxPinsPanel(host, p, pins, this::pick);
         LinearLayout col = UiKit.column(host);
         parent = UiKit.text(host, "", 13, p.accentText, false);
         parent.setPadding(UiKit.dp(host, 14), UiKit.dp(host, 8), UiKit.dp(host, 14), UiKit.dp(host, 8));
@@ -83,6 +84,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         root.addView(search.view(), new FrameLayout.LayoutParams(-1, -1));
         root.addView(pinned.view(), new FrameLayout.LayoutParams(-1, -1));
         follow = new PaneTxFollow(host, scroll, content, this::reached);
+        memory = new PaneTxMemory(host, scroll, items, list, follow, model);
         makeLatest();
         paint();
     }
@@ -103,18 +105,25 @@ final class PaneTxView implements PaneTxModel.Listener {
         start(sessionId);
     }
 
-    /** A session read from the all-sessions pin list: it opens at the pinned message and does not follow the end. */
-    void openAt(String sessionId, long at) {
+    /** A session read from the all-sessions pin list: it opens at the pinned message `hit` and does not follow the end. */
+    void openAt(String sessionId, String hit, long at) {
         homeLive = false;
         live = false;
-        start(sessionId, at);
+        start(sessionId, hit, at);
     }
 
     private void start(String sessionId) {
-        start(sessionId, null);
+        start(sessionId, null, null);
     }
 
-    private void start(String sessionId, Long at) {
+    /** A search result or a jump: the message is outlined, and the session opens at it, not where it was left. */
+    private void pick(String hit, long at) {
+        memory.leave();
+        list.hit(hit);
+        model.load(at, PaneTxModel.Mode.START);
+    }
+
+    private void start(String sessionId, String hit, Long at) {
         selecting = false;
         select.stop();
         model.reset(sessionId);
@@ -122,6 +131,8 @@ final class PaneTxView implements PaneTxModel.Listener {
         pins.open(sessionId);
         follow.followEnd();
         list.reset();
+        list.hit(hit);
+        memory.begin(at == null);
         refresh();
         if (at == null) model.load(null, PaneTxModel.Mode.REPLACE);
         else model.load(at, PaneTxModel.Mode.START);
@@ -157,6 +168,7 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     void hide() {
         shown = false;
+        memory.flush();
         handler.removeCallbacks(tick);
     }
 
@@ -216,6 +228,8 @@ final class PaneTxView implements PaneTxModel.Listener {
     private void makeLatest() {
         latest = UiKit.button(host, p, "Latest", UiKit.PRIMARY, v -> {
             model.forgetAutoLoads();
+            memory.forget();
+            list.hit(null);
             model.load(null, PaneTxModel.Mode.REPLACE);
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -227,29 +241,35 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     /** With older messages not loaded, the session's real first message, not just the oldest one loaded. */
     private void top() {
+        memory.leave();
         if (model.cursor != null) model.load(0L, PaneTxModel.Mode.START);
         else follow.scrollToTop();
     }
 
     private void tick() {
         if (!shown) return;
-        if (live && !selecting && model.later == null && !model.gone) model.load(null, PaneTxModel.Mode.MERGE);
+        if (live && !selecting && model.later == null && !model.gone && !memory.seeking()) model.load(null, PaneTxModel.Mode.MERGE);
         handler.postDelayed(tick, LIVE_MS);
     }
 
     @Override
     public void changed(PaneTxModel.Mode how) {
-        if (how == PaneTxModel.Mode.REPLACE) follow.followEnd();
-        else if (how == PaneTxModel.Mode.START) follow.startAtTop();
+        if (how == PaneTxModel.Mode.REPLACE) {
+            // Coming back to a spot, the end is not where the first page should put the reader.
+            if (memory.seeking()) follow.unpin();
+            else follow.followEnd();
+        } else if (how == PaneTxModel.Mode.START) follow.startAtTop();
         else if (how == PaneTxModel.Mode.OLDER) follow.holdPlace();
         refresh();
-        if (model.error == null && !model.gone) model.pageBackIfSparse();
+        if (memory.seeking()) memory.step();
+        else if (model.error == null && !model.gone) model.pageBackIfSparse();
     }
 
     /** Reaching the top reads on backwards by itself. */
     private void reached(PaneTxLogic.Ends ends) {
         Long older = follow.userMoved() && !selecting ? PaneTxLogic.olderOnTop(ends, model.cursor, model.busy, model.gone) : null;
         if (older != null) model.load(older, PaneTxModel.Mode.OLDER);
+        if (!selecting) memory.moved(ends);
         chrome();
     }
 

@@ -25,7 +25,7 @@ final class PinsScreen extends PollingScreen {
     private static final int SEARCHABLE = 4;
 
     interface Opener {
-        void open(String session, long at);
+        void open(String session, String hit, long at);
     }
 
     private final Runnable onBack;
@@ -173,7 +173,7 @@ final class PinsScreen extends PollingScreen {
         c.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
         c.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 10), UiKit.dp(host, 12), UiKit.dp(host, 10));
         c.setMinimumHeight(UiKit.dp(host, 44));
-        c.setOnClickListener(v -> opener.open(pin.session, pin.at));
+        c.setOnClickListener(v -> opener.open(pin.session, pin.id, pin.at));
         c.addView(UiKit.text(host, pin.line(), 12, p.muted, false));
         TextView snippet = UiKit.text(host, pin.text(), 14, p.text, false);
         snippet.setMaxLines(4);

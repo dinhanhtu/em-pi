@@ -38,6 +38,14 @@ final class PaneTxLogic {
         String signature() {
             return isTools() ? steps.size() + ":" + steps.get(steps.size() - 1).id : entry.id;
         }
+
+        /** Whether the message `id` is this block's entry or one of its steps. */
+        boolean holds(String id) {
+            if (id == null) return false;
+            if (!isTools()) return entry.id.equals(id);
+            for (PaneTxEntry s : steps) if (s.id.equals(id)) return true;
+            return false;
+        }
     }
 
     static final class Ends {

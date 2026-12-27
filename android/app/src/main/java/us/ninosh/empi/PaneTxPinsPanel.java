@@ -20,7 +20,7 @@ final class PaneTxPinsPanel {
 
     interface Picker {
         /** Open the session at the message that starts at byte offset `at`. */
-        void pick(long at);
+        void pick(String id, long at);
     }
 
     private final Activity host;
@@ -122,7 +122,7 @@ final class PaneTxPinsPanel {
             LinearLayout item = UiKit.column(host);
             item.addView(PaneTxHitCard.make(host, p, pin.hit(), "", () -> {
                 close();
-                picker.pick(pin.at);
+                picker.pick(pin.id, pin.at);
             }));
             Button unpin = UiKit.button(host, p, "Unpin", UiKit.PLAIN, v -> pins.unpin(pin));
             unpin.setContentDescription("Unpin this message");

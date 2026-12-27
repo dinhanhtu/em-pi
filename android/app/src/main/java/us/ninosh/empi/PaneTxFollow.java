@@ -61,6 +61,12 @@ final class PaneTxFollow {
         scroll.post(() -> scroll.scrollTo(0, Math.max(0, content.getHeight() - scroll.getHeight())));
     }
 
+    /** A return to where the reader left off: not the end, and not moved by the reader yet. */
+    void unpin() {
+        pinned = false;
+        userMoved = false;
+    }
+
     void scrollToTop() {
         scroll.smoothScrollTo(0, 0);
     }

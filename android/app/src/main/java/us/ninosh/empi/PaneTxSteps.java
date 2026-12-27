@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -32,21 +33,28 @@ final class PaneTxSteps {
         return Palette.mix(p.accentText, p.surface, 0.10f);
     }
 
-    View step(PaneTxEntry e) {
-        if (e.diff != null) return edit(e);
-        if (PaneTxEntry.TOOL.equals(e.kind)) return call(e);
-        return result(e);
+    /** `hit`: the message a search or a jump opened: outlined, and opened when it folds. */
+    View step(PaneTxEntry e, boolean hit) {
+        View v = e.diff != null ? edit(e, hit) : PaneTxEntry.TOOL.equals(e.kind) ? call(e) : result(e, hit);
+        if (!hit) return v;
+        LinearLayout ring = UiKit.column(host);
+        ring.setPadding(UiKit.dp(host, 2), UiKit.dp(host, 2), UiKit.dp(host, 2), UiKit.dp(host, 2));
+        ring.setBackground(UiKit.shape(host, Color.TRANSPARENT, p.accent, 2, 10));
+        ring.addView(v);
+        return ring;
     }
 
-    /** A run of steps under a heading that names the calls; the steps are made when it is opened. */
-    View group(List<PaneTxEntry> steps) {
+    /** A run of steps under a heading that names the calls; the steps are made when it is opened, and it is open when the hit is in it. */
+    View group(List<PaneTxEntry> steps, String hitId) {
+        boolean holdsHit = false;
+        for (PaneTxEntry s : steps) holdsHit |= s.id.equals(hitId);
         LinearLayout box = PaneTxSteps.card(host, soft(), 12);
         box.setPadding(UiKit.dp(host, 12), 0, UiKit.dp(host, 12), 0);
         box.addView(PaneTxFold.make(host, PaneTxLogic.toolSummary(steps), 13, p.muted, false, () -> {
             LinearLayout body = UiKit.column(host);
-            for (PaneTxEntry s : steps) body.addView(step(s), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 6)));
+            for (PaneTxEntry s : steps) body.addView(step(s, s.id.equals(hitId)), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 6)));
             return body;
-        }, false));
+        }, holdsHit));
         return box;
     }
 
@@ -66,16 +74,16 @@ final class PaneTxSteps {
         return box;
     }
 
-    private View edit(PaneTxEntry e) {
+    private View edit(PaneTxEntry e, boolean hit) {
         return PaneTxFold.make(host, shown(e), 12, p.accentText, true, () -> {
             LinearLayout body = UiKit.column(host);
             body.addView(diff(e.diff));
             body.addView(PaneTxFoot.row(host, p, "", e.diff, pins.button(e)));
             return body;
-        }, false);
+        }, hit);
     }
 
-    private View result(PaneTxEntry e) {
+    private View result(PaneTxEntry e, boolean hit) {
         LinearLayout box = card(host, soft(), 10);
         box.setPadding(UiKit.dp(host, 12), 0, UiKit.dp(host, 12), 0);
         String name = (e.tool != null ? e.tool : "result") + (e.text.startsWith("error:") ? " (error)" : "");
@@ -88,7 +96,7 @@ final class PaneTxSteps {
             body.addView(pre);
             body.addView(PaneTxFoot.row(host, p, "", e.text, pins.button(e)));
             return body;
-        }, e.hasImages()));
+        }, e.hasImages() || hit));
         return box;
     }
 
