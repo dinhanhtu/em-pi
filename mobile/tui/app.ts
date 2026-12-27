@@ -59,6 +59,7 @@ import { otherWaiting, type OtherWaiting } from "./other-waiting.ts";
 import { projectChips, projectNote, stepProject } from "./project-filter.ts";
 import type { PaneGroup } from "../web/src/groupPanes.ts";
 import { nextOffer, paneSuggestion, sendSuggestion } from "./suggest.ts";
+import { isWaiting, nextWaiting } from "./next-waiting.ts";
 import { forwardTell } from "./tell.ts";
 import { queuedMove } from "./queued.ts";
 import { askBoxKey, askSteward, openProposal, sendProposal, stewardWorking, type StewardReport } from "./steward.ts";
@@ -731,6 +732,7 @@ export class App {
     else if (k === "w" && this.tab === "panes") await this.toggleWatch();
     else if (k === "s" && this.tab === "panes") await this.sendOffer();
     else if (k === "S" && this.tab === "panes") this.jumpToOffer();
+    else if (k === "u" && this.tab === "panes") this.jumpToWaiting();
     else if (k === "R" && this.tab === "panes") this.openRoute();
     else if (k === "t" && this.tab === "panes") await this.openDeskSteward();
     else if (k === "h" && this.tab === "sessions") this.handover();
@@ -1502,6 +1504,13 @@ export class App {
     this.sel.panes = at;
   }
 
+  /** `u` on the Panes list: move to the next agent pane that needs you, so Enter answers it without walking the rows between. */
+  private jumpToWaiting(): void {
+    const at = nextWaiting(this.listed(), this.sel.panes);
+    if (at < 0) return this.say("No pane needs you.", true);
+    this.sel.panes = at;
+  }
+
   /** `S` in an open pane: the next pane with a suggested message opens at once, as the phone's *Next after send* does, instead of Esc, `S`, Enter. */
   private async openNextOffer(fromId: string): Promise<void> {
     const listed = this.listed();
@@ -1540,6 +1549,11 @@ export class App {
   /** Whether the list holds a pane besides this one, which is when the hint offers `[` and `]`. */
   otherPane(id: string): boolean {
     return stepPane(this.listed(), id, 1) >= 0;
+  }
+
+  /** Whether any listed pane waits on you, which is when the hint offers `u`. */
+  anyWaiting(): boolean {
+    return this.listed().some(isWaiting);
   }
 
   /** Whether any listed pane has a suggestion, which is when the hint offers `S`. */
