@@ -6,7 +6,7 @@
   color-scheme: dark light;
   --in-oklab: ;
   --bg: light-dark(#eaf0f2, #090d12);
-  --surface: light-dark(rgba(250, 255, 245, 0.62), rgba(24, 38, 40, 0.58));
+  --surface: light-dark(rgba(252, 255, 247, 0.70), rgba(30, 52, 52, 0.58));
   --surface-bar: light-dark(rgba(240, 250, 242, 0.74), rgba(14, 24, 28, 0.72));
   --surface-overlay: light-dark(rgba(238, 248, 240, 0.84), rgba(12, 20, 24, 0.82));
   --surface-2: light-dark(rgba(26, 116, 68, 0.10), rgba(175, 212, 114, 0.11));
@@ -30,9 +30,9 @@
   --bar-blur: blur(20px) saturate(1.5);
   --glass-highlight: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.09));
   --shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.28);
-  --ok: light-dark(#1a7444, #489b6e); /* Diamine Green, Green */
-  --warn: light-dark(#8a5a0f, #f99d1b); /* Raw Sienna darkened for 4.5:1, Yellow Orange */
-  --bad: light-dark(#a62c37, #e2625e); /* Carmine Red, Eugenia Red */
+  --ok: light-dark(#1a7444, #5fd391); /* Diamine Green, Green */
+  --warn: light-dark(#8a5a0f, #ffb037); /* Raw Sienna darkened for 4.5:1, Yellow Orange */
+  --bad: light-dark(#a62c37, #ff7a73); /* Carmine Red, Eugenia Red */
   --ansi-0: light-dark(#24292f, #2e3440); --ansi-1: light-dark(#cf222e, #ff6b6b); --ansi-2: light-dark(#1a7f4b, #4cc38a); --ansi-3: light-dark(#9a6700, #f5a524);
   --ansi-4: light-dark(#1f6feb, #5b9dff); --ansi-5: light-dark(#8250df, #c586f0); --ansi-6: light-dark(#1b7c83, #4ec9d4); --ansi-7: light-dark(#57606a, #d0d4dc);
   --ansi-8: light-dark(#6e7781, #5c6370); --ansi-9: light-dark(#a40e26, #ff8a8a); --ansi-10: light-dark(#116329, #7be0ad); --ansi-11: light-dark(#7d4e00, #ffc857);
@@ -41,18 +41,18 @@
   --font-sans: "Mona Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
 
   --backdrop-dark:
-    radial-gradient(78% 58% at 10% 8% var(--in-oklab), rgba(175, 212, 114, 0.34), transparent 66%),
-    radial-gradient(66% 52% at 90% 14% var(--in-oklab), rgba(98, 198, 191, 0.36), transparent 62%),
-    radial-gradient(58% 48% at 64% 48% var(--in-oklab), rgba(247, 214, 120, 0.14), transparent 60%),
-    radial-gradient(80% 60% at 22% 92% var(--in-oklab), rgba(140, 150, 214, 0.34), transparent 68%),
-    radial-gradient(62% 52% at 86% 86% var(--in-oklab), rgba(72, 155, 110, 0.32), transparent 64%),
+    radial-gradient(78% 58% at 10% 8% var(--in-oklab), rgba(175, 226, 98, 0.50), transparent 66%),
+    radial-gradient(66% 52% at 90% 14% var(--in-oklab), rgba(60, 220, 208, 0.52), transparent 62%),
+    radial-gradient(58% 48% at 64% 48% var(--in-oklab), rgba(255, 210, 90, 0.26), transparent 60%),
+    radial-gradient(80% 60% at 22% 92% var(--in-oklab), rgba(130, 150, 255, 0.50), transparent 68%),
+    radial-gradient(62% 52% at 86% 86% var(--in-oklab), rgba(50, 190, 120, 0.48), transparent 64%),
     linear-gradient(155deg var(--in-oklab), #0a1412 0%, #0f1a22 46%, #0f1320 100%);
   --backdrop-light:
-    radial-gradient(76% 56% at 10% 8% var(--in-oklab), rgba(150, 214, 184, 0.78), transparent 62%),
-    radial-gradient(66% 54% at 90% 12% var(--in-oklab), rgba(150, 218, 222, 0.80), transparent 60%),
-    radial-gradient(58% 48% at 68% 46% var(--in-oklab), rgba(250, 232, 150, 0.62), transparent 62%),
-    radial-gradient(76% 56% at 20% 90% var(--in-oklab), rgba(170, 176, 232, 0.55), transparent 64%),
-    radial-gradient(60% 50% at 88% 88% var(--in-oklab), rgba(175, 212, 114, 0.55), transparent 60%),
+    radial-gradient(76% 56% at 10% 8% var(--in-oklab), rgba(120, 230, 180, 0.95), transparent 62%),
+    radial-gradient(66% 54% at 90% 12% var(--in-oklab), rgba(110, 225, 235, 0.95), transparent 60%),
+    radial-gradient(58% 48% at 68% 46% var(--in-oklab), rgba(255, 228, 110, 0.80), transparent 62%),
+    radial-gradient(76% 56% at 20% 90% var(--in-oklab), rgba(160, 170, 250, 0.72), transparent 64%),
+    radial-gradient(60% 50% at 88% 88% var(--in-oklab), rgba(165, 225, 90, 0.72), transparent 60%),
     linear-gradient(155deg var(--in-oklab), #e4f3ea 0%, #e2eef6 48%, #ebe8f6 100%);
   --backdrop: var(--backdrop-dark);
 
