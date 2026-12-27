@@ -14,6 +14,7 @@ import "./components.css";
 import "./codeblock.css";
 import "./floatingBars.css";
 import "./ui/paneColor.css";
+import "./ui/sessionColor.css";
 
 initTheme();
 if (androidNotify()) document.documentElement.classList.add("in-app");

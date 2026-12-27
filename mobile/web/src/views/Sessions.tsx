@@ -125,12 +125,12 @@ export function Sessions() {
       {shown.map((s) => (
         <Fragment key={s.id}>
           {days.has(s.id) && <h3 className="sessions-sum day-head">{days.get(s.id)}</h3>}
-          <article className="card">
+          <article className="card" data-agent={s.agent}>
             <a data-track="Open session" href={`#/session/${s.id}`} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
               <div className="row">
                 <div className="project grow">{s.project}</div>
                 {openBy.has(s.id) && <span className="chip open"><span className="dot" />open now</span>}
-                <span className="chip agent">{s.agent}{s.provider === ALIBABA ? " \u00b7 alibaba" : ""}</span>
+                <span className="chip agent" data-agent={s.agent}>{s.agent}{s.provider === ALIBABA ? " \u00b7 alibaba" : ""}</span>
               </div>
               <div className="prompt">{s.title}</div>
               <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}{s.tokens ? ` · ${compact(s.tokens)} tokens` : ""}</div>
