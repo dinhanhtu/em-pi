@@ -350,8 +350,8 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = win.rows;
     hint = `↑↓ PgUp/PgDn scroll · m ${m.md ? "raw" : "markdown"} · p pane · f flow · q back`;
   } else if (m.k === "gate") {
-    lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w);
-    hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send · Esc back`;
+    lines = gateForm(m.form.gate, m.form.cursor, m.form.picked, m.form.typed, w, m.form.git);
+    hint = m.form.gate.input === "text" ? "type · Enter send · Esc back" : `↑↓ move · Space ${m.form.gate.multi ? "tick" : "choose"} · Enter send${m.form.git?.files.length ? " · 1-9 a file's change" : ""} · Esc back`;
   } else if (m.k === "confirm") {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {

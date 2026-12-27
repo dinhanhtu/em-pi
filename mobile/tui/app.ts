@@ -7,6 +7,9 @@ import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange } from "../web/src/types.ts";
 import { Api } from "./api.ts";
 import { answerOf, openForm, toggle, type Form } from "./gate-form.ts";
+import { isApproveGate } from "../web/src/gateLogic.ts";
+import { projectOf as routineProject } from "../web/src/routineLogic.ts";
+import { gateDiffPath, gateFileAt, gateGitPath, type GateGit } from "./gate-git.ts";
 import { okAll } from "./ack-all.ts";
 import { flowLines } from "./flow.ts";
 import { gitRows, type GitPick } from "./git.ts";
@@ -128,7 +131,7 @@ export type Mode =
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
-  | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; back: Mode } & GitDiffBody)
+  | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; routine?: string; back: Mode } & GitDiffBody)
   | ({ k: "docs"; id: string; title: string; back: Mode } & DocsState)
   | ({ k: "branches"; id: string; title: string; back: Extract<Mode, { k: "git" }> } & BranchesState)
   | ({ k: "explorer"; back: Mode } & ExplorerState)
@@ -391,7 +394,7 @@ export class App {
       if (p) await this.openPane(p);
     } else if (this.tab === "inbox") {
       const g = this.gates[this.sel.inbox];
-      if (g) this.mode = { k: "gate", form: openForm(g) };
+      if (g) await this.openGate(g);
       else {
         const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
         if (!r) return;
@@ -603,6 +606,7 @@ export class App {
       else if (k === "down" || k === "j") f.cursor = Math.min(f.gate.options.length - 1, f.cursor + 1);
       else if (k === " ") toggle(f);
       else if (k === "enter") await this.answer(f);
+      else await this.openGateDiff(m, k);
       return;
     }
     if (m.k === "pane") return this.paneKey(m, k);
@@ -1046,12 +1050,30 @@ export class App {
     return commitRows(m.commit, this.size().w);
   }
 
+  /** Enter on a gate: its form at once; a "commit and push?" question then reads where the routine's project stands, the files the answer would commit. */
+  private async openGate(g: GateItem): Promise<void> {
+    const form = openForm(g);
+    this.mode = { k: "gate", form };
+    if (!isApproveGate(g) || !routineProject(this.known.find((r) => r.name === g.routine))) return;
+    const r = await this.run(() => this.api.get<{ git: GateGit | null }>(gateGitPath(g.routine)));
+    if (r) form.git = r.git;
+  }
+
+  /** A digit on a gate with a file list: that file's change, in the screen the Git screen's files open. */
+  private async openGateDiff(m: Extract<Mode, { k: "gate" }>, k: string): Promise<void> {
+    const path = gateFileAt(m.form.git, k);
+    if (!path) return;
+    const routine = m.form.gate.routine;
+    const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(gateDiffPath(routine, path)));
+    if (r && this.mode === m) this.mode = { k: "diff", id: "", title: m.form.gate.title, path, staged: false, diff: r.diff, truncated: r.truncated, from: 0, routine, back: m };
+  }
+
   /** A file's diff: scrolling, `r` reading it again after the agent edits, `q` back to the file list. */
   private async diffKey(m: Extract<Mode, { k: "diff" }>, k: string): Promise<void> {
     const view = Math.max(1, this.size().h - 5);
     if (k === "q" || k === "esc" || k === "backspace") this.mode = m.back;
     else if (k === "r") {
-      const path = m.commit ? commitPath(m.id, m.commit, m.path) : diffPath(m.id, { line: 0, path: m.path, staged: m.staged });
+      const path = m.routine ? gateDiffPath(m.routine, m.path) : m.commit ? commitPath(m.id, m.commit, m.path) : diffPath(m.id, { line: 0, path: m.path, staged: m.staged });
       const r = await this.run(() => this.api.get<{ diff: string; truncated: boolean }>(path));
       if (r) Object.assign(m, { diff: r.diff, truncated: r.truncated });
     } else scrollKey(m, Math.max(0, this.diffText(m).length - view), Math.max(3, view - 1), k);

@@ -8,6 +8,7 @@ import type { AgentTotal, Entry, GateItem, OpenSession, Pane, Quota, RoutineRun,
 import { activityRows } from "./activity.ts";
 import { autopilotRows } from "./autopilot-note.ts";
 import { cardWindow } from "./card-window.ts";
+import { gateGitRows, type GateGit } from "./gate-git.ts";
 import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
 import { inProject } from "./project-filter.ts";
@@ -173,11 +174,13 @@ export function statsItems(agents: AgentTotal[], range: StatsRange, w: number): 
   return out.map((l) => clip(l, w));
 }
 
-export function gateForm(g: GateItem, cursor: number, picked: Set<string>, typed: string, w: number): string[] {
+export function gateForm(g: GateItem, cursor: number, picked: Set<string>, typed: string, w: number, git: GateGit | null = null): string[] {
   const out = [t.accent(g.title), t.muted(`${g.routine} · ${g.step}`), t.border("─".repeat(Math.min(w, 48))), ...markdownLines(g.body, w - 2).slice(0, 14), ""];
   if (g.input === "text") {
     return [...out, paintRow(`${t.cyan("›")} ${t.fg(typed)}${t.cyan("▌")}`, w, PALETTE.darkTitanium), t.muted(`${[...typed.trim()].length} characters · Enter sends`)];
   }
+  const project = gateGitRows(git, w);
+  if (project.length) out.push(...project, "");
   g.options.forEach((o, i) => {
     const on = picked.has(o.id);
     const rawBox = g.multi ? (on ? "[x]" : "[ ]") : on ? "(•)" : "( )";

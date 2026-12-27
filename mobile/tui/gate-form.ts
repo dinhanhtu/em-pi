@@ -2,15 +2,17 @@
 
 import { selectionValid, textValid } from "../web/src/gateLogic.ts";
 import type { GateItem } from "../web/src/types.ts";
+import type { GateGit } from "./gate-git.ts";
 
 export interface Form {
   gate: GateItem;
   cursor: number;
   picked: Set<string>;
   typed: string;
+  git: GateGit | null; // an approve gate's project, read when the form opens
 }
 
-export const openForm = (gate: GateItem): Form => ({ gate, cursor: 0, picked: new Set(), typed: "" });
+export const openForm = (gate: GateItem): Form => ({ gate, cursor: 0, picked: new Set(), typed: "", git: null });
 
 /** Space: toggles the option under the cursor (a single choice keeps only that one). */
 export function toggle(f: Form): void {
