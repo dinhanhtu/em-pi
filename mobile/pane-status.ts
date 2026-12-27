@@ -30,7 +30,7 @@ export function agentBusy(agent: string | null, screenBusy: boolean, file: strin
 /** omp's turn log says "done" while it waits for a background job or subagent; only its own status line says it is still going. Read near the bottom so an old line in scrollback does not count. */
 function waitingOnBackground(screen: string): boolean {
   const tail = screen.split("\n").filter((l) => l.trim().length > 0).slice(-12);
-  return tail.some((l) => /Waiting for background job/.test(l));
+  return tail.some((l) => /Waiting for (?:\d+ )?background jobs?/.test(l));
 }
 
 /** When the agent last did anything: for an omp, the last write to its log (its screen ticks, so it says nothing); otherwise when the output last changed. */

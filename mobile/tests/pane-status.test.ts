@@ -59,6 +59,8 @@ describe("agentBusy: an omp's log wins over its ticking screen", () => {
     const done = log("bg.jsonl", [msg("user"), assistant("stop")]);
     const screen = "Subagents 1 running\n\n  Waiting for background job audit-t2; agent audit\n\n" + "\u2500".repeat(40) + "\n  high Sonnet 5.5";
     expect(agentBusy("omp", false, done, screen)).toBe(true);
+    // With several jobs omp says "Waiting for 2 background jobs: a, b".
+    expect(agentBusy("omp", false, done, "Subagents 2 running\n\n  Waiting for 2 background jobs: SonusGlass, PiGlass\n\n" + "\u2500".repeat(40) + "\n  high Sonnet 5.5")).toBe(true);
     expect(agentBusy("omp", false, done, "all done\n" + "x\n".repeat(20))).toBe(false);
     expect(agentBusy("omp", false, done, "Waiting for background job old\n" + "later output\n".repeat(20))).toBe(false);
   });
