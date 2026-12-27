@@ -49,7 +49,7 @@ import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { exportSession } from "./copy-session.ts";
 import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
-import { KEYS_EXIT, keysRefusal, paneKeyName, pressKey } from "./pane-keys.ts";
+import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
 import { paneSession } from "./pane-transcript.ts";
@@ -1639,10 +1639,14 @@ export class App {
     if (m.snip) return this.snippetBoxKey(m, m.snip, k);
     if (m.keys) {
       if (k === KEYS_EXIT) m.keys = false;
-      else if (paneKeyName(k)) {
-        await this.run(() => pressKey(this.api, m.id, paneKeyName(k)!, isShellPane(this.panes, m.id)));
-        await this.peek();
-      } else if ([...k].length === 1) this.say(keysRefusal);
+      else {
+        const shell = isShellPane(this.panes, m.id);
+        const body = paneKeyBody(k, shell);
+        if (body) {
+          await this.run(() => pressKey(this.api, m.id, body, shell));
+          await this.peek();
+        } else if ([...k].length === 1) this.say(keysRefusal);
+      }
       return;
     }
     if (m.find?.typing) {

@@ -2,6 +2,7 @@
 // /api/panes/:id/key takes (agents.ts keyBytes), so a rex `rx:` pane's pickers and input line can be driven without tmux.
 
 import type { Api } from "./api.ts";
+import { SYMBOLS } from "../term-keys.ts";
 import { keyRoute } from "./shell-pane.ts";
 
 const NAMED: Record<string, string> = {
@@ -21,11 +22,18 @@ export function paneKeyName(k: string): string | null {
   return LETTERS.has(k) ? k : null;
 }
 
+/** What keys mode sends for `k`: a key name, or (at a shell prompt only) a punctuation mark typed as itself, as the phone's symbol keys do. */
+export function paneKeyBody(k: string, shell: boolean): { key: string } | { text: string } | null {
+  const key = paneKeyName(k);
+  if (key !== null) return { key };
+  return shell && SYMBOLS.has(k) ? { text: k } : null;
+}
+
 export const keysHint = "keys go to the pane: ↑↓←→ ⌫ Enter Esc Tab ^U ^W · type words with i · Ctrl-G back";
 
 export const keysRefusal = "Only keys go to the pane here; press Ctrl-G, then i to type a message.";
 
 /** `shell`: the pane is at a shell prompt, whose keys the server takes on the terminal route (shell-pane.ts). */
-export async function pressKey(api: Api, paneId: string, key: string, shell = false): Promise<void> {
-  await api.post(keyRoute(paneId, shell), { key });
+export async function pressKey(api: Api, paneId: string, body: { key: string } | { text: string }, shell = false): Promise<void> {
+  await api.post(keyRoute(paneId, shell), body);
 }

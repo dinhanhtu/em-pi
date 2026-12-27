@@ -6,7 +6,7 @@ import { MAX_LINE_CHARS, keyBytes } from "./agents.ts";
 
 const FKEY = /^F([1-9]|1[0-2])$/;
 /** One character, sent as typed (never read by tmux as a key name). */
-const SYMBOLS = new Set([..."~|/\\-_`$&*<>{}()[];:'\"=+%^#@!?,. "]);
+export const SYMBOLS = new Set([..."~|/\\-_`$&*<>{}()[];:'\"=+%^#@!?,. "]);
 
 export type TermKey = { named: string } | { literal: string } | { line: string };
 
