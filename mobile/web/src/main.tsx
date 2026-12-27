@@ -20,6 +20,7 @@ import "./ui/projectColor.css";
 import "./ui/statsColor.css";
 import "./ui/inboxColor.css";
 import "./ui/consoleColor.css";
+import "./ui/gitColor.css";
 
 initTheme();
 if (androidNotify()) document.documentElement.classList.add("in-app");
