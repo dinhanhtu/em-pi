@@ -46,6 +46,7 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     private SystemStripView system;
     private PaneListBar bar;
     private BulkModelView bulk;
+    private AttentionPopup popup;
 
     PanesScreen(Activity host, Palette p, Consumer<String> openPane, Runnable badgeChanged) {
         this(host, p, openPane, badgeChanged, null);
@@ -84,14 +85,16 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         return PaneOrder.waiting(panes);
     }
 
-    /** Leaving the Panes tab: nothing is read aloud or recorded, and a report still being written is dropped. */
+    /** Leaving the Panes tab: nothing is read aloud or recorded, a report still being written is dropped, and the full-screen popup closes. */
     void stopSteward() {
         if (desk != null) desk.stop();
+        if (popup != null) popup.dismiss();
     }
 
     /** The activity is going away: the speech engine is released too. */
     void shutdown() {
         if (desk != null) desk.shutdown();
+        if (popup != null) popup.dismiss();
         Speaker.release();
     }
 
@@ -210,6 +213,7 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             }
             c.update(pane, now);
         }
+        if (popup != null) popup.refresh(now);
         drawEmpty(r, showAll);
         if (rows.equals(order)) return;
         order = rows;
@@ -248,5 +252,43 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     @Override
     public void changed() {
         refresh();
+    }
+
+    @Override
+    public void popup(String paneId) {
+        if (popup == null) popup = new AttentionPopup(host, p, new AttentionPopup.Host() {
+            @Override
+            public PaneInfo pane(String id) {
+                return PanesScreen.this.pane(id);
+            }
+
+            @Override
+            public List<String> walk() {
+                List<String> ids = new ArrayList<>();
+                if (order == null) return ids;
+                for (String row : order) {
+                    if (row.startsWith("group:")) continue;
+                    PaneInfo pane = PanesScreen.this.pane(row);
+                    if (pane != null && pane.agent != null) ids.add(row);
+                }
+                return ids;
+            }
+
+            @Override
+            public void open(String id) {
+                openPane.accept(id);
+            }
+
+            @Override
+            public void changed() {
+                refresh();
+            }
+        });
+        popup.show(paneId);
+    }
+
+    private PaneInfo pane(String id) {
+        for (PaneInfo pane : panes) if (pane.id.equals(id)) return pane;
+        return null;
     }
 }

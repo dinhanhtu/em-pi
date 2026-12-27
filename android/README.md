@@ -14,8 +14,11 @@ takes deep links). Its tabs:
   notes, usage, activity, the last reply (collapse, translate, copy, pin, Speak), approvals, questions, the message box
   (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue) and Pin /
   Name / Close. Tap a card's head to open the pane in the dashboard. Speak reads with the host's natural voice when the
-  server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Not native yet:
-  Mermaid/KaTeX, shell mode and the key row, the attention popup and the prev/next pane walk.
+  server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Tap the "waiting" /
+  "needs approval" chip for the full-screen attention popup (approval, question, the reply, a message box with its own
+  draft); its arrows and a sideways swipe walk the list, and "Next after send" goes on to the next pane after an answer.
+  The pane page itself still opens in the dashboard, which walks in its own order. Not native yet: Mermaid/KaTeX, shell
+  mode and the key row.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
   routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**).
 - **Dashboard**: the WebView, for everything else.

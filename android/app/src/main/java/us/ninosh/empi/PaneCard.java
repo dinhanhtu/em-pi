@@ -19,6 +19,9 @@ final class PaneCard implements AskHost, ComposeBox.Host {
 
         /** Something was sent or answered: read the list again now. */
         void changed();
+
+        /** The "needs you" chip was tapped: the pane's notification on a full screen. */
+        void popup(String paneId);
     }
 
     final Card card;
@@ -138,7 +141,12 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     /** The status word depends on whether a permission dialog is on screen, which the approval section finds out on its own. */
     private void status() {
         head.removeViews(1, head.getChildCount() - 1);
-        head.addView(UiKit.chip(host, p, PaneOrder.statusLabel(pane, approval.isOpen()), p.state(pane.status), pane.needsYou()));
+        TextView chip = UiKit.chip(host, p, PaneOrder.statusLabel(pane, approval.isOpen()), p.state(pane.status), pane.needsYou());
+        if (pane.needsYou()) {
+            chip.setOnClickListener(v -> cb.popup(pane.id));
+            chip.setContentDescription("Open notification options full screen");
+        }
+        head.addView(chip);
     }
 
     /** The card left the list: no more polling, microphone or timers. */

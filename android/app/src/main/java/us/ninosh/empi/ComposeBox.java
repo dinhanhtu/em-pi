@@ -29,6 +29,8 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final Activity host;
     private final Palette p;
     private final Host card;
+    /** Put before the pane id in the stored draft's name, so a second box for the same pane (the attention popup) keeps its own text. */
+    private final String draftPrefix;
     private final ComposeStore store;
     private final LinearLayout root;
     private final ComposeModeChips chips;
@@ -49,9 +51,14 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private boolean busy;
 
     ComposeBox(Activity host, Palette p, Host card) {
+        this(host, p, card, "");
+    }
+
+    ComposeBox(Activity host, Palette p, Host card, String draftPrefix) {
         this.host = host;
         this.p = p;
         this.card = card;
+        this.draftPrefix = draftPrefix;
         store = new ComposeStore(host);
         root = UiKit.column(host);
         chips = new ComposeModeChips(host, p, this::pickMode);
@@ -160,7 +167,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         root.setVisibility(next.agent == null ? View.GONE : View.VISIBLE);
         if (!next.id.equals(restoredFor)) {
             restoredFor = next.id;
-            field.setText(store.draft(next.id, now));
+            field.setText(store.draft(draftPrefix + next.id, now));
             chips.show(store.mode(next.id));
         }
         field.setHint(next.needsYou() ? "Reply to " + next.title() : "Message " + next.title());
@@ -186,7 +193,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
 
     private void typed() {
         String text = field.getText().toString();
-        if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(pane.id, text, System.currentTimeMillis());
+        if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(draftPrefix + pane.id, text, System.currentTimeMillis());
         at.update(text);
         buttons();
     }
@@ -248,7 +255,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
                 suggested = null;
                 attach.clear();
                 field.setText("");
-                store.saveDraft(id, "", System.currentTimeMillis());
+                store.saveDraft(draftPrefix + id, "", System.currentTimeMillis());
                 // The keyboard would hide the transcript where the reply lands; a refused message keeps it open.
                 InputMethodManager imm = (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
                 imm.hideSoftInputFromWindow(field.getWindowToken(), 0);

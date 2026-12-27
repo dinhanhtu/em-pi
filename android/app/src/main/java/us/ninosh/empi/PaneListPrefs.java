@@ -10,6 +10,8 @@ final class PaneListPrefs {
     static final String SHOW_ALL = "em-pi.panes.showAll";
     static final String BY_PROJECT = "em-pi.panes.byProject";
     static final String COLLAPSE = "em-pi.panes.collapseReplies";
+    /** After a message is sent or a prompt answered in the attention popup, go to the next pane of the list; the web names it the same. */
+    static final String NEXT_AFTER_SEND = "pane-next-after-send";
     static final String SWIPE_HINT = "em-pi.panes.swipeHintSeen";
     static final String SYSTEM_OPEN = "em-pi.system.open";
     static final String DESK_OPEN = "steward-desk-open";
