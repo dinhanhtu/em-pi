@@ -2,6 +2,7 @@
 // GET /api/gemini-notes?count=1 -> {ok, unread}   only counts the waiting files, for the badge the pane list polls every few seconds
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // POST /api/gemini-notes/unread {id: "read/<file>"} -> {ok}: moves one read note back to waiting, the way Gemini's read_reports moves it to read/.
+// POST /api/gemini-notes/read {id: "<file>"} -> {ok}: moves one waiting note to read/, as Gemini's read_reports would have after showing it.
 // POST /api/gemini-notes/delete {id: "<file>" | "read/<file>"} -> {ok, undo}: takes one note out of the inbox, waiting or read.
 // POST /api/gemini-notes/delete-many {ids: ["<file>" | "read/<file>", ...]} -> {ok, removed, undo}: the same for the notes the user was looking at; a bad id refuses the whole batch.
 // A deleted note waits a minute in reports/.trash/<undo>/ (Gemini's reader skips it) and is then gone for good;
@@ -59,6 +60,7 @@ export function geminiNotes(dir: string, now = Date.now()): { unread: number; no
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const READ_ID = /^read\/([^/\\.][^/\\]*\.json)$/;
 const NOTE_ID = /^(read\/)?([^/\\.][^/\\]*\.json)$/;
+const WAITING_ID = /^[^/\\.][^/\\]*\.json$/;
 type Outcome = { ok: true; undo?: string } | { ok: false; status: number; error: string };
 
 const TRASH = ".trash";
@@ -132,6 +134,18 @@ export function markUnread(dir: string, id: string): Outcome {
   return { ok: true };
 }
 
+/** Moves one waiting note into read/, the way Gemini's reader does after showing it; the note keeps its name. It can be brought back with markUnread. */
+export function markRead(dir: string, id: string): Outcome {
+  if (!WAITING_ID.test(id)) return { ok: false, status: 400, error: "That is not a waiting note." };
+  const from = join(dir, id);
+  const to = join(dir, "read", id);
+  if (!existsSync(from)) return { ok: false, status: 404, error: "That note is already read, or has been removed." };
+  if (existsSync(to)) return { ok: false, status: 409, error: "A read note with that name exists already." };
+  mkdirSync(join(dir, "read"), { recursive: true });
+  renameSync(from, to);
+  return { ok: true };
+}
+
 /** After a delete: the trash is swept now and again once the undo minute is over, so a deleted note never lingers on a quiet server. */
 function sweepSoon(dir: string): void {
   purgeTrash(dir);
@@ -154,7 +168,7 @@ export async function handleGeminiNotes(req: Request, url: URL, token: string | 
     const r = undoDelete(dir, ((await req.json().catch(() => null)) as { undo?: unknown } | null)?.undo);
     return r.ok ? Response.json(r) : fail(r.status, r.error);
   }
-  const change = url.pathname === "/api/gemini-notes/unread" ? markUnread : url.pathname === "/api/gemini-notes/delete" ? deleteNote : null;
+  const change = url.pathname === "/api/gemini-notes/unread" ? markUnread : url.pathname === "/api/gemini-notes/read" ? markRead : url.pathname === "/api/gemini-notes/delete" ? deleteNote : null;
   if (change && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;

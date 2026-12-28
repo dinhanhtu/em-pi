@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deleteMany, deleteNote, geminiNotes, handleGeminiNotes, markUnread, purgeTrash, undoDelete, UNDO_MS } from "../gemini-routes.ts";
+import { deleteMany, deleteNote, geminiNotes, handleGeminiNotes, markRead, markUnread, purgeTrash, undoDelete, UNDO_MS } from "../gemini-routes.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gemini-notes-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -53,6 +53,34 @@ describe("gemini notes", () => {
       expect(existsSync(join(d, "7-c.json"))).toBe(true);
       writeFileSync(join(d, "read", "7-c.json"), "{}");
       expect(markUnread(d, "read/7-c.json")).toMatchObject({ ok: false, status: 409 }); // never overwrites a waiting note
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  test("marking a waiting note read moves exactly that file into read/, and refuses anything else", async () => {
+    const d = mkdtempSync(join(tmpdir(), "gemini-read-"));
+    try {
+      writeFileSync(join(d, "5-a.json"), "{}");
+      writeFileSync(join(d, "6-b.json"), "{}");
+      mkdirSync(join(d, "read"));
+      writeFileSync(join(d, "read", "7-c.json"), "{}");
+      const post = (body: unknown, auth = "Bearer secret") => {
+        const u = new URL("http://x/api/gemini-notes/read");
+        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
+      };
+      expect((await post({ id: "5-a.json" }, "Bearer nope"))!.status).toBe(401);
+      expect((await post({ id: "5-a.json" }))!.status).toBe(200);
+      expect(existsSync(join(d, "read", "5-a.json"))).toBe(true);
+      expect(existsSync(join(d, "5-a.json"))).toBe(false);
+      expect(existsSync(join(d, "6-b.json"))).toBe(true); // the other waiting note stays waiting
+      expect((await post({ id: "5-a.json" }))!.status).toBe(404); // already moved
+      for (const id of ["../etc/passwd", "read/7-c.json", "sub/x.json", ".hidden.json", "x.txt", 5]) {
+        expect((await post({ id }))!.status).toBe(400);
+      }
+      writeFileSync(join(d, "7-c.json"), "{}");
+      expect(markRead(d, "7-c.json")).toMatchObject({ ok: false, status: 409 }); // never overwrites a read note
+      expect(existsSync(join(d, "7-c.json"))).toBe(true);
     } finally {
       rmSync(d, { recursive: true, force: true });
     }

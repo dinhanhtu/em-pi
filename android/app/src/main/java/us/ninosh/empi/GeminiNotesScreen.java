@@ -22,8 +22,9 @@ import java.util.Set;
 /**
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
- * never marks a note read; only Gemini does that. What is done here is only to a note the user picked: bring a read one
- * back to waiting, or delete a note with a swipe to the left, or every note on the tab with a second tap. A delete can
+ * never marks a note read; Gemini does that, or a swipe to the right on a waiting note. What is done here is only to a
+ * note the user picked: bring a read one back to waiting, mark a waiting one read, or delete a note with a swipe to the
+ * left, or every note on the tab with a second tap. A delete can
  * be undone for a few seconds from the bar that appears above the notes; the server keeps the deleted notes a minute and
  * Gemini does not see them.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
@@ -304,12 +305,24 @@ final class GeminiNotesScreen extends PollingScreen {
         return swipeable(n, row);
     }
 
-    /** A swipe left deletes the note with no second tap: the Undo bar is the safety net. */
+    /**
+     * A swipe left deletes the note with no second tap: the Undo bar is the safety net. On a waiting note a swipe right
+     * marks it read; Mark unread on the Read tab brings it back.
+     */
     private View swipeable(GeminiNotesLogic.Note n, View row) {
         TextView back = UiKit.text(host, "Delete", 14, p.text, true);
         back.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         back.setPadding(0, 0, UiKit.dp(host, 20), 0);
         back.setBackground(UiKit.shape(host, p.wash(p.bad, 0.5f), p.bad, 1, 16));
-        return new SwipeRow(host, row, back, () -> change(n, "/api/gemini-notes/delete", false));
+        TextView read = null;
+        Runnable onRead = null;
+        if (!n.read) {
+            read = UiKit.text(host, "Mark read", 14, p.text, true);
+            read.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            read.setPadding(UiKit.dp(host, 20), 0, 0, 0);
+            read.setBackground(UiKit.shape(host, p.wash(p.ok, 0.5f), p.ok, 1, 16));
+            onRead = () -> change(n, "/api/gemini-notes/read", false);
+        }
+        return new SwipeRow(host, row, back, () -> change(n, "/api/gemini-notes/delete", false), read, onRead);
     }
 }
