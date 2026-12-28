@@ -49,6 +49,7 @@ public final class NativeHomeActivity extends Activity {
     private PcScreen pc;
     private ConsoleScreen console;
     private GitScreen git;
+    private ExplorerScreen explorer;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -322,6 +323,9 @@ public final class NativeHomeActivity extends Activity {
         });
         git.view().setVisibility(View.GONE);
         content.addView(git.view());
+        explorer = new ExplorerScreen(this, p, this::closeExplorer);
+        explorer.view().setVisibility(View.GONE);
+        content.addView(explorer.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -444,6 +448,7 @@ public final class NativeHomeActivity extends Activity {
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
         if (gitOpen()) git.show();
+        else if (explorerOpen()) explorer.show();
         else if (pane != null) pane.show();
         else if (pinsOpen()) pins.show();
         else if (projectsOpen()) projects.show();
@@ -468,6 +473,8 @@ public final class NativeHomeActivity extends Activity {
     private void back() {
         if (gitOpen()) {
             closeGit();
+        } else if (explorerOpen()) {
+            closeExplorer();
         } else if (pinsOpen()) {
             if (!pins.back()) closePins();
         } else if (projectsOpen()) {
@@ -509,6 +516,7 @@ public final class NativeHomeActivity extends Activity {
         if (pc != null) pc.hide();
         if (console != null) console.hide();
         if (git != null) git.hide();
+        if (explorer != null) explorer.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -588,10 +596,11 @@ public final class NativeHomeActivity extends Activity {
         pc.relook(p);
         console.relook(p);
         git.relook(p);
+        explorer.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
         // the rebuilt pane page was added last, so it would sit over an open Git page
-        if (pane != null && gitOpen()) {
+        if (pane != null && (gitOpen() || explorerOpen())) {
             pane.hide();
             pane.view().setVisibility(View.GONE);
         }
@@ -675,6 +684,7 @@ public final class NativeHomeActivity extends Activity {
 
     private void closeOverlays() {
         if (gitOpen()) closeGit();
+        if (explorerOpen()) closeExplorer();
         if (pinsOpen()) closePins();
         if (projectsOpen()) closeProjects();
         if (tasksOpen()) closeTasks();
@@ -727,6 +737,30 @@ public final class NativeHomeActivity extends Activity {
     private void closeGit() {
         git.hide();
         git.view().setVisibility(View.GONE);
+        if (pane == null) return;
+        pane.view().setVisibility(View.VISIBLE);
+        Usage.screen("pane");
+        if (resumed) pane.show();
+    }
+
+    private boolean explorerOpen() {
+        return explorer != null && explorer.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** One pane's project files over that pane, which keeps its place beneath; its Back button returns to the pane. */
+    private void openExplorer(String id) {
+        if (pane == null || !PaneIds.valid(id)) return;
+        pane.hide();
+        pane.view().setVisibility(View.GONE);
+        explorer.open(id);
+        explorer.view().setVisibility(View.VISIBLE);
+        Usage.screen("explorer");
+        if (resumed) explorer.show();
+    }
+
+    private void closeExplorer() {
+        explorer.hide();
+        explorer.view().setVisibility(View.GONE);
         if (pane == null) return;
         pane.view().setVisibility(View.VISIBLE);
         Usage.screen("pane");
@@ -927,6 +961,10 @@ public final class NativeHomeActivity extends Activity {
             public void dashboard(String view) {
                 if (view.startsWith("git/")) {
                     openGit(view.substring("git/".length()));
+                    return;
+                }
+                if (view.startsWith("explorer/")) {
+                    openExplorer(view.substring("explorer/".length()));
                     return;
                 }
                 if (!"stats".equals(view)) {

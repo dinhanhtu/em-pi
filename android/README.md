@@ -19,7 +19,7 @@ takes deep links). Its tabs:
   "needs approval" chip for the full-screen attention popup (approval, question, the reply, a message box with its own
   draft); its arrows and a sideways swipe walk the list, and "Next after send" goes on to the next pane after an answer.
   Tap a card's name to open the pane page natively (`PaneScreen`): the head with the state chip and the More tray
-  (Next, Console and Explorer open the dashboard; Git is native), the transcript with markdown, pictures an agent's reply names (a path on the host, as on the web; a web address stays a
+  (Next and the pane's Console open the dashboard; Git and Explorer are native), the transcript with markdown, pictures an agent's reply names (a path on the host, as on the web; a web address stays a
   link), tool-call groups, Pin / Unpin under a message, result or diff, the Pinned list of the session, search and
   the sticky Session/Top bar (tap a sub-agent in it, or the parent line of a sub-agent, to read that session with a Back
   link; Select text pauses the page so the phone's handles pick text, and Copy all takes every message shown), the steward status line, the message box and, for a shell pane, the terminal view with
@@ -36,7 +36,7 @@ takes deep links). Its tabs:
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
   tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions, Monitor, This PC, Console or Devices; other views
-  (a pane's Console/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
+  (a pane's Console) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
   message at or after it). A search result, a pin or a jump opens the transcript at that message with an accent outline, and a diff, result or tool group that holds it
@@ -98,6 +98,10 @@ takes deep links). Its tabs:
   Unstage per file or all at once, a tap on a file opens its diff, and the commit box keeps its draft on the phone until the commit goes through. History searches the log,
   pages 30 at a time, and opens a commit to its message and file diffs, with Copy hash/message (`GitLogic`, `GitLog`, tested in `GitLogicTest`). Not carried over, a button opens
   the dashboard's Git: the Docs tab, the log's path/date filters, and the ghost autocomplete and "ask the agent" for the commit message.
+  The Explorer screen (`ExplorerScreen`, web ExplorerView.tsx; a pane's Explorer chip, an overlay over that pane with Back) lists the project's folders with breadcrumbs, a filter,
+  sort (when a folder has 8 or more entries), git change marks and Changed and Newest lists, and finds names anywhere in the project; a folder holding only one folder is followed down. A file
+  opens as text (Wrap, or the last 200 KB), a Markdown preview, a picture or a diff of its changes, with Copy text, Copy path and Save (the system download manager). The pane keeps its last folder
+  and file for the next visit (`ExplorerLogic`, `ExplorerData`, tested in `ExplorerLogicTest`). Not carried over, left on the dashboard: the Recent chip, Copy link and the activity strip over a folder.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
