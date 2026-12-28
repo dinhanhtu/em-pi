@@ -143,9 +143,9 @@ final class AskDeckView {
         return t;
     }
 
-    private EditText noteField(AskInfo.DeckState s) {
-        EditText e = UiKit.field(host, p, "Optional note for this card", false);
-        e.setSingleLine();
+    private View noteField(AskInfo.DeckState s) {
+        GhostBox ghost = new GhostBox(host, p, "Optional note for this card", false);
+        EditText e = ghost.field();
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(NOTE_MAX)});
         // what the terminal already holds as the card's note shows until the person edits it
         e.setText(noteDirty ? note : s.note != null ? s.note : note);
@@ -159,7 +159,7 @@ final class AskDeckView {
                 noteDirty = true;
             }
         });
-        return e;
+        return ghost.view();
     }
 
     private TextView pips(AskInfo.DeckState s) {

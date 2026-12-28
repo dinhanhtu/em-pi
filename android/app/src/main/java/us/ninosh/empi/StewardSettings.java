@@ -39,7 +39,8 @@ final class StewardSettings {
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
         view.addView(UiKit.text(host, "What every report should cover", 13, p.muted, false), UiKit.wide(host, 8));
-        EditText focus = UiKit.field(host, p, "for example: failing tests, anything I must decide", false);
+        GhostBox ghost = new GhostBox(host, p, "for example: failing tests, anything I must decide", false);
+        EditText focus = ghost.field();
         focus.setFilters(new InputFilter[] {new InputFilter.LengthFilter(300)});
         focus.setText(PaneListPrefs.text(host, PaneListPrefs.STEWARD_FOCUS, ""));
         focus.addTextChangedListener(new TextWatcher() {
@@ -55,7 +56,7 @@ final class StewardSettings {
                 changed();
             }
         });
-        view.addView(focus, UiKit.wide(host, 2));
+        view.addView(ghost.view(), UiKit.wide(host, 2));
         model = new BulkModelField(host, p, "Steward's model", "omp's own default", this::modelChanged);
         model.set(PaneListPrefs.text(host, PaneListPrefs.STEWARD_MODEL, StewardLogic.SUGGESTED_MODEL));
         view.addView(model.view, UiKit.wide(host, 8));

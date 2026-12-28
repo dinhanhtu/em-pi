@@ -142,7 +142,8 @@ final class GateCard {
     }
 
     private void buildText() {
-        EditText field = UiKit.field(host, p, gate.placeholder == null ? "" : gate.placeholder, true);
+        GhostBox ghost = new GhostBox(host, p, gate.placeholder == null ? "" : gate.placeholder, true);
+        EditText field = ghost.field();
         TextView hint = UiKit.text(host, gate.textHint(""), 12, p.muted, false);
         Button send = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> send("{\"text\":" + Answers.quote(field.getText().toString().trim()) + "}"));
         sync = () -> {
@@ -163,7 +164,7 @@ final class GateCard {
                 sync.run();
             }
         });
-        actions.addView(field);
+        actions.addView(ghost.view());
         actions.addView(hint, UiKit.wide(host, 4));
         actions.addView(send, UiKit.wide(host, 6));
     }

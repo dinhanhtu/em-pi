@@ -134,8 +134,8 @@ final class AskFormView {
     }
 
     private void addBox(int fi, String hint, int max, float top) {
-        EditText e = UiKit.field(host, p, hint == null ? "" : hint, false);
-        e.setSingleLine();
+        GhostBox ghost = new GhostBox(host, p, hint == null ? "" : hint, false);
+        EditText e = ghost.field();
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
         e.setText(draft.typed(fi));
@@ -159,7 +159,7 @@ final class AskFormView {
                 refresh();
             }
         });
-        root.addView(e, UiKit.wide(host, top));
+        root.addView(ghost.view(), UiKit.wide(host, top));
         TextView problem = UiKit.text(host, "", 12, p.bad, false);
         problem.setVisibility(View.GONE);
         root.addView(problem, UiKit.wide(host, 2));

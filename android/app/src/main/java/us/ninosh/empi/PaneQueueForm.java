@@ -57,7 +57,8 @@ final class PaneQueueForm {
         this.p = p;
         this.added = added;
         root = UiKit.column(host);
-        text = UiKit.field(host, p, "Message to send later", true);
+        GhostBox ghost = new GhostBox(host, p, "Message to send later", true);
+        text = ghost.field();
         attach = new ComposeAttach(host, p, this::draw);
         choices = UiKit.column(host);
         note = UiKit.text(host, "", 12, p.muted, false);
@@ -68,7 +69,7 @@ final class PaneQueueForm {
         LinearLayout actions = UiKit.row(host);
         actions.addView(clip);
         actions.addView(add, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, 0, 0));
-        root.addView(text);
+        root.addView(ghost.view());
         root.addView(attach.view());
         root.addView(choices, UiKit.wide(host, 6));
         root.addView(note, UiKit.wide(host, 4));

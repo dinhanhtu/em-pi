@@ -23,6 +23,7 @@ final class ComposeSnippetEditor {
     private final LinearLayout list;
     private final TextView error;
     private final EditText adding;
+    private final View addingView;
     private final CheckBox addScoped;
 
     /** `project` is the pane's project, or empty when it has none; `changed` runs after any change, so the card can show the new list. */
@@ -34,7 +35,9 @@ final class ComposeSnippetEditor {
         this.changed = changed;
         list = UiKit.column(host);
         error = UiKit.text(host, "", 13, p.bad, false);
-        adding = UiKit.field(host, p, "New saved message", true);
+        GhostBox ghost = new GhostBox(host, p, "New saved message", true);
+        adding = ghost.field();
+        addingView = ghost.view();
         addScoped = new CheckBox(host);
         addScoped.setText("Only in " + project);
         addScoped.setTextColor(p.text);
@@ -51,7 +54,7 @@ final class ComposeSnippetEditor {
         direct.setChecked(store.sendOnTap());
         direct.setOnCheckedChangeListener((b, on) -> store.setSendOnTap(on));
         root.addView(direct);
-        root.addView(adding, UiKit.wide(host, 8));
+        root.addView(addingView, UiKit.wide(host, 8));
         if (project != null) root.addView(addScoped);
         root.addView(UiKit.button(host, p, "Add", UiKit.PRIMARY, v -> add()), UiKit.wide(host, 6));
         root.addView(list, UiKit.wide(host, 10));
@@ -135,12 +138,13 @@ final class ComposeSnippetEditor {
     }
 
     private void edit(ComposeSnippetData.Snip s) {
-        EditText field = UiKit.field(host, p, "Edit saved message", true);
+        GhostBox ghost = new GhostBox(host, p, "Edit saved message", true);
+        EditText field = ghost.field();
         field.setText(s.text);
         LinearLayout box = UiKit.column(host);
         int pad = UiKit.dp(host, 16);
         box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(field, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(ghost.view(), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Boolean scope = project == null ? null : ComposeSnippetData.scopeOf(s, project);
         CheckBox only = new CheckBox(host);
         only.setText("Only in " + project);
