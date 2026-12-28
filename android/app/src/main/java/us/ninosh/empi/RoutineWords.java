@@ -94,15 +94,22 @@ final class RoutineWords {
 
     /**
      * What a run marked running is really doing: a lock means it moves; a named command with no lock means whatever ran it is
-     * gone; a step waiting to retry is the run working as meant. {tone, text}, or null for a run that is not running.
+     * gone; a step waiting to retry is the run working as meant. {tone, text}, plus a third "slow" for a live run well past its usual time, or null for a run that is not running.
+     * {@code known} is the routine's entry in the list (its time windows), or null.
      */
-    static String[] live(JSONObject run, long now, ZoneId zone) {
+    static String[] live(JSONObject run, long now, ZoneId zone, JSONObject known) {
         if (!run.optString("status").equals("running")) return null;
         JSONObject cur = run.optJSONObject("current");
         if (run.optBoolean("live", false)) {
             long since = cur == null ? Long.MIN_VALUE : millis(cur.optString("since"));
             String when = since == Long.MIN_VALUE ? "" : " \u00b7 started " + ago(since, now);
-            return new String[] {"live", cur != null ? "Working now on " + cur.optString("step") + when : "Working now, between steps"};
+            long began = millis(run.optString("started"));
+            long usual = run.optLong("usualMs", 0);
+            // Twice the usual and at least ten minutes over: a two-minute routine at five minutes is noise, an hour-long one at three is not.
+            boolean slow = usual > 0 && began != Long.MIN_VALUE && now - began > 2 * usual && now - began - usual > 10 * 60_000L;
+            String usually = usual > 0 && began != Long.MIN_VALUE ? " \u00b7 run started " + ago(began, now) + ", usually takes " + span(usual) : "";
+            String text = (cur != null ? "Working now on " + cur.optString("step") + when : "Working now, between steps") + usually + (slow ? ": well past that" : "");
+            return slow ? new String[] {"live", text, "slow"} : new String[] {"live", text};
         }
         if (cur != null) return new String[] {"stuck", "Stopped without finishing " + cur.optString("step") + ": nothing is running it. Stop run clears it; Retry or Run now starts again."};
         JSONArray steps = run.optJSONArray("steps");
@@ -116,9 +123,19 @@ final class RoutineWords {
         }
         long age = millis(run.optString("started"));
         if ((steps == null || steps.length() == 0) && age != Long.MIN_VALUE && now - age > 15 * 60_000L) {
-            return new String[] {"stuck", "Nothing has run in " + ago(age, now).replace(" ago", "") + ": no check has picked this run up. Stop run clears it; Run now starts again."};
+            return new String[] {"stuck", "Nothing has run in " + ago(age, now).replace(" ago", "") + ": no check has picked this run up. Stop run clears it; Run now starts again. If em refuses the file, a red line above says why."};
         }
+        String brk = RoutineBreak.note(known, now, zone);
+        if (brk != null) return new String[] {"idle", brk + " Nothing to do until then; Stop run ends it."};
         return new String[] {"idle", "Nothing is running it at this moment. The next check (every few minutes) carries on, or waits for the schedule's next window."};
+    }
+
+    /** A run that finished but did nothing: every step was skipped, so no `when` matched (it looks like a healthy "done"). */
+    static String skipped(JSONObject run) {
+        JSONArray steps = run.optJSONArray("steps");
+        if (!run.optString("status").equals("done") || steps == null || steps.length() == 0) return null;
+        for (int i = 0; i < steps.length(); i++) if (!"skipped".equals(steps.optJSONObject(i).optString("status"))) return null;
+        return "Finished, but every step was skipped: no `when` matched, so nothing ran. Check the conditions in the file.";
     }
 
     /** "mon,tue \u00b7 09:00-12:00 \u00b7 every 2h", or "daily" for a routine with no schedule at all. */
@@ -142,10 +159,15 @@ final class RoutineWords {
     static String nextLine(String next, long now, ZoneId zone) {
         long t = next == null ? Long.MIN_VALUE : millis(next);
         if (t == Long.MIN_VALUE || t - now > 7 * 86_400_000L) return null;
+        return "next run " + when(t, now, zone);
+    }
+
+    /** "today 14:30", "tomorrow 09:00" or "Mon 09:00". */
+    static String when(long t, long now, ZoneId zone) {
         ZonedDateTime at = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(t), zone);
         long ahead = ChronoUnit.DAYS.between(ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone).toLocalDate(), at.toLocalDate());
         String day = ahead <= 0 ? "today" : ahead == 1 ? "tomorrow" : DAYS[at.getDayOfWeek().getValue() % 7];
-        return "next run " + day + String.format(" %02d:%02d", at.getHour(), at.getMinute());
+        return day + String.format(" %02d:%02d", at.getHour(), at.getMinute());
     }
 
     /** "on hold until Dec 20, 00:00", or "on hold" when the pause has no end. */

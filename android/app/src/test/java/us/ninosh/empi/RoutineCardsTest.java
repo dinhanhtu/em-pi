@@ -78,6 +78,60 @@ public class RoutineCardsTest {
         assertEquals("failed", x.tone);
     }
 
+    private static RoutineCards.Card only(String known, String run) throws Exception {
+        return RoutineCards.parse("{\"listed\":true,\"known\":[" + known + "],\"runs\":[" + run + "]}", NOW, UTC).cards.get(0);
+    }
+
+    private static final String MON_TUE = "{\"name\":\"daily\",\"days\":[\"mon\",\"tue\"],\"windows\":[\"09:00-12:00\"]}";
+    private static final String IDLE_RUN = "{\"routine\":\"daily\",\"status\":\"running\",\"started\":\"2026-12-24T11:59:00Z\",\"steps\":[]}";
+
+    @Test
+    public void aRunIdleOutsideItsWindowsSaysWhenItContinues() throws Exception {
+        RoutineCards.Card c = only(MON_TUE, IDLE_RUN);
+        assertEquals("idle", c.liveTone);
+        assertEquals("On a break, outside its time windows: it continues Mon 09:00. Nothing to do until then; Stop run ends it.", c.live);
+        String open = "{\"name\":\"daily\",\"days\":[],\"windows\":[\"11:00-13:00\"]}";
+        assertTrue(only(open, IDLE_RUN).live.startsWith("Nothing is running it at this moment."));
+    }
+
+    @Test
+    public void aRunFarPastItsUsualTimeIsMarkedSlow() throws Exception {
+        String run = "{\"routine\":\"daily\",\"status\":\"running\",\"started\":\"2026-12-24T08:00:00Z\",\"live\":true,\"usualMs\":3600000,"
+            + "\"current\":{\"step\":\"work\",\"since\":\"2026-12-24T11:55:00Z\"},\"steps\":[]}";
+        RoutineCards.Card c = only(MON_TUE, run);
+        assertTrue(c.slow);
+        assertEquals("Working now on work \u00b7 started 5m ago \u00b7 run started 4h ago, usually takes 1h: well past that", c.live);
+        assertFalse(only(MON_TUE, run.replace("08:00:00Z", "11:30:00Z")).slow);
+    }
+
+    @Test
+    public void aDoneRunWhoseStepsAllSkippedSaysNothingRan() throws Exception {
+        String run = "{\"routine\":\"daily\",\"status\":\"done\",\"started\":\"2026-12-24T11:00:00Z\",\"steps\":[{\"id\":\"a\",\"status\":\"skipped\"},{\"id\":\"b\",\"status\":\"skipped\"}]}";
+        assertTrue(only(MON_TUE, run).skipped.startsWith("Finished, but every step was skipped"));
+        assertNull(only(MON_TUE, run.replace("\"b\",\"status\":\"skipped\"", "\"b\",\"status\":\"done\"")).skipped);
+    }
+
+    @Test
+    public void aFailureRepeatedOnEveryRunOffersPauseUnlessItIsAlreadyHeld() throws Exception {
+        String run = "{\"routine\":\"daily\",\"status\":\"failed\",\"started\":\"2026-12-24T11:00:00Z\",\"failedInRow\":3,\"steps\":[]}";
+        assertEquals("The last 3 runs all failed. Pausing holds the routine until you resume it.", only(MON_TUE, run).streak);
+        assertNull(only(MON_TUE, run.replace("3", "1")).streak);
+        assertNull(only(MON_TUE.replace("\"windows\"", "\"paused\":{\"until\":null},\"windows\""), run).streak);
+    }
+
+    @Test
+    public void aRoutineFileEmRefusedIsListedWithItsFileNameAndWhy() throws Exception {
+        RoutineCards c = RoutineCards.parse("{\"bad\":[{\"file\":\"/x/routines/broken.yml\",\"error\":\"cwd: /nope is not a folder\"}],\"runs\":[]}", NOW, UTC);
+        assertEquals("broken.yml: cwd: /nope is not a folder", c.bad.get(0));
+    }
+
+    @Test
+    public void aRunEmNoLongerListsIsGoneAndEmsStopNoteIsInPlainWords() throws Exception {
+        assertTrue(RoutineCards.parse(JSON, NOW, UTC).cards.get(1).gone);
+        assertEquals("Stopped: em closed the run.", RoutineNotes.stopNote("em: stopped run abc"));
+        assertTrue(RoutineNotes.stopNote("stopping run abc").startsWith("Stop sent:"));
+    }
+
     @Test
     public void nextRunMoreThanAWeekOffIsLeftOut() {
         assertNull(RoutineWords.nextLine("2027-01-20T09:00:00Z", NOW, UTC));

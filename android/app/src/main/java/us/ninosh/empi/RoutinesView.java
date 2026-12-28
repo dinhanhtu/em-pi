@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.net.Uri;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -31,6 +30,7 @@ final class RoutinesView {
     private final Map<String, String> asking = new HashMap<>();
     private final Map<String, String> errors = new HashMap<>();
     private final Map<String, Boolean> more = new HashMap<>();
+    private final Map<String, String[]> stopped = new HashMap<>();
     private String busy = "";
 
     RoutinesView(Activity host, Palette p, Predicate<String> shows) {
@@ -66,10 +66,13 @@ final class RoutinesView {
     void render() {
         StringBuilder sig = new StringBuilder().append(seq).append('|').append(busy);
         for (RoutineCards.Card c : cards.cards) if (shows.test(c.name)) sig.append(c.name).append(',');
+        sig.append(cards.bad.size());
         if (sig.toString().equals(drawn)) return;
         drawn = sig.toString();
         root.removeAllViews();
-        boolean any = false;
+        boolean any = !cards.bad.isEmpty();
+        if (any) root.addView(UiKit.text(host, "Routines", 13, p.muted, true), UiKit.wide(host, 6));
+        for (String refused : cards.bad) line(root, refused, p.bad);
         for (RoutineCards.Card c : cards.cards) {
             if (!shows.test(c.name)) continue;
             if (!any) root.addView(UiKit.text(host, "Routines", 13, p.muted, true), UiKit.wide(host, 6));
@@ -91,13 +94,14 @@ final class RoutinesView {
         b.addView(UiKit.text(host, c.name, 16, p.text, true));
         line(b, c.sub, p.muted);
         if (c.resultText != null) line(b, c.resultLabel + c.resultText, c.resultBad ? p.bad : p.muted);
-        if (c.live != null) line(b, c.live, c.liveTone.equals("stuck") ? p.bad : c.liveTone.equals("live") ? p.accent : p.muted);
+        RoutineNotes.add(host, p, b, c, stopped.get(c.name));
         if (c.failure != null) line(b, c.failure, p.bad);
         line(b, c.description, p.muted);
         if (c.folder != null) line(b, "Project: " + InboxScope.projectName(c.folder) + " \u00b7 " + c.folder, p.muted);
         if (c.hasRun) line(b, c.schedule, p.muted);
         line(b, c.paused ? c.hold : c.next, p.muted);
         line(b, c.waiting, p.muted);
+        if (c.gone) line(b, RoutineNotes.GONE, p.muted);
         String err = errors.get(c.name);
         if (err != null) line(b, err, p.bad);
         actions(b, c);
@@ -105,10 +109,7 @@ final class RoutinesView {
     }
 
     private void line(LinearLayout b, String text, int color) {
-        if (text == null || text.isEmpty()) return;
-        TextView t = UiKit.text(host, text, 13, color, false);
-        t.setTextIsSelectable(true);
-        b.addView(t, UiKit.wide(host, 3));
+        RoutineNotes.line(host, b, text, color);
     }
 
     private void actions(LinearLayout b, RoutineCards.Card c) {
@@ -118,8 +119,10 @@ final class RoutinesView {
         if (c.canRetry) add(bar, "Retry", UiKit.PLAIN, v -> send(c.name, "retry", null));
         if (c.canRun) add(bar, "run".equals(ask) ? "Run it?" : "Run now", UiKit.PLAIN, v -> confirm(c.name, "run", null));
         if (c.paused) add(bar, "Resume", UiKit.PLAIN, v -> send(c.name, "resume", null));
+        if (c.streak != null) add(bar, "Pause 1 week", UiKit.PLAIN, v -> send(c.name, "pause", "7d"));
+        if (c.gone && !c.canStop) add(bar, "clear".equals(ask) ? "Clear it?" : "Clear history", UiKit.DANGER, v -> confirm(c.name, "clear", null));
         boolean open = Boolean.TRUE.equals(more.get(c.name));
-        if (!open && !c.paused) add(bar, "More \u25be", UiKit.PLAIN, v -> toggleMore(c.name, true));
+        if (!open && !c.paused && !c.gone) add(bar, "More \u25be", UiKit.PLAIN, v -> toggleMore(c.name, true));
         if (open) {
             add(bar, "Pause 1 day", UiKit.PLAIN, v -> pause(c.name, "1d"));
             add(bar, "Pause 1 week", UiKit.PLAIN, v -> pause(c.name, "7d"));
@@ -157,19 +160,32 @@ final class RoutinesView {
         }, ASK_MS);
     }
 
+    private void keepStopNote(String name, String value) {
+        try {
+            String note = new org.json.JSONObject(value).optString("note", "");
+            String status = "";
+            for (RoutineCards.Card c : cards.cards) if (c.name.equals(name)) status = c.status;
+            if (!note.isEmpty()) stopped.put(name, new String[] {RoutineNotes.stopNote(note), status});
+        } catch (org.json.JSONException ignored) {
+            // an answer without a note leaves the card as it was
+        }
+    }
+
     private void send(String name, String action, String hold) {
         asking.remove(name);
         errors.remove(name);
         busy = name;
         redraw();
         String body = hold == null ? "{}" : "{\"hold\":\"" + hold + "\"}";
-        Bg.run(host, () -> NativeApi.post(host, "/api/routines/" + Uri.encode(name) + "/" + action, body), (value, e) -> {
+        String path = "/api/routines/" + Uri.encode(name);
+        Bg.run(host, () -> action.equals("clear") ? NativeApi.delete(host, path + "/runs") : NativeApi.post(host, path + "/" + action, body), (value, e) -> {
             if (e != null) {
                 errors.put(name, e.getMessage() == null ? "Could not reach the dashboard" : e.getMessage());
                 busy = "";
                 redraw();
                 return;
             }
+            if (action.equals("stop")) keepStopNote(name, value);
             // the engine takes a moment to write its first step; look again after it has
             root.postDelayed(() -> {
                 busy = "";

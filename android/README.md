@@ -60,7 +60,10 @@ takes deep links). Its tabs:
   "From your PC" lists what the PC's voice agent forwarded from the desktop's notifications: tick several and Mark read, fold
   the read ones in or out and Clear read (`OsNoticesView`, `OsNotices`). "Routines" lists each routine's last run (failed and
   waiting first), its result, what a running run is doing, schedule, next run and hold, with Run now and Stop run (tap twice),
-  Retry, Resume and Pause 1 day / 1 week, following the project filter (`RoutinesView`, `RoutineCards`, `RoutineWords`).
+  Retry, Resume and Pause 1 day / 1 week, following the project filter (`RoutinesView`, `RoutineCards`, `RoutineWords`). A card also
+  says why a run is idle (on a break outside its time windows, `RoutineBreak`), how long a run usually takes and when it is well
+  past that, that a "done" run skipped every step, and that the last runs all failed (with Pause 1 week beside it); a routine em no
+  longer lists gets Clear history, a file em refused is listed with its error, and a stop shows em's answer (`RoutineNotes`).
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.

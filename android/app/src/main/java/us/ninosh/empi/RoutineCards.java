@@ -34,9 +34,18 @@ final class RoutineCards {
         boolean canRetry;
         boolean canStop;
         boolean paused;
+        boolean slow;
+        boolean gone;
+        String status = "";
+        /** Every step was skipped, so nothing ran. */
+        String skipped;
+        /** A failure repeated on every run, with Pause beside it. */
+        String streak;
     }
 
-        final List<Card> cards = new ArrayList<>();
+    final List<Card> cards = new ArrayList<>();
+    /** One line per routine file em could not load: "file.yml: why". */
+    final List<String> bad = new ArrayList<>();
 
     static RoutineCards parse(String json, long now, ZoneId zone) throws JSONException {
         JSONObject root = new JSONObject(json);
@@ -50,6 +59,11 @@ final class RoutineCards {
             return r != 0 ? r : b.optString("started").compareTo(a.optString("started"));
         });
         RoutineCards out = new RoutineCards();
+        JSONArray refused = root.optJSONArray("bad");
+        for (int i = 0; refused != null && i < refused.length(); i++) {
+            JSONObject b = refused.optJSONObject(i);
+            if (b != null) out.bad.add(b.optString("file").replaceFirst("^.*/", "") + ": " + b.optString("error"));
+        }
         List<String> ran = new ArrayList<>();
         for (JSONObject run : sorted) {
             String name = run.optString("routine");
@@ -91,7 +105,12 @@ final class RoutineCards {
             return c;
         }
         c.hasRun = true;
+        c.gone = gone;
         String status = run.optString("status");
+        c.status = status;
+        c.skipped = RoutineWords.skipped(run);
+        int failedInRow = run.optInt("failedInRow", 0);
+        if (status.equals("failed") && failedInRow >= 2 && !c.paused) c.streak = "The last " + failedInRow + " runs all failed. Pausing holds the routine until you resume it.";
         c.canRun = !gone && !status.equals("running") && !status.equals("waiting");
         c.canRetry = !gone && status.equals("failed");
         c.canStop = status.equals("running") || status.equals("waiting");
@@ -105,10 +124,11 @@ final class RoutineCards {
             c.resultBad = RoutineWords.ciBad(result);
         }
         if (status.equals("failed")) c.failure = RoutineWords.failure(run);
-        String[] live = RoutineWords.live(run, now, zone);
+        String[] live = RoutineWords.live(run, now, zone, k);
         if (live != null) {
             c.liveTone = live[0];
             c.live = live[1];
+            c.slow = live.length > 2;
         }
         c.tone = status.equals("failed") || "stuck".equals(c.liveTone) ? "failed" : status.equals("waiting") ? "attention" : "";
         return c;
@@ -117,7 +137,7 @@ final class RoutineCards {
     private static int rank(JSONObject run, long now) {
         String s = run.optString("status");
         if (s.equals("failed") || s.equals("waiting")) return 0;
-        String[] live = RoutineWords.live(run, now, ZoneId.systemDefault());
+        String[] live = RoutineWords.live(run, now, ZoneId.systemDefault(), null);
         if (live != null && live[0].equals("stuck")) return 0;
         return s.equals("running") ? 1 : 2;
     }
