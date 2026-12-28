@@ -35,7 +35,7 @@ takes deep links). Its tabs:
   agent's last message when opened (on), and each new message is read in turn while it stays open (off).
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions, Monitor or Devices; other views
+  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions, Monitor, This PC or Devices; other views
   (a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
@@ -79,6 +79,13 @@ takes deep links). Its tabs:
   "Talk about the plan", and a card per project with its panes (a tap opens one) and board (`MonitorLogic`, `MonitorPlan`, `MonitorPlanText`, tested in
   `MonitorLogicTest` and `MonitorPlanTest`). Not carried over, a button opens the dashboard's Monitor for them: the plan settings and pane scope, the per-task
   stage and pane pickers, the model and account choices on Send (the app sends with the defaults), and the activity strip.
+  The This PC screen (`PcScreen`, web PcNode.tsx, which is only the pcnode panel in a frame; the pane list's "This PC" chip, an overlay with Back) reaches the
+  sidecar through the dashboard's `/pcnode/*` proxy (it needs `EM_PCNODE_URL` on the server) and reads the levels and the lock every 5 s: the desktop (a shot on
+  Refresh, a new one with every poll while Live is on), output and input volume with Mute, brightness, each monitor Turn off/on, "Listen 5 s" (the PC's microphone
+  played on the phone) and Camera (only when the PC has one; nothing is captured before a tap), Lock now, Unlock, the Proximity lock and Auto-unlock switches, and
+  the System card (CPU, memory, hottest sensor, battery, network and what is slowing the PC; one read takes the PC about 2 s, so it is asked every 10 s) (`PcLogic`,
+  tested in `PcLogicTest`). A slider is sent when released and a poll does not move it while it is held. Not carried over, a button opens the dashboard's page:
+  pairing phones, the WiFi scan and the lock time.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.

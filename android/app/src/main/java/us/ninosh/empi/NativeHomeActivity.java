@@ -46,6 +46,7 @@ public final class NativeHomeActivity extends Activity {
     private DevicesScreen devices;
     private SessionsScreen sessions;
     private MonitorScreen monitor;
+    private PcScreen pc;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -112,6 +113,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openMonitor() {
                 NativeHomeActivity.this.openMonitor();
+            }
+
+            @Override
+            public void openPc() {
+                NativeHomeActivity.this.openPc();
             }
 
             @Override
@@ -201,6 +207,7 @@ public final class NativeHomeActivity extends Activity {
                 if ("stats".equals(view)) select(stats);
                 else if ("inbox".equals(view)) select(inbox);
                 else if ("monitor".equals(view)) openMonitor();
+                else if ("pc".equals(view)) openPc();
                 else openDashboard(DashboardLink.EXTRA_VIEW, view);
             }
         });
@@ -266,6 +273,20 @@ public final class NativeHomeActivity extends Activity {
         });
         monitor.view().setVisibility(View.GONE);
         content.addView(monitor.view());
+        pc = new PcScreen(this, p, new PcScreen.Hooks() {
+            @Override
+            public void back() {
+                closePc();
+            }
+
+            @Override
+            public void openWeb() {
+                closePc();
+                openDashboard(DashboardLink.EXTRA_VIEW, "pc");
+            }
+        });
+        pc.view().setVisibility(View.GONE);
+        content.addView(pc.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -350,6 +371,12 @@ public final class NativeHomeActivity extends Activity {
                     openMonitor();
                     break;
                 }
+                if (tap.value.equals("pc")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openPc();
+                    break;
+                }
                 if (tap.value.equals("sessions")) {
                     closeOverlays();
                     if (pane != null) closePane();
@@ -383,6 +410,7 @@ public final class NativeHomeActivity extends Activity {
         else if (devicesOpen()) devices.show();
         else if (sessionsOpen()) sessions.show();
         else if (monitorOpen()) monitor.show();
+        else if (pcOpen()) pc.show();
         else current.show();
     }
 
@@ -409,6 +437,8 @@ public final class NativeHomeActivity extends Activity {
             closeSessions();
         } else if (monitorOpen()) {
             closeMonitor();
+        } else if (pcOpen()) {
+            closePc();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -429,6 +459,7 @@ public final class NativeHomeActivity extends Activity {
         if (devices != null) devices.hide();
         if (sessions != null) sessions.hide();
         if (monitor != null) monitor.hide();
+        if (pc != null) pc.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -505,6 +536,7 @@ public final class NativeHomeActivity extends Activity {
         devices.relook(p);
         sessions.relook(p);
         monitor.relook(p);
+        pc.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -593,6 +625,7 @@ public final class NativeHomeActivity extends Activity {
         if (devicesOpen()) closeDevices();
         if (sessionsOpen()) closeSessions();
         if (monitorOpen()) closeMonitor();
+        if (pcOpen()) closePc();
     }
 
     private boolean monitorOpen() {
@@ -612,6 +645,29 @@ public final class NativeHomeActivity extends Activity {
     private void closeMonitor() {
         monitor.hide();
         monitor.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
+    }
+
+    private boolean pcOpen() {
+        return pc != null && pc.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** This PC (volume, brightness, lock, its screen), over the tabs; its Back button is the way out. */
+    private void openPc() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        pc.view().setVisibility(View.VISIBLE);
+        Usage.screen("pc");
+        if (resumed) pc.show();
+    }
+
+    private void closePc() {
+        pc.hide();
+        pc.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());

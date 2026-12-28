@@ -41,6 +41,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         /** The "Monitor" chip: the whole day on one page. */
         void openMonitor();
 
+        /** The "This PC" chip: volume, brightness, lock and the screen of the PC. */
+        void openPc();
+
         /** The "Pinned" chip: the list of every pinned message. */
         void openPins();
     }
@@ -93,6 +96,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public void openMonitor() {}
+
+            @Override
+            public void openPc() {}
 
             @Override
             public void openPins() {}
@@ -183,6 +189,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openMonitor() {
                 hooks.openMonitor();
+            }
+
+            @Override
+            public void openPc() {
+                hooks.openPc();
             }
 
             @Override
