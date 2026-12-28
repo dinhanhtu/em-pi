@@ -55,6 +55,17 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void deletingTogetherNamesEveryNoteOnScreen() throws Exception {
+        java.util.List<GeminiNotesLogic.Note> l = GeminiNotesLogic.parse("{\"ok\":true,\"unread\":0,\"notes\":["
+            + "{\"id\":\"read/a.json\",\"at\":9,\"text\":\"x\",\"read\":true,\"paneId\":null,\"project\":null},"
+            + "{\"id\":\"read/b\\\"c.json\",\"at\":8,\"text\":\"y\",\"read\":true,\"paneId\":null,\"project\":null}]}");
+        org.json.JSONArray ids = new org.json.JSONObject(GeminiNotesLogic.idsBody(l)).getJSONArray("ids");
+        assertEquals(2, ids.length());
+        assertEquals("read/a.json", ids.getString(0));
+        assertEquals("read/b\"c.json", ids.getString(1));
+    }
+
+    @Test
     public void subNamesTheProjectAndTheAge() {
         long now = 100 * HOUR;
         GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false);

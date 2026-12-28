@@ -67,6 +67,13 @@ final class GeminiNotesLogic {
         return "{\"id\":" + JSONObject.quote(id) + "}";
     }
 
+    /** The body that names the read notes on screen, to delete them together. */
+    static String idsBody(List<Note> notes) {
+        JSONArray ids = new JSONArray();
+        for (Note n : notes) ids.put(n.id);
+        return "{\"ids\":" + ids + "}";
+    }
+
     /** The notes on one side of Gemini's reading, in the order the server gave them (newest first). */
     static List<Note> side(List<Note> all, boolean read) {
         List<Note> out = new ArrayList<>();

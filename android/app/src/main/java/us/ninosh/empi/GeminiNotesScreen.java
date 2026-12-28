@@ -23,7 +23,7 @@ import java.util.Set;
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
  * never marks a note read; only Gemini does that. What is done here is only to a read note the user picked: bring it
- * back to waiting, or delete it after a second tap.
+ * back to waiting, or delete it (or every read note on screen) after a second tap.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
@@ -31,6 +31,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private static final int UNSET = -1;
     private static final int WAITING = 0;
     private static final int READ = 1;
+    /** Stands in for a note id in `confirming` while the Delete all button waits for its second tap. */
+    private static final String ALL = "*";
 
     interface Hooks {
         void back();
@@ -121,6 +123,13 @@ final class GeminiNotesScreen extends PollingScreen {
             results.addView(PaneTxFoot.note(host, tab == READ ? "Nothing read in the last week." : "Nothing waiting. Agents leave a note here when they finish something; the connector adds its own when an agent needs you.", p.muted));
             return;
         }
+        if (tab == READ) {
+            boolean sure = ALL.equals(confirming);
+            String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
+            Button all = UiKit.button(host, p, sure ? "Tap again to delete " + count : "Delete all read", sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> deleteAll(shown));
+            all.setContentDescription(sure ? "Delete " + count + " for good" : "Delete all " + count + " Gemini has read");
+            results.addView(all, UiKit.wide(host, 0));
+        }
         LinearLayout card = UiKit.column(host);
         card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 24));
         int pad = UiKit.dp(host, 12);
@@ -141,6 +150,27 @@ final class GeminiNotesScreen extends PollingScreen {
             problem = null;
             unfolded.remove(n.id);
             if (backToWaiting) tab = WAITING;
+            raw = "";
+            refresh();
+        });
+    }
+
+    /** Delete all read: the first tap only asks, the second removes the read notes on screen and no others. */
+    private void deleteAll(List<GeminiNotesLogic.Note> shown) {
+        if (!ALL.equals(confirming)) {
+            confirming = ALL;
+            render();
+            return;
+        }
+        confirming = null;
+        Bg.run(host, () -> NativeApi.post(host, "/api/gemini-notes/delete-many", GeminiNotesLogic.idsBody(shown)), (answer, e) -> {
+            if (e != null) {
+                problem = GitLogic.words(e);
+                render();
+                return;
+            }
+            problem = null;
+            unfolded.clear();
             raw = "";
             refresh();
         });

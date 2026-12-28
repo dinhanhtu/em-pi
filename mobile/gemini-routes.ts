@@ -3,7 +3,8 @@
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // POST /api/gemini-notes/unread {id: "read/<file>"} -> {ok}: moves one read note back to waiting, the way Gemini's read_reports moves it to read/.
 // POST /api/gemini-notes/delete {id: "read/<file>"} -> {ok}: removes one read note for good (Gemini drops read notes after a week anyway).
-// Looking at the inbox never changes what Gemini sees; only those two POSTs do, and only for the one read note the user picked.
+// POST /api/gemini-notes/delete-many {ids: ["read/<file>", ...]} -> {ok, removed}: removes the read notes the user was looking at; a bad id refuses the whole batch.
+// Looking at the inbox never changes what Gemini sees; only these POSTs do, and only for the read notes the user picked.
 
 import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
@@ -67,6 +68,14 @@ export function deleteRead(dir: string, id: string): Outcome {
   return { ok: true };
 }
 
+/** Removes the listed read notes; one that is already gone is skipped, but one that is not a read note refuses the lot before any goes. */
+export function deleteMany(dir: string, ids: unknown): { ok: true; removed: number } | { ok: false; status: number; error: string } {
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !READ_ID.test(id))) return { ok: false, status: 400, error: "Send the ids of read notes." };
+  let removed = 0;
+  for (const id of new Set(ids as string[])) if (deleteRead(dir, id).ok) removed++;
+  return { ok: true, removed };
+}
+
 /** Moves one read note back next to the unread ones; the note keeps its name, so it sorts where it was written. */
 export function markUnread(dir: string, id: string): Outcome {
   const file = READ_ID.exec(id)?.[1];
@@ -80,6 +89,13 @@ export function markUnread(dir: string, id: string): Outcome {
 }
 
 export async function handleGeminiNotes(req: Request, url: URL, token: string | null, dir: string = geminiDir()): Promise<Response | null> {
+  if (url.pathname === "/api/gemini-notes/delete-many" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    const ids = ((await req.json().catch(() => null)) as { ids?: unknown } | null)?.ids;
+    const r = deleteMany(dir, ids);
+    return r.ok ? Response.json(r) : fail(r.status, r.error);
+  }
   const change = url.pathname === "/api/gemini-notes/unread" ? markUnread : url.pathname === "/api/gemini-notes/delete" ? deleteRead : null;
   if (change && req.method === "POST") {
     const denied = requireWrite(req, token);
