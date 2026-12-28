@@ -38,6 +38,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         /** The "Sessions" chip: past agent sessions, newest first. */
         void openSessions();
 
+        /** The "Monitor" chip: the whole day on one page. */
+        void openMonitor();
+
         /** The "Pinned" chip: the list of every pinned message. */
         void openPins();
     }
@@ -87,6 +90,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public void openSessions() {}
+
+            @Override
+            public void openMonitor() {}
 
             @Override
             public void openPins() {}
@@ -172,6 +178,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openSessions() {
                 hooks.openSessions();
+            }
+
+            @Override
+            public void openMonitor() {
+                hooks.openMonitor();
             }
 
             @Override

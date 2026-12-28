@@ -35,7 +35,7 @@ takes deep links). Its tabs:
   agent's last message when opened (on), and each new message is read in turn while it stays open (off).
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions or Devices; other views
+  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions, Monitor or Devices; other views
   (a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
@@ -62,7 +62,7 @@ takes deep links). Its tabs:
   box's autocomplete and the sent-to agent's activity strip.
   The Recent alerts screen (`AlertsScreen`, web Alerts.tsx; the pane list's "Alerts" chip, an overlay with Back) reads `/api/alerts` every 15 s: the last
   week's notifications newest first under day headings, those a snooze or pane mute held back dimmed, an All / Held filter (kept on the phone), a search box
-  from four alerts on, Clear (after a question) and a tap that opens the alert's pane, the Inbox, Stats, or the dashboard's Monitor (`AlertsLogic`, tested in
+  from four alerts on, Clear (after a question) and a tap that opens the alert's pane, the Inbox, Stats, or the Monitor (`AlertsLogic`, tested in
   `AlertsLogicTest`). Not carried over: the missed-alert badge on the web's moon button.
   The Devices screen (`DevicesScreen`, web Devices.tsx; the pane list's "Devices" chip, an overlay with Back) reads `/api/devices` and `/api/public-url` every 15 s:
   how this phone reaches the server (This PC, Tailscale, Public tunnel with the hint to try the tailnet address, Local network), the paired devices with when
@@ -73,6 +73,12 @@ takes deep links). Its tabs:
   agent chips (All, omp, agy, claude, alibaba) with counts, "Open now" and "Routines" (pick one routine when several), "Clear filters", the totals line and
   "Load more sessions" (100 more per agent). A tap opens the session's page on the dashboard; a session that is open in a pane has "Open the pane" (`SessionsLogic`,
   tested in `SessionsLogicTest`). Not carried over: the sub-agent rows under a session and the search over their titles (the list is asked without them to stay small).
+  The Monitor screen (`MonitorScreen`, web Monitor.tsx; the pane list's "Monitor" chip, an overlay with Back) reads `/api/monitor` and `/api/monitor/plan` every 10 s
+  (every 3 s while a plan is being written or an auto run goes): the day's headline, "To settle today" (a tap opens the issue's pane), the plan with its run order,
+  one card per pane with its tasks, Skip/Skipped per task and "Send to <pane>" after a question, Plan now / Plan again, Plan and run automatically / Stop auto run,
+  "Talk about the plan", and a card per project with its panes (a tap opens one) and board (`MonitorLogic`, `MonitorPlan`, `MonitorPlanText`, tested in
+  `MonitorLogicTest` and `MonitorPlanTest`). Not carried over, a button opens the dashboard's Monitor for them: the plan settings and pane scope, the per-task
+  stage and pane pickers, the model and account choices on Send (the app sends with the defaults), and the activity strip.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.

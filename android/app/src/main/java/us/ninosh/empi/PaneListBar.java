@@ -36,6 +36,9 @@ final class PaneListBar {
         /** The "Sessions" chip: past agent sessions, newest first. */
         void openSessions();
 
+        /** The "Monitor" chip: the whole day on one page. */
+        void openMonitor();
+
         /** The "Pinned" chip: every pinned message of every session. */
         void openPins();
     }
@@ -155,6 +158,7 @@ final class PaneListBar {
         filters.add(chip("Pinned", false, v -> cb.openPins()));
         filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));
+        filters.add(chip("Monitor", false, v -> cb.openMonitor()));
         filters.add(chip("Sessions", false, v -> cb.openSessions()));
         filters.add(chip("Devices", false, v -> cb.openDevices()));
         filters.add(chip("+ Project", false, v -> cb.openProjects()));

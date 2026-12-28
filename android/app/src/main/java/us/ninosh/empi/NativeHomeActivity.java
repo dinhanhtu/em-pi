@@ -45,6 +45,7 @@ public final class NativeHomeActivity extends Activity {
     private AlertsScreen alerts;
     private DevicesScreen devices;
     private SessionsScreen sessions;
+    private MonitorScreen monitor;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -106,6 +107,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openSessions() {
                 NativeHomeActivity.this.openSessions();
+            }
+
+            @Override
+            public void openMonitor() {
+                NativeHomeActivity.this.openMonitor();
             }
 
             @Override
@@ -194,6 +200,7 @@ public final class NativeHomeActivity extends Activity {
                 closeAlerts();
                 if ("stats".equals(view)) select(stats);
                 else if ("inbox".equals(view)) select(inbox);
+                else if ("monitor".equals(view)) openMonitor();
                 else openDashboard(DashboardLink.EXTRA_VIEW, view);
             }
         });
@@ -233,6 +240,32 @@ public final class NativeHomeActivity extends Activity {
         });
         sessions.view().setVisibility(View.GONE);
         content.addView(sessions.view());
+        monitor = new MonitorScreen(this, p, new MonitorScreen.Hooks() {
+            @Override
+            public void back() {
+                closeMonitor();
+            }
+
+            @Override
+            public void openPane(String id) {
+                closeMonitor();
+                NativeHomeActivity.this.openPane(id);
+            }
+
+            @Override
+            public void openStats() {
+                closeMonitor();
+                select(stats);
+            }
+
+            @Override
+            public void openWeb() {
+                closeMonitor();
+                openDashboard(DashboardLink.EXTRA_VIEW, "monitor");
+            }
+        });
+        monitor.view().setVisibility(View.GONE);
+        content.addView(monitor.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -311,6 +344,12 @@ public final class NativeHomeActivity extends Activity {
                     openDevices();
                     break;
                 }
+                if (tap.value.equals("monitor")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openMonitor();
+                    break;
+                }
                 if (tap.value.equals("sessions")) {
                     closeOverlays();
                     if (pane != null) closePane();
@@ -343,6 +382,7 @@ public final class NativeHomeActivity extends Activity {
         else if (alertsOpen()) alerts.show();
         else if (devicesOpen()) devices.show();
         else if (sessionsOpen()) sessions.show();
+        else if (monitorOpen()) monitor.show();
         else current.show();
     }
 
@@ -367,6 +407,8 @@ public final class NativeHomeActivity extends Activity {
             closeDevices();
         } else if (sessionsOpen()) {
             closeSessions();
+        } else if (monitorOpen()) {
+            closeMonitor();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -386,6 +428,7 @@ public final class NativeHomeActivity extends Activity {
         if (alerts != null) alerts.hide();
         if (devices != null) devices.hide();
         if (sessions != null) sessions.hide();
+        if (monitor != null) monitor.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -461,6 +504,7 @@ public final class NativeHomeActivity extends Activity {
         alerts.relook(p);
         devices.relook(p);
         sessions.relook(p);
+        monitor.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -548,6 +592,30 @@ public final class NativeHomeActivity extends Activity {
         if (alertsOpen()) closeAlerts();
         if (devicesOpen()) closeDevices();
         if (sessionsOpen()) closeSessions();
+        if (monitorOpen()) closeMonitor();
+    }
+
+    private boolean monitorOpen() {
+        return monitor != null && monitor.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** The whole day on one page, over the tabs; its Back button is the way out. */
+    private void openMonitor() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        monitor.view().setVisibility(View.VISIBLE);
+        Usage.screen("monitor");
+        if (resumed) monitor.show();
+    }
+
+    private void closeMonitor() {
+        monitor.hide();
+        monitor.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
     }
 
     private boolean sessionsOpen() {
