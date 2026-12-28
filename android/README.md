@@ -35,7 +35,7 @@ takes deep links). Its tabs:
   agent's last message when opened (on), and each new message is read in turn while it stays open (off).
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats or Projects; other views
+  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects or Tasks; other views
   (a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
@@ -55,6 +55,11 @@ takes deep links). Its tabs:
   mark (the six opened last come first, kept on the phone). A tap on a row opens it and goes to its pane; Start lists console (the terminal page, or the pane
   page for a rex pane), omp, claude, agy and issues (a note typed or, if the agent cannot take it yet, kept as that pane's draft). A reply that never came
   is rechecked for 6 s before saying whether the window opened (`ProjectOpen`, `ProjectRow`, `ProjectsFilter`, `ProjectsLogic`, tested in `ProjectsLogicTest`).
+  The Tasks screen (`TasksScreen`, web Tasks.tsx; the pane list's "Tasks" chip, an overlay with Back rather than a tab) reads `/api/em/tasks` every 5 s: a
+  filter chip for the status and project (kept on the phone), a search box (every word, over project, feature, id, description and status), tasks grouped by
+  project and feature, and per task its status chips, "Send to agent" (a running agent, the task's own project first), the board's detail and a note box
+  (`TasksLogic`, `TaskCalls`, `TaskPanel`, `TasksList`, `TasksFilter`, tested in `TasksLogicTest`). Not carried over: the "Agents today" strip, the note
+  box's autocomplete and the sent-to agent's activity strip.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.

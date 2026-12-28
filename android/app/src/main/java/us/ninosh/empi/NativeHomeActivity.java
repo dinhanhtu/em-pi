@@ -41,6 +41,7 @@ public final class NativeHomeActivity extends Activity {
     private StatsScreen stats;
     private PinsFlow pins;
     private ProjectsScreen projects;
+    private TasksScreen tasks;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -82,6 +83,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openProjects() {
                 openProjects();
+            }
+
+            @Override
+            public void openTasks() {
+                openTasks();
             }
 
             @Override
@@ -139,6 +145,20 @@ public final class NativeHomeActivity extends Activity {
         });
         projects.view().setVisibility(View.GONE);
         content.addView(projects.view());
+        tasks = new TasksScreen(this, p, new TasksScreen.Hooks() {
+            @Override
+            public void back() {
+                closeTasks();
+            }
+
+            @Override
+            public void openPane(String id) {
+                closeTasks();
+                NativeHomeActivity.this.openPane(id);
+            }
+        });
+        tasks.view().setVisibility(View.GONE);
+        content.addView(tasks.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -199,6 +219,12 @@ public final class NativeHomeActivity extends Activity {
                     openProjects();
                     break;
                 }
+                if (tap.value.equals("tasks")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openTasks();
+                    break;
+                }
                 openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
                 break;
             default:
@@ -221,6 +247,7 @@ public final class NativeHomeActivity extends Activity {
         if (pane != null) pane.show();
         else if (pinsOpen()) pins.show();
         else if (projectsOpen()) projects.show();
+        else if (tasksOpen()) tasks.show();
         else current.show();
     }
 
@@ -237,6 +264,8 @@ public final class NativeHomeActivity extends Activity {
             if (!pins.back()) closePins();
         } else if (projectsOpen()) {
             closeProjects();
+        } else if (tasksOpen()) {
+            closeTasks();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -252,6 +281,7 @@ public final class NativeHomeActivity extends Activity {
         if (pane != null) pane.hide();
         if (pins != null) pins.hide();
         if (projects != null) projects.hide();
+        if (tasks != null) tasks.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -323,6 +353,7 @@ public final class NativeHomeActivity extends Activity {
         stats.relook(p);
         pins.relook(p);
         projects.relook(p);
+        tasks.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -406,6 +437,30 @@ public final class NativeHomeActivity extends Activity {
     private void closeOverlays() {
         if (pinsOpen()) closePins();
         if (projectsOpen()) closeProjects();
+        if (tasksOpen()) closeTasks();
+    }
+
+    private boolean tasksOpen() {
+        return tasks != null && tasks.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** The tasks on each project's board, over the tabs; its Back button is the way out. */
+    private void openTasks() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        tasks.view().setVisibility(View.VISIBLE);
+        Usage.screen("tasks");
+        if (resumed) tasks.show();
+    }
+
+    private void closeTasks() {
+        tasks.hide();
+        tasks.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
     }
 
     /** The folders that can be opened as a project, over the tabs; its Back button is the way out. */

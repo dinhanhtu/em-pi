@@ -24,6 +24,9 @@ final class PaneListBar {
         /** The "+ Project" chip: the dashboard's projects page. */
         void openProjects();
 
+        /** The "Tasks" chip: the tasks on every project's board. */
+        void openTasks();
+
         /** The "Pinned" chip: every pinned message of every session. */
         void openPins();
     }
@@ -141,6 +144,7 @@ final class PaneListBar {
         }));
         if (modelChip != null) filters.add(modelChip);
         filters.add(chip("Pinned", false, v -> cb.openPins()));
+        filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("+ Project", false, v -> cb.openProjects()));
     }
 

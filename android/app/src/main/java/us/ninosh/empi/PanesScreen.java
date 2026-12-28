@@ -26,6 +26,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         /** The "+ Project" chip: the dashboard's projects page. */
         void openProjects();
 
+        /** The "Tasks" chip: the tasks on every project's board. */
+        void openTasks();
+
         /** The "Pinned" chip: the list of every pinned message. */
         void openPins();
     }
@@ -63,6 +66,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         this.hooks = hooks != null ? hooks : new Hooks() {
             @Override
             public void openProjects() {}
+
+            @Override
+            public void openTasks() {}
 
             @Override
             public void openPins() {}
@@ -128,6 +134,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openProjects() {
                 hooks.openProjects();
+            }
+
+            @Override
+            public void openTasks() {
+                hooks.openTasks();
             }
 
             @Override
