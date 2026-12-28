@@ -277,8 +277,42 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     /** `fromBox`: the words came from the box, so a send that goes through empties it with its files and draft. */
     private void submit(String value, List<String> paths, boolean fromBox) {
         if (pane == null || busy || attach.busy() || (value.isEmpty() && paths.isEmpty())) return;
-        String text = ComposeSend.text(paths, value, store.mode(pane.id));
         String id = pane.id;
+        // Only text that opens like a command costs a request to the server.
+        if (paths.isEmpty() && StewardTellLogic.opensLikeTell(value)) {
+            busy = true;
+            fail(null);
+            buttons();
+            ComposeForward.run(host, id, value, new ComposeForward.Out() {
+                @Override
+                public void none() {
+                    busy = false;
+                    deliver(id, value, paths, fromBox);
+                }
+
+                @Override
+                public void sent(String notice) {
+                    busy = false;
+                    if (fromBox) clearBox(id);
+                    say(notice);
+                    card.changed();
+                    buttons();
+                }
+
+                @Override
+                public void declined(String message) {
+                    busy = false;
+                    fail(message);
+                    buttons();
+                }
+            });
+            return;
+        }
+        deliver(id, value, paths, fromBox);
+    }
+
+    private void deliver(String id, String value, List<String> paths, boolean fromBox) {
+        String text = ComposeSend.text(paths, value, store.mode(id));
         busy = true;
         fail(null);
         buttons();
@@ -293,20 +327,22 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
             }
             if (suggested != null) ComposeGhost.markSent(id, value, System.currentTimeMillis());
             if (!value.isEmpty()) store.remember(value);
-            if (fromBox) {
-                suggested = null;
-                attach.clear();
-                field.setText("");
-                store.saveDraft(draftPrefix + id, "", System.currentTimeMillis());
-                // The keyboard would hide the transcript where the reply lands; a refused message keeps it open.
-                InputMethodManager imm = (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
-                imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
-            }
+            if (fromBox) clearBox(id);
             say(null);
             card.changed();
             buttons();
             if (sentListener != null) sentListener.run();
         });
+    }
+
+    private void clearBox(String id) {
+        suggested = null;
+        attach.clear();
+        field.setText("");
+        store.saveDraft(draftPrefix + id, "", System.currentTimeMillis());
+        // The keyboard would hide the transcript where the reply lands; a refused message keeps it open.
+        InputMethodManager imm = (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
     }
 
     private void defer() {

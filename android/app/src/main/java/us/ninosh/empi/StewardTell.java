@@ -67,7 +67,7 @@ final class StewardTell {
                     break;
                 }
                 job.show(q, t.project + " has no agent running.", Collections.emptyList());
-                ask(StewardTellLogic.startQuestion(t), yes -> {
+                ask(host, StewardTellLogic.startQuestion(t), yes -> {
                     if (!yes) said.accept(t.project + " has no agent running.");
                     else confirm(q, said);
                 });
@@ -100,7 +100,7 @@ final class StewardTell {
     }
 
     /** A question with Yes and No; the back button and a tap outside answer No. */
-    private void ask(String question, Consumer<Boolean> answer) {
+    static void ask(Activity host, String question, Consumer<Boolean> answer) {
         boolean[] answered = {false};
         Consumer<Boolean> once = yes -> {
             if (answered[0]) return;
