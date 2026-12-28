@@ -12,8 +12,7 @@ import java.util.function.Predicate;
 
 /**
  * The "Routines" section of the Inbox: each routine's last run, what it is doing now and its schedule, with Run now, Retry,
- * Stop run, Pause and Resume (web RoutineRuns.tsx). Run and Stop ask twice, since a routine can post to Jira or send mail
- * and stopping kills its running command.
+ * Stop run, Pause and Resume (web RoutineRuns.tsx). Run and Stop ask twice: a routine can post to Jira or send mail.
  */
 final class RoutinesView {
     private static final long ASK_MS = 4_000;
@@ -110,6 +109,7 @@ final class RoutinesView {
         RoutineOptionsFold.add(host, p, b, c, this::redraw);
         RoutineFold.add(host, p, b, c, true, this::redraw);
         if (c.gone) line(b, RoutineNotes.GONE, p.muted);
+        RoutineHistoryFold.add(host, p, b, c, this::redraw);
         line(b, errors.get(c.name), p.bad);
         actions(b, c);
         return card;

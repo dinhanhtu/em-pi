@@ -30,6 +30,8 @@ final class RoutineCards {
         /** "failed" (red), "attention" (amber) or "". */
         String tone = "";
         boolean hasRun;
+        /** Changes whenever the latest run does, so an open History reads again. */
+        String stamp = "";
         boolean canRun = true;
         boolean canRetry;
         boolean canStop;
@@ -118,6 +120,7 @@ final class RoutineCards {
             return c;
         }
         c.hasRun = true;
+        c.stamp = run.optString("key") + "|" + run.optString("status") + "|" + run.optString("finished");
         c.gone = gone;
         String status = run.optString("status");
         c.status = status;

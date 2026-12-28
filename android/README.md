@@ -68,7 +68,7 @@ takes deep links). Its tabs:
   run did, the failed step in red, the skipped ones named together), plus the loop's pass line; they stay open or shut as on the
   web (`RoutineSteps`, `RoutineFold`). A card also shows what the routine spent today and over 7 days (money, or tokens for agents
   with no price; `RoutineSpend`) and an "Options" fold with a picker for each choice the file declares, which model or agent its
-  steps use (`RoutineOptions`, `RoutineOptionsFold`). A failed run that hit its agent's quota offers "Retry with <agent>" for each other agent the file allows (`RoutineAgents`, `RoutineAgentSwitch`).
+  steps use (`RoutineOptions`, `RoutineOptionsFold`). A failed run that hit its agent's quota offers "Retry with <agent>" for each other agent the file allows (`RoutineAgents`, `RoutineAgentSwitch`). A "History" fold lists the last runs, each opening to its steps, with what omp logged for it and its result (`RoutineHistory`, `RoutineHistoryFold`); Flow and Time views and a run's step outputs and sessions are still web only.
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.
