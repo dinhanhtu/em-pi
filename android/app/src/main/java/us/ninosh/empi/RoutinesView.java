@@ -97,7 +97,8 @@ final class RoutinesView {
         line(b, c.sub, p.muted);
         if (c.resultText != null) line(b, c.resultLabel + c.resultText, c.resultBad ? p.bad : p.muted);
         RoutineNotes.add(host, p, b, c, stopped.get(c.name));
-        if (c.failure != null) line(b, c.failure, p.bad);
+        line(b, c.failure, p.bad);
+        RoutineAgentSwitch.add(host, p, b, c, this::fetch);
         RoutineFold.add(host, p, b, c, false, this::redraw);
         line(b, c.description, p.muted);
         if (c.folder != null) line(b, "Project: " + InboxScope.projectName(c.folder) + " \u00b7 " + c.folder, p.muted);
@@ -109,8 +110,7 @@ final class RoutinesView {
         RoutineOptionsFold.add(host, p, b, c, this::redraw);
         RoutineFold.add(host, p, b, c, true, this::redraw);
         if (c.gone) line(b, RoutineNotes.GONE, p.muted);
-        String err = errors.get(c.name);
-        if (err != null) line(b, err, p.bad);
+        line(b, errors.get(c.name), p.bad);
         actions(b, c);
         return card;
     }

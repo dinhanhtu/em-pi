@@ -40,6 +40,8 @@ final class RoutineCards {
         /** What the last run did, step by step, and the heading's count. */
         List<RoutineSteps.Row> steps = new ArrayList<>();
         String stepsCount = "";
+        /** Set on a failed run that hit its agent's quota while the routine offers another agent. */
+        RoutineAgents.Alt agents;
         /** Which model or agent the file's steps use, as the file declares them. */
         List<RoutineOptions.Option> options = new ArrayList<>();
         String loop;
@@ -135,6 +137,7 @@ final class RoutineCards {
             c.resultBad = RoutineWords.ciBad(result);
         }
         if (status.equals("failed")) c.failure = RoutineWords.failure(run);
+        if (c.canRetry && RoutineAgents.quotaHit(c.failure)) c.agents = RoutineAgents.other(c.options);
         String[] live = RoutineWords.live(run, now, zone, k);
         if (live != null) {
             c.liveTone = live[0];
