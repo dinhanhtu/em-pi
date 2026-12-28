@@ -41,6 +41,15 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void theChipShowsHowManyNotesWaitAndNothingWhenNone() {
+        assertEquals(3, GeminiNotesLogic.waiting("{\"ok\":true,\"unread\":3}"));
+        assertEquals(-1, GeminiNotesLogic.waiting("<html>login</html>"));
+        assertEquals("Gemini", GeminiNotesLogic.chipLabel(0));
+        assertEquals("Gemini \u00b7 3", GeminiNotesLogic.chipLabel(3));
+        assertEquals("Gemini \u00b7 99+", GeminiNotesLogic.chipLabel(140));
+    }
+
+    @Test
     public void subNamesTheProjectAndTheAge() {
         long now = 100 * HOUR;
         GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false);

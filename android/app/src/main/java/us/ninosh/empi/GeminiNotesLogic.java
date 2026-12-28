@@ -48,6 +48,20 @@ final class GeminiNotesLogic {
         return out;
     }
 
+    /** How many notes wait for Gemini, from the light `?count=1` answer or the full one; -1 when the answer is not understood. */
+    static int waiting(String json) {
+        try {
+            return Math.max(0, new JSONObject(json).getInt("unread"));
+        } catch (JSONException bad) {
+            return -1;
+        }
+    }
+
+    /** The pane list's chip: "Gemini", or "Gemini \u00b7 3" while notes wait. */
+    static String chipLabel(int waiting) {
+        return waiting <= 0 ? "Gemini" : "Gemini \u00b7 " + (waiting > 99 ? "99+" : String.valueOf(waiting));
+    }
+
     /** The notes on one side of Gemini's reading, in the order the server gave them (newest first). */
     static List<Note> side(List<Note> all, boolean read) {
         List<Note> out = new ArrayList<>();

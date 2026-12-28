@@ -259,6 +259,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
     @Override
     protected void fetch() {
+        Bg.run(host, () -> GeminiNotesLogic.waiting(NativeApi.get(host, "/api/gemini-notes?count=1")), (n, none) -> {
+            if (n != null && n >= 0 && bar.geminiWaiting(n)) render();
+        });
         Bg.run(host, () -> PaneInfo.parse(NativeApi.get(host, "/api/panes")), (read, e) -> {
             if (read != null) {
                 panes = read;

@@ -69,6 +69,14 @@ final class PaneListBar {
     private boolean scopeOpen;
     private boolean findOpen;
     private String lastProject = "";
+    private int geminiWaiting;
+
+    /** How many notes wait for Gemini; the chip shows it. Returns whether that changed what the chip says. */
+    boolean geminiWaiting(int n) {
+        if (n == geminiWaiting) return false;
+        geminiWaiting = n;
+        return true;
+    }
 
     PaneListBar(Activity host, Palette p, PaneListFilter f, Host cb) {
         this.host = host;
@@ -101,7 +109,7 @@ final class PaneListBar {
         boolean canFind = r.listed.size() >= PaneListFilter.SEARCH_FROM || !f.query.isEmpty();
         boolean byShown = (r.projects.size() >= 2 || byProject) && r.project == null;
         String sig = scopeOpen + "|" + showAll + "|" + r.waiting + f.needsOnly + "|" + r.suggestions + f.suggestedOnly + "|" + r.onAlibaba + f.alibabaOnly + "|"
-                + byShown + byProject + "|" + canFind + (findOpen || r.filtering) + "|" + collapse + "|" + r.filtered + "|" + (modelChip != null);
+                + byShown + byProject + "|" + canFind + (findOpen || r.filtering) + "|" + collapse + "|" + r.filtered + "|" + (modelChip != null) + "|" + geminiWaiting;
         if (filters.stale(sig)) fillFilters(r, showAll, byProject, collapse, canFind, byShown, modelChip);
         boolean projectRow = r.projects.size() >= 2 || r.project != null;
         projects.view.setVisibility(projectRow ? View.VISIBLE : View.GONE);
@@ -167,7 +175,7 @@ final class PaneListBar {
         filters.add(chip("Pinned", false, v -> cb.openPins()));
         filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));
-        filters.add(chip("Gemini", false, v -> cb.openGeminiNotes()));
+        filters.add(chip(GeminiNotesLogic.chipLabel(geminiWaiting), geminiWaiting > 0, v -> cb.openGeminiNotes()));
         filters.add(chip("Monitor", false, v -> cb.openMonitor()));
         filters.add(chip("This PC", false, v -> cb.openPc()));
         filters.add(chip("Console", false, v -> cb.openConsole()));

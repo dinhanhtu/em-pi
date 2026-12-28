@@ -36,6 +36,9 @@ describe("gemini notes", () => {
     expect((await handleGeminiNotes(new Request(url), url, "secret", dir))!.status).toBe(401);
     const ok = await handleGeminiNotes(new Request(url, { headers: { authorization: "Bearer secret" } }), url, "secret", dir);
     expect((await ok!.json()).unread).toBe(3); // the route reads the real clock, so only unread notes are certain to be in it
+    const count = new URL("http://x/api/gemini-notes?count=1");
+    const light = await handleGeminiNotes(new Request(count, { headers: { authorization: "Bearer secret" } }), count, "secret", dir);
+    expect(await light!.json()).toEqual({ ok: true, unread: 3 }); // no notes array: the pane list only needs the number
     expect(await handleGeminiNotes(new Request(new URL("http://x/api/other")), new URL("http://x/api/other"), "secret", dir)).toBeNull();
   });
 });

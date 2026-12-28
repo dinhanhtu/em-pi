@@ -1,4 +1,5 @@
 // GET /api/gemini-notes -> {ok, unread, notes: [{id, at, paneId, project, text, read}]}   newest first, up to 100 from the last week
+// GET /api/gemini-notes?count=1 -> {ok, unread}   only counts the waiting files, for the badge the pane list polls every few seconds
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // Read-only: only Gemini's read_reports moves a note to read/, so looking at it here never changes what Gemini sees.
 
@@ -41,6 +42,8 @@ function load(dir: string, file: string, read: boolean): GeminiNote {
   }
 }
 
+export const geminiUnread = (dir: string): number => names(dir).length;
+
 export function geminiNotes(dir: string, now = Date.now()): { unread: number; notes: GeminiNote[] } {
   const unread = names(dir).map((f) => load(dir, f, false));
   const earlier = names(join(dir, "read")).map((f) => load(join(dir, "read"), f, true)).filter((n) => now - n.at <= KEEP_MS);
@@ -51,5 +54,6 @@ export function geminiNotes(dir: string, now = Date.now()): { unread: number; no
 export async function handleGeminiNotes(req: Request, url: URL, token: string | null, dir: string = geminiDir()): Promise<Response | null> {
   if (url.pathname !== "/api/gemini-notes" || req.method !== "GET") return null;
   if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (url.searchParams.get("count") === "1") return Response.json({ ok: true, unread: geminiUnread(dir) });
   return Response.json({ ok: true, ...geminiNotes(dir) });
 }
