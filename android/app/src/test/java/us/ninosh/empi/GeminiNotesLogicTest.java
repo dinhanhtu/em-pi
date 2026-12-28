@@ -66,6 +66,18 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void aDeleteAnswerCarriesTheUndoIdAndHowManyWereTaken() throws Exception {
+        assertEquals("1700-ab12cd34", GeminiNotesLogic.undoId("{\"ok\":true,\"undo\":\"1700-ab12cd34\"}"));
+        assertEquals(null, GeminiNotesLogic.undoId("{\"ok\":true,\"removed\":0}"));
+        assertEquals(null, GeminiNotesLogic.undoId("<html>login</html>"));
+        assertEquals(3, GeminiNotesLogic.removed("{\"ok\":true,\"removed\":3,\"undo\":\"x\"}"));
+        assertEquals(1, GeminiNotesLogic.removed("{\"ok\":true,\"undo\":\"x\"}"));
+        assertEquals("Deleted 1 note", GeminiNotesLogic.deletedLabel(1));
+        assertEquals("Deleted 4 notes", GeminiNotesLogic.deletedLabel(4));
+        assertEquals("a\"b", new org.json.JSONObject(GeminiNotesLogic.undoBody("a\"b")).getString("undo"));
+    }
+
+    @Test
     public void subNamesTheProjectAndTheAge() {
         long now = 100 * HOUR;
         GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false);

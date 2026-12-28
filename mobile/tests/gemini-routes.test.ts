@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deleteMany, deleteNote, geminiNotes, handleGeminiNotes, markUnread } from "../gemini-routes.ts";
+import { deleteMany, deleteNote, geminiNotes, handleGeminiNotes, markUnread, purgeTrash, undoDelete, UNDO_MS } from "../gemini-routes.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gemini-notes-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -85,7 +85,48 @@ describe("gemini notes", () => {
       expect(existsSync(join(d, "7-c.json"))).toBe(false);
       expect(existsSync(join(d, "read", "6-b.json"))).toBe(true); // a waiting delete never reaches read/
       expect((await post({ id: "7-c.json" }))!.status).toBe(404);
-      expect(deleteNote(d, "read/6-b.json")).toEqual({ ok: true });
+      expect(deleteNote(d, "read/6-b.json")).toMatchObject({ ok: true });
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  test("a delete can be undone for a minute: the notes come back where they were, then the trash is swept", async () => {
+    const d = mkdtempSync(join(tmpdir(), "gemini-undo-"));
+    try {
+      mkdirSync(join(d, "read"));
+      writeFileSync(join(d, "read", "5-a.json"), "{}");
+      writeFileSync(join(d, "7-c.json"), "{}");
+      writeFileSync(join(d, "8-d.json"), "{}");
+      const post = async (path: string, body: unknown) => {
+        const u = new URL(`http://x/api/gemini-notes/${path}`);
+        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: "Bearer secret" }, body: JSON.stringify(body) }), u, "secret", d);
+      };
+      const del = await (await post("delete-many", { ids: ["read/5-a.json", "7-c.json"] }))!.json();
+      expect(del.removed).toBe(2);
+      expect(existsSync(join(d, "7-c.json"))).toBe(false);
+      expect(geminiNotes(d, NOW).notes.map((n) => n.id)).toEqual(["8-d.json"]); // the trash is not listed
+      expect((await post("undo", { undo: "../x" }))!.status).toBe(400);
+      expect((await post("undo", {}))!.status).toBe(400);
+      const back = await (await post("undo", { undo: del.undo }))!.json();
+      expect(back).toEqual({ ok: true, restored: 2 });
+      expect(existsSync(join(d, "read", "5-a.json"))).toBe(true); // a read note goes back to read/
+      expect(existsSync(join(d, "7-c.json"))).toBe(true); // a waiting one back to waiting
+      expect((await post("undo", { undo: del.undo }))!.status).toBe(404); // once only
+
+      const one = await (await post("delete", { id: "8-d.json" }))!.json();
+      expect(typeof one.undo).toBe("string");
+      writeFileSync(join(d, "8-d.json"), "{}"); // the name was taken meanwhile
+      expect(undoDelete(d, one.undo)).toEqual({ ok: true, restored: 0 });
+
+      const late = deleteNote(d, "7-c.json");
+      expect(late.ok && existsSync(join(d, "7-c.json"))).toBe(false);
+      purgeTrash(d, Date.now() + UNDO_MS - 1000);
+      expect(undoDelete(d, late.ok ? late.undo : "")).toMatchObject({ ok: true }); // still inside the minute
+      const gone = deleteNote(d, "7-c.json");
+      purgeTrash(d, Date.now() + UNDO_MS + 5000);
+      expect(undoDelete(d, gone.ok ? gone.undo : "")).toMatchObject({ ok: false, status: 404 });
+      expect(existsSync(join(d, "7-c.json"))).toBe(false);
     } finally {
       rmSync(d, { recursive: true, force: true });
     }
@@ -111,7 +152,7 @@ describe("gemini notes", () => {
       expect(existsSync(join(d, "read", "1-a.json"))).toBe(true); // the batch with one bad id removed nothing
       expect(existsSync(join(d, "9-w.json"))).toBe(true);
       const ok = await post({ ids: ["read/1-a.json", "read/2-b.json", "read/2-b.json", "read/gone.json", "9-w.json"] });
-      expect(await ok!.json()).toEqual({ ok: true, removed: 3 });
+      expect(await ok!.json()).toMatchObject({ ok: true, removed: 3 });
       expect(existsSync(join(d, "9-w.json"))).toBe(false);
       expect(existsSync(join(d, "read", "3-c.json"))).toBe(true); // not listed, so it stays
       expect(existsSync(join(d, "8-x.json"))).toBe(true);

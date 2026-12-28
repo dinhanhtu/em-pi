@@ -2,13 +2,15 @@
 // GET /api/gemini-notes?count=1 -> {ok, unread}   only counts the waiting files, for the badge the pane list polls every few seconds
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // POST /api/gemini-notes/unread {id: "read/<file>"} -> {ok}: moves one read note back to waiting, the way Gemini's read_reports moves it to read/.
-// POST /api/gemini-notes/delete {id: "<file>" | "read/<file>"} -> {ok}: removes one note for good, waiting or read (Gemini drops read notes after a week anyway).
-// POST /api/gemini-notes/delete-many {ids: ["<file>" | "read/<file>", ...]} -> {ok, removed}: removes the notes the user was looking at; a bad id refuses the whole batch.
+// POST /api/gemini-notes/delete {id: "<file>" | "read/<file>"} -> {ok, undo}: takes one note out of the inbox, waiting or read.
+// POST /api/gemini-notes/delete-many {ids: ["<file>" | "read/<file>", ...]} -> {ok, removed, undo}: the same for the notes the user was looking at; a bad id refuses the whole batch.
+// A deleted note waits a minute in reports/.trash/<undo>/ (Gemini's reader skips it) and is then gone for good;
+// POST /api/gemini-notes/undo {undo} -> {ok, restored} puts that batch back where it was, as long as the minute has not passed.
 // Looking at the inbox never changes what Gemini sees; only these POSTs do, and only for the notes the user picked.
 
-import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { isAuthed, requireWrite } from "./auth.ts";
 
 const MAX_NOTES = 100;
@@ -57,24 +59,65 @@ export function geminiNotes(dir: string, now = Date.now()): { unread: number; no
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const READ_ID = /^read\/([^/\\.][^/\\]*\.json)$/;
 const NOTE_ID = /^(read\/)?([^/\\.][^/\\]*\.json)$/;
-type Outcome = { ok: true } | { ok: false; status: number; error: string };
+type Outcome = { ok: true; undo?: string } | { ok: false; status: number; error: string };
 
-/** Removes one note for good, as the inbox listed it: a waiting note ("<file>") or a read one ("read/<file>"). A dotfile is a note still being written and is never named. */
-export function deleteNote(dir: string, id: string): Outcome {
+const TRASH = ".trash";
+const BATCH = /^([0-9]+)-[0-9a-f]{8}$/;
+export const UNDO_MS = 60_000;
+const newBatch = (now: number): string => `${now}-${crypto.randomUUID().slice(0, 8)}`;
+
+/** Drops the deleted notes whose minute to undo is over (and anything else that does not belong in the trash). */
+export function purgeTrash(dir: string, now = Date.now()): void {
+  let batches: string[];
+  try {
+    batches = readdirSync(join(dir, TRASH));
+  } catch {
+    return;
+  }
+  for (const b of batches) {
+    const m = BATCH.exec(b);
+    if (!m || now - Number(m[1]) > UNDO_MS) rmSync(join(dir, TRASH, b), { recursive: true, force: true });
+  }
+}
+
+/** Takes one note out of the inbox, as it was listed: a waiting note ("<file>") or a read one ("read/<file>"). A dotfile is a note still being written and is never named. */
+export function deleteNote(dir: string, id: string, batch = newBatch(Date.now())): Outcome {
   const m = NOTE_ID.exec(id);
   if (!m) return { ok: false, status: 400, error: "That is not a note." };
   const from = join(dir, m[1] ? "read" : "", m[2]);
   if (!existsSync(from)) return { ok: false, status: 404, error: "That note is already gone." };
-  unlinkSync(from);
-  return { ok: true };
+  const to = join(dir, TRASH, batch, m[1] ? "read" : "", m[2]);
+  mkdirSync(dirname(to), { recursive: true });
+  renameSync(from, to);
+  return { ok: true, undo: batch };
 }
 
-/** Removes the listed notes; one that is already gone is skipped, but one that is not a note refuses the lot before any goes. */
-export function deleteMany(dir: string, ids: unknown): { ok: true; removed: number } | { ok: false; status: number; error: string } {
+/** Deletes the listed notes as one batch; one that is already gone is skipped, but one that is not a note refuses the lot before any goes. */
+export function deleteMany(dir: string, ids: unknown): { ok: true; removed: number; undo?: string } | { ok: false; status: number; error: string } {
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !NOTE_ID.test(id))) return { ok: false, status: 400, error: "Send the ids of notes." };
+  const batch = newBatch(Date.now());
   let removed = 0;
-  for (const id of new Set(ids as string[])) if (deleteNote(dir, id).ok) removed++;
-  return { ok: true, removed };
+  for (const id of new Set(ids as string[])) if (deleteNote(dir, id, batch).ok) removed++;
+  return removed ? { ok: true, removed, undo: batch } : { ok: true, removed };
+}
+
+/** Puts a deleted batch back where it was; a note whose name has been taken meanwhile stays gone. */
+export function undoDelete(dir: string, batch: unknown): { ok: true; restored: number } | { ok: false; status: number; error: string } {
+  if (typeof batch !== "string" || !BATCH.test(batch)) return { ok: false, status: 400, error: "Send the undo id." };
+  const src = join(dir, TRASH, batch);
+  if (!existsSync(src)) return { ok: false, status: 404, error: "Too late to undo." };
+  let restored = 0;
+  for (const sub of ["", "read"]) {
+    for (const f of names(join(src, sub))) {
+      const to = join(dir, sub, f);
+      if (existsSync(to)) continue;
+      mkdirSync(join(dir, sub), { recursive: true });
+      renameSync(join(src, sub, f), to);
+      restored++;
+    }
+  }
+  rmSync(src, { recursive: true, force: true });
+  return { ok: true, restored };
 }
 
 /** Moves one read note back next to the unread ones; the note keeps its name, so it sorts where it was written. */
@@ -89,12 +132,26 @@ export function markUnread(dir: string, id: string): Outcome {
   return { ok: true };
 }
 
+/** After a delete: the trash is swept now and again once the undo minute is over, so a deleted note never lingers on a quiet server. */
+function sweepSoon(dir: string): void {
+  purgeTrash(dir);
+  setTimeout(() => purgeTrash(dir), UNDO_MS + 1000).unref();
+}
+
 export async function handleGeminiNotes(req: Request, url: URL, token: string | null, dir: string = geminiDir()): Promise<Response | null> {
   if (url.pathname === "/api/gemini-notes/delete-many" && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
     const ids = ((await req.json().catch(() => null)) as { ids?: unknown } | null)?.ids;
     const r = deleteMany(dir, ids);
+    if (r.ok) sweepSoon(dir);
+    return r.ok ? Response.json(r) : fail(r.status, r.error);
+  }
+  if (url.pathname === "/api/gemini-notes/undo" && req.method === "POST") {
+    const denied = requireWrite(req, token);
+    if (denied) return denied;
+    purgeTrash(dir);
+    const r = undoDelete(dir, ((await req.json().catch(() => null)) as { undo?: unknown } | null)?.undo);
     return r.ok ? Response.json(r) : fail(r.status, r.error);
   }
   const change = url.pathname === "/api/gemini-notes/unread" ? markUnread : url.pathname === "/api/gemini-notes/delete" ? deleteNote : null;
@@ -103,7 +160,8 @@ export async function handleGeminiNotes(req: Request, url: URL, token: string | 
     if (denied) return denied;
     const id = ((await req.json().catch(() => null)) as { id?: unknown } | null)?.id;
     const r: Outcome = typeof id === "string" ? change(dir, id) : { ok: false, status: 400, error: "Send the note's id." };
-    return r.ok ? Response.json({ ok: true }) : fail(r.status, r.error);
+    if (r.ok && change === deleteNote) sweepSoon(dir);
+    return r.ok ? Response.json(r) : fail(r.status, r.error);
   }
   if (url.pathname !== "/api/gemini-notes" || req.method !== "GET") return null;
   if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });

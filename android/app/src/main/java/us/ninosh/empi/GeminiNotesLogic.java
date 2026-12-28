@@ -67,6 +67,33 @@ final class GeminiNotesLogic {
         return "{\"id\":" + JSONObject.quote(id) + "}";
     }
 
+    /** The id that undoes a delete, from the server's answer; null when the answer has none (nothing was removed, or it was not a delete). */
+    static String undoId(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            return o.has("undo") && !o.isNull("undo") ? o.getString("undo") : null;
+        } catch (JSONException bad) {
+            return null;
+        }
+    }
+
+    /** How many notes a delete took out: the batch answer says, a single delete is one. */
+    static int removed(String json) {
+        try {
+            return Math.max(1, new JSONObject(json).optInt("removed", 1));
+        } catch (JSONException bad) {
+            return 1;
+        }
+    }
+
+    static String deletedLabel(int count) {
+        return count == 1 ? "Deleted 1 note" : "Deleted " + count + " notes";
+    }
+
+    static String undoBody(String undo) {
+        return "{\"undo\":" + JSONObject.quote(undo) + "}";
+    }
+
     /** The body that names the notes on screen, to delete them together. */
     static String idsBody(List<Note> notes) {
         JSONArray ids = new JSONArray();

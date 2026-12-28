@@ -23,11 +23,13 @@ import java.util.Set;
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
  * never marks a note read; only Gemini does that. What is done here is only to a note the user picked: bring a read one
- * back to waiting, or delete a note (or every note on the tab) after a second tap.
+ * back to waiting, or delete a note (or every note on the tab) after a second tap. A delete can be undone for a few
+ * seconds from the bar that appears above the notes; the server keeps the deleted notes a minute and Gemini does not see them.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
     private static final long PERIOD_MS = 15000;
+    private static final long UNDO_MS = 8000;
     private static final int UNSET = -1;
     private static final int WAITING = 0;
     private static final int READ = 1;
@@ -50,6 +52,13 @@ final class GeminiNotesScreen extends PollingScreen {
     private String problem;
     /** The read note whose Delete button was tapped once: it asks again before the note goes for good. */
     private String confirming;
+    /** The server's id for the last delete while its Undo bar shows, else null. */
+    private String undo;
+    private String undoText = "";
+    private final Runnable expire = () -> {
+        undo = null;
+        render();
+    };
     private int tab = UNSET;
     private LinearLayout pills;
     private LinearLayout results;
@@ -102,12 +111,13 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
         pills.removeAllViews();
         if (problem != null) results.addView(PaneTxFoot.note(host, problem, p.warn));
+        if (undo != null) results.addView(undoBar(), UiKit.wide(host, 8));
         if (notes == null) {
             results.addView(PaneTxFoot.note(host, "Loading notes\u2026", p.muted));
             return;
@@ -127,7 +137,7 @@ final class GeminiNotesScreen extends PollingScreen {
         String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
         String which = tab == READ ? "read" : "waiting";
         Button all = UiKit.button(host, p, sure ? "Tap again to delete " + count : "Delete all " + which, sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> deleteAll(shown));
-        all.setContentDescription(sure ? "Delete " + count + " for good" : "Delete all " + count + " that are " + which);
+        all.setContentDescription(sure ? "Delete " + count : "Delete all " + count + " that are " + which);
         results.addView(all, UiKit.wide(host, 0));
         LinearLayout card = UiKit.column(host);
         card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 24));
@@ -149,6 +159,46 @@ final class GeminiNotesScreen extends PollingScreen {
             problem = null;
             unfolded.remove(n.id);
             if (backToWaiting) tab = WAITING;
+            offerUndo(answer);
+            raw = "";
+            refresh();
+        });
+    }
+
+    /** Shows "Deleted N notes" with an Undo button for a few seconds; an answer with no undo id (Mark unread) changes nothing. */
+    private void offerUndo(String answer) {
+        String id = GeminiNotesLogic.undoId(answer);
+        if (id == null) return;
+        undo = id;
+        undoText = GeminiNotesLogic.deletedLabel(GeminiNotesLogic.removed(answer));
+        column.removeCallbacks(expire);
+        column.postDelayed(expire, UNDO_MS);
+    }
+
+    private View undoBar() {
+        LinearLayout bar = UiKit.row(host);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = UiKit.dp(host, 10);
+        bar.setPadding(pad, pad / 2, pad / 2, pad / 2);
+        bar.setBackground(UiKit.shape(host, p.wash(p.accent, 0.2f), p.accent, 1, 12));
+        bar.addView(UiKit.text(host, undoText, 14, p.text, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        Button b = UiKit.button(host, p, "Undo", UiKit.PRIMARY, v -> undoDelete());
+        b.setContentDescription("Undo: bring back the notes just deleted");
+        bar.addView(b);
+        return bar;
+    }
+
+    private void undoDelete() {
+        String id = undo;
+        if (id == null) return;
+        undo = null;
+        column.removeCallbacks(expire);
+        Bg.run(host, () -> NativeApi.post(host, "/api/gemini-notes/undo", GeminiNotesLogic.undoBody(id)), (answer, e) -> {
+            problem = e == null ? null : GitLogic.words(e);
+            if (e != null) {
+                render();
+                return;
+            }
             raw = "";
             refresh();
         });
@@ -170,6 +220,7 @@ final class GeminiNotesScreen extends PollingScreen {
             }
             problem = null;
             unfolded.clear();
+            offerUndo(answer);
             raw = "";
             refresh();
         });
