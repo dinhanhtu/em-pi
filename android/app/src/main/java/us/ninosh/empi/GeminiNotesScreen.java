@@ -23,9 +23,9 @@ import java.util.Set;
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
  * never marks a note read; only Gemini does that. What is done here is only to a note the user picked: bring a read one
- * back to waiting, or delete a note (or every note on the tab) after a second tap. A delete can be undone for a few
- * seconds from the bar that appears above the notes; the server keeps the deleted notes a minute and Gemini does not see them.
- * A note slides away with a swipe to the left, which deletes it the same way.
+ * back to waiting, or delete a note with a swipe to the left, or every note on the tab with a second tap. A delete can
+ * be undone for a few seconds from the bar that appears above the notes; the server keeps the deleted notes a minute and
+ * Gemini does not see them.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
@@ -34,8 +34,6 @@ final class GeminiNotesScreen extends PollingScreen {
     private static final int UNSET = -1;
     private static final int WAITING = 0;
     private static final int READ = 1;
-    /** Stands in for a note id in `confirming` while the Delete all button waits for its second tap. */
-    private static final String ALL = "*";
 
     interface Hooks {
         void back();
@@ -51,8 +49,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private final Set<String> unfolded = new HashSet<>();
     /** Why the last Mark unread or Delete did not work, shown above the notes until something else changes. */
     private String problem;
-    /** The read note whose Delete button was tapped once: it asks again before the note goes for good. */
-    private String confirming;
+    /** True once Delete all was tapped: it asks again before the notes go. */
+    private boolean confirming;
     /** The server's id for the last delete while its Undo bar shows, else null. */
     private String undo;
     private String undoText = "";
@@ -134,7 +132,7 @@ final class GeminiNotesScreen extends PollingScreen {
             results.addView(PaneTxFoot.note(host, tab == READ ? "Nothing read in the last week." : "Nothing waiting. Agents leave a note here when they finish something; the connector adds its own when an agent needs you.", p.muted));
             return;
         }
-        boolean sure = ALL.equals(confirming);
+        boolean sure = confirming;
         String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
         String which = tab == READ ? "read" : "waiting";
         Button all = UiKit.button(host, p, sure ? "Tap again to delete " + count : "Delete all " + which, sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> deleteAll(shown));
@@ -150,7 +148,7 @@ final class GeminiNotesScreen extends PollingScreen {
 
     /** What this screen changes, and only for a note the user picked: a read one goes back among the waiting ones, or a note goes away for good. */
     private void change(GeminiNotesLogic.Note n, String path, boolean backToWaiting) {
-        confirming = null;
+        confirming = false;
         Bg.run(host, () -> NativeApi.post(host, path, GeminiNotesLogic.idBody(n.id)), (answer, e) -> {
             if (e != null) {
                 problem = GitLogic.words(e);
@@ -207,12 +205,12 @@ final class GeminiNotesScreen extends PollingScreen {
 
     /** Delete all on this tab: the first tap only asks, the second removes the notes on screen and no others. */
     private void deleteAll(List<GeminiNotesLogic.Note> shown) {
-        if (!ALL.equals(confirming)) {
-            confirming = ALL;
+        if (!confirming) {
+            confirming = true;
             render();
             return;
         }
-        confirming = null;
+        confirming = false;
         Bg.run(host, () -> NativeApi.post(host, "/api/gemini-notes/delete-many", GeminiNotesLogic.idsBody(shown)), (answer, e) -> {
             if (e != null) {
                 problem = GitLogic.words(e);
@@ -227,21 +225,11 @@ final class GeminiNotesScreen extends PollingScreen {
         });
     }
 
-    /** The first tap on Delete only asks; the second, on the same note, deletes it. */
-    private void delete(GeminiNotesLogic.Note n) {
-        if (!n.id.equals(confirming)) {
-            confirming = n.id;
-            render();
-            return;
-        }
-        change(n, "/api/gemini-notes/delete", false);
-    }
-
     private void pill(String label, int which) {
         Button b = UiKit.button(host, p, label, tab == which ? UiKit.PRIMARY : UiKit.PLAIN, v -> {
             tab = which;
             problem = null;
-            confirming = null;
+            confirming = false;
             render();
         });
         b.setMinHeight(UiKit.dp(host, 48));
@@ -293,12 +281,6 @@ final class GeminiNotesScreen extends PollingScreen {
             }
             text.addView(actions, UiKit.wide(host, 8));
         }
-        if (full || !n.read) {
-            boolean sure = n.id.equals(confirming);
-            Button del = UiKit.button(host, p, sure ? "Tap again to delete" : "Delete", sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> delete(n));
-            del.setContentDescription(sure ? "Delete this note for good" : "Delete: " + n.title);
-            text.addView(del, UiKit.wide(host, full ? 4 : 8)); // its own line: three buttons side by side do not fit a phone-width row
-        }
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
         String label = n.automatic ? "automatic" : "agent";
         SpannableString status = new SpannableString("\u25CF " + label);
@@ -322,7 +304,7 @@ final class GeminiNotesScreen extends PollingScreen {
         return swipeable(n, row);
     }
 
-    /** A swipe left deletes the note with no second tap: the Undo bar is the safety net. The Delete buttons stay for those who cannot swipe. */
+    /** A swipe left deletes the note with no second tap: the Undo bar is the safety net. */
     private View swipeable(GeminiNotesLogic.Note n, View row) {
         TextView back = UiKit.text(host, "Delete", 14, p.text, true);
         back.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
