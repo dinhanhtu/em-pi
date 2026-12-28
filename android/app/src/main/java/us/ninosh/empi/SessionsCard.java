@@ -1,0 +1,39 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+
+/** One past session: project, where it is open now, agent, title, size and cost; a tap opens it, a button opens the pane it is in. */
+final class SessionsCard {
+    private SessionsCard() {}
+
+    static View build(Activity host, Palette p, SessionsLogic.Session s, SessionsLogic.Open at, long now, SessionsScreen.Hooks hooks) {
+        LinearLayout card = UiKit.column(host);
+        card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        int pad = UiKit.dp(host, 12);
+        card.setPadding(pad, pad - UiKit.dp(host, 2), pad, pad - UiKit.dp(host, 2));
+        LinearLayout top = UiKit.row(host);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams grow = UiKit.lp(0, -2, 0, 0, 0, 0);
+        grow.weight = 1;
+        top.addView(UiKit.text(host, s.project, 14, p.text, true), grow);
+        String tag = (at != null ? "open now \u00b7 " : "") + s.agent + (SessionsLogic.isAgent(s, "alibaba") ? " \u00b7 alibaba" : "");
+        top.addView(UiKit.text(host, tag, 12, at != null ? p.accentText : p.muted, false));
+        card.addView(top);
+        card.addView(UiKit.text(host, s.title, 14, p.text, false), UiKit.wide(host, 2));
+        card.addView(UiKit.text(host, SessionsLogic.sub(s, now), 12, p.muted, false), UiKit.wide(host, 2));
+        if (DashboardLink.validView("session/" + s.id)) {
+            card.setClickable(true);
+            card.setContentDescription("Open session " + s.title);
+            card.setOnClickListener(v -> hooks.openSession(s.id));
+        }
+        if (at != null && PaneIds.valid(at.paneId)) {
+            Button pane = UiKit.button(host, p, "Open the pane \u00b7 " + at.label, UiKit.PLAIN, v -> hooks.openPane(at.paneId));
+            card.addView(pane, UiKit.wide(host, 6));
+        }
+        return card;
+    }
+}

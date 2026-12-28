@@ -33,6 +33,9 @@ final class PaneListBar {
         /** The "Devices" chip: the paired devices and the connection. */
         void openDevices();
 
+        /** The "Sessions" chip: past agent sessions, newest first. */
+        void openSessions();
+
         /** The "Pinned" chip: every pinned message of every session. */
         void openPins();
     }
@@ -152,6 +155,7 @@ final class PaneListBar {
         filters.add(chip("Pinned", false, v -> cb.openPins()));
         filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));
+        filters.add(chip("Sessions", false, v -> cb.openSessions()));
         filters.add(chip("Devices", false, v -> cb.openDevices()));
         filters.add(chip("+ Project", false, v -> cb.openProjects()));
     }

@@ -44,6 +44,7 @@ public final class NativeHomeActivity extends Activity {
     private TasksScreen tasks;
     private AlertsScreen alerts;
     private DevicesScreen devices;
+    private SessionsScreen sessions;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -84,22 +85,27 @@ public final class NativeHomeActivity extends Activity {
         panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
             @Override
             public void openProjects() {
-                openProjects();
+                NativeHomeActivity.this.openProjects();
             }
 
             @Override
             public void openTasks() {
-                openTasks();
+                NativeHomeActivity.this.openTasks();
             }
 
             @Override
             public void openAlerts() {
-                openAlerts();
+                NativeHomeActivity.this.openAlerts();
             }
 
             @Override
             public void openDevices() {
-                openDevices();
+                NativeHomeActivity.this.openDevices();
+            }
+
+            @Override
+            public void openSessions() {
+                NativeHomeActivity.this.openSessions();
             }
 
             @Override
@@ -207,6 +213,26 @@ public final class NativeHomeActivity extends Activity {
         });
         devices.view().setVisibility(View.GONE);
         content.addView(devices.view());
+        sessions = new SessionsScreen(this, p, new SessionsScreen.Hooks() {
+            @Override
+            public void back() {
+                closeSessions();
+            }
+
+            @Override
+            public void openPane(String id) {
+                closeSessions();
+                NativeHomeActivity.this.openPane(id);
+            }
+
+            @Override
+            public void openSession(String id) {
+                closeSessions();
+                openDashboard(DashboardLink.EXTRA_VIEW, "session/" + id);
+            }
+        });
+        sessions.view().setVisibility(View.GONE);
+        content.addView(sessions.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -285,6 +311,12 @@ public final class NativeHomeActivity extends Activity {
                     openDevices();
                     break;
                 }
+                if (tap.value.equals("sessions")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openSessions();
+                    break;
+                }
                 openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
                 break;
             default:
@@ -310,6 +342,7 @@ public final class NativeHomeActivity extends Activity {
         else if (tasksOpen()) tasks.show();
         else if (alertsOpen()) alerts.show();
         else if (devicesOpen()) devices.show();
+        else if (sessionsOpen()) sessions.show();
         else current.show();
     }
 
@@ -332,6 +365,8 @@ public final class NativeHomeActivity extends Activity {
             closeAlerts();
         } else if (devicesOpen()) {
             closeDevices();
+        } else if (sessionsOpen()) {
+            closeSessions();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -350,6 +385,7 @@ public final class NativeHomeActivity extends Activity {
         if (tasks != null) tasks.hide();
         if (alerts != null) alerts.hide();
         if (devices != null) devices.hide();
+        if (sessions != null) sessions.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -424,6 +460,7 @@ public final class NativeHomeActivity extends Activity {
         tasks.relook(p);
         alerts.relook(p);
         devices.relook(p);
+        sessions.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -510,6 +547,30 @@ public final class NativeHomeActivity extends Activity {
         if (tasksOpen()) closeTasks();
         if (alertsOpen()) closeAlerts();
         if (devicesOpen()) closeDevices();
+        if (sessionsOpen()) closeSessions();
+    }
+
+    private boolean sessionsOpen() {
+        return sessions != null && sessions.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** Past agent sessions, newest first, over the tabs; its Back button is the way out. */
+    private void openSessions() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        sessions.view().setVisibility(View.VISIBLE);
+        Usage.screen("sessions");
+        if (resumed) sessions.show();
+    }
+
+    private void closeSessions() {
+        sessions.hide();
+        sessions.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
     }
 
     private boolean devicesOpen() {

@@ -9,7 +9,7 @@ final class DashboardLink {
     private DashboardLink() {}
 
     static boolean validView(String view) {
-        if ("stats".equals(view) || "inbox".equals(view) || "projects".equals(view) || "tasks".equals(view) || "alerts".equals(view) || "devices".equals(view) || "monitor".equals(view)) return true;
+        if ("stats".equals(view) || "inbox".equals(view) || "projects".equals(view) || "tasks".equals(view) || "alerts".equals(view) || "devices".equals(view) || "sessions".equals(view) || "monitor".equals(view)) return true;
         return place(view) != null;
     }
 

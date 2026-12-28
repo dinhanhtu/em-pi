@@ -35,6 +35,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         /** The "Devices" chip: the paired devices and the connection. */
         void openDevices();
 
+        /** The "Sessions" chip: past agent sessions, newest first. */
+        void openSessions();
+
         /** The "Pinned" chip: the list of every pinned message. */
         void openPins();
     }
@@ -81,6 +84,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public void openDevices() {}
+
+            @Override
+            public void openSessions() {}
 
             @Override
             public void openPins() {}
@@ -161,6 +167,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openDevices() {
                 hooks.openDevices();
+            }
+
+            @Override
+            public void openSessions() {
+                hooks.openSessions();
             }
 
             @Override
