@@ -1,8 +1,7 @@
-process.env.EM_PI_USAGE = "0";
-(globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-import { afterAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { handleWording } from "../wording-routes.ts";
 import { rewriteDraft, type Run } from "../wording.ts";
+import type { Post } from "../web/src/types/post.ts";
 import { canUndo, rewordDraft } from "../web/src/wordingLogic.ts";
 
 const TOKEN = "test-tok";
@@ -57,19 +56,18 @@ describe("undo", () => {
 });
 
 describe("rewordDraft", () => {
-  const realFetch = globalThis.fetch;
-  afterAll(() => { globalThis.fetch = realFetch; });
   test("posts the draft with the chosen tone and gives back the rewrite", async () => {
-    let sent: unknown = null;
-    globalThis.fetch = (async (_u: unknown, init?: RequestInit) => {
-      sent = JSON.parse(String(init?.body));
-      return new Response(JSON.stringify({ ok: true, text: "Hello." }), { headers: { "content-type": "application/json" } });
-    }) as unknown as typeof fetch;
-    expect(await rewordDraft("hi", "friendly")).toBe("Hello.");
-    expect(sent).toEqual({ text: "hi", tone: "friendly" });
+    const sent: unknown[] = [];
+    const post = (async (url: string, data: unknown) => { sent.push({ url, data }); return { ok: true, text: "Hello." }; }) as unknown as Post;
+    expect(await rewordDraft(post, "hi", "friendly")).toBe("Hello.");
+    expect(sent).toEqual([{ url: "/api/wording", data: { text: "hi", tone: "friendly" } }]);
   });
   test("the server's reason is thrown for the box to show", async () => {
-    globalThis.fetch = (async () => new Response(JSON.stringify({ ok: false, error: "The wording helper took too long." }), { status: 502, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
-    await expect(rewordDraft("hi", "neutral")).rejects.toThrow("took too long");
+    const post = (async () => { throw new Error("The wording helper took too long."); }) as unknown as Post;
+    await expect(rewordDraft(post, "hi", "neutral")).rejects.toThrow("took too long");
+  });
+  test("an empty rewrite is an error, not a blank draft", async () => {
+    const post = (async () => ({ ok: true })) as unknown as Post;
+    await expect(rewordDraft(post, "hi", "neutral")).rejects.toThrow("returned nothing");
   });
 });

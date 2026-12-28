@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { post } from "./api.ts";
 import { translateText } from "./translateLogic.ts";
 
 /**
@@ -12,7 +13,7 @@ export function useVi(text: string, project: string | undefined): { on: boolean;
   useEffect(() => {
     if (!on || !project || out?.src === text) return;
     let dead = false;
-    void translateText(text, project).then((t) => {
+    void translateText(post, text, project).then((t) => {
       if (dead) return;
       if (t) setOut({ src: text, vi: t });
       else setOn(false);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { post } from "../api.ts";
 import { useStoredChoice } from "../hooks.ts";
 import { canUndo, rewordDraft } from "../wordingLogic.ts";
 import { DEFAULT_TONE, TONES, type Tone } from "../wordingTones.ts";
@@ -31,7 +32,7 @@ export function WordingButton({ text, onText, disabled, onError, maxLength }: { 
     setTone(t);
     setBusy(true);
     try {
-      const after = await rewordDraft(text, t);
+      const after = await rewordDraft(post, text, t);
       if (maxLength !== undefined && after.length > maxLength) onError(`The reworded text is over the ${maxLength}-character limit of this box.`);
       else if (after !== text) {
         setDone({ before: text, after });
