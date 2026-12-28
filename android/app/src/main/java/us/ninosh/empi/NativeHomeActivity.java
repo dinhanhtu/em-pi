@@ -47,6 +47,7 @@ public final class NativeHomeActivity extends Activity {
     private SessionsScreen sessions;
     private MonitorScreen monitor;
     private PcScreen pc;
+    private ConsoleScreen console;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -118,6 +119,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openPc() {
                 NativeHomeActivity.this.openPc();
+            }
+
+            @Override
+            public void openConsole() {
+                NativeHomeActivity.this.openConsole();
             }
 
             @Override
@@ -208,6 +214,7 @@ public final class NativeHomeActivity extends Activity {
                 else if ("inbox".equals(view)) select(inbox);
                 else if ("monitor".equals(view)) openMonitor();
                 else if ("pc".equals(view)) openPc();
+                else if ("console".equals(view)) openConsole();
                 else openDashboard(DashboardLink.EXTRA_VIEW, view);
             }
         });
@@ -287,6 +294,20 @@ public final class NativeHomeActivity extends Activity {
         });
         pc.view().setVisibility(View.GONE);
         content.addView(pc.view());
+        console = new ConsoleScreen(this, p, new ConsoleScreen.Hooks() {
+            @Override
+            public void back() {
+                closeConsole();
+            }
+
+            @Override
+            public void openWeb() {
+                closeConsole();
+                openDashboard(DashboardLink.EXTRA_VIEW, "console");
+            }
+        });
+        console.view().setVisibility(View.GONE);
+        content.addView(console.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -377,6 +398,12 @@ public final class NativeHomeActivity extends Activity {
                     openPc();
                     break;
                 }
+                if (tap.value.equals("console")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openConsole();
+                    break;
+                }
                 if (tap.value.equals("sessions")) {
                     closeOverlays();
                     if (pane != null) closePane();
@@ -411,6 +438,7 @@ public final class NativeHomeActivity extends Activity {
         else if (sessionsOpen()) sessions.show();
         else if (monitorOpen()) monitor.show();
         else if (pcOpen()) pc.show();
+        else if (consoleOpen()) console.show();
         else current.show();
     }
 
@@ -439,6 +467,8 @@ public final class NativeHomeActivity extends Activity {
             closeMonitor();
         } else if (pcOpen()) {
             closePc();
+        } else if (consoleOpen()) {
+            closeConsole();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -460,6 +490,7 @@ public final class NativeHomeActivity extends Activity {
         if (sessions != null) sessions.hide();
         if (monitor != null) monitor.hide();
         if (pc != null) pc.hide();
+        if (console != null) console.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -537,6 +568,7 @@ public final class NativeHomeActivity extends Activity {
         sessions.relook(p);
         monitor.relook(p);
         pc.relook(p);
+        console.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -626,6 +658,7 @@ public final class NativeHomeActivity extends Activity {
         if (sessionsOpen()) closeSessions();
         if (monitorOpen()) closeMonitor();
         if (pcOpen()) closePc();
+        if (consoleOpen()) closeConsole();
     }
 
     private boolean monitorOpen() {
@@ -645,6 +678,29 @@ public final class NativeHomeActivity extends Activity {
     private void closeMonitor() {
         monitor.hide();
         monitor.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
+    }
+
+    private boolean consoleOpen() {
+        return console != null && console.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** A command in a project folder of this PC, over the tabs; its Back button is the way out. */
+    private void openConsole() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        console.view().setVisibility(View.VISIBLE);
+        Usage.screen("console");
+        if (resumed) console.show();
+    }
+
+    private void closeConsole() {
+        console.hide();
+        console.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());

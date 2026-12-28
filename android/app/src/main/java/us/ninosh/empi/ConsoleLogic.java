@@ -1,0 +1,159 @@
+package us.ninosh.empi;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** What the Console screen reads and says: the runs of `GET .../console`, their status line, the history and the request bodies (web consoleLogic.ts). */
+final class ConsoleLogic {
+    static final String LAST_KEY = "em-pi.global-console.project";
+    static final int MAX_COMMAND = 4000;
+    /** Short pieces a phone keyboard makes awkward to type (web SNIPPETS). */
+    static final String[] SNIPPETS = {"|", "/", "~", "-", "--", "&&", ">", "$", "*", "\"", "'", ".", "../", "2>&1"};
+
+    private ConsoleLogic() {}
+
+    /** One command and what it printed so far; `ended` and `exit` are -1 while it runs. */
+    static final class Run {
+        final String id;
+        final String command;
+        final long started;
+        final long ended;
+        final int exit;
+        final String output;
+        final boolean pinned;
+        final boolean shortened;
+
+        Run(JSONObject o) throws JSONException {
+            id = o.getString("id");
+            command = o.getString("command");
+            started = o.getLong("started");
+            ended = o.isNull("ended") ? -1 : o.getLong("ended");
+            exit = o.isNull("exit") ? -1 : o.getInt("exit");
+            output = o.optString("output", "");
+            pinned = o.optBoolean("pinned");
+            shortened = o.optBoolean("shortened");
+        }
+
+        boolean running() {
+            return ended < 0;
+        }
+    }
+
+    /** The runs newest first, since the command box is above them. */
+    static final class Listing {
+        final List<Run> runs = new ArrayList<>();
+        String cwd = "";
+
+        Listing(String json) throws JSONException {
+            JSONObject o = new JSONObject(json);
+            cwd = o.optString("cwd", "");
+            JSONArray a = o.getJSONArray("runs");
+            for (int i = a.length() - 1; i >= 0; i--) runs.add(new Run(a.getJSONObject(i)));
+        }
+
+        boolean anyRunning() {
+            for (Run r : runs) if (r.running()) return true;
+            return false;
+        }
+
+        Run find(String id) {
+            for (Run r : runs) if (r.id.equals(id)) return r;
+            return null;
+        }
+    }
+
+    static Run one(String json) throws JSONException {
+        return new Run(new JSONObject(json).getJSONObject("run"));
+    }
+
+    static List<String> projectNames(String json) throws JSONException {
+        JSONArray a = new JSONObject(json).getJSONArray("projects");
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i).getString("name"));
+        return out;
+    }
+
+    /** The project last used first, the rest as the server lists them. */
+    static List<String> order(List<String> names, String last) {
+        List<String> out = new ArrayList<>(names);
+        if (out.remove(last)) out.add(0, last);
+        return out;
+    }
+
+    static String base(String project) {
+        try {
+            return "/api/projects/" + URLEncoder.encode(project, "UTF-8").replace("+", "%20") + "/console";
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static boolean canRun(String line) {
+        String t = line.trim();
+        return !t.isEmpty() && t.length() <= MAX_COMMAND;
+    }
+
+    static String commandBody(String line) throws JSONException {
+        return new JSONObject().put("command", line.trim()).toString();
+    }
+
+    /** One line for the command's input, or the ^C and end-of-input keys. */
+    static String lineBody(String line) throws JSONException {
+        return new JSONObject().put("line", line).toString();
+    }
+
+    static String keyBody(String key) throws JSONException {
+        return new JSONObject().put(key, true).toString();
+    }
+
+    static String pinBody(boolean pinned) throws JSONException {
+        return new JSONObject().put("pinned", pinned).toString();
+    }
+
+    /** "3.2 s" under a minute (one decimal under 10), then "1m 05s". */
+    static String took(long ms) {
+        long s = Math.max(0, ms) / 1000;
+        if (ms < 10_000) return String.format(Locale.US, "%.1f s", Math.max(0, ms) / 1000.0);
+        if (s < 60) return s + " s";
+        return (s / 60) + "m " + String.format(Locale.US, "%02d", s % 60) + "s";
+    }
+
+    static String status(Run r, long now) {
+        if (r.running()) return "running " + took(now - r.started);
+        String t = took(r.ended - r.started);
+        return r.exit == 0 ? "done \u00b7 " + t : "exit " + r.exit + " \u00b7 " + t;
+    }
+
+    /** The commands newest first, each once, for stepping with the arrows. */
+    static List<String> history(List<Run> runsNewestFirst) {
+        List<String> out = new ArrayList<>();
+        for (Run r : runsNewestFirst) if (!out.contains(r.command)) out.add(r.command);
+        return out;
+    }
+
+    /** From `at` (-1 is the line being typed), older with `by` 1 and back with -1; the result is the new position. */
+    static int step(int at, int by, int size) {
+        return Math.max(-1, Math.min(size - 1, at + by));
+    }
+
+    /** The output without colour codes, as the Copy button puts it on the clipboard. */
+    static String plain(String output) {
+        StringBuilder sb = new StringBuilder();
+        for (PaneTermAnsi.Span s : PaneTermAnsi.parse(output, false)) sb.append(s.text);
+        return sb.toString();
+    }
+
+    /** A refusal came from the server; anything else means it was not reached. */
+    static String words(IOException e) {
+        if (e instanceof NativeApi.Refusal) return e.getMessage();
+        return "Not reachable. " + (e.getMessage() == null ? "" : e.getMessage());
+    }
+}

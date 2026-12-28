@@ -35,7 +35,7 @@ takes deep links). Its tabs:
   agent's last message when opened (on), and each new message is read in turn while it stays open (off).
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions, Monitor, This PC or Devices; other views
+  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks, Alerts, Sessions, Monitor, This PC, Console or Devices; other views
   (a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
@@ -86,6 +86,13 @@ takes deep links). Its tabs:
   the System card (CPU, memory, hottest sensor, battery, network and what is slowing the PC; one read takes the PC about 2 s, so it is asked every 10 s) (`PcLogic`,
   tested in `PcLogicTest`). A slider is sent when released and a poll does not move it while it is held. Not carried over, a button opens the dashboard's page:
   pairing phones, the WiFi scan and the lock time.
+  The Console screen (`ConsoleScreen`, web GlobalConsole.tsx; the pane list's "Console" chip, an overlay with Back) runs a command in a project folder of the PC
+  (the spinner remembers the last folder; the server runs it with the host shell) and lists the runs newest first, since the command box is above them, read every
+  second: the command, `running 3.2 s` / `done · 1.2 s` / `exit 2 · 1.2 s`, and the output with its colours. Each run has Stop (while it runs), Hide output, Show all
+  output (the list carries only the last 8000 characters), Copy, Rerun, Edit (back into the box), Pin and Remove; Clear log removes what is not pinned. The arrows
+  step through past commands and a key row types `| / ~ - -- && > $ * " ' . ../ 2>&1`; while a command runs, a line answers it (its standard input) and ^C interrupts it
+  (`ConsoleLogic`, tested in `ConsoleLogicTest`). Not carried over, a button opens the dashboard's Console: the terminal view, find in the output, share links,
+  labels, uploads and the ghost autocomplete. A pane's own Console is still the dashboard's.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.

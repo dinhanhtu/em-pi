@@ -42,6 +42,9 @@ final class PaneListBar {
         /** The "This PC" chip: volume, brightness, lock and the screen of the PC. */
         void openPc();
 
+        /** The "Console" chip: a command in a project folder of this PC. */
+        void openConsole();
+
         /** The "Pinned" chip: every pinned message of every session. */
         void openPins();
     }
@@ -163,6 +166,7 @@ final class PaneListBar {
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));
         filters.add(chip("Monitor", false, v -> cb.openMonitor()));
         filters.add(chip("This PC", false, v -> cb.openPc()));
+        filters.add(chip("Console", false, v -> cb.openConsole()));
         filters.add(chip("Sessions", false, v -> cb.openSessions()));
         filters.add(chip("Devices", false, v -> cb.openDevices()));
         filters.add(chip("+ Project", false, v -> cb.openProjects()));
