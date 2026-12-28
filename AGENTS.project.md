@@ -129,3 +129,11 @@ All agents write to ai-hub shared memory with these conventions:
 3. Never bypass spec gates — if sdd-validate fails, stop and report.
 4. All inter-agent state flows through project-hub MCP, never through
    ad-hoc files outside specs/ or the active worktree.
+
+### Reporting to Gemini
+
+When you finish a task, find something the person should know, or need a decision, leave one short note for Gemini:
+
+    em report "what you finished, found or need decided"
+
+`em gemini "..."` does the same. Keep it to a few lines (4000 characters at most) and put no secrets in it. Gemini reads the notes when the person asks; nothing is pushed to it, so do not wait for a reply. `em report` with no text is still the project health report.
