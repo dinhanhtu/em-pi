@@ -9,8 +9,8 @@ import org.json.JSONException;
 
 /**
  * One pane's Git page (web GitView.tsx): the branch and what is ahead or behind, Fetch, Pull and Push, the branches, the
- * changed files with Stage and Unstage and a commit box, and the History of commits. Docs, and the history's path and date
- * filters, stay on the dashboard.
+ * changed files with Stage and Unstage and a commit box, the History of commits and the project's Markdown Docs. Diagram
+ * pages and the commit message's ghost autocomplete stay on the dashboard.
  */
 final class GitScreen extends PollingScreen {
     private static final long PERIOD_MS = 4000;
@@ -18,7 +18,7 @@ final class GitScreen extends PollingScreen {
     interface Hooks {
         void back();
 
-        /** The dashboard's own page for this pane's Git, for Docs. */
+        /** The dashboard's own page for this pane's Git, for diagram pages and the commit message's help. */
         void openWeb(String view);
     }
 
@@ -29,19 +29,20 @@ final class GitScreen extends PollingScreen {
     private GitLogic.Repo repo;
     private boolean loaded;
     private boolean busy;
-    private boolean history;
+    private String tab = GitDocsLogic.CHANGES;
     private String raw = "";
     private TextView title;
     private TextView line;
     private TextView meta;
     private TextView status;
     private TextView empty;
-    private LinearLayout tabs;
+    private GitTabs tabs;
     private LinearLayout controls;
     private GitChangesTab changes;
     private GitSyncRow sync;
     private GitBranchesPanel branches;
     private GitHistory log;
+    private GitDocs docs;
 
     GitScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
@@ -64,7 +65,7 @@ final class GitScreen extends PollingScreen {
         busy = false;
         raw = "";
         diffs = new GitDiffs(host);
-        history = "history".equals(PaneListPrefs.text(host, GitLogic.TAB_KEY, "changes"));
+        tab = GitDocsLogic.tab(PaneListPrefs.text(host, GitLogic.TAB_KEY, GitDocsLogic.CHANGES));
         build();
     }
 
@@ -110,25 +111,20 @@ final class GitScreen extends PollingScreen {
         });
         controls.addView(sync.view, UiKit.wide(host, 8));
         controls.addView(branches.view, UiKit.wide(host, 6));
-        tabs = UiKit.row(host);
-        controls.addView(tabs, UiKit.wide(host, 8));
+        tabs = new GitTabs(host, p, this::pick);
+        controls.addView(tabs.view, UiKit.wide(host, 8));
         changes = new GitChangesTab(host, p, "git-commit:" + paneId, message -> act(GitLogic.commit(message), changes::sent), this::render);
         controls.addView(changes.view, UiKit.wide(host, 0));
         log = new GitHistory(host, p, base);
         controls.addView(log.view, UiKit.wide(host, 6));
-        column.addView(UiKit.button(host, p, "Docs on the dashboard", UiKit.PLAIN, v -> hooks.openWeb("git/" + paneId)), UiKit.wide(host, 14));
+        docs = new GitDocs(host, p, base);
+        controls.addView(docs.view, UiKit.wide(host, 6));
+        column.addView(UiKit.button(host, p, "Diagram pages and commit help on the dashboard", UiKit.PLAIN, v -> hooks.openWeb("git/" + paneId)), UiKit.wide(host, 14));
     }
 
-
-    private void drawTabs() {
-        tabs.removeAllViews();
-        tabs.addView(UiKit.button(host, p, "Changes", history ? UiKit.PLAIN : UiKit.PRIMARY, v -> pick(false)), UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 8), 0));
-        tabs.addView(UiKit.button(host, p, "History", history ? UiKit.PRIMARY : UiKit.PLAIN, v -> pick(true)));
-    }
-
-    private void pick(boolean toHistory) {
-        history = toHistory;
-        PaneListPrefs.setText(host, GitLogic.TAB_KEY, history ? "history" : "changes");
+    private void pick(String next) {
+        tab = next;
+        PaneListPrefs.setText(host, GitLogic.TAB_KEY, tab);
         render();
     }
 
@@ -166,11 +162,14 @@ final class GitScreen extends PollingScreen {
         line.setText(GitLogic.branchLine(repo));
         meta.setText(GitLogic.remoteLines(repo));
         sync.update(repo, busy);
-        drawTabs();
-        changes.view.setVisibility(history ? View.GONE : View.VISIBLE);
-        if (history) log.show();
+        tabs.show(tab);
+        boolean onChanges = GitDocsLogic.CHANGES.equals(tab);
+        changes.view.setVisibility(onChanges ? View.VISIBLE : View.GONE);
+        if (GitDocsLogic.HISTORY.equals(tab)) log.show();
         else log.hide();
-        if (!history) changes.render(repo, diffs, base, raw, busy, GitChanges.sending(body -> act(body, null)), this::render);
+        if (GitDocsLogic.DOCS.equals(tab)) docs.show();
+        else docs.hide();
+        if (onChanges) changes.render(repo, diffs, base, raw, busy, GitChanges.sending(body -> act(body, null)), this::render);
     }
 
     /** Sends one action; the files and the diffs are read again whether git did it or not. */
