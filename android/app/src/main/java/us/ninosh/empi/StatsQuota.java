@@ -1,0 +1,63 @@
+package us.ninosh.empi;
+
+import android.app.Activity;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.List;
+
+/** The Stats quota strip (web QuotaStrip): one line of the tightest window per provider, opening to every meter and reset time. */
+final class StatsQuota {
+    private StatsQuota() {}
+
+    /** Null with nothing to show. `fetchedAt` is unix seconds, or 0. */
+    static View view(Activity host, Palette p, JSONArray providers, long fetchedAt, boolean open, Runnable toggle) {
+        List<String[]> worst = StatsLogic.quotaWorst(providers);
+        if (worst.isEmpty()) return null;
+        Card card = new Card(host);
+        card.style(p, p.border, 0, false);
+        SpannableStringBuilder line = new SpannableStringBuilder("Quota");
+        for (String[] w : worst) {
+            line.append(" \u00b7 ").append(w[0]).append(' ');
+            int from = line.length();
+            line.append(w[1]);
+            int tone = Integer.parseInt(w[2]);
+            if (tone != PaneHeadFormat.OK) line.setSpan(new ForegroundColorSpan(tone == PaneHeadFormat.BAD ? p.bad : p.warn), from, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        line.append(open ? "  \u25b4" : "  \u25be");
+        TextView sum = UiKit.text(host, line, 14, p.text, false);
+        sum.setPadding(0, UiKit.dp(host, 6), 0, UiKit.dp(host, 6));
+        sum.setOnClickListener(v -> toggle.run());
+        sum.setContentDescription("AI quota remaining. " + (open ? "Hide the quota bars" : "Show quota bars and reset times"));
+        card.body.addView(sum);
+        long now = System.currentTimeMillis();
+        for (int i = 0; open && i < providers.length(); i++) {
+            JSONObject pr = providers.optJSONObject(i);
+            JSONArray ws = pr == null ? null : pr.optJSONArray("windows");
+            if (ws == null || ws.length() == 0) continue;
+            LinearLayout box = UiKit.column(host);
+            String stale = pr.has("staleAt") ? "  stale \u00b7 read " + PaneOrder.timeAgo(pr.optLong("staleAt") * 1000, now) + " ago" : "";
+            box.addView(UiKit.text(host, pr.optString("label") + stale, 13, p.text, true));
+            for (int j = 0; j < ws.length(); j++) {
+                JSONObject w = ws.optJSONObject(j);
+                double rem = w.optDouble("remaining", 0);
+                long resets = w.isNull("resetsAt") ? 0 : w.optLong("resetsAt", 0);
+                String key = w.isNull("label") ? w.optString("key") : w.optString("label");
+                String figure = (rem < 10 ? String.format(java.util.Locale.ROOT, "%.1f", rem) : String.valueOf(Math.round(rem))) + "%";
+                box.addView(PaneHeadMeter.row(host, p, key, rem, PaneHeadFormat.quotaTone(rem), figure, resets > 0 ? "resets in " + PaneHeadFormat.resetLabel(resets, now) : ""));
+            }
+            card.body.addView(box, UiKit.wide(host, 6));
+        }
+        if (fetchedAt > 0 && now - fetchedAt * 1000 > 300_000) {
+            card.body.addView(UiKit.text(host, "Quota cache is " + PaneOrder.timeAgo(fetchedAt * 1000, now) + " old", 12, p.muted, false));
+        }
+        return card;
+    }
+}

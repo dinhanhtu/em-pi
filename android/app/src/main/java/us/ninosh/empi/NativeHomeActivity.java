@@ -38,6 +38,7 @@ public final class NativeHomeActivity extends Activity {
     private FrameLayout content;
     private PanesScreen panes;
     private InboxScreen inbox;
+    private StatsScreen stats;
     private PinsFlow pins;
     private PollingScreen current;
     private PaneScreen pane;
@@ -112,6 +113,8 @@ public final class NativeHomeActivity extends Activity {
         inbox = new InboxScreen(this, p, view -> openDashboard(DashboardLink.EXTRA_VIEW, view), this::tabs, this::openPane);
         content.addView(panes.view());
         content.addView(inbox.view());
+        stats = new StatsScreen(this, p);
+        content.addView(stats.view());
         pins = new PinsFlow(this, p, this::closePins);
         pins.view().setVisibility(View.GONE);
         content.addView(pins.view());
@@ -163,6 +166,12 @@ public final class NativeHomeActivity extends Activity {
                 select(inbox);
                 break;
             case DASHBOARD:
+                if (tap.value.equals("stats")) {
+                    if (pinsOpen()) closePins();
+                    if (pane != null) closePane();
+                    select(stats);
+                    break;
+                }
                 openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
                 break;
             default:
@@ -247,11 +256,16 @@ public final class NativeHomeActivity extends Activity {
     private void select(PollingScreen next) {
         if (current != null && resumed) current.hide();
         current = next;
-        Usage.screen(next == panes ? "panes" : "inbox");
+        Usage.screen(screenName());
         panes.view().setVisibility(next == panes ? View.VISIBLE : View.GONE);
         inbox.view().setVisibility(next == inbox ? View.VISIBLE : View.GONE);
+        stats.view().setVisibility(next == stats ? View.VISIBLE : View.GONE);
         if (resumed) next.show();
         tabs();
+    }
+
+    private String screenName() {
+        return current == panes ? "panes" : current == inbox ? "inbox" : "stats";
     }
 
     /** The backdrop: the aurora behind clear screens in the glass look, else the page colour. */
@@ -275,6 +289,7 @@ public final class NativeHomeActivity extends Activity {
         barColors();
         panes.relook(p);
         inbox.relook(p);
+        stats.relook(p);
         pins.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
@@ -302,12 +317,13 @@ public final class NativeHomeActivity extends Activity {
         String panesLabel = label("Panes", panes.badge());
         String inboxLabel = label("Inbox", inbox.badge());
         boolean classic = ClassicApp.on(this);
-        String key = panesLabel + "|" + inboxLabel + "|" + (current == panes) + "|" + classic;
+        String key = panesLabel + "|" + inboxLabel + "|" + (current == panes) + "|" + (current == stats) + "|" + classic;
         if (key.equals(barKey)) return;
         barKey = key;
         bar.removeAllViews();
         tab(panesLabel, current == panes, v -> select(panes));
         tab(inboxLabel, current == inbox, v -> select(inbox));
+        tab("Stats", current == stats, v -> select(stats));
         tab("Dashboard", false, v -> openDashboard(null, null));
         tab("Look", false, v -> Look.pick(this, this::applyLook));
         tab(classic ? "New app" : "Old app", false, v -> {
@@ -357,7 +373,7 @@ public final class NativeHomeActivity extends Activity {
         pins.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
-        Usage.screen(current == panes ? "panes" : "inbox");
+        Usage.screen(screenName());
         if (resumed) current.show();
     }
 
@@ -386,11 +402,17 @@ public final class NativeHomeActivity extends Activity {
 
             @Override
             public void dashboard(String view) {
-                openDashboard(DashboardLink.EXTRA_VIEW, view);
+                if (!"stats".equals(view)) {
+                    openDashboard(DashboardLink.EXTRA_VIEW, view);
+                    return;
+                }
+                closePane();
+                select(stats);
             }
         });
         panes.view().setVisibility(View.GONE);
         inbox.view().setVisibility(View.GONE);
+        stats.view().setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
         content.addView(pane.view());
         Usage.screen("pane");
