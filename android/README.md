@@ -67,7 +67,10 @@ takes deep links). Its tabs:
   The Devices screen (`DevicesScreen`, web Devices.tsx; the pane list's "Devices" chip, an overlay with Back) reads `/api/devices` and `/api/public-url` every 15 s:
   how this phone reaches the server (This PC, Tailscale, Public tunnel with the hint to try the tailnet address, Local network), the paired devices with when
   each paired and was last seen, Revoke after a question (this device warns that it signs itself out) and Revoke the other N (`DevicesLogic`, tested in
-  `DevicesLogicTest`). Not carried over: the pairing QR code (no QR drawing in the app) and the notification settings: a button opens the dashboard's Devices page for those.
+  `DevicesLogicTest`). A "Notifications" section (`NotifySettings`, `DigestPanel`, web NotifyPrefs.tsx and DigestSettings.tsx) holds this app's switch (starts or stops
+  the background connection), the kinds this phone shows and its quiet hours (kept in the app and read by `NotifyFilter`), the daily summary with its time, "Send now" and
+  cost limits, and the quota warning level (both saved on the server at once; `NotifyPrefsLogic`, tested in `NotifyPrefsLogicTest`). Not carried over: the pairing QR code
+  (no QR drawing in the app): a button opens the dashboard's Devices page for it.
   The Sessions screen (`SessionsScreen`, web Sessions.tsx; the pane list's "Sessions" chip, an overlay with Back) reads `/api/sessions?children=0` and
   `/api/sessions/open` every 10 s: past omp, agy and Claude Code sessions newest first under day headings, a search over title, project and folder,
   agent chips (All, omp, agy, claude, alibaba) with counts, "Open now" and "Routines" (pick one routine when several), "Clear filters", the totals line and

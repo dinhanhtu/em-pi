@@ -15,15 +15,18 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.List;
 
-/** The devices paired with the server, and how this phone reaches it; each can be signed out (web Devices.tsx). Pairing another device needs a QR code, so that stays on the web page. */
+/** The devices paired with the server, how this phone reaches it and its notification settings; each device can be signed out (web Devices.tsx). Pairing another device needs a QR code, so that stays on the web page. */
 final class DevicesScreen extends PollingScreen {
     private static final long PERIOD_MS = 15000;
 
     interface Hooks {
         void back();
 
-        /** The dashboard's Devices page: the pairing QR code and the notification settings live there. */
+        /** The dashboard's Devices page: the pairing QR code lives there. */
         void openWeb();
+
+        /** Turns this app's notifications on or off: the background connection starts or stops. */
+        void setNotifications(boolean on);
     }
 
     private final Hooks hooks;
@@ -32,6 +35,7 @@ final class DevicesScreen extends PollingScreen {
     private String raw = "";
     private TextView error;
     private LinearLayout results;
+    private NotifySettings settings;
 
     DevicesScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
@@ -55,9 +59,13 @@ final class DevicesScreen extends PollingScreen {
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         column.addView(error, UiKit.wide(host, 6));
-        Button web = UiKit.button(host, p, "Pair a device or set notifications", UiKit.PLAIN, v -> hooks.openWeb());
+        Button web = UiKit.button(host, p, "Pair a device", UiKit.PLAIN, v -> hooks.openWeb());
         web.setContentDescription("Open the Devices page of the dashboard");
         column.addView(web, UiKit.wide(host, 10));
+        // Kept across polls and relooks: only its colours change, so an open section stays open.
+        if (settings == null) settings = new NotifySettings(host, p, hooks::setNotifications);
+        else settings.relook(p);
+        column.addView(settings.view(), UiKit.wide(host, 8));
         results = UiKit.column(host);
         column.addView(results, UiKit.wide(host, 8));
     }

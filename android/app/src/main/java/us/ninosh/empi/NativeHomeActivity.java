@@ -235,6 +235,13 @@ public final class NativeHomeActivity extends Activity {
                 closeDevices();
                 openDashboard(DashboardLink.EXTRA_VIEW, "devices");
             }
+
+            @Override
+            public void setNotifications(boolean on) {
+                Session.prefs(NativeHomeActivity.this).edit().putBoolean(Session.KEY_NOTIFY, on).apply();
+                if (on) startNotifications();
+                else EventService.stop(NativeHomeActivity.this);
+            }
         });
         devices.view().setVisibility(View.GONE);
         content.addView(devices.view());
@@ -334,12 +341,7 @@ public final class NativeHomeActivity extends Activity {
         barColors();
         select(panes);
 
-        if (Session.wanted(this)) {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
-            }
-            EventService.start(this);
-        }
+        startNotifications();
         // A recreated activity keeps its intent; the tap that started it must not reopen its pane.
         if (state == null && !classicLaunch(getIntent())) follow(getIntent());
     }
@@ -892,6 +894,15 @@ public final class NativeHomeActivity extends Activity {
         devices.view().setVisibility(View.VISIBLE);
         Usage.screen("devices");
         if (resumed) devices.show();
+    }
+
+    /** Starts the background connection that shows notifications, asking for the permission first on Android 13+. */
+    private void startNotifications() {
+        if (!Session.wanted(this)) return;
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+        }
+        EventService.start(this);
     }
 
     private void closeDevices() {
