@@ -23,6 +23,14 @@ final class BulkModelLogic {
         return i <= 0 ? "" : selector.substring(0, i);
     }
 
+    /** omp's models, then agy's when they were read: the web's `[...omp, ...agy]`. */
+    static List<String> withAgy(List<String> omp, List<String> agy) {
+        if (agy == null || agy.isEmpty()) return omp;
+        List<String> out = new ArrayList<>(omp);
+        out.addAll(agy);
+        return out;
+    }
+
     /** The models whose whole selector contains `query`, in the order omp listed them. */
     static List<String> matches(List<String> models, String query, int limit) {
         String q = query.trim().toLowerCase(Locale.ROOT);

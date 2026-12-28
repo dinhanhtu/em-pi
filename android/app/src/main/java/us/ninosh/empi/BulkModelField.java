@@ -23,6 +23,9 @@ import java.util.List;
 final class BulkModelField {
     private static List<String> cached;
     private static boolean asking;
+    // agy's models are a separate, optional ask, so the boxes that cannot use agy never wait for it
+    private static List<String> agyCached;
+    private static boolean askingAgy;
 
     final LinearLayout view;
     private final Activity host;
@@ -33,11 +36,18 @@ final class BulkModelField {
     private final LinearLayout rows;
     private boolean open;
     private boolean setting;
+    private final boolean withAgy;
     private final Runnable changed;
 
     /** `changed` runs after each edit of the text, so the form around the box can enable its button. */
     BulkModelField(Activity host, Palette p, String label, String placeholder, Runnable changed) {
+        this(host, p, label, placeholder, false, changed);
+    }
+
+    /** `withAgy` also offers agy's models, named "agy/<model>", after omp's. */
+    BulkModelField(Activity host, Palette p, String label, String placeholder, boolean withAgy, Runnable changed) {
         this.host = host;
+        this.withAgy = withAgy;
         this.p = p;
         this.changed = changed;
         view = UiKit.column(host);
@@ -108,32 +118,44 @@ final class BulkModelField {
     }
 
     private void load() {
-        if (cached != null || asking) return;
-        asking = true;
-        Bg.run(host, () -> {
-            JSONArray a = new org.json.JSONObject(NativeApi.get(host, "/api/routines/models")).getJSONArray("models");
-            List<String> out = new ArrayList<>();
-            for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
-            return out;
-        }, (models, e) -> {
-            asking = false;
-            // an unreachable list only costs the suggestions: any name omp takes still works typed
-            if (models != null) cached = models;
-            draw();
-        });
+        if (cached == null && !asking) {
+            asking = true;
+            Bg.run(host, () -> fetch("/api/routines/models"), (models, e) -> {
+                asking = false;
+                // an unreachable list only costs the suggestions: any name omp takes still works typed
+                if (models != null) cached = models;
+                draw();
+            });
+        }
+        if (withAgy && agyCached == null && !askingAgy) {
+            askingAgy = true;
+            Bg.run(host, () -> fetch("/api/routines/agy-models"), (models, e) -> {
+                askingAgy = false;
+                if (models != null) agyCached = models;
+                draw();
+            });
+        }
+    }
+
+    private List<String> fetch(String path) throws Exception {
+        JSONArray a = new org.json.JSONObject(NativeApi.get(host, path)).getJSONArray("models");
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        return out;
     }
 
     private void draw() {
-        boolean show = open && cached != null && !cached.isEmpty();
+        List<String> all = cached == null ? null : BulkModelLogic.withAgy(cached, withAgy ? agyCached : null);
+        boolean show = open && all != null && !all.isEmpty();
         pick.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) return;
         String now = value();
         chips.removeAllViews();
-        for (String prov : BulkModelLogic.providers(cached, 6)) {
+        for (String prov : BulkModelLogic.providers(all, 6)) {
             chips.addView(PaneListChips.chip(host, p, prov, BulkModelLogic.providerOf(now).equals(prov), v -> set(prov + "/")), UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, UiKit.dp(host, 8), 0));
         }
         rows.removeAllViews();
-        List<String> hits = BulkModelLogic.matches(cached, now, 20);
+        List<String> hits = BulkModelLogic.matches(all, now, 20);
         for (String m : hits) {
             String prov = BulkModelLogic.providerOf(m);
             TextView r = UiKit.text(host, (prov.isEmpty() ? "" : prov + "  ") + (prov.isEmpty() ? m : m.substring(prov.length() + 1)), 14, m.equals(now) ? p.accentText : p.text, m.equals(now));

@@ -86,7 +86,7 @@ takes deep links). Its tabs:
   set on the pane first, as on the web), Plan now / Plan again, Plan and run automatically / Stop auto run, "Plan settings" (the panes the plan is written for, the
   model, the daily time and Notify; a model typed there is saved before the plan is written), "Talk about the plan", and a card per project with its panes (a tap
   opens one, the activity strip sits under it) and board (`MonitorLogic`, `MonitorPlan`, `MonitorPlanText`, `MonitorPlanEdit`, `MonitorSettings`, `MonitorSendBox`,
-  tested in `MonitorLogicTest`, `MonitorPlanTest` and `MonitorPlanEditTest`). Not carried over: agy's models in the plan model's suggestions (any name still works typed).
+  tested in `MonitorLogicTest`, `MonitorPlanTest` and `MonitorPlanEditTest`). The plan model box also suggests agy's models (`agy/<model>`, `BulkModelField`).
   The This PC screen (`PcScreen`, web PcNode.tsx, which is only the pcnode panel in a frame; the pane list's "This PC" chip, an overlay with Back) reaches the
   sidecar through the dashboard's `/pcnode/*` proxy (it needs `EM_PCNODE_URL` on the server) and reads the levels and the lock every 5 s: the desktop (a shot on
   Refresh, a new one with every poll while Live is on), output and input volume with Mute, brightness, each monitor Turn off/on, "Listen 5 s" (the PC's microphone

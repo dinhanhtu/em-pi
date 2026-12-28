@@ -43,7 +43,7 @@ final class MonitorSettings {
         view.setPadding(pad, pad, pad, pad);
         scope = UiKit.column(host);
         view.addView(scope);
-        model = new BulkModelField(host, p, "Plan with (optional)", "omp's own default", this::edited);
+        model = new BulkModelField(host, p, "Plan with (optional)", "omp's own default", true, this::edited);
         view.addView(model.view, UiKit.wide(host, 8));
         enabled = box("Write it every day");
         view.addView(enabled, UiKit.wide(host, 6));

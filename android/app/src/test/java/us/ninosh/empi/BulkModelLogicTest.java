@@ -29,6 +29,17 @@ public class BulkModelLogicTest {
     }
 
     @Test
+    public void agyModelsFollowOmpsAndGetTheirOwnProviderChipAndMatch() {
+        List<String> all = BulkModelLogic.withAgy(MODELS, Arrays.asList("agy/gemini-3", "agy/claude-4"));
+        assertEquals(MODELS.size() + 2, all.size());
+        assertEquals("agy/gemini-3", all.get(MODELS.size()));
+        assertEquals(Collections.singletonList("agy/gemini-3"), BulkModelLogic.matches(all, "gemini", 5));
+        assertEquals(Arrays.asList("alibaba-token-plan", "anthropic", "agy", "openai", "local"), BulkModelLogic.providers(all, 5));
+        assertEquals(MODELS, BulkModelLogic.withAgy(MODELS, null));
+        assertEquals(MODELS, BulkModelLogic.withAgy(MODELS, Collections.<String>emptyList()));
+    }
+
+    @Test
     public void theTwoFavouriteProvidersLeadThenTheBiggest() {
         assertEquals(Arrays.asList("alibaba-token-plan", "anthropic", "openai"), BulkModelLogic.providers(MODELS, 3));
     }
