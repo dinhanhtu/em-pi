@@ -13,8 +13,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * The questions routines ask (the gates of mobile/web/src/views/Inbox.tsx), then the PC's notices and the routines. Autopilot stays in
- * the web dashboard, which the footer button opens.
+ * The questions routines ask (the gates of mobile/web/src/views/Inbox.tsx), then the PC's notices and the routines. The Autopilot card sits above them.
+ * The rest of the web Inbox (a routine's plan, steps, history and editing) stays in the dashboard, which the footer button opens.
  */
 final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private static final long PERIOD_MS = 5000;
@@ -35,6 +35,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private AckAllBar ackAll;
     private OsNoticesView pcNotices;
     private RoutinesView routines;
+    private AutopilotView autopilot;
     private InboxScope scope;
     private long scopeAt;
     private List<PaneInfo> paneList = new ArrayList<>();
@@ -62,6 +63,8 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(UiKit.button(host, p, "Refresh", UiKit.PLAIN, v -> refresh()));
         column.addView(bar, UiKit.wide(host, 4));
+        autopilot = new AutopilotView(host, p);
+        column.addView(autopilot.view(), UiKit.wide(host, 4));
         projects = new InboxProjectBar(host, p, () -> {
             order = null;
             render();
@@ -102,6 +105,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         });
         readProjects();
         pcNotices.fetch();
+        autopilot.fetch();
     }
 
     /** The agents working in a question's project show under it, so a question has a face; nothing to read while none is open. */
