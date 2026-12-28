@@ -31,6 +31,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private TextView empty;
     private List<String> order;
     private InboxProjectBar projects;
+    private AckAllBar ackAll;
     private InboxScope scope;
     private long scopeAt;
 
@@ -60,6 +61,8 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
             render();
         });
         column.addView(projects.view(), UiKit.wide(host, 4));
+        ackAll = new AckAllBar(host, p, this::refresh);
+        column.addView(ackAll.view(), UiKit.wide(host, 6));
 
         // a build only happens for a new look: the old cards carry the old colours, so they are made again by the next render
         if (list != null) list.removeAllViews();
@@ -113,6 +116,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         List<GateInfo> sorted = new ArrayList<>();
         for (GateInfo g : gates) if (g.open() && projects.shows(g.routine)) sorted.add(g);
         int open = sorted.size();
+        ackAll.update(sorted);
         for (GateInfo g : gates) if (!g.open() && projects.shows(g.routine)) sorted.add(g);
         count.setText(!loaded ? "Loading\u2026" : open > 0 ? open + " waiting for your answer" : "Nothing is waiting");
         count.setTextColor(open > 0 ? p.warn : p.muted);

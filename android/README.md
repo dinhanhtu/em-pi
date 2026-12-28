@@ -51,7 +51,8 @@ takes deep links). Its tabs:
   after 12 lines with Show all / Show less (`FoldedText`), and a "commit and push?" question has the web's fold "Project now:
   main · 3 changed": it lists the changed files and a file opens its coloured change (`GateGitFold`, `DiffText`). With two or more
   projects among the routines, one button under the count names the project shown and what waits there ("shop · 2 (5 in all)");
-  a tap lists the projects, and picking one filters the questions (`InboxProjectBar`, `InboxScope`).
+  a tap lists the projects, and picking one filters the questions (`InboxProjectBar`, `InboxScope`). Two or more open questions
+  that only ask for an OK get one "OK all N" button, which answers them in turn and stops at the first refusal (`AckAllBar`).
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.
