@@ -99,6 +99,11 @@ final class Speaker {
         return server.ready();
     }
 
+    /** Whether anything at all is being read. */
+    boolean busy() {
+        return speaking;
+    }
+
     /** Whether `by` is the one being read to the person. */
     boolean speaking(Object by) {
         return speaking && owner == by;

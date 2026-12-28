@@ -35,6 +35,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     private final PaneTxMarks marks;
     private final PaneTxPins pins;
     private final PaneTxPinsPanel pinned;
+    private final PaneTxReader reader;
     private final Runnable tick = this::tick;
     private Palette p;
     private Button latest;
@@ -48,6 +49,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         this.host = host;
         this.p = p;
         model = new PaneTxModel(host, this);
+        reader = new PaneTxReader(host);
         root = new FrameLayout(host);
         search = new PaneTxSearch(host, p, this::pick);
         pins = new PaneTxPins(host, p, this::pinsChanged);
@@ -112,8 +114,8 @@ final class PaneTxView implements PaneTxModel.Listener {
         return bar.detail();
     }
 
-    /** A different session starts over; the same one is left as it is. */
-    void open(String sessionId, boolean isLive) {
+    /** A different session starts over; the same one is left as it is. `needsYou` is whether the agent is waiting for the person now: only then is its last message read aloud. */
+    void open(String sessionId, boolean isLive, boolean needsYou) {
         homeLive = isLive;
         if (trail.away()) {
             trail.rehome(sessionId);
@@ -122,6 +124,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         live = isLive;
         if (sessionId.equals(model.id())) return;
         start(sessionId);
+        reader.begin(needsYou);
     }
 
     /** A session read from the all-sessions pin list: it opens at the pinned message `hit` and does not follow the end. */
@@ -147,6 +150,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         selecting = false;
         select.stop();
         model.reset(sessionId);
+        reader.begin(false);
         marks.clear();
         copyAll.setSession(sessionId);
         pins.open(sessionId);
@@ -198,6 +202,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         bar.release();
         search.release();
         list.release();
+        reader.release();
     }
 
     /** Closes the search, the pinned list or select mode, else goes back along the sub-agent links; false when there was nothing to undo, so the page may go back. */
@@ -323,6 +328,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         if (model.cursor != null) head.addView(more("Load earlier", model.cursor, PaneTxModel.Mode.OLDER), UiKit.lp(-1, -2, 0, 0, 0, UiKit.dp(host, 8)));
         describe();
         if (list.draw(model.entries)) marks.rescan();
+        reader.entries(model.entries, model.page != null, live);
         if (selecting) select.enable();
         if (model.gone && !model.entries.isEmpty()) foot.addView(PaneTxFoot.note(host, "This session is no longer there \u2014 these are its last messages.", p.muted));
         if (model.later != null) foot.addView(more("Load later", model.later, PaneTxModel.Mode.LATER), UiKit.lp(-1, -2, 0, UiKit.dp(host, 8), 0, 0));

@@ -567,7 +567,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         boolean ready = data != null;
         if (reading && sessionId != null && !sessionId.equals(openedSession)) {
             openedSession = sessionId;
-            tx.open(sessionId, true);
+            tx.open(sessionId, true, data != null && "attention".equals(data.optString("agentStatus", "idle")));
         }
         boolean showTx = ready && reading && sessionId != null;
         boolean showTerm = ready && !reading;

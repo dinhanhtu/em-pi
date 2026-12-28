@@ -128,6 +128,10 @@ final class StewardSettings {
         toggles.removeAllViews();
         if (voice.available()) add("Speak updates", PaneListPrefs.flag(host, PaneListPrefs.STEWARD_VOICE, true), () -> flip(PaneListPrefs.STEWARD_VOICE, true));
         add("Report when a pane needs me", PaneListPrefs.flag(host, PaneListPrefs.STEWARD_AUTO, false), () -> flip(PaneListPrefs.STEWARD_AUTO, false));
+        if (voice.available()) {
+            add("Read a needs-you pane when opened", PaneListPrefs.flag(host, PaneListPrefs.READ_OPEN, true), () -> flip(PaneListPrefs.READ_OPEN, true));
+            add("Read new messages in an open pane", PaneListPrefs.flag(host, PaneListPrefs.READ_NEW, false), () -> flip(PaneListPrefs.READ_NEW, false));
+        }
         add("Send commands without asking", tellDirect, () -> Bg.run(host, () -> StewardTell.setDirect(host, !tellDirect), (on, e) -> {
             if (on != null) tellDirect = on;
             drawToggles();

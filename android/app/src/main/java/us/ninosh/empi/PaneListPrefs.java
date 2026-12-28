@@ -24,6 +24,11 @@ final class PaneListPrefs {
     static final String STEWARD_FOCUS = "steward-focus";
     static final String STEWARD_VOICE = "steward-voice";
     static final String STEWARD_AUTO = "steward-auto";
+    /** Read a pane's last message aloud when a pane that needs the person is opened (on until turned off), and each new one while it stays open. */
+    static final String READ_OPEN = "pane-read-on-open";
+    static final String READ_NEW = "pane-read-new";
+    /** Start in the web dashboard instead of the native screens. */
+    static final String CLASSIC = "classic-app";
     static final String VOICE_NAME = "steward-voice-name";
     static final String RATE = "steward-rate";
     static final String USAGE_OFF = "em-pi.no-usage";

@@ -129,7 +129,14 @@ public final class NativeHomeActivity extends Activity {
             EventService.start(this);
         }
         // A recreated activity keeps its intent; the tap that started it must not reopen its pane.
-        if (state == null) follow(getIntent());
+        if (state == null && !classicLaunch(getIntent())) follow(getIntent());
+    }
+
+    /** The web dashboard is the app's front while that switch is on; a plain return to this screen is not a launch. */
+    private boolean classicLaunch(Intent from) {
+        if (!ClassicApp.on(this)) return false;
+        ClassicApp.open(this, from);
+        return true;
     }
 
     /** A tap on a notification while the app is open (the intent is singleTop). */
@@ -137,7 +144,7 @@ public final class NativeHomeActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        follow(intent);
+        if (!classicLaunch(intent)) follow(intent);
     }
 
     /** Opens what a notification names: its pane's page, the Inbox, or a dashboard page; a plain tap only brings the app forward. */
@@ -294,7 +301,8 @@ public final class NativeHomeActivity extends Activity {
     private void tabs() {
         String panesLabel = label("Panes", panes.badge());
         String inboxLabel = label("Inbox", inbox.badge());
-        String key = panesLabel + "|" + inboxLabel + "|" + (current == panes);
+        boolean classic = ClassicApp.on(this);
+        String key = panesLabel + "|" + inboxLabel + "|" + (current == panes) + "|" + classic;
         if (key.equals(barKey)) return;
         barKey = key;
         bar.removeAllViews();
@@ -302,6 +310,12 @@ public final class NativeHomeActivity extends Activity {
         tab(inboxLabel, current == inbox, v -> select(inbox));
         tab("Dashboard", false, v -> openDashboard(null, null));
         tab("Look", false, v -> Look.pick(this, this::applyLook));
+        tab(classic ? "New app" : "Old app", false, v -> {
+            ClassicApp.set(this, !classic);
+            barKey = "";
+            tabs();
+            if (!classic) ClassicApp.open(this, new Intent());
+        });
     }
 
     private static String label(String name, int badge) {
