@@ -36,7 +36,7 @@ final class PaneReplyView implements PaneSection, PaneHeadReply {
         clip = new PaneReplyClip(host, p.surface);
         clip.setPadding(UiKit.dp(host, 10), 0, 0, 0);
         root.addView(clip, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        render = new PaneReplyRender(host, p, this::toggle, null).gap(PaneMini.on(host) ? 5 : 8);
+        render = new PaneReplyRender(host, p, this::toggle, null).tapName("Fold the reply").gap(PaneMini.on(host) ? 5 : 8);
         root.setVisibility(View.GONE);
     }
 

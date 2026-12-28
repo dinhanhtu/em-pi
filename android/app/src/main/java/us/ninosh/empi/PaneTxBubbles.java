@@ -73,7 +73,7 @@ final class PaneTxBubbles {
         LinearLayout words = UiKit.column(host);
         Runnable draw = () -> {
             words.removeAllViews();
-            new PaneReplyRender(host, p, () -> { }, pane).size(size).gap(mini ? 5 : 8).into(words, PaneReplyBlocks.parse(vi.shown(text)));
+            new PaneReplyRender(host, p, () -> { }, pane).tapName("Message text").size(size).gap(mini ? 5 : 8).into(words, PaneReplyBlocks.parse(vi.shown(text)));
             PaneTxFoot.selectable(words);
         };
         if (!user) {

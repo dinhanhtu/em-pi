@@ -28,6 +28,7 @@ final class PaneReplyRender {
     private float size = 15;
     private int gap = 8;
     private boolean selectable;
+    private String tapName;
 
     /** The space between blocks in dp: the Mini layout tightens it, as the web's `.pane-mini .md-p`. */
     PaneReplyRender gap(int dp) {
@@ -38,6 +39,12 @@ final class PaneReplyRender {
     /** Text the phone's handles can select; for a view where a tap does nothing else (a routine's output, a gate's question). */
     PaneReplyRender selectable() {
         selectable = true;
+        return this;
+    }
+
+    /** What the usage log calls a tap on prose, so a reply that folds is told apart from message text where a tap does nothing. */
+    PaneReplyRender tapName(String name) {
+        tapName = name;
         return this;
     }
 
@@ -73,6 +80,7 @@ final class PaneReplyRender {
         TextView t = UiKit.text(host, PaneReplySpans.build(runs, p), sp, color, false);
         PaneReplySpans.linkTaps(t);
         t.setOnClickListener(v -> tap.run());
+        if (tapName != null) UsageTouch.named(t, tapName);
         if (selectable) t.setTextIsSelectable(true);
         PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p)));
         return t;
@@ -247,6 +255,7 @@ final class PaneReplyRender {
         box.setBackground(UiKit.shape(host, Palette.mix(hue, p.surface, 0.12f), 0, 0, 8));
         box.setPadding(UiKit.dp(host, 10), UiKit.dp(host, 4), UiKit.dp(host, 10), UiKit.dp(host, 6));
         TextView title = UiKit.text(host, "\u25be " + b.text, size, hue, true);
+        UsageTouch.named(title, "Fold a callout");
         title.setMinHeight(UiKit.dp(host, 36));
         title.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout body = UiKit.column(host);
