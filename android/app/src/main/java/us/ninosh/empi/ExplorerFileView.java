@@ -33,6 +33,7 @@ final class ExplorerFileView {
     private final LinearLayout body;
     private File file;
     private String error;
+    private String link;
     private boolean raw;
     private boolean tail;
     private boolean wrap;
@@ -66,6 +67,7 @@ final class ExplorerFileView {
         box.addView(body, UiKit.wide(host, 6));
         draw();
         load();
+        loadLink();
     }
 
     View view() {
@@ -83,6 +85,16 @@ final class ExplorerFileView {
         });
     }
 
+    /** The button only exists when the server has a files host for this file; a failed ask is the same as none. */
+    private void loadLink() {
+        if (absolute == null) return;
+        Bg.run(host, () -> ExplorerData.link(NativeApi.get(host, ExplorerLogic.linkPath(absolute))), (url, e) -> {
+            if (url == null) return;
+            link = url;
+            draw();
+        });
+    }
+
     private void say(String text, boolean bad) {
         status.setText(text);
         status.setTextColor(bad ? p.bad : p.ok);
@@ -96,6 +108,7 @@ final class ExplorerFileView {
             buttons.addView(PaneReplyCopy.button(host, p, "Copy text", () -> file.text));
         }
         buttons.addView(PaneReplyCopy.button(host, p, "Copy path", () -> absolute));
+        if (link != null) buttons.addView(PaneReplyCopy.button(host, p, "Copy link", () -> link));
         buttons.addView(UiKit.button(host, p, "Save", UiKit.PLAIN, v -> ExplorerDownload.start(host, ExplorerLogic.bytesPath(base, path, "download"), ExplorerLogic.leaf(path),
                 (name, e) -> say(name != null ? "Saving " + name + " to Downloads." : GitLogic.words(e), name == null))));
         if (file != null && !file.binary && ExplorerLogic.isMarkdown(path)) buttons.addView(toggle(raw ? "Preview" : "Raw", () -> raw = !raw));

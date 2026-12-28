@@ -77,6 +77,16 @@ final class ExplorerData {
         }
     }
 
+    /** The shareable address of a file, or null when this machine has no files host or the file is outside its root. */
+    static String link(String json) {
+        try {
+            JSONObject j = new JSONObject(json);
+            return j.isNull("url") ? null : j.optString("url", null);
+        } catch (JSONException bad) {
+            return null;
+        }
+    }
+
     /** A hit of find (`dir` set for a folder) or newest (`size` and `mtime` set). */
     static final class Hit {
         final String path;

@@ -29,6 +29,11 @@ final class ExplorerLogic {
         return base + "/file?path=" + GitLogic.enc(rel) + (tail ? "&tail=1" : "");
     }
 
+    /** The route that turns an absolute path into the files host's shareable address. */
+    static String linkPath(String absolute) {
+        return "/api/file-link?path=" + GitLogic.enc(absolute);
+    }
+
     /** `mode` is "inline" (a picture in the page) or "download" (the bytes as an attachment). */
     static String bytesPath(String base, String rel, String mode) {
         return base + "/file?path=" + GitLogic.enc(rel) + "&" + mode + "=1";

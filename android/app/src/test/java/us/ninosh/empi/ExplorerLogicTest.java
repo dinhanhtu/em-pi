@@ -114,6 +114,14 @@ public class ExplorerLogicTest {
     }
 
     @Test
+    public void aFileLinkIsAskedByItsAbsolutePathAndMissingWhenTheServerHasNone() {
+        assertEquals("/api/file-link?path=%2Fh%2Fapp%2Fa%20b.ts", ExplorerLogic.linkPath("/h/app/a b.ts"));
+        assertEquals("https://files.example/app/a.ts", ExplorerData.link("{\"ok\":true,\"url\":\"https://files.example/app/a.ts\"}"));
+        assertNull(ExplorerData.link("{\"ok\":true,\"url\":null}"));
+        assertNull(ExplorerData.link("not json"));
+    }
+
+    @Test
     public void aFileAnswerKeepsItsTextAndWhetherItWasCut() throws Exception {
         ExplorerData.File f = new ExplorerData.File("{\"path\":\"a.log\",\"size\":300000,\"mtime\":1,\"binary\":false,\"text\":\"end\",\"truncated\":true,\"tail\":true}");
         assertTrue(f.truncated && f.tail);
