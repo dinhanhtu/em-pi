@@ -42,6 +42,7 @@ public final class NativeHomeActivity extends Activity {
     private PinsFlow pins;
     private ProjectsScreen projects;
     private TasksScreen tasks;
+    private AlertsScreen alerts;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -88,6 +89,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openTasks() {
                 openTasks();
+            }
+
+            @Override
+            public void openAlerts() {
+                openAlerts();
             }
 
             @Override
@@ -159,6 +165,28 @@ public final class NativeHomeActivity extends Activity {
         });
         tasks.view().setVisibility(View.GONE);
         content.addView(tasks.view());
+        alerts = new AlertsScreen(this, p, new AlertsScreen.Hooks() {
+            @Override
+            public void back() {
+                closeAlerts();
+            }
+
+            @Override
+            public void openPane(String id) {
+                closeAlerts();
+                NativeHomeActivity.this.openPane(id);
+            }
+
+            @Override
+            public void openView(String view) {
+                closeAlerts();
+                if ("stats".equals(view)) select(stats);
+                else if ("inbox".equals(view)) select(inbox);
+                else openDashboard(DashboardLink.EXTRA_VIEW, view);
+            }
+        });
+        alerts.view().setVisibility(View.GONE);
+        content.addView(alerts.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -225,6 +253,12 @@ public final class NativeHomeActivity extends Activity {
                     openTasks();
                     break;
                 }
+                if (tap.value.equals("alerts")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openAlerts();
+                    break;
+                }
                 openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
                 break;
             default:
@@ -248,6 +282,7 @@ public final class NativeHomeActivity extends Activity {
         else if (pinsOpen()) pins.show();
         else if (projectsOpen()) projects.show();
         else if (tasksOpen()) tasks.show();
+        else if (alertsOpen()) alerts.show();
         else current.show();
     }
 
@@ -266,6 +301,8 @@ public final class NativeHomeActivity extends Activity {
             closeProjects();
         } else if (tasksOpen()) {
             closeTasks();
+        } else if (alertsOpen()) {
+            closeAlerts();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -282,6 +319,7 @@ public final class NativeHomeActivity extends Activity {
         if (pins != null) pins.hide();
         if (projects != null) projects.hide();
         if (tasks != null) tasks.hide();
+        if (alerts != null) alerts.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -354,6 +392,7 @@ public final class NativeHomeActivity extends Activity {
         pins.relook(p);
         projects.relook(p);
         tasks.relook(p);
+        alerts.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -438,6 +477,30 @@ public final class NativeHomeActivity extends Activity {
         if (pinsOpen()) closePins();
         if (projectsOpen()) closeProjects();
         if (tasksOpen()) closeTasks();
+        if (alertsOpen()) closeAlerts();
+    }
+
+    private boolean alertsOpen() {
+        return alerts != null && alerts.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** The notifications of the last week, over the tabs; its Back button is the way out. */
+    private void openAlerts() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        alerts.view().setVisibility(View.VISIBLE);
+        Usage.screen("alerts");
+        if (resumed) alerts.show();
+    }
+
+    private void closeAlerts() {
+        alerts.hide();
+        alerts.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
     }
 
     private boolean tasksOpen() {

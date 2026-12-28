@@ -35,7 +35,7 @@ takes deep links). Its tabs:
   agent's last message when opened (on), and each new message is read in turn while it stays open (off).
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects or Tasks; other views
+  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats, Projects, Tasks or Alerts; other views
   (a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
@@ -60,6 +60,10 @@ takes deep links). Its tabs:
   project and feature, and per task its status chips, "Send to agent" (a running agent, the task's own project first), the board's detail and a note box
   (`TasksLogic`, `TaskCalls`, `TaskPanel`, `TasksList`, `TasksFilter`, tested in `TasksLogicTest`). Not carried over: the "Agents today" strip, the note
   box's autocomplete and the sent-to agent's activity strip.
+  The Recent alerts screen (`AlertsScreen`, web Alerts.tsx; the pane list's "Alerts" chip, an overlay with Back) reads `/api/alerts` every 15 s: the last
+  week's notifications newest first under day headings, those a snooze or pane mute held back dimmed, an All / Held filter (kept on the phone), a search box
+  from four alerts on, Clear (after a question) and a tap that opens the alert's pane, the Inbox, Stats, or the dashboard's Monitor (`AlertsLogic`, tested in
+  `AlertsLogicTest`). Not carried over: the missed-alert badge on the web's moon button.
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
