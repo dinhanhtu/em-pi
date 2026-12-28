@@ -3,7 +3,6 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.content.res.ColorStateList;
 import android.text.Editable;
-import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.Button;
@@ -31,7 +30,8 @@ final class GateCard {
     private final Callbacks cb;
     private final TextView title;
     private final TextView sub;
-    private final TextView body;
+    private final FoldedText body;
+    private GateGitFold git;
     private final LinearLayout actions;
     private final TextView error;
     private GateInfo gate;
@@ -51,9 +51,7 @@ final class GateCard {
         b.addView(title);
         sub = UiKit.text(host, "", 12, p.muted, false);
         b.addView(sub, UiKit.wide(host, 2));
-        body = UiKit.text(host, "", 14, p.text, false);
-        body.setMaxLines(12);
-        body.setEllipsize(TextUtils.TruncateAt.END);
+        body = new FoldedText(host, p, 14, 12);
         b.addView(body, UiKit.wide(host, 8));
         actions = UiKit.column(host);
         b.addView(actions, UiKit.wide(host, 8));
@@ -69,6 +67,14 @@ final class GateCard {
         body.setText(next.body);
         body.setVisibility(next.body.isEmpty() ? View.GONE : View.VISIBLE);
         sub.setText(subLine(next, now));
+        // "commit and push?": what the project is at, as the web shows under the title
+        if (open && next.approve()) {
+            if (git == null) {
+                git = new GateGitFold(host, p, next.routine);
+                card.body.addView(git.view(), card.body.indexOfChild(sub) + 1);
+            }
+            git.refresh(now);
+        }
         if (wasOpen == null || wasOpen != open) {
             wasOpen = open;
             card.style(p, open ? p.amber : p.muted, open ? 0.15f : 0f, false);

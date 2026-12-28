@@ -3,10 +3,6 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.BackgroundColorSpan;
-import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -77,7 +73,7 @@ final class PaneTxSteps {
     private View edit(PaneTxEntry e, boolean hit) {
         return PaneTxFold.make(host, shown(e), 12, p.accentText, true, () -> {
             LinearLayout body = UiKit.column(host);
-            body.addView(diff(e.diff));
+            body.addView(DiffText.make(host, p, e.diff, false));
             body.addView(PaneTxFoot.row(host, p, "", e.diff, pins.button(e)));
             return body;
         }, hit);
@@ -102,23 +98,5 @@ final class PaneTxSteps {
 
     private void pictures(LinearLayout into, PaneTxEntry e) {
         for (String url : e.images) into.addView(PaneTxPicture.inline(host, p, url, null), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
-    }
-
-    /** Lines starting + are green, - red and the rest (the file or operation) quiet, as the web's diff. */
-    private TextView diff(String diff) {
-        SpannableStringBuilder out = new SpannableStringBuilder();
-        for (String line : diff.split("\n", -1)) {
-            int from = out.length();
-            out.append(line).append('\n');
-            char c = line.isEmpty() ? ' ' : line.charAt(0);
-            int mode = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
-            if (c == '+') out.setSpan(new BackgroundColorSpan(Palette.mix(p.ok, p.surface, 0.22f)), from, out.length(), mode);
-            else if (c == '-') out.setSpan(new BackgroundColorSpan(Palette.mix(p.bad, p.surface, 0.22f)), from, out.length(), mode);
-            else out.setSpan(new ForegroundColorSpan(p.muted), from, out.length(), mode);
-        }
-        TextView t = UiKit.text(host, out, 12, p.text, false);
-        t.setTypeface(Typeface.MONOSPACE);
-        t.setTextIsSelectable(true);
-        return t;
     }
 }
