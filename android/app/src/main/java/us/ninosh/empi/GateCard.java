@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * One question a routine asked (a gate). An open one shows its options as buttons, checkboxes or a text box; a closed one
@@ -31,6 +32,7 @@ final class GateCard {
     private final TextView title;
     private final TextView sub;
     private final FoldedText body;
+    private final GatePanes panes;
     private GateGitFold git;
     private final LinearLayout actions;
     private final TextView error;
@@ -41,7 +43,7 @@ final class GateCard {
     // Re-applies a form's own rule to its Send button (the minimum of choices, the length of the text).
     private Runnable sync;
 
-    GateCard(Activity host, Palette p, Callbacks cb) {
+    GateCard(Activity host, Palette p, Callbacks cb, Consumer<String> openPane) {
         this.host = host;
         this.p = p;
         this.cb = cb;
@@ -53,6 +55,8 @@ final class GateCard {
         b.addView(sub, UiKit.wide(host, 2));
         body = new FoldedText(host, p, 14, 12);
         b.addView(body, UiKit.wide(host, 8));
+        panes = new GatePanes(host, p, openPane);
+        b.addView(panes.view(), UiKit.wide(host, 4));
         actions = UiKit.column(host);
         b.addView(actions, UiKit.wide(host, 8));
         error = UiKit.text(host, "", 13, p.bad, false);
@@ -60,15 +64,17 @@ final class GateCard {
         b.addView(error, UiKit.wide(host, 6));
     }
 
-    void update(GateInfo next, long now) {
+    /** `folder` is the routine's project (null for none); `live` the agents working in it. */
+    void update(GateInfo next, long now, String folder, GatePanes.Live live) {
         gate = next;
         boolean open = next.open();
         title.setText(next.title);
         body.setText(next.body);
         body.setVisibility(next.body.isEmpty() ? View.GONE : View.VISIBLE);
-        sub.setText(subLine(next, now));
-        // "commit and push?": what the project is at, as the web shows under the title
-        if (open && next.approve()) {
+        sub.setText(subLine(next, now, folder));
+        panes.update(open ? live : GatePanes.NONE, now);
+        // "commit and push?": what the project is at, as the web shows under the title, for a routine that has a project
+        if (open && next.approve() && folder != null) {
             if (git == null) {
                 git = new GateGitFold(host, p, next.routine);
                 card.body.addView(git.view(), card.body.indexOfChild(sub) + 1);
@@ -87,8 +93,9 @@ final class GateCard {
         }
     }
 
-    private static String subLine(GateInfo g, long now) {
+    private static String subLine(GateInfo g, long now, String folder) {
         StringBuilder s = new StringBuilder(g.routine);
+        if (folder != null) s.append(" \u00b7 ").append(InboxScope.projectName(folder));
         if (g.open()) {
             String asked = g.askedLabel(now);
             String left = g.expiresLabel(now);

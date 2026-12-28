@@ -27,8 +27,15 @@ final class PaneHeadActivity implements PaneSection {
     private final TextView line;
     private final LinearLayout jobs;
     private final LinearLayout subs;
+    private final boolean showSubs;
 
     PaneHeadActivity(Activity host, Palette p) {
+        this(host, p, true);
+    }
+
+    /** Without sub-agents it is the strip a routine's question shows for the agents of its project. */
+    PaneHeadActivity(Activity host, Palette p, boolean showSubs) {
+        this.showSubs = showSubs;
         this.host = host;
         this.p = p;
         root = UiKit.column(host);
@@ -55,7 +62,7 @@ final class PaneHeadActivity implements PaneSection {
         JSONArray subList = pane.raw.optJSONArray("subs");
         boolean showTrack = PaneHeadBars.worthShowing(segments, pane.raw.optBoolean("busy") && tool != null);
         boolean anyJobs = jobList != null && jobList.length() > 0;
-        boolean anySubs = subList != null && subList.length() > 0;
+        boolean anySubs = showSubs && subList != null && subList.length() > 0;
         root.setVisibility(showTrack || anyJobs || anySubs ? View.VISIBLE : View.GONE);
         track.setVisibility(showTrack ? View.VISIBLE : View.GONE);
         String summary = PaneHeadBars.summary(segments, now);

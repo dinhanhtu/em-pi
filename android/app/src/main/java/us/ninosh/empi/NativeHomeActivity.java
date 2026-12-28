@@ -109,7 +109,7 @@ public final class NativeHomeActivity extends Activity {
                 requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
         });
-        inbox = new InboxScreen(this, p, () -> openDashboard(DashboardLink.EXTRA_VIEW, "inbox"), this::tabs);
+        inbox = new InboxScreen(this, p, () -> openDashboard(DashboardLink.EXTRA_VIEW, "inbox"), this::tabs, this::openPane);
         content.addView(panes.view());
         content.addView(inbox.view());
         pins = new PinsFlow(this, p, this::closePins);

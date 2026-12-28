@@ -92,6 +92,12 @@ final class InboxScope {
         }
     }
 
+    /** The project folder the named routine belongs to, or null when it names none or is not known. */
+    String folderOf(String routine) {
+        for (Known k : known) if (k.name.equals(routine)) return k.project;
+        return null;
+    }
+
     /** The routine's project folder, or null when it names none. */
     static String projectOf(String project, String cwd) {
         if (project != null && !project.isEmpty()) return project;

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * The questions routines ask (the gates of mobile/web/src/views/Inbox.tsx). PC notices, routines and autopilot stay in
@@ -34,9 +35,12 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private AckAllBar ackAll;
     private InboxScope scope;
     private long scopeAt;
+    private List<PaneInfo> paneList = new ArrayList<>();
+    private final Consumer<String> openPane;
 
-    InboxScreen(Activity host, Palette p, Runnable openDashboardInbox, Runnable badgeChanged) {
+    InboxScreen(Activity host, Palette p, Runnable openDashboardInbox, Runnable badgeChanged, Consumer<String> openPane) {
         super(host, p, PERIOD_MS);
+        this.openPane = openPane;
         this.openDashboardInbox = openDashboardInbox;
         this.badgeChanged = badgeChanged;
         build();
@@ -84,12 +88,23 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
             if (read != null) {
                 gates = read;
                 loaded = true;
+                readPanes();
                 render();
                 badgeChanged.run();
             }
             finished(e);
         });
         readProjects();
+    }
+
+    /** The agents working in a question's project show under it, so a question has a face; nothing to read while none is open. */
+    private void readPanes() {
+        if (badge() == 0) return;
+        Bg.run(host, () -> PaneInfo.parse(NativeApi.get(host, "/api/panes")), (read, e) -> {
+            if (read == null) return;
+            paneList = read;
+            render();
+        });
     }
 
     /** The routines name each question's project; they change rarely, so they are read less often than the questions. */
@@ -127,10 +142,11 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
             ids.add(g.id);
             GateCard c = cards.get(g.id);
             if (c == null) {
-                c = new GateCard(host, p, this);
+                c = new GateCard(host, p, this, openPane);
                 cards.put(g.id, c);
             }
-            c.update(g, now);
+            String folder = scope == null ? null : scope.folderOf(g.routine);
+            c.update(g, now, folder, GatePanes.live(paneList, folder));
         }
         if (ids.equals(order)) return;
         order = ids;

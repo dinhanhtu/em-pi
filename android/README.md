@@ -53,6 +53,8 @@ takes deep links). Its tabs:
   projects among the routines, one button under the count names the project shown and what waits there ("shop · 2 (5 in all)");
   a tap lists the projects, and picking one filters the questions (`InboxProjectBar`, `InboxScope`). Two or more open questions
   that only ask for an OK get one "OK all N" button, which answers them in turn and stops at the first refusal (`AckAllBar`).
+  A question names its routine's project, and the up to two agents working in that folder show under it with their activity
+  strip; a tap on the name opens the pane (`GatePanes`). The commit-and-push fold shows only for a routine that has a project.
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.
