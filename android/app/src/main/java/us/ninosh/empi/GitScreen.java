@@ -117,7 +117,7 @@ final class GitScreen extends PollingScreen {
         controls.addView(changes.view, UiKit.wide(host, 0));
         log = new GitHistory(host, p, base);
         controls.addView(log.view, UiKit.wide(host, 6));
-        docs = new GitDocs(host, p, base, this::scrollTo);
+        docs = new GitDocs(host, p, base, this::scrollTo, md -> new GitDocFind(host, p, md, scroller(), column).view());
         controls.addView(docs.view, UiKit.wide(host, 6));
         column.addView(UiKit.button(host, p, "Diagram pages and commit help on the dashboard", UiKit.PLAIN, v -> hooks.openWeb("git/" + paneId)), UiKit.wide(host, 14));
     }

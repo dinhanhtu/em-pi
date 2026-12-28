@@ -15,6 +15,7 @@ final class PaneTxMarkBar {
     private final Activity host;
     private final IntConsumer onStep;
     private final Runnable onClear;
+    private final String none;
     private final LinearLayout bar;
     private Palette p;
     private TextView label;
@@ -24,9 +25,11 @@ final class PaneTxMarkBar {
     private int at;
     private int count;
 
-    PaneTxMarkBar(Activity host, Palette p, IntConsumer onStep, Runnable onClear) {
+    /** `none` is what the bar says when the word is not in the text. */
+    PaneTxMarkBar(Activity host, Palette p, String none, IntConsumer onStep, Runnable onClear) {
         this.host = host;
         this.p = p;
+        this.none = none;
         this.onStep = onStep;
         this.onClear = onClear;
         bar = UiKit.row(host);
@@ -49,7 +52,7 @@ final class PaneTxMarkBar {
         count = total;
         bar.setVisibility(word == null ? View.GONE : View.VISIBLE);
         if (word == null) return;
-        label.setText("\u201c" + word + "\u201d \u00b7 " + (total == 0 ? "none loaded" : (index + 1) + " of " + total));
+        label.setText("\u201c" + word + "\u201d \u00b7 " + (total == 0 ? none : (index + 1) + " of " + total));
         previous.setEnabled(total > 1);
         next.setEnabled(total > 1);
     }

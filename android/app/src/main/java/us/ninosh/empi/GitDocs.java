@@ -11,11 +11,12 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The Docs tab (web GitDocs.tsx): the project's Markdown files, a filter once there are many, and one file read as a page
- * through the same Markdown view as a reply, with a Contents list that scrolls to a heading. Diagram pages, links between
- * files and the find box stay on the dashboard.
+ * through the same Markdown view as a reply, with a Contents list that scrolls to a heading and, in a long file, a find box.
+ * Diagram pages and links between files stay on the dashboard.
  */
 final class GitDocs {
     final LinearLayout view;
@@ -23,6 +24,7 @@ final class GitDocs {
     private final Palette p;
     private final String base;
     private final Consumer<View> reveal;
+    private final Function<LinearLayout, View> finder;
     private final LinearLayout list;
     private final LinearLayout page;
     private final SearchBox find;
@@ -48,8 +50,9 @@ final class GitDocs {
         }
     }
 
-    /** `reveal` scrolls the screen to a view of the page. */
-    GitDocs(Activity host, Palette p, String base, Consumer<View> reveal) {
+    /** `reveal` scrolls the screen to a view of the page; `finder` gives the find box for the page's Markdown column. */
+    GitDocs(Activity host, Palette p, String base, Consumer<View> reveal, Function<LinearLayout, View> finder) {
+        this.finder = finder;
         this.host = host;
         this.p = p;
         this.base = base;
@@ -171,6 +174,7 @@ final class GitDocs {
         new PaneReplyRender(host, p, () -> { }, null).selectable().heads((level, text, v) -> heads.add(new Head(level, text, v)))
                 .into(md, PaneReplyBlocks.parse(shown.text));
         if (heads.size() >= GitDocsLogic.CONTENTS_FROM) page.addView(contents(heads), UiKit.wide(host, 6));
+        if (GitDocsLogic.findable(shown.text)) page.addView(finder.apply(md), UiKit.wide(host, 6));
         page.addView(md, UiKit.wide(host, 6));
         if (shown.truncated) page.addView(ExplorerRows.note(host, p, "Cut at 200 KB."), UiKit.wide(host, 6));
     }

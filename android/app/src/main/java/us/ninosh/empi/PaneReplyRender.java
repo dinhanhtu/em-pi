@@ -276,6 +276,7 @@ final class PaneReplyRender {
             boolean shut = body.getVisibility() == View.VISIBLE;
             body.setVisibility(shut ? View.GONE : View.VISIBLE);
             title.setText((shut ? "\u25b8 " : "\u25be ") + b.text);
+            PaneTxMarks.opened(box); // a marked word is searched for again where the box now shows or hides text
         });
         box.addView(title);
         box.addView(body);

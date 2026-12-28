@@ -62,6 +62,13 @@ public class GitDocsLogicTest {
     }
 
     @Test
+    public void aFindBoxIsOfferedOnlyForALongFile() {
+        assertFalse(GitDocsLogic.findable(""));
+        assertFalse(GitDocsLogic.findable("x".repeat(GitDocsLogic.FIND_FROM - 1)));
+        assertTrue(GitDocsLogic.findable("x".repeat(GitDocsLogic.FIND_FROM)));
+    }
+
+    @Test
     public void aContentsEntryIsPushedInOneStepPerLevelUnderTheTop() {
         assertEquals(0, GitDocsLogic.indent(1));
         assertEquals(28, GitDocsLogic.indent(3));

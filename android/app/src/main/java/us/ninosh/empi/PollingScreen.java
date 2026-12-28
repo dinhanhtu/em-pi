@@ -48,6 +48,10 @@ abstract class PollingScreen {
         return scroll;
     }
 
+    protected final ScrollView scroller() {
+        return scroll;
+    }
+
     /** Scrolls the column so `target` is at the top; one inside a folded box lands on the box. */
     protected final void scrollTo(View target) {
         View at = target;

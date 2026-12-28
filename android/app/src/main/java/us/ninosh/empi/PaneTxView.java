@@ -74,7 +74,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         items = UiKit.column(host);
         list = new PaneTxList(host, p, items, pane, pins);
         select = new PaneTxSelect(host, p, items, this::stopSelecting);
-        marks = new PaneTxMarks(host, p, items, scroll, content, list::hitBlock);
+        marks = new PaneTxMarks(host, p, items, scroll, content, list::hitBlock, "none loaded");
         foot = UiKit.column(host);
         content.addView(head);
         content.addView(items);

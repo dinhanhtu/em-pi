@@ -73,6 +73,13 @@ final class GitDocsLogic {
     /** A contents list is offered from this many headings; fewer are seen at a glance. */
     static final int CONTENTS_FROM = 4;
 
+    /** A find box is offered from this many characters, as on the web; a shorter file is read at a glance. */
+    static final int FIND_FROM = 3000;
+
+    static boolean findable(String text) {
+        return text.length() >= FIND_FROM;
+    }
+
     /** A heading as it reads, without its Markdown marks (`code`, **bold**, link targets). */
     static String headingText(String markdown) {
         StringBuilder s = new StringBuilder();

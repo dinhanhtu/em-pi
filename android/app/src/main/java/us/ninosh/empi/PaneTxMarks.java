@@ -61,16 +61,20 @@ final class PaneTxMarks {
     private List<Found> found = new ArrayList<>();
     private int at;
     private boolean stepped; // the reader moved to another mark, so a redraw keeps their place
+    private Runnable cleared;
 
-    /** `opened` is the block of the message a search result opened: the first mark in it is the current one until the reader steps. */
-    PaneTxMarks(Activity host, Palette p, LinearLayout items, ScrollView scroll, ViewGroup content, Supplier<View> opened) {
+    /**
+     * `opened` is the block of the message a search result opened: the first mark in it is the current one until the reader
+     * steps. `none` is what the bar says when the word is nowhere in the text.
+     */
+    PaneTxMarks(Activity host, Palette p, LinearLayout items, ScrollView scroll, ViewGroup content, Supplier<View> opened, String none) {
         this.p = p;
         this.items = items;
         this.scroll = scroll;
         this.content = content;
         this.opened = opened;
         items.setTag((Runnable) this::rescan);
-        bar = new PaneTxMarkBar(host, p, this::step, this::clear);
+        bar = new PaneTxMarkBar(host, p, none, this::step, this::clear);
         bar.set(null, 0, 0);
     }
 
@@ -106,6 +110,21 @@ final class PaneTxMarks {
 
     void clear() {
         show(null);
+        if (cleared != null) cleared.run();
+    }
+
+    /** What to do when the bar's clear button, or {@link #clear}, takes the marks off: a search box that still holds the word empties. */
+    void cleared(Runnable then) {
+        cleared = then;
+    }
+
+    int count() {
+        return found.size();
+    }
+
+    /** Brings the current mark into view, for a word just typed. */
+    void showCurrent() {
+        if (at < found.size()) reveal(found.get(at));
     }
 
     /** Looks for the word again in what is drawn, after the messages were drawn anew. */
