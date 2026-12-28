@@ -32,7 +32,7 @@ final class PaneTermFindBar {
     private final Listener listener;
     private final LinearLayout root;
     private Palette p;
-    private final PaneTermRecent recent;
+    private final SearchRecent recent;
     private final Runnable remember = this::keep;
     private ComposeField field;
     private TextView hit;
@@ -48,7 +48,7 @@ final class PaneTermFindBar {
         this.p = p;
         this.listener = listener;
         root = UiKit.column(host);
-        recent = new PaneTermRecent(host);
+        recent = new SearchRecent(host, SearchRecent.SCREEN);
         build();
     }
 
@@ -102,7 +102,7 @@ final class PaneTermFindBar {
         field.setText(query);
         field.setOnEditorActionListener((v, action, e) -> {
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true;
-            if (PaneTermRecent.worth(query, count)) keep();
+            if (SearchRecent.worth(query, count)) keep();
             listener.onStep(e != null && e.isShiftPressed() ? -1 : 1);
             return true;
         });
@@ -161,7 +161,7 @@ final class PaneTermFindBar {
 
     private void arm() {
         field.removeCallbacks(remember);
-        if (PaneTermRecent.worth(query, count)) field.postDelayed(remember, PaneTermRecent.IDLE_MS);
+        if (SearchRecent.worth(query, count)) field.postDelayed(remember, SearchRecent.IDLE_MS);
     }
 
     private void keep() {

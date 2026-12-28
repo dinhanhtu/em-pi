@@ -4,10 +4,6 @@ import android.app.Activity;
 import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
@@ -29,7 +25,7 @@ final class PaneTxSearch {
     private final Picker picker;
     private final LinearLayout panel;
     private Palette p;
-    private EditText input;
+    private PaneTxSearchBar bar;
     private LinearLayout results;
     private String id;
     private String text = "";
@@ -70,17 +66,16 @@ final class PaneTxSearch {
         id = sessionId;
         jump.open(sessionId);
         panel.setVisibility(View.VISIBLE);
-        input.requestFocus();
+        bar.focus();
     }
 
     void close() {
         panel.setVisibility(View.GONE);
-        InputMethodManager imm = (InputMethodManager) host.getSystemService(Activity.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+        bar.blur();
     }
 
     void relook(Palette next) {
-        text = input.getText().toString();
+        text = bar.text();
         p = next;
         jump.relook(next);
         build();
@@ -93,24 +88,8 @@ final class PaneTxSearch {
     private void build() {
         panel.removeAllViews();
         panel.setBackgroundColor(p.bg);
-        LinearLayout bar = UiKit.row(host);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 8), UiKit.dp(host, 8), UiKit.dp(host, 8));
-        input = UiKit.field(host, p, "Search the whole session", false);
-        input.setContentDescription("Search the whole session");
-        input.setSingleLine(true);
-        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        input.setText(text);
-        input.setOnEditorActionListener((v, action, e) -> {
-            submit();
-            return true;
-        });
-        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        bar.addView(UiKit.button(host, p, "Go", UiKit.PRIMARY, v -> submit()), UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
-        Button x = UiKit.button(host, p, "\u2715", UiKit.PLAIN, v -> close());
-        x.setContentDescription("Close search");
-        bar.addView(x, UiKit.lp(-2, -2, UiKit.dp(host, 4), 0, 0, 0));
-        panel.addView(bar);
+        bar = new PaneTxSearchBar(host, p, text, this::submit, this::close);
+        panel.addView(bar.view());
         panel.addView(jump.view());
         ScrollView scroll = new ScrollView(host);
         results = UiKit.column(host);
@@ -130,12 +109,12 @@ final class PaneTxSearch {
         busy = false;
         searched = false;
         error = null;
-        if (input != null) input.setText("");
+        if (bar != null) bar.setText("");
         render();
     }
 
     private void submit() {
-        String q = input.getText().toString().trim();
+        String q = bar.text().trim();
         if (q.length() < 2) {
             error = "Type at least 2 characters.";
             render();
@@ -169,6 +148,7 @@ final class PaneTxSearch {
                     return;
                 }
                 busy = false;
+                if (!hits.isEmpty()) bar.remember(q);
             }
             render();
         });
@@ -176,7 +156,7 @@ final class PaneTxSearch {
 
     private void render() {
         results.removeAllViews();
-        boolean canClear = !text.isEmpty() || !input.getText().toString().isEmpty() || busy || searched || error != null;
+        boolean canClear = !text.isEmpty() || !bar.text().isEmpty() || busy || searched || error != null;
         if (canClear) {
             LinearLayout line = UiKit.row(host);
             line.setGravity(Gravity.CENTER_VERTICAL);
