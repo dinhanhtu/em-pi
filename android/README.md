@@ -69,7 +69,7 @@ takes deep links). Its tabs:
   connector's inbox (`~/.config/gemini-mcp/reports`, written by `em report` and the connector's watcher), split into Waiting for Gemini and Gemini has
   read (last week), as a glass card of inset rows with an accent bar and a status dot; a tap on a waiting note opens its pane, a tap on a read note
   shows its full text (tap again to fold it), with Mark unread (POST `/api/gemini-notes/unread`, which moves that one file back out of `read/`), Open
-  pane and Delete (a second tap confirms; POST `/api/gemini-notes/delete` removes that one file from `read/`) buttons; the Read tab's Delete all read
+  pane buttons; every note, waiting or read, has a Delete button (a second tap confirms; POST `/api/gemini-notes/delete` removes that one file); the Read tab's Delete all read
   (also a second tap) sends the ids on screen to `/api/gemini-notes/delete-many`, so a note Gemini read meanwhile is not swept away unseen. Nothing else here changes the inbox: only Gemini's `read_reports` moves a note to read (`GeminiNotesLogic`, tested in `GeminiNotesLogicTest`). While notes wait the chip reads "Gemini · N" and is filled
   (the pane list's own poll asks `/api/gemini-notes?count=1`, which counts the waiting files without reading them).
   The Devices screen (`DevicesScreen`, web Devices.tsx; the pane list's "Devices" chip, an overlay with Back) reads `/api/devices` and `/api/public-url` every 15 s:

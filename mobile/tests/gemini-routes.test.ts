@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deleteMany, deleteRead, geminiNotes, handleGeminiNotes, markUnread } from "../gemini-routes.ts";
+import { deleteMany, deleteNote, geminiNotes, handleGeminiNotes, markUnread } from "../gemini-routes.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gemini-notes-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -58,7 +58,7 @@ describe("gemini notes", () => {
     }
   });
 
-  test("deleting removes exactly one read note and never a waiting one", async () => {
+  test("deleting removes exactly the one note named, waiting or read, and nothing else", async () => {
     const d = mkdtempSync(join(tmpdir(), "gemini-delete-"));
     try {
       mkdirSync(join(d, "read"));
@@ -75,11 +75,17 @@ describe("gemini notes", () => {
       expect(existsSync(join(d, "read", "5-a.json"))).toBe(false);
       expect(existsSync(join(d, "read", "6-b.json"))).toBe(true);
       expect((await post({ id: "read/5-a.json" }))!.status).toBe(404);
-      for (const id of ["7-c.json", "../7-c.json", "read/../7-c.json", "read/sub/x.json", "read/.hidden.json", 7]) {
+      writeFileSync(join(d, ".8-d.json"), "{}");
+      for (const id of ["../7-c.json", "read/../7-c.json", "read/sub/x.json", "read/.hidden.json", ".8-d.json", "read/read/6-b.json", "sub/7-c.json", "7-c.txt", "read", 7]) {
         expect((await post({ id }))!.status).toBe(400);
       }
       expect(existsSync(join(d, "7-c.json"))).toBe(true);
-      expect(deleteRead(d, "read/6-b.json")).toEqual({ ok: true });
+      expect(existsSync(join(d, ".8-d.json"))).toBe(true); // still being written
+      expect((await post({ id: "7-c.json" }))!.status).toBe(200);
+      expect(existsSync(join(d, "7-c.json"))).toBe(false);
+      expect(existsSync(join(d, "read", "6-b.json"))).toBe(true); // a waiting delete never reaches read/
+      expect((await post({ id: "7-c.json" }))!.status).toBe(404);
+      expect(deleteNote(d, "read/6-b.json")).toEqual({ ok: true });
     } finally {
       rmSync(d, { recursive: true, force: true });
     }

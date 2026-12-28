@@ -22,8 +22,8 @@ import java.util.Set;
 /**
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
- * never marks a note read; only Gemini does that. What is done here is only to a read note the user picked: bring it
- * back to waiting, or delete it (or every read note on screen) after a second tap.
+ * never marks a note read; only Gemini does that. What is done here is only to a note the user picked: bring a read one
+ * back to waiting, or delete a note (or every read note on screen) after a second tap.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
@@ -138,7 +138,7 @@ final class GeminiNotesScreen extends PollingScreen {
         results.addView(card, UiKit.wide(host, 0));
     }
 
-    /** What this screen changes, and only for a read note the user picked: it goes back among the waiting ones, or away for good. */
+    /** What this screen changes, and only for a note the user picked: a read one goes back among the waiting ones, or a note goes away for good. */
     private void change(GeminiNotesLogic.Note n, String path, boolean backToWaiting) {
         confirming = null;
         Bg.run(host, () -> NativeApi.post(host, path, GeminiNotesLogic.idBody(n.id)), (answer, e) -> {
@@ -240,11 +240,13 @@ final class GeminiNotesScreen extends PollingScreen {
                 Button open = UiKit.button(host, p, "Open pane", UiKit.PLAIN, v -> hooks.openPane(n.paneId));
                 actions.addView(open, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
             }
+            text.addView(actions, UiKit.wide(host, 8));
+        }
+        if (full || !n.read) {
             boolean sure = n.id.equals(confirming);
             Button del = UiKit.button(host, p, sure ? "Tap again to delete" : "Delete", sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> delete(n));
             del.setContentDescription(sure ? "Delete this note for good" : "Delete: " + n.title);
-            text.addView(actions, UiKit.wide(host, 8));
-            text.addView(del, UiKit.wide(host, 4)); // its own line: three buttons side by side do not fit a phone-width row
+            text.addView(del, UiKit.wide(host, full ? 4 : 8)); // its own line: three buttons side by side do not fit a phone-width row
         }
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
         String label = n.automatic ? "automatic" : "agent";
