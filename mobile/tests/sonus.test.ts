@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { LIVE_PEAK, peakMeter, probes } from "../sonus-live.ts";
 import { handleSonus, refusal } from "../sonus-routes.ts";
 
 const saved = process.env.EM_SONUS_BIN;
@@ -91,6 +92,72 @@ function meterStub(): { bin: string; pid: () => Promise<number> } {
   chmodSync(bin, 0o755);
   return { bin, pid: async () => Number(await Bun.file(join(dir, "pid")).text()) };
 }
+
+const node = (id: number, cls: string, state = "running", name = `n${id}`) => ({
+  id,
+  info: { state, props: { "media.class": cls, "node.name": name, "object.serial": id + 100 } },
+});
+
+test("only running, wanted, capturable nodes are recorded; app streams go by serial", () => {
+  const dump = [
+    node(1, "Audio/Sink"),
+    node(2, "Audio/Source"),
+    node(3, "Stream/Output/Audio"),
+    node(4, "Stream/Input/Audio"),
+    node(5, "Audio/Sink", "suspended"),
+    node(6, "Audio/Sink"),
+  ];
+  expect(probes(dump, new Set([1, 2, 3, 4, 5]))).toEqual([
+    { id: 1, target: "n1", sink: true },
+    { id: 2, target: "n2", sink: false },
+    { id: 3, target: "103", sink: false },
+  ]);
+});
+
+test("a sample split between two chunks is still read as one", () => {
+  const peak = peakMeter();
+  // -2 is fe ff: read out of step it would look like a loud sample.
+  expect(peak(new Uint8Array([0xfe]))).toBe(0);
+  expect(peak(new Uint8Array([0xff, 0x00]))).toBe(2);
+  expect(peak(new Uint8Array([0x80]))).toBe(32768);
+});
+
+const live = (ids: string, auth = true) => {
+  const url = new URL(`http://dash/api/sonus/live?ids=${ids}`);
+  return handleSonus(new Request(url.href, { headers: auth ? { authorization: "Bearer dtok" } : {} }), url, "dtok");
+};
+
+test("live needs credentials and node ids", async () => {
+  expect((await live("1", false))?.status).toBe(401);
+  expect((await live("a,;"))?.status).toBe(400);
+});
+
+test("live names the node with sound and stops every recorder when the phone hangs up", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "live-stub-"));
+  const dump = join(dir, "pw-dump");
+  const cat = join(dir, "pw-cat");
+  writeFileSync(dump, `#!/bin/sh\necho '${JSON.stringify([node(1, "Audio/Sink", "running", "loud"), node(2, "Audio/Source", "running", "quiet")])}'\n`);
+  // Loud: s16 samples of 0x4040. Quiet: zeros. Both then stay open, as a capture does.
+  writeFileSync(cat, `#!/bin/sh\ncase "$*" in *"--target loud"*) echo $$ > ${dir}/loud; printf '@@@@@@@@';; *) echo $$ > ${dir}/quiet; head -c 8 /dev/zero;; esac\nexec sleep 30\n`);
+  chmodSync(dump, 0o755);
+  chmodSync(cat, 0o755);
+  process.env.EM_PW_DUMP = dump;
+  process.env.EM_PW_CAT = cat;
+  try {
+    expect(0x4040).toBeGreaterThan(LIVE_PEAK);
+    const reader = (await live("1,2"))!.body!.getReader();
+    const text = new TextDecoder();
+    let seen = "";
+    while (!seen.includes('data: {"live":[1]}\n\n')) seen += text.decode((await reader.read()).value as Uint8Array<ArrayBuffer>);
+    const pids = await Promise.all(["loud", "quiet"].map(async (f) => Number(await Bun.file(join(dir, f)).text())));
+    await reader.cancel();
+    await Bun.sleep(200); // real child processes: their exit is the kernel's, no fake clock reaches it
+    for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow();
+  } finally {
+    delete process.env.EM_PW_DUMP;
+    delete process.env.EM_PW_CAT;
+  }
+});
 
 test("the meter needs credentials", async () => {
   expect((await meter(meterStub().bin, false))?.status).toBe(401);

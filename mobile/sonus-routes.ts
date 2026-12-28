@@ -5,10 +5,13 @@
 //
 // GET /api/sonus/meter — the PC's VU meter as a Server-Sent Events stream: one `wbmeter --levels` per open
 // stream, the same needles the PC's bar draws, killed when the phone stops listening.
+//
+// GET /api/sonus/live — which nodes have sound on them; see sonus-live.ts.
 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { requireWrite } from "./auth.ts";
+import { liveStream } from "./sonus-live.ts";
 
 const TIMEOUT_MS = 8000;
 /** Under Bun's 10 s idle timeout: a silent PC prints no levels. */
@@ -122,10 +125,12 @@ function meter(req: Request): Response {
 
 export async function handleSonus(req: Request, url: URL, token: string | null): Promise<Response | null> {
   const metering = url.pathname === "/api/sonus/meter" && req.method === "GET";
-  if (!metering && url.pathname !== "/api/sonus/run") return null;
+  const listening = url.pathname === "/api/sonus/live" && req.method === "GET";
+  if (!metering && !listening && url.pathname !== "/api/sonus/run") return null;
   const denied = requireWrite(req, token);
   if (denied) return denied;
   if (metering) return meter(req);
+  if (listening) return liveStream(req, url);
   if (req.method !== "POST") return Response.json({ ok: false, error: "POST only" }, { status: 405 });
   let body: { args?: unknown };
   try {
