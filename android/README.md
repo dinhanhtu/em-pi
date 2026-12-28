@@ -47,7 +47,7 @@ takes deep links). Its tabs:
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max).
-  Routines and autopilot stay in the dashboard (**More in the dashboard**). A question's long text is cut
+  Autopilot, a routine's plan, steps, history and editing stay in the dashboard (**More in the dashboard**). A question's long text is cut
   after 12 lines with Show all / Show less (`FoldedText`), and a "commit and push?" question has the web's fold "Project now:
   main · 3 changed": it lists the changed files and a file opens its coloured change (`GateGitFold`, `DiffText`). With two or more
   projects among the routines, one button under the count names the project shown and what waits there ("shop · 2 (5 in all)");
@@ -56,7 +56,9 @@ takes deep links). Its tabs:
   A question names its routine's project, and the up to two agents working in that folder show under it with their activity
   strip; a tap on the name opens the pane (`GatePanes`). The commit-and-push fold shows only for a routine that has a project.
   "From your PC" lists what the PC's voice agent forwarded from the desktop's notifications: tick several and Mark read, fold
-  the read ones in or out and Clear read (`OsNoticesView`, `OsNotices`).
+  the read ones in or out and Clear read (`OsNoticesView`, `OsNotices`). "Routines" lists each routine's last run (failed and
+  waiting first), its result, what a running run is doing, schedule, next run and hold, with Run now and Stop run (tap twice),
+  Retry, Resume and Pause 1 day / 1 week, following the project filter (`RoutinesView`, `RoutineCards`, `RoutineWords`).
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.

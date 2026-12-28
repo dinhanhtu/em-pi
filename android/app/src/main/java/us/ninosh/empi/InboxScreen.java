@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * The questions routines ask (the gates of mobile/web/src/views/Inbox.tsx). PC notices, routines and autopilot stay in
+ * The questions routines ask (the gates of mobile/web/src/views/Inbox.tsx), then the PC's notices and the routines. Autopilot stays in
  * the web dashboard, which the footer button opens.
  */
 final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
@@ -34,6 +34,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private InboxProjectBar projects;
     private AckAllBar ackAll;
     private OsNoticesView pcNotices;
+    private RoutinesView routines;
     private InboxScope scope;
     private long scopeAt;
     private List<PaneInfo> paneList = new ArrayList<>();
@@ -80,6 +81,8 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         column.addView(list, UiKit.wide(host, 10));
         pcNotices = new OsNoticesView(host, p);
         column.addView(pcNotices.view(), UiKit.wide(host, 10));
+        routines = new RoutinesView(host, p, r -> projects.shows(r));
+        column.addView(routines.view(), UiKit.wide(host, 10));
 
         Button more = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboardInbox.run());
         column.addView(more, UiKit.wide(host, 16));
@@ -117,9 +120,14 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         if (now - scopeAt < SCOPE_MS) return;
         scopeAt = now;
         // a failed read keeps the last filter: the questions still show, unfiltered when there was none
-        Bg.run(host, () -> InboxScope.parse(NativeApi.get(host, "/api/routines"), System.currentTimeMillis()), (read, e) -> {
-            if (read == null) return;
-            scope = read;
+        Bg.run(host, () -> NativeApi.get(host, "/api/routines"), (json, e) -> {
+            if (json == null) return;
+            try {
+                scope = InboxScope.parse(json, System.currentTimeMillis());
+            } catch (org.json.JSONException bad) {
+                return;
+            }
+            routines.accept(json);
             render();
         });
     }
@@ -136,6 +144,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         for (GateInfo g : gates) if (g.open() && projects.shows(g.routine)) sorted.add(g);
         int open = sorted.size();
         ackAll.update(sorted);
+        routines.render();
         for (GateInfo g : gates) if (!g.open() && projects.shows(g.routine)) sorted.add(g);
         count.setText(!loaded ? "Loading\u2026" : open > 0 ? open + " waiting for your answer" : "Nothing is waiting");
         count.setTextColor(open > 0 ? p.warn : p.muted);

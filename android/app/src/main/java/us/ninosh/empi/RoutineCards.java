@@ -1,0 +1,128 @@
+package us.ninosh.empi;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** The routine cards of the Inbox: what GET /api/routines says, worded as the web's routineLogic.ts does. */
+final class RoutineCards {
+    static final class Card {
+        String name = "";
+        String sub = "";
+        String description = "";
+        String folder;
+        String schedule = "";
+        String next;
+        String hold;
+        String waiting = "";
+        String resultLabel;
+        String resultText;
+        boolean resultBad;
+        String live;
+        /** "live", "stuck" or "idle" while {@link #live} is set. */
+        String liveTone = "";
+        String failure;
+        /** "failed" (red), "attention" (amber) or "". */
+        String tone = "";
+        boolean hasRun;
+        boolean canRun = true;
+        boolean canRetry;
+        boolean canStop;
+        boolean paused;
+    }
+
+        final List<Card> cards = new ArrayList<>();
+
+    static RoutineCards parse(String json, long now, ZoneId zone) throws JSONException {
+        JSONObject root = new JSONObject(json);
+        JSONArray known = root.optJSONArray("known");
+        JSONArray runs = root.optJSONArray("runs");
+        boolean listed = root.optBoolean("listed", false);
+        List<JSONObject> sorted = new ArrayList<>();
+        for (int i = 0; runs != null && i < runs.length(); i++) if (runs.optJSONObject(i) != null) sorted.add(runs.optJSONObject(i));
+        Collections.sort(sorted, (a, b) -> {
+            int r = rank(a, now) - rank(b, now);
+            return r != 0 ? r : b.optString("started").compareTo(a.optString("started"));
+        });
+        RoutineCards out = new RoutineCards();
+        List<String> ran = new ArrayList<>();
+        for (JSONObject run : sorted) {
+            String name = run.optString("routine");
+            ran.add(name);
+            JSONObject k = find(known, name);
+            // em answered and lists no routine by this name: only its old runs are left, and nothing can start or retry them
+            out.cards.add(card(name, k, run, listed && k == null, now, zone));
+        }
+        for (int i = 0; known != null && i < known.length(); i++) {
+            JSONObject k = known.optJSONObject(i);
+            if (k != null && !ran.contains(k.optString("name"))) out.cards.add(card(k.optString("name"), k, null, false, now, zone));
+        }
+        return out;
+    }
+
+    private static JSONObject find(JSONArray known, String name) {
+        for (int i = 0; known != null && i < known.length(); i++) {
+            JSONObject k = known.optJSONObject(i);
+            if (k != null && name.equals(k.optString("name"))) return k;
+        }
+        return null;
+    }
+
+    private static Card card(String name, JSONObject k, JSONObject run, boolean gone, long now, ZoneId zone) {
+        Card c = new Card();
+        c.name = name;
+        if (k != null) {
+            c.description = k.optString("description");
+            c.folder = InboxScope.projectOf(str(k, "project"), str(k, "cwd"));
+            c.schedule = RoutineWords.schedule(k);
+            c.next = RoutineWords.nextLine(str(k, "next"), now, zone);
+            JSONObject hold = k.optJSONObject("paused");
+            c.paused = hold != null;
+            if (hold != null) c.hold = RoutineWords.holdLine(str(hold, "until"), zone);
+            c.waiting = c.paused || str(k, "waiting") == null ? "" : k.optString("waiting");
+        }
+        if (run == null) {
+            c.sub = "never run \u00b7 " + c.schedule;
+            return c;
+        }
+        c.hasRun = true;
+        String status = run.optString("status");
+        c.canRun = !gone && !status.equals("running") && !status.equals("waiting");
+        c.canRetry = !gone && status.equals("failed");
+        c.canStop = status.equals("running") || status.equals("waiting");
+        c.sub = RoutineWords.runLine(run, now);
+        String result = str(run, "result");
+        JSONObject previous = run.optJSONObject("previous");
+        if (result == null && previous != null) result = str(previous, "result");
+        if (result != null && !result.isEmpty()) {
+            c.resultLabel = (str(run, "result") != null ? "Last result" : "Previous run's result") + ": ";
+            c.resultText = result;
+            c.resultBad = RoutineWords.ciBad(result);
+        }
+        if (status.equals("failed")) c.failure = RoutineWords.failure(run);
+        String[] live = RoutineWords.live(run, now, zone);
+        if (live != null) {
+            c.liveTone = live[0];
+            c.live = live[1];
+        }
+        c.tone = status.equals("failed") || "stuck".equals(c.liveTone) ? "failed" : status.equals("waiting") ? "attention" : "";
+        return c;
+    }
+
+    private static int rank(JSONObject run, long now) {
+        String s = run.optString("status");
+        if (s.equals("failed") || s.equals("waiting")) return 0;
+        String[] live = RoutineWords.live(run, now, ZoneId.systemDefault());
+        if (live != null && live[0].equals("stuck")) return 0;
+        return s.equals("running") ? 1 : 2;
+    }
+
+    static String str(JSONObject o, String key) {
+        return o.isNull(key) ? null : o.optString(key, null);
+    }
+}
