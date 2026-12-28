@@ -136,4 +136,8 @@ When you finish a task, find something the person should know, or need a decisio
 
     em report "what you finished, found or need decided"
 
+Before you report a finished task, run the checks that cover your change yourself: the narrowest tests that exercise it (not the whole suite), against a throwaway server or temp state, never the real user state. Put the result in the note: the command, how many passed and failed, the names of failures, and what you did not run. If a check fails, say it failed; do not report the task as done.
+
+    em report "done: <task>. bun test mobile/tests/foo.test.ts: 12 pass, 0 fail. Not run: Android build."
+
 `em gemini "..."` does the same. Keep it to a few lines (4000 characters at most) and put no secrets in it. Gemini reads the notes when the person asks; nothing is pushed to it, so do not wait for a reply. `em report` with no text is still the project health report.
