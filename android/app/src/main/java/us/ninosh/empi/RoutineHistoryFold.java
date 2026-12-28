@@ -18,7 +18,7 @@ final class RoutineHistoryFold {
 
     private RoutineHistoryFold() {}
 
-    static void add(Activity host, Palette p, LinearLayout b, RoutineCards.Card c, Runnable redraw) {
+    static void add(Activity host, Palette p, LinearLayout b, RoutineCards.Card c, RoutineGo go, Runnable redraw) {
         if (!c.hasRun) return;
         String key = "em-pi.inbox." + c.name + ".history";
         boolean open = PaneListPrefs.flag(host, key, false);
@@ -38,7 +38,7 @@ final class RoutineHistoryFold {
         List<RoutineHistory.Run> runs = RUNS.get(c.name);
         if (runs == null) return;
         if (runs.isEmpty()) RoutineNotes.line(host, b, "No runs yet.", p.muted);
-        for (int i = 0; i < runs.size(); i++) run(host, p, b, c.name, runs.get(i), i == 0, redraw);
+        for (int i = 0; i < runs.size(); i++) run(host, p, b, c.name, runs.get(i), i == 0, go, redraw);
     }
 
     private static void load(Activity host, RoutineCards.Card c, Runnable redraw) {
@@ -55,7 +55,7 @@ final class RoutineHistoryFold {
         });
     }
 
-    private static void run(Activity host, Palette p, LinearLayout b, String routine, RoutineHistory.Run r, boolean first, Runnable redraw) {
+    private static void run(Activity host, Palette p, LinearLayout b, String routine, RoutineHistory.Run r, boolean first, RoutineGo go, Runnable redraw) {
         String key = "em-pi.inbox." + routine + ".run." + r.key + ".open";
         boolean open = PaneListPrefs.flag(host, key, first);
         TextView head = UiKit.text(host, (open ? "\u25b4 " : "\u25be ") + r.title, 13, p.text, true);
@@ -67,8 +67,8 @@ final class RoutineHistoryFold {
         if (!r.usage.isEmpty()) RoutineNotes.line(host, b, r.usage, p.muted);
         if (r.result != null) RoutineNotes.line(host, b, r.result, r.resultBad ? p.bad : p.muted);
         if (!open) return;
-        RoutineNotes.line(host, b, r.failure, p.bad);
+        OutputText.add(host, p, b, r.failure);
         for (RoutineSteps.Row row : r.rows) RoutineNotes.line(host, b, row.text, row.bad ? p.bad : p.muted);
-        RoutineOutputsFold.add(host, p, b, routine, r.key, redraw);
+        RunExtras.add(host, p, b, routine, r.key, go, redraw);
     }
 }

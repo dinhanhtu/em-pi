@@ -20,8 +20,8 @@ import java.util.function.Supplier;
 
 /**
  * The word a search result was opened for, marked in every message that is drawn, with a bar to step between the marks
- * (web useMatches.ts and MatchBar.tsx). Messages are searched again whenever the list is drawn anew. Folds that were
- * never opened have no text yet, so their words are not found until they are.
+ * (web useMatches.ts and MatchBar.tsx). Messages are searched again whenever the list is drawn anew, and when a fold
+ * is opened ({@link #opened}), which is when its text first exists.
  */
 final class PaneTxMarks {
     /** Tag of a text that is not part of the conversation (a time stamp): never marked. */
@@ -69,8 +69,20 @@ final class PaneTxMarks {
         this.scroll = scroll;
         this.content = content;
         this.opened = opened;
+        items.setTag((Runnable) this::rescan);
         bar = new PaneTxMarkBar(host, p, this::step, this::clear);
         bar.set(null, 0, 0);
+    }
+
+    /** A fold under the transcript was opened: its words are searched now. */
+    static void opened(View fold) {
+        for (ViewParent up = fold.getParent(); up instanceof View; up = up.getParent()) {
+            Object hook = ((View) up).getTag();
+            if (hook instanceof Runnable) {
+                fold.post((Runnable) hook);
+                return;
+            }
+        }
     }
 
     View view() {

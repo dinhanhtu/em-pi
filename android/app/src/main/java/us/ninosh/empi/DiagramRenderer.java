@@ -111,7 +111,7 @@ final class DiagramRenderer {
         }
         Diagram.Request r = cur.request;
         main.postDelayed(timeout, JOB_MS);
-        web.evaluateJavascript(String.format(Locale.US, "draw(%d,%s,%s,%b,%s,%b)", cur.id, JSONObject.quote(r.mermaid ? "mermaid" : "math"),
+        web.evaluateJavascript(String.format(Locale.US, "draw(%d,%s,%s,%b,%s,%b)", cur.id, JSONObject.quote(r.kind),
                 JSONObject.quote(r.code), r.dark, JSONObject.quote(String.format("#%06x", r.color & 0xffffff)), r.display), null);
     }
 

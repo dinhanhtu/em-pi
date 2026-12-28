@@ -31,7 +31,8 @@ final class GateCard {
     private final Callbacks cb;
     private final TextView title;
     private final TextView sub;
-    private final FoldedText body;
+    private final LinearLayout body;
+    private String bodyText = "";
     private final GatePanes panes;
     private GateGitFold git;
     private final LinearLayout actions;
@@ -53,7 +54,7 @@ final class GateCard {
         b.addView(title);
         sub = UiKit.text(host, "", 12, p.muted, false);
         b.addView(sub, UiKit.wide(host, 2));
-        body = new FoldedText(host, p, 14, 12);
+        body = UiKit.column(host);
         b.addView(body, UiKit.wide(host, 8));
         panes = new GatePanes(host, p, openPane);
         b.addView(panes.view(), UiKit.wide(host, 4));
@@ -69,8 +70,12 @@ final class GateCard {
         gate = next;
         boolean open = next.open();
         title.setText(next.title);
-        body.setText(next.body);
-        body.setVisibility(next.body.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!next.body.equals(bodyText)) {
+            bodyText = next.body;
+            body.removeAllViews();
+            OutputText.add(host, p, body, bodyText);
+        }
+        body.setVisibility(bodyText.isEmpty() ? View.GONE : View.VISIBLE);
         sub.setText(subLine(next, now, folder));
         panes.update(open ? live : GatePanes.NONE, now);
         // "commit and push?": what the project is at, as the web shows under the title, for a routine that has a project

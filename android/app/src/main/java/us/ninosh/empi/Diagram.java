@@ -7,14 +7,15 @@ final class Diagram {
     private Diagram() {}
 
     static final class Request {
-        final boolean mermaid;
+        /** "mermaid", "dot" (Graphviz source), "svg" (a picture a Kroki server drew) or "math". */
+        final String kind;
         final boolean display;
         final boolean dark;
         final int color;
         final String code;
 
-        Request(boolean mermaid, boolean display, boolean dark, int color, String code) {
-            this.mermaid = mermaid;
+        Request(String kind, boolean display, boolean dark, int color, String code) {
+            this.kind = kind;
             this.display = display;
             this.dark = dark;
             this.color = color;
@@ -22,7 +23,7 @@ final class Diagram {
         }
 
         String key() {
-            return (mermaid ? "m" : display ? "d" : "i") + (dark ? "1" : "0") + color + ":" + code;
+            return (kind.equals("math") ? display ? "d" : "i" : kind) + (dark ? "1" : "0") + color + ":" + code;
         }
     }
 

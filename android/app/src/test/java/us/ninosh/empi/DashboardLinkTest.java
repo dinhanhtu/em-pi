@@ -24,5 +24,7 @@ public class DashboardLinkTest {
         assertTrue(DashboardLink.validView("console/%1"));
         assertEquals("https://s/", DashboardLink.of("https://s", null, "git/%1x"));
         assertEquals("https://s/", DashboardLink.of("https://s", null, "console/../x"));
+        assertTrue(DashboardLink.validView("session/6638a004-1"));
+        for (String v : new String[] {"session/..", "session/../x", "session/a b", "session/", "session/a/b"}) assertFalse(v, DashboardLink.validView(v));
     }
 }

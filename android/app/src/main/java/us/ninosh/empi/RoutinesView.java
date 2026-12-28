@@ -21,6 +21,7 @@ final class RoutinesView {
     private final Activity host;
     private final Palette p;
     private final Predicate<String> shows;
+    private final RoutineGo go;
     private final LinearLayout root;
     private RoutineCards cards = new RoutineCards();
     private String seen = "";
@@ -33,10 +34,11 @@ final class RoutinesView {
     private final RoutineSpend spend = new RoutineSpend();
     private String busy = "";
 
-    RoutinesView(Activity host, Palette p, Predicate<String> shows) {
+    RoutinesView(Activity host, Palette p, Predicate<String> shows, RoutineGo go) {
         this.host = host;
         this.p = p;
         this.shows = shows;
+        this.go = go;
         root = UiKit.column(host);
         root.setVisibility(View.GONE);
     }
@@ -96,9 +98,9 @@ final class RoutinesView {
         line(b, c.sub, p.muted);
         if (c.resultText != null) line(b, c.resultLabel + c.resultText, c.resultBad ? p.bad : p.muted);
         RoutineNotes.add(host, p, b, c, stopped.get(c.name));
-        line(b, c.failure, p.bad);
+        OutputText.add(host, p, b, c.failure);
         RoutineAgentSwitch.add(host, p, b, c, this::fetch);
-        RoutineFold.add(host, p, b, c, false, this::redraw);
+        RoutineFold.add(host, p, b, c, false, go, this::redraw);
         line(b, c.description, p.muted);
         if (c.folder != null) line(b, "Project: " + InboxScope.projectName(c.folder) + " \u00b7 " + c.folder, p.muted);
         if (c.hasRun) line(b, c.schedule, p.muted);
@@ -107,9 +109,9 @@ final class RoutinesView {
         line(b, c.paused ? c.hold : c.next, p.muted);
         line(b, c.waiting, p.muted);
         RoutineOptionsFold.add(host, p, b, c, this::redraw);
-        RoutineFold.add(host, p, b, c, true, this::redraw);
+        RoutineFold.add(host, p, b, c, true, go, this::redraw);
         if (c.gone) line(b, RoutineNotes.GONE, p.muted);
-        RoutineHistoryFold.add(host, p, b, c, this::redraw);
+        RoutineHistoryFold.add(host, p, b, c, go, this::redraw);
         line(b, errors.get(c.name), p.bad);
         actions(b, c);
         return card;
@@ -131,8 +133,8 @@ final class RoutinesView {
         boolean open = Boolean.TRUE.equals(more.get(c.name));
         if (!open && !c.paused && !c.gone) add(bar, "More \u25be", UiKit.PLAIN, v -> { more.put(c.name, true); redraw(); });
         if (open) {
-            add(bar, "Pause 1 day", UiKit.PLAIN, v -> pause(c.name, "1d"));
-            add(bar, "Pause 1 week", UiKit.PLAIN, v -> pause(c.name, "7d"));
+            add(bar, "Pause 1 day", UiKit.PLAIN, v -> { more.put(c.name, false); send(c.name, "pause", "1d"); });
+            add(bar, "Pause 1 week", UiKit.PLAIN, v -> { more.put(c.name, false); send(c.name, "pause", "7d"); });
             add(bar, "\u00d7", UiKit.PLAIN, v -> { more.put(c.name, false); redraw(); });
         }
         if (bar.getChildCount() > 0) b.addView(bar, UiKit.wide(host, 8));
@@ -142,11 +144,6 @@ final class RoutinesView {
         View v = UiKit.button(host, p, label, style, l);
         v.setEnabled(busy.isEmpty());
         bar.addView(v, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, UiKit.dp(host, 8), 0));
-    }
-
-    private void pause(String name, String hold) {
-        more.put(name, false);
-        send(name, "pause", hold);
     }
 
     /** The first tap asks and a second within 4 s acts. */

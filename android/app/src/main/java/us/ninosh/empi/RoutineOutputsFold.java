@@ -1,10 +1,8 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -60,11 +58,23 @@ final class RoutineOutputsFold {
         if (steps.isEmpty()) RoutineNotes.line(host, b, "No step printed anything.", p.muted);
         for (RoutineOutputs.Out o : steps) {
             RoutineNotes.line(host, b, o.heading(), p.muted);
-            TextView t = UiKit.text(host, o.text, 12, p.text, false);
-            t.setTypeface(Typeface.MONOSPACE);
-            t.setTextIsSelectable(true);
-            b.addView(t, UiKit.lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 3), 0, 0));
+            OutputText.add(host, p, b, o.text);
         }
+    }
+
+    /** What a run's steps printed, read once when first asked for; null until it arrives (see {@link #error} for a failed read). */
+    static List<RoutineOutputs.Out> read(Activity host, String routine, String runKey, Runnable redraw) {
+        String id = routine + "|" + runKey;
+        if (!LOADED.containsKey(id) && !LOADING.contains(id) && !ERROR.containsKey(id) && !GONE.contains(id)) load(host, routine, runKey, null, redraw);
+        return LOADED.get(id);
+    }
+
+    static boolean gone(String routine, String runKey) {
+        return GONE.contains(routine + "|" + runKey);
+    }
+
+    static String error(String routine, String runKey) {
+        return ERROR.get(routine + "|" + runKey);
     }
 
     private static void load(Activity host, String routine, String runKey, String pref, Runnable redraw) {
@@ -75,7 +85,7 @@ final class RoutineOutputsFold {
             try {
                 if (e instanceof NativeApi.Refusal && ((NativeApi.Refusal) e).status == 404) {
                     GONE.add(id);
-                    PaneListPrefs.setFlag(host, pref, false);
+                    if (pref != null) PaneListPrefs.setFlag(host, pref, false);
                 } else if (e != null || json == null) {
                     ERROR.put(id, e == null || e.getMessage() == null ? "Could not reach the dashboard" : e.getMessage());
                 } else {

@@ -11,7 +11,7 @@ final class RoutineFold {
     private RoutineFold() {}
 
     /** Opened or shut state is kept like the web's, per routine. */
-    static void add(Activity host, Palette p, LinearLayout b, RoutineCards.Card c, boolean plan, Runnable redraw) {
+    static void add(Activity host, Palette p, LinearLayout b, RoutineCards.Card c, boolean plan, RoutineGo go, Runnable redraw) {
         List<RoutineSteps.Row> rows = plan ? c.plan : c.steps;
         if (rows.isEmpty()) return;
         String heading = plan ? RoutineSteps.planHeading(rows.size()) : "Steps (" + c.stepsCount + ")";
@@ -22,11 +22,18 @@ final class RoutineFold {
             redraw.run();
         }), UiKit.wide(host, 6));
         if (!open) return;
+        if (plan) {
+            String mode = RoutineFlowView.modes(host, p, b, c, redraw);
+            if (!mode.equals("list")) {
+                RoutineFlowView.add(host, p, b, c, mode, go, redraw);
+                return;
+            }
+        }
         for (RoutineSteps.Row r : rows) {
             TextView t = UiKit.text(host, r.text, 13, r.bad ? p.bad : p.muted, false);
             t.setTextIsSelectable(true);
             b.addView(t, UiKit.lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 10), UiKit.dp(host, 3), 0, 0));
         }
-        if (!plan) RoutineOutputsFold.add(host, p, b, c.name, c.runKey, redraw);
+        if (!plan) RunExtras.add(host, p, b, c.name, c.runKey, go, redraw);
     }
 }

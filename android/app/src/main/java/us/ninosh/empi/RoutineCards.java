@@ -54,6 +54,10 @@ final class RoutineCards {
         String skipped;
         /** A failure repeated on every run, with Pause beside it. */
         String streak;
+        /** What the Plan fold draws as a flow or a time line: the file's plan, the latest run and the step em is on now. */
+        JSONArray planJson;
+        JSONObject runJson;
+        String runningStep;
     }
 
     final List<Card> cards = new ArrayList<>();
@@ -107,7 +111,8 @@ final class RoutineCards {
             c.description = k.optString("description");
             c.folder = InboxScope.projectOf(str(k, "project"), str(k, "cwd"));
             c.schedule = RoutineWords.schedule(k);
-            c.plan = RoutineSteps.plan(k.optJSONArray("plan"));
+            c.planJson = k.optJSONArray("plan");
+            c.plan = RoutineSteps.plan(c.planJson);
             c.options = RoutineOptions.parse(k.optJSONArray("options"));
             c.loop = RoutineSteps.loop(k.optJSONObject("loop"), zone);
             c.next = RoutineWords.nextLine(str(k, "next"), now, zone);
@@ -121,6 +126,7 @@ final class RoutineCards {
             return c;
         }
         c.hasRun = true;
+        c.runJson = run;
         c.runKey = run.optString("key");
         c.stamp = run.optString("key") + "|" + run.optString("status") + "|" + run.optString("finished");
         c.gone = gone;
@@ -151,6 +157,7 @@ final class RoutineCards {
         }
         JSONObject cur = run.optJSONObject("current");
         boolean working = "live".equals(c.liveTone);
+        if (cur != null && working) c.runningStep = cur.optString("step");
         JSONArray steps = run.optJSONArray("steps");
         if ((steps != null && steps.length() > 0) || (cur != null && working)) {
             c.steps = RoutineSteps.steps(steps, cur != null && working ? cur.optString("step") : null, zone);

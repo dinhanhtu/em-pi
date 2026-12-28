@@ -26,6 +26,20 @@ final class PaneReplyRender {
     private final Runnable tap;
     private final String pane;
     private float size = 15;
+    private int gap = 8;
+    private boolean selectable;
+
+    /** The space between blocks in dp: the Mini layout tightens it, as the web's `.pane-mini .md-p`. */
+    PaneReplyRender gap(int dp) {
+        gap = dp;
+        return this;
+    }
+
+    /** Text the phone's handles can select; for a view where a tap does nothing else (a routine's output, a gate's question). */
+    PaneReplyRender selectable() {
+        selectable = true;
+        return this;
+    }
 
     /** The text size of paragraphs, lists and quotes (the compact pane page reads 14). */
     PaneReplyRender size(float sp) {
@@ -47,7 +61,7 @@ final class PaneReplyRender {
     void into(LinearLayout out, List<Block> blocks) {
         for (Block b : blocks) {
             View v = block(b);
-            if (v != null) out.addView(v, UiKit.wide(host, 6));
+            if (v != null) out.addView(v, UiKit.wide(host, gap));
         }
     }
 
@@ -59,6 +73,7 @@ final class PaneReplyRender {
         TextView t = UiKit.text(host, PaneReplySpans.build(runs, p), sp, color, false);
         PaneReplySpans.linkTaps(t);
         t.setOnClickListener(v -> tap.run());
+        if (selectable) t.setTextIsSelectable(true);
         PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p)));
         return t;
     }
@@ -126,10 +141,10 @@ final class PaneReplyRender {
                 return v;
             }
             case MATH:
-                return PaneDiagram.of(host, p, false, b.text, mono(b.text, 13));
+                return PaneDiagram.of(host, p, "math", b.text, mono(b.text, 13));
             case CODE:
-                if (b.closed && PaneDiagram.isMermaid(b.lang)) return PaneDiagram.of(host, p, true, b.text, code(b.text));
-                if (b.closed && PaneDiagram.isMath(b.lang)) return PaneDiagram.of(host, p, false, b.text, code(b.text));
+                String drawn = b.closed ? PaneDiagram.kindOf(b.lang) : null;
+                if (drawn != null) return PaneDiagram.of(host, p, drawn, b.text, code(b.text));
                 return code(b.text);
             case QUOTE: {
                 LinearLayout row = UiKit.row(host);
@@ -156,6 +171,7 @@ final class PaneReplyRender {
         HorizontalScrollView scroll = new HorizontalScrollView(host);
         TextView t = UiKit.text(host, text, sp, p.text, false);
         t.setTypeface(Typeface.MONOSPACE);
+        if (selectable) t.setTextIsSelectable(true);
         t.setPadding(UiKit.dp(host, 10), UiKit.dp(host, 8), UiKit.dp(host, 10), UiKit.dp(host, 8));
         scroll.setBackground(UiKit.shape(host, Palette.mix(p.text, p.surface, 0.06f), p.border, 1, 10));
         scroll.addView(t);

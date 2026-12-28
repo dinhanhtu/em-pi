@@ -31,6 +31,7 @@ final class PaneTxFold {
                 box.addView(shown[0], new LinearLayout.LayoutParams(-1, -2));
             } else shown[0].setVisibility(shown[0].getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             apply.run();
+            PaneTxMarks.opened(box);
         };
         head.setOnClickListener(v -> toggle.run());
         if (open) toggle.run();

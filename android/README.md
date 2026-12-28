@@ -36,8 +36,8 @@ takes deep links). Its tabs:
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
   tray are not kept. A tap on a notification opens its pane's native page, or the native Inbox; other views
-  (stats, projects, a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX and Mermaid
-  (`assets/diagram`, offline; about 2 MB more in the APK); a closed fence only, and one that fails to parse stays as its
+  (stats, projects, a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
+  (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
   message at or after it). A search result, a pin or a jump opens the transcript at that message with an accent outline, and a diff, result or tool group that holds it
   is opened. A search result also marks its word in every message drawn, with a bar of previous, next and clear under the header (`PaneTxMarks`; a fold never opened has no text to search, and Latest clears the marks). Reopening a transcript within 30 minutes brings back the message at the top of the view (`PaneTxSpots`, `em-pi.reading-spots`; up to 12 older pages are
@@ -49,8 +49,8 @@ takes deep links). Its tabs:
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max).
   A routine's plan, steps, history and editing stay in the dashboard (**More in the dashboard**). The **Autopilot** card on top turns
   autopilot on for 1, 4 or 12 hours (or extends or ends it), sets the wait, what it answers, and which routines and projects it leaves to
-  you, and lists what it did (`AutopilotView`, `AutopilotState`, `AutopilotLog`; open or closed is kept like the web's). A question's long text is cut
-  after 12 lines with Show all / Show less (`FoldedText`), and a "commit and push?" question has the web's fold "Project now:
+  you, and lists what it did (`AutopilotView`, `AutopilotState`, `AutopilotLog`; open or closed is kept like the web's). A question's text is drawn as markdown, selectable, with Show raw / Copy
+  under it (`OutputText`, as a step's printed output and a failure are), and a "commit and push?" question has the web's fold "Project now:
   main · 3 changed": it lists the changed files and a file opens its coloured change (`GateGitFold`, `DiffText`). With two or more
   projects among the routines, one button under the count names the project shown and what waits there ("shop · 2 (5 in all)");
   a tap lists the projects, and picking one filters the questions (`InboxProjectBar`, `InboxScope`). Two or more open questions
@@ -68,7 +68,7 @@ takes deep links). Its tabs:
   run did, the failed step in red, the skipped ones named together), plus the loop's pass line; they stay open or shut as on the
   web (`RoutineSteps`, `RoutineFold`). A card also shows what the routine spent today and over 7 days (money, or tokens for agents
   with no price; `RoutineSpend`) and an "Options" fold with a picker for each choice the file declares, which model or agent its
-  steps use (`RoutineOptions`, `RoutineOptionsFold`). A failed run that hit its agent's quota offers "Retry with <agent>" for each other agent the file allows (`RoutineAgents`, `RoutineAgentSwitch`). A "History" fold lists the last runs, each opening to its steps, with what omp logged for it and its result (`RoutineHistory`, `RoutineHistoryFold`); "Show output" under a run's steps (and each history run) reads what its steps printed (`RoutineOutputs`, `RoutineOutputsFold`). The Flow and Time views and a run's agent sessions are still web only.
+  steps use (`RoutineOptions`, `RoutineOptionsFold`). A failed run that hit its agent's quota offers "Retry with <agent>" for each other agent the file allows (`RoutineAgents`, `RoutineAgentSwitch`). A "History" fold lists the last runs, each opening to its steps, with what omp logged for it and its result (`RoutineHistory`, `RoutineHistoryFold`); "Show output" under a run's steps (and each history run) reads what its steps printed (`RoutineOutputs`, `RoutineOutputsFold`). A plan's List / Flow / Time buttons draw its steps as a chain coloured by the latest run, each with an Output button and Open session, or as bars along the run's time (`RoutineFlow`, `RoutineFlowView`, `RoutineFlowOutput`, `TrackBar`). "Show sessions" lists the agent sessions a run started with Open (the dashboard's session page), Resume and Compact (`RoutineSessions`, `RoutineSessionsFold`; a resume or compact asks twice). Routines are still not created or edited in the app.
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.

@@ -14,7 +14,7 @@ final class PaneInlineMath {
     private PaneInlineMath() {}
 
     private static Diagram.Request request(Palette p, String tex) {
-        return new Diagram.Request(false, false, p.dark, p.accentText, tex);
+        return new Diagram.Request("math", false, p.dark, p.accentText, tex);
     }
 
     /** The picture span for `tex` once it has been drawn; null before that (or when KaTeX cannot parse it). */

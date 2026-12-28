@@ -13,7 +13,7 @@ final class DashboardLink {
         return place(view) != null;
     }
 
-    /** A pane's Console, Git or Explorer page, named "console/<pane id>"; null for anything else. */
+    /** A pane's Console, Git or Explorer page, named "console/<pane id>", or a session's page, "session/<id>"; null for anything else. */
     private static String[] place(String view) {
         if (view == null) return null;
         int cut = view.indexOf('/');
@@ -21,7 +21,8 @@ final class DashboardLink {
         String page = view.substring(0, cut);
         String id = view.substring(cut + 1);
         boolean known = "console".equals(page) || "git".equals(page) || "explorer".equals(page);
-        return known && PaneIds.valid(id) ? new String[] {page, id} : null;
+        if (known && PaneIds.valid(id)) return new String[] {page, id};
+        return "session".equals(page) && id.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,119}") ? new String[] {page, id} : null;
     }
 
     static String of(String server, String pane, String view) {

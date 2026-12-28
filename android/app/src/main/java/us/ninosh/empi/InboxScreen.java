@@ -21,7 +21,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private static final String RECENT = "#recent";
     private static final long SCOPE_MS = 10_000;
 
-    private final Runnable openDashboardInbox;
+    private final Consumer<String> openDashboard;
     private final Runnable badgeChanged;
     private final Map<String, GateCard> cards = new HashMap<>();
     private List<GateInfo> gates = new ArrayList<>();
@@ -41,10 +41,10 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private List<PaneInfo> paneList = new ArrayList<>();
     private final Consumer<String> openPane;
 
-    InboxScreen(Activity host, Palette p, Runnable openDashboardInbox, Runnable badgeChanged, Consumer<String> openPane) {
+    InboxScreen(Activity host, Palette p, Consumer<String> openDashboard, Runnable badgeChanged, Consumer<String> openPane) {
         super(host, p, PERIOD_MS);
         this.openPane = openPane;
-        this.openDashboardInbox = openDashboardInbox;
+        this.openDashboard = openDashboard;
         this.badgeChanged = badgeChanged;
         build();
     }
@@ -84,10 +84,10 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         column.addView(list, UiKit.wide(host, 10));
         pcNotices = new OsNoticesView(host, p);
         column.addView(pcNotices.view(), UiKit.wide(host, 10));
-        routines = new RoutinesView(host, p, r -> projects.shows(r));
+        routines = new RoutinesView(host, p, r -> projects.shows(r), new RoutineGo(openPane, id -> openDashboard.accept("session/" + id)));
         column.addView(routines.view(), UiKit.wide(host, 10));
 
-        Button more = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboardInbox.run());
+        Button more = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboard.accept("inbox"));
         column.addView(more, UiKit.wide(host, 16));
     }
 

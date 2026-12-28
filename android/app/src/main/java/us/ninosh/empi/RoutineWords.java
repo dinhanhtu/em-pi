@@ -37,7 +37,7 @@ final class RoutineWords {
         return !(w.equals("success") || w.equals("in_progress") || w.equals("queued") || w.equals("pending"));
     }
 
-    private static long millis(String iso) {
+    static long millis(String iso) {
         try {
             return OffsetDateTime.parse(iso).toInstant().toEpochMilli();
         } catch (RuntimeException e) {
