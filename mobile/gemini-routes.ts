@@ -3,7 +3,7 @@
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // POST /api/gemini-notes/unread {id: "read/<file>"} -> {ok}: moves one read note back to waiting, the way Gemini's read_reports moves it to read/.
 // POST /api/gemini-notes/delete {id: "<file>" | "read/<file>"} -> {ok}: removes one note for good, waiting or read (Gemini drops read notes after a week anyway).
-// POST /api/gemini-notes/delete-many {ids: ["read/<file>", ...]} -> {ok, removed}: removes the read notes the user was looking at; a bad id refuses the whole batch.
+// POST /api/gemini-notes/delete-many {ids: ["<file>" | "read/<file>", ...]} -> {ok, removed}: removes the notes the user was looking at; a bad id refuses the whole batch.
 // Looking at the inbox never changes what Gemini sees; only these POSTs do, and only for the notes the user picked.
 
 import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync } from "node:fs";
@@ -69,9 +69,9 @@ export function deleteNote(dir: string, id: string): Outcome {
   return { ok: true };
 }
 
-/** Removes the listed read notes; one that is already gone is skipped, but one that is not a read note refuses the lot before any goes. */
+/** Removes the listed notes; one that is already gone is skipped, but one that is not a note refuses the lot before any goes. */
 export function deleteMany(dir: string, ids: unknown): { ok: true; removed: number } | { ok: false; status: number; error: string } {
-  if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !READ_ID.test(id))) return { ok: false, status: 400, error: "Send the ids of read notes." };
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !NOTE_ID.test(id))) return { ok: false, status: 400, error: "Send the ids of notes." };
   let removed = 0;
   for (const id of new Set(ids as string[])) if (deleteNote(dir, id).ok) removed++;
   return { ok: true, removed };

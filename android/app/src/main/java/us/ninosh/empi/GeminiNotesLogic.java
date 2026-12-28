@@ -67,7 +67,7 @@ final class GeminiNotesLogic {
         return "{\"id\":" + JSONObject.quote(id) + "}";
     }
 
-    /** The body that names the read notes on screen, to delete them together. */
+    /** The body that names the notes on screen, to delete them together. */
     static String idsBody(List<Note> notes) {
         JSONArray ids = new JSONArray();
         for (Note n : notes) ids.put(n.id);

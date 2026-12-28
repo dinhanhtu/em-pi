@@ -91,26 +91,31 @@ describe("gemini notes", () => {
     }
   });
 
-  test("deleting many removes the listed read notes, skips gone ones, and one bad id refuses the batch", async () => {
+  test("deleting many removes the listed notes, waiting or read, skips gone ones, and one bad id refuses the batch", async () => {
     const d = mkdtempSync(join(tmpdir(), "gemini-many-"));
     try {
       mkdirSync(join(d, "read"));
       for (const f of ["1-a", "2-b", "3-c"]) writeFileSync(join(d, "read", `${f}.json`), "{}");
       writeFileSync(join(d, "9-w.json"), "{}");
+      writeFileSync(join(d, "8-x.json"), "{}");
+      writeFileSync(join(d, ".7-y.json"), "{}");
       const post = (body: unknown, auth = "Bearer secret") => {
         const u = new URL("http://x/api/gemini-notes/delete-many");
         return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
       };
       expect((await post({ ids: ["read/1-a.json"] }, "Bearer nope"))!.status).toBe(401);
       expect(existsSync(join(d, "read", "1-a.json"))).toBe(true);
-      for (const ids of [["read/1-a.json", "9-w.json"], ["read/1-a.json", "read/../9-w.json"], ["read/1-a.json", 5], "read/1-a.json", undefined]) {
+      for (const ids of [["read/1-a.json", ".7-y.json"], ["read/1-a.json", "read/../9-w.json"], ["read/1-a.json", "sub/9-w.json"], ["read/1-a.json", 5], "read/1-a.json", undefined]) {
         expect((await post({ ids }))!.status).toBe(400);
       }
       expect(existsSync(join(d, "read", "1-a.json"))).toBe(true); // the batch with one bad id removed nothing
-      const ok = await post({ ids: ["read/1-a.json", "read/2-b.json", "read/2-b.json", "read/gone.json"] });
-      expect(await ok!.json()).toEqual({ ok: true, removed: 2 });
-      expect(existsSync(join(d, "read", "3-c.json"))).toBe(true); // not listed, so it stays
       expect(existsSync(join(d, "9-w.json"))).toBe(true);
+      const ok = await post({ ids: ["read/1-a.json", "read/2-b.json", "read/2-b.json", "read/gone.json", "9-w.json"] });
+      expect(await ok!.json()).toEqual({ ok: true, removed: 3 });
+      expect(existsSync(join(d, "9-w.json"))).toBe(false);
+      expect(existsSync(join(d, "read", "3-c.json"))).toBe(true); // not listed, so it stays
+      expect(existsSync(join(d, "8-x.json"))).toBe(true);
+      expect(existsSync(join(d, ".7-y.json"))).toBe(true); // still being written
       expect(deleteMany(d, [])).toEqual({ ok: true, removed: 0 });
     } finally {
       rmSync(d, { recursive: true, force: true });
