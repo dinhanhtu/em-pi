@@ -76,3 +76,38 @@ test("mute must name its state, because a bare mute toggles", () => {
   expect(refusal(["mute", "66", "toggle"])).not.toBeNull();
   expect(refusal(["mute", "66", "off"])).toBeNull();
 });
+
+const meter = (bin: string, auth = true) => {
+  process.env.EM_WBMETER_BIN = bin;
+  const url = new URL("http://dash/api/sonus/meter");
+  return handleSonus(new Request(url.href, { headers: auth ? { authorization: "Bearer dtok" } : {} }), url, "dtok");
+};
+
+/** A stand-in wbmeter that records its pid, prints one reading and then stays silent, like the real one. */
+function meterStub(): { bin: string; pid: () => Promise<number> } {
+  const dir = mkdtempSync(join(tmpdir(), "wbmeter-stub-"));
+  const bin = join(dir, "wbmeter");
+  writeFileSync(bin, `#!/bin/sh\necho $$ > ${join(dir, "pid")}\necho '{"left":0.5}'\nexec sleep 30\n`);
+  chmodSync(bin, 0o755);
+  return { bin, pid: async () => Number(await Bun.file(join(dir, "pid")).text()) };
+}
+
+test("the meter needs credentials", async () => {
+  expect((await meter(meterStub().bin, false))?.status).toBe(401);
+});
+
+test("a PC without wbmeter says so", async () => {
+  expect((await meter("/nonexistent/wbmeter"))?.status).toBe(502);
+});
+
+test("the meter streams each reading and stops wbmeter when the phone hangs up", async () => {
+  const stub = meterStub();
+  const reader = (await meter(stub.bin))!.body!.getReader();
+  const text = new TextDecoder();
+  let seen = "";
+  while (!seen.includes('data: {"left":0.5}\n\n')) seen += text.decode((await reader.read()).value as Uint8Array<ArrayBuffer>);
+  const pid = await stub.pid();
+  await reader.cancel();
+  await Bun.sleep(200);
+  expect(() => process.kill(pid, 0)).toThrow();
+});

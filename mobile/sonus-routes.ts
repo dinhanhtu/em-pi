@@ -2,12 +2,18 @@
 // The work is done by the host's own `sonus --json …` CLI, which already range-checks every value and
 // resolves nodes by name. The phone names the command; this route runs it with argv only (no shell),
 // after checking it against a short list of commands and one strict token shape. Behind the dashboard login.
+//
+// GET /api/sonus/meter — the PC's VU meter as a Server-Sent Events stream: one `wbmeter --levels` per open
+// stream, the same needles the PC's bar draws, killed when the phone stops listening.
 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { requireWrite } from "./auth.ts";
 
 const TIMEOUT_MS = 8000;
+/** Under Bun's 10 s idle timeout: a silent PC prints no levels. */
+const METER_BEAT_MS = 4000;
+const METER_INTERVAL_MS = "50";
 const MAX_ARGS = 12;
 const MAX_OUT = 256 * 1024;
 /** Node names carry dots, dashes, brackets and underscores; flags never pass (`-5%` and `+5%` are volume steps). */
@@ -69,10 +75,57 @@ async function run(args: string[]): Promise<Response> {
   }
 }
 
+function meter(req: Request): Response {
+  let proc: Bun.Subprocess<"ignore", "pipe", "ignore">;
+  try {
+    const bin = process.env.EM_WBMETER_BIN?.trim() || join(homedir(), ".local", "bin", "wbmeter");
+    proc = Bun.spawn([bin, "--levels", "--interval", METER_INTERVAL_MS], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+  } catch {
+    return Response.json({ ok: false, error: "wbmeter is not installed on the PC." }, { status: 502 });
+  }
+  const enc = new TextEncoder();
+  let beat: Timer | undefined;
+  const stop = () => {
+    clearInterval(beat);
+    proc.kill();
+  };
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const write = (s: string) => {
+        try {
+          controller.enqueue(enc.encode(s));
+        } catch {
+          stop();
+        }
+      };
+      req.signal.addEventListener("abort", stop);
+      beat = setInterval(() => write(": ping\n\n"), METER_BEAT_MS);
+      write(": connected\n\n");
+      let tail = "";
+      const text = new TextDecoder();
+      for await (const chunk of proc.stdout) {
+        const lines = (tail + text.decode(chunk, { stream: true })).split("\n");
+        tail = lines.pop()!;
+        for (const line of lines) write(`data: ${line}\n\n`);
+      }
+      stop();
+      try {
+        controller.close();
+      } catch {
+        // already cancelled by the client
+      }
+    },
+    cancel: stop,
+  });
+  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", "x-accel-buffering": "no" } });
+}
+
 export async function handleSonus(req: Request, url: URL, token: string | null): Promise<Response | null> {
-  if (url.pathname !== "/api/sonus/run") return null;
+  const metering = url.pathname === "/api/sonus/meter" && req.method === "GET";
+  if (!metering && url.pathname !== "/api/sonus/run") return null;
   const denied = requireWrite(req, token);
   if (denied) return denied;
+  if (metering) return meter(req);
   if (req.method !== "POST") return Response.json({ ok: false, error: "POST only" }, { status: 405 });
   let body: { args?: unknown };
   try {
