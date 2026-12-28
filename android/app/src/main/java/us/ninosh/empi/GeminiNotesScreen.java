@@ -22,7 +22,8 @@ import java.util.Set;
 /**
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
- * never marks a note read; only Gemini does that. A note from an agent's pane opens that pane.
+ * never marks a note read; only Gemini does that, and the one thing done here is bringing a read note back to waiting.
+ * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
     private static final long PERIOD_MS = 15000;
@@ -42,6 +43,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private String drawn = "";
     /** The read notes shown in full: a tap on a read note opens it here, a tap on a waiting one opens its pane. */
     private final Set<String> unfolded = new HashSet<>();
+    /** Why the last Mark unread did not work, shown above the notes until something else changes. */
+    private String problem;
     private int tab = UNSET;
     private LinearLayout pills;
     private LinearLayout results;
@@ -94,11 +97,12 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
         pills.removeAllViews();
+        if (problem != null) results.addView(PaneTxFoot.note(host, problem, p.warn));
         if (notes == null) {
             results.addView(PaneTxFoot.note(host, "Loading notes\u2026", p.muted));
             return;
@@ -122,9 +126,26 @@ final class GeminiNotesScreen extends PollingScreen {
         results.addView(card, UiKit.wide(host, 0));
     }
 
+    /** The one thing this screen changes: Gemini's inbox gets this note back among the waiting ones. */
+    private void markUnread(GeminiNotesLogic.Note n) {
+        Bg.run(host, () -> NativeApi.post(host, "/api/gemini-notes/unread", GeminiNotesLogic.unreadBody(n.id)), (answer, e) -> {
+            if (e != null) {
+                problem = GitLogic.words(e);
+                render();
+                return;
+            }
+            problem = null;
+            unfolded.remove(n.id);
+            tab = WAITING;
+            raw = "";
+            refresh();
+        });
+    }
+
     private void pill(String label, int which) {
         Button b = UiKit.button(host, p, label, tab == which ? UiKit.PRIMARY : UiKit.PLAIN, v -> {
             tab = which;
+            problem = null;
             render();
         });
         b.setMinHeight(UiKit.dp(host, 48));
@@ -167,9 +188,14 @@ final class GeminiNotesScreen extends PollingScreen {
             }
             text.addView(body, UiKit.wide(host, 4));
         }
-        if (full && n.paneId != null) {
-            Button open = UiKit.button(host, p, "Open pane", UiKit.PLAIN, v -> hooks.openPane(n.paneId));
-            text.addView(open, UiKit.lp(-2, -2, 0, UiKit.dp(host, 8), 0, 0));
+        if (full) {
+            LinearLayout actions = UiKit.row(host);
+            actions.addView(UiKit.button(host, p, "Mark unread", UiKit.PLAIN, v -> markUnread(n)));
+            if (n.paneId != null) {
+                Button open = UiKit.button(host, p, "Open pane", UiKit.PLAIN, v -> hooks.openPane(n.paneId));
+                actions.addView(open, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
+            }
+            text.addView(actions, UiKit.wide(host, 8));
         }
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
         String label = n.automatic ? "automatic" : "agent";

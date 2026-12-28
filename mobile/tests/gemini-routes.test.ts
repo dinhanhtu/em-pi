@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { geminiNotes, handleGeminiNotes } from "../gemini-routes.ts";
+import { geminiNotes, handleGeminiNotes, markUnread } from "../gemini-routes.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "gemini-notes-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -28,6 +28,34 @@ describe("gemini notes", () => {
       ["earlier one", true, "%2", "em-pi"],
       ["from em report", false, null, "em-pi"],
     ]);
+  });
+
+  test("marking a read note unread moves exactly that file back, and refuses anything else", async () => {
+    const d = mkdtempSync(join(tmpdir(), "gemini-unread-"));
+    try {
+      mkdirSync(join(d, "read"));
+      writeFileSync(join(d, "read", "5-a.json"), "{}");
+      writeFileSync(join(d, "read", "6-b.json"), "{}");
+      writeFileSync(join(d, "7-c.json"), "{}");
+      const post = (body: unknown, auth = "Bearer secret") => {
+        const u = new URL("http://x/api/gemini-notes/unread");
+        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
+      };
+      expect((await post({ id: "read/5-a.json" }, "Bearer nope"))!.status).toBe(401);
+      expect((await post({ id: "read/5-a.json" }))!.status).toBe(200);
+      expect(existsSync(join(d, "5-a.json"))).toBe(true);
+      expect(existsSync(join(d, "read", "5-a.json"))).toBe(false);
+      expect(existsSync(join(d, "read", "6-b.json"))).toBe(true); // the other read note stays read
+      expect((await post({ id: "read/5-a.json" }))!.status).toBe(404); // already moved
+      for (const id of ["../etc/passwd", "read/../7-c.json", "read/sub/x.json", "7-c.json", "read/.hidden.json", "read/x.txt", 5]) {
+        expect((await post({ id }))!.status).toBe(400);
+      }
+      expect(existsSync(join(d, "7-c.json"))).toBe(true);
+      writeFileSync(join(d, "read", "7-c.json"), "{}");
+      expect(markUnread(d, "read/7-c.json")).toMatchObject({ ok: false, status: 409 }); // never overwrites a waiting note
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 
   test("an absent inbox is an empty list, and the route needs the token", async () => {

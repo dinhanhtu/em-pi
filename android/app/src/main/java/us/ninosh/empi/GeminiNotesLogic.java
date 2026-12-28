@@ -62,6 +62,11 @@ final class GeminiNotesLogic {
         return waiting <= 0 ? "Gemini" : "Gemini \u00b7 " + (waiting > 99 ? "99+" : String.valueOf(waiting));
     }
 
+    /** The body that brings a read note back to waiting; the id is the one the server gave it ("read/..."). */
+    static String unreadBody(String id) {
+        return "{\"id\":" + JSONObject.quote(id) + "}";
+    }
+
     /** The notes on one side of Gemini's reading, in the order the server gave them (newest first). */
     static List<Note> side(List<Note> all, boolean read) {
         List<Note> out = new ArrayList<>();

@@ -50,6 +50,11 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void markingUnreadSendsTheNotesIdAsJson() throws Exception {
+        assertEquals("a/b\"c", new org.json.JSONObject(GeminiNotesLogic.unreadBody("a/b\"c")).getString("id"));
+    }
+
+    @Test
     public void subNamesTheProjectAndTheAge() {
         long now = 100 * HOUR;
         GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false);
