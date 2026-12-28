@@ -69,5 +69,6 @@ final class RoutineHistoryFold {
         if (!open) return;
         RoutineNotes.line(host, b, r.failure, p.bad);
         for (RoutineSteps.Row row : r.rows) RoutineNotes.line(host, b, row.text, row.bad ? p.bad : p.muted);
+        RoutineOutputsFold.add(host, p, b, routine, r.key, redraw);
     }
 }

@@ -27,5 +27,6 @@ final class RoutineFold {
             t.setTextIsSelectable(true);
             b.addView(t, UiKit.lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 10), UiKit.dp(host, 3), 0, 0));
         }
+        if (!plan) RoutineOutputsFold.add(host, p, b, c.name, c.runKey, redraw);
     }
 }

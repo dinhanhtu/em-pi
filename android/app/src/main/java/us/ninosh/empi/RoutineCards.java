@@ -32,6 +32,7 @@ final class RoutineCards {
         boolean hasRun;
         /** Changes whenever the latest run does, so an open History reads again. */
         String stamp = "";
+        String runKey = "";
         boolean canRun = true;
         boolean canRetry;
         boolean canStop;
@@ -120,6 +121,7 @@ final class RoutineCards {
             return c;
         }
         c.hasRun = true;
+        c.runKey = run.optString("key");
         c.stamp = run.optString("key") + "|" + run.optString("status") + "|" + run.optString("finished");
         c.gone = gone;
         String status = run.optString("status");
