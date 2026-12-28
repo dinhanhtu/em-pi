@@ -13,7 +13,7 @@ import us.ninosh.empi.ExplorerData.Entry;
 
 /**
  * One pane's project folders and files (web ExplorerView.tsx): breadcrumbs, a folder page ({@link ExplorerFolderPane}) and an
- * opened file ({@link ExplorerFileView}). The recent-files chips and the file link of the web stay on the dashboard.
+ * opened file ({@link ExplorerFileView}). The activity strip over a folder stays on the dashboard.
  */
 final class ExplorerScreen extends PollingScreen {
     private static final long PERIOD_MS = 10_000;
@@ -196,6 +196,7 @@ final class ExplorerScreen extends PollingScreen {
         String file = openFile;
         boolean edited = ExplorerLogic.isChanged(changed, new Entry(ExplorerLogic.leaf(file), file, false, 0, 0, false));
         fileView = new ExplorerFileView(host, p, base, file, ExplorerLogic.absolute(dir.root, file), edited, this::closeFile);
+        folder.remember(dir.root, file);
         fileBox.removeAllViews();
         fileBox.addView(fileView.view());
     }

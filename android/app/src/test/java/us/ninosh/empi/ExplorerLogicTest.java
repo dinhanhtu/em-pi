@@ -107,6 +107,13 @@ public class ExplorerLogicTest {
     }
 
     @Test
+    public void recentFilesShowTheirNameAndTheWholePathOnlyWhenTwoShareOne() {
+        assertEquals(Arrays.asList("a.ts", "README.md"), ExplorerLogic.recentLabels(Arrays.asList("src/a.ts", "README.md")));
+        assertEquals(Arrays.asList("src/index.ts", "docs/index.ts", "a.ts"), ExplorerLogic.recentLabels(Arrays.asList("src/index.ts", "docs/index.ts", "a.ts")));
+        assertTrue(ExplorerLogic.recentLabels(Arrays.asList()).isEmpty());
+    }
+
+    @Test
     public void sizesReadInBytesKilobytesAndMegabytes() {
         assertEquals("12 B", ExplorerLogic.sizeText(12));
         assertEquals("2 KB", ExplorerLogic.sizeText(2048));

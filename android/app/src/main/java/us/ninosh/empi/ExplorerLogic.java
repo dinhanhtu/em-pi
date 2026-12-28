@@ -14,6 +14,8 @@ final class ExplorerLogic {
     /** A symlink back into its own folder would otherwise be followed for ever. */
     static final int MAX_CHAIN = 12;
     static final int MAX_CHANGED_ROWS = 60;
+    /** How many of the recent files the chip lists. */
+    static final int RECENT_SHOWN = 5;
 
     private ExplorerLogic() {}
 
@@ -134,6 +136,17 @@ final class ExplorerLogic {
     static String meta(Entry e, long now) {
         if (e.dir) return e.symlink ? "link \u00b7 folder" : "folder";
         return sizeText(e.size) + " \u00b7 " + StatsLogic.agoLabel(e.mtime, now);
+    }
+
+    /** What each recent file shows as: its name, or its whole path when another one in the list has the same name. */
+    static List<String> recentLabels(List<String> paths) {
+        List<String> out = new ArrayList<>();
+        for (String path : paths) {
+            int same = 0;
+            for (String other : paths) if (leaf(other).equals(leaf(path))) same++;
+            out.add(same > 1 ? path : leaf(path));
+        }
+        return out;
     }
 
     static String order(String saved) {

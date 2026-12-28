@@ -32,6 +32,7 @@ final class ExplorerFolderPane {
     private final Hooks hooks;
     private final EditText filter;
     private final ExplorerLists lists;
+    private final ExplorerRecent recent;
     private final LinearLayout rows;
     private final TextView notice;
     private String query;
@@ -86,6 +87,8 @@ final class ExplorerFolderPane {
                 draw();
             }
         });
+        recent = new ExplorerRecent(host, p, hooks::file);
+        box.addView(recent.box, UiKit.wide(host, 6));
         box.addView(lists.chips, UiKit.wide(host, 6));
         box.addView(lists.newestBox, UiKit.wide(host, 4));
         box.addView(lists.changedBox, UiKit.wide(host, 4));
@@ -98,6 +101,11 @@ final class ExplorerFolderPane {
 
     String query() {
         return query;
+    }
+
+    /** A file was opened: it goes first among the project's recent ones. */
+    void remember(String root, String path) {
+        recent.remember(root, path);
     }
 
     private boolean sortable() {
@@ -123,6 +131,7 @@ final class ExplorerFolderPane {
 
     private void draw() {
         boolean here = dir != null && dirPath.equals(loadedPath);
+        recent.show(dir == null ? null : dir.root);
         List<Entry> entries = here ? dir.entries : new ArrayList<>();
         List<Entry> shown = ExplorerLogic.sort(ExplorerLogic.filter(entries, query), order);
         boolean filtering = !query.trim().isEmpty();
