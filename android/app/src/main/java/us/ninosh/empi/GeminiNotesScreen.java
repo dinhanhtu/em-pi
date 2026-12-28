@@ -25,6 +25,7 @@ import java.util.Set;
  * never marks a note read; only Gemini does that. What is done here is only to a note the user picked: bring a read one
  * back to waiting, or delete a note (or every note on the tab) after a second tap. A delete can be undone for a few
  * seconds from the bar that appears above the notes; the server keeps the deleted notes a minute and Gemini does not see them.
+ * A note slides away with a swipe to the left, which deletes it the same way.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
@@ -318,6 +319,15 @@ final class GeminiNotesScreen extends PollingScreen {
             row.setContentDescription("Open the pane of " + n.title);
             row.setOnClickListener(v -> hooks.openPane(n.paneId));
         }
-        return row;
+        return swipeable(n, row);
+    }
+
+    /** A swipe left deletes the note with no second tap: the Undo bar is the safety net. The Delete buttons stay for those who cannot swipe. */
+    private View swipeable(GeminiNotesLogic.Note n, View row) {
+        TextView back = UiKit.text(host, "Delete", 14, p.text, true);
+        back.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        back.setPadding(0, 0, UiKit.dp(host, 20), 0);
+        back.setBackground(UiKit.shape(host, p.wash(p.bad, 0.5f), p.bad, 1, 16));
+        return new SwipeRow(host, row, back, () -> change(n, "/api/gemini-notes/delete", false));
     }
 }
