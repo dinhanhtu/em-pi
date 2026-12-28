@@ -31,4 +31,18 @@ final class RoutineNotes {
         if (note.contains("stopped run")) return "Stopped: em closed the run.";
         return note;
     }
+
+    /** The note to keep for a routine's stop answer, with the status it was given at; empty when em sent no note. */
+    static java.util.Map<String, String[]> stopEntry(String value, String name, java.util.List<RoutineCards.Card> cards) {
+        java.util.Map<String, String[]> out = new java.util.HashMap<>();
+        try {
+            String note = new org.json.JSONObject(value).optString("note", "");
+            String status = "";
+            for (RoutineCards.Card c : cards) if (c.name.equals(name)) status = c.status;
+            if (!note.isEmpty()) out.put(name, new String[] {stopNote(note), status});
+        } catch (org.json.JSONException ignored) {
+            // an answer without a note leaves the card as it was
+        }
+        return out;
+    }
 }

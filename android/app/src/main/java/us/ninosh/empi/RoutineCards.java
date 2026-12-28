@@ -16,6 +16,8 @@ final class RoutineCards {
         String sub = "";
         String description = "";
         String folder;
+        /** The routine's file, which the editor opens; null when this em does not say. */
+        String file;
         String schedule = "";
         String next;
         String hold;
@@ -63,6 +65,8 @@ final class RoutineCards {
     final List<Card> cards = new ArrayList<>();
     /** One line per routine file em could not load: "file.yml: why". */
     final List<String> bad = new ArrayList<>();
+    /** For each line of {@link #bad}, the file's path and em's reason, as the editor needs them. */
+    final List<String[]> badFiles = new ArrayList<>();
 
     static RoutineCards parse(String json, long now, ZoneId zone) throws JSONException {
         JSONObject root = new JSONObject(json);
@@ -79,7 +83,9 @@ final class RoutineCards {
         JSONArray refused = root.optJSONArray("bad");
         for (int i = 0; refused != null && i < refused.length(); i++) {
             JSONObject b = refused.optJSONObject(i);
-            if (b != null) out.bad.add(b.optString("file").replaceFirst("^.*/", "") + ": " + b.optString("error"));
+            if (b == null) continue;
+            out.bad.add(b.optString("file").replaceFirst("^.*/", "") + ": " + b.optString("error"));
+            out.badFiles.add(new String[] {b.optString("file"), b.optString("error")});
         }
         List<String> ran = new ArrayList<>();
         for (JSONObject run : sorted) {
@@ -110,6 +116,7 @@ final class RoutineCards {
         if (k != null) {
             c.description = k.optString("description");
             c.folder = InboxScope.projectOf(str(k, "project"), str(k, "cwd"));
+            c.file = str(k, "file");
             c.schedule = RoutineWords.schedule(k);
             c.planJson = k.optJSONArray("plan");
             c.plan = RoutineSteps.plan(c.planJson);

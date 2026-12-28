@@ -47,6 +47,10 @@ final class NativeApi {
         return text(call(ctx, "POST", path, json, "application/json"));
     }
 
+    static String put(Context ctx, String path, String json) throws IOException {
+        return text(call(ctx, "PUT", path, json, "application/json"));
+    }
+
     static String delete(Context ctx, String path) throws IOException {
         return text(call(ctx, "DELETE", path, null, "application/json"));
     }

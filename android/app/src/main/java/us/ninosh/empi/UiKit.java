@@ -89,6 +89,13 @@ final class UiKit {
         return e;
     }
 
+    /** Buttons side by side, each followed by a gap; a null is left out. */
+    static LinearLayout bar(Context ctx, View... buttons) {
+        LinearLayout bar = row(ctx);
+        for (View b : buttons) if (b != null) bar.addView(b, lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, dp(ctx, 8), 0));
+        return bar;
+    }
+
     static LinearLayout row(Context ctx) {
         LinearLayout r = new LinearLayout(ctx);
         r.setOrientation(LinearLayout.HORIZONTAL);

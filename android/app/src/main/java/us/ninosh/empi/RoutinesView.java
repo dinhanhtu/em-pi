@@ -32,6 +32,7 @@ final class RoutinesView {
     private final Map<String, Boolean> more = new HashMap<>();
     private final Map<String, String[]> stopped = new HashMap<>();
     private final RoutineSpend spend = new RoutineSpend();
+    private final RoutineEdits edits;
     private String busy = "";
 
     RoutinesView(Activity host, Palette p, Predicate<String> shows, RoutineGo go) {
@@ -41,6 +42,10 @@ final class RoutinesView {
         this.go = go;
         root = UiKit.column(host);
         root.setVisibility(View.GONE);
+        edits = new RoutineEdits(host, p, this::redraw, () -> {
+            seen = "";
+            fetch();
+        });
     }
 
     View view() {
@@ -73,16 +78,11 @@ final class RoutinesView {
         if (sig.toString().equals(drawn)) return;
         drawn = sig.toString();
         root.removeAllViews();
-        boolean any = !cards.bad.isEmpty();
-        if (any) root.addView(UiKit.text(host, "Routines", 13, p.muted, true), UiKit.wide(host, 6));
-        for (String refused : cards.bad) line(root, refused, p.bad);
-        for (RoutineCards.Card c : cards.cards) {
-            if (!shows.test(c.name)) continue;
-            if (!any) root.addView(UiKit.text(host, "Routines", 13, p.muted, true), UiKit.wide(host, 6));
-            any = true;
-            root.addView(card(c), UiKit.wide(host, 10));
-        }
-        root.setVisibility(any ? View.VISIBLE : View.GONE);
+        root.addView(UiKit.text(host, "Routines", 13, p.muted, true), UiKit.wide(host, 6));
+        for (String[] f : cards.badFiles) edits.bad(root, f[0], f[1]);
+        for (RoutineCards.Card c : cards.cards) if (shows.test(c.name)) root.addView(card(c), UiKit.wide(host, 10));
+        edits.tail(root);
+        root.setVisibility(View.VISIBLE);
     }
 
     private void redraw() {
@@ -114,6 +114,7 @@ final class RoutinesView {
         RoutineHistoryFold.add(host, p, b, c, go, this::redraw);
         line(b, errors.get(c.name), p.bad);
         actions(b, c);
+        edits.editor(b, c.name);
         return card;
     }
 
@@ -131,10 +132,15 @@ final class RoutinesView {
         if (c.streak != null) add(bar, "Pause 1 week", UiKit.PLAIN, v -> send(c.name, "pause", "7d"));
         if (c.gone && !c.canStop) add(bar, "clear".equals(ask) ? "Clear it?" : "Clear history", UiKit.DANGER, v -> confirm(c.name, "clear", null));
         boolean open = Boolean.TRUE.equals(more.get(c.name));
-        if (!open && !c.paused && !c.gone) add(bar, "More \u25be", UiKit.PLAIN, v -> { more.put(c.name, true); redraw(); });
+        boolean editable = c.file != null && !edits.editing(c.name);
+        if (!open && !c.gone && (editable || !c.paused)) add(bar, "More \u25be", UiKit.PLAIN, v -> { more.put(c.name, true); redraw(); });
         if (open) {
-            add(bar, "Pause 1 day", UiKit.PLAIN, v -> { more.put(c.name, false); send(c.name, "pause", "1d"); });
-            add(bar, "Pause 1 week", UiKit.PLAIN, v -> { more.put(c.name, false); send(c.name, "pause", "7d"); });
+            Runnable retry = c.canRetry ? () -> send(c.name, "retry", null) : null;
+            String fix = RoutineEditText.fixRequest(c.failure, c.runJson);
+            if (editable) add(bar, "Edit", UiKit.PLAIN, v -> { more.put(c.name, false); edits.open(c.name, c.file, null, retry); });
+            if (editable && fix != null) add(bar, "Fix with words", UiKit.PLAIN, v -> { more.put(c.name, false); edits.open(c.name, c.file, fix, retry); });
+            if (!c.paused) add(bar, "Pause 1 day", UiKit.PLAIN, v -> { more.put(c.name, false); send(c.name, "pause", "1d"); });
+            if (!c.paused) add(bar, "Pause 1 week", UiKit.PLAIN, v -> { more.put(c.name, false); send(c.name, "pause", "7d"); });
             add(bar, "\u00d7", UiKit.PLAIN, v -> { more.put(c.name, false); redraw(); });
         }
         if (bar.getChildCount() > 0) b.addView(bar, UiKit.wide(host, 8));
@@ -159,17 +165,6 @@ final class RoutinesView {
         }, ASK_MS);
     }
 
-    private void keepStopNote(String name, String value) {
-        try {
-            String note = new org.json.JSONObject(value).optString("note", "");
-            String status = "";
-            for (RoutineCards.Card c : cards.cards) if (c.name.equals(name)) status = c.status;
-            if (!note.isEmpty()) stopped.put(name, new String[] {RoutineNotes.stopNote(note), status});
-        } catch (org.json.JSONException ignored) {
-            // an answer without a note leaves the card as it was
-        }
-    }
-
     private void send(String name, String action, String hold) {
         asking.remove(name);
         errors.remove(name);
@@ -184,7 +179,7 @@ final class RoutinesView {
                 redraw();
                 return;
             }
-            if (action.equals("stop")) keepStopNote(name, value);
+            if (action.equals("stop")) stopped.putAll(RoutineNotes.stopEntry(value, name, cards.cards));
             // the engine takes a moment to write its first step; look again after it has
             root.postDelayed(() -> {
                 busy = "";
