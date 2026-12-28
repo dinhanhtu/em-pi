@@ -1,12 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -17,23 +12,19 @@ import java.util.Map;
 
 /**
  * The History tab (web GitLog.tsx): the current branch's commits newest first, a page at a time, narrowed by a search of
- * message and author. A commit opens to its message and files, and a file to its change. The path, date and "only this
- * file" filters stay on the dashboard.
+ * message and author, a file or folder and a first and last day. A commit opens to its message and files, and a file to
+ * its change. The "only this file" shortcut stays on the dashboard.
  */
 final class GitHistory {
-    private static final long TYPING_MS = 300;
-
     final LinearLayout view;
     private final Activity host;
     private final Palette p;
     private final String base;
-    private final EditText search;
     private final LinearLayout list;
     private final GitDiffs diffs;
-    private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<GitLog.Commit> commits = new ArrayList<>();
     private final Map<String, GitLog.Detail> details = new HashMap<>();
-    private String query = "";
+    private GitLogFilter filter = GitLogFilter.NONE;
     private String open;
     private String problem;
     private boolean more;
@@ -48,24 +39,8 @@ final class GitHistory {
         diffs = new GitDiffs(host);
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
-        search = UiKit.field(host, p, "Search messages and authors", false);
-        search.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int a, int b, int c) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                // wait for a pause in typing before asking git
-                handler.removeCallbacksAndMessages(null);
-                handler.postDelayed(() -> {
-                    if (!s.toString().trim().equals(query.trim())) load(0, s.toString());
-                }, TYPING_MS);
-            }
-        });
-        view.addView(search, UiKit.wide(host, 0));
+        GitHistoryFilters filters = new GitHistoryFilters(host, p, this::filtered);
+        view.addView(filters.view, UiKit.wide(host, 0));
         list = UiKit.column(host);
         view.addView(list, UiKit.wide(host, 6));
     }
@@ -73,7 +48,7 @@ final class GitHistory {
     /** The tab is on screen: the first page is read once. */
     void show() {
         view.setVisibility(View.VISIBLE);
-        if (!asked) load(0, query);
+        if (!asked) load(0, filter);
     }
 
     void hide() {
@@ -83,18 +58,26 @@ final class GitHistory {
     /** A commit, pull or switch went through: what was read is old, so it is read again (now if shown, else when next shown). */
     void changed() {
         details.clear();
-        if (view.getVisibility() == View.VISIBLE) load(0, query);
+        if (view.getVisibility() == View.VISIBLE) load(0, filter);
         else asked = false;
     }
 
-    private void load(int skip, String q) {
+    private void filtered(GitLogFilter next, String refused) {
+        if (next == null) {
+            problem = refused;
+            draw();
+        } else if (!next.same(filter) || problem != null) load(0, next);
+    }
+
+    private void load(int skip, GitLogFilter f) {
         asked = true;
         int mine = ++generation;
         loading = true;
         if (skip == 0) open = null;
-        query = q;
+        filter = f;
+        problem = null;
         draw();
-        Bg.run(host, () -> new GitLog.Page(NativeApi.get(host, GitLog.page(base, skip, q))), (page, e) -> {
+        Bg.run(host, () -> new GitLog.Page(NativeApi.get(host, GitLog.page(base, skip, f))), (page, e) -> {
             if (mine != generation) return;
             loading = false;
             if (page == null) {
@@ -126,14 +109,14 @@ final class GitHistory {
     private void draw() {
         list.removeAllViews();
         if (problem != null) list.addView(UiKit.text(host, problem, 13, p.bad, false), UiKit.wide(host, 4));
-        if (!loading && problem == null && commits.isEmpty()) list.addView(UiKit.text(host, GitLog.none(query), 14, p.muted, false));
+        if (!loading && problem == null && commits.isEmpty()) list.addView(UiKit.text(host, filter.none(), 14, p.muted, false));
         long now = System.currentTimeMillis();
         for (GitLog.Commit c : commits) {
             list.addView(row(c, now), UiKit.wide(host, 6));
             if (c.hash.equals(open)) list.addView(detail(c), UiKit.wide(host, 2));
         }
         if (loading) list.addView(UiKit.text(host, "Loading\u2026", 14, p.muted, false), UiKit.wide(host, 6));
-        if (more && !loading) list.addView(UiKit.button(host, p, "Older commits", UiKit.PLAIN, v -> load(commits.size(), query)), UiKit.wide(host, 8));
+        if (more && !loading) list.addView(UiKit.button(host, p, "Older commits", UiKit.PLAIN, v -> load(commits.size(), filter)), UiKit.wide(host, 8));
     }
 
     private View row(GitLog.Commit c, long now) {

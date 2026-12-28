@@ -85,10 +85,9 @@ final class GitLog {
         }
     }
 
-    /** A page of the current branch's log; `query` matches message or author. */
-    static String page(String base, int skip, String query) {
-        String q = query.trim();
-        return base + "/log?skip=" + skip + "&limit=" + PAGE + (q.isEmpty() ? "" : "&q=" + GitLogic.enc(q));
+    /** A page of the current branch's log, narrowed by the filter. */
+    static String page(String base, int skip, GitLogFilter f) {
+        return base + "/log?skip=" + skip + "&limit=" + PAGE + f.queryString();
     }
 
     static String commit(String base, String hash) {
@@ -107,10 +106,5 @@ final class GitLog {
         } catch (RuntimeException e) {
             return "";
         }
-    }
-
-    /** What an empty page says. */
-    static String none(String query) {
-        return query.trim().isEmpty() ? "No commits yet." : "No commits match \u201c" + query.trim() + "\u201d.";
     }
 }

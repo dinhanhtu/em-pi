@@ -105,8 +105,26 @@ public class GitLogicTest {
         assertEquals(1, page.commits.size());
         assertEquals(2, page.commits.get(0).refs.size());
         assertTrue(page.more);
-        assertEquals("/b/log?skip=30&limit=30&q=a%20b", GitLog.page("/b", 30, " a b "));
-        assertEquals("/b/log?skip=0&limit=30", GitLog.page("/b", 0, ""));
+        assertEquals("/b/log?skip=30&limit=30&q=a%20b", GitLog.page("/b", 30, new GitLogFilter(" a b ", "", "", "")));
+        assertEquals("/b/log?skip=0&limit=30", GitLog.page("/b", 0, GitLogFilter.NONE));
+    }
+
+    @Test
+    public void aLogFilterSendsPathAndDaysAndKeepsThemWhilePaging() {
+        GitLogFilter f = new GitLogFilter("fix", " mobile/git log.ts ", "2026-12-01", "2026-12-31");
+        assertEquals("/b/log?skip=30&limit=30&q=fix&path=mobile%2Fgit%20log.ts&since=2026-12-01&until=2026-12-31", GitLog.page("/b", 30, f));
+        assertEquals("No commits match these filters.", f.none());
+    }
+
+    @Test
+    public void aLogFilterWaitsForAWholeDayAndRefusesAnImpossibleOrReversedOne() {
+        assertNull(new GitLogFilter("", "", "2026-1", "").problem());
+        assertFalse(new GitLogFilter("", "", "2026-1", "").ready());
+        assertTrue(new GitLogFilter("", "", "2026-12-01", "").ready());
+        assertEquals("From must be a date like 2026-12-31.", new GitLogFilter("", "", "2026-02-31", "").problem());
+        assertEquals("To must be a date like 2026-12-31.", new GitLogFilter("", "", "", "2026-13-01").problem());
+        assertEquals("The first day is after the last day.", new GitLogFilter("", "", "2026-12-31", "2026-12-01").problem());
+        assertTrue(new GitLogFilter("", "", "2026-12-01", "2026-12-01").ready());
     }
 
     @Test
@@ -131,8 +149,8 @@ public class GitLogicTest {
 
     @Test
     public void anEmptyHistoryNamesTheSearchThatFoundNothing() {
-        assertEquals("No commits yet.", GitLog.none("  "));
-        assertEquals("No commits match \u201cfoo\u201d.", GitLog.none(" foo "));
+        assertEquals("No commits yet.", new GitLogFilter("  ", "", "", "").none());
+        assertEquals("No commits match \u201cfoo\u201d.", new GitLogFilter(" foo ", "", "", "").none());
     }
 
     @Test
