@@ -66,7 +66,9 @@ takes deep links). Its tabs:
   longer lists gets Clear history, a file em refused is listed with its error, and a stop shows em's answer (`RoutineNotes`). Each
   card has a "Plan (N steps)" fold (what each step of the file does, loop bodies indented) and a "Steps (N)" fold (what the last
   run did, the failed step in red, the skipped ones named together), plus the loop's pass line; they stay open or shut as on the
-  web (`RoutineSteps`, `RoutineFold`).
+  web (`RoutineSteps`, `RoutineFold`). A card also shows what the routine spent today and over 7 days (money, or tokens for agents
+  with no price; `RoutineSpend`) and an "Options" fold with a picker for each choice the file declares, which model or agent its
+  steps use (`RoutineOptions`, `RoutineOptionsFold`).
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.

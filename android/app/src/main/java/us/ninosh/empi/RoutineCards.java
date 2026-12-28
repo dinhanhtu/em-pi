@@ -40,6 +40,8 @@ final class RoutineCards {
         /** What the last run did, step by step, and the heading's count. */
         List<RoutineSteps.Row> steps = new ArrayList<>();
         String stepsCount = "";
+        /** Which model or agent the file's steps use, as the file declares them. */
+        List<RoutineOptions.Option> options = new ArrayList<>();
         String loop;
         boolean gone;
         String status = "";
@@ -101,6 +103,7 @@ final class RoutineCards {
             c.folder = InboxScope.projectOf(str(k, "project"), str(k, "cwd"));
             c.schedule = RoutineWords.schedule(k);
             c.plan = RoutineSteps.plan(k.optJSONArray("plan"));
+            c.options = RoutineOptions.parse(k.optJSONArray("options"));
             c.loop = RoutineSteps.loop(k.optJSONObject("loop"), zone);
             c.next = RoutineWords.nextLine(str(k, "next"), now, zone);
             JSONObject hold = k.optJSONObject("paused");

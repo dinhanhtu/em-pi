@@ -31,6 +31,7 @@ final class RoutinesView {
     private final Map<String, String> errors = new HashMap<>();
     private final Map<String, Boolean> more = new HashMap<>();
     private final Map<String, String[]> stopped = new HashMap<>();
+    private final RoutineSpend spend = new RoutineSpend();
     private String busy = "";
 
     RoutinesView(Activity host, Palette p, Predicate<String> shows) {
@@ -51,6 +52,7 @@ final class RoutinesView {
 
     /** The screen reads /api/routines for its project filter too, and hands the same answer here. */
     void accept(String json) {
+        spend.refresh(host, this::redraw);
         if (json == null || json.equals(seen)) return;
         try {
             cards = RoutineCards.parse(json, System.currentTimeMillis(), ZoneId.systemDefault());
@@ -100,9 +102,11 @@ final class RoutinesView {
         line(b, c.description, p.muted);
         if (c.folder != null) line(b, "Project: " + InboxScope.projectName(c.folder) + " \u00b7 " + c.folder, p.muted);
         if (c.hasRun) line(b, c.schedule, p.muted);
+        line(b, spend.line(c.name), p.muted);
         line(b, c.loop, p.muted);
         line(b, c.paused ? c.hold : c.next, p.muted);
         line(b, c.waiting, p.muted);
+        RoutineOptionsFold.add(host, p, b, c, this::redraw);
         RoutineFold.add(host, p, b, c, true, this::redraw);
         if (c.gone) line(b, RoutineNotes.GONE, p.muted);
         String err = errors.get(c.name);
