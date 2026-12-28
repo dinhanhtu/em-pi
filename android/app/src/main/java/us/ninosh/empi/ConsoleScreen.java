@@ -29,6 +29,9 @@ final class ConsoleScreen extends PollingScreen {
     }
 
     private final Hooks hooks;
+    /** True for a pane's own Console, which has no project to pick: the pane names the folder. */
+    private final boolean ofPane;
+    private String paneId;
     private final Map<String, String> whole = new HashMap<>();
     private final Set<String> folded = new HashSet<>();
     private final ConsoleActions actions;
@@ -43,13 +46,19 @@ final class ConsoleScreen extends PollingScreen {
     private ConsoleBox box;
     private LinearLayout runs;
 
-    ConsoleScreen(Activity host, Palette p, Hooks hooks) {
+    ConsoleScreen(Activity host, Palette p, Hooks hooks, boolean ofPane) {
         super(host, p, PERIOD_MS);
         this.hooks = hooks;
+        this.ofPane = ofPane;
         actions = new ConsoleActions(host, new ConsoleActions.Ctx() {
             @Override
             public String base() {
-                return project == null ? null : ConsoleLogic.base(project);
+                return ConsoleScreen.this.base();
+            }
+
+            @Override
+            public String paneId() {
+                return paneId;
             }
 
             @Override
@@ -85,6 +94,23 @@ final class ConsoleScreen extends PollingScreen {
         return 0;
     }
 
+    /** Where the runs are: the pane's folder, or the chosen project's; null while there is none. */
+    private String base() {
+        if (ofPane) return paneId == null ? null : ConsoleLogic.paneBase(paneId);
+        return project == null ? null : ConsoleLogic.base(project);
+    }
+
+    /** Shows this pane's Console; read again from scratch. */
+    void open(String id) {
+        paneId = id;
+        listing = null;
+        raw = "";
+        whole.clear();
+        folded.clear();
+        sending = false;
+        build();
+    }
+
     private void say(String problem) {
         error.setText(problem == null ? "" : problem);
         error.setVisibility(problem == null ? View.GONE : View.VISIBLE);
@@ -93,13 +119,13 @@ final class ConsoleScreen extends PollingScreen {
     @Override
     protected void header() {
         LinearLayout bar = UiKit.row(host);
-        bar.addView(UiKit.button(host, p, "\u2039 Back", UiKit.PLAIN, v -> hooks.back()));
+        bar.addView(UiKit.button(host, p, ofPane ? "\u2039 Pane" : "\u2039 Back", UiKit.PLAIN, v -> hooks.back()));
         LinearLayout.LayoutParams title = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
         title.weight = 1f;
         bar.addView(UiKit.text(host, "Console", 18, p.text, true), title);
         bar.addView(UiKit.button(host, p, "Clear log", UiKit.PLAIN, v -> clearLog()));
         column.addView(bar, UiKit.wide(host, 0));
-        column.addView(ConsolePicker.build(host, p, names, project, this::pick), UiKit.wide(host, 8));
+        if (!ofPane) column.addView(ConsolePicker.build(host, p, names, project, this::pick), UiKit.wide(host, 8));
         where = UiKit.text(host, "", 12, p.muted, false);
         column.addView(where, UiKit.wide(host, 2));
         error = UiKit.text(host, "", 13, p.bad, false);
@@ -149,7 +175,7 @@ final class ConsoleScreen extends PollingScreen {
 
     @Override
     protected void fetch() {
-        if (names != null) {
+        if (ofPane || names != null) {
             readRuns();
             return;
         }
@@ -166,14 +192,14 @@ final class ConsoleScreen extends PollingScreen {
     }
 
     private void readRuns() {
-        String at = project;
+        String at = base();
         if (at == null) {
             render();
             finished(null);
             return;
         }
-        Bg.run(host, () -> NativeApi.get(host, ConsoleLogic.base(at)), (body, e) -> {
-            if (body != null && at.equals(project)) {
+        Bg.run(host, () -> NativeApi.get(host, at), (body, e) -> {
+            if (body != null && at.equals(base())) {
                 try {
                     listing = new ConsoleLogic.Listing(body);
                     raw = body;
@@ -195,11 +221,11 @@ final class ConsoleScreen extends PollingScreen {
         where.setText(listing == null ? "" : listing.cwd);
         long now = System.currentTimeMillis();
         // a running command's clock moves every second, so the cards are made again then; a quiet list is left alone
-        String key = raw + "|" + folded + "|" + whole.keySet() + "|" + p.dark + "|" + project + "|" + (live ? now / 1000 : 0);
+        String key = raw + "|" + folded + "|" + whole.keySet() + "|" + p.dark + "|" + base() + "|" + (live ? now / 1000 : 0);
         if (key.equals(lastKey)) return;
         lastKey = key;
         runs.removeAllViews();
-        String note = names != null && names.isEmpty() ? "No project folders to run commands in."
+        String note = !ofPane && names != null && names.isEmpty() ? "No project folders to run commands in."
             : listing == null ? "Reading\u2026" : listing.runs.isEmpty() ? "Nothing has been run here yet." : null;
         if (note != null) runs.addView(UiKit.text(host, note, 14, p.muted, false));
         if (listing == null) return;
@@ -210,8 +236,8 @@ final class ConsoleScreen extends PollingScreen {
     }
 
     private void run(String command, boolean fromBox) {
-        if (project == null || sending || !ConsoleLogic.canRun(command)) return;
-        String at = ConsoleLogic.base(project);
+        String at = base();
+        if (at == null || sending || !ConsoleLogic.canRun(command)) return;
         sending = true;
         box.busy(true);
         Bg.run(host, () -> NativeApi.post(host, at, ConsoleLogic.commandBody(command)), (body, e) -> {
@@ -235,13 +261,13 @@ final class ConsoleScreen extends PollingScreen {
             }
         }
         if (r == null) return;
-        String at = ConsoleLogic.base(project) + "/" + r.id + "/input";
+        String at = base() + "/" + r.id + "/input";
         actions.write(() -> NativeApi.post(host, at, line != null ? ConsoleLogic.lineBody(line) : ConsoleLogic.keyBody(key)));
     }
 
     private void clearLog() {
-        if (project == null) return;
-        String at = ConsoleLogic.base(project);
+        String at = base();
+        if (at == null) return;
         new AlertDialog.Builder(host).setMessage("Remove every run that is not pinned or still running?")
             .setPositiveButton("Clear log", (d, w) -> actions.write(() -> NativeApi.delete(host, at)))
             .setNegativeButton("Cancel", null).show();

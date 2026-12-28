@@ -15,6 +15,7 @@ import java.util.Locale;
 final class ConsoleLogic {
     static final String LAST_KEY = "em-pi.global-console.project";
     static final int MAX_COMMAND = 4000;
+    private static final int MAX_ASK = 4000;
     /** Short pieces a phone keyboard makes awkward to type (web SNIPPETS). */
     static final String[] SNIPPETS = {"|", "/", "~", "-", "--", "&&", ">", "$", "*", "\"", "'", ".", "../", "2>&1"};
 
@@ -89,11 +90,46 @@ final class ConsoleLogic {
     }
 
     static String base(String project) {
+        return "/api/projects/" + enc(project) + "/console";
+    }
+
+    /** A pane's own Console: the same routes as a project's, run in the folder that pane works in. */
+    static String paneBase(String paneId) {
+        return "/api/panes/" + enc(paneId) + "/console";
+    }
+
+    static String paneReply(String paneId) {
+        return "/api/panes/" + enc(paneId) + "/reply";
+    }
+
+    private static String enc(String part) {
         try {
-            return "/api/projects/" + URLEncoder.encode(project, "UTF-8").replace("+", "%20") + "/console";
+            return URLEncoder.encode(part, "UTF-8").replace("+", "%20");
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static String flat(String s) {
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    /**
+     * What is handed to the pane's agent to fix a run: the command, how it ended and the output flattened to one line (the agent's
+     * input is one line). Too long, and the end is kept, since the error is usually there (web agentAsk).
+     */
+    static String agentAsk(String command, int exit, String output) {
+        String c = flat(command);
+        String head = "Console command `" + (c.length() > 800 ? c.substring(0, 800) : c) + "` " + (exit > 0 ? "failed (exit " + exit + ")" : "finished") + ". Output: ";
+        String tail = " Please fix it.";
+        String log = flat(output);
+        int room = Math.max(0, MAX_ASK - head.length() - tail.length());
+        String kept = log.length() > room ? "\u2026" + log.substring(Math.max(0, log.length() - room + 1)) : log;
+        return head + kept + tail;
+    }
+
+    static String replyBody(String text) throws JSONException {
+        return new JSONObject().put("text", text).toString();
     }
 
     static boolean canRun(String line) {

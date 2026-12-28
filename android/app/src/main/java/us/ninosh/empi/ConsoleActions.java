@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.widget.Toast;
 
 import java.util.Map;
 import java.util.Set;
@@ -10,6 +11,9 @@ final class ConsoleActions implements ConsoleRunCard.Actions {
     interface Ctx {
         /** Where this project's runs are, or null when none is chosen. */
         String base();
+
+        /** The pane this Console belongs to, or null for a project's. */
+        String paneId();
 
         void say(String problem);
 
@@ -77,6 +81,22 @@ final class ConsoleActions implements ConsoleRunCard.Actions {
     public void remove(String id) {
         String at = ctx.base();
         write(() -> NativeApi.delete(host, at + "/" + id));
+    }
+
+    @Override
+    public boolean canAsk() {
+        return ctx.paneId() != null;
+    }
+
+    @Override
+    public void ask(ConsoleLogic.Run r, String output) {
+        String id = ctx.paneId();
+        if (id == null) return;
+        String at = ConsoleLogic.paneReply(id);
+        Bg.run(host, () -> NativeApi.post(host, at, ConsoleLogic.replyBody(ConsoleLogic.agentAsk(r.command, r.exit, ConsoleLogic.plain(output)))), (body, e) -> {
+            ctx.say(e == null ? null : ConsoleLogic.words(e));
+            if (e == null) Toast.makeText(host, "Sent to the agent to fix.", Toast.LENGTH_SHORT).show();
+        });
     }
 
     @Override

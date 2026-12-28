@@ -27,6 +27,11 @@ final class ConsoleRunCard {
         void remove(String id);
 
         void stop(String id);
+
+        /** Whether the Console belongs to a pane, whose agent can be handed a run's output. */
+        boolean canAsk();
+
+        void ask(ConsoleLogic.Run r, String output);
     }
 
     private ConsoleRunCard() {}
@@ -73,6 +78,7 @@ final class ConsoleRunCard {
         // a running command's tail is what is wanted, and a copy of all of it would be stale at once
         if (r.shortened && !whole && !r.running()) bs.add(UiKit.button(host, p, "Show all output", UiKit.PLAIN, v -> a.more(r.id)));
         bs.add(PaneReplyCopy.button(host, p, r.shortened && !whole ? "Copy end" : "Copy", () -> ConsoleLogic.plain(output)));
+        if (a.canAsk() && !output.trim().isEmpty()) bs.add(UiKit.button(host, p, "Ask agent", UiKit.PLAIN, v -> a.ask(r, output)));
         bs.add(UiKit.button(host, p, "Rerun", UiKit.PLAIN, v -> a.rerun(r.command)));
         bs.add(UiKit.button(host, p, "Edit", UiKit.PLAIN, v -> a.edit(r.command)));
         bs.add(UiKit.button(host, p, r.pinned ? "Unpin" : "Pin", UiKit.PLAIN, v -> a.pin(r.id, !r.pinned)));

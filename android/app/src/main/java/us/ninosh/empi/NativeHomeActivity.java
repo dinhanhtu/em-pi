@@ -50,6 +50,9 @@ public final class NativeHomeActivity extends Activity {
     private MonitorScreen monitor;
     private PcScreen pc;
     private ConsoleScreen console;
+    /** The Console of the pane named by `paneConsoleId`, over that pane. */
+    private ConsoleScreen paneConsole;
+    private String paneConsoleId;
     private GitScreen git;
     private ExplorerScreen explorer;
     private PollingScreen current;
@@ -321,9 +324,22 @@ public final class NativeHomeActivity extends Activity {
                 closeConsole();
                 openDashboard(DashboardLink.EXTRA_VIEW, "console");
             }
-        });
+        }, false);
         console.view().setVisibility(View.GONE);
         content.addView(console.view());
+        paneConsole = new ConsoleScreen(this, p, new ConsoleScreen.Hooks() {
+            @Override
+            public void back() {
+                closePaneConsole();
+            }
+
+            @Override
+            public void openWeb() {
+                openDashboard(DashboardLink.EXTRA_VIEW, "console/" + paneConsoleId);
+            }
+        }, true);
+        paneConsole.view().setVisibility(View.GONE);
+        content.addView(paneConsole.view());
         git = new GitScreen(this, p, new GitScreen.Hooks() {
             @Override
             public void back() {
@@ -462,7 +478,8 @@ public final class NativeHomeActivity extends Activity {
 
     /** Starts the polling of whatever screen is in front. */
     private void showTop() {
-        if (gitOpen()) git.show();
+        if (paneConsoleOpen()) paneConsole.show();
+        else if (gitOpen()) git.show();
         else if (explorerOpen()) explorer.show();
         else if (pane != null) pane.show();
         else if (pinsOpen()) pins.show();
@@ -488,6 +505,8 @@ public final class NativeHomeActivity extends Activity {
     private void back() {
         if (sessionOpen()) {
             if (!session.back()) closeSession();
+        } else if (paneConsoleOpen()) {
+            closePaneConsole();
         } else if (gitOpen()) {
             closeGit();
         } else if (explorerOpen()) {
@@ -540,6 +559,7 @@ public final class NativeHomeActivity extends Activity {
         if (monitor != null) monitor.hide();
         if (pc != null) pc.hide();
         if (console != null) console.hide();
+        if (paneConsole != null) paneConsole.hide();
         if (git != null) git.hide();
         if (explorer != null) explorer.hide();
     }
@@ -620,12 +640,13 @@ public final class NativeHomeActivity extends Activity {
         monitor.relook(p);
         pc.relook(p);
         console.relook(p);
+        paneConsole.relook(p);
         git.relook(p);
         explorer.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
         // the rebuilt pane page was added last, so it would sit over an open Git page
-        if (pane != null && (gitOpen() || explorerOpen())) {
+        if (pane != null && (gitOpen() || explorerOpen() || paneConsoleOpen())) {
             pane.hide();
             pane.view().setVisibility(View.GONE);
         }
@@ -709,6 +730,7 @@ public final class NativeHomeActivity extends Activity {
 
     private void closeOverlays() {
         if (sessionOpen()) closeSession();
+        if (paneConsoleOpen()) closePaneConsole();
         if (gitOpen()) closeGit();
         if (explorerOpen()) closeExplorer();
         if (pinsOpen()) closePins();
@@ -763,6 +785,31 @@ public final class NativeHomeActivity extends Activity {
     private void closeGit() {
         git.hide();
         git.view().setVisibility(View.GONE);
+        if (pane == null) return;
+        pane.view().setVisibility(View.VISIBLE);
+        Usage.screen("pane");
+        if (resumed) pane.show();
+    }
+
+    private boolean paneConsoleOpen() {
+        return paneConsole != null && paneConsole.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** One pane's Console over that pane, which keeps its place beneath; its Back button returns to the pane. */
+    private void openPaneConsole(String id) {
+        if (pane == null || !PaneIds.valid(id)) return;
+        paneConsoleId = id;
+        pane.hide();
+        pane.view().setVisibility(View.GONE);
+        paneConsole.open(id);
+        paneConsole.view().setVisibility(View.VISIBLE);
+        Usage.screen("pane-console");
+        if (resumed) paneConsole.show();
+    }
+
+    private void closePaneConsole() {
+        paneConsole.hide();
+        paneConsole.view().setVisibility(View.GONE);
         if (pane == null) return;
         pane.view().setVisibility(View.VISIBLE);
         Usage.screen("pane");
@@ -1020,6 +1067,10 @@ public final class NativeHomeActivity extends Activity {
 
             @Override
             public void dashboard(String view) {
+                if (view.startsWith("console/")) {
+                    openPaneConsole(view.substring("console/".length()));
+                    return;
+                }
                 if (view.startsWith("git/")) {
                     openGit(view.substring("git/".length()));
                     return;

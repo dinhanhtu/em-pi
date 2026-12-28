@@ -28,6 +28,24 @@ public class ConsoleLogicTest {
     }
 
     @Test
+    public void aPanesConsoleHasItsOwnRoutesWithTheIdEscaped() {
+        assertEquals("/api/panes/%2512/console", ConsoleLogic.paneBase("%12"));
+        assertEquals("/api/panes/rx%3A0c0556/reply", ConsoleLogic.paneReply("rx:0c0556"));
+        assertEquals("/api/projects/my%20app/console", ConsoleLogic.base("my app"));
+    }
+
+    @Test
+    public void askingTheAgentFlattensTheOutputAndKeepsItsEnd() {
+        assertEquals("Console command `make all` failed (exit 2). Output: a b Please fix it.", ConsoleLogic.agentAsk("make  all", 2, "a\n\nb \n"));
+        assertEquals("Console command `ls` finished. Output: ok Please fix it.", ConsoleLogic.agentAsk("ls", 0, "ok"));
+        String long4k = ConsoleLogic.agentAsk("x", 1, "start " + "y".repeat(5000) + " THE END");
+        assertEquals(4000, long4k.length());
+        assertTrue(long4k.contains("\u2026"));
+        assertTrue(long4k.endsWith("THE END Please fix it."));
+        assertFalse(long4k.contains("start"));
+    }
+
+    @Test
     public void statusNamesTheOutcomeAndHowLong() throws Exception {
         ConsoleLogic.Listing l = new ConsoleLogic.Listing(LIST);
         assertEquals("running 3.0 s", ConsoleLogic.status(l.runs.get(0), 8000));
