@@ -1,0 +1,50 @@
+package us.ninosh.empi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.List;
+
+public class GeminiNotesLogicTest {
+    private static final long HOUR = 3_600_000L;
+
+    @Test
+    public void parseSplitsTheTitleFromTheBodyAndStripsTheAutomaticMarker() throws Exception {
+        List<GeminiNotesLogic.Note> l = GeminiNotesLogic.parse("{\"ok\":true,\"unread\":2,\"notes\":["
+            + "{\"id\":\"1-a.json\",\"at\":5,\"paneId\":\"%1\",\"project\":\"em-pi\",\"text\":\"(automatic) omp has 12 zombies\\nparent: bash\\nkill it\",\"read\":false},"
+            + "{\"id\":\"read/2-b.json\",\"at\":4,\"paneId\":null,\"project\":null,\"text\":\"done\",\"read\":true}]}");
+        GeminiNotesLogic.Note a = l.get(0);
+        assertTrue(a.automatic);
+        assertEquals("omp has 12 zombies", a.title);
+        assertEquals("parent: bash\nkill it", a.body);
+        assertEquals("%1", a.paneId);
+        GeminiNotesLogic.Note b = l.get(1);
+        assertFalse(b.automatic);
+        assertEquals("", b.body);
+        assertNull(b.paneId);
+        assertNull(b.project);
+    }
+
+    @Test
+    public void sideKeepsTheServersOrderWithinEachHalf() throws Exception {
+        List<GeminiNotesLogic.Note> l = GeminiNotesLogic.parse("{\"notes\":["
+            + "{\"id\":\"a\",\"at\":9,\"text\":\"x\",\"read\":false,\"paneId\":null,\"project\":null},"
+            + "{\"id\":\"b\",\"at\":8,\"text\":\"y\",\"read\":true,\"paneId\":null,\"project\":null},"
+            + "{\"id\":\"c\",\"at\":7,\"text\":\"z\",\"read\":false,\"paneId\":null,\"project\":null}]}");
+        assertEquals("a", GeminiNotesLogic.side(l, false).get(0).id);
+        assertEquals("c", GeminiNotesLogic.side(l, false).get(1).id);
+        assertEquals("b", GeminiNotesLogic.side(l, true).get(0).id);
+    }
+
+    @Test
+    public void subNamesTheProjectAndTheAge() {
+        long now = 100 * HOUR;
+        GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false);
+        assertEquals("em-pi \u00b7 1h ago", GeminiNotesLogic.sub(n, now));
+        assertEquals("no project \u00b7 1h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", 99 * HOUR, null, null, "t", false), now));
+    }
+}

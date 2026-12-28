@@ -65,6 +65,10 @@ takes deep links). Its tabs:
   week's notifications newest first under day headings, those a snooze or pane mute held back dimmed, an All / Held filter (kept on the phone), a search box
   from four alerts on, Clear (after a question) and a tap that opens the alert's pane, the Inbox, Stats, or the Monitor (`AlertsLogic`, tested in
   `AlertsLogicTest`). Not carried over: the missed-alert badge on the web's moon button.
+  The Gemini inbox (`GeminiNotesScreen`; the pane list's "Gemini" chip, an overlay with Back) reads `/api/gemini-notes` every 15 s: the notes in the
+  connector's inbox (`~/.config/gemini-mcp/reports`, written by `em report` and the connector's watcher), split into Waiting for Gemini and Gemini has
+  read (last week), as a glass card of inset rows with an accent bar and a status dot; a tap opens the note's pane. It is read-only: only Gemini's
+  `read_reports` moves a note to read (`GeminiNotesLogic`, tested in `GeminiNotesLogicTest`).
   The Devices screen (`DevicesScreen`, web Devices.tsx; the pane list's "Devices" chip, an overlay with Back) reads `/api/devices` and `/api/public-url` every 15 s:
   how this phone reaches the server (This PC, Tailscale, Public tunnel with the hint to try the tailnet address, Local network), the paired devices with when
   each paired and was last seen, Revoke after a question (this device warns that it signs itself out) and Revoke the other N (`DevicesLogic`, tested in

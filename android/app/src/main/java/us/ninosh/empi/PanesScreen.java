@@ -32,6 +32,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         /** The "Alerts" chip: the notifications of the last week. */
         void openAlerts();
 
+        /** The "Gemini" chip: the notes Chat Gemini finds through the connector. */
+        void openGeminiNotes();
+
         /** The "Devices" chip: the paired devices and the connection. */
         void openDevices();
 
@@ -90,6 +93,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public void openAlerts() {}
+
+            @Override
+            public void openGeminiNotes() {}
 
             @Override
             public void openDevices() {}
@@ -180,6 +186,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openAlerts() {
                 hooks.openAlerts();
+            }
+
+            @Override
+            public void openGeminiNotes() {
+                hooks.openGeminiNotes();
             }
 
             @Override

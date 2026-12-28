@@ -43,6 +43,7 @@ public final class NativeHomeActivity extends Activity {
     private ProjectsScreen projects;
     private TasksScreen tasks;
     private AlertsScreen alerts;
+    private GeminiNotesScreen geminiNotes;
     private DevicesScreen devices;
     private SessionsScreen sessions;
     private SessionScreen session;
@@ -106,6 +107,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openAlerts() {
                 NativeHomeActivity.this.openAlerts();
+            }
+
+            @Override
+            public void openGeminiNotes() {
+                NativeHomeActivity.this.openGeminiNotes();
             }
 
             @Override
@@ -233,6 +239,20 @@ public final class NativeHomeActivity extends Activity {
         });
         alerts.view().setVisibility(View.GONE);
         content.addView(alerts.view());
+        geminiNotes = new GeminiNotesScreen(this, p, new GeminiNotesScreen.Hooks() {
+            @Override
+            public void back() {
+                closeGeminiNotes();
+            }
+
+            @Override
+            public void openPane(String id) {
+                closeGeminiNotes();
+                NativeHomeActivity.this.openPane(id);
+            }
+        });
+        geminiNotes.view().setVisibility(View.GONE);
+        content.addView(geminiNotes.view());
         devices = new DevicesScreen(this, p, new DevicesScreen.Hooks() {
             @Override
             public void back() {
@@ -486,6 +506,7 @@ public final class NativeHomeActivity extends Activity {
         else if (projectsOpen()) projects.show();
         else if (tasksOpen()) tasks.show();
         else if (alertsOpen()) alerts.show();
+        else if (geminiNotesOpen()) geminiNotes.show();
         else if (devicesOpen()) devices.show();
         else if (sessionsOpen()) sessions.show();
         else if (monitorOpen()) monitor.show();
@@ -519,6 +540,8 @@ public final class NativeHomeActivity extends Activity {
             closeTasks();
         } else if (alertsOpen()) {
             closeAlerts();
+        } else if (geminiNotesOpen()) {
+            closeGeminiNotes();
         } else if (devicesOpen()) {
             closeDevices();
         } else if (sessionsOpen()) {
@@ -554,6 +577,7 @@ public final class NativeHomeActivity extends Activity {
         if (projects != null) projects.hide();
         if (tasks != null) tasks.hide();
         if (alerts != null) alerts.hide();
+        if (geminiNotes != null) geminiNotes.hide();
         if (devices != null) devices.hide();
         if (sessions != null) sessions.hide();
         if (monitor != null) monitor.hide();
@@ -634,6 +658,7 @@ public final class NativeHomeActivity extends Activity {
         projects.relook(p);
         tasks.relook(p);
         alerts.relook(p);
+        geminiNotes.relook(p);
         devices.relook(p);
         sessions.relook(p);
         session.relook(p);
@@ -737,6 +762,7 @@ public final class NativeHomeActivity extends Activity {
         if (projectsOpen()) closeProjects();
         if (tasksOpen()) closeTasks();
         if (alertsOpen()) closeAlerts();
+        if (geminiNotesOpen()) closeGeminiNotes();
         if (devicesOpen()) closeDevices();
         if (sessionsOpen()) closeSessions();
         if (monitorOpen()) closeMonitor();
@@ -984,6 +1010,29 @@ public final class NativeHomeActivity extends Activity {
     private void closeAlerts() {
         alerts.hide();
         alerts.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
+    }
+
+    private boolean geminiNotesOpen() {
+        return geminiNotes != null && geminiNotes.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** The notes Chat Gemini finds through the connector, over the tabs; read-only, Back is the way out. */
+    private void openGeminiNotes() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        geminiNotes.view().setVisibility(View.VISIBLE);
+        Usage.screen("gemini");
+        if (resumed) geminiNotes.show();
+    }
+
+    private void closeGeminiNotes() {
+        geminiNotes.hide();
+        geminiNotes.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());

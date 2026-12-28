@@ -30,6 +30,9 @@ final class PaneListBar {
         /** The "Alerts" chip: the notifications of the last week. */
         void openAlerts();
 
+        /** The "Gemini" chip: the notes Chat Gemini finds through the connector. */
+        void openGeminiNotes();
+
         /** The "Devices" chip: the paired devices and the connection. */
         void openDevices();
 
@@ -164,6 +167,7 @@ final class PaneListBar {
         filters.add(chip("Pinned", false, v -> cb.openPins()));
         filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));
+        filters.add(chip("Gemini", false, v -> cb.openGeminiNotes()));
         filters.add(chip("Monitor", false, v -> cb.openMonitor()));
         filters.add(chip("This PC", false, v -> cb.openPc()));
         filters.add(chip("Console", false, v -> cb.openConsole()));

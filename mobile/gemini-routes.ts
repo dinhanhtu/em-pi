@@ -1,0 +1,55 @@
+// GET /api/gemini-notes -> {ok, unread, notes: [{id, at, paneId, project, text, read}]}   newest first, up to 100 from the last week
+// The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
+// Read-only: only Gemini's read_reports moves a note to read/, so looking at it here never changes what Gemini sees.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+import { isAuthed } from "./auth.ts";
+
+const MAX_NOTES = 100;
+const KEEP_MS = 7 * 24 * 3600 * 1000;
+
+export interface GeminiNote {
+  id: string;
+  at: number;
+  paneId: string | null;
+  project: string | null;
+  text: string;
+  read: boolean;
+}
+
+export const geminiDir = (): string => process.env.GEMINI_MCP_REPORTS ?? join(homedir(), ".config/gemini-mcp/reports");
+
+/** A note is complete or absent: a dotfile is one still being written. */
+function names(dir: string): string[] {
+  try {
+    return readdirSync(dir).filter((f) => f.endsWith(".json") && !f.startsWith("."));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw e;
+  }
+}
+
+function load(dir: string, file: string, read: boolean): GeminiNote {
+  try {
+    const r = JSON.parse(readFileSync(join(dir, file), "utf8")) as { at?: unknown; pane?: unknown; cwd?: unknown; text?: unknown };
+    const cwd = typeof r.cwd === "string" && r.cwd ? basename(r.cwd) : null;
+    return { id: `${read ? "read/" : ""}${file}`, at: Number(r.at) || 0, paneId: typeof r.pane === "string" ? r.pane : null, project: cwd, text: String(r.text ?? ""), read };
+  } catch {
+    return { id: `${read ? "read/" : ""}${file}`, at: Number(file.split("-")[0]) || 0, paneId: null, project: null, text: "(unreadable note)", read };
+  }
+}
+
+export function geminiNotes(dir: string, now = Date.now()): { unread: number; notes: GeminiNote[] } {
+  const unread = names(dir).map((f) => load(dir, f, false));
+  const earlier = names(join(dir, "read")).map((f) => load(join(dir, "read"), f, true)).filter((n) => now - n.at <= KEEP_MS);
+  const notes = [...unread, ...earlier].sort((a, b) => b.at - a.at).slice(0, MAX_NOTES);
+  return { unread: unread.length, notes };
+}
+
+export async function handleGeminiNotes(req: Request, url: URL, token: string | null, dir: string = geminiDir()): Promise<Response | null> {
+  if (url.pathname !== "/api/gemini-notes" || req.method !== "GET") return null;
+  if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  return Response.json({ ok: true, ...geminiNotes(dir) });
+}

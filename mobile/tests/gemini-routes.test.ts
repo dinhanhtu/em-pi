@@ -1,0 +1,41 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { geminiNotes, handleGeminiNotes } from "../gemini-routes.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "gemini-notes-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const NOW = 1_700_000_000_000;
+const put = (sub: string, at: number, pane: string | null, text: string) => {
+  mkdirSync(join(dir, sub), { recursive: true });
+  writeFileSync(join(dir, sub, `${at}-${pane ?? "none"}.json`), JSON.stringify({ at, pane, cwd: "/h/Develop/em-pi", text }));
+};
+
+describe("gemini notes", () => {
+  test("lists unread and a week of read notes together, newest first, and skips a note still being written", () => {
+    put("", NOW - 1000, "%1", "(automatic) omp finished");
+    put("", NOW - 5000, null, "from em report");
+    put("read", NOW - 3000, "%2", "earlier one");
+    put("read", NOW - 8 * 24 * 3600 * 1000, "%2", "too old");
+    writeFileSync(join(dir, ".half.json.part"), "{");
+    writeFileSync(join(dir, `${NOW - 500}-x.json`), "{not json");
+    const r = geminiNotes(dir, NOW);
+    expect(r.unread).toBe(3);
+    expect(r.notes.map((n) => [n.text, n.read, n.paneId, n.project])).toEqual([
+      ["(unreadable note)", false, null, null],
+      ["(automatic) omp finished", false, "%1", "em-pi"],
+      ["earlier one", true, "%2", "em-pi"],
+      ["from em report", false, null, "em-pi"],
+    ]);
+  });
+
+  test("an absent inbox is an empty list, and the route needs the token", async () => {
+    expect(geminiNotes(join(dir, "nope"), NOW)).toEqual({ unread: 0, notes: [] });
+    const url = new URL("http://x/api/gemini-notes");
+    expect((await handleGeminiNotes(new Request(url), url, "secret", dir))!.status).toBe(401);
+    const ok = await handleGeminiNotes(new Request(url, { headers: { authorization: "Bearer secret" } }), url, "secret", dir);
+    expect((await ok!.json()).unread).toBe(3); // the route reads the real clock, so only unread notes are certain to be in it
+    expect(await handleGeminiNotes(new Request(new URL("http://x/api/other")), new URL("http://x/api/other"), "secret", dir)).toBeNull();
+  });
+});

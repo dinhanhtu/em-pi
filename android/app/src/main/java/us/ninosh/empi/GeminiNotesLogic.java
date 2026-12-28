@@ -1,0 +1,62 @@
+package us.ninosh.empi;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The pure side of the Gemini inbox screen: the notes as the server sends them, split into what Gemini has not read and what it has. */
+final class GeminiNotesLogic {
+    private static final String AUTOMATIC = "(automatic) ";
+
+    private GeminiNotesLogic() {}
+
+    static final class Note {
+        final String id;
+        final long at;
+        final String paneId;
+        final String project;
+        /** Written by the connector's watcher, not by an agent through `em report`. */
+        final boolean automatic;
+        final String title;
+        final String body;
+        final boolean read;
+
+        Note(String id, long at, String paneId, String project, String text, boolean read) {
+            this.id = id;
+            this.at = at;
+            this.paneId = paneId;
+            this.project = project;
+            this.read = read;
+            automatic = text.startsWith(AUTOMATIC);
+            String plain = (automatic ? text.substring(AUTOMATIC.length()) : text).trim();
+            int nl = plain.indexOf('\n');
+            title = nl < 0 ? plain : plain.substring(0, nl).trim();
+            body = nl < 0 ? "" : plain.substring(nl + 1).trim();
+        }
+    }
+
+    static List<Note> parse(String json) throws JSONException {
+        JSONArray rows = new JSONObject(json).getJSONArray("notes");
+        List<Note> out = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject o = rows.getJSONObject(i);
+            out.add(new Note(o.getString("id"), o.optLong("at"), o.isNull("paneId") ? null : o.optString("paneId"), o.isNull("project") ? null : o.optString("project"), o.optString("text"), o.optBoolean("read")));
+        }
+        return out;
+    }
+
+    /** The notes on one side of Gemini's reading, in the order the server gave them (newest first). */
+    static List<Note> side(List<Note> all, boolean read) {
+        List<Note> out = new ArrayList<>();
+        for (Note n : all) if (n.read == read) out.add(n);
+        return out;
+    }
+
+    /** "em-pi \u00b7 5 min ago": where it came from and when. */
+    static String sub(Note n, long now) {
+        return (n.project == null ? "no project" : n.project) + " \u00b7 " + StatsLogic.agoLabel(n.at, now);
+    }
+}
