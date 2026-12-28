@@ -62,6 +62,22 @@ describe("the suggestion watch", () => {
     expect(r.log.recent(5)).toMatchObject([{ source: "pane", id: "%1", action: "answered", answer: "Yes, do BE-012 next." }]);
   });
 
+  test("the same suggestion offered again after the pane worked is sent again", async () => {
+    let busy = false;
+    const r = rig(() => [{ paneId: "%1", cwd: "/p/em-pi", busy, ghost: "Port the next feature, then commit and push." }]);
+    await r.run(r.watch);
+    r.tick(2 * 60_000);
+    await r.run(r.watch);
+    expect(r.sent).toHaveLength(1);
+    busy = true;
+    await r.run(r.watch);
+    busy = false;
+    await r.run(r.watch);
+    r.tick(2 * 60_000);
+    await r.run(r.watch);
+    expect(r.sent).toHaveLength(2);
+  });
+
   test("does not send to a busy pane, or one whose suggestion went away during the wait", async () => {
     let ghost: string | null = "Yes, go on.";
     const r = rig(() => [{ paneId: "%1", cwd: "/p/em-pi", busy: false, ghost }, { paneId: "%2", cwd: "/p/em-pi", busy: true, ghost: "Yes." }]);

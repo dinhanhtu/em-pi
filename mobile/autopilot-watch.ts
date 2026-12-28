@@ -66,6 +66,8 @@ export class AutopilotWatch {
   /** Of the questions under `prefix`, `open` are the ones still on screen: the rest were answered (by you) or withdrawn. */
   settle(prefix: string, open: ReadonlySet<string>): void {
     for (const key of [...this.firstSeen.keys()]) if (key.startsWith(prefix) && !open.has(key)) this.firstSeen.delete(key);
+    // The same text can come back (an agent offering the same next message again): once the first one is gone it is a new question, not one already judged.
+    for (const key of [...this.seen]) if (key.startsWith(prefix) && !open.has(key)) this.seen.delete(key);
     for (const [key, w] of [...this.waiting]) {
       if (!key.startsWith(prefix) || open.has(key)) continue;
       this.waiting.delete(key);
