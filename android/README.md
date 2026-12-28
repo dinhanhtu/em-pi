@@ -68,8 +68,8 @@ takes deep links). Its tabs:
   The Gemini inbox (`GeminiNotesScreen`; the pane list's "Gemini" chip, an overlay with Back) reads `/api/gemini-notes` every 15 s: the notes in the
   connector's inbox (`~/.config/gemini-mcp/reports`, written by `em report` and the connector's watcher), split into Waiting for Gemini and Gemini has
   read (last week), as a glass card of inset rows with an accent bar and a status dot; a tap on a waiting note opens its pane, a tap on a read note
-  shows its full text (tap again to fold it), with Mark unread (POST `/api/gemini-notes/unread`, which moves that one file back out of `read/`) and Open
-  pane buttons. Nothing else here changes the inbox: only Gemini's `read_reports` moves a note to read (`GeminiNotesLogic`, tested in `GeminiNotesLogicTest`). While notes wait the chip reads "Gemini · N" and is filled
+  shows its full text (tap again to fold it), with Mark unread (POST `/api/gemini-notes/unread`, which moves that one file back out of `read/`), Open
+  pane and Delete (a second tap confirms; POST `/api/gemini-notes/delete` removes that one file from `read/`) buttons. Nothing else here changes the inbox: only Gemini's `read_reports` moves a note to read (`GeminiNotesLogic`, tested in `GeminiNotesLogicTest`). While notes wait the chip reads "Gemini · N" and is filled
   (the pane list's own poll asks `/api/gemini-notes?count=1`, which counts the waiting files without reading them).
   The Devices screen (`DevicesScreen`, web Devices.tsx; the pane list's "Devices" chip, an overlay with Back) reads `/api/devices` and `/api/public-url` every 15 s:
   how this phone reaches the server (This PC, Tailscale, Public tunnel with the hint to try the tailnet address, Local network), the paired devices with when

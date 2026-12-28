@@ -22,7 +22,8 @@ import java.util.Set;
 /**
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
  * a tracked caps heading, and one big glass card of inset rows, each with an accent bar and a status dot. Looking here
- * never marks a note read; only Gemini does that, and the one thing done here is bringing a read note back to waiting.
+ * never marks a note read; only Gemini does that. What is done here is only to a read note the user picked: bring it
+ * back to waiting, or delete it after a second tap.
  * A waiting note from an agent's pane opens that pane; a read note unfolds.
  */
 final class GeminiNotesScreen extends PollingScreen {
@@ -43,8 +44,10 @@ final class GeminiNotesScreen extends PollingScreen {
     private String drawn = "";
     /** The read notes shown in full: a tap on a read note opens it here, a tap on a waiting one opens its pane. */
     private final Set<String> unfolded = new HashSet<>();
-    /** Why the last Mark unread did not work, shown above the notes until something else changes. */
+    /** Why the last Mark unread or Delete did not work, shown above the notes until something else changes. */
     private String problem;
+    /** The read note whose Delete button was tapped once: it asks again before the note goes for good. */
+    private String confirming;
     private int tab = UNSET;
     private LinearLayout pills;
     private LinearLayout results;
@@ -97,7 +100,7 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
@@ -126,9 +129,10 @@ final class GeminiNotesScreen extends PollingScreen {
         results.addView(card, UiKit.wide(host, 0));
     }
 
-    /** The one thing this screen changes: Gemini's inbox gets this note back among the waiting ones. */
-    private void markUnread(GeminiNotesLogic.Note n) {
-        Bg.run(host, () -> NativeApi.post(host, "/api/gemini-notes/unread", GeminiNotesLogic.unreadBody(n.id)), (answer, e) -> {
+    /** What this screen changes, and only for a read note the user picked: it goes back among the waiting ones, or away for good. */
+    private void change(GeminiNotesLogic.Note n, String path, boolean backToWaiting) {
+        confirming = null;
+        Bg.run(host, () -> NativeApi.post(host, path, GeminiNotesLogic.idBody(n.id)), (answer, e) -> {
             if (e != null) {
                 problem = GitLogic.words(e);
                 render();
@@ -136,16 +140,27 @@ final class GeminiNotesScreen extends PollingScreen {
             }
             problem = null;
             unfolded.remove(n.id);
-            tab = WAITING;
+            if (backToWaiting) tab = WAITING;
             raw = "";
             refresh();
         });
+    }
+
+    /** The first tap on Delete only asks; the second, on the same note, deletes it. */
+    private void delete(GeminiNotesLogic.Note n) {
+        if (!n.id.equals(confirming)) {
+            confirming = n.id;
+            render();
+            return;
+        }
+        change(n, "/api/gemini-notes/delete", false);
     }
 
     private void pill(String label, int which) {
         Button b = UiKit.button(host, p, label, tab == which ? UiKit.PRIMARY : UiKit.PLAIN, v -> {
             tab = which;
             problem = null;
+            confirming = null;
             render();
         });
         b.setMinHeight(UiKit.dp(host, 48));
@@ -190,12 +205,16 @@ final class GeminiNotesScreen extends PollingScreen {
         }
         if (full) {
             LinearLayout actions = UiKit.row(host);
-            actions.addView(UiKit.button(host, p, "Mark unread", UiKit.PLAIN, v -> markUnread(n)));
+            actions.addView(UiKit.button(host, p, "Mark unread", UiKit.PLAIN, v -> change(n, "/api/gemini-notes/unread", true)));
             if (n.paneId != null) {
                 Button open = UiKit.button(host, p, "Open pane", UiKit.PLAIN, v -> hooks.openPane(n.paneId));
                 actions.addView(open, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
             }
+            boolean sure = n.id.equals(confirming);
+            Button del = UiKit.button(host, p, sure ? "Tap again to delete" : "Delete", sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> delete(n));
+            del.setContentDescription(sure ? "Delete this note for good" : "Delete: " + n.title);
             text.addView(actions, UiKit.wide(host, 8));
+            text.addView(del, UiKit.wide(host, 4)); // its own line: three buttons side by side do not fit a phone-width row
         }
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
         String label = n.automatic ? "automatic" : "agent";

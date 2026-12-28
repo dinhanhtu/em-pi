@@ -50,8 +50,8 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
-    public void markingUnreadSendsTheNotesIdAsJson() throws Exception {
-        assertEquals("a/b\"c", new org.json.JSONObject(GeminiNotesLogic.unreadBody("a/b\"c")).getString("id"));
+    public void changingANoteSendsItsIdAsJson() throws Exception {
+        assertEquals("a/b\"c", new org.json.JSONObject(GeminiNotesLogic.idBody("a/b\"c")).getString("id"));
     }
 
     @Test

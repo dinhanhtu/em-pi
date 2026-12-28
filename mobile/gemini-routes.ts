@@ -2,9 +2,10 @@
 // GET /api/gemini-notes?count=1 -> {ok, unread}   only counts the waiting files, for the badge the pane list polls every few seconds
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // POST /api/gemini-notes/unread {id: "read/<file>"} -> {ok}: moves one read note back to waiting, the way Gemini's read_reports moves it to read/.
-// Looking at the inbox never changes what Gemini sees; only that one POST does, and only for the note the user asked to bring back.
+// POST /api/gemini-notes/delete {id: "read/<file>"} -> {ok}: removes one read note for good (Gemini drops read notes after a week anyway).
+// Looking at the inbox never changes what Gemini sees; only those two POSTs do, and only for the one read note the user picked.
 
-import { existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { isAuthed, requireWrite } from "./auth.ts";
@@ -54,9 +55,20 @@ export function geminiNotes(dir: string, now = Date.now()): { unread: number; no
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 const READ_ID = /^read\/([^/\\.][^/\\]*\.json)$/;
+type Outcome = { ok: true } | { ok: false; status: number; error: string };
+
+/** Removes one read note for good. Only a file in read/ can go: a waiting note is Gemini's to read first. */
+export function deleteRead(dir: string, id: string): Outcome {
+  const file = READ_ID.exec(id)?.[1];
+  if (!file) return { ok: false, status: 400, error: "That is not a read note." };
+  const from = join(dir, "read", file);
+  if (!existsSync(from)) return { ok: false, status: 404, error: "That note is already gone." };
+  unlinkSync(from);
+  return { ok: true };
+}
 
 /** Moves one read note back next to the unread ones; the note keeps its name, so it sorts where it was written. */
-export function markUnread(dir: string, id: string): { ok: true } | { ok: false; status: number; error: string } {
+export function markUnread(dir: string, id: string): Outcome {
   const file = READ_ID.exec(id)?.[1];
   if (!file) return { ok: false, status: 400, error: "That is not a read note." };
   const from = join(dir, "read", file);
@@ -68,11 +80,12 @@ export function markUnread(dir: string, id: string): { ok: true } | { ok: false;
 }
 
 export async function handleGeminiNotes(req: Request, url: URL, token: string | null, dir: string = geminiDir()): Promise<Response | null> {
-  if (url.pathname === "/api/gemini-notes/unread" && req.method === "POST") {
+  const change = url.pathname === "/api/gemini-notes/unread" ? markUnread : url.pathname === "/api/gemini-notes/delete" ? deleteRead : null;
+  if (change && req.method === "POST") {
     const denied = requireWrite(req, token);
     if (denied) return denied;
     const id = ((await req.json().catch(() => null)) as { id?: unknown } | null)?.id;
-    const r = typeof id === "string" ? markUnread(dir, id) : { ok: false as const, status: 400, error: "Send the note's id." };
+    const r: Outcome = typeof id === "string" ? change(dir, id) : { ok: false, status: 400, error: "Send the note's id." };
     return r.ok ? Response.json({ ok: true }) : fail(r.status, r.error);
   }
   if (url.pathname !== "/api/gemini-notes" || req.method !== "GET") return null;

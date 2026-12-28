@@ -62,8 +62,8 @@ final class GeminiNotesLogic {
         return waiting <= 0 ? "Gemini" : "Gemini \u00b7 " + (waiting > 99 ? "99+" : String.valueOf(waiting));
     }
 
-    /** The body that brings a read note back to waiting; the id is the one the server gave it ("read/..."). */
-    static String unreadBody(String id) {
+    /** The body that names one read note for the server (to bring it back to waiting, or to delete it); the id is the one the server gave it ("read/..."). */
+    static String idBody(String id) {
         return "{\"id\":" + JSONObject.quote(id) + "}";
     }
 
