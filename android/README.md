@@ -63,7 +63,10 @@ takes deep links). Its tabs:
   Retry, Resume and Pause 1 day / 1 week, following the project filter (`RoutinesView`, `RoutineCards`, `RoutineWords`). A card also
   says why a run is idle (on a break outside its time windows, `RoutineBreak`), how long a run usually takes and when it is well
   past that, that a "done" run skipped every step, and that the last runs all failed (with Pause 1 week beside it); a routine em no
-  longer lists gets Clear history, a file em refused is listed with its error, and a stop shows em's answer (`RoutineNotes`).
+  longer lists gets Clear history, a file em refused is listed with its error, and a stop shows em's answer (`RoutineNotes`). Each
+  card has a "Plan (N steps)" fold (what each step of the file does, loop bodies indented) and a "Steps (N)" fold (what the last
+  run did, the failed step in red, the skipped ones named together), plus the loop's pass line; they stay open or shut as on the
+  web (`RoutineSteps`, `RoutineFold`).
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.

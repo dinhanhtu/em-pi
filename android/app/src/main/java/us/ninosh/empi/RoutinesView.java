@@ -96,11 +96,14 @@ final class RoutinesView {
         if (c.resultText != null) line(b, c.resultLabel + c.resultText, c.resultBad ? p.bad : p.muted);
         RoutineNotes.add(host, p, b, c, stopped.get(c.name));
         if (c.failure != null) line(b, c.failure, p.bad);
+        RoutineFold.add(host, p, b, c, false, this::redraw);
         line(b, c.description, p.muted);
         if (c.folder != null) line(b, "Project: " + InboxScope.projectName(c.folder) + " \u00b7 " + c.folder, p.muted);
         if (c.hasRun) line(b, c.schedule, p.muted);
+        line(b, c.loop, p.muted);
         line(b, c.paused ? c.hold : c.next, p.muted);
         line(b, c.waiting, p.muted);
+        RoutineFold.add(host, p, b, c, true, this::redraw);
         if (c.gone) line(b, RoutineNotes.GONE, p.muted);
         String err = errors.get(c.name);
         if (err != null) line(b, err, p.bad);
@@ -122,11 +125,11 @@ final class RoutinesView {
         if (c.streak != null) add(bar, "Pause 1 week", UiKit.PLAIN, v -> send(c.name, "pause", "7d"));
         if (c.gone && !c.canStop) add(bar, "clear".equals(ask) ? "Clear it?" : "Clear history", UiKit.DANGER, v -> confirm(c.name, "clear", null));
         boolean open = Boolean.TRUE.equals(more.get(c.name));
-        if (!open && !c.paused && !c.gone) add(bar, "More \u25be", UiKit.PLAIN, v -> toggleMore(c.name, true));
+        if (!open && !c.paused && !c.gone) add(bar, "More \u25be", UiKit.PLAIN, v -> { more.put(c.name, true); redraw(); });
         if (open) {
             add(bar, "Pause 1 day", UiKit.PLAIN, v -> pause(c.name, "1d"));
             add(bar, "Pause 1 week", UiKit.PLAIN, v -> pause(c.name, "7d"));
-            add(bar, "\u00d7", UiKit.PLAIN, v -> toggleMore(c.name, false));
+            add(bar, "\u00d7", UiKit.PLAIN, v -> { more.put(c.name, false); redraw(); });
         }
         if (bar.getChildCount() > 0) b.addView(bar, UiKit.wide(host, 8));
     }
@@ -135,11 +138,6 @@ final class RoutinesView {
         View v = UiKit.button(host, p, label, style, l);
         v.setEnabled(busy.isEmpty());
         bar.addView(v, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, UiKit.dp(host, 8), 0));
-    }
-
-    private void toggleMore(String name, boolean open) {
-        more.put(name, open);
-        redraw();
     }
 
     private void pause(String name, String hold) {

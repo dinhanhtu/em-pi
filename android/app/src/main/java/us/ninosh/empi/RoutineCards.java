@@ -35,6 +35,12 @@ final class RoutineCards {
         boolean canStop;
         boolean paused;
         boolean slow;
+        /** What each step of the file does, in order. */
+        List<RoutineSteps.Row> plan = new ArrayList<>();
+        /** What the last run did, step by step, and the heading's count. */
+        List<RoutineSteps.Row> steps = new ArrayList<>();
+        String stepsCount = "";
+        String loop;
         boolean gone;
         String status = "";
         /** Every step was skipped, so nothing ran. */
@@ -94,6 +100,8 @@ final class RoutineCards {
             c.description = k.optString("description");
             c.folder = InboxScope.projectOf(str(k, "project"), str(k, "cwd"));
             c.schedule = RoutineWords.schedule(k);
+            c.plan = RoutineSteps.plan(k.optJSONArray("plan"));
+            c.loop = RoutineSteps.loop(k.optJSONObject("loop"), zone);
             c.next = RoutineWords.nextLine(str(k, "next"), now, zone);
             JSONObject hold = k.optJSONObject("paused");
             c.paused = hold != null;
@@ -129,6 +137,13 @@ final class RoutineCards {
             c.liveTone = live[0];
             c.live = live[1];
             c.slow = live.length > 2;
+        }
+        JSONObject cur = run.optJSONObject("current");
+        boolean working = "live".equals(c.liveTone);
+        JSONArray steps = run.optJSONArray("steps");
+        if ((steps != null && steps.length() > 0) || (cur != null && working)) {
+            c.steps = RoutineSteps.steps(steps, cur != null && working ? cur.optString("step") : null, zone);
+            c.stepsCount = RoutineSteps.count(steps) + (working ? ", one running" : "");
         }
         c.tone = status.equals("failed") || "stuck".equals(c.liveTone) ? "failed" : status.equals("waiting") ? "attention" : "";
         return c;
