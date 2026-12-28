@@ -32,6 +32,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         /** The "Alerts" chip: the notifications of the last week. */
         void openAlerts();
 
+        /** The "Devices" chip: the paired devices and the connection. */
+        void openDevices();
+
         /** The "Pinned" chip: the list of every pinned message. */
         void openPins();
     }
@@ -75,6 +78,9 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public void openAlerts() {}
+
+            @Override
+            public void openDevices() {}
 
             @Override
             public void openPins() {}
@@ -150,6 +156,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
             @Override
             public void openAlerts() {
                 hooks.openAlerts();
+            }
+
+            @Override
+            public void openDevices() {
+                hooks.openDevices();
             }
 
             @Override

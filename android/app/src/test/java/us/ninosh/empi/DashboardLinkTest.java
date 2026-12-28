@@ -12,7 +12,8 @@ public class DashboardLinkTest {
         assertTrue(DashboardLink.validView("stats"));
         assertTrue(DashboardLink.validView("inbox"));
         assertTrue(DashboardLink.validView("projects"));
-        for (String v : new String[] {null, "", "devices", "stats/../x", "http://evil"}) assertFalse(DashboardLink.validView(v));
+        assertTrue(DashboardLink.validView("devices"));
+        for (String v : new String[] {null, "", "devices/x", "stats/../x", "http://evil"}) assertFalse(DashboardLink.validView(v));
     }
 
     @Test

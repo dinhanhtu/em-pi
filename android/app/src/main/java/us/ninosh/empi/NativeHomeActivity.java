@@ -43,6 +43,7 @@ public final class NativeHomeActivity extends Activity {
     private ProjectsScreen projects;
     private TasksScreen tasks;
     private AlertsScreen alerts;
+    private DevicesScreen devices;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -94,6 +95,11 @@ public final class NativeHomeActivity extends Activity {
             @Override
             public void openAlerts() {
                 openAlerts();
+            }
+
+            @Override
+            public void openDevices() {
+                openDevices();
             }
 
             @Override
@@ -187,6 +193,20 @@ public final class NativeHomeActivity extends Activity {
         });
         alerts.view().setVisibility(View.GONE);
         content.addView(alerts.view());
+        devices = new DevicesScreen(this, p, new DevicesScreen.Hooks() {
+            @Override
+            public void back() {
+                closeDevices();
+            }
+
+            @Override
+            public void openWeb() {
+                closeDevices();
+                openDashboard(DashboardLink.EXTRA_VIEW, "devices");
+            }
+        });
+        devices.view().setVisibility(View.GONE);
+        content.addView(devices.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -259,6 +279,12 @@ public final class NativeHomeActivity extends Activity {
                     openAlerts();
                     break;
                 }
+                if (tap.value.equals("devices")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openDevices();
+                    break;
+                }
                 openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
                 break;
             default:
@@ -283,6 +309,7 @@ public final class NativeHomeActivity extends Activity {
         else if (projectsOpen()) projects.show();
         else if (tasksOpen()) tasks.show();
         else if (alertsOpen()) alerts.show();
+        else if (devicesOpen()) devices.show();
         else current.show();
     }
 
@@ -303,6 +330,8 @@ public final class NativeHomeActivity extends Activity {
             closeTasks();
         } else if (alertsOpen()) {
             closeAlerts();
+        } else if (devicesOpen()) {
+            closeDevices();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -320,6 +349,7 @@ public final class NativeHomeActivity extends Activity {
         if (projects != null) projects.hide();
         if (tasks != null) tasks.hide();
         if (alerts != null) alerts.hide();
+        if (devices != null) devices.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -393,6 +423,7 @@ public final class NativeHomeActivity extends Activity {
         projects.relook(p);
         tasks.relook(p);
         alerts.relook(p);
+        devices.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -478,6 +509,30 @@ public final class NativeHomeActivity extends Activity {
         if (projectsOpen()) closeProjects();
         if (tasksOpen()) closeTasks();
         if (alertsOpen()) closeAlerts();
+        if (devicesOpen()) closeDevices();
+    }
+
+    private boolean devicesOpen() {
+        return devices != null && devices.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** The paired devices and how this phone reaches the server, over the tabs; its Back button is the way out. */
+    private void openDevices() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        devices.view().setVisibility(View.VISIBLE);
+        Usage.screen("devices");
+        if (resumed) devices.show();
+    }
+
+    private void closeDevices() {
+        devices.hide();
+        devices.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
     }
 
     private boolean alertsOpen() {

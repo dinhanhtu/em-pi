@@ -30,6 +30,9 @@ final class PaneListBar {
         /** The "Alerts" chip: the notifications of the last week. */
         void openAlerts();
 
+        /** The "Devices" chip: the paired devices and the connection. */
+        void openDevices();
+
         /** The "Pinned" chip: every pinned message of every session. */
         void openPins();
     }
@@ -149,6 +152,7 @@ final class PaneListBar {
         filters.add(chip("Pinned", false, v -> cb.openPins()));
         filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));
+        filters.add(chip("Devices", false, v -> cb.openDevices()));
         filters.add(chip("+ Project", false, v -> cb.openProjects()));
     }
 
