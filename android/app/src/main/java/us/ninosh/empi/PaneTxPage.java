@@ -12,6 +12,8 @@ final class PaneTxPage {
     final String project;
     final String title;
     final String agentName;
+    /** The agent the session ran in ("omp", "agy" or "claude"); omp when the server does not say. */
+    final String agent;
     final String parentId;
     final String parentTitle;
     /** The session's cost and token figures, left as sent: {@link PaneHeadFormat} reads them. */
@@ -28,6 +30,7 @@ final class PaneTxPage {
         project = o.optString("project");
         title = o.optString("title");
         agentName = o.optString("agentName");
+        agent = o.optString("agent", "omp");
         JSONObject parent = o.optJSONObject("parent");
         parentId = parent == null ? null : parent.optString("id");
         parentTitle = parent == null ? null : parent.optString("title");

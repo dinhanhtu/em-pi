@@ -45,6 +45,8 @@ public final class NativeHomeActivity extends Activity {
     private AlertsScreen alerts;
     private DevicesScreen devices;
     private SessionsScreen sessions;
+    private SessionScreen session;
+    private boolean barBeforeSession;
     private MonitorScreen monitor;
     private PcScreen pc;
     private ConsoleScreen console;
@@ -250,12 +252,17 @@ public final class NativeHomeActivity extends Activity {
 
             @Override
             public void openSession(String id) {
-                closeSessions();
-                openDashboard(DashboardLink.EXTRA_VIEW, "session/" + id);
+                NativeHomeActivity.this.openSession(id);
             }
         });
         sessions.view().setVisibility(View.GONE);
         content.addView(sessions.view());
+        session = new SessionScreen(this, p, this::closeSession, id -> {
+            closeOverlays();
+            openPane(id);
+        });
+        session.view().setVisibility(View.GONE);
+        content.addView(session.view());
         monitor = new MonitorScreen(this, p, new MonitorScreen.Hooks() {
             @Override
             public void back() {
@@ -441,6 +448,12 @@ public final class NativeHomeActivity extends Activity {
         Usage.resume();
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
+        if (sessionOpen()) session.show();
+        else showTop();
+    }
+
+    /** Starts the polling of whatever screen is in front. */
+    private void showTop() {
         if (gitOpen()) git.show();
         else if (explorerOpen()) explorer.show();
         else if (pane != null) pane.show();
@@ -465,7 +478,9 @@ public final class NativeHomeActivity extends Activity {
     }
 
     private void back() {
-        if (gitOpen()) {
+        if (sessionOpen()) {
+            if (!session.back()) closeSession();
+        } else if (gitOpen()) {
             closeGit();
         } else if (explorerOpen()) {
             closeExplorer();
@@ -498,7 +513,15 @@ public final class NativeHomeActivity extends Activity {
     protected void onPause() {
         resumed = false;
         Usage.pause();
+        hideAll();
+        panes.stopSteward();
+        super.onPause();
+    }
+
+    /** Stops the polling of every screen. */
+    private void hideAll() {
         if (current != null) current.hide();
+        if (session != null) session.hide();
         if (pane != null) pane.hide();
         if (pins != null) pins.hide();
         if (projects != null) projects.hide();
@@ -511,14 +534,13 @@ public final class NativeHomeActivity extends Activity {
         if (console != null) console.hide();
         if (git != null) git.hide();
         if (explorer != null) explorer.hide();
-        panes.stopSteward();
-        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
         if (pane != null) pane.release();
         if (pins != null) pins.release();
+        if (session != null) session.release();
         if (panes != null) panes.shutdown();
         super.onDestroy();
     }
@@ -586,6 +608,7 @@ public final class NativeHomeActivity extends Activity {
         alerts.relook(p);
         devices.relook(p);
         sessions.relook(p);
+        session.relook(p);
         monitor.relook(p);
         pc.relook(p);
         console.relook(p);
@@ -677,6 +700,7 @@ public final class NativeHomeActivity extends Activity {
     }
 
     private void closeOverlays() {
+        if (sessionOpen()) closeSession();
         if (gitOpen()) closeGit();
         if (explorerOpen()) closeExplorer();
         if (pinsOpen()) closePins();
@@ -805,6 +829,32 @@ public final class NativeHomeActivity extends Activity {
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
+    }
+
+    private boolean sessionOpen() {
+        return session != null && session.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** One past session read in full over whatever is open, the tab bar out of the way; Back returns to what was under it. */
+    private void openSession(String id) {
+        if (!sessionOpen()) {
+            barBeforeSession = bar.getVisibility() == View.VISIBLE;
+            bar.setVisibility(View.GONE);
+        }
+        hideAll();
+        session.view().setVisibility(View.VISIBLE);
+        session.view().bringToFront();
+        session.open(id);
+        Usage.screen("session");
+        if (resumed) session.show();
+    }
+
+    private void closeSession() {
+        session.close();
+        session.view().setVisibility(View.GONE);
+        if (barBeforeSession) bar.setVisibility(View.VISIBLE);
+        Usage.screen(sessionsOpen() ? "sessions" : pane != null ? "pane" : screenName());
+        if (resumed) showTop();
     }
 
     private boolean sessionsOpen() {
@@ -989,6 +1039,10 @@ public final class NativeHomeActivity extends Activity {
 
     /** The dashboard (a page of it when `extra` names one) over this screen; Home stays below it. */
     private void openDashboard(String extra, String value) {
+        if (DashboardLink.EXTRA_VIEW.equals(extra) && value != null && value.startsWith("session/") && DashboardLink.validView(value)) {
+            openSession(value.substring("session/".length()));
+            return;
+        }
         Intent open = new Intent(this, MainActivity.class);
         if (extra != null) open.putExtra(extra, value).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         startActivity(open);

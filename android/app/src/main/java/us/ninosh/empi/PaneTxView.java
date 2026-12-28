@@ -43,6 +43,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     private boolean homeLive;
     private boolean shown;
     private boolean selecting;
+    private Runnable pageRead;
 
     /** `pane` is the pane whose session this shows: the pictures in an agent's reply are files on its host. */
     PaneTxView(Activity host, Palette p, String pane) {
@@ -95,6 +96,16 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     View view() {
         return root;
+    }
+
+    /** The session's header as the server last sent it; null before the first page lands. */
+    PaneTxPage page() {
+        return model.page;
+    }
+
+    /** Runs on the main thread each time the session's header may have changed (a page landed). */
+    void onPage(Runnable read) {
+        pageRead = read;
     }
 
     /** The transcript is what the page shows, or the terminal screen is: the chip in the header goes with it. */
@@ -305,6 +316,7 @@ final class PaneTxView implements PaneTxModel.Listener {
     /** The session's project and title, which a pin, the translator and a downloaded file's name need. */
     private void describe() {
         if (model.page == null) return;
+        if (pageRead != null) pageRead.run();
         pins.describe(model.page.project, model.page.title);
         copyAll.setTitle(model.page.title);
     }
