@@ -110,6 +110,7 @@ final class GitScreen extends PollingScreen {
             }
         });
         controls.addView(sync.view, UiKit.wide(host, 8));
+        branches = new GitBranchesPanel(host, p, base, name -> act(GitLogic.branch("switch", name), branches::done), name -> act(GitLogic.branch("create", name), branches::done));
         controls.addView(branches.view, UiKit.wide(host, 6));
         tabs = new GitTabs(host, p, this::pick);
         controls.addView(tabs.view, UiKit.wide(host, 8));
