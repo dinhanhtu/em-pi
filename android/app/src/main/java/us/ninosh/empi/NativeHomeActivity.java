@@ -273,12 +273,6 @@ public final class NativeHomeActivity extends Activity {
                 closeMonitor();
                 select(stats);
             }
-
-            @Override
-            public void openWeb() {
-                closeMonitor();
-                openDashboard(DashboardLink.EXTRA_VIEW, "monitor");
-            }
         });
         monitor.view().setVisibility(View.GONE);
         content.addView(monitor.view());

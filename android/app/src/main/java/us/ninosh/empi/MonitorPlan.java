@@ -80,9 +80,37 @@ final class MonitorPlan {
         }
     }
 
+    /** The settings the server keeps for the daily plan. */
+    static final class Settings {
+        final boolean enabled;
+        final String time;
+        final String tz;
+        final boolean notify;
+        /** Empty for omp's own default. */
+        final String model;
+        /** The panes the plan is written for; null for every pane. */
+        final List<String> paneIds;
+
+        Settings(JSONObject o) {
+            enabled = o.optBoolean("enabled");
+            time = o.optString("time", "17:30");
+            tz = o.optString("tz", "");
+            notify = o.optBoolean("notify");
+            model = o.isNull("model") ? "" : o.optString("model");
+            JSONArray ids = o.optJSONArray("paneIds");
+            if (ids == null) {
+                paneIds = null;
+            } else {
+                paneIds = new ArrayList<>();
+                for (int i = 0; i < ids.length(); i++) paneIds.add(ids.optString(i));
+            }
+        }
+    }
+
     /** The plan, whether one is being written (or failed), and the automatic run. */
     static final class State {
         final Plan plan;
+        final Settings settings;
         final boolean working;
         /** Empty unless the last plan failed. */
         final String failure;
@@ -93,6 +121,8 @@ final class MonitorPlan {
         State(JSONObject o) throws JSONException {
             JSONObject p = o.optJSONObject("plan");
             plan = p == null ? null : new Plan(p);
+            JSONObject cfg = o.optJSONObject("settings");
+            settings = new Settings(cfg == null ? new JSONObject() : cfg);
             JSONObject s = o.optJSONObject("status");
             String st = s == null ? "idle" : s.optString("state");
             working = "working".equals(st);

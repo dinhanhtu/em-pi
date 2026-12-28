@@ -75,10 +75,11 @@ takes deep links). Its tabs:
   tested in `SessionsLogicTest`). Not carried over: the sub-agent rows under a session and the search over their titles (the list is asked without them to stay small).
   The Monitor screen (`MonitorScreen`, web Monitor.tsx; the pane list's "Monitor" chip, an overlay with Back) reads `/api/monitor` and `/api/monitor/plan` every 10 s
   (every 3 s while a plan is being written or an auto run goes): the day's headline, "To settle today" (a tap opens the issue's pane), the plan with its run order,
-  one card per pane with its tasks, Skip/Skipped per task and "Send to <pane>" after a question, Plan now / Plan again, Plan and run automatically / Stop auto run,
-  "Talk about the plan", and a card per project with its panes (a tap opens one) and board (`MonitorLogic`, `MonitorPlan`, `MonitorPlanText`, tested in
-  `MonitorLogicTest` and `MonitorPlanTest`). Not carried over, a button opens the dashboard's Monitor for them: the plan settings and pane scope, the per-task
-  stage and pane pickers, the model and account choices on Send (the app sends with the defaults), and the activity strip.
+  one card per pane with its tasks, Skip, Stage and Pane per task, "Model · Account" and "Send to <pane>" after a question (the model and the Claude account are
+  set on the pane first, as on the web), Plan now / Plan again, Plan and run automatically / Stop auto run, "Plan settings" (the panes the plan is written for, the
+  model, the daily time and Notify; a model typed there is saved before the plan is written), "Talk about the plan", and a card per project with its panes (a tap
+  opens one, the activity strip sits under it) and board (`MonitorLogic`, `MonitorPlan`, `MonitorPlanText`, `MonitorPlanEdit`, `MonitorSettings`, `MonitorSendBox`,
+  tested in `MonitorLogicTest`, `MonitorPlanTest` and `MonitorPlanEditTest`). Not carried over: agy's models in the plan model's suggestions (any name still works typed).
   The This PC screen (`PcScreen`, web PcNode.tsx, which is only the pcnode panel in a frame; the pane list's "This PC" chip, an overlay with Back) reaches the
   sidecar through the dashboard's `/pcnode/*` proxy (it needs `EM_PCNODE_URL` on the server) and reads the levels and the lock every 5 s: the desktop (a shot on
   Refresh, a new one with every poll while Live is on), output and input volume with Mute, brightness, each monitor Turn off/on, "Listen 5 s" (the PC's microphone

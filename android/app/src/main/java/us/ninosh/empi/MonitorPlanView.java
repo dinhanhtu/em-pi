@@ -8,6 +8,8 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.List;
+
 /** The plan half of the Monitor screen: the day's plan, its run order, one card per pane with its tasks and Send, and the automatic run (web Monitor.tsx PlanSection). */
 final class MonitorPlanView {
     interface Actions {
@@ -15,18 +17,35 @@ final class MonitorPlanView {
 
         void auto(boolean start);
 
-        void skip(MonitorPlan.Line line, boolean skip);
+        /** Changes one task of the saved plan; `field` is the JSON to set on it, like "skip":true. */
+        void edit(MonitorPlan.Line line, String field);
 
         /** Types the pane's part of the plan into it, after a question. */
         void send(MonitorPlan.Work work, String day);
 
-        /** The plan's settings, the pane scope and the model and account choices stay on the dashboard page. */
-        void openWeb();
+        /** The panes the day is made of, which a task can be given. */
+        List<MonitorLogic.Pane> panes();
+
+        /** The Send options of one pane of the plan. */
+        MonitorSendBox box(String paneId);
+
+        void toggleSettings();
+
+        /** The settings form, or null while it is closed. */
+        View settings();
+
+        View talk();
     }
 
     private MonitorPlanView() {}
 
-    static LinearLayout build(Activity host, Palette p, MonitorPlan.State s, long now, Actions act, View talk) {
+    /** Puts a view that outlives the draws under `box`: the last draw's box still holds it. */
+    static void adopt(LinearLayout box, View v, LinearLayout.LayoutParams lp) {
+        if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+        box.addView(v, lp);
+    }
+
+    static LinearLayout build(Activity host, Palette p, MonitorPlan.State s, long now, Actions act) {
         LinearLayout box = UiKit.column(host);
         MonitorPlan.Plan plan = s.plan;
         box.addView(UiKit.text(host, plan == null ? "Plan" : "Plan for " + MonitorPlanText.dayLabel(plan.day), 16, p.text, true));
@@ -42,15 +61,16 @@ final class MonitorPlanView {
             : UiKit.button(host, p, "Plan and run automatically", UiKit.PLAIN, v -> act.auto(true));
         auto.setEnabled(s.autoOn() || !s.working);
         box.addView(UiKit.bar(host, planBtn, auto), UiKit.wide(host, 8));
-        box.addView(UiKit.button(host, p, "Plan settings on the dashboard", UiKit.PLAIN, v -> act.openWeb()), UiKit.wide(host, 6));
+        View form = act.settings();
+        box.addView(UiKit.button(host, p, form == null ? "Plan settings \u25be" : "Plan settings \u25b4", UiKit.PLAIN, v -> act.toggleSettings()), UiKit.wide(host, 6));
+        if (form != null) adopt(box, form, UiKit.wide(host, 6));
         String autoLine = autoLine(s);
         if (!autoLine.isEmpty()) box.addView(UiKit.text(host, autoLine, 13, "stopped".equals(s.autoState) ? p.bad : p.muted, false), UiKit.wide(host, 6));
         if (plan == null) return box;
         for (String run : MonitorPlanText.stageRuns(plan.lines)) box.addView(UiKit.text(host, "\u2022 " + run, 12, p.muted, false), UiKit.wide(host, 2));
-        for (MonitorPlan.Work w : MonitorPlan.byPane(plan.lines)) box.addView(card(host, p, w, plan.day, act), UiKit.wide(host, 8));
-        // the talk box outlives the draws: the last plan box still holds it
-        if (talk.getParent() instanceof ViewGroup) ((ViewGroup) talk.getParent()).removeView(talk);
-        box.addView(talk, UiKit.wide(host, 12));
+        int stages = MonitorPlanEdit.stages(plan.lines);
+        for (MonitorPlan.Work w : MonitorPlan.byPane(plan.lines)) box.addView(card(host, p, w, plan.day, stages, act), UiKit.wide(host, 8));
+        adopt(box, act.talk(), UiKit.wide(host, 12));
         return box;
     }
 
@@ -70,7 +90,7 @@ final class MonitorPlanView {
         }
     }
 
-    private static View card(Activity host, Palette p, MonitorPlan.Work w, String day, Actions act) {
+    private static View card(Activity host, Palette p, MonitorPlan.Work w, String day, int stages, Actions act) {
         LinearLayout card = UiKit.column(host);
         card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
         int pad = UiKit.dp(host, 12);
@@ -86,16 +106,12 @@ final class MonitorPlanView {
             card.addView(UiKit.text(host, l.task, 14, l.skip ? p.muted : p.text, false), UiKit.wide(host, 8));
             TextView sub = UiKit.text(host, MonitorPlanText.lineSub(l), 12, l.paneId.isEmpty() && !l.skip ? p.bad : p.muted, false);
             card.addView(sub, UiKit.wide(host, 2));
-            Button skip = UiKit.button(host, p, l.skip ? "Skipped" : "Skip", UiKit.PLAIN, v -> act.skip(l, !l.skip));
-            skip.setContentDescription((l.skip ? "Include " : "Skip ") + l.task);
-            card.addView(skip, UiKit.wide(host, 4));
+            card.addView(MonitorLineEdit.row(host, p, l, stages, act.panes(), act), UiKit.wide(host, 4));
         }
         if (w.paneId.isEmpty()) {
             card.addView(UiKit.text(host, "No pane fits these: open one for the project.", 12, p.muted, false), UiKit.wide(host, 8));
         } else {
-            Button send = UiKit.button(host, p, "Send to " + w.pane, UiKit.PRIMARY, v -> act.send(w, day));
-            send.setEnabled(!w.allSkipped());
-            card.addView(send, UiKit.wide(host, 8));
+            act.box(w.paneId).attach(card, w, day, act);
         }
         return card;
     }
