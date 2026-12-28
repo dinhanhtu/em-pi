@@ -33,6 +33,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private List<String> order;
     private InboxProjectBar projects;
     private AckAllBar ackAll;
+    private OsNoticesView pcNotices;
     private InboxScope scope;
     private long scopeAt;
     private List<PaneInfo> paneList = new ArrayList<>();
@@ -77,6 +78,8 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         empty = UiKit.text(host, "", 15, p.muted, false);
         empty.setPadding(0, UiKit.dp(host, 24), 0, UiKit.dp(host, 12));
         column.addView(list, UiKit.wide(host, 10));
+        pcNotices = new OsNoticesView(host, p);
+        column.addView(pcNotices.view(), UiKit.wide(host, 10));
 
         Button more = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboardInbox.run());
         column.addView(more, UiKit.wide(host, 16));
@@ -95,6 +98,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
             finished(e);
         });
         readProjects();
+        pcNotices.fetch();
     }
 
     /** The agents working in a question's project show under it, so a question has a face; nothing to read while none is open. */
