@@ -1,13 +1,9 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
@@ -28,7 +24,7 @@ final class PaneTxPinsPanel {
     private final Picker picker;
     private final LinearLayout panel;
     private Palette p;
-    private EditText input;
+    private SearchBox input;
     private LinearLayout results;
     private String query = "";
 
@@ -59,8 +55,7 @@ final class PaneTxPinsPanel {
 
     void close() {
         panel.setVisibility(View.GONE);
-        InputMethodManager imm = (InputMethodManager) host.getSystemService(Activity.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+        input.blur();
     }
 
     void relook(Palette next) {
@@ -84,21 +79,11 @@ final class PaneTxPinsPanel {
         x.setContentDescription("Close pinned messages");
         bar.addView(x);
         panel.addView(bar);
-        input = UiKit.field(host, p, "Search the pinned messages", false);
-        input.setContentDescription("Search the pinned messages");
-        input.setSingleLine(true);
-        input.setText(query);
-        input.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                query = s.toString();
-                render();
-            }
+        input = new SearchBox(host, p, "Search the pinned messages", "search-recent.pins-session", query, null, text -> {
+            query = text;
+            render();
         });
-        panel.addView(input, UiKit.lp(-1, -2, UiKit.dp(host, 12), 0, UiKit.dp(host, 12), UiKit.dp(host, 8)));
+        panel.addView(input.view(), UiKit.lp(-1, -2, UiKit.dp(host, 12), 0, UiKit.dp(host, 12), UiKit.dp(host, 8)));
         ScrollView scroll = new ScrollView(host);
         results = UiKit.column(host);
         results.setPadding(UiKit.dp(host, 12), 0, UiKit.dp(host, 12), UiKit.dp(host, 24));
@@ -110,13 +95,14 @@ final class PaneTxPinsPanel {
     private void render() {
         results.removeAllViews();
         List<PaneTxPin> all = pins.list();
-        input.setVisibility(all.size() >= SEARCHABLE || !query.isEmpty() ? View.VISIBLE : View.GONE);
+        input.view().setVisibility(all.size() >= SEARCHABLE || !query.isEmpty() ? View.VISIBLE : View.GONE);
         if (all.isEmpty()) {
             results.addView(PaneTxFoot.note(host, "Nothing pinned in this session. Tap Pin under a message to keep it here.", p.muted));
             return;
         }
         List<PaneTxPin> shown = PaneTxPin.filter(all, query);
-        if (input.getVisibility() == View.VISIBLE) results.addView(UiKit.text(host, shown.size() + "/" + all.size(), 12, p.muted, false));
+        input.count(shown.size());
+        if (input.view().getVisibility() == View.VISIBLE) results.addView(UiKit.text(host, shown.size() + "/" + all.size(), 12, p.muted, false));
         if (shown.isEmpty()) results.addView(PaneTxFoot.note(host, "No pinned message matches.", p.muted));
         for (PaneTxPin pin : shown) {
             LinearLayout item = UiKit.column(host);

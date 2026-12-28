@@ -2,12 +2,9 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.net.Uri;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -38,7 +35,7 @@ final class PinsScreen extends PollingScreen {
     private String project = "";
     private boolean choosing;
     private String drawn = "";
-    private EditText find;
+    private SearchBox find;
     private TextView count;
     private PaneListChips.Row chips;
     private LinearLayout results;
@@ -63,21 +60,11 @@ final class PinsScreen extends PollingScreen {
         bar.addView(back);
         bar.addView(UiKit.text(host, "Pinned", 18, p.text, true), UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, 0, 0));
         column.addView(bar, UiKit.wide(host, 0));
-        find = UiKit.field(host, p, "Search pinned messages", false);
-        find.setContentDescription("Search pinned messages");
-        find.setSingleLine(true);
-        find.setText(query);
-        find.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                query = s.toString();
-                render();
-            }
+        find = new SearchBox(host, p, "Search pinned messages", "search-recent.pins", query, () -> PaneTxPin.names(pins), text -> {
+            query = text;
+            render();
         });
-        column.addView(find, UiKit.wide(host, 10));
+        column.addView(find.view(), UiKit.wide(host, 10));
         count = UiKit.text(host, "", 12, p.muted, false);
         column.addView(count, UiKit.wide(host, 4));
         chips = new PaneListChips.Row(host);
@@ -111,8 +98,9 @@ final class PinsScreen extends PollingScreen {
         // a project whose last pin was let go no longer filters anything
         if (!project.isEmpty() && !projects.containsKey(project)) project = "";
         boolean typed = !query.trim().isEmpty();
-        find.setVisibility(pins.size() >= SEARCHABLE || !query.isEmpty() ? View.VISIBLE : View.GONE);
+        find.view().setVisibility(pins.size() >= SEARCHABLE || !query.isEmpty() ? View.VISIBLE : View.GONE);
         List<PaneTxPin> shown = PaneTxPin.filter(pins, query, project);
+        find.count(shown.size());
         count.setVisibility(typed ? View.VISIBLE : View.GONE);
         count.setText(shown.size() + "/" + (project.isEmpty() ? pins.size() : projects.get(project)));
         chipRow(projects, typed);

@@ -1,13 +1,10 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -42,7 +39,8 @@ final class PaneListBar {
     private final PaneListChips.Row projects;
     private final LinearLayout hint;
     private final LinearLayout findRow;
-    private final EditText find;
+    private final SearchBox find;
+    private PaneListFilter.Result last = new PaneListFilter.Result();
     private final TextView findCount;
     private boolean scopeOpen;
     private boolean findOpen;
@@ -59,24 +57,13 @@ final class PaneListBar {
         bulkSlot = UiKit.column(host);
         hint = UiKit.row(host);
         findRow = UiKit.column(host);
-        find = UiKit.field(host, p, "Find a pane: name, project, words from it", false);
-        find.setSingleLine();
-        findCount = UiKit.text(host, "", 13, p.muted, false);
-        find.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                if (s.toString().equals(f.query)) return;
-                f.query = s.toString();
-                cb.changed();
-            }
+        find = new SearchBox(host, p, "Find a pane: name, project, words from it", "search-recent.panes", "", this::names, text -> {
+            if (text.equals(f.query)) return;
+            f.query = text;
+            cb.changed();
         });
-        findRow.addView(find);
+        findCount = UiKit.text(host, "", 13, p.muted, false);
+        findRow.addView(find.view());
         findRow.addView(findCount);
         findRow.setVisibility(View.GONE);
         view.addView(filters.view, UiKit.wide(host, 0));
@@ -99,7 +86,17 @@ final class PaneListBar {
         findRow.setVisibility(canFind && (findOpen || r.filtering) ? View.VISIBLE : View.GONE);
         findCount.setText(r.filtering ? r.visible.size() + " of " + r.listed.size() : "");
         findCount.setVisibility(r.filtering ? View.VISIBLE : View.GONE);
-        if (!find.getText().toString().equals(f.query)) find.setText(f.query);
+        last = r;
+        find.count(r.visible.size());
+        if (!find.text().equals(f.query)) find.setText(f.query);
+    }
+
+    /** What the find box can complete to: the pane names, then the project names (web PaneList names). */
+    private List<String> names() {
+        List<String> out = new ArrayList<>();
+        for (PaneInfo pane : last.listed) out.add(pane.title());
+        for (PaneListGroups.Group g : last.projects) out.add(g.title);
+        return out;
     }
 
     private TextView chip(String label, boolean pressed, View.OnClickListener l) {
@@ -132,7 +129,7 @@ final class PaneListBar {
                 findOpen = true;
             }
             cb.changed();
-            if (findOpen) find.requestFocus();
+            if (findOpen) find.focus();
         }));
         filters.add(chip("Collapse", collapse, v -> {
             PaneListPrefs.setFlag(host, PaneListPrefs.COLLAPSE, !collapse);

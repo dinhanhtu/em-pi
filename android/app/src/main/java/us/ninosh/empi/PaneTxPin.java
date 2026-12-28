@@ -74,6 +74,13 @@ final class PaneTxPin {
         return counts;
     }
 
+    /** What a search box can complete to: the projects, then the titles of the sessions (web AllPins names). */
+    static List<String> names(List<PaneTxPin> pins) {
+        List<String> out = new ArrayList<>(projects(pins).keySet());
+        for (PaneTxPin pin : pins) if (!pin.title.isEmpty()) out.add(pin.title);
+        return out;
+    }
+
     /** The small line over a pin in the all-sessions list: where it is from, who said it and when. */
     String line() {
         List<String> parts = new ArrayList<>();
