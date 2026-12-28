@@ -18,6 +18,7 @@ import java.util.Map;
 final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private static final long PERIOD_MS = 5000;
     private static final String RECENT = "#recent";
+    private static final long SCOPE_MS = 10_000;
 
     private final Runnable openDashboardInbox;
     private final Runnable badgeChanged;
@@ -29,6 +30,9 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private TextView recentLabel;
     private TextView empty;
     private List<String> order;
+    private InboxProjectBar projects;
+    private InboxScope scope;
+    private long scopeAt;
 
     InboxScreen(Activity host, Palette p, Runnable openDashboardInbox, Runnable badgeChanged) {
         super(host, p, PERIOD_MS);
@@ -51,6 +55,11 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(UiKit.button(host, p, "Refresh", UiKit.PLAIN, v -> refresh()));
         column.addView(bar, UiKit.wide(host, 4));
+        projects = new InboxProjectBar(host, p, () -> {
+            order = null;
+            render();
+        });
+        column.addView(projects.view(), UiKit.wide(host, 4));
 
         // a build only happens for a new look: the old cards carry the old colours, so they are made again by the next render
         if (list != null) list.removeAllViews();
@@ -77,18 +86,36 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
             }
             finished(e);
         });
+        readProjects();
+    }
+
+    /** The routines name each question's project; they change rarely, so they are read less often than the questions. */
+    private void readProjects() {
+        long now = System.currentTimeMillis();
+        if (now - scopeAt < SCOPE_MS) return;
+        scopeAt = now;
+        // a failed read keeps the last filter: the questions still show, unfiltered when there was none
+        Bg.run(host, () -> InboxScope.parse(NativeApi.get(host, "/api/routines"), System.currentTimeMillis()), (read, e) -> {
+            if (read == null) return;
+            scope = read;
+            render();
+        });
     }
 
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        int open = badge();
+        if (scope != null) {
+            List<String> openRoutines = new ArrayList<>();
+            for (GateInfo g : gates) if (g.open()) openRoutines.add(g.routine);
+            projects.update(scope, openRoutines);
+        }
+        List<GateInfo> sorted = new ArrayList<>();
+        for (GateInfo g : gates) if (g.open() && projects.shows(g.routine)) sorted.add(g);
+        int open = sorted.size();
+        for (GateInfo g : gates) if (!g.open() && projects.shows(g.routine)) sorted.add(g);
         count.setText(!loaded ? "Loading\u2026" : open > 0 ? open + " waiting for your answer" : "Nothing is waiting");
         count.setTextColor(open > 0 ? p.warn : p.muted);
-
-        List<GateInfo> sorted = new ArrayList<>();
-        for (GateInfo g : gates) if (g.open()) sorted.add(g);
-        for (GateInfo g : gates) if (!g.open()) sorted.add(g);
         List<String> ids = new ArrayList<>();
         cards.keySet().retainAll(idsOf(gates));
         for (GateInfo g : sorted) {
@@ -105,7 +132,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         order = ids;
         list.removeAllViews();
         if (ids.isEmpty()) {
-            empty.setText(loaded ? "No routine is asking anything." : "");
+            empty.setText(!loaded ? "" : gates.isEmpty() ? "No routine is asking anything." : "Nothing is asked in this project.");
             empty.setVisibility(loaded ? View.VISIBLE : View.GONE);
             list.addView(empty);
             return;

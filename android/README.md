@@ -47,9 +47,11 @@ takes deep links). Its tabs:
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max). PC notices,
-  routines, autopilot and the project filter stay in the dashboard (**More in the dashboard**). A question's long text is cut
+  routines and autopilot stay in the dashboard (**More in the dashboard**). A question's long text is cut
   after 12 lines with Show all / Show less (`FoldedText`), and a "commit and push?" question has the web's fold "Project now:
-  main · 3 changed": it lists the changed files and a file opens its coloured change (`GateGitFold`, `DiffText`).
+  main · 3 changed": it lists the changed files and a file opens its coloured change (`GateGitFold`, `DiffText`). With two or more
+  projects among the routines, one button under the count names the project shown and what waits there ("shop · 2 (5 in all)");
+  a tap lists the projects, and picking one filters the questions (`InboxProjectBar`, `InboxScope`).
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.
