@@ -35,8 +35,8 @@ takes deep links). Its tabs:
   agent's last message when opened (on), and each new message is read in turn while it stays open (off).
   Settings has a Mini switch (the web's compact layout): tighter header, bars, bubbles, keys and
   message box, and Tools in place of More; the page is rebuilt when it is flipped, so scroll position and the open
-  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox or Stats; other views
-  (projects, a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
+  tray are not kept. A tap on a notification opens its pane's native page, the native Inbox, Stats or Projects; other views
+  (a pane's Console/Git/Explorer) open on the dashboard. Maths (`$..$` in a line, `$$..$$`, ```` ```math ````/```` ```tex ````) and ```` ```mermaid ```` fences are drawn as pictures by the bundled KaTeX, Mermaid and Viz.js (`dot`/`graphviz` fences; plantuml, d2 and dbml go through the server's Kroki when it has one, `DiagramKroki`)
   (`assets/diagram`, offline; about 8 MB more in the APK); a closed fence only, and one that fails to parse stays as its
   source. Graphviz and Kroki fences stay source. The search panel also has Jump to a time (a date and time, or Start, An hour ago, A day ago; the server finds the first
   message at or after it). A search result, a pin or a jump opens the transcript at that message with an accent outline, and a diff, result or tool group that holds it
@@ -50,6 +50,11 @@ takes deep links). Its tabs:
   with their shares. Compaction and App usage open under it (the usage switch is the same one as in Settings). Not ported: the pane links under a
   project and a tap on a routine row (the web jumps to its Sessions filter), as there is no native Sessions screen. The wording and sums are
   `StatsLogic`, tested in `StatsLogicTest`.
+  The Projects screen (`ProjectsScreen`, web Projects.tsx; the pane list's "+ Project") reads `/api/projects` every 5 s: a search box (every word in
+  the name), one All / Open now chip, the open target ("Opens in this app", "Opens in tmux"), and a row per folder with its git, open-pane count and "recent"
+  mark (the six opened last come first, kept on the phone). A tap on a row opens it and goes to its pane; Start lists console (the terminal page, or the pane
+  page for a rex pane), omp, claude, agy and issues (a note typed or, if the agent cannot take it yet, kept as that pane's draft). A reply that never came
+  is rechecked for 6 s before saying whether the window opened (`ProjectOpen`, `ProjectRow`, `ProjectsFilter`, `ProjectsLogic`, tested in `ProjectsLogicTest`).
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.

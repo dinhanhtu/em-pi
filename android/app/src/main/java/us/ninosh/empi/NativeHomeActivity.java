@@ -40,6 +40,7 @@ public final class NativeHomeActivity extends Activity {
     private InboxScreen inbox;
     private StatsScreen stats;
     private PinsFlow pins;
+    private ProjectsScreen projects;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -80,7 +81,7 @@ public final class NativeHomeActivity extends Activity {
         panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
             @Override
             public void openProjects() {
-                openDashboard(DashboardLink.EXTRA_VIEW, "projects");
+                openProjects();
             }
 
             @Override
@@ -118,6 +119,26 @@ public final class NativeHomeActivity extends Activity {
         pins = new PinsFlow(this, p, this::closePins);
         pins.view().setVisibility(View.GONE);
         content.addView(pins.view());
+        projects = new ProjectsScreen(this, p, new ProjectsScreen.Hooks() {
+            @Override
+            public void back() {
+                closeProjects();
+            }
+
+            @Override
+            public void openPane(String id) {
+                closeProjects();
+                NativeHomeActivity.this.openPane(id);
+            }
+
+            @Override
+            public void console(String id) {
+                closeProjects();
+                openDashboard(DashboardLink.EXTRA_VIEW, "console/" + id);
+            }
+        });
+        projects.view().setVisibility(View.GONE);
+        content.addView(projects.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -155,21 +176,27 @@ public final class NativeHomeActivity extends Activity {
         NoticeTap tap = NoticeTap.of(from.getStringExtra(Notices.EXTRA_PANE), from.getStringExtra(DashboardLink.EXTRA_VIEW));
         switch (tap.kind) {
             case PANE:
-                if (pinsOpen()) closePins();
+                closeOverlays();
                 if (pane != null && tap.value.equals(paneId)) return;
                 List<String> walk = panes.walkOrder();
                 showPane(tap.value, walk.contains(tap.value) ? walk : Collections.singletonList(tap.value));
                 break;
             case INBOX:
-                if (pinsOpen()) closePins();
+                closeOverlays();
                 if (pane != null) closePane();
                 select(inbox);
                 break;
             case DASHBOARD:
                 if (tap.value.equals("stats")) {
-                    if (pinsOpen()) closePins();
+                    closeOverlays();
                     if (pane != null) closePane();
                     select(stats);
+                    break;
+                }
+                if (tap.value.equals("projects")) {
+                    closeOverlays();
+                    if (pane != null) closePane();
+                    openProjects();
                     break;
                 }
                 openDashboard(DashboardLink.EXTRA_VIEW, tap.value);
@@ -193,6 +220,7 @@ public final class NativeHomeActivity extends Activity {
         if (Look.selected(this) != appliedLook) applyLook();
         if (pane != null) pane.show();
         else if (pinsOpen()) pins.show();
+        else if (projectsOpen()) projects.show();
         else current.show();
     }
 
@@ -207,6 +235,8 @@ public final class NativeHomeActivity extends Activity {
     private void back() {
         if (pinsOpen()) {
             if (!pins.back()) closePins();
+        } else if (projectsOpen()) {
+            closeProjects();
         } else if (pane == null) {
             finish();
         } else if (!pane.back()) {
@@ -221,6 +251,7 @@ public final class NativeHomeActivity extends Activity {
         if (current != null) current.hide();
         if (pane != null) pane.hide();
         if (pins != null) pins.hide();
+        if (projects != null) projects.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -291,6 +322,7 @@ public final class NativeHomeActivity extends Activity {
         inbox.relook(p);
         stats.relook(p);
         pins.relook(p);
+        projects.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
     }
@@ -365,6 +397,34 @@ public final class NativeHomeActivity extends Activity {
         pins.view().setVisibility(View.VISIBLE);
         Usage.screen("pins");
         if (resumed) pins.show();
+    }
+
+    private boolean projectsOpen() {
+        return projects != null && projects.view().getVisibility() == View.VISIBLE;
+    }
+
+    private void closeOverlays() {
+        if (pinsOpen()) closePins();
+        if (projectsOpen()) closeProjects();
+    }
+
+    /** The folders that can be opened as a project, over the tabs; its Back button is the way out. */
+    private void openProjects() {
+        if (resumed) current.hide();
+        current.view().setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        projects.view().setVisibility(View.VISIBLE);
+        Usage.screen("projects");
+        if (resumed) projects.show();
+    }
+
+    private void closeProjects() {
+        projects.hide();
+        projects.view().setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        current.view().setVisibility(View.VISIBLE);
+        Usage.screen(screenName());
+        if (resumed) current.show();
     }
 
     private void closePins() {
