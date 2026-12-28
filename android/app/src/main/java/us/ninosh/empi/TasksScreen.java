@@ -23,6 +23,8 @@ final class TasksScreen extends PollingScreen {
         void back();
 
         void openPane(String id);
+
+        void openStats();
     }
 
     private final Hooks hooks;
@@ -38,6 +40,7 @@ final class TasksScreen extends PollingScreen {
     private TextView count;
     private TextView failed;
     private LinearLayout results;
+    private UsageToday usage;
 
     TasksScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
@@ -59,6 +62,8 @@ final class TasksScreen extends PollingScreen {
         bar.addView(back);
         bar.addView(UiKit.text(host, "Tasks", 18, p.text, true), UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, 0, 0));
         column.addView(bar, UiKit.wide(host, 0));
+        usage = new UsageToday(host, p, hooks::openStats);
+        column.addView(usage.view(), UiKit.wide(host, 8));
         column.addView(filter.view(), UiKit.wide(host, 8));
         failed = UiKit.text(host, "", 13, p.bad, false);
         column.addView(failed, UiKit.wide(host, 6));
@@ -86,6 +91,7 @@ final class TasksScreen extends PollingScreen {
     protected void fetch() {
         String status = filter.status;
         String asked = filter.project;
+        usage.refresh();
         Bg.run(host, () -> TaskCalls.list(host, status, asked), (body, e) -> {
             if (body != null && !body.equals(raw) && status.equals(filter.status) && asked.equals(filter.project)) {
                 try {

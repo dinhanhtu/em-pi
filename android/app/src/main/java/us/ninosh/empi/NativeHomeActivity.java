@@ -196,6 +196,12 @@ public final class NativeHomeActivity extends Activity {
                 closeTasks();
                 NativeHomeActivity.this.openPane(id);
             }
+
+            @Override
+            public void openStats() {
+                closeTasks();
+                select(stats);
+            }
         });
         tasks.view().setVisibility(View.GONE);
         content.addView(tasks.view());

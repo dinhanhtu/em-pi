@@ -58,8 +58,9 @@ takes deep links). Its tabs:
   The Tasks screen (`TasksScreen`, web Tasks.tsx; the pane list's "Tasks" chip, an overlay with Back rather than a tab) reads `/api/em/tasks` every 5 s: a
   filter chip for the status and project (kept on the phone), a search box (every word, over project, feature, id, description and status), tasks grouped by
   project and feature, and per task its status chips, "Send to agent" (a running agent, the task's own project first), the board's detail and a note box
-  (`TasksLogic`, `TaskCalls`, `TaskPanel`, `TasksList`, `TasksFilter`, tested in `TasksLogicTest`). Not carried over: the "Agents today" strip, the note
-  box's autocomplete and the sent-to agent's activity strip.
+  (`TasksLogic`, `TaskCalls`, `TaskPanel`, `TasksList`, `TasksFilter`, tested in `TasksLogicTest`). An "Agents today" card under the bar (`UsageToday`,
+  tested in `UsageTodayTest`) sums today's requests, cost and tokens from `/api/stats/summary?range=today` (refreshed at most every minute) and opens
+  Stats. Not carried over: the note box's autocomplete and the sent-to agent's activity strip.
   The Recent alerts screen (`AlertsScreen`, web Alerts.tsx; the pane list's "Alerts" chip, an overlay with Back) reads `/api/alerts` every 15 s: the last
   week's notifications newest first under day headings, those a snooze or pane mute held back dimmed, an All / Held filter (kept on the phone), a search box
   from four alerts on, Clear (after a question) and a tap that opens the alert's pane, the Inbox, Stats, or the Monitor (`AlertsLogic`, tested in
