@@ -33,6 +33,7 @@ final class ExplorerFolderPane {
     private final EditText filter;
     private final ExplorerLists lists;
     private final ExplorerRecent recent;
+    private final ExplorerActivity activity;
     private final LinearLayout rows;
     private final TextView notice;
     private String query;
@@ -52,6 +53,8 @@ final class ExplorerFolderPane {
         this.query = query;
         order = ExplorerLogic.order(PaneListPrefs.text(host, SORT_KEY, "name"));
         box = UiKit.column(host);
+        activity = new ExplorerActivity(host, p);
+        box.addView(activity.view(), UiKit.wide(host, 4));
         filter = UiKit.field(host, p, "Find a file or folder in the project", false);
         filter.setText(query);
         filter.addTextChangedListener(new TextWatcher() {
@@ -101,6 +104,10 @@ final class ExplorerFolderPane {
 
     String query() {
         return query;
+    }
+
+    void refreshActivity(String paneId) {
+        activity.refresh(paneId);
     }
 
     /** A file was opened: it goes first among the project's recent ones. */

@@ -13,7 +13,7 @@ import us.ninosh.empi.ExplorerData.Entry;
 
 /**
  * One pane's project folders and files (web ExplorerView.tsx): breadcrumbs, a folder page ({@link ExplorerFolderPane}) and an
- * opened file ({@link ExplorerFileView}). The activity strip over a folder stays on the dashboard.
+ * opened file ({@link ExplorerFileView}).
  */
 final class ExplorerScreen extends PollingScreen {
     private static final long PERIOD_MS = 10_000;
@@ -108,6 +108,7 @@ final class ExplorerScreen extends PollingScreen {
 
     @Override
     protected void fetch() {
+        if (openFile == null) folder.refreshActivity(paneId);
         if (openFile != null) finished(null);
         else load(true);
     }

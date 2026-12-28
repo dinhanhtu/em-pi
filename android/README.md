@@ -109,7 +109,7 @@ takes deep links). Its tabs:
   The Explorer screen (`ExplorerScreen`, web ExplorerView.tsx; a pane's Explorer chip, an overlay over that pane with Back) lists the project's folders with breadcrumbs, a filter,
   sort (when a folder has 8 or more entries), git change marks and Changed and Newest lists, and finds names anywhere in the project; a folder holding only one folder is followed down. A file
   opens as text (Wrap, or the last 200 KB), a Markdown preview, a picture or a diff of its changes, with Copy text, Copy path, Copy link (only when the server has a files host for it) and Save (the system download manager). The pane keeps its last folder
-  and file for the next visit (`ExplorerLogic`, `ExplorerData`, tested in `ExplorerLogicTest`). A folder page's Recent chip lists the last 5 files opened in the project (kept per project on the phone, `ExplorerRecent`). Not carried over, left on the dashboard: the activity strip over a folder.
+  and file for the next visit (`ExplorerLogic`, `ExplorerData`, tested in `ExplorerLogicTest`). A folder page's Recent chip lists the last 5 files opened in the project (kept per project on the phone, `ExplorerRecent`). A folder page also shows the pane's activity strip (`ExplorerActivity`).
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
