@@ -23,17 +23,25 @@ final class RoutineEdits {
     private final Map<String, RoutineEditor> open = new HashMap<>();
     private final List<String> fresh = new ArrayList<>();
     private final RoutineNew maker;
+    private final RoutineFolders folders;
 
     RoutineEdits(Activity host, Palette p, Runnable redraw, Runnable reload) {
         this.host = host;
         this.p = p;
         this.redraw = redraw;
         this.reload = reload;
+        folders = new RoutineFolders(host, p, this::foldersChanged);
         maker = new RoutineNew(host, p, file -> {
             String key = "new:" + file;
             fresh.add(key);
             open(key, file, null, null);
         });
+    }
+
+    /** A folder was added or taken off: the New routine project list is read again and so are the routines. */
+    private void foldersChanged() {
+        maker.refresh();
+        reload.run();
     }
 
     boolean editing(String key) {
@@ -70,11 +78,12 @@ final class RoutineEdits {
                 UiKit.button(host, p, "Fix with words", UiKit.PLAIN, v -> open(file, file, RoutineEditText.badFileRequest(error), null))), UiKit.wide(host, 4));
     }
 
-    /** The editors of routines just created, then the New routine button. */
+    /** The editors of routines just created, then Project folders and the New routine button. */
     void tail(LinearLayout root) {
         for (String key : fresh) editor(root, key);
-        View v = maker.view();
-        if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
-        root.addView(v);
+        for (View v : new View[] {folders.view(), maker.view()}) {
+            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            root.addView(v);
+        }
     }
 }

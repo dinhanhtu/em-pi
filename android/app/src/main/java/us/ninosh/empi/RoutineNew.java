@@ -111,6 +111,11 @@ final class RoutineNew {
         ask.view().setVisibility(!slug.isEmpty() && !drafted ? View.VISIBLE : View.GONE);
     }
 
+    /** A project folder was added or taken off, so the next time the form opens it asks again. */
+    void refresh() {
+        loaded = false;
+    }
+
     private void show(boolean on) {
         form.setVisibility(on ? View.VISIBLE : View.GONE);
         open.setVisibility(on ? View.GONE : View.VISIBLE);
@@ -127,6 +132,7 @@ final class RoutineNew {
                 return;
             }
             loaded = true;
+            folders.clear();
             List<String> labels = new ArrayList<>();
             labels.add(NONE);
             for (String key : new String[] {"current", "projects", "candidates"}) {
