@@ -48,6 +48,15 @@ abstract class PollingScreen {
         return scroll;
     }
 
+    /** Scrolls the column so `target` is at the top; one inside a folded box lands on the box. */
+    protected final void scrollTo(View target) {
+        View at = target;
+        while (!at.isShown() && at.getParent() instanceof View) at = (View) at.getParent();
+        int y = 0;
+        for (View v = at; v != column && v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) y += v.getTop();
+        scroll.smoothScrollTo(0, Math.max(0, y - UiKit.dp(host, 8)));
+    }
+
     /** Starts the reads: now, and again every period until {@link #hide}. */
     final void show() {
         shown = true;

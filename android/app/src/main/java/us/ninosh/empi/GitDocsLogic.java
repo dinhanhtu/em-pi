@@ -70,6 +70,21 @@ final class GitDocsLogic {
         return out;
     }
 
+    /** A contents list is offered from this many headings; fewer are seen at a glance. */
+    static final int CONTENTS_FROM = 4;
+
+    /** A heading as it reads, without its Markdown marks (`code`, **bold**, link targets). */
+    static String headingText(String markdown) {
+        StringBuilder s = new StringBuilder();
+        for (PaneReplyInline.Run r : PaneReplyInline.parse(markdown)) s.append(r.text);
+        return s.toString().trim();
+    }
+
+    /** How far a contents entry is pushed in, in dp: each level under the top one adds a step. */
+    static int indent(int level) {
+        return Math.max(0, level - 1) * 14;
+    }
+
     /** The line under the list about diagram pages, which only the dashboard can run. */
     static String pagesNote(int pages) {
         if (pages == 0) return null;

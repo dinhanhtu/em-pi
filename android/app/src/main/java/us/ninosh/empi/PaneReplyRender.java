@@ -28,11 +28,22 @@ final class PaneReplyRender {
     private float size = 15;
     private int gap = 8;
     private boolean selectable;
+    private Heads heads;
     private String tapName;
 
     /** The space between blocks in dp: the Mini layout tightens it, as the web's `.pane-mini .md-p`. */
     PaneReplyRender gap(int dp) {
         gap = dp;
+        return this;
+    }
+
+    /** Told of every heading as it is drawn, so a page can offer a contents list that scrolls to them. */
+    interface Heads {
+        void head(int level, String text, View view);
+    }
+
+    PaneReplyRender heads(Heads next) {
+        heads = next;
         return this;
     }
 
@@ -140,6 +151,7 @@ final class PaneReplyRender {
                 TextView t = prose(b.text, b.level == 1 ? 17 : b.level == 2 ? 16 : size, p.text);
                 t.setTypeface(t.getTypeface(), Typeface.BOLD);
                 t.setPadding(0, UiKit.dp(host, 4), 0, 0);
+                if (heads != null) heads.head(b.level, GitDocsLogic.headingText(b.text), t);
                 return t;
             }
             case RULE: {

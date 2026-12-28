@@ -54,4 +54,17 @@ public class GitDocsLogicTest {
         assertEquals("1 diagram page stays on the dashboard.", GitDocsLogic.pagesNote(1));
         assertEquals("3 diagram pages stay on the dashboard.", GitDocsLogic.pagesNote(3));
     }
+
+    @Test
+    public void aHeadingReadsWithoutItsMarkdownMarks() {
+        assertEquals("Setup with git status", GitDocsLogic.headingText("Setup with `git status`"));
+        assertEquals("Why it matters", GitDocsLogic.headingText("**Why** it [matters](http://x.test/a) "));
+    }
+
+    @Test
+    public void aContentsEntryIsPushedInOneStepPerLevelUnderTheTop() {
+        assertEquals(0, GitDocsLogic.indent(1));
+        assertEquals(28, GitDocsLogic.indent(3));
+        assertEquals(0, GitDocsLogic.indent(0));
+    }
 }

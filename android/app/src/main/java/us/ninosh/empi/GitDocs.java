@@ -2,23 +2,27 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The Docs tab (web GitDocs.tsx): the project's Markdown files, a filter once there are many, and one file read as a page
- * through the same Markdown view as a reply. Diagram pages, links between files, the contents list and the find box stay
- * on the dashboard.
+ * through the same Markdown view as a reply, with a Contents list that scrolls to a heading. Diagram pages, links between
+ * files and the find box stay on the dashboard.
  */
 final class GitDocs {
     final LinearLayout view;
     private final Activity host;
     private final Palette p;
     private final String base;
+    private final Consumer<View> reveal;
     private final LinearLayout list;
     private final LinearLayout page;
     private final SearchBox find;
@@ -32,10 +36,24 @@ final class GitDocs {
     private GitDocsLogic.Doc doc;
     private int generation;
 
-    GitDocs(Activity host, Palette p, String base) {
+    private static final class Head {
+        final int level;
+        final String text;
+        final View view;
+
+        Head(int level, String text, View view) {
+            this.level = level;
+            this.text = text;
+            this.view = view;
+        }
+    }
+
+    /** `reveal` scrolls the screen to a view of the page. */
+    GitDocs(Activity host, Palette p, String base, Consumer<View> reveal) {
         this.host = host;
         this.p = p;
         this.base = base;
+        this.reveal = reveal;
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
         find = new SearchBox(host, p, "Filter files", "search-recent.git-docs", "", null, text -> {
@@ -149,8 +167,29 @@ final class GitDocs {
         GitDocsLogic.Doc shown = doc;
         page.addView(UiKit.bar(host, PaneReplyCopy.button(host, p, "Copy text", () -> shown.text)), UiKit.wide(host, 6));
         LinearLayout md = UiKit.column(host);
-        new PaneReplyRender(host, p, () -> { }, null).selectable().into(md, PaneReplyBlocks.parse(shown.text));
+        List<Head> heads = new ArrayList<>();
+        new PaneReplyRender(host, p, () -> { }, null).selectable().heads((level, text, v) -> heads.add(new Head(level, text, v)))
+                .into(md, PaneReplyBlocks.parse(shown.text));
+        if (heads.size() >= GitDocsLogic.CONTENTS_FROM) page.addView(contents(heads), UiKit.wide(host, 6));
         page.addView(md, UiKit.wide(host, 6));
         if (shown.truncated) page.addView(ExplorerRows.note(host, p, "Cut at 200 KB."), UiKit.wide(host, 6));
+    }
+
+    /** A fold of the page's headings; a tap scrolls to one and leaves the list open, as on the web. */
+    private LinearLayout contents(List<Head> heads) {
+        LinearLayout box = UiKit.column(host);
+        LinearLayout entries = UiKit.column(host);
+        entries.setVisibility(View.GONE);
+        box.addView(UiKit.button(host, p, "Contents (" + heads.size() + ")", UiKit.PLAIN, v ->
+                entries.setVisibility(entries.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
+        for (Head h : heads) {
+            Button b = UiKit.button(host, p, h.text, UiKit.PLAIN, v -> reveal.accept(h.view));
+            UsageTouch.named(b, "Jump to a heading");
+            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            b.setAllCaps(false);
+            entries.addView(b, UiKit.lp(-1, -2, UiKit.dp(host, GitDocsLogic.indent(h.level)), UiKit.dp(host, 2), 0, 0));
+        }
+        box.addView(entries, UiKit.wide(host, 4));
+        return box;
     }
 }
