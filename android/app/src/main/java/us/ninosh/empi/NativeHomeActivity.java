@@ -48,6 +48,7 @@ public final class NativeHomeActivity extends Activity {
     private MonitorScreen monitor;
     private PcScreen pc;
     private ConsoleScreen console;
+    private GitScreen git;
     private PollingScreen current;
     private PaneScreen pane;
     private String paneId;
@@ -308,6 +309,19 @@ public final class NativeHomeActivity extends Activity {
         });
         console.view().setVisibility(View.GONE);
         content.addView(console.view());
+        git = new GitScreen(this, p, new GitScreen.Hooks() {
+            @Override
+            public void back() {
+                closeGit();
+            }
+
+            @Override
+            public void openWeb(String view) {
+                openDashboard(DashboardLink.EXTRA_VIEW, view);
+            }
+        });
+        git.view().setVisibility(View.GONE);
+        content.addView(git.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         dress();
         setContentView(stage);
@@ -429,7 +443,8 @@ public final class NativeHomeActivity extends Activity {
         Usage.resume();
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
-        if (pane != null) pane.show();
+        if (gitOpen()) git.show();
+        else if (pane != null) pane.show();
         else if (pinsOpen()) pins.show();
         else if (projectsOpen()) projects.show();
         else if (tasksOpen()) tasks.show();
@@ -451,7 +466,9 @@ public final class NativeHomeActivity extends Activity {
     }
 
     private void back() {
-        if (pinsOpen()) {
+        if (gitOpen()) {
+            closeGit();
+        } else if (pinsOpen()) {
             if (!pins.back()) closePins();
         } else if (projectsOpen()) {
             closeProjects();
@@ -491,6 +508,7 @@ public final class NativeHomeActivity extends Activity {
         if (monitor != null) monitor.hide();
         if (pc != null) pc.hide();
         if (console != null) console.hide();
+        if (git != null) git.hide();
         panes.stopSteward();
         super.onPause();
     }
@@ -569,8 +587,14 @@ public final class NativeHomeActivity extends Activity {
         monitor.relook(p);
         pc.relook(p);
         console.relook(p);
+        git.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
+        // the rebuilt pane page was added last, so it would sit over an open Git page
+        if (pane != null && gitOpen()) {
+            pane.hide();
+            pane.view().setVisibility(View.GONE);
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -650,6 +674,7 @@ public final class NativeHomeActivity extends Activity {
     }
 
     private void closeOverlays() {
+        if (gitOpen()) closeGit();
         if (pinsOpen()) closePins();
         if (projectsOpen()) closeProjects();
         if (tasksOpen()) closeTasks();
@@ -682,6 +707,30 @@ public final class NativeHomeActivity extends Activity {
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
+    }
+
+    private boolean gitOpen() {
+        return git != null && git.view().getVisibility() == View.VISIBLE;
+    }
+
+    /** One pane's Git page over that pane, which keeps its place beneath; its Back button returns to the pane. */
+    private void openGit(String id) {
+        if (pane == null || !PaneIds.valid(id)) return;
+        pane.hide();
+        pane.view().setVisibility(View.GONE);
+        git.open(id);
+        git.view().setVisibility(View.VISIBLE);
+        Usage.screen("git");
+        if (resumed) git.show();
+    }
+
+    private void closeGit() {
+        git.hide();
+        git.view().setVisibility(View.GONE);
+        if (pane == null) return;
+        pane.view().setVisibility(View.VISIBLE);
+        Usage.screen("pane");
+        if (resumed) pane.show();
     }
 
     private boolean consoleOpen() {
@@ -876,6 +925,10 @@ public final class NativeHomeActivity extends Activity {
 
             @Override
             public void dashboard(String view) {
+                if (view.startsWith("git/")) {
+                    openGit(view.substring("git/".length()));
+                    return;
+                }
                 if (!"stats".equals(view)) {
                     openDashboard(DashboardLink.EXTRA_VIEW, view);
                     return;
