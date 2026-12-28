@@ -14,8 +14,10 @@ import android.widget.TextView;
 
 import org.json.JSONException;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
@@ -38,6 +40,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private List<GeminiNotesLogic.Note> notes;
     private String raw = "";
     private String drawn = "";
+    /** The read notes shown in full: a tap on a read note opens it here, a tap on a waiting one opens its pane. */
+    private final Set<String> unfolded = new HashSet<>();
     private int tab = UNSET;
     private LinearLayout pills;
     private LinearLayout results;
@@ -90,7 +94,7 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
@@ -147,16 +151,25 @@ final class GeminiNotesScreen extends PollingScreen {
         mark.setBackground(UiKit.shape(host, n.read ? p.muted : p.accent, 0, 0, 2));
         row.addView(mark, UiKit.lp(UiKit.dp(host, 4), UiKit.dp(host, 32), 0, 0, UiKit.dp(host, 12), 0));
         LinearLayout text = UiKit.column(host);
+        boolean full = n.read && unfolded.contains(n.id);
         TextView title = UiKit.text(host, n.title, 15, p.text, true);
-        title.setMaxLines(3);
-        title.setEllipsize(TextUtils.TruncateAt.END);
+        if (!full) {
+            title.setMaxLines(3);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+        }
         text.addView(title);
         text.addView(UiKit.text(host, GeminiNotesLogic.sub(n, now), 12, p.muted, false), UiKit.wide(host, 2));
         if (!n.body.isEmpty()) {
-            TextView body = UiKit.text(host, n.body, 13, p.muted, false);
-            body.setMaxLines(4);
-            body.setEllipsize(TextUtils.TruncateAt.END);
+            TextView body = UiKit.text(host, n.body, 13, full ? p.text : p.muted, false);
+            if (!full) {
+                body.setMaxLines(4);
+                body.setEllipsize(TextUtils.TruncateAt.END);
+            }
             text.addView(body, UiKit.wide(host, 4));
+        }
+        if (full && n.paneId != null) {
+            Button open = UiKit.button(host, p, "Open pane", UiKit.PLAIN, v -> hooks.openPane(n.paneId));
+            text.addView(open, UiKit.lp(-2, -2, 0, UiKit.dp(host, 8), 0, 0));
         }
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
         String label = n.automatic ? "automatic" : "agent";
@@ -166,7 +179,14 @@ final class GeminiNotesScreen extends PollingScreen {
         right.setTypeface(Typeface.DEFAULT);
         right.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(right, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
-        if (n.paneId != null) {
+        if (n.read) {
+            row.setClickable(true);
+            row.setContentDescription((full ? "Fold " : "Show the full note: ") + n.title);
+            row.setOnClickListener(v -> {
+                if (!unfolded.remove(n.id)) unfolded.add(n.id);
+                render();
+            });
+        } else if (n.paneId != null) {
             row.setClickable(true);
             row.setContentDescription("Open the pane of " + n.title);
             row.setOnClickListener(v -> hooks.openPane(n.paneId));
