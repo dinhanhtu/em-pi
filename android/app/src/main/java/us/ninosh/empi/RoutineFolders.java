@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.net.Uri;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -20,7 +19,9 @@ final class RoutineFolders {
     private final Palette p;
     private final Runnable changed;
     private final LinearLayout root;
-    private final EditText typed;
+    private final ComposeField typed;
+    private final TextView hit;
+    private final SearchRecent recent;
     private final TextView error;
     private final List<String> projects = new ArrayList<>();
     private final List<String> candidates = new ArrayList<>();
@@ -34,9 +35,19 @@ final class RoutineFolders {
         this.p = p;
         this.changed = changed;
         root = UiKit.column(host);
-        typed = UiKit.field(host, p, "/home/you/code/shop", false);
+        recent = new SearchRecent(host, "search-recent.project-folders");
+        typed = new ComposeField(host, p, "/home/you/code/shop");
         typed.setSingleLine(true);
-        typed.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        typed.caseBlind();
+        typed.setContentDescription("Project folder");
+        hit = UiKit.text(host, "", 13, p.accentText, false);
+        hit.setVisibility(View.GONE);
+        hit.setOnClickListener(v -> typed.accept());
+        typed.onHit(() -> {
+            String h = typed.hit();
+            hit.setText(h == null ? "" : "\u21e5 " + h);
+            hit.setVisibility(h == null ? View.GONE : View.VISIBLE);
+        });
         error = UiKit.text(host, "", 13, p.bad, false);
         load();
     }
@@ -52,8 +63,16 @@ final class RoutineFolders {
             current = j.isNull("current") ? null : j.optString("current");
             fill(projects, j.optJSONArray("projects"));
             fill(candidates, j.optJSONArray("candidates"));
+            suggest();
             draw();
         });
+    }
+
+    /** Folders open in a terminal complete first, then the ones added by hand before, minus those already read (web ProjectFolders). */
+    private void suggest() {
+        List<String> from = new ArrayList<>(candidates);
+        for (String f : recent.list()) if (!projects.contains(f)) from.add(f);
+        typed.recent(from);
     }
 
     private static void fill(List<String> into, JSONArray from) {
@@ -82,6 +101,8 @@ final class RoutineFolders {
         }
         if (typed.getParent() != null) ((LinearLayout) typed.getParent()).removeView(typed);
         root.addView(typed, UiKit.wide(host, 8));
+        if (hit.getParent() != null) ((LinearLayout) hit.getParent()).removeView(hit);
+        root.addView(hit, UiKit.wide(host, 2));
         root.addView(UiKit.bar(host, button("Add folder", v -> {
             String f = typed.getText().toString().trim();
             if (f.startsWith("/")) change("POST", f);
@@ -119,6 +140,7 @@ final class RoutineFolders {
                 return;
             }
             typed.setText("");
+            if (method.equals("POST")) recent.remember(folder);
             load();
             changed.run();
         });
