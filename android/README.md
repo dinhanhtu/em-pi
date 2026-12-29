@@ -66,7 +66,7 @@ takes deep links). Its tabs:
   Stats. Not carried over: the note box's autocomplete and the sent-to agent's activity strip.
   The Recent alerts screen (`AlertsScreen`, web Alerts.tsx; the pane list's "Alerts" chip, an overlay with Back) reads `/api/alerts` every 15 s: the last
   week's notifications newest first under day headings, those a snooze or pane mute held back dimmed, an All / Held filter (kept on the phone), a search box
-  from four alerts on, Clear (after a question) and a tap that opens the alert's pane, the Inbox, Stats, or the Monitor (`AlertsLogic`, tested in
+  from four alerts on, Clear (after a question, behind a More chip in the header) and a tap that opens the alert's pane, the Inbox, Stats, or the Monitor (`AlertsLogic`, tested in
   `AlertsLogicTest`). Not carried over: the missed-alert badge on the web's moon button.
   The Gemini inbox (`GeminiNotesScreen`; the pane list's "Gemini" chip, an overlay with Back) reads `/api/gemini-notes` every 15 s: the notes in the
   connector's inbox (`~/.config/gemini-mcp/reports`, written by `em report` and the connector's watcher), split into Waiting for Gemini and Gemini has

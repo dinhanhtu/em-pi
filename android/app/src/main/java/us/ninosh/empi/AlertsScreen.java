@@ -38,6 +38,8 @@ final class AlertsScreen extends PollingScreen {
     private boolean heldOnly;
     private boolean polled;
     private Button clear;
+    private Button more;
+    private boolean moreOpen;
     private SearchBox find;
     private TextView count;
     private TextView error;
@@ -66,10 +68,19 @@ final class AlertsScreen extends PollingScreen {
         LinearLayout.LayoutParams title = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
         title.weight = 1;
         bar.addView(UiKit.text(host, "Recent alerts", 18, p.text, true), title);
+        // Clear folds behind one chip, as on the Console; both stay hidden while there is nothing to clear
+        more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
+        more.setVisibility(View.GONE);
         clear = UiKit.button(host, p, "Clear", UiKit.PLAIN, v -> confirmClear());
         clear.setVisibility(View.GONE);
-        bar.addView(clear);
+        more.setOnClickListener(v -> {
+            moreOpen = !moreOpen;
+            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
+            clear.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        });
+        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
+        column.addView(clear, UiKit.wide(host, 6));
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         column.addView(error, UiKit.wide(host, 6));
@@ -151,7 +162,8 @@ final class AlertsScreen extends PollingScreen {
         int unsent = AlertsLogic.unsent(all);
         boolean filtering = !query.trim().isEmpty();
         List<AlertsLogic.Alert> shown = AlertsLogic.filter(all, heldOnly, query);
-        clear.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        more.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        clear.setVisibility(all.isEmpty() || !moreOpen ? View.GONE : View.VISIBLE);
         find.view().setVisibility(all.size() >= SEARCH_FROM || filtering ? View.VISIBLE : View.GONE);
         find.count(shown.size());
         count.setVisibility(filtering ? View.VISIBLE : View.GONE);
