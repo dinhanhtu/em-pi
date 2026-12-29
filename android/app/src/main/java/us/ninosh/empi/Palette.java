@@ -76,7 +76,9 @@ final class Palette {
         accentFg = light != null ? light.ctaFg : 0xFF0D1A0A;
         accentEnd = light != null ? mix(light.dark ? 0xFFFFFFFF : 0xFF000000, light.cta, light.dark ? 0.12f : 0.18f) : 0xFF62CDBE;
         accentText = light != null ? light.accentText : dark ? 0xFFAFD472 : 0xFF1A7444;
-        ok = dark ? 0xFF5FD391 : 0xFF1A7444;
+        // Studio's dark goes easier on the idle green; the others keep the web's.
+        boolean studioDark = light != null && light.dark && light.theme == ThemeSpec.STUDIO;
+        ok = studioDark ? 0xFF86CBA3 : dark ? 0xFF5FD391 : 0xFF1A7444;
         warn = dark ? 0xFFFFB037 : light != null ? 0xFF774C09 : 0xFF8A5A0F;
         bad = dark ? 0xFFFF7A73 : 0xFFA62C37;
         teal = dark ? 0xFF6DF0E4 : 0xFF1B7C83;
