@@ -146,7 +146,7 @@ final class ThemeSpec {
             a(o(0x60A5FA), o(0x22D3EE), o(0x1B2A40)),
             a(0xD60C1320, 0x24CFE5FF, o(0x8CC2FF)), null),
         // ---- Sanzo Wada: washi, matcha and terracotta. Spring Breeze (light) / Evening Washi (dark); follows tab and weather.
-        new ThemeSpec("Spring Breeze", SANZO_WADA, false, o(0xFAF8F3), a(o(0xE0EDD4), o(0xFBE6D8), o(0xE3EFEA)), new float[] {0.34f, 0.32f, 0.30f},
+        new ThemeSpec("Spring Breeze", SANZO_WADA, false, o(0xFAF8F3), a(o(0xC6E3A6), o(0xFAC8AA), o(0xB9E3D5)), new float[] {0.50f, 0.46f, 0.42f},
             a(0xDBFFFDF9, o(0xE6DFD1), o(0xEDF3E4), o(0xD5E2C4)), a(o(0x1D201B), o(0x5A5B52)),
             a(o(0xDCEAC9), o(0x28421B), 0),
             a(o(0x2E5A36), o(0xFAF8F3), o(0xF4F0E6), o(0xE2DACB), o(0x2B2E28)),
@@ -154,10 +154,10 @@ final class ThemeSpec {
             a(o(0x2A9D8F), o(0x2A9D8F), o(0xE8E2D5)),
             a(0xE0FFFDF9, o(0xE6DFD1), o(0x28421B)),
             new int[][] {
-                {o(0xE0EDD4), o(0xFBE6D8), o(0xE3EFEA)},
-                {o(0xD6E6F4), o(0xDDEBEE), o(0xE4E7F3)},
-                {o(0xF6E7BF), o(0xFBE0D2), o(0xEEEACF)},
-                {o(0xEBDDF0), o(0xF6DDE6), o(0xE4DDF0)},
+                {o(0xC6E3A6), o(0xFAC8AA), o(0xB9E3D5)},
+                {o(0xB4D6F2), o(0xB9E2E8), o(0xC9D0F2)},
+                {o(0xF6DA94), o(0xFAC5AE), o(0xDDE3A8)},
+                {o(0xDCC2EE), o(0xF5C2D4), o(0xC9C0EE)},
             }),
         new ThemeSpec("Evening Washi", SANZO_WADA, true, o(0x131410), a(o(0x3B5232), o(0x6E4836), o(0x2F5049)), new float[] {0.36f, 0.25f, 0.26f},
             a(0xA61C1E18, 0x29E6DFD1, o(0x262D20), o(0x414D36)), a(o(0xF4F1E8), o(0xDDDACB)),
@@ -184,9 +184,9 @@ final class ThemeSpec {
     };
 
     /** Weather slots in {@link WadaVol2} order: clear, partly, cloudy, rain, storm, fog or night. */
-    private static final int[] TINT = {0xFFFFE08A, 0xFFCFE0F2, 0xFFBFC6CF, 0xFFA5BFDA, 0xFFB0ACCF, 0xFFB3BBD2};
-    private static final float[] BASE_MIX = {0.10f, 0.12f, 0.16f, 0.18f, 0.20f, 0.20f};
-    private static final float[] BLOB_MIX = {0.35f, 0.40f, 0.48f, 0.50f, 0.52f, 0.52f};
+    private static final int[] TINT = {0xFFFFE9A8, 0xFFD6E8F7, 0xFFD3DCEB, 0xFFB9D3EA, 0xFFC9C2E6, 0xFFCDD6E4};
+    private static final float[] BASE_MIX = {0.06f, 0.06f, 0.07f, 0.08f, 0.08f, 0.08f};
+    private static final float[] BLOB_MIX = {0.10f, 0.12f, 0.14f, 0.16f, 0.16f, 0.16f};
 
     /** The spec of a theme (clamped to the four) in its light or dark variant. */
     static ThemeSpec of(int theme, boolean dark) {
