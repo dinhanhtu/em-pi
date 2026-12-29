@@ -36,6 +36,7 @@ final class DevicesScreen extends PollingScreen {
     private TextView error;
     private LinearLayout results;
     private NotifySettings settings;
+    private boolean moreOpen;
 
     DevicesScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
@@ -54,13 +55,24 @@ final class DevicesScreen extends PollingScreen {
         Button back = UiKit.button(host, p, "\u2039 Back", UiKit.PLAIN, v -> hooks.back());
         back.setContentDescription("Back to the panes");
         bar.addView(back);
-        bar.addView(UiKit.text(host, "Devices", 18, p.text, true), UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, 0, 0));
+        LinearLayout.LayoutParams title = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        title.leftMargin = UiKit.dp(host, 12);
+        bar.addView(UiKit.text(host, "Devices", 18, p.text, true), title);
+        // the dashboard link folds behind one chip, as on the Panes list
+        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
+        Button web = UiKit.button(host, p, "Pair a device", UiKit.PLAIN, v -> hooks.openWeb());
+        web.setContentDescription("Open the Devices page of the dashboard");
+        web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> {
+            moreOpen = !moreOpen;
+            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
+            web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        });
+        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         column.addView(error, UiKit.wide(host, 6));
-        Button web = UiKit.button(host, p, "Pair a device", UiKit.PLAIN, v -> hooks.openWeb());
-        web.setContentDescription("Open the Devices page of the dashboard");
         column.addView(web, UiKit.wide(host, 10));
         // Kept across polls and relooks: only its colours change, so an open section stays open.
         if (settings == null) settings = new NotifySettings(host, p, hooks::setNotifications);
