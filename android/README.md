@@ -63,7 +63,7 @@ takes deep links). Its tabs:
   project and feature, and per task its status chips, "Send to agent" (a running agent, the task's own project first), the board's detail and a note box
   (`TasksLogic`, `TaskCalls`, `TaskPanel`, `TasksList`, `TasksFilter`, tested in `TasksLogicTest`). An "Agents today" card under the bar (`UsageToday`,
   tested in `UsageTodayTest`) sums today's requests, cost and tokens from `/api/stats/summary?range=today` (refreshed at most every minute) and opens
-  Stats. The agent a task is sent to shows its activity strip under the picker (`TaskPanel`). Not carried over: the note box's autocomplete.
+  Stats. The agent a task is sent to shows its activity strip under the picker (`TaskPanel`). The note box completes from the messages sent lately (`GhostBox`).
   The Recent alerts screen (`AlertsScreen`, web Alerts.tsx; the pane list's "Alerts" chip, an overlay with Back) reads `/api/alerts` every 15 s: the last
   week's notifications newest first under day headings, those a snooze or pane mute held back dimmed, an All / Held filter (kept on the phone), a search box
   from four alerts on, Clear (after a question, behind a More chip in the header) and a tap that opens the alert's pane, the Inbox, Stats, or the Monitor (`AlertsLogic`, tested in

@@ -160,7 +160,8 @@ final class TaskPanel {
 
     private static View noteBox(Activity host, Palette p, State s, Actions a) {
         LinearLayout box = UiKit.column(host);
-        ComposeField field = new ComposeField(host, p, "Add a note");
+        GhostBox ghost = new GhostBox(host, p, "Add a note", true);
+        ComposeField field = ghost.field();
         field.setMinLines(2);
         field.setText(s.noteText);
         field.setContentDescription("Add a note");
@@ -171,7 +172,7 @@ final class TaskPanel {
             s.noteText = field.getText().toString();
             add.setEnabled(!s.noteBusy && !s.noteText.trim().isEmpty());
         });
-        box.addView(field, UiKit.lp(-1, -2, 0, 0, 0, 0));
+        box.addView(ghost.view(), UiKit.lp(-1, -2, 0, 0, 0, 0));
         box.addView(add, UiKit.wide(host, 4));
         if (s.noteError != null) box.addView(UiKit.text(host, s.noteError, 13, p.bad, false), UiKit.wide(host, 4));
         return box;
