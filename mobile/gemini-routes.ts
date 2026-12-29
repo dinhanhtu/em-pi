@@ -9,7 +9,7 @@
 // POST /api/gemini-notes/undo {undo} -> {ok, restored} puts that batch back where it was, as long as the minute has not passed.
 // Looking at the inbox never changes what Gemini sees; only these POSTs do, and only for the notes the user picked.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isAuthed, requireWrite } from "./auth.ts";
@@ -40,8 +40,32 @@ function names(dir: string): string[] {
   }
 }
 
-function readTime(dir: string, file: string, read: boolean): number | null {
-  if (!read) return null;
+/** Read times a file's change time cannot give any more: a note brought back by Undo was moved again, so its original time is kept here (read/.read-times.json, which Gemini's reader never lists). */
+const TIMES = ".read-times.json";
+
+function savedTimes(dir: string): Record<string, number> {
+  try {
+    const m = JSON.parse(readFileSync(join(dir, "read", TIMES), "utf8")) as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(m).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+/** Writes the saved times, keeping only notes still in read/; nothing is written when there is nothing to keep and nothing was there. */
+function saveTimes(dir: string, times: Record<string, number>): void {
+  const keep = Object.fromEntries(Object.entries(times).filter(([f]) => existsSync(join(dir, "read", f))));
+  const file = join(dir, "read", TIMES);
+  if (!Object.keys(keep).length && !existsSync(file)) return;
+  mkdirSync(join(dir, "read"), { recursive: true });
+  const tmp = `${file}.part`;
+  writeFileSync(tmp, JSON.stringify(keep));
+  renameSync(tmp, file);
+}
+
+/** When a read note was read: the time saved for it, else the file's change time, which the move into read/ set. */
+function readTime(dir: string, file: string, times: Record<string, number>): number | null {
+  if (times[file] !== undefined) return times[file];
   try {
     return Math.round(statSync(join(dir, file)).ctimeMs);
   } catch {
@@ -49,8 +73,8 @@ function readTime(dir: string, file: string, read: boolean): number | null {
   }
 }
 
-function load(dir: string, file: string, read: boolean): GeminiNote {
-  const readAt = readTime(dir, file, read);
+function load(dir: string, file: string, read: boolean, times: Record<string, number> = {}): GeminiNote {
+  const readAt = read ? readTime(dir, file, times) : null;
   try {
     const r = JSON.parse(readFileSync(join(dir, file), "utf8")) as { at?: unknown; pane?: unknown; cwd?: unknown; text?: unknown };
     const cwd = typeof r.cwd === "string" && r.cwd ? basename(r.cwd) : null;
@@ -64,7 +88,8 @@ export const geminiUnread = (dir: string): number => names(dir).length;
 
 export function geminiNotes(dir: string, now = Date.now()): { unread: number; notes: GeminiNote[] } {
   const unread = names(dir).map((f) => load(dir, f, false));
-  const earlier = names(join(dir, "read")).map((f) => load(join(dir, "read"), f, true)).filter((n) => now - n.at <= KEEP_MS);
+  const times = savedTimes(dir);
+  const earlier = names(join(dir, "read")).map((f) => load(join(dir, "read"), f, true, times)).filter((n) => now - n.at <= KEEP_MS);
   const notes = [...unread, ...earlier].sort((a, b) => b.at - a.at).slice(0, MAX_NOTES);
   return { unread: unread.length, notes };
 }
@@ -102,7 +127,9 @@ export function deleteNote(dir: string, id: string, batch = newBatch(Date.now())
   if (!existsSync(from)) return { ok: false, status: 404, error: "That note is already gone." };
   const to = join(dir, TRASH, batch, m[1] ? "read" : "", m[2]);
   mkdirSync(dirname(to), { recursive: true });
+  const readAt = m[1] ? readTime(join(dir, "read"), m[2], savedTimes(dir)) : null;
   renameSync(from, to);
+  if (readAt !== null) writeFileSync(`${to}.readat`, String(readAt)); // Undo moves the file again, so its change time would no longer say when it was read
   return { ok: true, undo: batch };
 }
 
@@ -121,6 +148,8 @@ export function undoDelete(dir: string, batch: unknown): { ok: true; restored: n
   const src = join(dir, TRASH, batch);
   if (!existsSync(src)) return { ok: false, status: 404, error: "Too late to undo." };
   let restored = 0;
+  const times = savedTimes(dir);
+  let timesChanged = false;
   for (const sub of ["", "read"]) {
     for (const f of names(join(src, sub))) {
       const to = join(dir, sub, f);
@@ -128,8 +157,16 @@ export function undoDelete(dir: string, batch: unknown): { ok: true; restored: n
       mkdirSync(join(dir, sub), { recursive: true });
       renameSync(join(src, sub, f), to);
       restored++;
+      if (sub) {
+        const at = Number(readTextOr(join(src, sub, `${f}.readat`)));
+        if (at > 0) {
+          times[f] = at;
+          timesChanged = true;
+        }
+      }
     }
   }
+  if (timesChanged) saveTimes(dir, times);
   rmSync(src, { recursive: true, force: true });
   return { ok: true, restored };
 }
@@ -143,6 +180,11 @@ export function markUnread(dir: string, id: string): Outcome {
   if (!existsSync(from)) return { ok: false, status: 404, error: "That note is already waiting, or has been removed." };
   if (existsSync(to)) return { ok: false, status: 409, error: "A waiting note with that name exists already." };
   renameSync(from, to);
+  const times = savedTimes(dir);
+  if (times[file] !== undefined) {
+    delete times[file]; // when Gemini reads it again, that is a new read time
+    saveTimes(dir, times);
+  }
   return { ok: true };
 }
 
@@ -157,6 +199,14 @@ export function markRead(dir: string, id: string): Outcome {
   renameSync(from, to);
   return { ok: true };
 }
+
+const readTextOr = (path: string): string => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
+};
 
 /** After a delete: the trash is swept now and again once the undo minute is over, so a deleted note never lingers on a quiet server. */
 function sweepSoon(dir: string): void {

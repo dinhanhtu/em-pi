@@ -49,6 +49,33 @@ describe("gemini notes", () => {
     }
   });
 
+  test("a read note keeps its read time through delete and Undo, and gets a new one when read again", async () => {
+    const d = mkdtempSync(join(tmpdir(), "gemini-readat-undo-"));
+    try {
+      const old = Date.now() - 3 * 24 * 3600 * 1000;
+      writeFileSync(join(d, `${old}-a.json`), JSON.stringify({ at: old, text: "n" }));
+      writeFileSync(join(d, `${old + 1}-b.json`), JSON.stringify({ at: old + 1, text: "other" }));
+      const readAt = (text: string) => geminiNotes(d).notes.find((n) => n.text === text)!.readAt!;
+      markRead(d, `${old}-a.json`);
+      markRead(d, `${old + 1}-b.json`);
+      const first = readAt("n");
+      const firstOther = readAt("other");
+      await Bun.sleep(1100); // long enough that a fresh move would show a later change time
+      const del = deleteMany(d, [`read/${old}-a.json`, `read/${old + 1}-b.json`]);
+      expect(del.ok && del.removed).toBe(2);
+      expect(undoDelete(d, del.ok ? del.undo : null)).toEqual({ ok: true, restored: 2 });
+      expect(readAt("n")).toBe(first);
+      expect(readAt("other")).toBe(firstOther);
+      expect(markUnread(d, `read/${old}-a.json`)).toEqual({ ok: true });
+      await Bun.sleep(1100);
+      markRead(d, `${old}-a.json`);
+      expect(readAt("n")).toBeGreaterThanOrEqual(first + 1000); // read again: a new time, not the saved one
+      expect(readAt("other")).toBe(firstOther);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
   test("marking a read note unread moves exactly that file back, and refuses anything else", async () => {
     const d = mkdtempSync(join(tmpdir(), "gemini-unread-"));
     try {
