@@ -174,13 +174,13 @@ final class ThemeSpec {
             a(o(0xFFE4E6), o(0xBE123C), o(0xECFCCB), o(0x3F6212)),
             a(o(0x0D9488), o(0x0D9488), o(0xE4E8EF)),
             a(0xE0FFFFFF, o(0xE2E6ED), o(0x0F5E56)), null),
-        new ThemeSpec("Obsidian", STUDIO, true, o(0x0D1015), a(o(0x155E5C), o(0x5E4B2B), o(0x2F3666)), new float[] {0.32f, 0.22f, 0.24f},
-            a(0xB0141820, 0x24E2E6ED, o(0x142A2B), o(0x244F50)), a(o(0xF2F5F8), o(0x9DA7B8)),
-            a(o(0x143333), o(0x5EEAD4), 0x385EEAD4),
-            a(o(0x2DD4BF), o(0x042422), 0x8A171B24, o(0x2C3340), o(0xD2D8E4)),
+        new ThemeSpec("Obsidian", STUDIO, true, o(0x0D1015), a(o(0x1A5876), o(0x5E4B2B), o(0x3A3A7A)), new float[] {0.32f, 0.22f, 0.26f},
+            a(0xB0141820, 0x24E2E6ED, o(0x14262F), o(0x244556)), a(o(0xF2F5F8), o(0x9DA7B8)),
+            a(o(0x142B36), o(0x67E3F2), 0x3867E3F2),
+            a(o(0x2BC4E4), o(0x041F2C), 0x8A171B24, o(0x2C3340), o(0xD2D8E4)),
             a(o(0x331720), o(0xFB7185), o(0x222E14), o(0xBEF264)),
-            a(o(0x2DD4BF), o(0x2DD4BF), o(0x202733)),
-            a(0xD90F1218, 0x24E2E6ED, o(0x5EEAD4)), null),
+            a(o(0x2BC4E4), o(0x2BC4E4), o(0x202733)),
+            a(0xD90F1218, 0x24E2E6ED, o(0x67E3F2)), null),
     };
 
     /** Weather slots in {@link WadaVol2} order: clear, partly, cloudy, rain, storm, fog or night. */
