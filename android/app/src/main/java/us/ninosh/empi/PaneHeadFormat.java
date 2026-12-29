@@ -57,6 +57,15 @@ final class PaneHeadFormat {
         return n == 1 ? "1 tool call" : compact(n) + " tool calls";
     }
 
+    /** "3 sub-agents, 2 working" (or "1 sub-agent"): the sub-agents the activity block lists; "" when the pane has none. */
+    static String subAgents(JSONObject pane) {
+        java.util.List<PaneHeadBars.Sub> rows = PaneHeadBars.subRows(pane.optJSONArray("subs"));
+        if (rows.isEmpty()) return "";
+        int going = 0;
+        for (PaneHeadBars.Sub r : rows) if (r.working) going++;
+        return rows.size() + (rows.size() == 1 ? " sub-agent" : " sub-agents") + (going > 0 ? ", " + going + " working" : "");
+    }
+
     /** "task 2h 10m": how long the pane's session has existed; "" when the server has no start yet (a missing key or JSON null). */
     static String taskAge(JSONObject pane, long now) {
         long start = pane.isNull("sessionStart") ? 0 : pane.optLong("sessionStart", 0);

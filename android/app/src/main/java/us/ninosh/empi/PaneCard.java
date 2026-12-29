@@ -120,6 +120,8 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
         String calls = PaneHeadFormat.toolCalls(next.raw);
         if (!calls.isEmpty()) line.append(" \u00b7 ").append(calls);
+        String agents = PaneHeadFormat.subAgents(next.raw);
+        if (!agents.isEmpty()) line.append(" \u00b7 ").append(agents);
         String age = PaneHeadFormat.taskAge(next.raw, now);
         if (!age.isEmpty()) line.append(" \u00b7 ").append(age);
         TextView meta = UiKit.text(host, line, 12, p.muted, false);

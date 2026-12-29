@@ -36,6 +36,15 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void subAgentsCountTheListedRowsAndHowManyAreWorking() throws Exception {
+        String two = "{\"subs\":[{\"id\":\"a\",\"name\":\"scout\",\"working\":true,\"parent\":null},{\"id\":\"b\",\"name\":\"task\",\"working\":false,\"parent\":null}]}";
+        assertEquals("2 sub-agents, 1 working", PaneHeadFormat.subAgents(new JSONObject(two)));
+        assertEquals("1 sub-agent", PaneHeadFormat.subAgents(new JSONObject("{\"subs\":[{\"id\":\"a\",\"name\":\"x\",\"working\":false,\"parent\":null}]}")));
+        assertEquals("", PaneHeadFormat.subAgents(new JSONObject("{\"subs\":[]}")));
+        assertEquals("", PaneHeadFormat.subAgents(new JSONObject("{}")));
+    }
+
+    @Test
     public void toolCallsReadAsAShortCountAndStayEmptyUntilTheServerHasOne() throws Exception {
         assertEquals("128 tool calls", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":128}")));
         assertEquals("1 tool call", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":1}")));
