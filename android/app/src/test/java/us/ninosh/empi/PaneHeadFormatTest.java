@@ -62,6 +62,13 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void hostIsTheMachineNameAndEmptyWhenTheServerHasNone() throws Exception {
+        assertEquals("travis", PaneHeadFormat.host(new JSONObject("{\"host\":\"travis\"}")));
+        assertEquals("", PaneHeadFormat.host(new JSONObject("{\"host\":null}")));
+        assertEquals("", PaneHeadFormat.host(new JSONObject("{}")));
+    }
+
+    @Test
     public void sessionIdIsItsFirstEightCharactersAndEmptyWithoutOne() throws Exception {
         assertEquals("07449502", PaneHeadFormat.sessionId(new JSONObject("{\"sessionId\":\"07449502-da68-465c-bae2-ae1b4a49d3ce\"}")));
         assertEquals("abc", PaneHeadFormat.sessionId(new JSONObject("{\"sessionId\":\"abc\"}")));

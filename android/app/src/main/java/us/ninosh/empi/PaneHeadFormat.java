@@ -90,6 +90,12 @@ final class PaneHeadFormat {
         return pane.optString("lastTool", "").trim();
     }
 
+    /** The name of the machine the pane runs on ("travis"); "" when the server has none (a missing key or JSON null). */
+    static String host(JSONObject pane) {
+        if (pane.isNull("host")) return "";
+        return pane.optString("host", "").trim();
+    }
+
     /** The first eight characters of the session's id ("07449502"); "" when the server has none (a missing key or JSON null). */
     static String sessionId(JSONObject pane) {
         if (pane.isNull("sessionId")) return "";
