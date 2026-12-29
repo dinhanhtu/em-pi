@@ -84,6 +84,12 @@ final class PaneHeadFormat {
         return n == 1 ? "1 tool call" : compact(n) + " tool calls";
     }
 
+    /** The name of the tool the agent called most recently ("bash", "edit"); "" when the server has none (a missing key, JSON null or an empty name). */
+    static String lastTool(JSONObject pane) {
+        if (pane.isNull("lastTool")) return "";
+        return pane.optString("lastTool", "").trim();
+    }
+
     /** "3 sub-agents, 2 working" (or "1 sub-agent"): the sub-agents the activity block lists; "" when the pane has none. */
     static String subAgents(JSONObject pane) {
         java.util.List<PaneHeadBars.Sub> rows = PaneHeadBars.subRows(pane.optJSONArray("subs"));

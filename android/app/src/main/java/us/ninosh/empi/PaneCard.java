@@ -127,6 +127,14 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         }
         String calls = PaneHeadFormat.toolCalls(next.raw);
         if (!calls.isEmpty()) line.append(" \u00b7 ").append(calls);
+        String last = PaneHeadFormat.lastTool(next.raw);
+        if (!last.isEmpty()) {
+            line.append(" \u00b7 last tool ");
+            int from = line.length();
+            line.append(last);
+            line.setSpan(new android.text.style.ForegroundColorSpan(p.accentText), from, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         String agents = PaneHeadFormat.subAgents(next.raw);
         if (!agents.isEmpty()) line.append(" \u00b7 ").append(agents);
         String age = PaneHeadFormat.taskAge(next.raw, now);

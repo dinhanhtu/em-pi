@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { toolNow, toolNowIn } from "../tool-now.ts";
+import { lastToolIn, lastToolName, toolNow, toolNowIn } from "../tool-now.ts";
 import { parseLine } from "../transcript.ts";
 
 const msg = (role: string, content: unknown, extra = {}) => JSON.stringify({ type: "message", id: Math.random().toString(36).slice(2), timestamp: "t", message: { role, content, ...extra } });
@@ -30,6 +30,23 @@ describe("toolNowIn", () => {
     const t = toolNowIn(call(`echo ${"x".repeat(300)}`), parseLine)!;
     expect(t.text.length).toBe(90);
     expect(t.text.endsWith("\u2026")).toBe(true);
+  });
+});
+
+describe("lastToolIn", () => {
+  test("names the newest call even after its result and a reply, and null when there is none", () => {
+    const edit = msg("assistant", [{ type: "toolCall", name: "edit", arguments: { path: "a.ts" } }]);
+    expect(lastToolIn([call("ls"), result, edit, result, say].join("\n"), parseLine)).toBe("edit");
+    expect(lastToolIn([say, usage].join("\n"), parseLine)).toBeNull();
+    expect(lastToolIn("", parseLine)).toBeNull();
+  });
+  test("a file's last tool follows the log as it grows", () => {
+    const f = join(mkdtempSync(join(tmpdir(), "lasttool-")), "s.jsonl");
+    writeFileSync(f, `${call("ls")}\n${result}\n`);
+    expect(lastToolName(f, parseLine)).toBe("bash");
+    appendFileSync(f, `${msg("assistant", [{ type: "toolCall", name: "read", arguments: { path: "x" } }])}\n`);
+    expect(lastToolName(f, parseLine)).toBe("read");
+    expect(lastToolName(null, parseLine)).toBeNull();
   });
 });
 

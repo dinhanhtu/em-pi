@@ -12,7 +12,7 @@ import { paneActivity } from "./pane-activity.ts";
 import { paneStarts } from "./pane-uptime.ts";
 import { jobsOnScreen } from "./pane-jobs.ts";
 import { claudePaneSubs, ompPaneSubs } from "./pane-subagents.ts";
-import { toolNow } from "./tool-now.ts";
+import { lastToolName, toolNow } from "./tool-now.ts";
 import { parseLine } from "./transcript.ts";
 import { claudePaneLog, directPaneTotals, ompPaneTotals } from "./pane-totals.ts";
 import { paneMutes } from "./pane-mutes.ts";
@@ -81,6 +81,7 @@ async function buildSnapshot() {
     const status = paneStatus(agent, captured, busy, file);
     if (agent) paneActivity().note(p.paneId, status, now);
     const tool = busy ? (file ? toolNow(file, parseLine) : claudeLog ? toolNow(claudeLog.file, claudeLineParser(claudeLog.id)) : null) : null;
+    const lastTool = file ? lastToolName(file, parseLine) : claudeLog ? lastToolName(claudeLog.file, claudeLineParser(claudeLog.id)) : null;
     return {
       paneId: p.paneId,
       target: p.target,
@@ -102,6 +103,7 @@ async function buildSnapshot() {
       status,
       activity: agent ? paneActivity().of(p.paneId, now) : [],
       tool,
+      lastTool,
       jobs: agent === "omp" ? jobsOnScreen(captured) : [],
       subs: file ? ompPaneSubs(file, now) : claudeLog ? claudePaneSubs(claudeLog, now) : [],
       lastChange,

@@ -62,6 +62,13 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void lastToolIsTheNameAndEmptyWhenTheServerHasNone() throws Exception {
+        assertEquals("edit", PaneHeadFormat.lastTool(new JSONObject("{\"lastTool\":\"edit\"}")));
+        assertEquals("", PaneHeadFormat.lastTool(new JSONObject("{\"lastTool\":null}")));
+        assertEquals("", PaneHeadFormat.lastTool(new JSONObject("{}")));
+    }
+
+    @Test
     public void cardModelIsTheShortNameAndEmptyWithoutOne() throws Exception {
         assertEquals("sonnet-5-5", PaneHeadFormat.cardModel(new JSONObject("{\"model\":\"claude-sonnet-5-5\",\"tokens\":1}")));
         assertEquals("", PaneHeadFormat.cardModel(new JSONObject("{\"model\":null}")));

@@ -12,7 +12,7 @@ export interface ToolNow {
 const TAIL = 64 * 1024; // a call is short; a result line can be far longer, and it then is the last entry anyway
 const SHOWN = 90;
 
-const cache = new Map<string, { size: number; mtime: number; tool: ToolNow | null }>();
+const cache = new Map<string, { size: number; mtime: number; tool: ToolNow | null; last: string | null }>();
 
 /** The call's own words: a transcript line is "name: argument", and for a tool with no single main argument the argument is its whole JSON, where omp's `i` is the intent it stated. */
 function whatItDoes(name: string, text: string): string {
@@ -42,15 +42,34 @@ export function toolNowIn(tail: string, parser: LineParser): ToolNow | null {
   return null;
 }
 
+/** Pure: the name of the newest tool call in this tail, running or finished; null when the tail holds none. */
+export function lastToolIn(tail: string, parser: LineParser): string | null {
+  const lines = tail.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const entries = lines[i]!.trim() ? parser(lines[i]!) : [];
+    for (let j = entries.length - 1; j >= 0; j--) if (entries[j]!.kind === "tool") return entries[j]!.tool ?? "tool";
+  }
+  return null;
+}
+
 /** Cached by size and mtime, so a log that has not grown is not read again. */
 export function toolNow(file: string | null, parser: LineParser): ToolNow | null {
+  return read(file, parser)?.tool ?? null;
+}
+
+/** The tool the agent called most recently, within the log's tail; shares toolNow's cache and read. */
+export function lastToolName(file: string | null, parser: LineParser): string | null {
+  return read(file, parser)?.last ?? null;
+}
+
+function read(file: string | null, parser: LineParser): { tool: ToolNow | null; last: string | null } | null {
   if (!file) return null;
   let fd: number | null = null;
   try {
     fd = openSync(file, "r");
     const st = fstatSync(fd);
     const hit = cache.get(file);
-    if (hit && hit.size === st.size && hit.mtime === st.mtimeMs) return hit.tool;
+    if (hit && hit.size === st.size && hit.mtime === st.mtimeMs) return hit;
     const from = Math.max(0, st.size - TAIL);
     const buf = Buffer.alloc(st.size - from);
     readSync(fd, buf, 0, buf.length, from);
@@ -59,9 +78,9 @@ export function toolNow(file: string | null, parser: LineParser): ToolNow | null
       const nl = text.indexOf("\n"); // the window starts mid-line
       text = nl < 0 ? "" : text.slice(nl + 1);
     }
-    const tool = toolNowIn(text, parser);
-    cache.set(file, { size: st.size, mtime: st.mtimeMs, tool });
-    return tool;
+    const entry = { size: st.size, mtime: st.mtimeMs, tool: toolNowIn(text, parser), last: lastToolIn(text, parser) };
+    cache.set(file, entry);
+    return entry;
   } catch {
     return null; // a log that is gone or unreadable has nothing to show
   } finally {
