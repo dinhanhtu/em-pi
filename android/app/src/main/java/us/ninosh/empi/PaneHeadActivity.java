@@ -1,15 +1,21 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.StyleSpan;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -25,6 +31,9 @@ final class PaneHeadActivity implements PaneSection {
     private final LinearLayout root;
     private final Track track;
     private final TextView line;
+    private final View toolDot;
+    private ObjectAnimator pulser;
+    private final LinearLayout toolRow;
     private final LinearLayout jobs;
     private final LinearLayout subs;
     private final boolean showSubs;
@@ -44,7 +53,26 @@ final class PaneHeadActivity implements PaneSection {
         jobs = UiKit.column(host);
         subs = UiKit.column(host);
         root.addView(track, UiKit.lp(LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(host, 10), 0, 0, 0, UiKit.dp(host, 4)));
-        root.addView(line);
+        // a dot that breathes while a tool runs, like the web's .activity-tool .act-tool-name::before
+        toolDot = new View(host);
+        toolDot.setBackground(UiKit.shape(host, p.accentText, p.accentText, 0, 999));
+        toolDot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                pulse();
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                if (pulser != null) pulser.cancel();
+                pulser = null;
+            }
+        });
+        toolRow = UiKit.row(host);
+        toolRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        toolRow.addView(toolDot, UiKit.lp(UiKit.dp(host, 6), UiKit.dp(host, 6), 0, 0, UiKit.dp(host, 6), 0));
+        toolRow.addView(line, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(toolRow);
         root.addView(jobs);
         root.addView(subs);
     }
@@ -68,6 +96,7 @@ final class PaneHeadActivity implements PaneSection {
         String summary = PaneHeadBars.summary(segments, now);
         track.set(PaneHeadBars.bars(segments, now), pane.status == null ? "" : pane.status);
         track.setContentDescription("Last 30 minutes: " + (summary.isEmpty() ? "nothing yet" : summary));
+        toolDot.setVisibility(showTrack && tool != null ? View.VISIBLE : View.GONE);
         if (showTrack && tool != null) {
             SpannableStringBuilder s = new SpannableStringBuilder(tool.optString("name"));
             s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -75,11 +104,28 @@ final class PaneHeadActivity implements PaneSection {
         } else {
             line.setText(showTrack ? summary : "");
         }
-        line.setVisibility(line.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        toolRow.setVisibility(line.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        pulse();
         jobs.removeAllViews();
         for (int i = 0; jobList != null && i < jobList.length(); i++) addJob(jobList.optJSONObject(i));
         subs.removeAllViews();
         if (anySubs) addSubs(subList, pane.agent == null ? "agent" : pane.agent);
+    }
+
+    /** Breathes the dot while it shows and the device allows animation; a hidden dot or a device with animations off stays still. */
+    private void pulse() {
+        if (toolDot.getVisibility() != View.VISIBLE || !ValueAnimator.areAnimatorsEnabled()) {
+            if (pulser != null) pulser.cancel();
+            pulser = null;
+            toolDot.setAlpha(1f);
+            return;
+        }
+        if (pulser != null) return;
+        pulser = ObjectAnimator.ofFloat(toolDot, View.ALPHA, 1f, 0.25f);
+        pulser.setDuration(600);
+        pulser.setRepeatCount(ValueAnimator.INFINITE);
+        pulser.setRepeatMode(ValueAnimator.REVERSE);
+        pulser.start();
     }
 
     private void addJob(JSONObject job) {
@@ -116,16 +162,93 @@ final class PaneHeadActivity implements PaneSection {
     private final class Track extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private List<PaneHeadBars.Bar> bars = java.util.Collections.emptyList();
+        private List<PaneHeadBars.Bar> from = java.util.Collections.emptyList(); // where the bars glided from
         private String status = "";
+        private float glide = 1f; // 0..1 from `from` to `bars`, the web's .act left/width transition (0.8s)
+        private float sweep; // 0..1 across the live bar, the web's act-sweep (1.6s)
+        private ValueAnimator glider;
+        private ValueAnimator sweeper;
 
         Track(Context ctx) {
             super(ctx);
         }
 
         void set(List<PaneHeadBars.Bar> next, String paneStatus) {
-            bars = next;
-            status = paneStatus;
+            boolean glides = ValueAnimator.areAnimatorsEnabled() && isShown() && !bars.isEmpty() && next.size() == bars.size();
+            if (glider != null) glider.cancel();
+            if (glides) {
+                from = shownBars();
+                glide = 0f;
+                glider = ValueAnimator.ofFloat(0f, 1f);
+                glider.setDuration(800);
+                glider.setInterpolator(new DecelerateInterpolator());
+                glider.addUpdateListener(a -> {
+                    glide = (float) a.getAnimatedValue();
+                    invalidate();
+                });
+                bars = next;
+                status = paneStatus;
+                glider.start();
+            } else {
+                from = next;
+                glide = 1f;
+                bars = next;
+                status = paneStatus;
+            }
+            if (liveBar() && ValueAnimator.areAnimatorsEnabled()) startSweep();
+            else stopSweep();
             invalidate();
+        }
+
+        /** The newest run is the one still going while the pane is in that status. */
+        private boolean liveBar() {
+            if (bars.isEmpty()) return false;
+            PaneHeadBars.Bar last = bars.get(bars.size() - 1);
+            return last.status.equals(status) && !"idle".equals(last.status);
+        }
+
+        /** The bars as drawn right now, midway through a glide. */
+        private List<PaneHeadBars.Bar> shownBars() {
+            if (glide >= 1f || from.size() != bars.size()) return bars;
+            List<PaneHeadBars.Bar> now = new java.util.ArrayList<>();
+            for (int i = 0; i < bars.size(); i++) {
+                PaneHeadBars.Bar a = from.get(i);
+                PaneHeadBars.Bar b = bars.get(i);
+                now.add(new PaneHeadBars.Bar(b.status, a.left + (b.left - a.left) * glide, a.width + (b.width - a.width) * glide));
+            }
+            return now;
+        }
+
+        private void startSweep() {
+            if (sweeper != null || !isAttachedToWindow()) return;
+            sweeper = ValueAnimator.ofFloat(0f, 1f);
+            sweeper.setDuration(1600);
+            sweeper.setInterpolator(new LinearInterpolator());
+            sweeper.setRepeatCount(ValueAnimator.INFINITE);
+            sweeper.addUpdateListener(a -> {
+                sweep = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            sweeper.start();
+        }
+
+        private void stopSweep() {
+            if (sweeper != null) sweeper.cancel();
+            sweeper = null;
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (liveBar() && ValueAnimator.areAnimatorsEnabled()) startSweep();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            stopSweep();
+            if (glider != null) glider.cancel();
+            glide = 1f;
+            super.onDetachedFromWindow();
         }
 
         @Override
@@ -136,14 +259,29 @@ final class PaneHeadActivity implements PaneSection {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(p.border);
             canvas.drawRoundRect(new RectF(0, 0, w, h), r, r, paint);
-            for (int i = 0; i < bars.size(); i++) {
-                PaneHeadBars.Bar b = bars.get(i);
+            List<PaneHeadBars.Bar> drawn = shownBars();
+            for (int i = 0; i < drawn.size(); i++) {
+                PaneHeadBars.Bar b = drawn.get(i);
                 boolean idle = "idle".equals(b.status);
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(idle ? Palette.mix(p.state("idle"), p.surface, 0.45f) : p.state(b.status));
                 RectF rect = new RectF((float) (b.left / 100 * w), 0, (float) ((b.left + b.width) / 100 * w), h);
                 canvas.drawRoundRect(rect, r, r, paint);
-                if (i == bars.size() - 1 && b.status.equals(status) && !idle) {
+                boolean live = i == drawn.size() - 1 && b.status.equals(status) && !idle;
+                if (live && sweeper != null && rect.width() > 1) {
+                    // a soft highlight 60% of the bar wide runs across it, clipped to the bar's rounded ends
+                    float bw = rect.width();
+                    float x0 = rect.left + (-0.32f + 1.04f * sweep) * bw;
+                    paint.setShader(new LinearGradient(x0, 0, x0 + 0.6f * bw, 0, new int[] {0x00FFFFFF, 0x8CFFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+                    int save = canvas.save();
+                    android.graphics.Path clip = new android.graphics.Path();
+                    clip.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW);
+                    canvas.clipPath(clip);
+                    canvas.drawRect(rect, paint);
+                    canvas.restoreToCount(save);
+                    paint.setShader(null);
+                }
+                if (live) {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(UiKit.dp(host, 1));
                     paint.setColor(p.text);

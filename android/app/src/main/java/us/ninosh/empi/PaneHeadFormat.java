@@ -57,6 +57,18 @@ final class PaneHeadFormat {
         return n == 1 ? "1 tool call" : compact(n) + " tool calls";
     }
 
+    /** "task 2h 10m": how long the pane's session has existed; "" when the server has no start yet (a missing key or JSON null). */
+    static String taskAge(JSONObject pane, long now) {
+        long start = pane.isNull("sessionStart") ? 0 : pane.optLong("sessionStart", 0);
+        if (start <= 0) return "";
+        long minutes = Math.max(0, now - start) / 60_000;
+        if (minutes < 1) return "task <1m";
+        if (minutes < 60) return "task " + minutes + "m";
+        long hours = minutes / 60;
+        if (hours < 24) return "task " + hours + "h" + (minutes % 60 == 0 ? "" : " " + minutes % 60 + "m");
+        return "task " + hours / 24 + "d" + (hours % 24 == 0 ? "" : " " + hours % 24 + "h");
+    }
+
     /** 1.2K / 3.4M / 5.6B for token and request counts. */
     static String compact(double n) {
         double[] sizes = {1e9, 1e6, 1e3};

@@ -85,6 +85,12 @@ final class Palette {
         return accentText;
     }
 
+    /** The status dot's traffic light, as in the web's paneColor.css: green idle, amber waiting on you, red busy. */
+    int dot(String status) {
+        if ("attention".equals(status)) return warn;
+        return "idle".equals(status) ? ok : bad;
+    }
+
     /** A pane's state colour: attention warns, idle is ok, working is teal; red is kept for errors. */
     int state(String status) {
         if ("attention".equals(status)) return warn;

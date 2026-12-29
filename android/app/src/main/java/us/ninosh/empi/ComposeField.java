@@ -37,7 +37,8 @@ final class ComposeField extends EditText {
         setMinHeight(UiKit.dp(ctx, 44));
         setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         setGravity(Gravity.CENTER_VERTICAL);
-        setMaxLines(4);
+        // grows with the text like the web's field-sizing box, up to the 40vh its composer stack allows, then scrolls
+        setMaxHeight(ctx.getResources().getDisplayMetrics().heightPixels * 2 / 5);
         ghost.setColor(p.muted);
     }
 

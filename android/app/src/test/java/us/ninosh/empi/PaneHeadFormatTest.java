@@ -24,6 +24,18 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void taskAgeReadsHoursAndMinutesAndStaysEmptyUntilTheServerHasAStart() throws Exception {
+        long now = 1_000_000_000_000L;
+        assertEquals("task 2h 10m", PaneHeadFormat.taskAge(new JSONObject("{\"sessionStart\":" + (now - 130 * 60_000L) + "}"), now));
+        assertEquals("task 3h", PaneHeadFormat.taskAge(new JSONObject("{\"sessionStart\":" + (now - 180 * 60_000L) + "}"), now));
+        assertEquals("task 45m", PaneHeadFormat.taskAge(new JSONObject("{\"sessionStart\":" + (now - 45 * 60_000L) + "}"), now));
+        assertEquals("task <1m", PaneHeadFormat.taskAge(new JSONObject("{\"sessionStart\":" + (now - 5_000L) + "}"), now));
+        assertEquals("task 2d 5h", PaneHeadFormat.taskAge(new JSONObject("{\"sessionStart\":" + (now - 53 * 3_600_000L) + "}"), now));
+        assertEquals("", PaneHeadFormat.taskAge(new JSONObject("{\"sessionStart\":null}"), now));
+        assertEquals("", PaneHeadFormat.taskAge(new JSONObject("{}"), now));
+    }
+
+    @Test
     public void toolCallsReadAsAShortCountAndStayEmptyUntilTheServerHasOne() throws Exception {
         assertEquals("128 tool calls", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":128}")));
         assertEquals("1 tool call", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":1}")));

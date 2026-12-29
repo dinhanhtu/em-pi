@@ -52,6 +52,9 @@ public class LookTest {
         assertEquals(p.warn, p.state("attention"));
         assertEquals(p.ok, p.state("idle"));
         assertEquals(p.teal, p.state("working"));
+        assertEquals(p.ok, p.dot("idle"));
+        assertEquals(p.warn, p.dot("attention"));
+        assertEquals(p.bad, p.dot("working"));
         assertEquals(p.amber, p.agent("claude"));
         assertEquals(p.blue, p.agent("agy"));
         assertEquals(p.accentText, p.agent("omp"));

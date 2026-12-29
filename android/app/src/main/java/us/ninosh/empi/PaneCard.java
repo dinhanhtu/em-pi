@@ -120,6 +120,8 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
         String calls = PaneHeadFormat.toolCalls(next.raw);
         if (!calls.isEmpty()) line.append(" \u00b7 ").append(calls);
+        String age = PaneHeadFormat.taskAge(next.raw, now);
+        if (!age.isEmpty()) line.append(" \u00b7 ").append(age);
         TextView meta = UiKit.text(host, line, 12, p.muted, false);
         sub.addView(meta);
 
@@ -143,7 +145,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     private void status() {
         head.removeViews(1, head.getChildCount() - 1);
         if (pane.agent != null) head.addView(UiKit.chip(host, p, pane.agent, p.agent(pane.agent), false), UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 6), 0, 0, 0));
-        TextView chip = UiKit.chip(host, p, "\u25CF " + PaneOrder.statusLabel(pane, approval.isOpen()), p.state(pane.status), pane.needsYou());
+        TextView chip = UiKit.chip(host, p, "\u25CF " + PaneOrder.statusLabel(pane, approval.isOpen()), p.dot(pane.status), pane.needsYou());
         if (pane.needsYou()) {
             chip.setOnClickListener(v -> cb.popup(pane.id));
             chip.setContentDescription("Open notification options full screen");

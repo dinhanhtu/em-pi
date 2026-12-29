@@ -229,7 +229,7 @@ final class PaneListBar {
     private TextView projectChip(PaneListGroups.Group g, boolean pressed) {
         SpannableStringBuilder s = new SpannableStringBuilder("\u25cf ");
         // the dot keeps its state colour on a filled chip: it is the one thing a pressed chip must not lose
-        s.setSpan(new ForegroundColorSpan(p.state(g.state())), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(p.dot(g.state())), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         s.append(g.title + " \u00b7 " + g.panes.size());
         if (g.suggested > 0) s.append(" \u21b5");
         TextView c = chip("", pressed, v -> pick(pressed ? null : g.key));

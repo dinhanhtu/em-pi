@@ -187,7 +187,7 @@ final class AttentionPopup {
         top.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         int gap = UiKit.dp(host, 6);
         if (pane.agent != null) top.addView(UiKit.chip(host, p, pane.agent, p.agent(pane.agent), false), UiKit.lp(-2, -2, gap, 0, 0, 0));
-        top.addView(UiKit.chip(host, p, PaneOrder.statusLabel(pane, body.approvalOpen()), p.state(pane.status), pane.needsYou()), UiKit.lp(-2, -2, gap, 0, 0, 0));
+        top.addView(UiKit.chip(host, p, PaneOrder.statusLabel(pane, body.approvalOpen()), p.dot(pane.status), pane.needsYou()), UiKit.lp(-2, -2, gap, 0, 0, 0));
         Button close = UiKit.button(host, p, "\u00d7", UiKit.PLAIN, v -> dismiss());
         close.setMinWidth(UiKit.dp(host, 44));
         close.setContentDescription("Close popup");
