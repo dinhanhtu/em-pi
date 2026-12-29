@@ -34,9 +34,15 @@ final class PaneHeadFormat {
 
     /** "main · 3 changed · ↑2 ↓1"; a detached HEAD shows its commit. Null when the folder is no repository. */
     static String gitLabel(JSONObject git) {
+        return gitLabel(git, false);
+    }
+
+    /** gitLabel, with "main → origin/main" when `withUpstream` and the branch tracks one. */
+    static String gitLabel(JSONObject git, boolean withUpstream) {
         if (git == null) return null;
         String branch = git.isNull("branch") ? ("detached " + git.optString("head", "")).trim() : git.optString("branch");
         StringBuilder out = new StringBuilder(branch);
+        if (withUpstream && !git.isNull("branch") && !git.isNull("upstream") && !git.optString("upstream").isEmpty()) out.append(" \u2192 ").append(git.optString("upstream"));
         int changed = git.optInt("changed", 0);
         if (changed > 0) out.append(" \u00b7 ").append(changed).append(" changed");
         int ahead = git.optInt("ahead", 0);

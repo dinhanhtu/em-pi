@@ -75,6 +75,10 @@ public class PaneHeadFormatTest {
         assertEquals("main \u00b7 3 changed \u00b7 \u21912 \u21931", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"changed\":3,\"ahead\":2,\"behind\":1}")));
         assertEquals("detached abc123", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":null,\"head\":\"abc123\"}")));
         assertNull(PaneHeadFormat.gitLabel(null));
+        assertEquals("main \u2192 origin/main \u00b7 3 changed \u00b7 \u21912", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":\"origin/main\",\"changed\":3,\"ahead\":2,\"behind\":0}"), true));
+        assertEquals("main \u00b7 3 changed", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":\"origin/main\",\"changed\":3}")));
+        assertEquals("main", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":null}"), true));
+        assertEquals("detached abc123", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":null,\"head\":\"abc123\",\"upstream\":\"origin/main\"}"), true));
     }
 
     @Test

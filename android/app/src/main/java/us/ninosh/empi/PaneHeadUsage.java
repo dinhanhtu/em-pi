@@ -66,7 +66,7 @@ final class PaneHeadUsage implements PaneSection {
 
     @Override
     public void update(PaneInfo pane, long now) {
-        String gitLine = PaneHeadFormat.gitLabel(pane.raw.optJSONObject("git"));
+        String gitLine = PaneHeadFormat.gitLabel(pane.raw.optJSONObject("git"), true);
         git.setText(gitLine == null ? "" : gitLine);
         git.setVisibility(gitLine == null ? View.GONE : View.VISIBLE);
         String subject = PaneHeadFormat.lastCommit(pane.raw.optJSONObject("git"));
