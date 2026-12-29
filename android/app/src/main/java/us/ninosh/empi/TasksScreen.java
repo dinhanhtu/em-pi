@@ -70,7 +70,7 @@ final class TasksScreen extends PollingScreen {
         find = new SearchBox(host, p, "Search tasks", "search-recent.tasks", query, () -> TasksLogic.names(listing), text -> {
             query = text;
             render();
-        });
+        }).checked();
         column.addView(find.view(), UiKit.wide(host, 8));
         count = UiKit.text(host, "", 12, p.muted, false);
         column.addView(count, UiKit.wide(host, 4));

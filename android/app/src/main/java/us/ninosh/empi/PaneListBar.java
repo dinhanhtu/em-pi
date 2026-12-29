@@ -67,6 +67,7 @@ final class PaneListBar {
     private PaneListFilter.Result last = new PaneListFilter.Result();
     private final TextView findCount;
     private boolean scopeOpen;
+    private boolean moreOpen;
     private boolean findOpen;
     private String lastProject = "";
     private int geminiWaiting;
@@ -108,7 +109,7 @@ final class PaneListBar {
     void update(PaneListFilter.Result r, boolean showAll, boolean byProject, boolean collapse, boolean hintSeen, View modelChip) {
         boolean canFind = r.listed.size() >= PaneListFilter.SEARCH_FROM || !f.query.isEmpty();
         boolean byShown = (r.projects.size() >= 2 || byProject) && r.project == null;
-        String sig = scopeOpen + "|" + showAll + "|" + r.waiting + f.needsOnly + "|" + r.suggestions + f.suggestedOnly + "|" + r.onAlibaba + f.alibabaOnly + "|"
+        String sig = scopeOpen + "|" + moreOpen + "|" + showAll + "|" + r.waiting + f.needsOnly + "|" + r.suggestions + f.suggestedOnly + "|" + r.onAlibaba + f.alibabaOnly + "|"
                 + byShown + byProject + "|" + canFind + (findOpen || r.filtering) + "|" + collapse + "|" + r.filtered + "|" + (modelChip != null) + "|" + geminiWaiting;
         if (filters.stale(sig)) fillFilters(r, showAll, byProject, collapse, canFind, byShown, modelChip);
         boolean projectRow = r.projects.size() >= 2 || r.project != null;
@@ -172,6 +173,12 @@ final class PaneListBar {
             cb.changed();
         }));
         if (modelChip != null) filters.add(modelChip);
+        // the places this list opens fold behind one chip; a waiting Gemini note shows on it, so closed it hides nothing
+        filters.add(chip("More" + (geminiWaiting > 0 ? " \u00b7 " + geminiWaiting : "") + (moreOpen ? " \u25b4" : " \u25be"), moreOpen || geminiWaiting > 0, v -> {
+            moreOpen = !moreOpen;
+            cb.changed();
+        }));
+        if (!moreOpen) return;
         filters.add(chip("Pinned", false, v -> cb.openPins()));
         filters.add(chip("Tasks", false, v -> cb.openTasks()));
         filters.add(chip("Alerts", false, v -> cb.openAlerts()));

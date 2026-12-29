@@ -10,12 +10,12 @@ The launcher opens `NativeHomeActivity` (`MainActivity` stays the pairing screen
 takes deep links). Its tabs:
 
 - **Panes**: the pane list (polled every 3 s) with the system strip, the steward desk (report, ask, settings),
-  search, agents / by-project / collapse / model filters, project chips with swipe, and per card the status chip,
+  search, agents / by-project / collapse / model filters, a More chip that opens the places the list links to (Pinned, Tasks, Alerts, Gemini, Monitor, This PC, Console, Sessions, Devices, + Project; a waiting Gemini note shows on it), project chips with swipe, and per card the status chip,
   notes, usage, activity, the last reply (collapse, translate, copy, pin, Speak), approvals, questions, the message box
   (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue, Check: the draft goes
   to `/api/wording/check` and its issues list under the box, a tap on a row puts that fix in, and Ctrl-G on a hardware keyboard does
   the same, `ComposeCheck`, `ComposeCheckView`, and so do the ask form's text and Other boxes, the ask deck's note box and the
-  gate's text box, the queue form's "Message to send later" box, the console's answer box, the steward's question box, the saved message editor, the steward's report-focus setting, the Git commit message, the Routines "Say what it should do" box and the Monitor's "Talk about the plan" box, and the Sessions and Alerts search boxes (`GhostBox.checked`, `SearchBox.checked`, `ComposeCheckView.under`; a fix that would pass a box's length limit is refused and the draft stays); "tell raspberry
+  gate's text box, the queue form's "Message to send later" box, the console's answer box, the steward's question box, the saved message editor, the steward's report-focus setting, the Git commit message, the Routines "Say what it should do" box and the Monitor's "Talk about the plan" box, and the Sessions, Alerts, Tasks and Projects search boxes (`GhostBox.checked`, `SearchBox.checked`, `ComposeCheckView.under`; a fix that would pass a box's length limit is refused and the draft stays); "tell raspberry
   to run the tests" goes to that pane instead of this one, at once or after a Yes, `ComposeForward`) and Pin /
   Name / Close. Tap a card's head to open the pane in the dashboard. Speak reads with the host's natural voice when the
   server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Tap the "waiting" /
