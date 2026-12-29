@@ -37,12 +37,21 @@ final class PaneHeadFormat {
         return gitLabel(git, false);
     }
 
-    /** gitLabel, with "main → origin/main" when `withUpstream` and the branch tracks one. */
+    /**
+     * gitLabel, with "main → origin/main" when `withUpstream` and the branch tracks one (the upstream already starts with its
+     * remote's name); a branch tracking nothing shows "main · remote origin" instead, when the repository has a remote.
+     */
     static String gitLabel(JSONObject git, boolean withUpstream) {
         if (git == null) return null;
         String branch = git.isNull("branch") ? ("detached " + git.optString("head", "")).trim() : git.optString("branch");
         StringBuilder out = new StringBuilder(branch);
-        if (withUpstream && !git.isNull("branch") && !git.isNull("upstream") && !git.optString("upstream").isEmpty()) out.append(" \u2192 ").append(git.optString("upstream"));
+        if (withUpstream) {
+            String upstream = git.isNull("branch") || git.isNull("upstream") ? "" : git.optString("upstream");
+            JSONObject remote = git.optJSONObject("remote");
+            String remoteName = remote == null || remote.isNull("name") ? "" : remote.optString("name");
+            if (!upstream.isEmpty()) out.append(" \u2192 ").append(upstream);
+            else if (!remoteName.isEmpty()) out.append(" \u00b7 remote ").append(remoteName);
+        }
         int changed = git.optInt("changed", 0);
         if (changed > 0) out.append(" \u00b7 ").append(changed).append(" changed");
         int ahead = git.optInt("ahead", 0);

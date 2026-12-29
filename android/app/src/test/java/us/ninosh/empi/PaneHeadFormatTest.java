@@ -78,6 +78,9 @@ public class PaneHeadFormatTest {
         assertEquals("main \u2192 origin/main \u00b7 3 changed \u00b7 \u21912", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":\"origin/main\",\"changed\":3,\"ahead\":2,\"behind\":0}"), true));
         assertEquals("main \u00b7 3 changed", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":\"origin/main\",\"changed\":3}")));
         assertEquals("main", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":null}"), true));
+        assertEquals("main \u00b7 remote origin \u00b7 2 changed", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":null,\"changed\":2,\"remote\":{\"name\":\"origin\",\"url\":\"git@x:y\"}}"), true));
+        assertEquals("main \u2192 origin/main", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":\"origin/main\",\"remote\":{\"name\":\"origin\",\"url\":\"git@x:y\"}}"), true));
+        assertEquals("main", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"upstream\":null,\"remote\":null}"), true));
         assertEquals("detached abc123", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":null,\"head\":\"abc123\",\"upstream\":\"origin/main\"}"), true));
     }
 
