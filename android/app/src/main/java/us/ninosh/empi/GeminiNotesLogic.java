@@ -115,6 +115,13 @@ final class GeminiNotesLogic {
         return out;
     }
 
+    /** Waiting notes, the one that has waited longest (written earliest) first; notes written at the same time keep the order they came in. */
+    static List<Note> longestWaitingFirst(List<Note> notes) {
+        List<Note> out = new ArrayList<>(notes);
+        out.sort((a, b) -> Long.compare(a.at, b.at)); // List.sort is stable
+        return out;
+    }
+
     /** Read notes, the one Gemini read last first; one with no read time (an older server) goes after them, in the order it came. */
     static List<Note> byReadTime(List<Note> notes) {
         List<Note> out = new ArrayList<>(notes);

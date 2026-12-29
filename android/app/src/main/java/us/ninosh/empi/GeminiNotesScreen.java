@@ -35,6 +35,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private static final long UNDO_MS = 8000;
     /** The Read tab's sort choice, kept on the phone (true: newest read first). */
     private static final String SORT_KEY = "gemini_notes_by_read";
+    /** The Waiting tab's sort choice, kept on the phone (true: longest waiting first). */
+    private static final String WAIT_SORT_KEY = "gemini_notes_longest_waiting";
     private static final int UNSET = -1;
     private static final int WAITING = 0;
     private static final int READ = 1;
@@ -57,6 +59,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private boolean confirming;
     /** True when the Read tab lists the notes by when Gemini read them instead of when they were written; restored from the phone's prefs. */
     private boolean byRead;
+    /** True when the Waiting tab lists the notes longest waiting first instead of newest first; restored from the phone's prefs. */
+    private boolean longestFirst;
     /** The server's id for the last delete while its Undo bar shows, else null. */
     private String undo;
     private String undoText = "";
@@ -72,6 +76,7 @@ final class GeminiNotesScreen extends PollingScreen {
         super(host, p, PERIOD_MS);
         this.hooks = hooks;
         byRead = Session.prefs(host).getBoolean(SORT_KEY, false);
+        longestFirst = Session.prefs(host).getBoolean(WAIT_SORT_KEY, false);
         build();
     }
 
@@ -117,7 +122,7 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo + "|" + byRead;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo + "|" + byRead + "|" + longestFirst;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
@@ -133,7 +138,7 @@ final class GeminiNotesScreen extends PollingScreen {
         if (tab == UNSET) tab = waiting.isEmpty() && !seen.isEmpty() ? READ : WAITING;
         pill("Waiting \u00b7 " + waiting.size(), WAITING);
         pill("Read \u00b7 " + seen.size(), READ);
-        List<GeminiNotesLogic.Note> shown = tab == READ ? (byRead ? GeminiNotesLogic.byReadTime(seen) : seen) : waiting;
+        List<GeminiNotesLogic.Note> shown = tab == READ ? (byRead ? GeminiNotesLogic.byReadTime(seen) : seen) : (longestFirst ? GeminiNotesLogic.longestWaitingFirst(waiting) : waiting);
         results.addView(heading(tab == READ ? "Gemini has read" : "Waiting for Gemini"));
         if (shown.isEmpty()) {
             results.addView(PaneTxFoot.note(host, tab == READ ? "Nothing read in the last week." : "Nothing waiting. Agents leave a note here when they finish something; the connector adds its own when an agent needs you.", p.muted));
@@ -147,6 +152,15 @@ final class GeminiNotesScreen extends PollingScreen {
                 render();
             });
             sort.setContentDescription(byRead ? "Sorted by when Gemini read them, newest first. Tap to sort by when they were written" : "Sorted by when they were written, newest first. Tap to sort by when Gemini read them");
+            results.addView(sort, UiKit.wide(host, 0));
+        } else {
+            Button sort = UiKit.button(host, p, longestFirst ? "Longest waiting first" : "Newest first", UiKit.PLAIN, v -> {
+                longestFirst = !longestFirst;
+                Session.prefs(host).edit().putBoolean(WAIT_SORT_KEY, longestFirst).apply();
+                confirming = false;
+                render();
+            });
+            sort.setContentDescription(longestFirst ? "Sorted by how long they have waited, longest first. Tap to sort newest first" : "Sorted newest first. Tap to sort by how long they have waited, longest first");
             results.addView(sort, UiKit.wide(host, 0));
         }
         boolean sure = confirming;

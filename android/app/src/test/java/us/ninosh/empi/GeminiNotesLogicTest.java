@@ -121,6 +121,18 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void longestWaitingFirstPutsTheEarliestWrittenNoteFirstAndKeepsTiesInOrder() {
+        GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", 300, null, null, "a", false, 0);
+        GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", 100, null, null, "b", false, 0);
+        GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("c", 200, null, null, "c", false, 0);
+        GeminiNotesLogic.Note d = new GeminiNotesLogic.Note("d", 100, null, null, "d", false, 0);
+        List<GeminiNotesLogic.Note> in = java.util.Arrays.asList(a, b, c, d);
+        List<GeminiNotesLogic.Note> out = GeminiNotesLogic.longestWaitingFirst(in);
+        assertEquals(java.util.Arrays.asList(b, d, c, a), out);
+        assertEquals(java.util.Arrays.asList(a, b, c, d), in);
+    }
+
+    @Test
     public void byReadTimePutsTheNoteReadLastFirstAndUnknownTimesLast() {
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("read/a", 9, null, null, "a", true, 100);
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("read/b", 8, null, null, "b", true, 300);
