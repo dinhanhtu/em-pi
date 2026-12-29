@@ -34,7 +34,11 @@ final class TaskPanel {
 
         String paneKey() {
             StringBuilder b = new StringBuilder();
-            if (panes != null) for (PaneInfo q : panes) b.append(q.id).append(q.status).append(q.agent);
+            // what the agent is doing is part of the key, or the activity strip would stay as first drawn
+            if (panes != null) for (PaneInfo q : panes) {
+                b.append(q.id).append(q.status).append(q.agent);
+                for (String f : ACTIVITY) b.append('|').append(q.raw.opt(f));
+            }
             return b.toString();
         }
 
@@ -49,6 +53,8 @@ final class TaskPanel {
             noteError = null;
         }
     }
+
+    private static final String[] ACTIVITY = {"activity", "tool", "jobs", "subs"};
 
     interface Actions {
         void status(String status);
@@ -100,18 +106,25 @@ final class TaskPanel {
         pick.setAdapter(new ArrayAdapter<>(host, android.R.layout.simple_spinner_dropdown_item, names));
         pick.setSelection(at);
         pick.setContentDescription("Agent to send to");
+        row.addView(pick, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(UiKit.button(host, p, "Send to agent", UiKit.PRIMARY, v -> a.send(targets.get(pick.getSelectedItemPosition()))));
+        // whether that agent is free to take it: what it did lately and what it runs now
+        PaneHeadActivity strip = new PaneHeadActivity(host, p);
+        strip.update(targets.get(at), System.currentTimeMillis());
+        LinearLayout box = UiKit.column(host);
+        box.addView(row);
+        box.addView(strip.view(), UiKit.wide(host, 6));
         pick.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int i, long id) {
                 s.pick = targets.get(i).id;
+                strip.update(targets.get(i), System.currentTimeMillis());
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
-        row.addView(pick, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(UiKit.button(host, p, "Send to agent", UiKit.PRIMARY, v -> a.send(targets.get(pick.getSelectedItemPosition()))));
-        return row;
+        return box;
     }
 
     private static View message(Activity host, Palette p, State s, Actions a) {

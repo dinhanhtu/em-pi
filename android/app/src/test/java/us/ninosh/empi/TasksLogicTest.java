@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 
 import org.json.JSONObject;
@@ -78,6 +79,18 @@ public class TasksLogicTest {
 
     private static String pane(String id, String cwd, String agent, String status) {
         return "{\"paneId\":\"" + id + "\",\"target\":\"t\",\"cwd\":\"" + cwd + "\",\"agent\":" + (agent == null ? "null" : "\"" + agent + "\"") + ",\"status\":\"" + status + "\"}";
+    }
+
+    @Test
+    public void paneKeyChangesWhenAnAgentsToolOrJobsChangeSoTheActivityStripIsRedrawn() throws Exception {
+        TaskPanel.State s = new TaskPanel.State();
+        s.panes = PaneInfo.parse("[{\"paneId\":\"%1\",\"agent\":\"omp\",\"status\":\"working\",\"tool\":{\"name\":\"bash\",\"text\":\"ls\"}}]");
+        String before = s.paneKey();
+        s.panes = PaneInfo.parse("[{\"paneId\":\"%1\",\"agent\":\"omp\",\"status\":\"working\",\"tool\":{\"name\":\"read\",\"text\":\"a.ts\"}}]");
+        assertNotEquals(before, s.paneKey());
+        String same = s.paneKey();
+        s.panes = PaneInfo.parse("[{\"paneId\":\"%1\",\"agent\":\"omp\",\"status\":\"working\",\"tool\":{\"name\":\"read\",\"text\":\"a.ts\"}}]");
+        assertEquals(same, s.paneKey());
     }
 
     @Test
