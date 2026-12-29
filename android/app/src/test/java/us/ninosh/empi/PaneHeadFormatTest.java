@@ -71,6 +71,15 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void accountIsTheEmailWithoutItsOrganisationAndEmptyWithoutOne() throws Exception {
+        assertEquals("me@x.com", PaneHeadFormat.account(new JSONObject("{\"account\":\"me@x.com\"}")));
+        assertEquals("me@x.com", PaneHeadFormat.account(new JSONObject("{\"account\":\"me@x.com (Acme Ltd)\"}")));
+        assertEquals("", PaneHeadFormat.account(new JSONObject("{\"account\":null}")));
+        assertEquals("", PaneHeadFormat.account(new JSONObject("{\"account\":\"  \"}")));
+        assertEquals("", PaneHeadFormat.account(new JSONObject("{}")));
+    }
+
+    @Test
     public void hostIsTheMachineNameAndEmptyWhenTheServerHasNone() throws Exception {
         assertEquals("travis", PaneHeadFormat.host(new JSONObject("{\"host\":\"travis\"}")));
         assertEquals("", PaneHeadFormat.host(new JSONObject("{\"host\":null}")));

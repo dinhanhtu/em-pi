@@ -97,6 +97,14 @@ final class PaneHeadFormat {
         return pane.optString("lastTool", "").trim();
     }
 
+    /** The account the pane's agent is signed in with, as its email ("me@x.com"); the organisation omp adds after a space is left out. "" when the server has none (a missing key, JSON null or an empty name). */
+    static String account(JSONObject pane) {
+        if (pane.isNull("account")) return "";
+        String a = pane.optString("account", "").trim();
+        int space = a.indexOf(' ');
+        return space < 0 ? a : a.substring(0, space);
+    }
+
     /** The name of the machine the pane runs on ("travis"); "" when the server has none (a missing key or JSON null). */
     static String host(JSONObject pane) {
         if (pane.isNull("host")) return "";
