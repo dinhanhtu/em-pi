@@ -36,6 +36,15 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void uptimeReadsTheServersProcessStartAndStaysEmptyWithoutOne() throws Exception {
+        long now = 1_000_000_000_000L;
+        assertEquals("up 5d 3h", PaneHeadFormat.uptime(new JSONObject("{\"startedAt\":" + (now - (5 * 24 + 3) * 3_600_000L) + "}"), now));
+        assertEquals("up 12m", PaneHeadFormat.uptime(new JSONObject("{\"startedAt\":" + (now - 12 * 60_000L) + "}"), now));
+        assertEquals("", PaneHeadFormat.uptime(new JSONObject("{\"startedAt\":null,\"sessionStart\":" + (now - 60_000L) + "}"), now));
+        assertEquals("", PaneHeadFormat.uptime(new JSONObject("{}"), now));
+    }
+
+    @Test
     public void lastCommitIsAuthorAgeAndSubjectAndEmptyUntilTheServerHasOne() throws Exception {
         long now = 1_700_000_000_000L;
         long hours3 = now - 3L * 3600 * 1000;

@@ -83,14 +83,24 @@ final class PaneHeadFormat {
 
     /** "task 2h 10m": how long the pane's session has existed; "" when the server has no start yet (a missing key or JSON null). */
     static String taskAge(JSONObject pane, long now) {
-        long start = pane.isNull("sessionStart") ? 0 : pane.optLong("sessionStart", 0);
+        return spanSince(pane, "sessionStart", "task ", now);
+    }
+
+    /** "up 5d 3h": how long the pane's own process has run (the server's `startedAt`); "" when the server could not tell. */
+    static String uptime(JSONObject pane, long now) {
+        return spanSince(pane, "startedAt", "up ", now);
+    }
+
+    /** `prefix` and the time since the epoch-ms `key` as "<1m", "45m", "2h 10m" or "3d 4h"; "" for a missing key or JSON null. */
+    private static String spanSince(JSONObject pane, String key, String prefix, long now) {
+        long start = pane.isNull(key) ? 0 : pane.optLong(key, 0);
         if (start <= 0) return "";
         long minutes = Math.max(0, now - start) / 60_000;
-        if (minutes < 1) return "task <1m";
-        if (minutes < 60) return "task " + minutes + "m";
+        if (minutes < 1) return prefix + "<1m";
+        if (minutes < 60) return prefix + minutes + "m";
         long hours = minutes / 60;
-        if (hours < 24) return "task " + hours + "h" + (minutes % 60 == 0 ? "" : " " + minutes % 60 + "m");
-        return "task " + hours / 24 + "d" + (hours % 24 == 0 ? "" : " " + hours % 24 + "h");
+        if (hours < 24) return prefix + hours + "h" + (minutes % 60 == 0 ? "" : " " + minutes % 60 + "m");
+        return prefix + hours / 24 + "d" + (hours % 24 == 0 ? "" : " " + hours % 24 + "h");
     }
 
     /** 1.2K / 3.4M / 5.6B for token and request counts. */

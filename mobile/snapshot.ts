@@ -9,6 +9,7 @@ import { ghostIn, latestOffer } from "./ghost.ts";
 import { contextOfFile } from "./pane-context.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { paneActivity } from "./pane-activity.ts";
+import { paneStarts } from "./pane-uptime.ts";
 import { jobsOnScreen } from "./pane-jobs.ts";
 import { claudePaneSubs, ompPaneSubs } from "./pane-subagents.ts";
 import { toolNow } from "./tool-now.ts";
@@ -61,6 +62,7 @@ async function buildSnapshot() {
   for (const id of ghosts.keys()) if (!seen.has(id)) ghosts.delete(id);
   paneActivity().keepOnly(seen);
   paneGits().keepOnly(new Set(panes.map((p) => p.cwd)));
+  await paneStarts().refresh(panes.map((p) => p.pid), now);
   // Each pane's screen is read through a process of its own, so a list of 25 panes took as long as 25 reads one after another;
   // a few at a time keeps the order and the child count bounded (see single-flight.ts).
   return mapLimit(panes, READ_AT_ONCE, async (p) => {
@@ -87,6 +89,7 @@ async function buildSnapshot() {
       command: p.command,
       cwd: p.cwd,
       git: paneGits().of(p.cwd, now),
+      startedAt: paneStarts().of(p.pid),
       focused: p.focused,
       name: paneNames().nameOf(paneKey(p)),
       pinnedAt: panePins().pinnedAt(paneKey(p)),
