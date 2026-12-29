@@ -36,14 +36,20 @@ public class PaneHeadFormatTest {
     }
 
     @Test
-    public void lastCommitIsAuthorAndSubjectAndEmptyUntilTheServerHasOne() throws Exception {
-        assertEquals("fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"subject\":\"fix: the thing\"}")));
-        assertEquals("Ada \u00b7 fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"author\":\"Ada\",\"subject\":\"fix: the thing\"}")));
-        assertEquals("Ada", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":\"Ada\",\"subject\":null}")));
-        assertEquals("fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":null,\"subject\":\"fix: the thing\"}")));
-        assertEquals("", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"subject\":null}")));
-        assertEquals("", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\"}")));
-        assertEquals("", PaneHeadFormat.lastCommit(null));
+    public void lastCommitIsAuthorAgeAndSubjectAndEmptyUntilTheServerHasOne() throws Exception {
+        long now = 1_700_000_000_000L;
+        long hours3 = now - 3L * 3600 * 1000;
+        assertEquals("fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"subject\":\"fix: the thing\"}"), now));
+        assertEquals("Ada \u00b7 fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"author\":\"Ada\",\"subject\":\"fix: the thing\"}"), now));
+        assertEquals("Ada \u00b7 3h ago \u00b7 fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":\"Ada\",\"at\":" + hours3 + ",\"subject\":\"fix: the thing\"}"), now));
+        assertEquals("3h ago \u00b7 fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":null,\"at\":" + hours3 + ",\"subject\":\"fix: the thing\"}"), now));
+        assertEquals("Ada \u00b7 just now", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":\"Ada\",\"at\":" + now + ",\"subject\":null}"), now));
+        assertEquals("Ada", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":\"Ada\",\"at\":null,\"subject\":null}"), now));
+        String old = PaneHeadFormat.lastCommit(new JSONObject("{\"author\":\"Ada\",\"at\":" + (now - 90L * 24 * 3600 * 1000) + ",\"subject\":\"x\"}"), now);
+        assertTrue(old, old.matches("Ada \u00b7 \\d{4}-\\d{2}-\\d{2} \u00b7 x"));
+        assertEquals("", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"subject\":null}"), now));
+        assertEquals("", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\"}"), now));
+        assertEquals("", PaneHeadFormat.lastCommit(null, now));
     }
 
     @Test

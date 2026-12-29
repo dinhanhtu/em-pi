@@ -20,6 +20,8 @@ export interface PaneGit {
   subject: string | null;
   /** The last commit's author name; null when there is none or it could not be read. */
   author: string | null;
+  /** When the last commit was made, in epoch milliseconds; null when there is none or it could not be read. */
+  at: number | null;
 }
 
 export interface PaneGitReader {
@@ -72,6 +74,7 @@ export function paneGitReader(
               remote: pickRemote(remotes, s.upstream),
               subject: last?.subject ?? null,
               author: last?.author ?? null,
+              at: last?.at ?? null,
             });
           })
           .catch(() => (entry.value = null))

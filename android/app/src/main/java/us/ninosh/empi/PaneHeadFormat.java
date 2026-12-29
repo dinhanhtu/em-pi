@@ -171,15 +171,28 @@ final class PaneHeadFormat {
     }
 
     /**
-     * The last commit in the pane's repository as "author · subject" (the author is cut off last, so it leads); either half alone
-     * when the other is missing; "" when the server has neither (no repository, no commit yet, or a read still running).
+     * The last commit in the pane's repository as "author · 3h ago · subject" (the subject is the long part and is cut off
+     * first, so it comes last); a missing part is left out, and so is its dot. The age is "3h ago" within 30 days, else the
+     * date. "" when the server has nothing (no repository, no commit yet, or a read still running).
      */
-    static String lastCommit(JSONObject git) {
+    static String lastCommit(JSONObject git, long now) {
         if (git == null) return "";
+        StringBuilder out = new StringBuilder();
         String author = git.isNull("author") ? "" : git.optString("author", "").trim();
         String subject = git.isNull("subject") ? "" : git.optString("subject", "").trim();
-        if (author.isEmpty()) return subject;
-        return subject.isEmpty() ? author : author + " \u00b7 " + subject;
+        String when = git.isNull("at") ? "" : commitAge(git.optLong("at"), now);
+        for (String part : new String[] {author, when, subject}) {
+            if (part.isEmpty()) continue;
+            if (out.length() > 0) out.append(" \u00b7 ");
+            out.append(part);
+        }
+        return out.toString();
+    }
+
+    private static String commitAge(long at, long now) {
+        if (at <= 0) return "";
+        if (now - at < 30L * 24 * 3600 * 1000) return StatsLogic.agoLabel(at, now);
+        return java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
     }
 
     /** The short model name from a pane's context ("sonnet-4-6"); "" when the pane has no context or the log names no model. */

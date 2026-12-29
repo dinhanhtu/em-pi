@@ -61,17 +61,19 @@ export interface LastCommit {
   subject: string | null;
   /** The author's name; null when empty. */
   author: string | null;
+  /** When it was committed, in epoch milliseconds; null when git gave none. */
+  at: number | null;
 }
 
-/** The subject and author of HEAD's commit; null in a repository with no commit yet. */
+/** The subject, author and commit time of HEAD's commit; null in a repository with no commit yet. */
 export async function lastCommit(root: string): Promise<LastCommit | null> {
-  const r = await git(root, ["log", "-1", "--format=%an%x1f%s"]);
+  const r = await git(root, ["log", "-1", "--format=%an%x1f%ct%x1f%s"]);
   if (!r.ok) return null;
-  const sep = r.out.indexOf("\x1f");
-  if (sep < 0) return null;
-  const author = r.out.slice(0, sep).trim();
-  const subject = r.out.slice(sep + 1).trim();
-  return author || subject ? { subject: subject || null, author: author || null } : null;
+  const [author = "", seconds = "", ...rest] = r.out.split("\x1f");
+  const subject = rest.join("\x1f").trim();
+  const secs = Number(seconds.trim());
+  const at = seconds.trim() && Number.isFinite(secs) ? secs * 1000 : null;
+  return rest.length > 0 && (author.trim() || subject) ? { subject: subject || null, author: author.trim() || null, at } : null;
 }
 
 export async function listBranches(root: string): Promise<Branch[]> {

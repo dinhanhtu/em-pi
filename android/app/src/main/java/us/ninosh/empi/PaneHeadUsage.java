@@ -69,7 +69,7 @@ final class PaneHeadUsage implements PaneSection {
         String gitLine = PaneHeadFormat.gitLabel(pane.raw.optJSONObject("git"), true);
         git.setText(gitLine == null ? "" : gitLine);
         git.setVisibility(gitLine == null ? View.GONE : View.VISIBLE);
-        String subject = PaneHeadFormat.lastCommit(pane.raw.optJSONObject("git"));
+        String subject = PaneHeadFormat.lastCommit(pane.raw.optJSONObject("git"), now);
         commit.setText(subject);
         commit.setVisibility(subject.isEmpty() ? View.GONE : View.VISIBLE);
         JSONObject totalsJson = pane.raw.optJSONObject("totals");
