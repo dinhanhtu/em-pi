@@ -36,6 +36,7 @@ final class ConsoleScreen extends PollingScreen {
     private final Map<String, String> whole = new HashMap<>();
     private final Set<String> folded = new HashSet<>();
     private final ConsoleActions actions;
+    private final ConsoleFind find;
     private List<String> names;
     private String project;
     private ConsoleLogic.Listing listing;
@@ -88,6 +89,7 @@ final class ConsoleScreen extends PollingScreen {
                 ConsoleScreen.this.run(command, false);
             }
         }, folded, whole);
+        find = new ConsoleFind(host, this::render);
         build();
     }
 
@@ -129,16 +131,18 @@ final class ConsoleScreen extends PollingScreen {
         Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
         LinearLayout extra = UiKit.column(host);
         extra.addView(UiKit.button(host, p, "Clear log", UiKit.PLAIN, v -> clearLog()));
-        extra.addView(UiKit.button(host, p, "Terminal, search and sharing on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 6));
+        extra.addView(UiKit.button(host, p, "Terminal and sharing on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 6));
         extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
         more.setOnClickListener(v -> {
             moreOpen = !moreOpen;
             more.setText(moreOpen ? "More \u25b4" : "More \u25be");
             extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
         });
+        bar.addView(UiKit.button(host, p, "Find", UiKit.PLAIN, v -> find.toggle()), UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 6), 0));
         bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
         column.addView(extra, UiKit.wide(host, 6));
+        column.addView(find.build(p), UiKit.wide(host, 6));
         if (!ofPane) column.addView(ConsolePicker.build(host, p, names, project, this::pick), UiKit.wide(host, 8));
         where = UiKit.text(host, "", 12, p.muted, false);
         column.addView(where, UiKit.wide(host, 2));
@@ -234,7 +238,7 @@ final class ConsoleScreen extends PollingScreen {
         where.setText(listing == null ? "" : listing.cwd);
         long now = System.currentTimeMillis();
         // a running command's clock moves every second, so the cards are made again then; a quiet list is left alone
-        String key = raw + "|" + folded + "|" + whole.keySet() + "|" + p.dark + "|" + base() + "|" + (live ? now / 1000 : 0);
+        String key = raw + "|" + folded + "|" + whole.keySet() + "|" + p.dark + "|" + base() + "|" + (live ? now / 1000 : 0) + "|" + find.key();
         if (key.equals(lastKey)) return;
         lastKey = key;
         runs.removeAllViews();
@@ -242,9 +246,17 @@ final class ConsoleScreen extends PollingScreen {
             : listing == null ? "Reading\u2026" : listing.runs.isEmpty() ? "Nothing has been run here yet." : null;
         if (note != null) runs.addView(UiKit.text(host, note, 14, p.muted, false));
         if (listing == null) return;
-        for (ConsoleLogic.Run r : listing.runs) {
+        String[] shown = new String[listing.runs.size()];
+        for (int i = 0; i < shown.length; i++) {
+            ConsoleLogic.Run r = listing.runs.get(i);
             String all = r.running() ? null : whole.get(r.id);
-            runs.addView(ConsoleRunCard.build(host, p, r, all != null ? all : r.output, all != null, folded.contains(r.id), now, actions), UiKit.wide(host, 10));
+            shown[i] = folded.contains(r.id) ? null : all != null ? all : r.output;
+        }
+        ConsoleFind.Look[] looks = find.looks(shown);
+        for (int i = 0; i < shown.length; i++) {
+            ConsoleLogic.Run r = listing.runs.get(i);
+            String all = r.running() ? null : whole.get(r.id);
+            runs.addView(ConsoleRunCard.build(host, p, r, all != null ? all : r.output, all != null, folded.contains(r.id), now, actions, looks[i]), UiKit.wide(host, 10));
         }
     }
 

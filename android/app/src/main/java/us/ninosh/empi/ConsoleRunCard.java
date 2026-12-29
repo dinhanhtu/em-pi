@@ -1,7 +1,9 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.text.Layout;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -37,7 +39,7 @@ final class ConsoleRunCard {
     private ConsoleRunCard() {}
 
     /** `output` is all of it once fetched (`whole`), else the end the list carries. */
-    static Card build(Activity host, Palette p, ConsoleLogic.Run r, String output, boolean whole, boolean folded, long now, Actions a) {
+    static Card build(Activity host, Palette p, ConsoleLogic.Run r, String output, boolean whole, boolean folded, long now, Actions a, ConsoleFind.Look look) {
         Card card = new Card(host);
         int state = r.running() ? p.accent : r.exit == 0 ? p.ok : p.bad;
         card.style(p, state, r.running() ? 0.16f : 0.10f, false);
@@ -47,20 +49,24 @@ final class ConsoleRunCard {
         card.body.addView(command);
         String line = ConsoleLogic.status(r, now) + (r.pinned ? " \u00b7 pinned" : "");
         card.body.addView(UiKit.text(host, line, 12, r.running() ? p.accentText : r.exit == 0 ? p.muted : p.bad, false), UiKit.wide(host, 2));
-        if (!folded) card.body.addView(out(host, p, r, output), UiKit.wide(host, 8));
+        if (!folded) card.body.addView(out(host, p, r, output, look), UiKit.wide(host, 8));
         card.body.addView(actions(host, p, r, output, whole, folded, a), UiKit.wide(host, 8));
         return card;
     }
 
-    private static View out(Activity host, Palette p, ConsoleLogic.Run r, String output) {
+    private static View out(Activity host, Palette p, ConsoleLogic.Run r, String output, ConsoleFind.Look look) {
         TextView tv = new TextView(host);
-        if (output.isEmpty()) {
-            tv.setText(r.running() ? "Nothing printed yet." : "(no output)");
+        List<PaneTermAnsi.Span> spans = PaneTermAnsi.parse(output, p.dark);
+        if (look.searching() && look.only) spans = ConsoleFind.keepLines(spans, look.query);
+        if (output.isEmpty() || spans.isEmpty()) {
+            tv.setText(!output.isEmpty() ? "No line matches." : r.running() ? "Nothing printed yet." : "(no output)");
             tv.setTextColor(PaneTermAnsi.screenFg(p.dark));
             tv.setAlpha(0.6f);
         } else {
-            tv.setText(PaneTermRender.build(PaneTermFind.highlight(PaneTermAnsi.parse(output, p.dark), new int[0], 0, -1), p));
+            int[] starts = look.searching() ? PaneTermFind.starts(ConsoleFind.text(spans), look.query) : new int[0];
+            tv.setText(PaneTermRender.build(PaneTermFind.highlight(spans, starts, look.query.length(), look.current), p));
             tv.setTextColor(PaneTermAnsi.screenFg(p.dark));
+            if (look.scroll && look.current >= 0 && look.current < starts.length) reveal(tv, starts[look.current]);
         }
         tv.setTypeface(Typeface.MONOSPACE);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 12));
@@ -69,6 +75,23 @@ final class ConsoleRunCard {
         tv.setPadding(pad, pad, pad, pad);
         tv.setBackground(UiKit.shape(host, PaneTermAnsi.screenBg(p), p.border, 1, 8));
         return tv;
+    }
+
+    /** Brings the line holding the match into view with two lines around it, once the text has been laid out. */
+    private static void reveal(TextView tv, int offset) {
+        tv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                tv.removeOnLayoutChangeListener(this);
+                tv.post(() -> {
+                    Layout layout = tv.getLayout();
+                    if (layout == null || offset > layout.getText().length()) return;
+                    int line = layout.getLineForOffset(offset);
+                    int around = tv.getLineHeight() * 2;
+                    tv.requestRectangleOnScreen(new Rect(0, Math.max(0, layout.getLineTop(line) - around), tv.getWidth(), layout.getLineBottom(line) + around), false);
+                });
+            }
+        });
     }
 
     private static View actions(Activity host, Palette p, ConsoleLogic.Run r, String output, boolean whole, boolean folded, Actions a) {

@@ -91,7 +91,7 @@ takes deep links). Its tabs:
   an alert or pane card that links to one. A session that is open in a pane has "Open the pane" in the list (`SessionsLogic`, tested in `SessionsLogicTest`).
   Each card has a "Sub-agents" button (`SessionsSubs`): the list is asked without them to stay small, so a tap reads that one session's `/api/sessions/<id>?limit=1`, lists the
   sub-agents as the session page does (the last 3 days, "Show N older" for the rest, nested ones indented), and a tap on a row opens that sub-agent's session. Not carried over:
-  the search over the sub-agents' titles (it needs them loaded for every row), and the page's pinned-message jump back to the pin list.
+  the search over the sub-agents' titles (it needs them loaded for every row).
   The Monitor screen (`MonitorScreen`, web Monitor.tsx; the pane list's "Monitor" chip, an overlay with Back) reads `/api/monitor` and `/api/monitor/plan` every 10 s
   (every 3 s while a plan is being written or an auto run goes): the day's headline, "To settle today" (a tap opens the issue's pane), the plan with its run order,
   one card per pane with its tasks, Skip, Stage and Pane per task, "Model · Account" and "Send to <pane>" after a question (the model and the Claude account are
@@ -111,8 +111,8 @@ takes deep links). Its tabs:
   second: the command, `running 3.2 s` / `done · 1.2 s` / `exit 2 · 1.2 s`, and the output with its colours. Each run has Stop (while it runs), Hide output, Show all
   output (the list carries only the last 8000 characters), Copy, Rerun, Edit (back into the box), Pin and Remove; Clear log removes what is not pinned. The arrows
   step through past commands and a key row types `| / ~ - -- && > $ * " ' . ../ 2>&1`; while a command runs, a line answers it (its standard input) and ^C interrupts it
-  (`ConsoleLogic`, tested in `ConsoleLogicTest`). Clear log and the button that opens the dashboard's Console sit behind a More chip in the header. Not carried over, that button opens the dashboard's Console: the terminal view, find in the output, share links,
-  labels and uploads. The command box completes from the host's zsh history (grey text and a tap line, `GhostBox` with `PaneKeysHistory`). A pane's own Console (its tray's "Console") is the same screen over that pane, in that pane's folder, with Back to the pane and "Ask agent" on a run, which hands its command, exit and output to the pane's agent.
+  (`ConsoleLogic`, tested in `ConsoleLogicTest`). Clear log and the button that opens the dashboard's Console sit behind a More chip in the header. Not carried over, that button opens the dashboard's Console: the terminal view, share links,
+  labels and uploads. A Find button in the header opens a search over the runs' output (`ConsoleFind`, tested in `ConsoleFindTest`): "n/N" over every run that is not folded, ▲/▼ to step, and an "Only" chip that cuts each output to the matching lines. The command box completes from the host's zsh history (grey text and a tap line, `GhostBox` with `PaneKeysHistory`). A pane's own Console (its tray's "Console") is the same screen over that pane, in that pane's folder, with Back to the pane and "Ask agent" on a run, which hands its command, exit and output to the pane's agent.
   The Git screen (`GitScreen`, web GitView.tsx; a pane's Git chip, an overlay over that pane with Back) shows the branch and its ahead/behind, the remotes and the commit author,
   and runs Fetch, Pull (asks first) and Push (asks first). Branches switches (asks first) or creates one. Changes lists Conflicts, Staged, Changes and Untracked with Stage and
   Unstage per file or all at once, a tap on a file opens its diff, and the commit box keeps its draft on the phone until the commit goes through. History searches the log,

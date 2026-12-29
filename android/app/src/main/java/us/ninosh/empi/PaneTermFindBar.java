@@ -30,6 +30,10 @@ final class PaneTermFindBar {
 
     private final Activity host;
     private final Listener listener;
+    private final String hint;
+    private final String description;
+    /** A control of the caller's that sits in the count row, before the step buttons; null for none. */
+    private final View tool;
     private final LinearLayout root;
     private Palette p;
     private final SearchRecent recent;
@@ -44,9 +48,16 @@ final class PaneTermFindBar {
     private int index;
 
     PaneTermFindBar(Activity host, Palette p, Listener listener) {
+        this(host, p, listener, "Find in screen", "Find in the terminal screen", null);
+    }
+
+    PaneTermFindBar(Activity host, Palette p, Listener listener, String hint, String description, View tool) {
         this.host = host;
         this.p = p;
         this.listener = listener;
+        this.hint = hint;
+        this.description = description;
+        this.tool = tool;
         root = UiKit.column(host);
         recent = new SearchRecent(host, SearchRecent.SCREEN);
         build();
@@ -90,10 +101,10 @@ final class PaneTermFindBar {
         int pad = UiKit.dp(host, 8);
         root.setPadding(pad, UiKit.dp(host, 6), pad, 0);
 
-        field = new ComposeField(host, p, "Find in screen");
+        field = new ComposeField(host, p, hint);
         field.caseBlind();
         field.recent(recent.list());
-        field.setContentDescription("Find in the terminal screen");
+        field.setContentDescription(description);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setSingleLine(true);
         field.setTypeface(Typeface.MONOSPACE);
@@ -143,6 +154,7 @@ final class PaneTermFindBar {
         label.setPadding(UiKit.dp(host, 4), 0, 0, 0);
         label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (tool != null) row.addView(tool, UiKit.lp(ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 44), UiKit.dp(host, 6), 0, 0, 0));
         prev = step("\u25b2", "Previous match", -1);
         next = step("\u25bc", "Next match", 1);
         row.addView(prev, buttonParams());
