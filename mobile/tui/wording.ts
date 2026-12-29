@@ -57,15 +57,6 @@ export function checkKey(shown: number, k: string): CheckStep {
   return n >= 1 && n <= shown ? { apply: n - 1 } : "stay";
 }
 
-/** `text` with the first occurrence of the issue's words replaced; null when they are no longer in it. */
-export function applyIssue(text: string, i: WordingIssue): string | null {
-  const at = text.indexOf(i.original);
-  return at < 0 ? null : text.slice(0, at) + i.suggestion + text.slice(at + i.original.length);
-}
-
-/** What is still worth showing once the draft is `text`: issues whose words are still in it. */
-export const stillThere = (issues: WordingIssue[], text: string): WordingIssue[] => issues.filter((i) => text.includes(i.original));
-
 /** The first CHECK_ROWS issues, "1 spelling teh → the (Spelling)", cut to `w` columns; more than that is said in the last row. */
 export function checkRows(issues: WordingIssue[], w: number): string[] {
   const one = (s: string) => s.replace(/\s+/g, " ");

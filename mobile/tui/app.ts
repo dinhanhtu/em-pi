@@ -30,7 +30,8 @@ import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "
 import { loadModels, loadPlanModels } from "./model-complete.ts";
 import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
 import { DEFAULT_TONE, type Tone, type WordingIssue } from "../web/src/wordingTones.ts";
-import { applyIssue, CHECK_KEY, CHECK_ROWS, checkHint, checkKey, checkRows, checkText, newPick, pickHint, pickKey, pickRows, rewordText, stillThere, WORDING_KEY, type WordingPick } from "./wording.ts";
+import { CHECK_KEY, CHECK_ROWS, checkHint, checkKey, checkRows, checkText, newPick, pickHint, pickKey, pickRows, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
+import { applyIssue, stillThere } from "../web/src/wordingLogic.ts";
 import { launchOf, openAgentIn, openKey, openRefusal, type OpenBox } from "./open-agent.ts";
 import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
