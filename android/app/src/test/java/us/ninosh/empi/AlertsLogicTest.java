@@ -61,6 +61,18 @@ public class AlertsLogicTest {
     }
 
     @Test
+    public void heldSinceCountsOnlyHeldAlertsNewerThanTheLastVisit() {
+        List<AlertsLogic.Alert> l = java.util.Arrays.asList(
+            alert("a", 30, "t", "needs", null, null, true, false),
+            alert("b", 20, "t", "needs", null, null, true, false),
+            alert("c", 25, "t", "needs", null, null, false, true),
+            alert("d", 10, "t", "needs", null, null, true, false));
+        assertEquals(3, AlertsLogic.heldSince(l, 0));
+        assertEquals(1, AlertsLogic.heldSince(l, 20));
+        assertEquals(0, AlertsLogic.heldSince(l, 30));
+    }
+
+    @Test
     public void dayHeadingsMarkOnlyTheFirstAlertOfEachDay() {
         long now = noon(0);
         List<AlertsLogic.Alert> l = java.util.Arrays.asList(

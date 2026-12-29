@@ -57,6 +57,7 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     private final Consumer<String> openPane;
     private final Hooks hooks;
     private final Runnable badgeChanged;
+    private final AlertsBadge alertsBadge = new AlertsBadge();
     private final PaneListFilter filter = new PaneListFilter();
     private final Map<String, PaneCard> cards = new HashMap<>();
     private List<PaneInfo> panes = new ArrayList<>();
@@ -137,6 +138,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     @Override
     int badge() {
         return PaneOrder.waiting(panes);
+    }
+
+    /** How many alerts a snooze held back since the Recent alerts were last opened, for the top bar's moon. */
+    int heldAlerts() {
+        return alertsBadge.held(host);
     }
 
     /** How many notes wait for Chat Gemini, for the top bar's sparkle. */
@@ -264,6 +270,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
     @Override
     protected void fetch() {
+        if (alertsBadge.due(System.currentTimeMillis())) {
+            Bg.run(host, () -> AlertsLogic.parse(NativeApi.get(host, "/api/alerts")), (list, none) -> {
+                if (list != null && alertsBadge.read(list, host)) badgeChanged.run();
+            });
+        }
         Bg.run(host, () -> GeminiNotesLogic.waiting(NativeApi.get(host, "/api/gemini-notes?count=1")), (n, none) -> {
             if (n != null && n >= 0 && bar.geminiWaiting(n)) {
                 render();

@@ -16,6 +16,8 @@ android {
         targetSdk = 36
         versionCode = 164
         versionName = "1.36"
+        versionCode = 165
+        versionName = "1.37"
     }
 
     signingConfigs {

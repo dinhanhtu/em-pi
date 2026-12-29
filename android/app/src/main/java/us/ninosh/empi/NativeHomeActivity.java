@@ -714,8 +714,9 @@ public final class NativeHomeActivity extends Activity {
         int waiting = panes.badge();
         int gemini = panes.geminiWaiting();
         int unread = inbox.badge();
+        int held = panes.heldAlerts();
         int slot = WeatherTheme.slot(this);
-        String key = waiting + "|" + gemini + "|" + unread + "|" + tab + "|" + classic + "|" + slot;
+        String key = waiting + "|" + gemini + "|" + unread + "|" + held + "|" + tab + "|" + classic + "|" + slot;
         if (key.equals(barKey)) return;
         barKey = key;
         int look = Math.max(BottomDock.PANES, tab);
@@ -778,7 +779,7 @@ public final class NativeHomeActivity extends Activity {
                     if (!classic) ClassicApp.open(NativeHomeActivity.this, new Intent());
                 });
             }
-        }, gemini, unread).view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }, gemini, unread, held).view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         if (dock.getChildCount() > 1) dock.removeViewAt(0);
         dock.addView(new BottomDock(this, p, tab, waiting, p.glass && p.light == null ? WadaVol2.accent(look, slot) : p.accentText, this::dockPicked).view, 0);
     }
@@ -1089,6 +1090,7 @@ public final class NativeHomeActivity extends Activity {
         alerts.hide();
         alerts.view().setVisibility(View.GONE);
         chrome(View.VISIBLE);
+        tabs(); // visiting the list cleared the moon's count
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();

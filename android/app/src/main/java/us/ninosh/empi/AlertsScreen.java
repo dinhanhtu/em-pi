@@ -115,6 +115,7 @@ final class AlertsScreen extends PollingScreen {
     @Override
     protected void fetch() {
         Bg.run(host, () -> NativeApi.get(host, "/api/alerts"), (body, e) -> {
+            if (body != null) AlertsBadge.markSeen(host, System.currentTimeMillis());
             if (body != null && !body.equals(raw)) {
                 try {
                     alerts = AlertsLogic.parse(body);

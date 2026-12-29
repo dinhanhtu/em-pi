@@ -11,7 +11,7 @@ import android.widget.TextView;
 
 /**
  * The web dashboard's header as one row of round glass buttons with line icons (App.tsx): pinned messages, Gemini notes
- * (an amber count of those waiting), Monitor, This PC, Devices, snooze, alerts, look and theme, and a last one for what
+ * (an amber count of those waiting), Monitor, This PC, Devices, snooze (a count of held alerts not yet seen), alerts, look and theme, and a last one for what
  * has no button of its own. The ten share the width equally and the circles shrink to fit, so none is cut off or needs a
  * swipe to reach.
  */
@@ -46,8 +46,8 @@ final class TopIconBar {
     private final Palette p;
     private final LinearLayout row;
 
-    /** `gemini` notes wait for Chat Gemini; `inbox` is the count the "more" button carries. */
-    TopIconBar(Activity host, Palette p, Actions a, int gemini, int inbox) {
+    /** `gemini` notes wait for Chat Gemini; `inbox` is the count the "more" button carries; `held` alerts were held by a snooze and not yet seen. */
+    TopIconBar(Activity host, Palette p, Actions a, int gemini, int inbox, int held) {
         this.host = host;
         this.p = p;
         row = UiKit.row(host);
@@ -57,7 +57,7 @@ final class TopIconBar {
         add(R.drawable.ic_nav_gauge, "Monitor", 0, v -> a.monitor());
         add(R.drawable.ic_nav_pc, "This PC", 0, v -> a.pc());
         add(R.drawable.ic_nav_devices, "Devices and pairing", 0, v -> a.devices());
-        add(R.drawable.ic_nav_moon, "Snooze all alerts", 0, a::snooze);
+        add(R.drawable.ic_nav_moon, held > 0 ? "Snooze all alerts, " + held + " held alert" + (held == 1 ? "" : "s") + " not seen" : "Snooze all alerts", held, a::snooze);
         add(R.drawable.ic_nav_bell, "Recent alerts", 0, v -> a.alerts());
         add(R.drawable.ic_nav_palette, "Look", 0, v -> a.look());
         add(R.drawable.ic_nav_sun, "Aurora Glass on or off", 0, v -> a.theme());

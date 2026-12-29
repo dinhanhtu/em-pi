@@ -106,6 +106,13 @@ final class AlertsLogic {
         return out;
     }
 
+    /** How many alerts a snooze held back came after `seen`: the badge on the snooze moon. */
+    static int heldSince(List<Alert> alerts, long seen) {
+        int n = 0;
+        for (Alert a : alerts) if (a.held && a.at > seen) n++;
+        return n;
+    }
+
     static int unsent(List<Alert> alerts) {
         int n = 0;
         for (Alert a : alerts) if (a.unsent()) n++;
