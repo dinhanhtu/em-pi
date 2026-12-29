@@ -105,6 +105,18 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void folderShowsTheHomeAsATildeAndTrimsATrailingSlash() {
+        assertEquals("~/Develop/em-pi", PaneHeadFormat.folder("/home/travis/Develop/em-pi"));
+        assertEquals("~", PaneHeadFormat.folder("/home/travis"));
+        assertEquals("~/x", PaneHeadFormat.folder("/Users/ann/x/"));
+        assertEquals("/srv/app", PaneHeadFormat.folder("/srv/app"));
+        assertEquals("~/a", PaneHeadFormat.folder("/home/travis/a"));
+        assertEquals("/", PaneHeadFormat.folder("/"));
+        assertEquals("", PaneHeadFormat.folder(null));
+        assertEquals("", PaneHeadFormat.folder(""));
+    }
+
+    @Test
     public void contextToneTurnsWarnAt70AndBadAt90() throws Exception {
         PaneHeadFormat.Part a = PaneHeadFormat.cardContext(new JSONObject("{\"tokens\":250,\"window\":1000}"));
         assertEquals("context 25%", a.text);

@@ -32,6 +32,13 @@ final class PaneHeadFormat {
         return String.format(Locale.ROOT, "%." + digits + "f", v);
     }
 
+    /** The pane's working directory with the home folder as "~" (/home/travis/Develop/x becomes ~/Develop/x); "" when the pane reports none. */
+    static String folder(String cwd) {
+        if (cwd == null || cwd.isEmpty()) return "";
+        String home = cwd.replaceFirst("^/(?:home|Users)/[^/]+(?=/|$)", "~");
+        return home.length() > 1 && home.endsWith("/") ? home.substring(0, home.length() - 1) : home;
+    }
+
     /** "main · 3 changed · ↑2 ↓1"; a detached HEAD shows its commit. Null when the folder is no repository. */
     static String gitLabel(JSONObject git) {
         return gitLabel(git, false);

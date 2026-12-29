@@ -18,6 +18,7 @@ import java.util.List;
 final class PaneHeadUsage implements PaneSection {
     private final Palette p;
     private final LinearLayout root;
+    private final TextView dir;
     private final TextView git;
     private final TextView commit;
     private final TextView toggle;
@@ -32,6 +33,9 @@ final class PaneHeadUsage implements PaneSection {
     PaneHeadUsage(Activity host, Palette p) {
         this.p = p;
         root = UiKit.column(host);
+        dir = UiKit.text(host, "", 13, p.muted, false);
+        dir.setSingleLine();
+        dir.setEllipsize(android.text.TextUtils.TruncateAt.START); // the end of a path is the part that tells folders apart
         git = UiKit.text(host, "", 13, p.muted, false);
         commit = UiKit.text(host, "", 13, p.muted, false);
         commit.setSingleLine();
@@ -52,6 +56,7 @@ final class PaneHeadUsage implements PaneSection {
         details.addView(split);
         details.addView(last);
         details.addView(account.view());
+        root.addView(dir);
         root.addView(git);
         root.addView(commit);
         root.addView(toggle);
@@ -66,6 +71,9 @@ final class PaneHeadUsage implements PaneSection {
 
     @Override
     public void update(PaneInfo pane, long now) {
+        String folder = PaneHeadFormat.folder(pane.cwd);
+        dir.setText(folder);
+        dir.setVisibility(folder.isEmpty() ? View.GONE : View.VISIBLE);
         String gitLine = PaneHeadFormat.gitLabel(pane.raw.optJSONObject("git"), true);
         git.setText(gitLine == null ? "" : gitLine);
         git.setVisibility(gitLine == null ? View.GONE : View.VISIBLE);
