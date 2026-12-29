@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
@@ -100,9 +101,10 @@ final class PaneHeadActivity implements PaneSection {
         if (showTrack && tool != null) {
             SpannableStringBuilder s = new SpannableStringBuilder(tool.optString("name"));
             s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new ForegroundColorSpan(p.accentText), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             line.setText(s.append(' ').append(tool.optString("text")));
         } else {
-            line.setText(showTrack ? summary : "");
+            line.setText(showTrack ? coloured(summary) : "");
         }
         toolRow.setVisibility(line.getText().length() == 0 ? View.GONE : View.VISIBLE);
         pulse();
@@ -110,6 +112,29 @@ final class PaneHeadActivity implements PaneSection {
         for (int i = 0; jobList != null && i < jobList.length(); i++) addJob(jobList.optJSONObject(i));
         subs.removeAllViews();
         if (anySubs) addSubs(subList, pane.agent == null ? "agent" : pane.agent);
+    }
+
+    /** "working 12 min, idle 8 min" with each part in its status colour, bold. */
+    private CharSequence coloured(String summary) {
+        SpannableStringBuilder s = new SpannableStringBuilder(summary);
+        int from = 0;
+        for (String part : summary.split(", ")) {
+            int at = summary.indexOf(part, from);
+            from = at + part.length();
+            String status = PaneHeadBars.statusOf(part);
+            if (status == null || part.isEmpty()) continue;
+            s.setSpan(new ForegroundColorSpan(p.state(status)), at, from, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new StyleSpan(Typeface.BOLD), at, from, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return s;
+    }
+
+    /** The colour of a bar on the half-hour track: the pane's own status hue on a dark look, a saturated one on a light look. */
+    private int barColor(String status) {
+        if (p.dark) return "idle".equals(status) ? Palette.mix(p.state("idle"), p.surface, 0.45f) : p.state(status);
+        if ("working".equals(status)) return 0xFF14B8A6;
+        if ("idle".equals(status)) return 0xFF34D07A;
+        return "attention".equals(status) ? 0xFFF59E0B : 0xFFEF4444;
     }
 
     /** Breathes the dot while it shows and the device allows animation; a hidden dot or a device with animations off stays still. */
@@ -133,6 +158,7 @@ final class PaneHeadActivity implements PaneSection {
         String meta = (counted ? job.optInt("done") + "/" + job.optInt("total") : "") + (counted && !job.optString("elapsed").isEmpty() ? " \u00b7 " : "") + job.optString("elapsed");
         SpannableStringBuilder s = new SpannableStringBuilder(job.optString("kind"));
         s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(p.amber), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         s.append("  ").append(job.optString("label"));
         if (!meta.isEmpty()) s.append("  ").append(meta);
         jobs.addView(UiKit.text(host, s, 13, p.muted, false), UiKit.wide(host, 4));
@@ -145,18 +171,23 @@ final class PaneHeadActivity implements PaneSection {
         for (PaneHeadBars.Sub r : rows) if (r.working) going++;
         SpannableStringBuilder cap = new SpannableStringBuilder(agent);
         cap.setSpan(new StyleSpan(Typeface.BOLD), 0, cap.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        cap.setSpan(new ForegroundColorSpan(p.agent(agent)), 0, cap.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         cap.append(" spawned ").append(String.valueOf(rows.size())).append(rows.size() == 1 ? " sub-agent" : " sub-agents");
-        if (going > 0) cap.append(" \u00b7 ").append(String.valueOf(going)).append(" working");
+        if (going > 0) {
+            int at = cap.length();
+            cap.append(" \u00b7 ").append(String.valueOf(going)).append(" working");
+            cap.setSpan(new ForegroundColorSpan(p.state("working")), at, cap.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         subs.addView(UiKit.text(host, cap, 13, p.muted, false), UiKit.wide(host, 6));
         for (int i = 0; i < rows.size() && i < PaneHeadBars.SHOWN; i++) {
             PaneHeadBars.Sub r = rows.get(i);
-            TextView t = UiKit.text(host, r.name, 13, r.working ? p.state("working") : p.muted, false);
+            TextView t = UiKit.text(host, r.name, 13, r.working ? p.state("working") : p.ok, false);
             t.setContentDescription((r.working ? "working " : "finished ") + r.name);
             int box = PaneHeadMotion.SubDot.size(host);
             LinearLayout row = UiKit.row(host);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setPadding(UiKit.dp(host, 14f * r.depth), 0, 0, 0);
-            row.addView(new PaneHeadMotion.SubDot(host, r.working ? p.state("working") : p.muted, r.working), new LinearLayout.LayoutParams(box, box));
+            row.addView(new PaneHeadMotion.SubDot(host, r.working ? p.state("working") : p.ok, r.working), new LinearLayout.LayoutParams(box, box));
             row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             subs.addView(row);
         }
@@ -269,7 +300,7 @@ final class PaneHeadActivity implements PaneSection {
                 PaneHeadBars.Bar b = drawn.get(i);
                 boolean idle = "idle".equals(b.status);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(idle ? Palette.mix(p.state("idle"), p.surface, 0.45f) : p.state(b.status));
+                paint.setColor(barColor(b.status));
                 RectF rect = new RectF((float) (b.left / 100 * w), 0, (float) ((b.left + b.width) / 100 * w), h);
                 canvas.drawRoundRect(rect, r, r, paint);
                 boolean live = i == drawn.size() - 1 && b.status.equals(status) && !idle;

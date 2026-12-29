@@ -3,8 +3,8 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.view.Gravity;
 import android.view.View;
+import android.content.Context;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -12,7 +12,8 @@ import android.widget.TextView;
 /**
  * The web dashboard's header as one row of round glass buttons with line icons (App.tsx): pinned messages, Gemini notes
  * (an amber count of those waiting), Monitor, This PC, Devices, snooze, alerts, look and theme, and a last one for what
- * has no button of its own. The row scrolls sideways on a screen too narrow for ten.
+ * has no button of its own. The ten share the width equally and the circles shrink to fit, so none is cut off or needs a
+ * swipe to reach.
  */
 final class TopIconBar {
     interface Actions {
@@ -37,7 +38,10 @@ final class TopIconBar {
         void more(View anchor);
     }
 
-    final HorizontalScrollView view;
+    private static final int DISC_DP = 38;
+    private static final int GAP_DP = 3;
+
+    final LinearLayout view;
     private final Activity host;
     private final Palette p;
     private final LinearLayout row;
@@ -58,29 +62,48 @@ final class TopIconBar {
         add(R.drawable.ic_nav_palette, "Look", 0, v -> a.look());
         add(R.drawable.ic_nav_sun, "Aurora Glass on or off", 0, v -> a.theme());
         add(R.drawable.ic_nav_more, inbox > 0 ? "Inbox, Dashboard and more, " + inbox + " in the Inbox" : "Inbox, Dashboard and more", inbox, a::more);
-        view = new HorizontalScrollView(host);
-        view.setHorizontalScrollBarEnabled(false);
-        view.setFillViewport(true);
-        view.addView(row, new FrameLayout.LayoutParams(-1, -2));
+        view = row;
+    }
+
+    /** The circle's side: as wide as the cell allows less a gap, never more than `max`. */
+    static int discSize(int cell, int max, int gap) {
+        return Math.max(0, Math.min(max, cell - gap));
+    }
+
+    /** A round button's frame, always square: its width is what the cell gives, up to the full size. */
+    private static final class Disc extends FrameLayout {
+        private final int max;
+        private final int gap;
+
+        Disc(Context ctx, int max, int gap) {
+            super(ctx);
+            this.max = max;
+            this.gap = gap;
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int size = discSize(MeasureSpec.getSize(widthSpec), max, gap);
+            super.onMeasure(MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY));
+        }
     }
 
     private void add(int icon, String description, int badge, View.OnClickListener onClick) {
         FrameLayout cell = new FrameLayout(host);
-        cell.setMinimumWidth(UiKit.dp(host, 40));
         cell.setContentDescription(description);
         cell.setClickable(true);
         cell.setOnClickListener(onClick);
         // a hairline ring on glass; the 44dp cell is the touch target around the 38dp circle
         int ring = p.dark ? 0x55FFFFFF : p.border;
         ImageView circle = NavGlyph.icon(host, icon, p.text, 20);
-        FrameLayout disc = new FrameLayout(host);
+        FrameLayout disc = new Disc(host, UiKit.dp(host, DISC_DP), UiKit.dp(host, GAP_DP));
         disc.setBackground(UiKit.ripple(host, p, UiKit.shape(host, p.surface, ring, 1, 999), false, 999));
         disc.addView(circle);
-        cell.addView(disc, new FrameLayout.LayoutParams(UiKit.dp(host, 38), UiKit.dp(host, 38), Gravity.CENTER));
+        cell.addView(disc, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         TextView count = NavGlyph.badge(host, Gravity.TOP | Gravity.END);
         ((FrameLayout.LayoutParams) count.getLayoutParams()).setMargins(0, UiKit.dp(host, 1), UiKit.dp(host, 1), 0);
         NavGlyph.count(count, badge);
         cell.addView(count);
-        row.addView(cell, new LinearLayout.LayoutParams(-2, UiKit.dp(host, 44), 1f));
+        row.addView(cell, new LinearLayout.LayoutParams(0, UiKit.dp(host, 44), 1f));
     }
 }

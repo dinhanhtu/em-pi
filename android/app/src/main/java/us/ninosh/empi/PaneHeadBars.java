@@ -83,6 +83,13 @@ final class PaneHeadBars {
         return "attention".equals(status) ? "waiting for you" : status;
     }
 
+    /** The status one part of {@link #summary} ("working 12 min") is about, or null when it names none. */
+    static String statusOf(String part) {
+        if (part.startsWith("waiting for you")) return "attention";
+        for (String s : new String[] {"working", "idle"}) if (part.startsWith(s + " ")) return s;
+        return null;
+    }
+
     /** A flat idle strip says nothing; show it once something happened or runs now. */
     static boolean worthShowing(JSONArray segments, boolean running) {
         if (running) return true;
