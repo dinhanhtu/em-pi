@@ -64,7 +64,8 @@ final class PaneQueueForm {
         note = UiKit.text(host, "", 12, p.muted, false);
         error = UiKit.text(host, "", 13, p.bad, false);
         add = UiKit.button(host, p, "Queue message", UiKit.PRIMARY, v -> add());
-        Button clip = UiKit.button(host, p, "\uD83D\uDCCE", UiKit.PLAIN, v -> attach.pick());
+        Button clip = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> attach.pick());
+        clip.setText(UiKit.picture(host, R.drawable.ic_attach, p.text));
         clip.setContentDescription("Attach a picture or file");
         LinearLayout actions = UiKit.row(host);
         actions.addView(clip);

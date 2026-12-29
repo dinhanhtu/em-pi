@@ -138,7 +138,7 @@ final class PaneListBar {
 
     /** A chip that leads with a small picture; the picture is left out of what a screen reader says. */
     private TextView chip(String icon, String label, boolean pressed, View.OnClickListener l) {
-        TextView t = PaneListChips.chip(host, p, icon + "  " + label, pressed, l);
+        TextView t = PaneListChips.chip(host, p, UiKit.withIcon(p, icon, label, pressed), pressed, l);
         t.setContentDescription(label);
         return t;
     }
@@ -186,15 +186,15 @@ final class PaneListBar {
             cb.changed();
         }));
         if (!moreOpen) return;
-        filters.add(chip("\uD83D\uDCCC", "Pinned", false, v -> cb.openPins()));
-        filters.add(chip("\u2705", "Tasks", false, v -> cb.openTasks()));
-        filters.add(chip("\uD83D\uDD14", "Alerts", false, v -> cb.openAlerts()));
-        filters.add(chip("\u2728", GeminiNotesLogic.chipLabel(geminiWaiting), geminiWaiting > 0, v -> cb.openGeminiNotes()));
-        filters.add(chip("\uD83D\uDCC8", "Monitor", false, v -> cb.openMonitor()));
-        filters.add(chip("\uD83D\uDCBB", "This PC", false, v -> cb.openPc()));
-        filters.add(chip("\u2328\uFE0F", "Console", false, v -> cb.openConsole()));
-        filters.add(chip("\uD83D\uDD52", "Sessions", false, v -> cb.openSessions()));
-        filters.add(chip("\uD83D\uDCF1", "Devices", false, v -> cb.openDevices()));
+        filters.add(chip("\u2691", "Pinned", false, v -> cb.openPins()));
+        filters.add(chip("\u2713", "Tasks", false, v -> cb.openTasks()));
+        filters.add(chip("\u25C9", "Alerts", false, v -> cb.openAlerts()));
+        filters.add(chip("\u2726", GeminiNotesLogic.chipLabel(geminiWaiting), geminiWaiting > 0, v -> cb.openGeminiNotes()));
+        filters.add(chip("\u224B", "Monitor", false, v -> cb.openMonitor()));
+        filters.add(chip("\u25AD", "This PC", false, v -> cb.openPc()));
+        filters.add(chip("\u276F", "Console", false, v -> cb.openConsole()));
+        filters.add(chip("\u25F7", "Sessions", false, v -> cb.openSessions()));
+        filters.add(chip("\u25AF", "Devices", false, v -> cb.openDevices()));
         filters.add(chip("+ Project", false, v -> cb.openProjects()));
     }
 

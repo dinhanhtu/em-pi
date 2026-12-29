@@ -15,15 +15,19 @@ final class Card extends LinearLayout {
     /** Where a card's content goes. */
     final LinearLayout body;
     private final View stripe;
+    private final LayoutParams stripeLp;
 
     Card(Context ctx) {
         super(ctx);
         setOrientation(HORIZONTAL);
         setClipToOutline(true);
         stripe = new View(ctx);
-        addView(stripe, new LayoutParams(UiKit.dp(ctx, 4), ViewGroup.LayoutParams.MATCH_PARENT));
+        // a slim rounded bar inset from the card's edge; it stays on a loud card too, so a card does not change width
+        stripeLp = new LayoutParams(UiKit.dp(ctx, 4), ViewGroup.LayoutParams.MATCH_PARENT);
+        stripeLp.setMargins(UiKit.dp(ctx, 8), UiKit.dp(ctx, 14), 0, UiKit.dp(ctx, 14));
+        addView(stripe, stripeLp);
         body = UiKit.column(ctx);
-        int pad = UiKit.dp(ctx, 14);
+        int pad = UiKit.dp(ctx, 16);
         body.setPadding(pad, pad, pad, pad);
         addView(body, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     }
@@ -31,6 +35,9 @@ final class Card extends LinearLayout {
     /** Less padding for a one-line strip. */
     Card tight() {
         body.setPadding(UiKit.dp(getContext(), 12), UiKit.dp(getContext(), 4), UiKit.dp(getContext(), 8), UiKit.dp(getContext(), 4));
+        stripeLp.topMargin = UiKit.dp(getContext(), 8);
+        stripeLp.bottomMargin = UiKit.dp(getContext(), 8);
+        stripe.setLayoutParams(stripeLp);
         return this;
     }
 
@@ -45,10 +52,13 @@ final class Card extends LinearLayout {
             bg = new GradientDrawable();
             bg.setColor(fill);
         }
-        bg.setCornerRadius(UiKit.dp(ctx, 16));
-        bg.setStroke(UiKit.dp(ctx, loud ? 2 : 1), loud ? state : p.border);
+        bg.setCornerRadius(UiKit.dp(ctx, 20));
+        bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : p.border);
         setBackground(bg);
-        stripe.setBackgroundColor(Palette.mix(state, fill, p.k));
-        stripe.setVisibility(p.k > 0 && !loud ? VISIBLE : GONE);
+        GradientDrawable bar = new GradientDrawable();
+        bar.setColor(loud ? state : Palette.mix(state, fill, p.k));
+        bar.setCornerRadius(UiKit.dp(ctx, 2));
+        stripe.setBackground(bar);
+        stripe.setVisibility(p.k > 0 ? VISIBLE : GONE);
     }
 }

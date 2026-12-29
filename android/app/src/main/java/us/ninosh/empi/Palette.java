@@ -25,6 +25,8 @@ final class Palette {
     final int accent;
     final int accentFg;
     final int accentText;
+    /** The far end of the accent gradient: lime runs into this teal. */
+    final int accentEnd = 0xFF62CDBE;
     final int ok;
     final int warn;
     final int bad;
@@ -40,12 +42,12 @@ final class Palette {
         this.glass = glass;
         this.dark = wantDark || glass;
         this.k = tint;
-        bg = glass ? 0xFF0A0C0F : dark ? 0xFF090D12 : 0xFFEAF0F2;
+        bg = glass ? 0xFF070A0D : dark ? 0xFF090D12 : 0xFFEAF0F2;
         page = glass ? 0 : bg;
         // The web's translucent surface, already laid over its background.
         int plain = dark ? 0xFF152426 : 0xFFF7FAF5;
         sheet = glass ? 0xFF161B1F : plain;
-        surface = glass ? 0xA61A2024 : plain;
+        surface = glass ? 0x8C141A20 : plain;
         text = glass ? 0xFFF4F7F8 : dark ? 0xFFEDF1F5 : 0xFF12171E;
         muted = glass ? 0xFFB4BEC3 : dark ? 0xFF9DA8B6 : 0xFF4B5563;
         accent = 0xFFAFD472;
@@ -57,7 +59,7 @@ final class Palette {
         teal = dark ? 0xFF6DF0E4 : 0xFF1B7C83;
         amber = dark ? 0xFFFFC94D : 0xFF8A5A0F;
         blue = dark ? 0xFFB4C6FF : 0xFF34509B;
-        border = glass ? 0x40FFFFFF : mix(accentText, surface, 0.20f);
+        border = glass ? 0x21FFFFFF : mix(accentText, surface, 0.20f);
     }
 
     /** `top` laid over `base` with the given opacity. */
@@ -83,10 +85,11 @@ final class Palette {
         return accentText;
     }
 
-    /** A pane's state colour: attention warns, idle is ok, working is the web's red. */
+    /** A pane's state colour: attention warns, idle is ok, working is teal; red is kept for errors. */
     int state(String status) {
         if ("attention".equals(status)) return warn;
         if ("idle".equals(status)) return ok;
+        if ("working".equals(status)) return teal;
         return bad;
     }
 }

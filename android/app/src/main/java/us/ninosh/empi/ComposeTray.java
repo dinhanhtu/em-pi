@@ -21,10 +21,11 @@ final class ComposeTray {
             show(false);
             attach.add(picture.path, thumb);
         });
-        Button camera = UiKit.button(host, p, "\uD83D\uDCF7", UiKit.PLAIN, v -> {
+        Button camera = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> {
             show(false);
             attach.shoot();
         });
+        camera.setText(UiKit.picture(host, R.drawable.ic_camera, p.text));
         camera.setMinWidth(UiKit.dp(host, 44));
         camera.setContentDescription("Take a photo");
         tray = UiKit.row(host);

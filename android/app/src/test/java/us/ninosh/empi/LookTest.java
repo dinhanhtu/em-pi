@@ -51,7 +51,7 @@ public class LookTest {
         Palette p = new Palette(true, 1f);
         assertEquals(p.warn, p.state("attention"));
         assertEquals(p.ok, p.state("idle"));
-        assertEquals(p.bad, p.state("working"));
+        assertEquals(p.teal, p.state("working"));
         assertEquals(p.amber, p.agent("claude"));
         assertEquals(p.blue, p.agent("agy"));
         assertEquals(p.accentText, p.agent("omp"));

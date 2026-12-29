@@ -47,7 +47,7 @@ final class ComposeMic {
         this.store = store;
         recorder = new Recorder(host, () -> host.requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, PERMISSION_REQUEST));
         root = UiKit.row(host);
-        mic = UiKit.button(host, p, "\uD83C\uDF99", UiKit.PLAIN, v -> tap());
+        mic = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> tap());
         mic.setMinWidth(UiKit.dp(host, 44));
         mic.setContentDescription("Dictate");
         swap = UiKit.button(host, p, "W", UiKit.PLAIN, v -> {
@@ -101,7 +101,7 @@ final class ComposeMic {
         swap.setVisibility(whisper && gemini ? View.VISIBLE : View.GONE);
         swap.setText("whisper".equals(use()) ? "W" : "G");
         mic.setEnabled(!working);
-        mic.setText(working ? "\u2026" : recording ? "\u25A0" : "\uD83C\uDF99");
+        mic.setText(working ? "\u2026" : recording ? "\u25A0" : UiKit.picture(host, R.drawable.ic_mic, p.text));
         mic.setTextColor(recording ? p.bad : p.text);
         mic.setContentDescription(recording ? "Stop and transcribe" : "Dictate");
     }

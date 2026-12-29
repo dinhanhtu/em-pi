@@ -111,7 +111,8 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         line.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         line.addView(sendBtn, gap());
         LinearLayout tools = UiKit.row(host);
-        Button clip = UiKit.button(host, p, "\uD83D\uDCCE", UiKit.PLAIN, v -> attach.pick());
+        Button clip = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> attach.pick());
+        clip.setText(UiKit.picture(host, R.drawable.ic_attach, p.text));
         clip.setMinWidth(UiKit.dp(host, 44));
         clip.setContentDescription("Attach a picture or file");
         keys = mods == null ? null : new PaneKeysDock(host, p, mods, false, keySent);

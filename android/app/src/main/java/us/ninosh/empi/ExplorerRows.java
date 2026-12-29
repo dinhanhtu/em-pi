@@ -19,7 +19,7 @@ final class ExplorerRows {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setOnClickListener(v -> tap.run());
         row.setContentDescription((dir ? "Folder " : "File ") + name);
-        TextView icon = UiKit.text(host, dir ? "\uD83D\uDCC1" : "\uD83D\uDCC4", 16, dir ? p.accentText : p.muted, true);
+        TextView icon = UiKit.text(host, dir ? "\u25A4\uFE0E" : "\u25AB\uFE0E", 16, dir ? p.accentText : p.muted, true);
         icon.setMinWidth(UiKit.dp(host, 28));
         row.addView(icon);
         TextView label = UiKit.text(host, name, 14, p.text, dir);

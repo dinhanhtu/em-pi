@@ -1,9 +1,15 @@
 package us.ninosh.empi;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
+import android.text.Spannable;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -20,6 +26,28 @@ final class UiKit {
     static final int PLAIN = 2;
 
     private UiKit() {}
+
+    /**
+     * A label led by a one-colour symbol. The symbol is text, so it never turns into a coloured emoji (the text-style
+     * selector is added to it); it takes the accent colour unless the pill behind it is already filled.
+     */
+    static CharSequence withIcon(Palette p, String icon, String label, boolean filled) {
+        String lead = icon + "\uFE0E";
+        SpannableString s = new SpannableString(lead + "  " + label);
+        if (!filled) s.setSpan(new ForegroundColorSpan(p.accentText), 0, lead.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    /** A one-colour vector picture as the whole label of an icon-only button; `color` tints it. */
+    static CharSequence picture(Context ctx, int res, int color) {
+        android.graphics.drawable.Drawable d = ctx.getDrawable(res).mutate();
+        d.setTint(color);
+        int size = dp(ctx, 20);
+        d.setBounds(0, 0, size, size);
+        SpannableString s = new SpannableString("\u200B");
+        s.setSpan(new IconSpan(d), 0, 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
 
     static int dp(Context ctx, float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
@@ -42,10 +70,19 @@ final class UiKit {
         return d;
     }
 
+    /** `content` under a press ripple clipped to the same rounded shape; the ripple is dark on a filled accent, else a light or dark veil. */
+    static Drawable ripple(Context ctx, Palette p, Drawable content, boolean onAccent, float radiusDp) {
+        int color = onAccent ? 0x33000000 : p.dark ? 0x26FFFFFF : 0x1A000000;
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(dp(ctx, radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(color), content, mask);
+    }
+
     /** The filled accent of a pressed chip or a primary button: lime into teal as the web's accent pills, plain at tint 0. */
     static GradientDrawable accentFill(Context ctx, Palette p, float radiusDp) {
         if (p.k <= 0) return shape(ctx, p.accent, p.accent, 0, radiusDp);
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {p.accent, 0xFF62CDBE});
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {p.accent, p.accentEnd});
         d.setCornerRadius(dp(ctx, radiusDp));
         return d;
     }
@@ -80,13 +117,13 @@ final class UiKit {
         int pad = dp(ctx, glyph ? 4 : 16);
         b.setPadding(pad, 0, pad, 0);
         if (style == PRIMARY) {
-            b.setBackground(accentFill(ctx, p, 999));
+            b.setBackground(ripple(ctx, p, accentFill(ctx, p, 999), true, 999));
             b.setTextColor(p.accentFg);
         } else if (style == DANGER) {
-            b.setBackground(shape(ctx, p.wash(p.bad, 0.18f), p.bad, 1, 999));
+            b.setBackground(ripple(ctx, p, shape(ctx, p.wash(p.bad, 0.18f), p.bad, 1, 999), false, 999));
             b.setTextColor(p.bad);
         } else {
-            b.setBackground(shape(ctx, p.surface, p.border, 1, 999));
+            b.setBackground(ripple(ctx, p, shape(ctx, p.surface, p.border, 1, 999), false, 999));
             b.setTextColor(p.text);
         }
         b.setOnClickListener(onClick);
@@ -100,7 +137,7 @@ final class UiKit {
         t.setIncludeFontPadding(false);
         t.setMinWidth(dp(ctx, 44));
         t.setMinHeight(dp(ctx, 44));
-        t.setBackground(shape(ctx, p.surface, p.border, 1, 999));
+        t.setBackground(ripple(ctx, p, shape(ctx, p.surface, p.border, 1, 999), false, 999));
         t.setContentDescription(description);
         t.setClickable(true);
         t.setOnClickListener(onClick);
@@ -112,6 +149,7 @@ final class UiKit {
         TextView t = text(ctx, label, 12, p.k > 0 || keepHue ? hue : p.muted, true);
         int fill = p.k > 0 ? p.wash(hue, 0.30f) : Palette.mix(p.accentText, p.surface, 0.10f);
         t.setBackground(shape(ctx, fill, fill, 0, 999));
+        t.setLetterSpacing(0.02f);
         t.setPadding(dp(ctx, 9), dp(ctx, 3), dp(ctx, 9), dp(ctx, 3));
         return t;
     }
