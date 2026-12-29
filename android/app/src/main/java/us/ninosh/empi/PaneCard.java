@@ -69,7 +69,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         info.addView(usage.view());
         activity = new PaneHeadActivity(host, p);
         info.addView(activity.view());
-        prompt = UiKit.text(host, "", 14, p.text, false);
+        prompt = UiKit.text(host, "", 14, p.text, true);
         prompt.setMaxLines(3);
         prompt.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(prompt, UiKit.wide(host, 6));
@@ -109,18 +109,17 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     void update(PaneInfo next, long now) {
         pane = next;
         boolean needs = next.needsYou();
-        card.style(p, p.state(next.status), needs ? 0.12f : 0.25f, needs);
+        card.pane(p, p.state(next.status), needs);
         title.setText(next.title());
         status();
 
         sub.removeAllViews();
-        if (next.agent != null) sub.addView(UiKit.chip(host, p, next.agent, p.agent(next.agent), false));
         StringBuilder line = new StringBuilder();
         if (next.name != null && !next.name.isEmpty() && !next.project().isEmpty()) line.append(next.project()).append(" \u00b7 ");
         if (next.runStart > 0 && "working".equals(next.status)) line.append("running ").append(PaneOrder.timeAgo(next.runStart, now));
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
         TextView meta = UiKit.text(host, line, 13, p.muted, false);
-        sub.addView(meta, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, next.agent != null ? UiKit.dp(host, 8) : 0, 0, 0, 0));
+        sub.addView(meta);
 
         // an unnamed pane shows the session title under its project name (PaneHeadNotes), so only a real prompt or the screen's last line goes here
         String said = next.lastPrompt != null && !next.lastPrompt.isEmpty() ? next.lastPrompt : next.lastLine();
@@ -141,12 +140,13 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     /** The status word depends on whether a permission dialog is on screen, which the approval section finds out on its own. */
     private void status() {
         head.removeViews(1, head.getChildCount() - 1);
-        TextView chip = UiKit.chip(host, p, PaneOrder.statusLabel(pane, approval.isOpen()), p.state(pane.status), pane.needsYou());
+        if (pane.agent != null) head.addView(UiKit.chip(host, p, pane.agent, p.agent(pane.agent), false), UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 6), 0, 0, 0));
+        TextView chip = UiKit.chip(host, p, "\u25CF " + PaneOrder.statusLabel(pane, approval.isOpen()), p.state(pane.status), pane.needsYou());
         if (pane.needsYou()) {
             chip.setOnClickListener(v -> cb.popup(pane.id));
             chip.setContentDescription("Open notification options full screen");
         }
-        head.addView(chip);
+        head.addView(chip, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 6), 0, 0, 0));
     }
 
     /** The card left the list: no more polling, microphone or timers. */

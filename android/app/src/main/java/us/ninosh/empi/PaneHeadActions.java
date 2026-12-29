@@ -78,7 +78,10 @@ final class PaneHeadActions implements PaneSection {
             }
         });
         root.addView(error);
-        root.addView(summary);
+        // one compact dark-glass pill under the card, not a full-width button
+        summary.setBackground(UiKit.shape(host, p.surface, p.border, 1, 999));
+        summary.setPadding(UiKit.dp(host, 16), 0, UiKit.dp(host, 16), 0);
+        root.addView(summary, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.addView(flow, UiKit.wide(host, 0));
         root.addView(nameBox.view(), UiKit.wide(host, 0));
         setExpanded(false);

@@ -36,6 +36,12 @@ final class Look {
         return Session.prefs(ctx).getBoolean(GLASS_KEY, true);
     }
 
+    /** The top bar's sun: Aurora Glass off to the stored web look, or on again. */
+    static void toggleGlass(Context ctx) {
+        if (glass(ctx)) set(ctx, get(ctx));
+        else Session.prefs(ctx).edit().putBoolean(GLASS_KEY, true).apply();
+    }
+
     /** The picker index the native screens are showing: the web look, or {@link #AURORA}. */
     static int selected(Context ctx) {
         return glass(ctx) ? AURORA : get(ctx);

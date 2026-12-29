@@ -12,9 +12,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.window.OnBackInvokedDispatcher;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 
 import java.util.Collections;
@@ -36,8 +34,9 @@ public final class NativeHomeActivity extends Activity {
     private AuroraView aurora;
     private LinearLayout root;
     private LinearLayout bar;
-    /** The tabs themselves: one line each, the row scrolling sideways when they are wider than the screen. */
-    private LinearLayout tabRow;
+    /** The four fixed tabs and the quota line under them. */
+    private LinearLayout dock;
+    private QuotaStrip quota;
     private FrameLayout content;
     private PanesScreen panes;
     private InboxScreen inbox;
@@ -51,6 +50,7 @@ public final class NativeHomeActivity extends Activity {
     private SessionsScreen sessions;
     private SessionScreen session;
     private boolean barBeforeSession;
+    private boolean dockBeforeSession;
     private MonitorScreen monitor;
     private PcScreen pc;
     private ConsoleScreen console;
@@ -92,15 +92,14 @@ public final class NativeHomeActivity extends Activity {
         bar = UiKit.row(this);
         int pad = UiKit.dp(this, 8);
         bar.setPadding(pad, pad, pad, pad / 2);
-        tabRow = UiKit.row(this);
-        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
-        tabScroll.setHorizontalScrollBarEnabled(false);
-        tabScroll.setFillViewport(true);
-        tabScroll.addView(tabRow);
-        bar.addView(tabScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.addView(bar);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        dock = UiKit.column(this);
+        dock.setPadding(pad, pad / 2, pad, pad / 4);
+        quota = new QuotaStrip(this, p);
+        dock.addView(quota.view());
+        root.addView(dock);
 
         panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
             @Override
@@ -501,6 +500,7 @@ public final class NativeHomeActivity extends Activity {
         Usage.resume();
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
+        quota.start();
         if (sessionOpen()) session.show();
         else showTop();
     }
@@ -572,6 +572,7 @@ public final class NativeHomeActivity extends Activity {
     protected void onPause() {
         resumed = false;
         Usage.pause();
+        quota.stop();
         hideAll();
         panes.stopSteward();
         super.onPause();
@@ -677,6 +678,7 @@ public final class NativeHomeActivity extends Activity {
         paneConsole.relook(p);
         git.relook(p);
         explorer.relook(p);
+        quota.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
         // the rebuilt pane page was added last, so it would sit over an open Git page
@@ -703,40 +705,98 @@ public final class NativeHomeActivity extends Activity {
         }
     }
 
-    /** The top bar; made again only when a label or the selection changed, so a poll does not flicker it. */
+    /** The top icon bar and the bottom dock; made again only when a count or the selection changed, so a poll does not flicker them. */
     private void tabs() {
-        String panesLabel = label("Panes", panes.badge());
-        String inboxLabel = label("Inbox", inbox.badge());
+        int tab = dockTab();
         boolean classic = ClassicApp.on(this);
-        String key = panesLabel + "|" + inboxLabel + "|" + (current == panes) + "|" + (current == stats) + "|" + classic;
+        int waiting = panes.badge();
+        int gemini = panes.geminiWaiting();
+        int unread = inbox.badge();
+        String key = waiting + "|" + gemini + "|" + unread + "|" + tab + "|" + classic;
         if (key.equals(barKey)) return;
         barKey = key;
-        tabRow.removeAllViews();
-        tab("\u25A3", panesLabel, current == panes, v -> select(panes));
-        tab("\u25A4", inboxLabel, current == inbox, v -> select(inbox));
-        tab("\u25A5", "Stats", current == stats, v -> select(stats));
-        tab("\u2295", "Dashboard", false, v -> openDashboard(null, null));
-        tab("\u25D0", "Look", false, v -> Look.pick(this, this::applyLook));
-        tab(classic ? "\u2726" : "\u25F7", classic ? "New app" : "Old app", false, v -> {
-            ClassicApp.set(this, !classic);
-            barKey = "";
-            tabs();
-            if (!classic) ClassicApp.open(this, new Intent());
-        });
+        bar.removeAllViews();
+        bar.addView(new TopIconBar(this, p, new TopIconBar.Actions() {
+            @Override
+            public void pins() {
+                openPins();
+            }
+
+            @Override
+            public void gemini() {
+                openGeminiNotes();
+            }
+
+            @Override
+            public void monitor() {
+                openMonitor();
+            }
+
+            @Override
+            public void pc() {
+                openPc();
+            }
+
+            @Override
+            public void devices() {
+                openDevices();
+            }
+
+            @Override
+            public void snooze(View anchor) {
+                ChromeMenus.snooze(NativeHomeActivity.this, anchor);
+            }
+
+            @Override
+            public void alerts() {
+                openAlerts();
+            }
+
+            @Override
+            public void look() {
+                Look.pick(NativeHomeActivity.this, NativeHomeActivity.this::applyLook);
+            }
+
+            @Override
+            public void theme() {
+                Look.toggleGlass(NativeHomeActivity.this);
+                applyLook();
+            }
+
+            @Override
+            public void more(View anchor) {
+                ChromeMenus.more(NativeHomeActivity.this, anchor, unread, classic, () -> select(inbox), () -> openDashboard(null, null), () -> {
+                    ClassicApp.set(NativeHomeActivity.this, !classic);
+                    barKey = "";
+                    tabs();
+                    if (!classic) ClassicApp.open(NativeHomeActivity.this, new Intent());
+                });
+            }
+        }, gemini, unread).view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        if (dock.getChildCount() > 1) dock.removeViewAt(0);
+        dock.addView(new BottomDock(this, p, tab, waiting, this::dockPicked).view, 0);
     }
 
-    private static String label(String name, int badge) {
-        return badge > 0 ? name + " " + badge : name;
+    /** Which dock tab is open, or -1 on the Inbox. */
+    private int dockTab() {
+        if (sessionsOpen()) return BottomDock.SESSIONS;
+        if (tasksOpen()) return BottomDock.TASKS;
+        return current == panes ? BottomDock.PANES : current == stats ? BottomDock.STATS : -1;
     }
 
-    private void tab(String icon, String label, boolean selected, View.OnClickListener onClick) {
-        Button b = UiKit.button(this, p, label, selected ? UiKit.PRIMARY : UiKit.PLAIN, onClick);
-        b.setText(UiKit.withIcon(p, icon, label, selected));
-        b.setContentDescription(label);
-        b.setSingleLine(true);
-        b.setTextSize(14);
-        LinearLayout.LayoutParams l = UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 3), 0, UiKit.dp(this, 3), 0);
-        tabRow.addView(b, l);
+    private void dockPicked(int tab) {
+        if (tab == dockTab()) return;
+        closeOverlays();
+        if (tab == BottomDock.SESSIONS) openSessions();
+        else if (tab == BottomDock.TASKS) openTasks();
+        else if (current != (tab == BottomDock.PANES ? panes : stats)) select(tab == BottomDock.PANES ? panes : stats);
+        else tabs();
+    }
+
+    /** Shows or hides the top bar and the dock together, for a screen that takes the whole window. */
+    private void chrome(int visibility) {
+        bar.setVisibility(visibility);
+        dock.setVisibility(visibility);
     }
 
     private void openPane(String id) {
@@ -751,7 +811,7 @@ public final class NativeHomeActivity extends Activity {
     private void openPins() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         pins.view().setVisibility(View.VISIBLE);
         Usage.screen("pins");
         if (resumed) pins.show();
@@ -786,7 +846,7 @@ public final class NativeHomeActivity extends Activity {
     private void openMonitor() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         monitor.view().setVisibility(View.VISIBLE);
         Usage.screen("monitor");
         if (resumed) monitor.show();
@@ -795,7 +855,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeMonitor() {
         monitor.hide();
         monitor.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -882,7 +942,7 @@ public final class NativeHomeActivity extends Activity {
     private void openConsole() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         console.view().setVisibility(View.VISIBLE);
         Usage.screen("console");
         if (resumed) console.show();
@@ -891,7 +951,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeConsole() {
         console.hide();
         console.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -905,7 +965,7 @@ public final class NativeHomeActivity extends Activity {
     private void openPc() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         pc.view().setVisibility(View.VISIBLE);
         Usage.screen("pc");
         if (resumed) pc.show();
@@ -914,7 +974,7 @@ public final class NativeHomeActivity extends Activity {
     private void closePc() {
         pc.hide();
         pc.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -928,7 +988,8 @@ public final class NativeHomeActivity extends Activity {
     private void openSession(String id) {
         if (!sessionOpen()) {
             barBeforeSession = bar.getVisibility() == View.VISIBLE;
-            bar.setVisibility(View.GONE);
+            dockBeforeSession = dock.getVisibility() == View.VISIBLE;
+            chrome(View.GONE);
         }
         hideAll();
         session.view().setVisibility(View.VISIBLE);
@@ -942,6 +1003,7 @@ public final class NativeHomeActivity extends Activity {
         session.close();
         session.view().setVisibility(View.GONE);
         if (barBeforeSession) bar.setVisibility(View.VISIBLE);
+        if (dockBeforeSession) dock.setVisibility(View.VISIBLE);
         Usage.screen(sessionsOpen() ? "sessions" : pane != null ? "pane" : screenName());
         if (resumed) showTop();
     }
@@ -955,6 +1017,7 @@ public final class NativeHomeActivity extends Activity {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
+        tabs();
         sessions.view().setVisibility(View.VISIBLE);
         Usage.screen("sessions");
         if (resumed) sessions.show();
@@ -964,6 +1027,7 @@ public final class NativeHomeActivity extends Activity {
         sessions.hide();
         sessions.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
+        tabs();
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -977,7 +1041,7 @@ public final class NativeHomeActivity extends Activity {
     private void openDevices() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         devices.view().setVisibility(View.VISIBLE);
         Usage.screen("devices");
         if (resumed) devices.show();
@@ -995,7 +1059,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeDevices() {
         devices.hide();
         devices.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -1009,7 +1073,7 @@ public final class NativeHomeActivity extends Activity {
     private void openAlerts() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         alerts.view().setVisibility(View.VISIBLE);
         Usage.screen("alerts");
         if (resumed) alerts.show();
@@ -1018,7 +1082,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeAlerts() {
         alerts.hide();
         alerts.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -1032,7 +1096,7 @@ public final class NativeHomeActivity extends Activity {
     private void openGeminiNotes() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         geminiNotes.view().setVisibility(View.VISIBLE);
         Usage.screen("gemini");
         if (resumed) geminiNotes.show();
@@ -1041,7 +1105,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeGeminiNotes() {
         geminiNotes.hide();
         geminiNotes.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -1056,6 +1120,7 @@ public final class NativeHomeActivity extends Activity {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
+        tabs();
         tasks.view().setVisibility(View.VISIBLE);
         Usage.screen("tasks");
         if (resumed) tasks.show();
@@ -1065,6 +1130,7 @@ public final class NativeHomeActivity extends Activity {
         tasks.hide();
         tasks.view().setVisibility(View.GONE);
         bar.setVisibility(View.VISIBLE);
+        tabs();
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -1074,7 +1140,7 @@ public final class NativeHomeActivity extends Activity {
     private void openProjects() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         projects.view().setVisibility(View.VISIBLE);
         Usage.screen("projects");
         if (resumed) projects.show();
@@ -1083,7 +1149,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeProjects() {
         projects.hide();
         projects.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -1093,7 +1159,7 @@ public final class NativeHomeActivity extends Activity {
         pins.hide();
         pins.release();
         pins.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
         if (resumed) current.show();
@@ -1147,7 +1213,7 @@ public final class NativeHomeActivity extends Activity {
         panes.view().setVisibility(View.GONE);
         inbox.view().setVisibility(View.GONE);
         stats.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        chrome(View.GONE);
         content.addView(pane.view());
         Usage.screen("pane");
         if (resumed) pane.show();
@@ -1158,7 +1224,7 @@ public final class NativeHomeActivity extends Activity {
         pane.release();
         content.removeView(pane.view());
         pane = null;
-        bar.setVisibility(View.VISIBLE);
+        chrome(View.VISIBLE);
         select(current);
     }
 

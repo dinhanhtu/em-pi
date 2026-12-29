@@ -5,6 +5,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -58,17 +59,26 @@ final class SystemStripView {
             return;
         }
         view.setVisibility(View.VISIBLE);
-        Card card = new Card(host).tight();
-        card.style(p, p.teal, 0.12f, false);
+        Card card = new Card(host).pill(p);
         TextView line = UiKit.text(host, summary(), 14, p.text, false);
-        line.setPadding(0, UiKit.dp(host, 6), 0, UiKit.dp(host, 6));
-        line.setOnClickListener(v -> {
+        line.setSingleLine(true);
+        line.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.setPadding(0, UiKit.dp(host, 8), 0, UiKit.dp(host, 8));
+        View.OnClickListener toggle = v -> {
             open = !open;
             PaneListPrefs.setFlag(host, PaneListPrefs.SYSTEM_OPEN, open);
             draw();
-        });
+        };
+        line.setOnClickListener(toggle);
         line.setContentDescription("Host battery, CPU, memory and disk. " + (open ? "Hide the host details" : "Show battery, CPU, RAM and disk"));
-        card.body.addView(line);
+        ImageView chevron = NavGlyph.button(host, R.drawable.ic_nav_chevron, p.muted, toggle);
+        chevron.setRotation(open ? 90 : 0);
+        chevron.setContentDescription(open ? "Hide the host details" : "Show battery, CPU, RAM and disk");
+        LinearLayout head = UiKit.row(host);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(line, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(chevron);
+        card.body.addView(head);
         if (open) {
             if (info.battery != null) {
                 long min = info.battery.optLong("minutesLeft", 0);
@@ -107,7 +117,6 @@ final class SystemStripView {
             s.append(parts.get(i).text);
             if (parts.get(i).tone != 0) s.setSpan(new ForegroundColorSpan(color(parts.get(i).tone)), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        s.append(open ? "  \u25b4" : "  \u25be");
         return s;
     }
 

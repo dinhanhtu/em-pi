@@ -139,6 +139,11 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         return PaneOrder.waiting(panes);
     }
 
+    /** How many notes wait for Chat Gemini, for the top bar's sparkle. */
+    int geminiWaiting() {
+        return bar.geminiWaiting();
+    }
+
     /** Leaving the Panes tab: nothing is read aloud or recorded, a report still being written is dropped, and the full-screen popup closes. */
     void stopSteward() {
         if (desk != null) desk.stop();
@@ -260,7 +265,10 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     @Override
     protected void fetch() {
         Bg.run(host, () -> GeminiNotesLogic.waiting(NativeApi.get(host, "/api/gemini-notes?count=1")), (n, none) -> {
-            if (n != null && n >= 0 && bar.geminiWaiting(n)) render();
+            if (n != null && n >= 0 && bar.geminiWaiting(n)) {
+                render();
+                badgeChanged.run();
+            }
         });
         Bg.run(host, () -> PaneInfo.parse(NativeApi.get(host, "/api/panes")), (read, e) -> {
             if (read != null) {

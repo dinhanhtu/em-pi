@@ -2,6 +2,7 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.content.Context;
+import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -13,8 +14,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The message box of a pane card (web Composer): reply-mode chips, the box with ghost text from recent messages, @project
- * chips, attachments (a file, or the camera and recent pictures behind "+"), Later, saved messages, dictation and Send. A
+ * The message box of a pane card (web Composer): the box with ghost text from recent messages, @project
+ * chips, a reply-mode button, attachments (a file, or the camera and recent pictures behind "+"), Later, saved messages, dictation and Send. A
  * refused send keeps the text and shows the server's words. The draft is kept per pane on this phone. On the pane page the box is
  * made with a {@link PaneKeysMods}: it then has a Keys button that opens the quick keys under it ({@link PaneKeysDock}), and a letter
  * typed with Ctrl or Alt armed is sent as that chord instead of landing in the box. {@link #onSent} tells the page a message went out.
@@ -36,7 +37,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final String draftPrefix;
     private final ComposeStore store;
     private final LinearLayout root;
-    private final ComposeModeChips chips;
+    private final ComposeModeButton modeBtn;
     private final ComposeField field;
     private final Button sendBtn;
     private final TextView hit;
@@ -81,7 +82,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         this.draftPrefix = draftPrefix;
         store = new ComposeStore(host);
         root = UiKit.column(host);
-        chips = new ComposeModeChips(host, p, this::pickMode);
+        modeBtn = new ComposeModeButton(host, p, this::pickMode);
         field = new ComposeField(host, p, "");
         field.recent(store.recent());
         field.changed(this::typed);
@@ -107,23 +108,37 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         snippets = new ComposeSnippets(host, p, store, this);
         check = new ComposeCheckView(host, p, () -> field.getText().toString(), this::fix);
         field.onCheck(check::run);
-        LinearLayout line = UiKit.row(host);
-        line.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        line.addView(sendBtn, gap());
         LinearLayout tools = UiKit.row(host);
         Button clip = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> attach.pick());
         clip.setText(UiKit.picture(host, R.drawable.ic_attach, p.text));
         clip.setMinWidth(UiKit.dp(host, 44));
         clip.setContentDescription("Attach a picture or file");
+        clip.setBackground(null);
+        tray.plus().setBackground(null);
+        // one dark inset box: the text above, the reply mode at its left and the attach buttons at its right; Send stays outside it
+        field.setBackground(null);
+        LinearLayout under = UiKit.row(host);
+        under.setGravity(Gravity.CENTER_VERTICAL);
+        under.setPadding(UiKit.dp(host, 8), 0, UiKit.dp(host, 4), UiKit.dp(host, 6));
+        under.addView(modeBtn.view());
+        under.addView(new View(host), new LinearLayout.LayoutParams(0, 1, 1f));
+        under.addView(clip);
+        under.addView(tray.plus());
+        LinearLayout inputBox = UiKit.column(host);
+        inputBox.setBackground(UiKit.shape(host, p.dark ? Palette.mix(0xFF000000, p.surface, 0.4f) : p.sheet, p.border, 1, 22));
+        inputBox.addView(field, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        inputBox.addView(under, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout line = UiKit.row(host);
+        line.setGravity(Gravity.BOTTOM);
+        line.addView(inputBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(sendBtn, gap());
         keys = mods == null ? null : new PaneKeysDock(host, p, mods, false, keySent);
-        tools.addView(tray.plus());
-        if (keys != null) tools.addView(keys.toggle(), gap());
-        tools.addView(clip, gap());
-        tools.addView(later, gap());
+        if (keys != null) tools.addView(keys.toggle());
+        if (keys != null) tools.addView(later, gap());
+        else tools.addView(later);
         tools.addView(check.button(), gap());
         tools.addView(snippets.button(), gap());
         tools.addView(mic.view(), gap());
-        root.addView(chips.view());
         root.addView(line, UiKit.wide(host, 6));
         root.addView(hit, UiKit.wide(host, 4));
         root.addView(at.view, UiKit.wide(host, 6));
@@ -158,7 +173,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
 
     private void pickMode(String mode) {
         if (pane != null) store.setMode(pane.id, mode);
-        chips.show(mode);
+        modeBtn.show(mode);
     }
 
     private LinearLayout.LayoutParams gap() {
@@ -209,7 +224,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
             restoredFor = next.id;
             quietly(() -> field.setText(store.draft(draftPrefix + next.id, now)));
             check.reset();
-            chips.show(store.mode(next.id));
+            modeBtn.show(store.mode(next.id));
         }
         field.setHint(next.needsYou() ? "Reply to " + next.title() : "Message " + next.title());
         field.recent(store.recent());

@@ -2,7 +2,6 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -41,7 +40,6 @@ final class PaneReplyFoot implements PaneSection {
         this.host = host;
         this.reply = reply;
         row = UiKit.row(host);
-        row.setGravity(Gravity.END);
         pin = UiKit.button(host, p, "Pin", UiKit.PLAIN, v -> togglePin());
         vi = UiKit.button(host, p, "VI", UiKit.PLAIN, v -> toggleVi());
         speaker = Speaker.shared(host);
@@ -49,10 +47,8 @@ final class PaneReplyFoot implements PaneSection {
         Button copy = PaneReplyCopy.button(host, p, "Copy", reply::text);
         // the flat text buttons the web puts under a reply, and the transcript bubbles already use
         for (Button b : new Button[] {pin, vi, speak, copy}) PaneTxFoot.quiet(host, p, b);
-        row.addView(pin);
-        row.addView(vi);
-        row.addView(speak);
-        row.addView(copy);
+        // evenly spaced across the card, as the web's foot is
+        for (Button b : new Button[] {pin, vi, speak, copy}) row.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setVisibility(View.GONE);
         speaker.listen(speakerListener);
     }

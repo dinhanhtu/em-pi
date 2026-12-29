@@ -3,7 +3,7 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.text.TextUtils;
 import android.view.View;
-import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,8 +30,8 @@ final class StewardDesk {
     private final Card card;
     private final TextView summary;
     private final TextView hint;
-    private final Button speaker;
-    private final Button chevron;
+    private final ImageView speaker;
+    private final ImageView chevron;
     private final LinearLayout needs;
     private final TextView report;
     private boolean open;
@@ -50,8 +50,7 @@ final class StewardDesk {
         cards = new StewardCards(host, p, app::openPane);
         talk = new StewardTalk(host, p, app, voice, this::ask, () -> ask(""));
         view = UiKit.column(host);
-        card = new Card(host).tight();
-        card.style(p, p.accent, 0.12f, false);
+        card = new Card(host).pill(p);
         view.addView(card);
 
         summary = UiKit.text(host, "", 15, p.text, true);
@@ -61,9 +60,10 @@ final class StewardDesk {
         words.addView(hint);
         words.setOnClickListener(v -> toggleOpen());
         words.setContentDescription("Steward for all panes");
-        speaker = UiKit.button(host, p, "", UiKit.PLAIN, v -> voice.toggle(readable()));
-        chevron = UiKit.button(host, p, "", UiKit.PLAIN, v -> toggleOpen());
+        speaker = NavGlyph.button(host, R.drawable.ic_nav_speaker, p.text, v -> voice.toggle(readable()));
+        chevron = NavGlyph.button(host, R.drawable.ic_nav_chevron, p.muted, v -> toggleOpen());
         LinearLayout head = UiKit.row(host);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
         head.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(speaker);
         head.addView(chevron);
@@ -156,9 +156,9 @@ final class StewardDesk {
         hint.setText(h);
         hint.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
         speaker.setVisibility(voice.available() ? View.VISIBLE : View.GONE);
-        speaker.setText(voice.reading() ? "Stop reading" : "Read aloud");
+        speaker.setColorFilter(voice.reading() ? p.accentText : p.text);
         speaker.setContentDescription(voice.reading() ? "Stop reading" : "Read the report aloud");
-        chevron.setText(open ? "\u25b2" : "\u25bc");
+        chevron.setRotation(open ? 90 : 0);
         chevron.setContentDescription(open ? "Hide the steward's controls" : "Show the steward's controls");
         talk.view.setVisibility(open ? View.VISIBLE : View.GONE);
     }

@@ -55,9 +55,44 @@ final class Card extends LinearLayout {
         bg.setCornerRadius(UiKit.dp(ctx, 20));
         bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : p.border);
         setBackground(bg);
+        edge(p, state, fill, loud);
+    }
+
+    /** A one-line translucent strip with fully rounded ends and no state edge (the system and steward rows under the top bar). */
+    Card pill(Palette p) {
+        Context ctx = getContext();
+        stripe.setVisibility(GONE);
+        body.setPadding(UiKit.dp(ctx, 16), UiKit.dp(ctx, 2), UiKit.dp(ctx, 8), UiKit.dp(ctx, 2));
+        setBackground(UiKit.shape(ctx, p.surface, p.border, 1, 22));
+        return this;
+    }
+
+    /**
+     * A pane's card: a green wash at the top that darkens toward the bottom, a lime hairline and a crisp edge in the pane's
+     * state colour. `loud` (the pane needs the person) swaps the hairline for a coloured border.
+     */
+    void pane(Palette p, int state, boolean loud) {
+        Context ctx = getContext();
+        int fill = p.surface;
+        GradientDrawable bg;
+        if (p.k > 0) {
+            int bottom = p.dark ? Palette.mix(0xFF000000, fill, 0.3f) : fill;
+            bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {p.wash(p.accent, 0.22f), bottom});
+        } else {
+            bg = new GradientDrawable();
+            bg.setColor(fill);
+        }
+        bg.setCornerRadius(UiKit.dp(ctx, 22));
+        int hairline = p.k > 0 ? Palette.mix(p.accent, fill, 0.32f) : p.border;
+        bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : hairline);
+        setBackground(bg);
+        edge(p, state, fill, true);
+    }
+
+    private void edge(Palette p, int state, int fill, boolean loud) {
         GradientDrawable bar = new GradientDrawable();
         bar.setColor(loud ? state : Palette.mix(state, fill, p.k));
-        bar.setCornerRadius(UiKit.dp(ctx, 2));
+        bar.setCornerRadius(UiKit.dp(getContext(), 2));
         stripe.setBackground(bar);
         stripe.setVisibility(p.k > 0 ? VISIBLE : GONE);
     }

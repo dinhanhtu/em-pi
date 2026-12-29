@@ -79,6 +79,10 @@ final class PaneListBar {
         return true;
     }
 
+    int geminiWaiting() {
+        return geminiWaiting;
+    }
+
     PaneListBar(Activity host, Palette p, PaneListFilter f, Host cb) {
         this.host = host;
         this.p = p;

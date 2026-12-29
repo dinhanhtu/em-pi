@@ -17,7 +17,7 @@ final class PaneListChips {
         TextView t = UiKit.text(host, label, 14, pressed ? p.accentFg : p.text, true);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(UiKit.dp(host, 40));
-        t.setBackground(pressed ? UiKit.accentFill(host, p, 999) : UiKit.shape(host, p.surface, p.border, 1, 999));
+        t.setBackground(pressed ? UiKit.shape(host, p.accent, p.accent, 0, 999) : UiKit.shape(host, p.surface, p.border, 1, 999));
         t.setPadding(UiKit.dp(host, 14), 0, UiKit.dp(host, 14), 0);
         t.setOnClickListener(onClick);
         t.setTag(pressed ? Boolean.TRUE : null);
