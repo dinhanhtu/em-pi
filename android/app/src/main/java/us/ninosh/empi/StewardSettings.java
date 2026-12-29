@@ -39,7 +39,7 @@ final class StewardSettings {
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
         view.addView(UiKit.text(host, "What every report should cover", 13, p.muted, false), UiKit.wide(host, 8));
-        GhostBox ghost = new GhostBox(host, p, "for example: failing tests, anything I must decide", false);
+        GhostBox ghost = new GhostBox(host, p, "for example: failing tests, anything I must decide", false).checked();
         EditText focus = ghost.field();
         focus.setFilters(new InputFilter[] {new InputFilter.LengthFilter(300)});
         focus.setText(PaneListPrefs.text(host, PaneListPrefs.STEWARD_FOCUS, ""));

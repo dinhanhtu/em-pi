@@ -35,7 +35,7 @@ final class ComposeSnippetEditor {
         this.changed = changed;
         list = UiKit.column(host);
         error = UiKit.text(host, "", 13, p.bad, false);
-        GhostBox ghost = new GhostBox(host, p, "New saved message", true);
+        GhostBox ghost = new GhostBox(host, p, "New saved message", true).checked();
         adding = ghost.field();
         addingView = ghost.view();
         addScoped = new CheckBox(host);
@@ -138,7 +138,7 @@ final class ComposeSnippetEditor {
     }
 
     private void edit(ComposeSnippetData.Snip s) {
-        GhostBox ghost = new GhostBox(host, p, "Edit saved message", true);
+        GhostBox ghost = new GhostBox(host, p, "Edit saved message", true).checked();
         EditText field = ghost.field();
         field.setText(s.text);
         LinearLayout box = UiKit.column(host);
