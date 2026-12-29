@@ -40,13 +40,16 @@ final class PaneHeadFormat {
     /**
      * gitLabel, with "main → origin/main" when `withUpstream` and the branch tracks one (the upstream already starts with its
      * remote's name); a branch tracking nothing shows "main · remote origin" instead, when the repository has a remote.
+     * With an upstream, the end says how far apart they are: "↑2 ↓1" (ahead, behind), or "up to date" when neither.
      */
     static String gitLabel(JSONObject git, boolean withUpstream) {
         if (git == null) return null;
         String branch = git.isNull("branch") ? ("detached " + git.optString("head", "")).trim() : git.optString("branch");
         StringBuilder out = new StringBuilder(branch);
+        boolean tracking = false;
         if (withUpstream) {
             String upstream = git.isNull("branch") || git.isNull("upstream") ? "" : git.optString("upstream");
+            tracking = !upstream.isEmpty();
             JSONObject remote = git.optJSONObject("remote");
             String remoteName = remote == null || remote.isNull("name") ? "" : remote.optString("name");
             if (!upstream.isEmpty()) out.append(" \u2192 ").append(upstream);
@@ -61,6 +64,8 @@ final class PaneHeadFormat {
             if (ahead > 0) out.append('\u2191').append(ahead);
             if (ahead > 0 && behind > 0) out.append(' ');
             if (behind > 0) out.append('\u2193').append(behind);
+        } else if (tracking) {
+            out.append(" \u00b7 up to date");
         }
         return out.toString();
     }
