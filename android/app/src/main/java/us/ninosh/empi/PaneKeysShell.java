@@ -80,7 +80,7 @@ final class PaneKeysShell {
         field = new ComposeField(host, p, "Run a command");
         if (PaneMini.on(host)) field.compact();
         field.setContentDescription("Command to run");
-        history = new PaneKeysHistory(host, field);
+        history = new PaneKeysHistory(host, field, "/api/console/history", "commands");
         run = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> send());
         run.setEnabled(!busy);
         field.onHit(() -> {

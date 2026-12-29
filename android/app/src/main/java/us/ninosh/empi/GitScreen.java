@@ -11,7 +11,7 @@ import org.json.JSONException;
 /**
  * One pane's Git page (web GitView.tsx): the branch and what is ahead or behind, Fetch, Pull and Push, the branches, the
  * changed files with Stage and Unstage and a commit box, the History of commits and the project's Markdown Docs. Diagram
- * pages and the commit message's ghost autocomplete stay on the dashboard.
+ * pages and asking the agent for the commit message stay on the dashboard.
  */
 final class GitScreen extends PollingScreen {
     private static final long PERIOD_MS = 4000;
@@ -127,7 +127,7 @@ final class GitScreen extends PollingScreen {
         controls.addView(branches.view, UiKit.wide(host, 6));
         tabs = new GitTabs(host, p, this::pick);
         controls.addView(tabs.view, UiKit.wide(host, 8));
-        changes = new GitChangesTab(host, p, "git-commit:" + paneId, message -> act(GitLogic.commit(message), changes::sent), this::render);
+        changes = new GitChangesTab(host, p, "git-commit:" + paneId, base, message -> act(GitLogic.commit(message), changes::sent), this::render);
         controls.addView(changes.view, UiKit.wide(host, 0));
         log = new GitHistory(host, p, base);
         controls.addView(log.view, UiKit.wide(host, 6));

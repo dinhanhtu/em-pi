@@ -21,7 +21,7 @@ final class GitChangesTab {
     private String query = "";
     private String lastKey = "";
 
-    GitChangesTab(Activity host, Palette p, String draftKey, GitCommitBox.Host commitHost, Runnable onFilter) {
+    GitChangesTab(Activity host, Palette p, String draftKey, String base, GitCommitBox.Host commitHost, Runnable onFilter) {
         this.host = host;
         this.p = p;
         view = UiKit.column(host);
@@ -42,7 +42,7 @@ final class GitChangesTab {
         view.addView(filter, UiKit.wide(host, 0));
         topBox = UiKit.column(host);
         view.addView(topBox, UiKit.wide(host, 0));
-        commit = new GitCommitBox(host, p, draftKey, commitHost);
+        commit = new GitCommitBox(host, p, draftKey, base, commitHost);
         view.addView(commit.view, UiKit.wide(host, 10));
         restBox = UiKit.column(host);
         view.addView(restBox, UiKit.wide(host, 0));

@@ -87,6 +87,13 @@ public class PaneKeysLogicTest {
     }
 
     @Test
+    public void theServersNewestMatchIsTheGhostAndNoMatchIsNone() throws Exception {
+        assertEquals("fix(mobile): a", PaneKeysHistory.first("{\"ok\":true,\"subjects\":[\"fix(mobile): a\",\"fix(mobile): b\"]}", "subjects"));
+        assertEquals(null, PaneKeysHistory.first("{\"ok\":true,\"subjects\":[]}", "subjects"));
+        assertEquals("ls -la", PaneKeysHistory.first("{\"commands\":[\"ls -la\"]}", "commands"));
+    }
+
+    @Test
     public void ctrlLettersReadAsControl() {
         assertEquals("Control D", PaneKeysLogic.ctrlName("C-d"));
     }
