@@ -47,6 +47,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final TextView note;
     private final TextView error;
     private final Button later;
+    private final Button saved;
     private final Button wand;
     /** Holds the keys toggle and the microphone; hidden when neither is there. */
     private final HorizontalScrollView toolsRow;
@@ -125,6 +126,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         wand = iconButton(R.drawable.ic_wand, "Wording: reword or check this message", v -> menu.show(v));
         mic = new ComposeMic(host, p, store, this);
         snippets = new ComposeSnippets(host, p, store, this);
+        saved = iconButton(R.drawable.ic_bookmark, "Saved messages", v -> snippets.tap());
         check = new ComposeCheckView(host, p, () -> field.getText().toString(), this::fix);
         field.onCheck(check::run);
         LinearLayout tools = UiKit.row(host);
@@ -137,6 +139,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         under.setPadding(UiKit.dp(host, 8), 0, UiKit.dp(host, 4), UiKit.dp(host, 6));
         under.addView(modeBtn.view());
         under.addView(new View(host), new LinearLayout.LayoutParams(0, 1, 1f));
+        under.addView(saved);
         under.addView(wand);
         under.addView(later);
         under.addView(clip);

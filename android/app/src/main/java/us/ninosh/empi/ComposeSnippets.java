@@ -8,7 +8,7 @@ import android.widget.LinearLayout;
 import java.util.Collections;
 import java.util.List;
 
-/** The saved messages next to a message box: one "Saved" button that opens the list, a tap fills the box or sends (web SnippetBar). */
+/** The saved messages under a message box: the box's bookmark icon calls {@link #tap} to open the list, a tap on one fills the box or sends (web SnippetBar). */
 final class ComposeSnippets {
     /** What the box gives the list, and what it takes back. */
     interface Use {
@@ -37,7 +37,6 @@ final class ComposeSnippets {
     private final Palette p;
     private final ComposeStore store;
     private final Use use;
-    private final Button toggle;
     private final LinearLayout panel;
     private boolean listed;
     private boolean recent;
@@ -47,15 +46,6 @@ final class ComposeSnippets {
         this.p = p;
         this.store = store;
         this.use = use;
-        toggle = UiKit.button(host, p, "+ Add", UiKit.PLAIN, v -> {
-            if (have() == 0) {
-                edit();
-                return;
-            }
-            listed = !listed;
-            recent = false;
-            render();
-        });
         panel = UiKit.column(host);
         panel.setVisibility(View.GONE);
     }
@@ -74,8 +64,15 @@ final class ComposeSnippets {
         });
     }
 
-    View button() {
-        return toggle;
+    /** The bookmark icon: opens or closes the list, or the editor when nothing is saved yet. */
+    void tap() {
+        if (have() == 0) {
+            edit();
+            return;
+        }
+        listed = !listed;
+        recent = false;
+        render();
     }
 
     View list() {
@@ -102,7 +99,6 @@ final class ComposeSnippets {
     private void render() {
         List<ComposeSnippetData.Snip> mine = ComposeSnippetData.mine(cache, use.project());
         List<String> lately = use.recent();
-        toggle.setText(mine.size() + lately.size() > 0 ? "Saved " + (listed ? "\u25b4" : "\u25be") : "+ Add");
         panel.removeAllViews();
         panel.setVisibility(listed ? View.VISIBLE : View.GONE);
         if (!listed) return;
