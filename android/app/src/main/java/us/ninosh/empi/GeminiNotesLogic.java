@@ -192,6 +192,16 @@ final class GeminiNotesLogic {
         return label + " \u00b7 " + (from.equals(to) ? to : from + "\u2013" + to);
     }
 
+    /**
+     * How long ago the newest of these notes was written (or read, with `byRead`), as "5m"; null when none has that time. The sort buttons
+     * append it to their text.
+     */
+    static String newestAge(List<Note> notes, boolean byRead, long now) {
+        long newest = 0;
+        for (Note n : notes) newest = Math.max(newest, when(n, byRead));
+        return newest <= 0 ? null : waited(newest, now);
+    }
+
     private static long when(Note n, boolean byRead) {
         return byRead ? n.readAt : n.at;
     }

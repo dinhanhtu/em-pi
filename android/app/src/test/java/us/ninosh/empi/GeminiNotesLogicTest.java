@@ -150,6 +150,20 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void newestAgeIsTheAgeOfTheLatestWrittenOrReadNoteAndNullWithoutATime() {
+        long now = 100 * HOUR;
+        GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, null, "a", false, 0);
+        GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", now - 49 * HOUR, null, null, "b", false, 0);
+        assertEquals("5m", GeminiNotesLogic.newestAge(java.util.Arrays.asList(b, a), false, now));
+        assertNull(GeminiNotesLogic.newestAge(java.util.Collections.<GeminiNotesLogic.Note>emptyList(), false, now));
+        GeminiNotesLogic.Note r1 = new GeminiNotesLogic.Note("read/1", now, null, null, "1", true, now - 3 * HOUR);
+        GeminiNotesLogic.Note r0 = new GeminiNotesLogic.Note("read/0", now - 60_000L, null, null, "0", true, 0);
+        assertEquals("3h", GeminiNotesLogic.newestAge(java.util.Arrays.asList(r0, r1), true, now));
+        assertEquals("<1m", GeminiNotesLogic.newestAge(java.util.Arrays.asList(r0, r1), false, now));
+        assertNull(GeminiNotesLogic.newestAge(java.util.Arrays.asList(r0), true, now));
+    }
+
+    @Test
     public void pillLabelAddsHowLongAgoTheNewestNoteWasWrittenOrRead() {
         long now = 100 * HOUR;
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, null, "a", false, 0);

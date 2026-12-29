@@ -157,23 +157,26 @@ final class GeminiNotesScreen extends PollingScreen {
             return;
         }
         String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
+        String newestAge = GeminiNotesLogic.newestAge(shown, tab == READ && byRead, now);
+        String newestSuffix = newestAge == null ? "" : " \u00b7 " + newestAge;
+        String newestSpoken = newestAge == null ? "" : ". The newest note: " + newestAge;
         Button sort;
         if (tab == READ) {
-            sort = UiKit.button(host, p, byRead ? "Newest read first" : "Newest written first", UiKit.PLAIN, v -> {
+            sort = UiKit.button(host, p, (byRead ? "Newest read first" : "Newest written first") + newestSuffix, UiKit.PLAIN, v -> {
                 byRead = !byRead;
                 Session.prefs(host).edit().putBoolean(SORT_KEY, byRead).apply();
                 confirming = false;
                 render();
             });
-            sort.setContentDescription(byRead ? "Sorted by when Gemini read them, newest first. Tap to sort by when they were written" : "Sorted by when they were written, newest first. Tap to sort by when Gemini read them");
+            sort.setContentDescription((byRead ? "Sorted by when Gemini read them, newest first. Tap to sort by when they were written" : "Sorted by when they were written, newest first. Tap to sort by when Gemini read them") + newestSpoken);
         } else {
-            sort = UiKit.button(host, p, longestFirst ? "Longest waiting first" : "Newest first", UiKit.PLAIN, v -> {
+            sort = UiKit.button(host, p, (longestFirst ? "Longest waiting first" : "Newest first") + newestSuffix, UiKit.PLAIN, v -> {
                 longestFirst = !longestFirst;
                 Session.prefs(host).edit().putBoolean(WAIT_SORT_KEY, longestFirst).apply();
                 confirming = false;
                 render();
             });
-            sort.setContentDescription(longestFirst ? "Sorted by how long they have waited, longest first. Tap to sort newest first" : "Sorted newest first. Tap to sort by how long they have waited, longest first");
+            sort.setContentDescription((longestFirst ? "Sorted by how long they have waited, longest first. Tap to sort newest first" : "Sorted newest first. Tap to sort by how long they have waited, longest first") + newestSpoken);
         }
         LinearLayout sortRow = UiKit.row(host);
         sortRow.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
