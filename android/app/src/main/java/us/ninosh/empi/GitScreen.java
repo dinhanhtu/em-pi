@@ -2,6 +2,7 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -29,6 +30,7 @@ final class GitScreen extends PollingScreen {
     private GitLogic.Repo repo;
     private boolean loaded;
     private boolean busy;
+    private boolean moreOpen;
     private String tab = GitDocsLogic.CHANGES;
     private String raw = "";
     private TextView title;
@@ -83,7 +85,18 @@ final class GitScreen extends PollingScreen {
         LinearLayout.LayoutParams grow = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
         grow.weight = 1f;
         bar.addView(title, grow);
+        // the dashboard link folds behind one chip, as on the Panes list
+        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
+        Button web = UiKit.button(host, p, "Diagram pages and commit help on the dashboard", UiKit.PLAIN, v -> hooks.openWeb("git/" + paneId));
+        web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> {
+            moreOpen = !moreOpen;
+            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
+            web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        });
+        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
+        column.addView(web, UiKit.wide(host, 6));
         line = UiKit.text(host, "", 15, p.text, true);
         column.addView(line, UiKit.wide(host, 8));
         meta = UiKit.text(host, "", 12, p.muted, false);
@@ -120,7 +133,6 @@ final class GitScreen extends PollingScreen {
         controls.addView(log.view, UiKit.wide(host, 6));
         docs = new GitDocs(host, p, base, this::scrollTo, md -> new GitDocFind(host, p, md, scroller(), column).view());
         controls.addView(docs.view, UiKit.wide(host, 6));
-        column.addView(UiKit.button(host, p, "Diagram pages and commit help on the dashboard", UiKit.PLAIN, v -> hooks.openWeb("git/" + paneId)), UiKit.wide(host, 14));
     }
 
     private void pick(String next) {

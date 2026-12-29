@@ -3,6 +3,7 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.graphics.Typeface;
 import android.view.View;
+import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -30,6 +31,8 @@ final class ExplorerFileView {
     private final LinearLayout box;
     private final TextView status;
     private final LinearLayout buttons;
+    private final LinearLayout extra;
+    private boolean moreOpen;
     private final LinearLayout body;
     private File file;
     private String error;
@@ -60,6 +63,8 @@ final class ExplorerFileView {
         box.addView(head, UiKit.wide(host, 0));
         buttons = UiKit.row(host);
         box.addView(buttons, UiKit.wide(host, 6));
+        extra = UiKit.row(host);
+        box.addView(extra, UiKit.wide(host, 6));
         status = UiKit.text(host, "", 13, p.muted, false);
         status.setVisibility(View.GONE);
         box.addView(status, UiKit.wide(host, 4));
@@ -103,12 +108,15 @@ final class ExplorerFileView {
 
     private void draw() {
         buttons.removeAllViews();
+        extra.removeAllViews();
         body.removeAllViews();
         if (file != null && !file.binary) {
             buttons.addView(PaneReplyCopy.button(host, p, "Copy text", () -> file.text));
         }
-        buttons.addView(PaneReplyCopy.button(host, p, "Copy path", () -> absolute));
-        if (link != null) buttons.addView(PaneReplyCopy.button(host, p, "Copy link", () -> link));
+        // the path and link copies fold behind one chip
+        extra.addView(PaneReplyCopy.button(host, p, "Copy path", () -> absolute));
+        if (link != null) extra.addView(PaneReplyCopy.button(host, p, "Copy link", () -> link));
+        extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
         buttons.addView(UiKit.button(host, p, "Save", UiKit.PLAIN, v -> ExplorerDownload.start(host, ExplorerLogic.bytesPath(base, path, "download"), ExplorerLogic.leaf(path),
                 (name, e) -> say(name != null ? "Saving " + name + " to Downloads." : GitLogic.words(e), name == null))));
         if (file != null && !file.binary && ExplorerLogic.isMarkdown(path)) buttons.addView(toggle(raw ? "Preview" : "Raw", () -> raw = !raw));
@@ -116,6 +124,10 @@ final class ExplorerFileView {
             buttons.addView(UiKit.button(host, p, diffs.isOpen(path) ? "File" : "Changes", UiKit.PLAIN,
                     v -> diffs.toggle(path, base + "/diff?path=" + GitLogic.enc(path), this::draw)));
         }
+        buttons.addView(UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, v -> {
+            moreOpen = !moreOpen;
+            draw();
+        }));
         if (error != null) body.addView(UiKit.text(host, error, 14, p.bad, false));
         else if (file == null) body.addView(ExplorerRows.note(host, p, "Loading\u2026"));
         else drawFile();
