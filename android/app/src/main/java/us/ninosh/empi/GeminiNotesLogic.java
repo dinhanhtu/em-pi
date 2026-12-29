@@ -115,14 +115,26 @@ final class GeminiNotesLogic {
         return out;
     }
 
-    /** "3 notes \u00b7 oldest 2h" above the Waiting list: how many wait and how long the longest has ("oldest <1m" under a minute). */
+    /**
+     * "3 notes \u00b7 oldest 2h \u00b7 newest 5m" above the Waiting list: how many wait and how long the longest and the shortest have
+     * waited ("<1m" under a minute). One note has no separate newest, so it reads "1 note \u00b7 oldest 2h".
+     */
     static String waitingTotal(List<Note> waiting, long now) {
         String count = waiting.size() == 1 ? "1 note" : waiting.size() + " notes";
         if (waiting.isEmpty()) return count;
         long first = waiting.get(0).at;
-        for (Note n : waiting) first = Math.min(first, n.at);
-        String t = PaneOrder.timeAgo(first, now);
-        return count + " \u00b7 oldest " + (t.equals("now") ? "<1m" : t);
+        long last = first;
+        for (Note n : waiting) {
+            first = Math.min(first, n.at);
+            last = Math.max(last, n.at);
+        }
+        String s = count + " \u00b7 oldest " + waited(first, now);
+        return waiting.size() == 1 ? s : s + " \u00b7 newest " + waited(last, now);
+    }
+
+    private static String waited(long at, long now) {
+        String t = PaneOrder.timeAgo(at, now);
+        return t.equals("now") ? "<1m" : t;
     }
 
     /** Waiting notes, the one that has waited longest (written earliest) first; notes written at the same time keep the order they came in. */
