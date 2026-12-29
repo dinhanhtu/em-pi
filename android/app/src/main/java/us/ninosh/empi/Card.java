@@ -28,6 +28,12 @@ final class Card extends LinearLayout {
         addView(body, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     }
 
+    /** Less padding for a one-line strip. */
+    Card tight() {
+        body.setPadding(UiKit.dp(getContext(), 12), UiKit.dp(getContext(), 4), UiKit.dp(getContext(), 8), UiKit.dp(getContext(), 4));
+        return this;
+    }
+
     /** `state` is the edge and wash hue, `wash` how strongly (before the tint) it colours the card, `loud` a warning border. */
     void style(Palette p, int state, float wash, boolean loud) {
         Context ctx = getContext();

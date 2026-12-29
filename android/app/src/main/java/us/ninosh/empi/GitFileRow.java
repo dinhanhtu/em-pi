@@ -27,6 +27,8 @@ final class GitFileRow {
     /** `action` and `act` may be null (a commit's files have none); `diff` is the opened diff or null. */
     static View build(Activity host, Palette p, String letter, String shown, String action, boolean enabled, Runnable act, Runnable toggle, View diff) {
         LinearLayout box = UiKit.column(host);
+        box.setBackground(UiKit.glow(host, p, hue(p, letter), 0.09f, 12));
+        box.setPadding(UiKit.dp(host, 8), 0, UiKit.dp(host, 8), 0);
         LinearLayout row = UiKit.row(host);
         TextView chip = UiKit.chip(host, p, letter, hue(p, letter), true);
         chip.setContentDescription(GitLogic.statusWord(letter));

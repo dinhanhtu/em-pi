@@ -58,8 +58,8 @@ final class SystemStripView {
             return;
         }
         view.setVisibility(View.VISIBLE);
-        Card card = new Card(host);
-        card.style(p, p.border, 0, false);
+        Card card = new Card(host).tight();
+        card.style(p, p.teal, 0.12f, false);
         TextView line = UiKit.text(host, summary(), 14, p.text, false);
         line.setPadding(0, UiKit.dp(host, 6), 0, UiKit.dp(host, 6));
         line.setOnClickListener(v -> {

@@ -41,7 +41,7 @@ final class PaneKeysButtons {
 
     /** As above with the corner radius in dp: the Keys toggle sits among pills in the tools row and takes a round one. */
     static void style(Activity host, Palette p, Button b, boolean on, float radiusDp) {
-        b.setBackground(on ? UiKit.shape(host, p.accent, p.accent, 0, radiusDp) : UiKit.shape(host, p.surface, p.border, 1, radiusDp));
+        b.setBackground(on ? UiKit.accentFill(host, p, radiusDp) : UiKit.shape(host, p.surface, p.border, 1, radiusDp));
         b.setTextColor(on ? p.accentFg : p.text);
     }
 

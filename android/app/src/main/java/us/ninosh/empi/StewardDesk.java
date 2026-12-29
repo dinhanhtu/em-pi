@@ -50,7 +50,7 @@ final class StewardDesk {
         cards = new StewardCards(host, p, app::openPane);
         talk = new StewardTalk(host, p, app, voice, this::ask, () -> ask(""));
         view = UiKit.column(host);
-        card = new Card(host);
+        card = new Card(host).tight();
         card.style(p, p.accent, 0.12f, false);
         view.addView(card);
 

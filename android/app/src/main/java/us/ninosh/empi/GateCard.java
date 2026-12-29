@@ -88,7 +88,7 @@ final class GateCard {
         }
         if (wasOpen == null || wasOpen != open) {
             wasOpen = open;
-            card.style(p, open ? p.amber : p.muted, open ? 0.15f : 0f, false);
+            card.style(p, open ? p.amber : p.ok, open ? 0.15f : 0.07f, false);
             card.setAlpha(open ? 1f : 0.6f);
             selected.clear();
             sync = null;

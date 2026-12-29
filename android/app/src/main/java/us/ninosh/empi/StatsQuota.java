@@ -22,7 +22,7 @@ final class StatsQuota {
         List<String[]> worst = StatsLogic.quotaWorst(providers);
         if (worst.isEmpty()) return null;
         Card card = new Card(host);
-        card.style(p, p.border, 0, false);
+        card.style(p, p.teal, 0.14f, false);
         SpannableStringBuilder line = new SpannableStringBuilder("Quota");
         for (String[] w : worst) {
             line.append(" \u00b7 ").append(w[0]).append(' ');

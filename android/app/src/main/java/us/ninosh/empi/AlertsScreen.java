@@ -188,10 +188,25 @@ final class AlertsScreen extends PollingScreen {
         }
     }
 
+    /** The colour of an alert's kind: amber when it needs you, green when finished, red for a budget or quota that ran out. */
+    private int hue(String kind) {
+        if (kind == null) return p.muted;
+        switch (kind) {
+            case "needs": return p.amber;
+            case "finish": return p.ok;
+            case "budget":
+            case "quota": return p.bad;
+            case "stalled": return p.warn;
+            case "gate": return p.teal;
+            case "digest": return p.blue;
+            default: return p.muted;
+        }
+    }
+
     private View row(AlertsLogic.Alert a, long now) {
         String route = AlertsLogic.route(a);
         LinearLayout card = UiKit.column(host);
-        card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        card.setBackground(UiKit.glow(host, p, hue(a.kind), 0.14f, 16));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad - UiKit.dp(host, 2), pad, pad - UiKit.dp(host, 2));
         card.setMinimumHeight(UiKit.dp(host, 48));

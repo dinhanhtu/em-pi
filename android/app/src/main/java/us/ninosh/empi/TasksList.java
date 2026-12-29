@@ -25,17 +25,19 @@ final class TasksList {
     static void build(Activity host, Palette p, LinearLayout into, Map<String, Map<String, List<TasksLogic.Task>>> groups, boolean filtering,
                       Set<String> opened, String openId, Rows rows) {
         for (Map.Entry<String, Map<String, List<TasksLogic.Task>>> project : groups.entrySet()) {
-            if (!project.getKey().isEmpty()) into.addView(UiKit.text(host, project.getKey().toUpperCase(), 12, p.muted, true), UiKit.wide(host, 12));
+            if (!project.getKey().isEmpty()) into.addView(UiKit.text(host, project.getKey().toUpperCase(), 12, p.accentText, true), UiKit.wide(host, 12));
             for (Map.Entry<String, List<TasksLogic.Task>> feature : project.getValue().entrySet()) {
                 String key = project.getKey() + "/" + feature.getKey();
                 boolean open = filtering || opened.contains(key);
                 LinearLayout head = UiKit.row(host);
-                head.setMinimumHeight(UiKit.dp(host, 44));
+                head.setMinimumHeight(UiKit.dp(host, 48));
+                head.setBackground(UiKit.glow(host, p, open ? p.accent : p.teal, open ? 0.16f : 0.08f, 16));
+                head.setPadding(UiKit.dp(host, 12), 0, UiKit.dp(host, 10), 0);
                 head.setClickable(true);
                 head.setContentDescription((open ? "Fold " : "Unfold ") + feature.getKey());
                 head.setOnClickListener(v -> rows.feature(key));
                 head.addView(UiKit.text(host, (open ? "\u25be " : "\u25b8 ") + feature.getKey(), 14, p.text, true), new LinearLayout.LayoutParams(0, -2, 1));
-                head.addView(UiKit.chip(host, p, String.valueOf(feature.getValue().size()), p.muted, false));
+                head.addView(UiKit.chip(host, p, String.valueOf(feature.getValue().size()), open ? p.accent : p.teal, false));
                 head.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 into.addView(head, UiKit.wide(host, 6));
                 if (!open) continue;
@@ -46,7 +48,9 @@ final class TasksList {
 
     private static View row(Activity host, Palette p, TasksLogic.Task t, boolean open, Rows rows) {
         LinearLayout card = UiKit.column(host);
-        card.setBackground(UiKit.shape(host, p.surface, open ? p.accent : p.border, 1, 12));
+        boolean quiet = "todo".equals(t.status) || "done".equals(t.status);
+        card.setBackground(p.k <= 0 ? UiKit.shape(host, p.surface, open ? p.accent : p.border, 1, 12)
+            : UiKit.glow(host, p, open ? p.accent : hue(p, t.status), open ? 0.22f : quiet ? 0.07f : 0.15f, 16));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad - UiKit.dp(host, 2), pad, pad - UiKit.dp(host, 2));
         LinearLayout top = UiKit.column(host);

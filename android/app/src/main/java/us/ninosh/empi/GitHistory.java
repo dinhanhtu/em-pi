@@ -121,7 +121,7 @@ final class GitHistory {
 
     private View row(GitLog.Commit c, long now) {
         Card card = new Card(host);
-        card.style(p, p.accent, 0.04f, false);
+        card.style(p, c.hash.equals(open) ? p.accent : p.teal, c.hash.equals(open) ? 0.18f : 0.09f, false);
         card.body.addView(UiKit.text(host, c.subject.isEmpty() ? "(no message)" : c.subject, 15, p.text, true));
         String line = c.shortHash + " \u00b7 " + c.author + " \u00b7 " + GitLog.age(c.date, now);
         card.body.addView(UiKit.text(host, line, 12, p.muted, false), UiKit.wide(host, 2));

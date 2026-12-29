@@ -2,7 +2,9 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
@@ -89,9 +91,17 @@ final class StatsBarsView extends LinearLayout {
             int on = pickedAt();
             for (int i = 0; i < series.size(); i++) {
                 float h = (float) Math.max(0.03, series.get(i).value(byCost) / max) * getHeight();
-                paint.setColor(i == on ? p.accent : p.wash(p.accent, 0.55f));
                 box.set(i * slot + gap / 2, getHeight() - h, (i + 1) * slot - gap / 2, getHeight());
-                c.drawRoundRect(box, 3, 3, paint);
+                if (p.k > 0) {
+                    // lime at the top fading to teal, as the pills do; the picked bar is full strength
+                    paint.setShader(new LinearGradient(0, box.top, 0, box.bottom,
+                        i == on ? p.accent : p.wash(p.accent, 0.8f), i == on ? 0xFF62CDBE : p.wash(0xFF62CDBE, 0.4f), Shader.TileMode.CLAMP));
+                } else {
+                    paint.setShader(null);
+                    paint.setColor(i == on ? p.accent : p.wash(p.accent, 0.55f));
+                }
+                float r = UiKit.dp(getContext(), 5);
+                c.drawRoundRect(box, r, r, paint);
             }
         }
 

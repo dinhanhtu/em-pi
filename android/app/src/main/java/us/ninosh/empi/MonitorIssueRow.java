@@ -14,7 +14,7 @@ final class MonitorIssueRow {
     static View build(Activity host, Palette p, MonitorLogic.Issue i, Consumer<String> openPane) {
         LinearLayout card = UiKit.row(host);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(UiKit.shape(host, p.surface, i.high ? p.bad : p.border, 1, 12));
+        card.setBackground(p.k <= 0 ? UiKit.shape(host, p.surface, i.high ? p.bad : p.border, 1, 12) : UiKit.glow(host, p, i.high ? p.bad : p.amber, i.high ? 0.22f : 0.10f, 16));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad - UiKit.dp(host, 2), pad, pad - UiKit.dp(host, 2));
         card.setMinimumHeight(UiKit.dp(host, 48));

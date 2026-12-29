@@ -158,7 +158,7 @@ final class PinsScreen extends PollingScreen {
     private View card(PaneTxPin pin) {
         LinearLayout item = UiKit.column(host);
         LinearLayout c = UiKit.column(host);
-        c.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        c.setBackground(UiKit.glow(host, p, p.amber, 0.10f, 16));
         c.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 10), UiKit.dp(host, 12), UiKit.dp(host, 10));
         c.setMinimumHeight(UiKit.dp(host, 44));
         c.setOnClickListener(v -> opener.open(pin.session, pin.id, pin.at));

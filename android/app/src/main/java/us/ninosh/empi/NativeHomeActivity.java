@@ -712,12 +712,12 @@ public final class NativeHomeActivity extends Activity {
         if (key.equals(barKey)) return;
         barKey = key;
         tabRow.removeAllViews();
-        tab(panesLabel, current == panes, v -> select(panes));
-        tab(inboxLabel, current == inbox, v -> select(inbox));
-        tab("Stats", current == stats, v -> select(stats));
-        tab("Dashboard", false, v -> openDashboard(null, null));
-        tab("Look", false, v -> Look.pick(this, this::applyLook));
-        tab(classic ? "New app" : "Old app", false, v -> {
+        tab("\uD83D\uDDA5", panesLabel, current == panes, v -> select(panes));
+        tab("\uD83D\uDCE5", inboxLabel, current == inbox, v -> select(inbox));
+        tab("\uD83D\uDCCA", "Stats", current == stats, v -> select(stats));
+        tab("\uD83C\uDF10", "Dashboard", false, v -> openDashboard(null, null));
+        tab("\uD83C\uDFA8", "Look", false, v -> Look.pick(this, this::applyLook));
+        tab(classic ? "\u2728" : "\uD83D\uDD70", classic ? "New app" : "Old app", false, v -> {
             ClassicApp.set(this, !classic);
             barKey = "";
             tabs();
@@ -729,8 +729,9 @@ public final class NativeHomeActivity extends Activity {
         return badge > 0 ? name + " " + badge : name;
     }
 
-    private void tab(String label, boolean selected, View.OnClickListener onClick) {
-        Button b = UiKit.button(this, p, label, selected ? UiKit.PRIMARY : UiKit.PLAIN, onClick);
+    private void tab(String icon, String label, boolean selected, View.OnClickListener onClick) {
+        Button b = UiKit.button(this, p, icon + "  " + label, selected ? UiKit.PRIMARY : UiKit.PLAIN, onClick);
+        b.setContentDescription(label);
         b.setSingleLine(true);
         b.setTextSize(14);
         LinearLayout.LayoutParams l = UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 3), 0, UiKit.dp(this, 3), 0);

@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -44,9 +45,9 @@ final class StatsParts {
         return r;
     }
 
-    private static Card card(Activity host, Palette p) {
+    private static Card card(Activity host, Palette p, int hue) {
         Card c = new Card(host);
-        c.style(p, p.border, 0, false);
+        c.style(p, hue, 0.14f, false);
         return c;
     }
 
@@ -58,7 +59,7 @@ final class StatsParts {
 
     /** Requests, cost and tokens per agent; a tap on a row picks that agent's details below. */
     static View totals(Activity host, Palette p, StatsTotals.Summary s, String range, String selected, Consumer<String> pick) {
-        Card c = card(host, p);
+        Card c = card(host, p, p.accent);
         c.setContentDescription("Totals per agent");
         c.body.addView(line(host, p, new String[] {"", "Requests", "Cost", "Tokens"}, true, false, false, null));
         for (StatsTotals.Agent a : s.agents) {
@@ -87,7 +88,7 @@ final class StatsParts {
     /** What each routine's agents spent in the range; null with nothing to show. */
     static View spend(Activity host, Palette p, List<StatsTotals.Spend> rows) {
         if (rows.isEmpty()) return null;
-        Card c = card(host, p);
+        Card c = card(host, p, p.amber);
         c.setContentDescription("Spend per routine");
         c.body.addView(line(host, p, new String[] {"Routines", "Requests", "Cost", "Tokens"}, true, false, false, null));
         for (StatsTotals.Spend r : rows) {
@@ -98,13 +99,28 @@ final class StatsParts {
 
     static View tile(Activity host, Palette p, String label, String value, String sub) {
         LinearLayout t = UiKit.column(host);
-        t.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
-        int pad = UiKit.dp(host, 10);
+        int hue = p.k > 0 ? tileHue(p, label) : p.text;
+        GradientDrawable bg = p.k > 0
+            ? new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {p.wash(hue, 0.30f), p.surface})
+            : new GradientDrawable();
+        if (p.k <= 0) bg.setColor(p.surface);
+        bg.setCornerRadius(UiKit.dp(host, 16));
+        bg.setStroke(UiKit.dp(host, 1), p.k > 0 ? Palette.mix(hue, p.surface, 0.35f) : p.border);
+        t.setBackground(bg);
+        int pad = UiKit.dp(host, 12);
         t.setPadding(pad, pad, pad, pad);
         t.addView(UiKit.text(host, label, 12, p.muted, false));
-        t.addView(UiKit.text(host, value, 18, p.text, true));
+        t.addView(UiKit.text(host, value, 24, hue, true));
         if (sub != null) t.addView(UiKit.text(host, sub, 11, p.muted, false));
         return t;
+    }
+
+    /** One hue per kind of figure, so a row of tiles reads at a glance: requests blue, money amber, tokens teal. */
+    private static int tileHue(Palette p, String label) {
+        if (label.contains("cost") || label.contains("Cost")) return p.amber;
+        if (label.equals("Requests")) return p.blue;
+        if (label.equals("Cache hit")) return p.ok;
+        return p.teal;
     }
 
     /** Tiles two to a line, equally wide. */
@@ -126,11 +142,17 @@ final class StatsParts {
     static View meter(Activity host, Palette p, double share) {
         int shown = (int) Math.max(2, Math.min(100, Math.round(share)));
         LinearLayout track = UiKit.row(host);
-        track.setBackground(UiKit.shape(host, p.wash(p.muted, 0.15f), p.wash(p.muted, 0.15f), 0, 4));
+        track.setBackground(UiKit.shape(host, p.wash(p.muted, 0.15f), p.wash(p.muted, 0.15f), 0, 5));
         View fill = new View(host);
-        fill.setBackground(UiKit.shape(host, p.ok, p.ok, 0, 4));
-        track.addView(fill, new LinearLayout.LayoutParams(0, UiKit.dp(host, 8), shown));
-        track.addView(new View(host), new LinearLayout.LayoutParams(0, UiKit.dp(host, 8), 100 - shown));
+        if (p.k > 0) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {p.accent, 0xFF62CDBE});
+            g.setCornerRadius(UiKit.dp(host, 5));
+            fill.setBackground(g);
+        } else {
+            fill.setBackground(UiKit.shape(host, p.ok, p.ok, 0, 5));
+        }
+        track.addView(fill, new LinearLayout.LayoutParams(0, UiKit.dp(host, 10), shown));
+        track.addView(new View(host), new LinearLayout.LayoutParams(0, UiKit.dp(host, 10), 100 - shown));
         return track;
     }
 

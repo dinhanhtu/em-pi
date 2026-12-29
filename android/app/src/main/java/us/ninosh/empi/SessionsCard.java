@@ -12,7 +12,8 @@ final class SessionsCard {
 
     static View build(Activity host, Palette p, SessionsLogic.Session s, SessionsLogic.Open at, long now, SessionsScreen.Hooks hooks) {
         LinearLayout card = UiKit.column(host);
-        card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        // a session open in a pane right now glows in the accent, as a working pane card does
+        card.setBackground(at != null ? UiKit.glow(host, p, p.accent, 0.22f, 16) : UiKit.shape(host, p.surface, p.border, 1, 16));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad - UiKit.dp(host, 2), pad, pad - UiKit.dp(host, 2));
         LinearLayout top = UiKit.row(host);
@@ -21,7 +22,7 @@ final class SessionsCard {
         grow.weight = 1;
         top.addView(UiKit.text(host, s.project, 14, p.text, true), grow);
         String tag = (at != null ? "open now \u00b7 " : "") + s.agent + (SessionsLogic.isAgent(s, "alibaba") ? " \u00b7 alibaba" : "");
-        top.addView(UiKit.text(host, tag, 12, at != null ? p.accentText : p.muted, false));
+        top.addView(UiKit.chip(host, p, tag, at != null ? p.accentText : p.agent(s.agent), at != null));
         card.addView(top);
         card.addView(UiKit.text(host, s.title, 14, p.text, false), UiKit.wide(host, 2));
         card.addView(UiKit.text(host, SessionsLogic.sub(s, now), 12, p.muted, false), UiKit.wide(host, 2));

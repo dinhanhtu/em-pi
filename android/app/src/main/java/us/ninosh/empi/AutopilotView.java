@@ -111,7 +111,7 @@ final class AutopilotView {
         root.setVisibility(View.VISIBLE);
         boolean open = isOpen();
         Card card = new Card(host);
-        card.style(p, state.active ? p.accent : p.muted, state.active ? 0.12f : 0f, false);
+        card.style(p, state.active ? p.accent : p.blue, state.active ? 0.2f : 0.1f, false);
         LinearLayout b = card.body;
         LinearLayout head = UiKit.row(host);
         LinearLayout text = UiKit.column(host);

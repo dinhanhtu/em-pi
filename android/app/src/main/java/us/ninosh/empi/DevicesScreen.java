@@ -156,7 +156,7 @@ final class DevicesScreen extends PollingScreen {
 
     private LinearLayout card() {
         LinearLayout card = UiKit.column(host);
-        card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        card.setBackground(UiKit.glow(host, p, p.blue, 0.10f, 16));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad, pad, pad);
         return card;
@@ -166,6 +166,7 @@ final class DevicesScreen extends PollingScreen {
         LinearLayout card = card();
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
+        if (d.current) card.setBackground(UiKit.glow(host, p, p.accent, 0.20f, 16));
         LinearLayout text = UiKit.column(host);
         text.addView(UiKit.text(host, d.current ? d.name + " \u00b7 this device" : d.name, 14, p.text, true));
         text.addView(UiKit.text(host, DevicesLogic.sub(d, now), 12, p.muted, false), UiKit.wide(host, 2));

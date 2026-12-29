@@ -18,7 +18,7 @@ final class ConsolePicker {
     static Spinner build(Activity host, Palette p, List<String> names, String project, Consumer<String> picked) {
         Spinner pick = new Spinner(host);
         pick.setContentDescription("Project folder");
-        pick.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        pick.setBackground(UiKit.glow(host, p, p.teal, 0.12f, 12));
         if (names == null || names.isEmpty()) return pick;
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(host, android.R.layout.simple_spinner_item, names) {
             @Override

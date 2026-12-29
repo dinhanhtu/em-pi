@@ -15,7 +15,7 @@ final class PcToggle {
 
     static void paint(Activity host, Palette p, Button b, boolean on) {
         b.setSelected(on);
-        b.setBackground(UiKit.shape(host, on ? p.accent : p.surface, on ? p.accent : p.border, on ? 0 : 1, 12));
+        b.setBackground(on ? UiKit.accentFill(host, p, 12) : UiKit.shape(host, p.surface, p.border, 1, 12));
         b.setTextColor(on ? p.accentFg : p.text);
     }
 }

@@ -15,7 +15,7 @@ final class MonitorProjectCard {
     /** `live` is GET /api/panes by id: the activity strip is drawn from it, and a pane missing from it shows none. */
     static View build(Activity host, Palette p, MonitorLogic.Project pr, MonitorLogic.Day day, Map<String, PaneInfo> live, long now, Consumer<String> openPane) {
         LinearLayout card = UiKit.column(host);
-        card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 12));
+        card.setBackground(UiKit.glow(host, p, p.teal, 0.08f, 16));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad - UiKit.dp(host, 2), pad, pad - UiKit.dp(host, 2));
         LinearLayout head = UiKit.row(host);

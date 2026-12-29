@@ -49,7 +49,7 @@ final class ComposeModeChips {
     void show(String mode) {
         for (int i = 0; i < views.length; i++) {
             boolean on = ComposeMode.ALL[i].equals(mode);
-            views[i].setBackground(UiKit.shape(ctx, on ? p.accent : p.surface, on ? p.accent : p.border, 1, 999));
+            views[i].setBackground(on ? UiKit.accentFill(ctx, p, 999) : UiKit.shape(ctx, p.surface, p.border, 1, 999));
             views[i].setTextColor(on ? p.accentFg : p.text);
             views[i].setSelected(on);
         }

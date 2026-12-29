@@ -42,6 +42,23 @@ final class UiKit {
         return d;
     }
 
+    /** The filled accent of a pressed chip or a primary button: lime into teal as the web's accent pills, plain at tint 0. */
+    static GradientDrawable accentFill(Context ctx, Palette p, float radiusDp) {
+        if (p.k <= 0) return shape(ctx, p.accent, p.accent, 0, radiusDp);
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {p.accent, 0xFF62CDBE});
+        d.setCornerRadius(dp(ctx, radiusDp));
+        return d;
+    }
+
+    /** A card background washed by `hue` into the surface with a hue-tinted hairline; a plain hairline card at tint 0. */
+    static GradientDrawable glow(Context ctx, Palette p, int hue, float wash, float radiusDp) {
+        if (p.k <= 0) return shape(ctx, p.surface, p.border, 1, radiusDp);
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {p.wash(hue, wash), p.surface});
+        d.setCornerRadius(dp(ctx, radiusDp));
+        d.setStroke(dp(ctx, 1), Palette.mix(hue, p.surface, 0.45f));
+        return d;
+    }
+
     /**
      * A pill button at least 40dp tall, as the Panes filter chips and the web's .chip-btn are: a filled accent one, a
      * red-outlined danger one or a plain (surface, hairline) one.
@@ -63,7 +80,7 @@ final class UiKit {
         int pad = dp(ctx, glyph ? 4 : 16);
         b.setPadding(pad, 0, pad, 0);
         if (style == PRIMARY) {
-            b.setBackground(shape(ctx, p.accent, p.accent, 0, 999));
+            b.setBackground(accentFill(ctx, p, 999));
             b.setTextColor(p.accentFg);
         } else if (style == DANGER) {
             b.setBackground(shape(ctx, p.wash(p.bad, 0.18f), p.bad, 1, 999));

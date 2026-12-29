@@ -40,7 +40,7 @@ final class ConsoleRunCard {
     static Card build(Activity host, Palette p, ConsoleLogic.Run r, String output, boolean whole, boolean folded, long now, Actions a) {
         Card card = new Card(host);
         int state = r.running() ? p.accent : r.exit == 0 ? p.ok : p.bad;
-        card.style(p, state, 0.06f, false);
+        card.style(p, state, r.running() ? 0.16f : 0.10f, false);
         TextView command = UiKit.text(host, "$ " + r.command, 14, p.text, true);
         command.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         command.setTextIsSelectable(true);
