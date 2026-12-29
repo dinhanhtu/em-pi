@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { handleWording } from "../wording-routes.ts";
-import { rewriteDraft, type Run } from "../wording.ts";
+import { checkDraft, rewriteDraft, type Run } from "../wording.ts";
 import type { Post } from "../web/src/types/post.ts";
 import { canUndo, rewordDraft } from "../web/src/wordingLogic.ts";
 
@@ -69,5 +69,38 @@ describe("rewordDraft", () => {
   test("an empty rewrite is an error, not a blank draft", async () => {
     const post = (async () => ({ ok: true })) as unknown as Post;
     await expect(rewordDraft(post, "hi", "neutral")).rejects.toThrow("returned nothing");
+  });
+});
+
+describe("checkDraft", () => {
+  const found = (issues: unknown[]): Run => async () => ({ out: JSON.stringify({ mode: "check", issues }), err: "", code: 0 });
+  test("asks the command for JSON on the trimmed draft and keeps each issue's words, reason and kind", async () => {
+    const seen: { args?: string[]; input?: string } = {};
+    const run: Run = async (_b, args, input) => (Object.assign(seen, { args, input }), { out: JSON.stringify({ issues: [{ start: 8, end: 11, original: "teh", suggestion: "the", reason: "Spelling", severity: "spelling" }] }), err: "", code: 0 });
+    expect(await checkDraft("  fix teh bug ", run)).toEqual({ issues: [{ original: "teh", suggestion: "the", reason: "Spelling", severity: "spelling" }], status: 200 });
+    expect(seen).toEqual({ args: ["--check", "--json"], input: "fix teh bug" });
+  });
+  test("no issues is a good answer; an issue that changes nothing is dropped", async () => {
+    expect(await checkDraft("fine", found([]))).toEqual({ issues: [], status: 200 });
+    expect((await checkDraft("fine", found([{ original: "a", suggestion: "a", reason: "", severity: "x" }]))).issues).toEqual([]);
+  });
+  test("an empty draft never reaches the command; a dead helper and output that is not JSON each say so", async () => {
+    let calls = 0;
+    expect((await checkDraft("  ", async () => (calls++, { out: "", err: "", code: 0 }))).status).toBe(400);
+    expect(calls).toBe(0);
+    expect((await checkDraft("hi", async () => ({ out: "", err: "wording: connect ECONNREFUSED\nstack", code: 1 }))).error).toBe("wording: connect ECONNREFUSED");
+    expect((await checkDraft("hi", ok("No issues found."))).status).toBe(502);
+  });
+});
+
+describe("POST /api/wording/check", () => {
+  const curl = new URL("http://x:4790/api/wording/check");
+  test("needs the token and a text, and answers the issues", async () => {
+    const body = (b: unknown, auth: string | null = `Bearer ${TOKEN}`) => new Request(curl.href, { method: "POST", headers: { ...(auth ? { authorization: auth } : {}), "content-type": "application/json" }, body: JSON.stringify(b) });
+    expect((await handleWording(body({ text: "hi" }, null), curl, TOKEN, ok("{}")))?.status).toBe(401);
+    expect((await handleWording(body({ text: 3 }), curl, TOKEN, ok("{}")))?.status).toBe(400);
+    const r = await handleWording(body({ text: "teh" }), curl, TOKEN, async () => ({ out: JSON.stringify({ issues: [{ original: "teh", suggestion: "the", reason: "Spelling", severity: "spelling" }] }), err: "", code: 0 }));
+    expect(await r?.json()).toEqual({ ok: true, issues: [{ original: "teh", suggestion: "the", reason: "Spelling", severity: "spelling" }] });
+    expect((await handleWording(body({ text: "hi" }), curl, TOKEN, async () => ({ out: "", err: "helper is down", code: 1 })))?.status).toBe(502);
   });
 });

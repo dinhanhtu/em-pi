@@ -29,8 +29,8 @@ import { attachFile, attachKey, recentPictures, startAttach, withAttached, type 
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { loadModels, loadPlanModels } from "./model-complete.ts";
 import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
-import { DEFAULT_TONE, type Tone } from "../web/src/wordingTones.ts";
-import { newPick, pickKey, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
+import { DEFAULT_TONE, type Tone, type WordingIssue } from "../web/src/wordingTones.ts";
+import { applyIssue, CHECK_KEY, CHECK_ROWS, checkHint, checkKey, checkRows, checkText, newPick, pickHint, pickKey, pickRows, rewordText, stillThere, WORDING_KEY, type WordingPick } from "./wording.ts";
 import { launchOf, openAgentIn, openKey, openRefusal, type OpenBox } from "./open-agent.ts";
 import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
@@ -227,6 +227,7 @@ export class App {
   edit: ((text: string, file: string) => Promise<string>) | null = null; // the person's editor; only a real terminal has one
   private wording: { owner: object; pick: WordingPick } | null = null; // the tone row open under a message box
   private lastTone: Tone = DEFAULT_TONE;
+  private checked: { owner: object; issues: WordingIssue[] } | null = null; // the issue rows open under a message box
   private atProjects: AtProject[] | null = null; // read when the first @ is typed in a message box, then kept
   private atAsked = false; // the read is under way or failed, so each key typed meanwhile does not start another
   private worded: { box: object; before: string; after: string } | null = null; // the last rewrite, so Ctrl-T then u can undo it
@@ -892,6 +893,15 @@ export class App {
     return this.wording?.owner === m ? this.wording.pick : null;
   }
 
+  /** What sits under message box `m` while Ctrl-T or Ctrl-G has a row open there: its rows and key hint; null when neither is. */
+  wordingRows(m: object, w: number): { rows: string[]; hint: string } | null {
+    const pick = this.wordingFor(m);
+    if (pick) return { rows: pickRows(), hint: pickHint(pick) };
+    if (this.checked?.owner !== m) return null;
+    const rows = checkRows(this.checked.issues, w);
+    return { rows, hint: checkHint(rows.length) };
+  }
+
   /** The projects a trailing @ in this box could be finished with, for the row under it. */
   atOffer(m: { typing?: string | null }): AtProject[] {
     return this.atProjects && m.typing ? atOffers(m.typing, this.atProjects) : [];
@@ -909,8 +919,10 @@ export class App {
 
   /** Ctrl-T in a message box opens the tone row; at the row a digit rewords the draft in that tone. True when the key was the row's. */
   private async wordingKey(m: { typing?: string | null; ed?: Edit }, k: string): Promise<boolean> {
+    if (this.checked?.owner === m) return this.checkedKey(m, this.checked.issues, k), true;
     const pick = this.wordingFor(m);
     if (!pick) {
+      if (k === CHECK_KEY) return await this.checkDraft(m), true;
       if (k !== WORDING_KEY) return false;
       const text = m.typing ?? "";
       if (!text.trim()) return this.say("Type a message first; Ctrl-T then rewords it.", true), true;
@@ -933,6 +945,31 @@ export class App {
     m.typing = after;
     m.ed = undefined;
     return true;
+  }
+
+  /** Ctrl-G: the draft's issues, listed under the box. None, or a helper that is down, says so and leaves the draft alone. */
+  private async checkDraft(m: { typing?: string | null }): Promise<void> {
+    const text = m.typing ?? "";
+    if (!text.trim()) return this.say("Type a message first; Ctrl-G then lists what is wrong with it.", true);
+    const issues = await this.run(() => checkText(this.api, text));
+    if (issues === undefined) return;
+    if (m.typing !== text) return this.say("The message changed while it was being checked: left as you typed it.", true);
+    const left = stillThere(issues, text);
+    if (!left.length) return this.say("Wording finds no issues.");
+    this.checked = { owner: m, issues: left };
+  }
+
+  /** One key at the issue rows: a digit puts that fix into the draft, Esc closes the rows. */
+  private checkedKey(m: { typing?: string | null; ed?: Edit }, issues: WordingIssue[], k: string): void {
+    const step = checkKey(Math.min(issues.length, CHECK_ROWS), k);
+    if (step === "stay") return;
+    if (step === "close") return void (this.checked = null);
+    const fixed = applyIssue(m.typing ?? "", issues[step.apply]!);
+    if (fixed === null) return void (this.checked = null);
+    m.typing = fixed;
+    m.ed = undefined;
+    const rest = stillThere(issues.filter((_, n) => n !== step.apply), fixed);
+    this.checked = rest.length ? { owner: m, issues: rest } : null;
   }
 
   /** One key in a message box, edited by line-edit.ts; a box a key ends is closed here and the step says how it ended. */

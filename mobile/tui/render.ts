@@ -22,7 +22,6 @@ import { laterPrompt } from "./later.ts";
 import { modelPrompt } from "./model.ts";
 import { modelOptionsRow } from "./model-complete.ts";
 import { bulkPrompt } from "./bulk-model.ts";
-import { pickHint, pickRows } from "./wording.ts";
 import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
 import { afterSendHint } from "./after-send.ts";
@@ -99,12 +98,12 @@ export function renderApp(app: App, spare = 0): string[] {
     const hits = find ? findHits(m.lines, find.query) : [];
     const hit = find ? hitAt(hits, find.index) : undefined;
     const typed = m.typing !== null && !m.later ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : [];
-    const tones = m.typing !== null ? app.wordingFor(m) : null;
+    const tones = m.typing !== null ? app.wordingRows(m, w) : null;
     const at = m.typing !== null && !tones ? atRows(app.atOffer(m), w) : [];
     const waiting = app.waitingElsewhere(m.id);
     // The banner takes a row the screen gives up, as the box under it does.
     const picks = m.model?.options?.length ? paintRow(t.muted(modelOptionsRow(m.model.options)), w, PALETTE.darkTitanium) : null;
-    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? 2 : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0) + (picks ? 1 : 0);
+    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? tones.rows.length : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0) + (picks ? 1 : 0);
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -123,7 +122,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${m.attach.recent ? "" : t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
-    else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)));
+    else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? tones.rows.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)));
     else if (find) {
       const count = !find.query ? "" : hits.length ? t.muted(` ${hits.indexOf(hit!) + 1}/${hits.length}`) : t.red(" no match");
       lines.push(paintRow(`${t.cyan("/")} ${t.fg(find.query)}${find.typing ? t.cyan("▌") : ""}${count}`, w, PALETTE.darkTitanium));
@@ -139,7 +138,7 @@ export function renderApp(app: App, spare = 0): string[] {
           : m.attach
             ? attachHint(m.attach)
             : m.typing !== null
-              ? tones ? pickHint(tones) : editHint(m.ed ?? newEdit(m.typing))
+              ? tones ? tones.hint : editHint(m.ed ?? newEdit(m.typing))
               : m.ask?.typing != null
                 ? answer.replace(/ · $/, "")
                 : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${waiting ? " · o waiting pane" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
@@ -246,9 +245,9 @@ export function renderApp(app: App, spare = 0): string[] {
     hint = "↑↓ choose · e edit · x take back out · Esc back";
   } else if (m.k === "read") {
     const typed = m.typing != null ? editRows(m.typing, m.ed ?? newEdit(m.typing), w) : m.jump ? inputRows(jumpPrompt(m.jump), w).map((r, i, all) => (i === all.length - 1 ? `${r}▌` : r)) : [];
-    const tones = m.typing != null ? app.wordingFor(m) : null;
+    const tones = m.typing != null ? app.wordingRows(m, w) : null;
     const at = m.typing != null && !tones ? atRows(app.atOffer(m), w) : [];
-    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length - (tones ? 2 : 0) - at.length);
+    const win = scrollSlice(transcriptLines(m.entries, w), m.from, body - 1 - typed.length - (tones ? tones.rows.length : 0) - at.length);
     m.from = win.from;
     m.at = win.start;
     const openHere = m.back ? undefined : app.openSessions.get(m.id); // a pane's own transcript needs no way back to it
@@ -257,9 +256,9 @@ export function renderApp(app: App, spare = 0): string[] {
       w,
       PALETTE.brushedTitanium,
     );
-    lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? pickRows().map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium))];
+    lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? tones.rows.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium))];
     hint = m.jump ? JUMP_HINT : m.typing != null
-      ? tones ? pickHint(tones) : editHint(m.ed ?? newEdit(m.typing))
+      ? tones ? tones.hint : editHint(m.ed ?? newEdit(m.typing))
       : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · t jump to a time · s sub-agents · y copy all · r run a code block${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
