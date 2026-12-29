@@ -57,7 +57,7 @@ final class PaneQueueForm {
         this.p = p;
         this.added = added;
         root = UiKit.column(host);
-        GhostBox ghost = new GhostBox(host, p, "Message to send later", true);
+        GhostBox ghost = new GhostBox(host, p, "Message to send later", true).checked();
         text = ghost.field();
         attach = new ComposeAttach(host, p, this::draw);
         choices = UiKit.column(host);
