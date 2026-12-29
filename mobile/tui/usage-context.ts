@@ -16,7 +16,7 @@ export function where(s: { mode: Mode; tab: Tab; renaming: unknown; bulkModel: u
     case "list":
       return { screen: s.tab, typing: s.renaming !== null || s.bulkModel !== null || s.filtering };
     case "pane":
-      return { screen: "pane", typing: !!m.later || !!m.keys || m.typing !== null || !!m.find?.typing || (m.ask?.typing ?? null) !== null };
+      return { screen: "pane", typing: !!m.later || !!m.keys || !!m.model || !!m.attach || !!m.snipNew || !!m.open?.agent || m.typing !== null || !!m.find?.typing || (m.ask?.typing ?? null) !== null };
     case "read":
       return { screen: "transcript", typing: m.typing != null };
     case "gate":
@@ -34,8 +34,8 @@ export function where(s: { mode: Mode; tab: Tab; renaming: unknown; bulkModel: u
   }
 }
 
-/** Moving through a list is not a sign that a key did nothing, however fast it is repeated. */
-export const MOVING = new Set(["up", "down", "left", "right", "j", "k", "pgup", "pgdn", "home", "end", "tab", "shift-tab"]);
+/** Walking a list or deleting text is not a sign that a key did nothing, however fast it is repeated; Backspace also edits boxes the log does not see into (a task note, an explorer search). */
+export const REPEATS = new Set(["up", "down", "left", "right", "j", "k", "pgup", "pgdn", "home", "end", "tab", "shift-tab", "backspace"]);
 
 /** A key's name for the log: a named key or one printable character, else null (a sequence the terminal sent that is not a key). */
 export const keyName = (k: string): string | null => (/^[a-z]+(-[a-z]+)?$/.test(k) && k.length > 1) || ([...k].length === 1 && k > " " && k !== "\x7f") ? k : null;

@@ -3,7 +3,7 @@
 
 import { RageTaps, Outage, apiLabel, worthReporting } from "../web/src/usageLogic.ts";
 import type { UsageEvent } from "../usage.ts";
-import { MOVING, keyName, type Where } from "./usage-context.ts";
+import { REPEATS, keyName, type Where } from "./usage-context.ts";
 
 const PREFIX = "text client";
 const FLUSH_AT = 40;
@@ -39,7 +39,7 @@ export class TuiUsage {
     const name = keyName(k);
     if (at.typing || pasted || !name) return;
     this.add("tap", `${at.screen}: ${name}`);
-    if (this.rage.hit(`${at.screen}:${name}`, t, MOVING.has(name))) this.add("rage", `${at.screen}: ${name}`);
+    if (this.rage.hit(`${at.screen}:${name}`, t, REPEATS.has(name))) this.add("rage", `${at.screen}: ${name}`);
   }
 
   /** The screen in view now; a change closes the last visit with its time and opens the next. */

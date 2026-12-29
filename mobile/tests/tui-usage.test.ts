@@ -60,6 +60,19 @@ describe("the text client's usage log", () => {
     expect(out.filter((e) => e.startsWith("rage"))).toEqual(["rage text client panes: r"]);
   });
 
+  test("deleting text is not a rage tap, and the pane's model, attach and saved-message boxes count as typing", async () => {
+    const { app, usage, events, tick } = setup();
+    for (let i = 0; i < 5; i++) (usage.key("backspace", where(app)), tick(100));
+    await app.poll();
+    app.mode = { k: "pane", id: "rx:a1b2c3", title: "t", lines: [], typing: null, from: 0, model: { text: "" } };
+    expect(where(app).typing).toBe(true);
+    app.mode = { k: "pane", id: "rx:a1b2c3", title: "t", lines: [], typing: null, from: 0, open: { where: "shell", agent: null, model: "" } };
+    expect(where(app).typing).toBe(false); // choosing o/a/c is still a command
+    app.mode = { k: "pane", id: "rx:a1b2c3", title: "t", lines: [], typing: null, from: 0, snipNew: { text: "", project: "p" } };
+    expect(where(app).typing).toBe(true);
+    expect((await events()).filter((e) => e.startsWith("rage"))).toEqual([]);
+  });
+
   test("a visit's time stops counting 30 s after the last key", async () => {
     const { app, usage, press, events, tick } = setup();
     await app.poll();
