@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 
 /**
  * The notes Chat Gemini finds through the connector, laid out like the Sonus remote: a pill pair to pick what to look at,
@@ -304,7 +305,19 @@ final class GeminiNotesScreen extends PollingScreen {
         TextView right = UiKit.text(host, status, 12, p.muted, false);
         right.setTypeface(Typeface.DEFAULT);
         right.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(right, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
+        String stamp = GeminiNotesLogic.readStamp(n, now, TimeZone.getDefault(), Locale.getDefault());
+        if (stamp == null) {
+            row.addView(right, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
+        } else {
+            LinearLayout side = UiKit.column(host);
+            side.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            side.addView(right);
+            TextView when = UiKit.text(host, stamp, 11, p.muted, false);
+            when.setTypeface(Typeface.DEFAULT);
+            when.setGravity(Gravity.END);
+            side.addView(when, UiKit.wide(host, 2));
+            row.addView(side, UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, 0, 0));
+        }
         if (n.read) {
             row.setClickable(true);
             row.setContentDescription((full ? "Fold " : "Show the full note: ") + n.title);

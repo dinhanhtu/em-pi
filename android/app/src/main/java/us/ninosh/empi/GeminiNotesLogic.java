@@ -4,8 +4,12 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
 
 /** The pure side of the Gemini inbox screen: the notes as the server sends them, split into what Gemini has not read and what it has. */
 final class GeminiNotesLogic {
@@ -116,6 +120,27 @@ final class GeminiNotesLogic {
         List<Note> out = new ArrayList<>(notes);
         out.sort((a, b) -> Long.compare(b.readAt, a.readAt)); // List.sort is stable
         return out;
+    }
+
+    /**
+     * "Read 12:40" for a note Gemini read today; "Read Tue 12:40" within the six days before, "Read 21 Dec 12:40" before that.
+     * Null for a waiting note or one with no read time.
+     */
+    static String readStamp(Note n, long now, TimeZone zone, Locale locale) {
+        if (!n.read || n.readAt <= 0) return null;
+        Calendar at = Calendar.getInstance(zone, locale);
+        at.setTimeInMillis(n.readAt);
+        Calendar today = Calendar.getInstance(zone, locale);
+        today.setTimeInMillis(now);
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        long daysBack = (today.getTimeInMillis() - n.readAt + 24L * 3600 * 1000 - 1) / (24L * 3600 * 1000);
+        String pattern = n.readAt >= today.getTimeInMillis() ? "HH:mm" : daysBack <= 6 ? "EEE HH:mm" : "d MMM HH:mm";
+        SimpleDateFormat f = new SimpleDateFormat(pattern, locale);
+        f.setTimeZone(zone);
+        return "Read " + f.format(at.getTime());
     }
 
     /** "em-pi \u00b7 5 min ago": where it came from and when; a read note adds "\u00b7 read 2 min ago". */

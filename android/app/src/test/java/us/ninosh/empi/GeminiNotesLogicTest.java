@@ -95,6 +95,29 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void readStampShowsTheClockTodayAndTheDayOrDateBefore() {
+        java.util.TimeZone sgt = java.util.TimeZone.getTimeZone("Asia/Singapore");
+        java.util.Locale uk = java.util.Locale.UK;
+        java.util.Calendar c = java.util.Calendar.getInstance(sgt, uk);
+        c.clear();
+        c.set(2026, java.util.Calendar.DECEMBER, 29, 15, 0, 0); // Tuesday
+        long now = c.getTimeInMillis();
+        java.util.function.BiFunction<Integer, int[], Long> at = (day, hm) -> {
+            java.util.Calendar x = java.util.Calendar.getInstance(sgt, uk);
+            x.clear();
+            x.set(2026, java.util.Calendar.DECEMBER, day, hm[0], hm[1], 0);
+            return x.getTimeInMillis();
+        };
+        assertEquals("Read 12:40", GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("read/a", 1, null, null, "t", true, at.apply(29, new int[] {12, 40})), now, sgt, uk));
+        assertEquals("Read 00:05", GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("read/a", 1, null, null, "t", true, at.apply(29, new int[] {0, 5})), now, sgt, uk));
+        assertEquals("Read Mon 23:59", GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("read/a", 1, null, null, "t", true, at.apply(28, new int[] {23, 59})), now, sgt, uk));
+        assertEquals("Read Wed 09:00", GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("read/a", 1, null, null, "t", true, at.apply(23, new int[] {9, 0})), now, sgt, uk));
+        assertEquals("Read 22 Dec 09:00", GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("read/a", 1, null, null, "t", true, at.apply(22, new int[] {9, 0})), now, sgt, uk));
+        assertNull(GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("a", 1, null, null, "t", false, 0), now, sgt, uk));
+        assertNull(GeminiNotesLogic.readStamp(new GeminiNotesLogic.Note("read/a", 1, null, null, "t", true, 0), now, sgt, uk));
+    }
+
+    @Test
     public void byReadTimePutsTheNoteReadLastFirstAndUnknownTimesLast() {
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("read/a", 9, null, null, "a", true, 100);
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("read/b", 8, null, null, "b", true, 300);
