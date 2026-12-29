@@ -118,6 +118,8 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         if (next.name != null && !next.name.isEmpty() && !next.project().isEmpty()) line.append(next.project()).append(" \u00b7 ");
         if (next.runStart > 0 && "working".equals(next.status)) line.append("running ").append(PaneOrder.timeAgo(next.runStart, now));
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
+        String calls = PaneHeadFormat.toolCalls(next.raw);
+        if (!calls.isEmpty()) line.append(" \u00b7 ").append(calls);
         TextView meta = UiKit.text(host, line, 12, p.muted, false);
         sub.addView(meta);
 

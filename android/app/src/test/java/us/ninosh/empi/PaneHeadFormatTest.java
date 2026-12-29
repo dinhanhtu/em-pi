@@ -24,6 +24,16 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void toolCallsReadAsAShortCountAndStayEmptyUntilTheServerHasOne() throws Exception {
+        assertEquals("128 tool calls", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":128}")));
+        assertEquals("1 tool call", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":1}")));
+        assertEquals("0 tool calls", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":0}")));
+        assertEquals("50.8K tool calls", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":50802}")));
+        assertEquals("", PaneHeadFormat.toolCalls(new JSONObject("{\"toolCalls\":null}")));
+        assertEquals("", PaneHeadFormat.toolCalls(new JSONObject("{}")));
+    }
+
+    @Test
     public void gitLabelNamesADetachedHeadAndOmitsZeros() throws Exception {
         assertEquals("main", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"changed\":0,\"ahead\":0,\"behind\":0}")));
         assertEquals("main \u00b7 3 changed \u00b7 \u21912 \u21931", PaneHeadFormat.gitLabel(new JSONObject("{\"branch\":\"main\",\"changed\":3,\"ahead\":2,\"behind\":1}")));

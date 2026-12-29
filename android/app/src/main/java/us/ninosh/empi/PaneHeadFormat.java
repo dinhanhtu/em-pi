@@ -50,6 +50,13 @@ final class PaneHeadFormat {
         return out.toString();
     }
 
+    /** "128 tool calls" for the pane's session; "" when the server has no count yet (a missing key or JSON null). */
+    static String toolCalls(JSONObject pane) {
+        if (pane.isNull("toolCalls")) return "";
+        long n = pane.optLong("toolCalls", 0);
+        return n == 1 ? "1 tool call" : compact(n) + " tool calls";
+    }
+
     /** 1.2K / 3.4M / 5.6B for token and request counts. */
     static String compact(double n) {
         double[] sizes = {1e9, 1e6, 1e3};
