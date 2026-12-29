@@ -14,11 +14,11 @@ final class PaneListChips {
 
     /** A pill the person taps; a pressed one is filled with the accent like the web's aria-pressed chip. */
     static TextView chip(Activity host, Palette p, CharSequence label, boolean pressed, View.OnClickListener onClick) {
-        LightTheme l = p.light;
+        ThemeSpec l = p.theme;
         TextView t = UiKit.text(host, label, 14, l != null ? (pressed ? l.pillOnInk : l.pillOffInk) : pressed ? p.accentFg : p.text, true);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(UiKit.dp(host, 40));
-        if (l != null) t.setBackground(pressed ? UiKit.shape(host, l.pillOn, Palette.mix(l.pillOnInk, l.pillOn, 0.25f), 1, 999) : UiKit.shape(host, l.pillOff, l.pillOffBorder, 1, 999));
+        if (l != null) t.setBackground(pressed ? UiKit.shape(host, l.pillOn, l.pillOnBorder != 0 ? l.pillOnBorder : Palette.mix(l.pillOnInk, l.pillOn, 0.25f), 1, 999) : UiKit.shape(host, l.pillOff, l.pillOffBorder, 1, 999));
         else t.setBackground(pressed ? UiKit.shape(host, p.accent, p.accent, 0, 999) : UiKit.shape(host, p.surface, p.border, 1, 999));
         t.setPadding(UiKit.dp(host, 14), 0, UiKit.dp(host, 14), 0);
         t.setOnClickListener(onClick);

@@ -18,9 +18,18 @@ final class PaneHeadMeter {
         if (fill != null) {
             int share = (int) Math.max(2, Math.round(fill));
             LinearLayout track = UiKit.row(ctx);
-            track.setBackground(UiKit.shape(ctx, p.border, p.border, 0, 999));
+            int ground = p.theme != null ? p.theme.track : p.border;
+            track.setBackground(UiKit.shape(ctx, ground, ground, 0, 999));
             View bar = new View(ctx);
-            bar.setBackground(UiKit.shape(ctx, tone == PaneHeadFormat.BAD ? p.bad : tone == PaneHeadFormat.WARN ? p.warn : p.ok, 0, 0, 999));
+            if (p.theme != null && tone != PaneHeadFormat.BAD && tone != PaneHeadFormat.WARN) {
+                // a healthy bar takes the theme's own gradient
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[] {p.theme.ctxStart, p.theme.ctxEnd});
+                g.setCornerRadius(UiKit.dp(ctx, 999));
+                bar.setBackground(g);
+            } else {
+                bar.setBackground(UiKit.shape(ctx, tone == PaneHeadFormat.BAD ? p.bad : tone == PaneHeadFormat.WARN ? p.warn : p.ok, 0, 0, 999));
+            }
             track.addView(bar, new LinearLayout.LayoutParams(0, UiKit.dp(ctx, 8), share));
             track.addView(new View(ctx), new LinearLayout.LayoutParams(0, UiKit.dp(ctx, 8), Math.max(0, 100 - share)));
             row.addView(track, UiKit.lp(0, UiKit.dp(ctx, 8), UiKit.dp(ctx, 6), 0, UiKit.dp(ctx, 6), 0));

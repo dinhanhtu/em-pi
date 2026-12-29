@@ -162,10 +162,10 @@ final class UiKit {
     /** A pane's status pill, solid: on a light theme busy and ready take the theme's own saturated badge colours with white ink; attention and the other looks the traffic-light hue. */
     static TextView statusChip(Context ctx, Palette p, String label, String status, boolean keepHue) {
         TextView t = chip(ctx, p, label, p.dot(status), keepHue);
-        boolean themed = p.light != null && !"attention".equals(status);
+        boolean themed = p.theme != null && !"attention".equals(status);
         boolean ready = "idle".equals(status);
-        int fill = themed ? (ready ? p.light.ready : p.light.busy) : p.dot(status);
-        t.setTextColor(themed ? (ready ? p.light.readyInk : p.light.busyInk) : p.dark ? 0xFF07140D : 0xFFFFFFFF);
+        int fill = themed ? (ready ? p.theme.ready : p.theme.busy) : p.dot(status);
+        t.setTextColor(themed ? (ready ? p.theme.readyInk : p.theme.busyInk) : p.dark ? 0xFF07140D : 0xFFFFFFFF);
         t.setBackground(shape(ctx, fill, fill, 0, 999));
         return t;
     }

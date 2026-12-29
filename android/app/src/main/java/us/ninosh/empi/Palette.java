@@ -7,14 +7,14 @@ package us.ninosh.empi;
  * The glass variant (Aurora Glass, as the pi-dash remote draws it) is always dark: its screens are clear over an
  * animated aurora, and cards are translucent, so the lights show through. Colours derived with {@link #mix} read only the
  * RGB of the surface, so they stay opaque tints of the same dark tone.
- * A {@link LightTheme} is the same glass look on a pale ground: cards are frosted white, the ink is dark, and `dark` is false
- * whatever the system's night mode says.
+ * A {@link ThemeSpec} is the same glass look in one of eight variants (four themes, light and dark): every colour comes from
+ * the spec, and `dark` is the spec's own, whatever the system's night mode says (the mode preference decides which variant).
  */
 final class Palette {
     final boolean dark;
     final boolean glass;
-    /** The light glass theme in use, or null: Aurora Glass proper (dark) and the three web looks have none. */
-    final LightTheme light;
+    /** The theme variant in use, or null: Aurora Glass proper (dark) and the three web looks have none. */
+    final ThemeSpec theme;
     final float k;
 
     final int bg;
@@ -28,6 +28,8 @@ final class Palette {
     final int muted;
     /** Small text on the dock and the quota strip, which sits on the moving lights: muted, but darker on a light theme. */
     final int dockText;
+    /** The one-pixel hairline round the frosted dock and quota strip. */
+    final int dockHair;
     final int accent;
     final int accentFg;
     final int accentText;
@@ -51,26 +53,28 @@ final class Palette {
         this(wantDark, tint, glass, null);
     }
 
-    /** `light` non-null is a light glass theme: it implies glass, and is never dark. */
-    Palette(boolean wantDark, float tint, boolean glass, LightTheme light) {
-        this.light = light;
+    /** `theme` non-null is a theme variant: it implies glass, and is dark or light as the variant is. */
+    Palette(boolean wantDark, float tint, boolean glass, ThemeSpec theme) {
+        ThemeSpec light = theme;
+        this.theme = theme;
         this.glass = glass || light != null;
         boolean darkGlass = glass && light == null;
-        this.dark = light == null && (wantDark || glass);
+        this.dark = light != null ? light.dark : wantDark || glass;
         this.k = tint;
         bg = light != null ? light.bg : darkGlass ? 0xFF111314 : dark ? 0xFF090D12 : 0xFFEAF0F2;
         page = this.glass ? 0 : bg;
         // The web's translucent surface, already laid over its background.
         int plain = dark ? 0xFF152426 : 0xFFF7FAF5;
-        // A light theme's sheet is the frost of its dock and sticky bars: 88% white on the ground, opaque.
-        sheet = light != null ? mix(0xFFFFFFFF, light.bg, 0.88f) : darkGlass ? 0xFF161B1F : plain;
+        // A theme's sheet is the frost of its dock and sticky bars: the spec's dock colour laid on the ground, opaque.
+        sheet = light != null ? ThemeSpec.over(light.dock, light.bg) : darkGlass ? 0xFF161B1F : plain;
+        dockHair = light != null ? light.dockHair : 0x33FFFFFF;
         surface = light != null ? light.surface : darkGlass ? 0x8C141A20 : plain;
         text = light != null ? light.text : darkGlass ? 0xFFF4F7F8 : dark ? 0xFFEDF1F5 : 0xFF12171E;
         muted = light != null ? light.muted : darkGlass ? 0xFFB4BEC3 : dark ? 0xFF9DA8B6 : 0xFF4B5563;
         dockText = light != null ? mix(light.text, muted, 0.4f) : muted;
         accent = light != null ? light.cta : 0xFFAFD472;
         accentFg = light != null ? light.ctaFg : 0xFF0D1A0A;
-        accentEnd = light != null ? mix(0xFF000000, light.cta, 0.18f) : 0xFF62CDBE;
+        accentEnd = light != null ? mix(light.dark ? 0xFFFFFFFF : 0xFF000000, light.cta, light.dark ? 0.12f : 0.18f) : 0xFF62CDBE;
         accentText = light != null ? light.accentText : dark ? 0xFFAFD472 : 0xFF1A7444;
         ok = dark ? 0xFF5FD391 : 0xFF1A7444;
         warn = dark ? 0xFFFFB037 : light != null ? 0xFF774C09 : 0xFF8A5A0F;

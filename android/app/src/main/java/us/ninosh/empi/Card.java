@@ -1,9 +1,11 @@
 package us.ninosh.empi;
 
 import android.content.Context;
+import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.LinearLayout;
 
 /**
@@ -60,14 +62,30 @@ final class Card extends LinearLayout {
     }
 
     /**
-     * The light on a dark glass card: a sheen from the top edge and a rim bright at the top left. A white sheen would vanish
-     * on a pale ground, so a light theme's card has a soft shadow under its hairline instead; the other looks have neither.
+     * The light on a dark glass card: a sheen from the top edge and a rim bright at the top left, quieter on a theme's dark
+     * variant. A white sheen would vanish on a pale ground, so a light theme's card has a low-alpha shadow under its hairline
+     * instead (the outline's own alpha, since the fill is translucent and a full-strength shadow would show through it).
      */
     private void sheen(Palette p, float radiusDp, boolean loud) {
         Context ctx = getContext();
-        boolean dark = p.glass && p.light == null;
-        setForeground(dark ? new GlassSheen(UiKit.dp(ctx, radiusDp), Math.max(1, UiKit.dp(ctx, 1)), loud ? 0.5f : 1f) : null);
-        setElevation(p.light != null ? UiKit.dp(ctx, 2) : 0f);
+        float r = UiKit.dp(ctx, radiusDp);
+        boolean lit = p.glass && (p.theme == null || p.theme.dark);
+        float strength = loud ? 0.5f : 1f;
+        int rim = Math.max(1, UiKit.dp(ctx, 1));
+        setForeground(!lit ? null : p.theme != null ? GlassSheen.soft(r, rim, strength) : new GlassSheen(r, rim, strength));
+        boolean raised = p.theme != null && !p.theme.dark;
+        setElevation(raised ? UiKit.dp(ctx, 3.5f) : 0f);
+        setOutlineProvider(raised ? shadow(r) : ViewOutlineProvider.BACKGROUND);
+    }
+
+    private static ViewOutlineProvider shadow(float radius) {
+        return new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+                outline.setAlpha(0.22f);
+            }
+        };
     }
 
     /** A one-line translucent strip with fully rounded ends and no state edge (the system and steward rows under the top bar). */

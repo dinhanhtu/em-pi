@@ -16,14 +16,14 @@ import android.view.View;
  * The backdrop of Aurora Glass, as the pi-dash remote draws it: three bright lights drifting slowly over the ink. Each light
  * is one unit white-to-clear radial gradient made once, moved and scaled with a matrix and tinted by a colour filter, so a
  * still frame allocates nothing; the gradients are already soft, so there is no blur to wash the bright centres out.
- * {@link #setTheme} fades the ink and the three lights to a new {@link WadaVol2} look over 900 ms.
+ * {@link #setTheme} fades the ground and the three lights to a new look ({@link ThemeSpec#aurora}) over 900 ms.
  * It redraws about thirty times a second, and not at all while it is off screen.
  */
 final class AuroraView extends View {
     private static final long CYCLE_MS = 46_000;
     private static final long FRAME_MS = 33;
     private static final long FADE_MS = 900;
-    /** Peak opacity of the three lights in the dark look; a {@link LightTheme} brings its own. */
+    /** Peak opacity of the three lights in the dark look; a {@link ThemeSpec} brings its own. */
     static final float[] ALPHA = {0.58f, 0.38f, 0.42f};
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -74,11 +74,15 @@ final class AuroraView extends View {
         for (int i = 0; i < 4; i++) now[i] = lerp(from[i], to[i], e);
     }
 
+    /** The colour `t` of the way from `a` to `b`, alpha included, so a translucent colour fades without turning opaque. */
     static int lerp(int a, int b, float t) {
-        return 0xFF000000
-            | Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t) << 16
-            | Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t) << 8
-            | Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t);
+        return channel(a, b, t, 24) | channel(a, b, t, 16) | channel(a, b, t, 8) | channel(a, b, t, 0);
+    }
+
+    private static int channel(int a, int b, float t, int shift) {
+        int from = (a >>> shift) & 0xFF;
+        int to = (b >>> shift) & 0xFF;
+        return Math.round(from + (to - from) * t) << shift;
     }
 
     private void advance() {

@@ -33,7 +33,9 @@ final class QuotaStrip {
         view = UiKit.text(host, "", 12, p.dockText, false);
         view.setSingleLine(true);
         view.setGravity(Gravity.CENTER);
-        view.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 6), UiKit.dp(host, 12), UiKit.dp(host, 2));
+        view.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 4), UiKit.dp(host, 12), UiKit.dp(host, 4));
+        view.setLayoutParams(UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));
+        frost();
         view.setContentDescription("AI quota remaining");
         view.setVisibility(View.GONE);
     }
@@ -52,9 +54,15 @@ final class QuotaStrip {
         return s.toString();
     }
 
+    /** The strip is frosted like the dock above it: the sheet colour and the theme's hairline. */
+    private void frost() {
+        view.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+    }
+
     void relook(Palette next) {
         p = next;
         view.setTextColor(p.dockText);
+        frost();
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 12));
         draw();
     }
