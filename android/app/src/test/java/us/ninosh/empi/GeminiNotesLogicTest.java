@@ -121,6 +121,18 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void waitingTotalCountsTheNotesAndNamesTheOldestWait() {
+        long now = 100 * HOUR;
+        GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, null, "a", false, 0);
+        GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", now - 49 * HOUR, null, null, "b", false, 0);
+        GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("c", now - 20_000L, null, null, "c", false, 0);
+        assertEquals("3 notes \u00b7 oldest 2d", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, b, c), now));
+        assertEquals("2 notes \u00b7 oldest 5m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(c, a), now));
+        assertEquals("1 note \u00b7 oldest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(c), now));
+        assertEquals("0 notes", GeminiNotesLogic.waitingTotal(java.util.Collections.<GeminiNotesLogic.Note>emptyList(), now));
+    }
+
+    @Test
     public void longestWaitingFirstPutsTheEarliestWrittenNoteFirstAndKeepsTiesInOrder() {
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", 300, null, null, "a", false, 0);
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", 100, null, null, "b", false, 0);
