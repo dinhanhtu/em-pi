@@ -56,11 +56,22 @@ export async function listRemotes(root: string): Promise<GitRemote[]> {
   return Array.from(seen, ([name, url]) => ({ name, url }));
 }
 
-/** The subject line of HEAD's commit; null in a repository with no commit yet. */
-export async function lastCommitSubject(root: string): Promise<string | null> {
-  const r = await git(root, ["log", "-1", "--format=%s"]);
-  const subject = r.ok ? r.out.trim() : "";
-  return subject || null;
+export interface LastCommit {
+  /** The subject line; null when empty. */
+  subject: string | null;
+  /** The author's name; null when empty. */
+  author: string | null;
+}
+
+/** The subject and author of HEAD's commit; null in a repository with no commit yet. */
+export async function lastCommit(root: string): Promise<LastCommit | null> {
+  const r = await git(root, ["log", "-1", "--format=%an%x1f%s"]);
+  if (!r.ok) return null;
+  const sep = r.out.indexOf("\x1f");
+  if (sep < 0) return null;
+  const author = r.out.slice(0, sep).trim();
+  const subject = r.out.slice(sep + 1).trim();
+  return author || subject ? { subject: subject || null, author: author || null } : null;
 }
 
 export async function listBranches(root: string): Promise<Branch[]> {

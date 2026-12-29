@@ -170,10 +170,16 @@ final class PaneHeadFormat {
         return pct == null ? compact(tokens) : compact(tokens) + " of " + compact(c.optDouble("window", 0)) + " \u00b7 " + percentText(pct) + "%";
     }
 
-    /** The subject of the last commit in the pane's repository; "" when the server has none (no repository, no commit yet, or a read still running). */
+    /**
+     * The last commit in the pane's repository as "author · subject" (the author is cut off last, so it leads); either half alone
+     * when the other is missing; "" when the server has neither (no repository, no commit yet, or a read still running).
+     */
     static String lastCommit(JSONObject git) {
-        if (git == null || git.isNull("subject")) return "";
-        return git.optString("subject", "").trim();
+        if (git == null) return "";
+        String author = git.isNull("author") ? "" : git.optString("author", "").trim();
+        String subject = git.isNull("subject") ? "" : git.optString("subject", "").trim();
+        if (author.isEmpty()) return subject;
+        return subject.isEmpty() ? author : author + " \u00b7 " + subject;
     }
 
     /** The short model name from a pane's context ("sonnet-4-6"); "" when the pane has no context or the log names no model. */

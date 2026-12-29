@@ -36,8 +36,11 @@ public class PaneHeadFormatTest {
     }
 
     @Test
-    public void lastCommitIsTheSubjectAndEmptyUntilTheServerHasOne() throws Exception {
+    public void lastCommitIsAuthorAndSubjectAndEmptyUntilTheServerHasOne() throws Exception {
         assertEquals("fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"subject\":\"fix: the thing\"}")));
+        assertEquals("Ada \u00b7 fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"author\":\"Ada\",\"subject\":\"fix: the thing\"}")));
+        assertEquals("Ada", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":\"Ada\",\"subject\":null}")));
+        assertEquals("fix: the thing", PaneHeadFormat.lastCommit(new JSONObject("{\"author\":null,\"subject\":\"fix: the thing\"}")));
         assertEquals("", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\",\"subject\":null}")));
         assertEquals("", PaneHeadFormat.lastCommit(new JSONObject("{\"branch\":\"main\"}")));
         assertEquals("", PaneHeadFormat.lastCommit(null));

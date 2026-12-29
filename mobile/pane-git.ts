@@ -1,7 +1,7 @@
 // The branch and the uncommitted count of each pane's folder, for the Panes list. A git call per pane on every poll would be
 // a lot of processes, so a folder is read in the background, at most once per TTL, and the list shows the last answer.
 
-import { lastCommitSubject, listRemotes, type GitRemote } from "./git-ops.ts";
+import { lastCommit, listRemotes, type GitRemote, type LastCommit } from "./git-ops.ts";
 import { readStatusQuick } from "./git-run.ts";
 import type { GitStatus } from "./git-status.ts";
 
@@ -18,6 +18,8 @@ export interface PaneGit {
   remote: GitRemote | null;
   /** The subject line of the last commit; null when there is none or it could not be read. */
   subject: string | null;
+  /** The last commit's author name; null when there is none or it could not be read. */
+  author: string | null;
 }
 
 export interface PaneGitReader {
@@ -45,7 +47,7 @@ export function paneGitReader(
   read: (cwd: string) => Promise<GitStatus | null>,
   ttl = TTL_MS,
   readRemotes?: (cwd: string) => Promise<GitRemote[]>,
-  readSubject?: (cwd: string) => Promise<string | null>,
+  readLastCommit?: (cwd: string) => Promise<LastCommit | null>,
 ): PaneGitReader {
   const known = new Map<string, { at: number; value: PaneGit | null; reading: boolean }>();
   return {
@@ -59,7 +61,7 @@ export function paneGitReader(
           .then(async (s) => {
             if (!s) return (entry.value = null);
             const remotes = readRemotes ? await readRemotes(cwd).catch(() => []) : [];
-            const subject = readSubject ? await readSubject(cwd).catch(() => null) : null;
+            const last = readLastCommit ? await readLastCommit(cwd).catch(() => null) : null;
             return (entry.value = {
               branch: s.branch,
               head: s.head,
@@ -68,7 +70,8 @@ export function paneGitReader(
               behind: s.behind,
               upstream: s.upstream,
               remote: pickRemote(remotes, s.upstream),
-              subject,
+              subject: last?.subject ?? null,
+              author: last?.author ?? null,
             });
           })
           .catch(() => (entry.value = null))
@@ -86,4 +89,4 @@ export function paneGitReader(
 }
 
 let shared: PaneGitReader | null = null;
-export const paneGits = () => (shared ??= paneGitReader(readStatusQuick, TTL_MS, listRemotes, lastCommitSubject));
+export const paneGits = () => (shared ??= paneGitReader(readStatusQuick, TTL_MS, listRemotes, lastCommit));
