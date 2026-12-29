@@ -30,6 +30,25 @@ describe("gemini notes", () => {
     ]);
   });
 
+  test("a read note says when it moved into read/, a waiting note says nothing", () => {
+    const d = mkdtempSync(join(tmpdir(), "gemini-readat-"));
+    try {
+      const old = Date.now() - 3 * 24 * 3600 * 1000;
+      writeFileSync(join(d, `${old}-a.json`), JSON.stringify({ at: old, text: "old note" }));
+      writeFileSync(join(d, `${old + 1}-b.json`), JSON.stringify({ at: old + 1, text: "still waiting" }));
+      const before = Date.now() - 2000;
+      expect(markRead(d, `${old}-a.json`)).toEqual({ ok: true }); // the move is what stamps it: a rename keeps the write time but not the change time
+      const notes = geminiNotes(d).notes;
+      const read = notes.find((n) => n.text === "old note")!;
+      expect(read.at).toBe(old);
+      expect(read.readAt!).toBeGreaterThanOrEqual(before);
+      expect(read.readAt!).toBeLessThanOrEqual(Date.now() + 2000);
+      expect(notes.find((n) => n.text === "still waiting")!.readAt).toBeNull();
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
   test("marking a read note unread moves exactly that file back, and refuses anything else", async () => {
     const d = mkdtempSync(join(tmpdir(), "gemini-unread-"));
     try {

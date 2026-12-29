@@ -1,4 +1,4 @@
-// GET /api/gemini-notes -> {ok, unread, notes: [{id, at, paneId, project, text, read}]}   newest first, up to 100 from the last week
+// GET /api/gemini-notes -> {ok, unread, notes: [{id, at, paneId, project, text, read, readAt}]}   newest first, up to 100 from the last week; readAt (ms) is when a read note moved into read/
 // GET /api/gemini-notes?count=1 -> {ok, unread}   only counts the waiting files, for the badge the pane list polls every few seconds
 // The inbox gemini-mcp keeps for Chat Gemini (~/.config/gemini-mcp/reports; `em report` and the connector's watcher write it).
 // POST /api/gemini-notes/unread {id: "read/<file>"} -> {ok}: moves one read note back to waiting, the way Gemini's read_reports moves it to read/.
@@ -9,7 +9,7 @@
 // POST /api/gemini-notes/undo {undo} -> {ok, restored} puts that batch back where it was, as long as the minute has not passed.
 // Looking at the inbox never changes what Gemini sees; only these POSTs do, and only for the notes the user picked.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isAuthed, requireWrite } from "./auth.ts";
@@ -24,6 +24,8 @@ export interface GeminiNote {
   project: string | null;
   text: string;
   read: boolean;
+  /** When Gemini read it, for a read note: the time the file moved into read/ (its inode change time). Null for a waiting note. */
+  readAt: number | null;
 }
 
 export const geminiDir = (): string => process.env.GEMINI_MCP_REPORTS ?? join(homedir(), ".config/gemini-mcp/reports");
@@ -38,13 +40,23 @@ function names(dir: string): string[] {
   }
 }
 
+function readTime(dir: string, file: string, read: boolean): number | null {
+  if (!read) return null;
+  try {
+    return Math.round(statSync(join(dir, file)).ctimeMs);
+  } catch {
+    return null;
+  }
+}
+
 function load(dir: string, file: string, read: boolean): GeminiNote {
+  const readAt = readTime(dir, file, read);
   try {
     const r = JSON.parse(readFileSync(join(dir, file), "utf8")) as { at?: unknown; pane?: unknown; cwd?: unknown; text?: unknown };
     const cwd = typeof r.cwd === "string" && r.cwd ? basename(r.cwd) : null;
-    return { id: `${read ? "read/" : ""}${file}`, at: Number(r.at) || 0, paneId: typeof r.pane === "string" ? r.pane : null, project: cwd, text: String(r.text ?? ""), read };
+    return { id: `${read ? "read/" : ""}${file}`, at: Number(r.at) || 0, paneId: typeof r.pane === "string" ? r.pane : null, project: cwd, text: String(r.text ?? ""), read, readAt };
   } catch {
-    return { id: `${read ? "read/" : ""}${file}`, at: Number(file.split("-")[0]) || 0, paneId: null, project: null, text: "(unreadable note)", read };
+    return { id: `${read ? "read/" : ""}${file}`, at: Number(file.split("-")[0]) || 0, paneId: null, project: null, text: "(unreadable note)", read, readAt };
   }
 }
 

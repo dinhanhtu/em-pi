@@ -23,10 +23,13 @@ final class GeminiNotesLogic {
         final String title;
         final String body;
         final boolean read;
+        /** When Gemini read it, in ms; 0 for a waiting note or when the server did not say. */
+        final long readAt;
 
-        Note(String id, long at, String paneId, String project, String text, boolean read) {
+        Note(String id, long at, String paneId, String project, String text, boolean read, long readAt) {
             this.id = id;
             this.at = at;
+            this.readAt = readAt;
             this.paneId = paneId;
             this.project = project;
             this.read = read;
@@ -43,7 +46,7 @@ final class GeminiNotesLogic {
         List<Note> out = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject o = rows.getJSONObject(i);
-            out.add(new Note(o.getString("id"), o.optLong("at"), o.isNull("paneId") ? null : o.optString("paneId"), o.isNull("project") ? null : o.optString("project"), o.optString("text"), o.optBoolean("read")));
+            out.add(new Note(o.getString("id"), o.optLong("at"), o.isNull("paneId") ? null : o.optString("paneId"), o.isNull("project") ? null : o.optString("project"), o.optString("text"), o.optBoolean("read"), o.optLong("readAt")));
         }
         return out;
     }
@@ -108,8 +111,9 @@ final class GeminiNotesLogic {
         return out;
     }
 
-    /** "em-pi \u00b7 5 min ago": where it came from and when. */
+    /** "em-pi \u00b7 5 min ago": where it came from and when; a read note adds "\u00b7 read 2 min ago". */
     static String sub(Note n, long now) {
-        return (n.project == null ? "no project" : n.project) + " \u00b7 " + StatsLogic.agoLabel(n.at, now);
+        String s = (n.project == null ? "no project" : n.project) + " \u00b7 " + StatsLogic.agoLabel(n.at, now);
+        return n.read && n.readAt > 0 ? s + " \u00b7 read " + StatsLogic.agoLabel(n.readAt, now) : s;
     }
 }

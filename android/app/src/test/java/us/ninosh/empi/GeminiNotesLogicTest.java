@@ -80,8 +80,25 @@ public class GeminiNotesLogicTest {
     @Test
     public void subNamesTheProjectAndTheAge() {
         long now = 100 * HOUR;
-        GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false);
+        GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false, 0);
         assertEquals("em-pi \u00b7 1h ago", GeminiNotesLogic.sub(n, now));
-        assertEquals("no project \u00b7 1h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", 99 * HOUR, null, null, "t", false), now));
+        assertEquals("no project \u00b7 1h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", 99 * HOUR, null, null, "t", false, 0), now));
+    }
+
+    @Test
+    public void parseReadsWhenAReadNoteWasRead() throws Exception {
+        List<GeminiNotesLogic.Note> l = GeminiNotesLogic.parse("{\"notes\":["
+                + "{\"id\":\"read/a.json\",\"at\":5,\"paneId\":null,\"project\":null,\"text\":\"x\",\"read\":true,\"readAt\":9000},"
+                + "{\"id\":\"b.json\",\"at\":6,\"paneId\":null,\"project\":null,\"text\":\"y\",\"read\":false,\"readAt\":null}]}");
+        assertEquals(9000L, l.get(0).readAt);
+        assertEquals(0L, l.get(1).readAt);
+    }
+
+    @Test
+    public void aReadNoteAlsoSaysHowLongAgoGeminiReadIt() {
+        long now = 100 * HOUR;
+        assertEquals("em-pi \u00b7 5h ago \u00b7 read 1h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("read/a", 95 * HOUR, null, "em-pi", "t", true, 99 * HOUR), now));
+        assertEquals("em-pi \u00b7 5h ago \u00b7 read just now", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("read/a", 95 * HOUR, null, "em-pi", "t", true, now), now));
+        assertEquals("em-pi \u00b7 5h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("read/a", 95 * HOUR, null, "em-pi", "t", true, 0), now)); // an older server sends no readAt
     }
 }
