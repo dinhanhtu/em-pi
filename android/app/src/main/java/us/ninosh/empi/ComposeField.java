@@ -23,6 +23,7 @@ final class ComposeField extends EditText {
     private List<String> recent = new ArrayList<>();
     private String hit;
     private Runnable onHit;
+    private Runnable onCheck;
     private boolean caseBlind;
 
     ComposeField(Context ctx, Palette p, String hint) {
@@ -54,6 +55,11 @@ final class ComposeField extends EditText {
                 r.run();
             }
         });
+    }
+
+    /** Runs `r` when Ctrl-G is pressed on a hardware keyboard: the grammar check. */
+    void onCheck(Runnable r) {
+        onCheck = r;
     }
 
     /** The pane page's compact message box (web `.pane-mini .composer textarea`). */
@@ -120,6 +126,10 @@ final class ComposeField extends EditText {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_G && event.isCtrlPressed() && onCheck != null) {
+            onCheck.run();
+            return true;
+        }
         if ((keyCode == KeyEvent.KEYCODE_TAB || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && accept()) return true;
         return super.onKeyDown(keyCode, event);
     }

@@ -12,7 +12,9 @@ takes deep links). Its tabs:
 - **Panes**: the pane list (polled every 3 s) with the system strip, the steward desk (report, ask, settings),
   search, agents / by-project / collapse / model filters, project chips with swipe, and per card the status chip,
   notes, usage, activity, the last reply (collapse, translate, copy, pin, Speak), approvals, questions, the message box
-  (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue; "tell raspberry
+  (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue, Check: the draft goes
+  to `/api/wording/check` and its issues list under the box, a tap on a row puts that fix in, and Ctrl-G on a hardware keyboard does
+  the same, `ComposeCheck`, `ComposeCheckView`; "tell raspberry
   to run the tests" goes to that pane instead of this one, at once or after a Yes, `ComposeForward`) and Pin /
   Name / Close. Tap a card's head to open the pane in the dashboard. Speak reads with the host's natural voice when the
   server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Tap the "waiting" /

@@ -47,6 +47,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final StewardAtProjects at;
     private final ComposeSnippets snippets;
     private final ComposeMic mic;
+    private final ComposeCheckView check;
     /** Null on a pane card: only the pane page has the key row. */
     private final PaneKeysDock keys;
     private PaneInfo pane;
@@ -103,6 +104,8 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         later = UiKit.button(host, p, "Later", UiKit.PLAIN, v -> defer());
         mic = new ComposeMic(host, p, store, this);
         snippets = new ComposeSnippets(host, p, store, this);
+        check = new ComposeCheckView(host, p, () -> field.getText().toString(), this::fix);
+        field.onCheck(check::run);
         LinearLayout line = UiKit.row(host);
         line.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         line.addView(sendBtn, gap());
@@ -115,6 +118,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         if (keys != null) tools.addView(keys.toggle(), gap());
         tools.addView(clip, gap());
         tools.addView(later, gap());
+        tools.addView(check.button(), gap());
         tools.addView(snippets.button(), gap());
         tools.addView(mic.view(), gap());
         root.addView(chips.view());
@@ -124,6 +128,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         root.addView(attach.view());
         root.addView(note, UiKit.wide(host, 4));
         root.addView(error, UiKit.wide(host, 4));
+        root.addView(check.list(), UiKit.wide(host, 4));
         root.addView(tools, UiKit.wide(host, 6));
         if (keys != null) root.addView(keys.view(), UiKit.wide(host, 6));
         root.addView(tray.view(), UiKit.wide(host, 6));
@@ -196,6 +201,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         if (!next.id.equals(restoredFor)) {
             restoredFor = next.id;
             quietly(() -> field.setText(store.draft(draftPrefix + next.id, now)));
+            check.reset();
             chips.show(store.mode(next.id));
         }
         field.setHint(next.needsYou() ? "Reply to " + next.title() : "Message " + next.title());
@@ -237,7 +243,15 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         }
         if (pane != null && pane.id.equals(restoredFor)) store.saveDraft(draftPrefix + pane.id, text, System.currentTimeMillis());
         at.update(text);
+        check.typed(text);
         buttons();
+    }
+
+    /** A fix from the grammar check: the box now holds `text`, with the caret after it. */
+    private void fix(String text) {
+        quietly(() -> field.setText(text));
+        field.setSelection(text.length());
+        field.requestFocus();
     }
 
     private void buttons() {
