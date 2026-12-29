@@ -36,6 +36,13 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void cardModelIsTheShortNameAndEmptyWithoutOne() throws Exception {
+        assertEquals("sonnet-5-5", PaneHeadFormat.cardModel(new JSONObject("{\"model\":\"claude-sonnet-5-5\",\"tokens\":1}")));
+        assertEquals("", PaneHeadFormat.cardModel(new JSONObject("{\"model\":null}")));
+        assertEquals("", PaneHeadFormat.cardModel(new JSONObject("{\"tokens\":1}").optJSONObject("none")));
+    }
+
+    @Test
     public void subAgentsCountTheListedRowsAndHowManyAreWorking() throws Exception {
         String two = "{\"subs\":[{\"id\":\"a\",\"name\":\"scout\",\"working\":true,\"parent\":null},{\"id\":\"b\",\"name\":\"task\",\"working\":false,\"parent\":null}]}";
         assertEquals("2 sub-agents, 1 working", PaneHeadFormat.subAgents(new JSONObject(two)));

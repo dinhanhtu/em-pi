@@ -118,6 +118,8 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         if (next.name != null && !next.name.isEmpty() && !next.project().isEmpty()) line.append(next.project()).append(" \u00b7 ");
         if (next.runStart > 0 && "working".equals(next.status)) line.append("running ").append(PaneOrder.timeAgo(next.runStart, now));
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
+        String model = PaneHeadFormat.cardModel(next.raw.optJSONObject("context"));
+        if (!model.isEmpty()) line.append(" \u00b7 ").append(model);
         PaneHeadFormat.Part ctx = PaneHeadFormat.cardContext(next.raw.optJSONObject("context"));
         if (ctx != null) {
             line.append(" \u00b7 ");

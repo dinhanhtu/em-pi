@@ -155,6 +155,12 @@ final class PaneHeadFormat {
         return pct == null ? compact(tokens) : compact(tokens) + " of " + compact(c.optDouble("window", 0)) + " \u00b7 " + percentText(pct) + "%";
     }
 
+    /** The short model name from a pane's context ("sonnet-4-6"); "" when the pane has no context or the log names no model. */
+    static String cardModel(JSONObject context) {
+        if (context == null || context.isNull("model")) return "";
+        return shortModel(context.optString("model"));
+    }
+
     /** "anthropic/claude-sonnet-4-6" and "claude-sonnet-4-6-20250929" both read "sonnet-4-6". */
     static String shortModel(String m) {
         return m.replaceAll("^.*/", "").replaceAll("^claude-", "").replaceAll("-\\d{8}$", "");
