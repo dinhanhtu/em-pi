@@ -90,6 +90,13 @@ final class PaneHeadFormat {
         return pane.optString("lastTool", "").trim();
     }
 
+    /** The first eight characters of the session's id ("07449502"); "" when the server has none (a missing key or JSON null). */
+    static String sessionId(JSONObject pane) {
+        if (pane.isNull("sessionId")) return "";
+        String id = pane.optString("sessionId", "").trim();
+        return id.length() > 8 ? id.substring(0, 8) : id;
+    }
+
     /** "3 sub-agents, 2 working" (or "1 sub-agent"): the sub-agents the activity block lists; "" when the pane has none. */
     static String subAgents(JSONObject pane) {
         java.util.List<PaneHeadBars.Sub> rows = PaneHeadBars.subRows(pane.optJSONArray("subs"));

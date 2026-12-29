@@ -22,6 +22,7 @@ import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReplyParts } from "./last-reply.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
 import { answersIn, lastAutopilot } from "./autopilot-pane.ts";
+import { sessionIdOf } from "./session-id.ts";
 import { sessionTitleCached } from "./session-title.ts";
 import { paneGits } from "./pane-git.ts";
 import { toolCallsCached } from "./pane-tool-calls.ts";
@@ -110,6 +111,7 @@ async function buildSnapshot() {
       runStart: runningSince(agent, file, busy),
       lastPrompt,
       sessionTitle: sessionTitleCached(file),
+      sessionId: sessionIdOf(file ?? claudeLog?.file ?? null),
       toolCalls: file ? toolCallsCached(file, "omp") : toolCallsCached(claudeLog?.file ?? null, "claude"),
       sessionStart: sessionStartCached(file ?? claudeLog?.file ?? null),
       autopilot: lastAutopilot(p.paneId, now),

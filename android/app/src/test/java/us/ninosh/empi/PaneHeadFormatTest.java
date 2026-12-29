@@ -62,6 +62,14 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void sessionIdIsItsFirstEightCharactersAndEmptyWithoutOne() throws Exception {
+        assertEquals("07449502", PaneHeadFormat.sessionId(new JSONObject("{\"sessionId\":\"07449502-da68-465c-bae2-ae1b4a49d3ce\"}")));
+        assertEquals("abc", PaneHeadFormat.sessionId(new JSONObject("{\"sessionId\":\"abc\"}")));
+        assertEquals("", PaneHeadFormat.sessionId(new JSONObject("{\"sessionId\":null}")));
+        assertEquals("", PaneHeadFormat.sessionId(new JSONObject("{}")));
+    }
+
+    @Test
     public void lastToolIsTheNameAndEmptyWhenTheServerHasNone() throws Exception {
         assertEquals("edit", PaneHeadFormat.lastTool(new JSONObject("{\"lastTool\":\"edit\"}")));
         assertEquals("", PaneHeadFormat.lastTool(new JSONObject("{\"lastTool\":null}")));
