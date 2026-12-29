@@ -32,6 +32,8 @@ import java.util.Set;
 final class GeminiNotesScreen extends PollingScreen {
     private static final long PERIOD_MS = 15000;
     private static final long UNDO_MS = 8000;
+    /** The Read tab's sort choice, kept on the phone (true: newest read first). */
+    private static final String SORT_KEY = "gemini_notes_by_read";
     private static final int UNSET = -1;
     private static final int WAITING = 0;
     private static final int READ = 1;
@@ -52,7 +54,7 @@ final class GeminiNotesScreen extends PollingScreen {
     private String problem;
     /** True once Delete all was tapped: it asks again before the notes go. */
     private boolean confirming;
-    /** True when the Read tab lists the notes by when Gemini read them instead of when they were written. */
+    /** True when the Read tab lists the notes by when Gemini read them instead of when they were written; restored from the phone's prefs. */
     private boolean byRead;
     /** The server's id for the last delete while its Undo bar shows, else null. */
     private String undo;
@@ -68,6 +70,7 @@ final class GeminiNotesScreen extends PollingScreen {
     GeminiNotesScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
         this.hooks = hooks;
+        byRead = Session.prefs(host).getBoolean(SORT_KEY, false);
         build();
     }
 
@@ -138,6 +141,7 @@ final class GeminiNotesScreen extends PollingScreen {
         if (tab == READ) {
             Button sort = UiKit.button(host, p, byRead ? "Newest read first" : "Newest written first", UiKit.PLAIN, v -> {
                 byRead = !byRead;
+                Session.prefs(host).edit().putBoolean(SORT_KEY, byRead).apply();
                 confirming = false;
                 render();
             });
