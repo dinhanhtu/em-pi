@@ -143,9 +143,17 @@ final class GeminiNotesLogic {
         return "Read " + f.format(at.getTime());
     }
 
-    /** "em-pi \u00b7 5 min ago": where it came from and when; a read note adds "\u00b7 read 2 min ago". */
+    /**
+     * "em-pi \u00b7 waiting 5m" for a note Gemini has not read yet ("just arrived" under a minute): where it came from and how long it
+     * has waited. A read note says "em-pi \u00b7 5h ago \u00b7 read 2h ago" instead.
+     */
     static String sub(Note n, long now) {
-        String s = (n.project == null ? "no project" : n.project) + " \u00b7 " + StatsLogic.agoLabel(n.at, now);
-        return n.read && n.readAt > 0 ? s + " \u00b7 read " + StatsLogic.agoLabel(n.readAt, now) : s;
+        String where = n.project == null ? "no project" : n.project;
+        if (!n.read) {
+            String t = PaneOrder.timeAgo(n.at, now);
+            return where + " \u00b7 " + (t.equals("now") ? "just arrived" : "waiting " + t);
+        }
+        String s = where + " \u00b7 " + StatsLogic.agoLabel(n.at, now);
+        return n.readAt > 0 ? s + " \u00b7 read " + StatsLogic.agoLabel(n.readAt, now) : s;
     }
 }

@@ -78,11 +78,14 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
-    public void subNamesTheProjectAndTheAge() {
+    public void subNamesTheProjectAndHowLongAWaitingNoteHasWaited() {
         long now = 100 * HOUR;
         GeminiNotesLogic.Note n = new GeminiNotesLogic.Note("a", 99 * HOUR, null, "em-pi", "t", false, 0);
-        assertEquals("em-pi \u00b7 1h ago", GeminiNotesLogic.sub(n, now));
-        assertEquals("no project \u00b7 1h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", 99 * HOUR, null, null, "t", false, 0), now));
+        assertEquals("em-pi \u00b7 waiting 1h", GeminiNotesLogic.sub(n, now));
+        assertEquals("no project \u00b7 waiting 1h", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", 99 * HOUR, null, null, "t", false, 0), now));
+        assertEquals("em-pi \u00b7 waiting 5m", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, "em-pi", "t", false, 0), now));
+        assertEquals("em-pi \u00b7 waiting 2d", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", now - 49 * HOUR, null, "em-pi", "t", false, 0), now));
+        assertEquals("em-pi \u00b7 just arrived", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("a", now - 20_000L, null, "em-pi", "t", false, 0), now));
     }
 
     @Test
