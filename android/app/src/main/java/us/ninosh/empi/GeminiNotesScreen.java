@@ -60,6 +60,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private String problem;
     /** True once Delete all was tapped: it asks again before the notes go. */
     private boolean confirming;
+    /** True while the More chip shows Delete all. */
+    private boolean moreOpen;
     /** True when the Read tab lists the notes by when Gemini read them instead of when they were written; restored from the phone's prefs. */
     private boolean byRead;
     /** True when the Waiting tab lists the notes longest waiting first instead of newest first; restored from the phone's prefs. */
@@ -133,7 +135,7 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo + "|" + byRead + "|" + longestFirst + "|" + flash;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + moreOpen + "|" + undo + "|" + byRead + "|" + longestFirst + "|" + flash;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
@@ -191,9 +193,19 @@ final class GeminiNotesScreen extends PollingScreen {
         results.addView(sortRow, UiKit.wide(host, 0));
         boolean sure = confirming;
         String which = tab == READ ? "read" : "waiting";
-        Button all = UiKit.button(host, p, sure ? "Tap again to delete " + count : "Delete all " + which, sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> deleteAll(shown));
-        all.setContentDescription(sure ? "Delete " + count : "Delete all " + count + " that are " + which);
-        results.addView(all, UiKit.wide(host, 0));
+        // Delete all folds behind one chip, as on the Panes list; it stays shown while it waits for its second tap
+        boolean extra = moreOpen || sure;
+        Button moreBtn = UiKit.button(host, p, extra ? "More \u25b4" : "More \u25be", UiKit.PLAIN, v -> {
+            moreOpen = !extra;
+            confirming = false;
+            render();
+        });
+        results.addView(moreBtn, UiKit.wide(host, 0));
+        if (extra) {
+            Button all = UiKit.button(host, p, sure ? "Tap again to delete " + count : "Delete all " + which, sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> deleteAll(shown));
+            all.setContentDescription(sure ? "Delete " + count : "Delete all " + count + " that are " + which);
+            results.addView(all, UiKit.wide(host, 6));
+        }
         LinearLayout card = UiKit.column(host);
         card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 24));
         int pad = UiKit.dp(host, 12);

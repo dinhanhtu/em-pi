@@ -40,6 +40,7 @@ final class MonitorScreen extends PollingScreen implements MonitorPlanView.Actio
     private String drawn = "";
     private boolean polled;
     private boolean settingsOpen;
+    private boolean moreOpen;
     private TextView error;
     private LinearLayout results;
     private MonitorTalk talk;
@@ -63,8 +64,21 @@ final class MonitorScreen extends PollingScreen implements MonitorPlanView.Actio
         Button back = UiKit.button(host, p, "\u2039 Back", UiKit.PLAIN, v -> hooks.back());
         back.setContentDescription("Back to the panes");
         bar.addView(back);
-        bar.addView(UiKit.text(host, "Monitor", 18, p.text, true), UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, 0, 0));
+        LinearLayout.LayoutParams title = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
+        title.weight = 1;
+        bar.addView(UiKit.text(host, "Monitor", 18, p.text, true), title);
+        // the Stats link folds behind one chip, as on the Panes list
+        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
+        Button stats = UiKit.button(host, p, "Open Stats: resources, tokens and quota", UiKit.PLAIN, v -> hooks.openStats());
+        stats.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> {
+            moreOpen = !moreOpen;
+            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
+            stats.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        });
+        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
+        column.addView(stats, UiKit.wide(host, 6));
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         column.addView(error, UiKit.wide(host, 6));
@@ -130,8 +144,6 @@ final class MonitorScreen extends PollingScreen implements MonitorPlanView.Actio
         results.addView(MonitorPlanView.build(host, p, plan, now, this), UiKit.wide(host, 14));
         results.addView(UiKit.text(host, "Projects", 16, p.text, true), UiKit.wide(host, 14));
         for (MonitorLogic.Project pr : day.projects) results.addView(MonitorProjectCard.build(host, p, pr, day, live, now, hooks::openPane), UiKit.wide(host, 6));
-        results.addView(UiKit.text(host, "Resources, tokens and quota", 16, p.text, true), UiKit.wide(host, 14));
-        results.addView(UiKit.button(host, p, "Open Stats", UiKit.PLAIN, v -> hooks.openStats()), UiKit.wide(host, 6));
     }
 
     /** Draws the page again from what it already has. */
