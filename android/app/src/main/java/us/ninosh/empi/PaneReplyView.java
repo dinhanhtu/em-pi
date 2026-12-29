@@ -40,6 +40,12 @@ final class PaneReplyView implements PaneSection, PaneHeadReply {
         root.setVisibility(View.GONE);
     }
 
+    /** The text size of the reply (the card of the Panes list reads a little smaller than a full page). */
+    PaneReplyView text(float sp) {
+        render.size(sp);
+        return this;
+    }
+
     @Override
     public View view() {
         return root;

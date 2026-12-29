@@ -85,14 +85,15 @@ final class PaneTxBubbles {
             TextView body = UiKit.text(host, PaneReplySpans.build(PaneTxLogic.urlRuns(sent.body), p), size, p.text, false);
             body.setTextIsSelectable(true);
             PaneReplySpans.linkTaps(body);
-            box.addView(body);
+            // wrap, not the column's match-parent default: a match-parent child is left out of the bubble's width, so the mode chip alone set it
+            box.addView(body, UiKit.lp(-2, -2, 0, 0, 0, 0));
         }
         for (String url : e.images) box.addView(PaneTxPicture.inline(host, p, url, null), UiKit.lp(-1, -2, 0, UiKit.dp(host, 6), 0, 0));
         String copy = e.truncated ? e.text + "\n\u2026 (cut short in the transcript view; Copy all has the whole message)" : text;
         Button lang = user ? null : voice.lang(p, vi, text, draw);
         Button speak = voice.speak(p, user ? ComposeMode.split(e.text).body : e.text);
         Supplier<String> copied = () -> e.truncated || user ? copy : vi.shown(copy);
-        box.addView(PaneTxFoot.row(host, p, PaneTxFoot.stamp(e.ts), copied, pins.button(e), lang, speak), UiKit.lp(-1, -2, 0, UiKit.dp(host, 4), 0, 0));
+        box.addView(PaneTxFoot.row(host, p, PaneTxFoot.stamp(e.ts), copied, pins.button(e), lang, speak), UiKit.lp(user ? -2 : -1, -2, 0, UiKit.dp(host, 4), 0, 0));
         // The bubble is at most 92% wide, and yours sits at the right edge.
         int gap = Math.round(PaneTxPicture.screenWidth(host) * 0.08f);
         LinearLayout side = UiKit.column(host);

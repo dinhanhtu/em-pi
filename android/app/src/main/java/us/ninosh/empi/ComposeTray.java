@@ -9,12 +9,14 @@ import java.util.List;
 
 /** What the "+" of the message box opens (web composer-tools): the camera and the recent pictures. Either one closes it again. */
 final class ComposeTray {
+    private final Activity host;
     private final Button plus;
     private final LinearLayout tray;
     private final ComposeRecent recent;
     private boolean open;
 
     ComposeTray(Activity host, Palette p, ComposeAttach attach) {
+        this.host = host;
         plus = UiKit.button(host, p, "+", UiKit.PLAIN, v -> show(!open));
         plus.setMinWidth(UiKit.dp(host, 44));
         recent = new ComposeRecent(host, p, (picture, thumb) -> {
@@ -34,6 +36,12 @@ final class ComposeTray {
         strip.weight = 1f;
         tray.addView(recent.view(), strip);
         show(false);
+    }
+
+    /** A button that opens beside the camera, at the start of the tray (the Keys button of the message box). */
+    void first(View v) {
+        if (v.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) v.getParent()).removeView(v);
+        tray.addView(v, 0, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 8), 0));
     }
 
     /** The "+" button, for the tools row. */

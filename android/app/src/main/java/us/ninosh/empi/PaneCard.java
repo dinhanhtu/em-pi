@@ -56,7 +56,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         LinearLayout info = UiKit.column(host);
         info.setOnClickListener(v -> cb.open(pane.id));
         head = UiKit.row(host);
-        title = UiKit.text(host, "", 17, p.text, true);
+        title = UiKit.text(host, "", 15, p.text, true);
         title.setSingleLine();
         title.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -69,13 +69,13 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         info.addView(usage.view());
         activity = new PaneHeadActivity(host, p);
         info.addView(activity.view());
-        prompt = UiKit.text(host, "", 14, p.text, true);
+        prompt = UiKit.text(host, "", 13, p.text, true);
         prompt.setMaxLines(3);
         prompt.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(prompt, UiKit.wide(host, 6));
         b.addView(info);
 
-        reply = new PaneReplyView(host, p);
+        reply = new PaneReplyView(host, p).text(14);
         b.addView(reply.view(), UiKit.wide(host, 8));
         replyFoot = new PaneReplyFoot(host, p, reply);
         b.addView(replyFoot.view(), UiKit.wide(host, 4));
@@ -118,7 +118,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         if (next.name != null && !next.name.isEmpty() && !next.project().isEmpty()) line.append(next.project()).append(" \u00b7 ");
         if (next.runStart > 0 && "working".equals(next.status)) line.append("running ").append(PaneOrder.timeAgo(next.runStart, now));
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
-        TextView meta = UiKit.text(host, line, 13, p.muted, false);
+        TextView meta = UiKit.text(host, line, 12, p.muted, false);
         sub.addView(meta);
 
         // an unnamed pane shows the session title under its project name (PaneHeadNotes), so only a real prompt or the screen's last line goes here

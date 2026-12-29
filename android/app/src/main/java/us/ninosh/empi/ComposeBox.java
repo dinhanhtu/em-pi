@@ -153,8 +153,9 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         line.addView(inputBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         line.addView(sendBtn, gap());
         keys = mods == null ? null : new PaneKeysDock(host, p, mods, false, keySent);
-        if (keys != null) tools.addView(keys.toggle());
-        tools.addView(mic.view(), keys != null ? gap() : new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // the Keys button sits in the "+" tray, in front of the camera
+        if (keys != null) tray.first(keys.toggle());
+        tools.addView(mic.view(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.addView(line, UiKit.wide(host, 6));
         root.addView(hit, UiKit.wide(host, 4));
         root.addView(at.view, UiKit.wide(host, 6));
@@ -337,7 +338,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         later.setEnabled(!busy && !attach.busy());
         wand.setVisibility(field.getText().toString().trim().isEmpty() ? View.GONE : View.VISIBLE);
         wand.setEnabled(!rewording);
-        toolsRow.setVisibility(keys != null || mic.view().getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        toolsRow.setVisibility(mic.view().getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         boolean same = suggested != null && suggested.equals(field.getText().toString());
         if (same) say("The agent suggests this: send it as it is, or edit it.");
         else if (note.getText().toString().startsWith("The agent suggests")) say(null);
