@@ -14,7 +14,8 @@ import java.util.TimeZone;
 /**
  * "Later" under a pane card: the messages kept for this pane to be typed in once their time has come and the agent has been
  * idle a few seconds (never over a question), with a form to add one at a chosen time. The server keeps them, so they go out
- * with the phone switched off. The list is read for all cards by {@link PaneQueueFeed}.
+ * with the phone switched off. The list is read for all cards by {@link PaneQueueFeed}. A card shows the button only while
+ * something is kept (the message box's clock keeps one); the pane page has its own toggle.
  */
 final class PaneQueuePanel implements PaneSection {
     private final Activity host;
@@ -28,6 +29,7 @@ final class PaneQueuePanel implements PaneSection {
     private final Runnable redraw = this::render;
     private PaneInfo pane;
     private boolean open;
+    private boolean outsideToggle;
 
     PaneQueuePanel(Activity host, Palette p) {
         this.host = host;
@@ -52,6 +54,7 @@ final class PaneQueuePanel implements PaneSection {
 
     /** The pane page opens and shuts the panel from its Settings chip, so the panel's own button goes. */
     void useOutsideToggle() {
+        outsideToggle = true;
         toggle.setVisibility(View.GONE);
     }
 
@@ -87,6 +90,7 @@ final class PaneQueuePanel implements PaneSection {
         if (pane == null) return;
         List<PaneQueueFeed.Item> items = PaneQueueFeed.of(pane.id);
         toggle.setText((open ? "Later \u25b4" : "Later \u25be") + (items.isEmpty() ? "" : " (" + items.size() + ")"));
+        if (!outsideToggle) toggle.setVisibility(items.isEmpty() && !open ? View.GONE : View.VISIBLE);
         body.setVisibility(open ? View.VISIBLE : View.GONE);
         if (!open) return;
         form.update(pane.id, System.currentTimeMillis());

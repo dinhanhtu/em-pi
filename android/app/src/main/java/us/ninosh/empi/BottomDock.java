@@ -23,19 +23,19 @@ final class BottomDock {
 
     final LinearLayout view;
 
-    /** `selected` is one of the tab constants; `panes` is how many panes wait for the person. */
-    BottomDock(Activity host, Palette p, int selected, int panes, Pick pick) {
+    /** `selected` is one of the tab constants; `panes` is how many panes wait for the person; `accent` colours the open tab. */
+    BottomDock(Activity host, Palette p, int selected, int panes, int accent, Pick pick) {
         view = UiKit.row(host);
         view.setBackground(UiKit.shape(host, p.sheet, p.dark ? 0x33FFFFFF : p.border, 1, 24));
         int pad = UiKit.dp(host, 4);
         view.setPadding(pad, pad, pad, pad);
         for (int i = 0; i < LABEL.length; i++) {
             boolean on = i == selected;
-            int tint = on ? p.accentText : p.muted;
+            int tint = on ? accent : p.muted;
             LinearLayout tab = UiKit.column(host);
             tab.setGravity(Gravity.CENTER);
             tab.setMinimumHeight(UiKit.dp(host, 52));
-            tab.setBackground(on ? UiKit.shape(host, Palette.mix(p.accentText, p.sheet, 0.16f), 0, 0, 18) : UiKit.ripple(host, p, null, false, 18));
+            tab.setBackground(on ? UiKit.shape(host, Palette.mix(accent, p.sheet, 0.16f), 0, 0, 18) : UiKit.ripple(host, p, null, false, 18));
             tab.setContentDescription(LABEL[i] + (i == PANES && panes > 0 ? ", " + panes + " waiting" : "") + (on ? ", open" : ""));
             tab.setClickable(true);
             int which = i;

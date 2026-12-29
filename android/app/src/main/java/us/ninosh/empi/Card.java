@@ -55,7 +55,14 @@ final class Card extends LinearLayout {
         bg.setCornerRadius(UiKit.dp(ctx, 20));
         bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : p.border);
         setBackground(bg);
+        sheen(p, 20, loud);
         edge(p, state, fill, loud);
+    }
+
+    /** The light on a glass card: a sheen from the top edge and a rim bright at the top left; none on the other looks. */
+    private void sheen(Palette p, float radiusDp, boolean loud) {
+        Context ctx = getContext();
+        setForeground(p.glass ? new GlassSheen(UiKit.dp(ctx, radiusDp), Math.max(1, UiKit.dp(ctx, 1)), loud ? 0.5f : 1f) : null);
     }
 
     /** A one-line translucent strip with fully rounded ends and no state edge (the system and steward rows under the top bar). */
@@ -64,6 +71,7 @@ final class Card extends LinearLayout {
         stripe.setVisibility(GONE);
         body.setPadding(UiKit.dp(ctx, 16), UiKit.dp(ctx, 2), UiKit.dp(ctx, 8), UiKit.dp(ctx, 2));
         setBackground(UiKit.shape(ctx, p.surface, p.border, 1, 22));
+        sheen(p, 22, false);
         return this;
     }
 
@@ -86,6 +94,7 @@ final class Card extends LinearLayout {
         int hairline = p.k > 0 ? Palette.mix(p.accent, fill, 0.32f) : p.border;
         bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : hairline);
         setBackground(bg);
+        sheen(p, 22, loud);
         edge(p, state, fill, true);
     }
 

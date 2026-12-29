@@ -42,7 +42,7 @@ final class Palette {
         this.glass = glass;
         this.dark = wantDark || glass;
         this.k = tint;
-        bg = glass ? 0xFF070A0D : dark ? 0xFF090D12 : 0xFFEAF0F2;
+        bg = glass ? 0xFF111314 : dark ? 0xFF090D12 : 0xFFEAF0F2;
         page = glass ? 0 : bg;
         // The web's translucent surface, already laid over its background.
         int plain = dark ? 0xFF152426 : 0xFFF7FAF5;
@@ -62,10 +62,10 @@ final class Palette {
         border = glass ? 0x21FFFFFF : mix(accentText, surface, 0.20f);
     }
 
-    /** `top` laid over `base` with the given opacity. */
+    /** `top` laid over `base` with the given opacity; the result keeps `base`'s own alpha, so a glass surface stays glass. */
     static int mix(int top, int base, float amount) {
         float a = Math.max(0f, Math.min(1f, amount));
-        return 0xFF000000 | channel(top, base, a, 16) | channel(top, base, a, 8) | channel(top, base, a, 0);
+        return (base & 0xFF000000) | channel(top, base, a, 16) | channel(top, base, a, 8) | channel(top, base, a, 0);
     }
 
     private static int channel(int top, int base, float a, int shift) {

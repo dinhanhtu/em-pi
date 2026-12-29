@@ -10,12 +10,15 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONObject;
+
 import java.util.Collections;
 import java.util.List;
 
 /**
  * The message box of a pane card (web Composer): the box with ghost text from recent messages, @project
- * chips, a reply-mode button, attachments (a file, or the camera and recent pictures behind "+"), Later, saved messages, dictation and Send. A
+ * chips, a reply-mode button, attachments (a file, or the camera and recent pictures behind "+"), the wording wand (nine tones and Check),
+ * a Later clock, dictation and Send. A
  * refused send keeps the text and shows the server's words. The draft is kept per pane on this phone. On the pane page the box is
  * made with a {@link PaneKeysMods}: it then has a Keys button that opens the quick keys under it ({@link PaneKeysDock}), and a letter
  * typed with Ctrl or Alt armed is sent as that chord instead of landing in the box. {@link #onSent} tells the page a message went out.
@@ -44,6 +47,9 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final TextView note;
     private final TextView error;
     private final Button later;
+    private final Button wand;
+    /** Holds the keys toggle and the microphone; hidden when neither is there. */
+    private final HorizontalScrollView toolsRow;
     private final ComposeAttach attach;
     private final ComposeTray tray;
     private final StewardAtProjects at;
@@ -60,6 +66,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private Runnable sentListener;
     private String suggested;
     private boolean busy;
+    private boolean rewording;
 
     /** The pane page's compact message box (see {@link PaneMini}). */
     void compact() {
@@ -103,17 +110,25 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
             field.setSelection(next.length());
             field.requestFocus(); // a tap on a chip must not take the keyboard away
         });
-        later = UiKit.button(host, p, "Later", UiKit.PLAIN, v -> defer());
+        later = iconButton(R.drawable.ic_clock, "Save for later", v -> defer());
+        ComposeWordingMenu menu = new ComposeWordingMenu(host, p, new ComposeWordingMenu.Pick() {
+            @Override
+            public void reword(String tone) {
+                ComposeBox.this.reword(tone);
+            }
+
+            @Override
+            public void check() {
+                ComposeBox.this.check.run();
+            }
+        });
+        wand = iconButton(R.drawable.ic_wand, "Wording: reword or check this message", v -> menu.show(v));
         mic = new ComposeMic(host, p, store, this);
         snippets = new ComposeSnippets(host, p, store, this);
         check = new ComposeCheckView(host, p, () -> field.getText().toString(), this::fix);
         field.onCheck(check::run);
         LinearLayout tools = UiKit.row(host);
-        Button clip = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> attach.pick());
-        clip.setText(UiKit.picture(host, R.drawable.ic_attach, p.text));
-        clip.setMinWidth(UiKit.dp(host, 44));
-        clip.setContentDescription("Attach a picture or file");
-        clip.setBackground(null);
+        Button clip = iconButton(R.drawable.ic_attach, "Attach a picture or file", v -> attach.pick());
         tray.plus().setBackground(null);
         // one dark inset box: the text above, the reply mode at its left and the attach buttons at its right; Send stays outside it
         field.setBackground(null);
@@ -122,6 +137,8 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         under.setPadding(UiKit.dp(host, 8), 0, UiKit.dp(host, 4), UiKit.dp(host, 6));
         under.addView(modeBtn.view());
         under.addView(new View(host), new LinearLayout.LayoutParams(0, 1, 1f));
+        under.addView(wand);
+        under.addView(later);
         under.addView(clip);
         under.addView(tray.plus());
         LinearLayout inputBox = UiKit.column(host);
@@ -134,11 +151,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         line.addView(sendBtn, gap());
         keys = mods == null ? null : new PaneKeysDock(host, p, mods, false, keySent);
         if (keys != null) tools.addView(keys.toggle());
-        if (keys != null) tools.addView(later, gap());
-        else tools.addView(later);
-        tools.addView(check.button(), gap());
-        tools.addView(snippets.button(), gap());
-        tools.addView(mic.view(), gap());
+        tools.addView(mic.view(), keys != null ? gap() : new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.addView(line, UiKit.wide(host, 6));
         root.addView(hit, UiKit.wide(host, 4));
         root.addView(at.view, UiKit.wide(host, 6));
@@ -146,12 +159,11 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         root.addView(note, UiKit.wide(host, 4));
         root.addView(error, UiKit.wide(host, 4));
         root.addView(check.list(), UiKit.wide(host, 4));
-        // seven buttons do not fit one phone row: it scrolls sideways, so no label wraps letter by letter and none is pushed off the screen
-        HorizontalScrollView toolsScroll = new HorizontalScrollView(host);
-        toolsScroll.setHorizontalScrollBarEnabled(false);
-        toolsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        toolsScroll.addView(tools);
-        root.addView(toolsScroll, UiKit.wide(host, 6));
+        toolsRow = new HorizontalScrollView(host);
+        toolsRow.setHorizontalScrollBarEnabled(false);
+        toolsRow.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        toolsRow.addView(tools);
+        root.addView(toolsRow, UiKit.wide(host, 6));
         if (keys != null) root.addView(keys.view(), UiKit.wide(host, 6));
         root.addView(tray.view(), UiKit.wide(host, 6));
         root.addView(snippets.list(), UiKit.wide(host, 6));
@@ -174,6 +186,42 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private void pickMode(String mode) {
         if (pane != null) store.setMode(pane.id, mode);
         modeBtn.show(mode);
+    }
+
+    /** A flat icon-only button of the box's bottom row (the clip, the wand, the clock); `description` is what a screen reader says. */
+    private Button iconButton(int drawable, String description, View.OnClickListener onClick) {
+        Button b = UiKit.button(host, p, "AA", UiKit.PLAIN, onClick);
+        b.setText(UiKit.picture(host, drawable, p.text));
+        b.setMinWidth(UiKit.dp(host, 44));
+        b.setContentDescription(description);
+        b.setBackground(null);
+        return b;
+    }
+
+    /** The draft in `tone` through the wording helper; it replaces the box's text only if the person has not typed meanwhile. */
+    private void reword(String tone) {
+        String text = field.getText().toString();
+        if (rewording) return;
+        if (text.trim().isEmpty()) {
+            fail("Type a message to reword first.");
+            return;
+        }
+        rewording = true;
+        fail(null);
+        say("Rewording\u2026");
+        buttons();
+        Bg.run(host, () -> {
+            String reply = new JSONObject(NativeApi.post(host, "/api/wording", new JSONObject().put("text", text).put("tone", tone).toString())).optString("text", "");
+            if (reply.isEmpty()) throw new NativeApi.Refusal("The wording helper returned nothing.", 0);
+            return reply;
+        }, (reply, e) -> {
+            rewording = false;
+            say(null);
+            if (reply == null) fail(ComposeSend.error(e));
+            else if (!field.getText().toString().equals(text)) fail("The message changed meanwhile, so it was not replaced.");
+            else fix(reply);
+            buttons();
+        });
     }
 
     private LinearLayout.LayoutParams gap() {
@@ -284,6 +332,9 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         sendBtn.setEnabled(!busy && !attach.busy() && !blank);
         later.setVisibility(blank ? View.GONE : View.VISIBLE);
         later.setEnabled(!busy && !attach.busy());
+        wand.setVisibility(field.getText().toString().trim().isEmpty() ? View.GONE : View.VISIBLE);
+        wand.setEnabled(!rewording);
+        toolsRow.setVisibility(keys != null || mic.view().getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         boolean same = suggested != null && suggested.equals(field.getText().toString());
         if (same) say("The agent suggests this: send it as it is, or edit it.");
         else if (note.getText().toString().startsWith("The agent suggests")) say(null);
