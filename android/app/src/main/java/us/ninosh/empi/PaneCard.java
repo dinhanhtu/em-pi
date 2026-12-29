@@ -109,7 +109,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     void update(PaneInfo next, long now) {
         pane = next;
         boolean needs = next.needsYou();
-        card.pane(p, p.state(next.status), needs);
+        card.pane(p, p.dot(next.status), needs);
         title.setText(next.title());
         status();
 

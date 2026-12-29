@@ -123,11 +123,12 @@ export function purgeTrash(dir: string, now = Date.now()): void {
 export function deleteNote(dir: string, id: string, batch = newBatch(Date.now())): Outcome {
   const m = NOTE_ID.exec(id);
   if (!m) return { ok: false, status: 400, error: "That is not a note." };
-  const from = join(dir, m[1] ? "read" : "", m[2]);
+  const name = m[2] ?? "";
+  const from = join(dir, m[1] ? "read" : "", name);
   if (!existsSync(from)) return { ok: false, status: 404, error: "That note is already gone." };
-  const to = join(dir, TRASH, batch, m[1] ? "read" : "", m[2]);
+  const to = join(dir, TRASH, batch, m[1] ? "read" : "", name);
   mkdirSync(dirname(to), { recursive: true });
-  const readAt = m[1] ? readTime(join(dir, "read"), m[2], savedTimes(dir)) : null;
+  const readAt = m[1] ? readTime(join(dir, "read"), name, savedTimes(dir)) : null;
   renameSync(from, to);
   if (readAt !== null) writeFileSync(`${to}.readat`, String(readAt)); // Undo moves the file again, so its change time would no longer say when it was read
   return { ok: true, undo: batch };

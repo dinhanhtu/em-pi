@@ -85,7 +85,7 @@ describe("gemini notes", () => {
       writeFileSync(join(d, "7-c.json"), "{}");
       const post = (body: unknown, auth = "Bearer secret") => {
         const u = new URL("http://x/api/gemini-notes/unread");
-        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
+        return handleGeminiNotes(new Request(u.href, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
       };
       expect((await post({ id: "read/5-a.json" }, "Bearer nope"))!.status).toBe(401);
       expect((await post({ id: "read/5-a.json" }))!.status).toBe(200);
@@ -113,7 +113,7 @@ describe("gemini notes", () => {
       writeFileSync(join(d, "read", "7-c.json"), "{}");
       const post = (body: unknown, auth = "Bearer secret") => {
         const u = new URL("http://x/api/gemini-notes/read");
-        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
+        return handleGeminiNotes(new Request(u.href, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
       };
       expect((await post({ id: "5-a.json" }, "Bearer nope"))!.status).toBe(401);
       expect((await post({ id: "5-a.json" }))!.status).toBe(200);
@@ -141,7 +141,7 @@ describe("gemini notes", () => {
       writeFileSync(join(d, "7-c.json"), "{}");
       const post = (body: unknown, auth = "Bearer secret") => {
         const u = new URL("http://x/api/gemini-notes/delete");
-        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
+        return handleGeminiNotes(new Request(u.href, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
       };
       expect((await post({ id: "read/5-a.json" }, "Bearer nope"))!.status).toBe(401);
       expect(existsSync(join(d, "read", "5-a.json"))).toBe(true);
@@ -174,9 +174,9 @@ describe("gemini notes", () => {
       writeFileSync(join(d, "8-d.json"), "{}");
       const post = async (path: string, body: unknown) => {
         const u = new URL(`http://x/api/gemini-notes/${path}`);
-        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: "Bearer secret" }, body: JSON.stringify(body) }), u, "secret", d);
+        return handleGeminiNotes(new Request(u.href, { method: "POST", headers: { authorization: "Bearer secret" }, body: JSON.stringify(body) }), u, "secret", d);
       };
-      const del = await (await post("delete-many", { ids: ["read/5-a.json", "7-c.json"] }))!.json();
+      const del = await (await post("delete-many", { ids: ["read/5-a.json", "7-c.json"] }))!.json() as { removed: number; undo: string };
       expect(del.removed).toBe(2);
       expect(existsSync(join(d, "7-c.json"))).toBe(false);
       expect(geminiNotes(d, NOW).notes.map((n) => n.id)).toEqual(["8-d.json"]); // the trash is not listed
@@ -188,7 +188,7 @@ describe("gemini notes", () => {
       expect(existsSync(join(d, "7-c.json"))).toBe(true); // a waiting one back to waiting
       expect((await post("undo", { undo: del.undo }))!.status).toBe(404); // once only
 
-      const one = await (await post("delete", { id: "8-d.json" }))!.json();
+      const one = await (await post("delete", { id: "8-d.json" }))!.json() as { undo: string };
       expect(typeof one.undo).toBe("string");
       writeFileSync(join(d, "8-d.json"), "{}"); // the name was taken meanwhile
       expect(undoDelete(d, one.undo)).toEqual({ ok: true, restored: 0 });
@@ -216,7 +216,7 @@ describe("gemini notes", () => {
       writeFileSync(join(d, ".7-y.json"), "{}");
       const post = (body: unknown, auth = "Bearer secret") => {
         const u = new URL("http://x/api/gemini-notes/delete-many");
-        return handleGeminiNotes(new Request(u, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
+        return handleGeminiNotes(new Request(u.href, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) }), u, "secret", d);
       };
       expect((await post({ ids: ["read/1-a.json"] }, "Bearer nope"))!.status).toBe(401);
       expect(existsSync(join(d, "read", "1-a.json"))).toBe(true);
@@ -240,12 +240,12 @@ describe("gemini notes", () => {
   test("an absent inbox is an empty list, and the route needs the token", async () => {
     expect(geminiNotes(join(dir, "nope"), NOW)).toEqual({ unread: 0, notes: [] });
     const url = new URL("http://x/api/gemini-notes");
-    expect((await handleGeminiNotes(new Request(url), url, "secret", dir))!.status).toBe(401);
-    const ok = await handleGeminiNotes(new Request(url, { headers: { authorization: "Bearer secret" } }), url, "secret", dir);
-    expect((await ok!.json()).unread).toBe(3); // the route reads the real clock, so only unread notes are certain to be in it
+    expect((await handleGeminiNotes(new Request(url.href), url, "secret", dir))!.status).toBe(401);
+    const ok = await handleGeminiNotes(new Request(url.href, { headers: { authorization: "Bearer secret" } }), url, "secret", dir);
+    expect(((await ok!.json()) as { unread: number }).unread).toBe(3); // the route reads the real clock, so only unread notes are certain to be in it
     const count = new URL("http://x/api/gemini-notes?count=1");
-    const light = await handleGeminiNotes(new Request(count, { headers: { authorization: "Bearer secret" } }), count, "secret", dir);
+    const light = await handleGeminiNotes(new Request(count.href, { headers: { authorization: "Bearer secret" } }), count, "secret", dir);
     expect(await light!.json()).toEqual({ ok: true, unread: 3 }); // no notes array: the pane list only needs the number
-    expect(await handleGeminiNotes(new Request(new URL("http://x/api/other")), new URL("http://x/api/other"), "secret", dir)).toBeNull();
+    expect(await handleGeminiNotes(new Request("http://x/api/other"), new URL("http://x/api/other"), "secret", dir)).toBeNull();
   });
 });

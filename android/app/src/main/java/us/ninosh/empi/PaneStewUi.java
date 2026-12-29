@@ -16,7 +16,7 @@ final class PaneStewUi {
     }
 
     static TextView statusChip(Activity host, Palette p, String status) {
-        TextView chip = UiKit.chip(host, p, statusWord(status), p.state(status), true);
+        TextView chip = UiKit.chip(host, p, statusWord(status), p.dot(status), true);
         chip.setContentDescription("Status: " + status);
         return chip;
     }
