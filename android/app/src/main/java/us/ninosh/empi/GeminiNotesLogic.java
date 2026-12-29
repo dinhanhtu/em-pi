@@ -171,6 +171,17 @@ final class GeminiNotesLogic {
         return new Total(count, lo, oldest, hi, "newest" + word + waited(when(hi, byRead), now));
     }
 
+    /**
+     * The tab pill's label: "Waiting \u00b7 3 \u00b7 5m", the name, the note count and how long ago the newest note was written (or, for the
+     * Read tab, read). A tab with no notes, or none with a read time, shows no age.
+     */
+    static String pillLabel(String name, List<Note> notes, boolean byRead, long now) {
+        long newest = 0;
+        for (Note n : notes) newest = Math.max(newest, when(n, byRead));
+        String label = name + " \u00b7 " + notes.size();
+        return newest <= 0 ? label : label + " \u00b7 " + waited(newest, now);
+    }
+
     private static long when(Note n, boolean byRead) {
         return byRead ? n.readAt : n.at;
     }

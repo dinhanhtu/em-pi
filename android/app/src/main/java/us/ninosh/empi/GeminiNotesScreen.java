@@ -148,8 +148,8 @@ final class GeminiNotesScreen extends PollingScreen {
         List<GeminiNotesLogic.Note> waiting = GeminiNotesLogic.side(notes, false);
         List<GeminiNotesLogic.Note> seen = GeminiNotesLogic.side(notes, true);
         if (tab == UNSET) tab = waiting.isEmpty() && !seen.isEmpty() ? READ : WAITING;
-        pill("Waiting \u00b7 " + waiting.size(), WAITING);
-        pill("Read \u00b7 " + seen.size(), READ);
+        pill(GeminiNotesLogic.pillLabel("Waiting", waiting, false, now), WAITING);
+        pill(GeminiNotesLogic.pillLabel("Read", seen, true, now), READ);
         List<GeminiNotesLogic.Note> shown = tab == READ ? (byRead ? GeminiNotesLogic.byReadTime(seen) : seen) : (longestFirst ? GeminiNotesLogic.longestWaitingFirst(waiting) : waiting);
         results.addView(heading(tab == READ ? "Gemini has read" : "Waiting for Gemini"));
         if (shown.isEmpty()) {
