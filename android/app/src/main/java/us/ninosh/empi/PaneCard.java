@@ -114,10 +114,17 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         status();
 
         sub.removeAllViews();
-        StringBuilder line = new StringBuilder();
+        android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
         if (next.name != null && !next.name.isEmpty() && !next.project().isEmpty()) line.append(next.project()).append(" \u00b7 ");
         if (next.runStart > 0 && "working".equals(next.status)) line.append("running ").append(PaneOrder.timeAgo(next.runStart, now));
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
+        PaneHeadFormat.Part ctx = PaneHeadFormat.cardContext(next.raw.optJSONObject("context"));
+        if (ctx != null) {
+            line.append(" \u00b7 ");
+            int from = line.length();
+            line.append(ctx.text);
+            line.setSpan(new android.text.style.ForegroundColorSpan(PaneHeadTone.color(p, ctx.tone)), from, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         String calls = PaneHeadFormat.toolCalls(next.raw);
         if (!calls.isEmpty()) line.append(" \u00b7 ").append(calls);
         String agents = PaneHeadFormat.subAgents(next.raw);
