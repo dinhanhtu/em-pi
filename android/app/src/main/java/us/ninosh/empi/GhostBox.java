@@ -52,27 +52,12 @@ final class GhostBox {
 
     /** Gives the field the grammar check of the message box; call it before the view is placed. */
     GhostBox checked() {
-        ComposeCheckView check = new ComposeCheckView(host, p, () -> field.getText().toString(), this::fix);
+        ComposeCheckView check = new ComposeCheckView(host, p, () -> field.getText().toString(), text -> ComposeCheckView.fill(field, text));
         field.onCheck(check::run);
         field.changed(() -> check.typed(field.getText().toString()));
         root.addView(UiKit.bar(host, check.button()), UiKit.wide(host, 4));
         root.addView(check.list(), UiKit.wide(host, 4));
         return this;
-    }
-
-    /** A fix from the check: false when the field is switched off, or a length limit cut it (the draft is then put back). */
-    private boolean fix(String text) {
-        if (!field.isEnabled()) return true;
-        String before = field.getText().toString();
-        field.setText(text);
-        if (!field.getText().toString().equals(text)) {
-            field.setText(before);
-            field.setSelection(before.length());
-            return false;
-        }
-        field.setSelection(text.length());
-        field.requestFocus();
-        return true;
     }
 
     ComposeField field() {

@@ -28,6 +28,7 @@ final class ConsoleBox {
     private final EditText input;
     private final EditText answer;
     private final View answerRow;
+    private final View answerCheck;
     private final Button go;
     private final Host host;
     private String draft = "";
@@ -74,6 +75,10 @@ final class ConsoleBox {
         answerRow = reply;
         answerRow.setVisibility(View.GONE);
         view.addView(reply, UiKit.wide(activity, 6));
+        // only the answer box is prose; the command box holds a shell command
+        answerCheck = ComposeCheckView.under(activity, p, answer);
+        answerCheck.setVisibility(View.GONE);
+        view.addView(answerCheck);
     }
 
     String command() {
@@ -104,6 +109,7 @@ final class ConsoleBox {
 
     void answering(boolean on) {
         answerRow.setVisibility(on ? View.VISIBLE : View.GONE);
+        answerCheck.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     private void older(int by) {

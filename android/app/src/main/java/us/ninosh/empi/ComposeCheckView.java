@@ -1,8 +1,12 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -41,6 +45,51 @@ final class ComposeCheckView {
         note = UiKit.text(host, "", 13, p.muted, false);
         list.addView(note);
         list.setVisibility(View.GONE);
+    }
+
+    /**
+     * The check for a plain text box (the console's answer box, the steward's question): a Check button with its rows, to put
+     * under the box, and Ctrl-G in the box does the same as the button.
+     */
+    static View under(Activity host, Palette p, EditText box) {
+        ComposeCheckView check = new ComposeCheckView(host, p, () -> box.getText().toString(), text -> fill(box, text));
+        box.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_G || !event.isCtrlPressed()) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) check.run();
+            return true;
+        });
+        box.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                check.typed(s.toString());
+            }
+        });
+        LinearLayout under = UiKit.column(host);
+        under.addView(UiKit.bar(host, check.button()), UiKit.wide(host, 4));
+        under.addView(check.list(), UiKit.wide(host, 4));
+        return under;
+    }
+
+    /**
+     * A fix from the check: the box now holds `text`, caret after it. False when a length limit cut it (the draft is then put
+     * back); a box that is switched off is left alone.
+     */
+    static boolean fill(EditText box, String text) {
+        if (!box.isEnabled()) return true;
+        String before = box.getText().toString();
+        box.setText(text);
+        if (!box.getText().toString().equals(text)) {
+            box.setText(before);
+            box.setSelection(before.length());
+            return false;
+        }
+        box.setSelection(text.length());
+        box.requestFocus();
+        return true;
     }
 
     View button() {

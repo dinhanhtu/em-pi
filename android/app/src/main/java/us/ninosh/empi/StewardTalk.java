@@ -52,6 +52,7 @@ final class StewardTalk {
         ((LinearLayout.LayoutParams) question.getLayoutParams()).weight = 1;
         box.addView(submit);
         view.addView(box, UiKit.wide(host, 8));
+        view.addView(ComposeCheckView.under(host, p, question), UiKit.wide(host, 0));
 
         at = new StewardAtProjects(host, p, next -> {
             question.setText(next);
