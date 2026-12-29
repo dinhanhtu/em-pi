@@ -45,6 +45,7 @@ final class RoutineAsk {
         words.setMinLines(3);
         words.setText(initial == null ? "" : initial);
         root.addView(words, UiKit.wide(host, 4));
+        root.addView(ComposeCheckView.under(host, p, words), UiKit.wide(host, 0));
         root.addView(UiKit.text(host, "Model that writes it (optional)", 13, p.muted, false), UiKit.wide(host, 6));
         model = UiKit.field(host, p, "omp's own default", false);
         model.setSingleLine(true);

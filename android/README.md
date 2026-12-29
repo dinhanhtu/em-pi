@@ -15,7 +15,7 @@ takes deep links). Its tabs:
   (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue, Check: the draft goes
   to `/api/wording/check` and its issues list under the box, a tap on a row puts that fix in, and Ctrl-G on a hardware keyboard does
   the same, `ComposeCheck`, `ComposeCheckView`, and so do the ask form's text and Other boxes, the ask deck's note box and the
-  gate's text box, the queue form's "Message to send later" box, the console's answer box, the steward's question box, the saved message editor, the steward's report-focus setting and the Git commit message (`GhostBox.checked`, `ComposeCheckView.under`; a fix that would pass a box's length limit is refused and the draft stays); "tell raspberry
+  gate's text box, the queue form's "Message to send later" box, the console's answer box, the steward's question box, the saved message editor, the steward's report-focus setting, the Git commit message and the Routines "Say what it should do" box (`GhostBox.checked`, `ComposeCheckView.under`; a fix that would pass a box's length limit is refused and the draft stays); "tell raspberry
   to run the tests" goes to that pane instead of this one, at once or after a Yes, `ComposeForward`) and Pin /
   Name / Close. Tap a card's head to open the pane in the dashboard. Speak reads with the host's natural voice when the
   server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Tap the "waiting" /
