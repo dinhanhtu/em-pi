@@ -41,6 +41,19 @@ public class LightThemeTest {
     }
 
     @Test
+    public void pillsAndBadgesReadOnTheirOwnFill() {
+        for (LightTheme t : LightTheme.ALL) {
+            atLeast(t.name + " busy", 4.5, t.busyInk, t.busy);
+            atLeast(t.name + " ready", 4.5, t.readyInk, t.ready);
+            atLeast(t.name + " pill on", 4.5, t.pillOnInk, t.pillOn);
+            for (int slot = 0; slot < WadaVol2.SLOTS; slot++) {
+                int ground = t.look(slot)[0];
+                atLeast(t.name + " pill off " + slot, 7, t.pillOffInk, Palette.mix(t.pillOff, ground, (t.pillOff >>> 24) / 255f));
+            }
+        }
+    }
+
+    @Test
     public void weatherWashesTheGroundAndTheLightsButNeverMakesThemDark() {
         for (LightTheme t : LightTheme.ALL) {
             int[] clear = t.look(WadaVol2.CLEAR);

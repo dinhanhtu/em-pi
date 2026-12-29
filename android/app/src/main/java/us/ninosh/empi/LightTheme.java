@@ -28,9 +28,21 @@ final class LightTheme {
     /** The primary button and its label. */
     final int cta;
     final int ctaFg;
+    /** A filter pill that is on: a tint of the theme with dark ink, never the solid fill of the primary button. */
+    final int pillOn;
+    final int pillOnInk;
+    /** A filter pill that is off: frosted, with its hairline and ink. */
+    final int pillOff;
+    final int pillOffBorder;
+    final int pillOffInk;
+    /** The busy and ready badges: a pale fill and the ink on it (a shade darker than the sketch where 4.5:1 needed it). */
+    final int busy;
+    final int busyInk;
+    final int ready;
+    final int readyInk;
 
     private LightTheme(String name, int bg, int[] blobs, int surface, int border, int bubble, int bubbleBorder, int text, int muted,
-                       int accentText, int cta, int ctaFg) {
+                       int accentText, int cta, int ctaFg, int[] pill, int[] badge) {
         this.name = name;
         this.bg = bg;
         this.blobs = blobs;
@@ -44,21 +56,38 @@ final class LightTheme {
         this.accentText = accentText;
         this.cta = cta;
         this.ctaFg = ctaFg;
+        this.pillOn = pill[0];
+        this.pillOnInk = pill[1];
+        this.pillOff = pill[2];
+        this.pillOffBorder = pill[3];
+        this.pillOffInk = pill[4];
+        this.busy = badge[0];
+        this.busyInk = badge[1];
+        this.ready = badge[2];
+        this.readyInk = badge[3];
     }
 
     static final LightTheme[] ALL = {
         // mint and emerald
         new LightTheme("Morning Dew", 0xFFF5F9F7, new int[] {0xFFCBEFDF, 0xFFE4F5CE, 0xFFD6EEF8},
-            0xD6FFFFFF, 0xFFD5E4DC, 0xFFE2F4EA, 0xFFC4E4D3, 0xFF11211B, 0xFF44594F, 0xFF0D4F36, 0xFF157A57, 0xFFFFFFFF),
+            0xD6FFFFFF, 0xFFD5E4DC, 0xFFE2F4EA, 0xFFC4E4D3, 0xFF11211B, 0xFF44594F, 0xFF0D4F36, 0xFF157A57, 0xFFFFFFFF,
+            new int[] {0xFFD3F3E2, 0xFF0D4F36, 0xBFFFFFFF, 0xFFD5E4DC, 0xFF1E332B},
+            new int[] {0xFFFDE8E5, 0xFFB93628, 0xFFDCFCE7, 0xFF147839}),
         // daylight frost
         new LightTheme("Nordic Glacier", 0xFFF4F7FB, new int[] {0xFFCFE5FF, 0xFFD5F5F3, 0xFFE5E2FF},
-            0xE0FFFFFF, 0xFFDCE5F0, 0xFFE6F0FF, 0xFFC9DDFD, 0xFF0F172A, 0xFF435269, 0xFF164EC2, 0xFF1D63ED, 0xFFFFFFFF),
+            0xE0FFFFFF, 0xFFDCE5F0, 0xFFE6F0FF, 0xFFC9DDFD, 0xFF0F172A, 0xFF435269, 0xFF164EC2, 0xFF1D63ED, 0xFFFFFFFF,
+            new int[] {0xFFDCEBFF, 0xFF164EC2, 0xFFF8FAFC, 0xFFDCE5F0, 0xFF1E293B},
+            new int[] {0xFFFEE2E2, 0xFFBD2121, 0xFFE0F2FE, 0xFF0369A1}),
         // washi, matcha and terracotta, after Sanzo Wada
         new LightTheme("Spring Breeze", 0xFFFAF8F3, new int[] {0xFFE0EDD4, 0xFFFBE6D8, 0xFFE3EFEA},
-            0xDBFFFDF9, 0xFFE6DFD1, 0xFFEDF3E4, 0xFFD5E2C4, 0xFF1D201B, 0xFF5C5D54, 0xFF28421B, 0xFF2E5A36, 0xFFFAF8F3),
+            0xDBFFFDF9, 0xFFE6DFD1, 0xFFEDF3E4, 0xFFD5E2C4, 0xFF1D201B, 0xFF5C5D54, 0xFF28421B, 0xFF2E5A36, 0xFFFAF8F3,
+            new int[] {0xFFDCEAC9, 0xFF28421B, 0xFFF4F0E6, 0xFFE2DACB, 0xFF2B2E28},
+            new int[] {0xFFFADCD6, 0xFFA73827, 0xFFE2EFE8, 0xFF236347}),
         // high-contrast telemetry; the button is a shade darker than the teal of the sketch so its white label reads
         new LightTheme("Pearl Studio", 0xFFF7F8FA, new int[] {0xFFD7F3EE, 0xFFFEF0D5, 0xFFE6EAFA},
-            0xEBFFFFFF, 0xFFE2E6ED, 0xFFE8F6F4, 0xFFC7E8E3, 0xFF14171F, 0xFF525A6D, 0xFF0F5E56, 0xFF0B7A70, 0xFFFFFFFF),
+            0xEBFFFFFF, 0xFFE2E6ED, 0xFFE8F6F4, 0xFFC7E8E3, 0xFF14171F, 0xFF525A6D, 0xFF0F5E56, 0xFF0B7A70, 0xFFFFFFFF,
+            new int[] {0xFFCCFBF1, 0xFF0F5E56, 0xFFFFFFFF, 0xFFDFE3EB, 0xFF1F2430},
+            new int[] {0xFFFFE4E6, 0xFFC2193E, 0xFFECFCCB, 0xFF3F6212}),
     };
 
     /** Weather slots in {@link WadaVol2} order: clear, partly, cloudy, rain, storm, fog or night. */

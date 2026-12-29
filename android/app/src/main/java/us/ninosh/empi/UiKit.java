@@ -159,6 +159,17 @@ final class UiKit {
         return t;
     }
 
+    /** A pane's status pill: on a light theme busy and ready take the theme's own badge colours; attention and the other looks keep the traffic-light hue. */
+    static TextView statusChip(Context ctx, Palette p, String label, String status, boolean keepHue) {
+        TextView t = chip(ctx, p, label, p.dot(status), keepHue);
+        if (p.light == null || "attention".equals(status)) return t;
+        boolean ready = "idle".equals(status);
+        int fill = ready ? p.light.ready : p.light.busy;
+        t.setTextColor(ready ? p.light.readyInk : p.light.busyInk);
+        t.setBackground(shape(ctx, fill, fill, 0, 999));
+        return t;
+    }
+
     static EditText field(Context ctx, Palette p, String hint, boolean multiline) {
         EditText e = new EditText(ctx);
         e.setHint(hint);
