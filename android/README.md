@@ -149,10 +149,9 @@ takes deep links). Its tabs:
 - **Dashboard**: the WebView, for everything else.
 - **Old app / New app** (`ClassicApp`): while the migration is unfinished, "Old app" makes a launch or a notification tap open the
   web dashboard first, as before the native screens; Back from it lands on this Home, whose button now reads "New app" and turns it off.
-- **Look**: Aurora Glass (the default; the look of the pi-dash remote: a drifting aurora behind translucent glass cards,
-  native only), Original, Moderate or Colorful. The last three are one setting for the native screens and the web pages: the
-  page reads it through the bridge ops `look` / `setLook` (the header's palette button cycles it), and the web CSS scales
-  its tints with `--k` (0, 0.5, 1) just as `Look.tint` does natively.
+- **Look**: one of four light Aurora Glass themes (Morning Dew, Nordic Glacier, Spring Breeze, Pearl Studio; a drifting aurora behind frosted cards,
+  native only), chosen under Look. The web dashboard keeps its own Original, Moderate or Colorful, read through the bridge ops
+  `look` / `setLook`; the web CSS scales its tints with `--k` (0, 0.5, 1) just as `Look.tint` does, and the native screens ignore it.
 
 ## How it pairs
 

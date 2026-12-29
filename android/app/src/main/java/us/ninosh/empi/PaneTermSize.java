@@ -11,7 +11,7 @@ final class PaneTermSize {
     private static final double CHAR_EM = 0.6; // width of a monospace character in em
     private static final Pattern ANSI = Pattern.compile("\u001b\\[[0-9;:?]*[A-Za-z]");
     private static final String BOX = "\u2500\u2501\u2550\u254c\u254d\u2504\u2505\u2508\u2509";
-    private static final Pattern RULE = Pattern.compile("^[\\s" + BOX + "_-]*[" + BOX + "][\\s" + BOX + "_-]*$", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern RULE = Pattern.compile("^[\\s" + BOX + "_-]*[" + BOX + "][\\s" + BOX + "_-]*$");
 
     private PaneTermSize() {}
 

@@ -63,6 +63,8 @@ final class PinsFlow {
 
     private void read(String id, String hit, long at) {
         list.hide();
+        // A glass page is clear, so a list left in place shows through the reader's bubbles.
+        list.view().setVisibility(View.GONE);
         tx = new PaneTxView(host, p, null);
         reader = UiKit.column(host);
         reader.setBackgroundColor(p.page);
@@ -89,6 +91,7 @@ final class PinsFlow {
         view.removeView(reader);
         tx = null;
         reader = null;
+        list.view().setVisibility(View.VISIBLE);
         if (shown) list.show();
     }
 }

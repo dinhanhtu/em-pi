@@ -5,6 +5,15 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 public class PaneTermSizeTest {
+    /** Android's Pattern throws IllegalArgumentException for any flag above CANON_EQ (128), e.g. UNICODE_CHARACTER_CLASS; the JVM accepts them, so a unit test would not notice. */
+    @Test
+    public void thePatternsUseOnlyFlagsAndroidSupports() throws Exception {
+        java.lang.reflect.Field rule = PaneTermSize.class.getDeclaredField("RULE");
+        rule.setAccessible(true);
+        assertEquals(0, ((java.util.regex.Pattern) rule.get(null)).flags() & ~0xFF);
+        assertEquals("a\u2500\u2500", PaneTermSize.clipRules("a\u2500\u2500", 10));
+        assertEquals("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500", PaneTermSize.clipRules("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500", 8));
+    }
     @Test
     public void colsIgnoreColourCodesTrailingSpaceAndCountCodePoints() {
         assertEquals(5, PaneTermSize.cols("\u001b[31mhello\u001b[0m   \nab"));

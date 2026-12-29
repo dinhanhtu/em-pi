@@ -24,11 +24,6 @@ public class LookTest {
     }
 
     @Test
-    public void anUnknownLookIsShownAsTheDefault() {
-        assertEquals(Look.name(Look.COLORFUL), Look.name(7));
-    }
-
-    @Test
     public void aWashFadesInWithTheTint() {
         Palette plain = new Palette(false, 0f);
         Palette half = new Palette(false, 0.5f);
