@@ -111,6 +111,13 @@ final class GeminiNotesLogic {
         return out;
     }
 
+    /** Read notes, the one Gemini read last first; one with no read time (an older server) goes after them, in the order it came. */
+    static List<Note> byReadTime(List<Note> notes) {
+        List<Note> out = new ArrayList<>(notes);
+        out.sort((a, b) -> Long.compare(b.readAt, a.readAt)); // List.sort is stable
+        return out;
+    }
+
     /** "em-pi \u00b7 5 min ago": where it came from and when; a read note adds "\u00b7 read 2 min ago". */
     static String sub(Note n, long now) {
         String s = (n.project == null ? "no project" : n.project) + " \u00b7 " + StatsLogic.agoLabel(n.at, now);

@@ -95,6 +95,16 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void byReadTimePutsTheNoteReadLastFirstAndUnknownTimesLast() {
+        GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("read/a", 9, null, null, "a", true, 100);
+        GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("read/b", 8, null, null, "b", true, 300);
+        GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("read/c", 7, null, null, "c", true, 0);
+        GeminiNotesLogic.Note d = new GeminiNotesLogic.Note("read/d", 6, null, null, "d", true, 0);
+        List<GeminiNotesLogic.Note> sorted = GeminiNotesLogic.byReadTime(java.util.Arrays.asList(a, c, b, d));
+        assertEquals(java.util.Arrays.asList("read/b", "read/a", "read/c", "read/d"), java.util.Arrays.asList(sorted.get(0).id, sorted.get(1).id, sorted.get(2).id, sorted.get(3).id));
+    }
+
+    @Test
     public void aReadNoteAlsoSaysHowLongAgoGeminiReadIt() {
         long now = 100 * HOUR;
         assertEquals("em-pi \u00b7 5h ago \u00b7 read 1h ago", GeminiNotesLogic.sub(new GeminiNotesLogic.Note("read/a", 95 * HOUR, null, "em-pi", "t", true, 99 * HOUR), now));

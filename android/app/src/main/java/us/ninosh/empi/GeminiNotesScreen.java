@@ -52,6 +52,8 @@ final class GeminiNotesScreen extends PollingScreen {
     private String problem;
     /** True once Delete all was tapped: it asks again before the notes go. */
     private boolean confirming;
+    /** True when the Read tab lists the notes by when Gemini read them instead of when they were written. */
+    private boolean byRead;
     /** The server's id for the last delete while its Undo bar shows, else null. */
     private String undo;
     private String undoText = "";
@@ -111,7 +113,7 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo + "|" + byRead;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
@@ -127,11 +129,20 @@ final class GeminiNotesScreen extends PollingScreen {
         if (tab == UNSET) tab = waiting.isEmpty() && !seen.isEmpty() ? READ : WAITING;
         pill("Waiting \u00b7 " + waiting.size(), WAITING);
         pill("Read \u00b7 " + seen.size(), READ);
-        List<GeminiNotesLogic.Note> shown = tab == READ ? seen : waiting;
+        List<GeminiNotesLogic.Note> shown = tab == READ ? (byRead ? GeminiNotesLogic.byReadTime(seen) : seen) : waiting;
         results.addView(heading(tab == READ ? "Gemini has read" : "Waiting for Gemini"));
         if (shown.isEmpty()) {
             results.addView(PaneTxFoot.note(host, tab == READ ? "Nothing read in the last week." : "Nothing waiting. Agents leave a note here when they finish something; the connector adds its own when an agent needs you.", p.muted));
             return;
+        }
+        if (tab == READ) {
+            Button sort = UiKit.button(host, p, byRead ? "Newest read first" : "Newest written first", UiKit.PLAIN, v -> {
+                byRead = !byRead;
+                confirming = false;
+                render();
+            });
+            sort.setContentDescription(byRead ? "Sorted by when Gemini read them, newest first. Tap to sort by when they were written" : "Sorted by when they were written, newest first. Tap to sort by when Gemini read them");
+            results.addView(sort, UiKit.wide(host, 0));
         }
         boolean sure = confirming;
         String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
