@@ -1,7 +1,7 @@
 // The branch and the uncommitted count of each pane's folder, for the Panes list. A git call per pane on every poll would be
 // a lot of processes, so a folder is read in the background, at most once per TTL, and the list shows the last answer.
 
-import { listRemotes, type GitRemote } from "./git-ops.ts";
+import { lastCommitSubject, listRemotes, type GitRemote } from "./git-ops.ts";
 import { readStatusQuick } from "./git-run.ts";
 import type { GitStatus } from "./git-status.ts";
 
@@ -16,6 +16,8 @@ export interface PaneGit {
   behind: number;
   upstream: string | null;
   remote: GitRemote | null;
+  /** The subject line of the last commit; null when there is none or it could not be read. */
+  subject: string | null;
 }
 
 export interface PaneGitReader {
@@ -43,6 +45,7 @@ export function paneGitReader(
   read: (cwd: string) => Promise<GitStatus | null>,
   ttl = TTL_MS,
   readRemotes?: (cwd: string) => Promise<GitRemote[]>,
+  readSubject?: (cwd: string) => Promise<string | null>,
 ): PaneGitReader {
   const known = new Map<string, { at: number; value: PaneGit | null; reading: boolean }>();
   return {
@@ -56,6 +59,7 @@ export function paneGitReader(
           .then(async (s) => {
             if (!s) return (entry.value = null);
             const remotes = readRemotes ? await readRemotes(cwd).catch(() => []) : [];
+            const subject = readSubject ? await readSubject(cwd).catch(() => null) : null;
             return (entry.value = {
               branch: s.branch,
               head: s.head,
@@ -64,6 +68,7 @@ export function paneGitReader(
               behind: s.behind,
               upstream: s.upstream,
               remote: pickRemote(remotes, s.upstream),
+              subject,
             });
           })
           .catch(() => (entry.value = null))
@@ -81,4 +86,4 @@ export function paneGitReader(
 }
 
 let shared: PaneGitReader | null = null;
-export const paneGits = () => (shared ??= paneGitReader(readStatusQuick, TTL_MS, listRemotes));
+export const paneGits = () => (shared ??= paneGitReader(readStatusQuick, TTL_MS, listRemotes, lastCommitSubject));

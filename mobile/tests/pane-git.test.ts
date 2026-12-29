@@ -19,6 +19,16 @@ describe("the branch of each pane's folder", () => {
     expect(reads).toBe(1);
   });
 
+  test("the last commit's subject rides along; a read that fails leaves it null without hiding the branch", async () => {
+    const ok = paneGitReader(async () => status(), 60_000, undefined, async () => "fix: the thing");
+    const bad = paneGitReader(async () => status(), 60_000, undefined, async () => { throw new Error("x"); });
+    ok.of("/p");
+    bad.of("/p");
+    await flush();
+    expect(ok.of("/p")).toMatchObject({ branch: "main", subject: "fix: the thing" });
+    expect(bad.of("/p")).toMatchObject({ branch: "main", subject: null });
+  });
+
   test("a stale answer is shown while a new one is read, then replaced; two polls do not start two reads", async () => {
     let reads = 0;
     let release: () => void = () => {};

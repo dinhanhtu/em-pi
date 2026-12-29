@@ -19,6 +19,7 @@ final class PaneHeadUsage implements PaneSection {
     private final Palette p;
     private final LinearLayout root;
     private final TextView git;
+    private final TextView commit;
     private final TextView toggle;
     private final LinearLayout details;
     private final TextView totals;
@@ -32,6 +33,9 @@ final class PaneHeadUsage implements PaneSection {
         this.p = p;
         root = UiKit.column(host);
         git = UiKit.text(host, "", 13, p.muted, false);
+        commit = UiKit.text(host, "", 13, p.muted, false);
+        commit.setSingleLine();
+        commit.setEllipsize(android.text.TextUtils.TruncateAt.END);
         toggle = UiKit.text(host, "", 13, p.muted, true);
         toggle.setMinHeight(UiKit.dp(host, 44));
         toggle.setGravity(Gravity.CENTER_VERTICAL);
@@ -49,6 +53,7 @@ final class PaneHeadUsage implements PaneSection {
         details.addView(last);
         details.addView(account.view());
         root.addView(git);
+        root.addView(commit);
         root.addView(toggle);
         root.addView(details);
         show();
@@ -64,6 +69,9 @@ final class PaneHeadUsage implements PaneSection {
         String gitLine = PaneHeadFormat.gitLabel(pane.raw.optJSONObject("git"));
         git.setText(gitLine == null ? "" : gitLine);
         git.setVisibility(gitLine == null ? View.GONE : View.VISIBLE);
+        String subject = PaneHeadFormat.lastCommit(pane.raw.optJSONObject("git"));
+        commit.setText(subject);
+        commit.setVisibility(subject.isEmpty() ? View.GONE : View.VISIBLE);
         JSONObject totalsJson = pane.raw.optJSONObject("totals");
         JSONObject context = pane.raw.optJSONObject("context");
         JSONObject latest = context == null ? null : context.optJSONObject("last");

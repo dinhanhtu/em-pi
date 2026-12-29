@@ -155,6 +155,12 @@ final class PaneHeadFormat {
         return pct == null ? compact(tokens) : compact(tokens) + " of " + compact(c.optDouble("window", 0)) + " \u00b7 " + percentText(pct) + "%";
     }
 
+    /** The subject of the last commit in the pane's repository; "" when the server has none (no repository, no commit yet, or a read still running). */
+    static String lastCommit(JSONObject git) {
+        if (git == null || git.isNull("subject")) return "";
+        return git.optString("subject", "").trim();
+    }
+
     /** The short model name from a pane's context ("sonnet-4-6"); "" when the pane has no context or the log names no model. */
     static String cardModel(JSONObject context) {
         if (context == null || context.isNull("model")) return "";

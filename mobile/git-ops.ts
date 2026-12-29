@@ -56,6 +56,13 @@ export async function listRemotes(root: string): Promise<GitRemote[]> {
   return Array.from(seen, ([name, url]) => ({ name, url }));
 }
 
+/** The subject line of HEAD's commit; null in a repository with no commit yet. */
+export async function lastCommitSubject(root: string): Promise<string | null> {
+  const r = await git(root, ["log", "-1", "--format=%s"]);
+  const subject = r.ok ? r.out.trim() : "";
+  return subject || null;
+}
+
 export async function listBranches(root: string): Promise<Branch[]> {
   const r = await git(root, ["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)\t%(refname:short)\t%(upstream:short)", "refs/heads"]);
   return r.out
