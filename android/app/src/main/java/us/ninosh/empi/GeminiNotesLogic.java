@@ -172,14 +172,24 @@ final class GeminiNotesLogic {
     }
 
     /**
-     * The tab pill's label: "Waiting \u00b7 3 \u00b7 5m", the name, the note count and how long ago the newest note was written (or, for the
-     * Read tab, read). A tab with no notes, or none with a read time, shows no age.
+     * The tab pill's label: "Waiting \u00b7 3 \u00b7 2d\u20135m", the name, the note count and how long ago the oldest and the newest note were
+     * written (or, for the Read tab, read), oldest first. When both read the same ("5m") it shows one. A tab with no notes, or none with a
+     * read time, shows no age.
      */
     static String pillLabel(String name, List<Note> notes, boolean byRead, long now) {
+        long oldest = 0;
         long newest = 0;
-        for (Note n : notes) newest = Math.max(newest, when(n, byRead));
+        for (Note n : notes) {
+            long t = when(n, byRead);
+            if (t <= 0) continue;
+            oldest = oldest == 0 ? t : Math.min(oldest, t);
+            newest = Math.max(newest, t);
+        }
         String label = name + " \u00b7 " + notes.size();
-        return newest <= 0 ? label : label + " \u00b7 " + waited(newest, now);
+        if (newest <= 0) return label;
+        String from = waited(oldest, now);
+        String to = waited(newest, now);
+        return label + " \u00b7 " + (from.equals(to) ? to : from + "\u2013" + to);
     }
 
     private static long when(Note n, boolean byRead) {

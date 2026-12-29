@@ -155,13 +155,14 @@ public class GeminiNotesLogicTest {
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, null, "a", false, 0);
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", now - 49 * HOUR, null, null, "b", false, 0);
         GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("c", now - 20_000L, null, null, "c", false, 0);
-        assertEquals("Waiting \u00b7 3 \u00b7 <1m", GeminiNotesLogic.pillLabel("Waiting", java.util.Arrays.asList(a, b, c), false, now));
-        assertEquals("Waiting \u00b7 2 \u00b7 5m", GeminiNotesLogic.pillLabel("Waiting", java.util.Arrays.asList(b, a), false, now));
+        assertEquals("Waiting \u00b7 3 \u00b7 2d\u2013<1m", GeminiNotesLogic.pillLabel("Waiting", java.util.Arrays.asList(a, b, c), false, now));
+        assertEquals("Waiting \u00b7 2 \u00b7 2d\u20135m", GeminiNotesLogic.pillLabel("Waiting", java.util.Arrays.asList(b, a), false, now));
+        assertEquals("Waiting \u00b7 1 \u00b7 5m", GeminiNotesLogic.pillLabel("Waiting", java.util.Arrays.asList(a), false, now));
         assertEquals("Waiting \u00b7 0", GeminiNotesLogic.pillLabel("Waiting", java.util.Collections.<GeminiNotesLogic.Note>emptyList(), false, now));
         GeminiNotesLogic.Note r1 = new GeminiNotesLogic.Note("read/1", now, null, null, "1", true, now - 3 * HOUR);
         GeminiNotesLogic.Note r2 = new GeminiNotesLogic.Note("read/2", now, null, null, "2", true, now - 26 * HOUR);
         GeminiNotesLogic.Note r0 = new GeminiNotesLogic.Note("read/0", now, null, null, "0", true, 0);
-        assertEquals("Read \u00b7 3 \u00b7 3h", GeminiNotesLogic.pillLabel("Read", java.util.Arrays.asList(r2, r0, r1), true, now));
+        assertEquals("Read \u00b7 3 \u00b7 1d\u20133h", GeminiNotesLogic.pillLabel("Read", java.util.Arrays.asList(r2, r0, r1), true, now));
         assertEquals("Read \u00b7 1", GeminiNotesLogic.pillLabel("Read", java.util.Arrays.asList(r0), true, now));
     }
 
