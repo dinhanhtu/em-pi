@@ -26,6 +26,8 @@ final class Palette {
     final int border;
     final int text;
     final int muted;
+    /** Small text on the dock and the quota strip, which sits on the moving lights: muted, but darker on a light theme. */
+    final int dockText;
     final int accent;
     final int accentFg;
     final int accentText;
@@ -65,12 +67,13 @@ final class Palette {
         surface = light != null ? light.surface : darkGlass ? 0x8C141A20 : plain;
         text = light != null ? light.text : darkGlass ? 0xFFF4F7F8 : dark ? 0xFFEDF1F5 : 0xFF12171E;
         muted = light != null ? light.muted : darkGlass ? 0xFFB4BEC3 : dark ? 0xFF9DA8B6 : 0xFF4B5563;
+        dockText = light != null ? mix(light.text, muted, 0.4f) : muted;
         accent = light != null ? light.cta : 0xFFAFD472;
         accentFg = light != null ? light.ctaFg : 0xFF0D1A0A;
         accentEnd = light != null ? mix(0xFF000000, light.cta, 0.18f) : 0xFF62CDBE;
         accentText = light != null ? light.accentText : dark ? 0xFFAFD472 : 0xFF1A7444;
         ok = dark ? 0xFF5FD391 : 0xFF1A7444;
-        warn = dark ? 0xFFFFB037 : 0xFF8A5A0F;
+        warn = dark ? 0xFFFFB037 : light != null ? 0xFF774C09 : 0xFF8A5A0F;
         bad = dark ? 0xFFFF7A73 : 0xFFA62C37;
         teal = dark ? 0xFF6DF0E4 : 0xFF1B7C83;
         amber = dark ? 0xFFFFC94D : 0xFF8A5A0F;

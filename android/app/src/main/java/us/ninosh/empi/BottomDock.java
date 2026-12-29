@@ -31,7 +31,7 @@ final class BottomDock {
         view.setPadding(pad, pad, pad, pad);
         for (int i = 0; i < LABEL.length; i++) {
             boolean on = i == selected;
-            int tint = on ? accent : p.muted;
+            int tint = on ? accent : p.dockText;
             LinearLayout tab = UiKit.column(host);
             tab.setGravity(Gravity.CENTER);
             tab.setMinimumHeight(UiKit.dp(host, 52));

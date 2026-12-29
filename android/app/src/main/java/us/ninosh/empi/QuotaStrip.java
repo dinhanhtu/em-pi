@@ -30,7 +30,7 @@ final class QuotaStrip {
     QuotaStrip(Activity host, Palette p) {
         this.host = host;
         this.p = p;
-        view = UiKit.text(host, "", 12, p.muted, false);
+        view = UiKit.text(host, "", 12, p.dockText, false);
         view.setSingleLine(true);
         view.setGravity(Gravity.CENTER);
         view.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 6), UiKit.dp(host, 12), UiKit.dp(host, 2));
@@ -54,7 +54,7 @@ final class QuotaStrip {
 
     void relook(Palette next) {
         p = next;
-        view.setTextColor(p.muted);
+        view.setTextColor(p.dockText);
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 12));
         draw();
     }

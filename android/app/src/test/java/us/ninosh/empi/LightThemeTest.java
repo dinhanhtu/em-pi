@@ -31,7 +31,11 @@ public class LightThemeTest {
                 for (int i = 0; i < 3; i++) {
                     int under = Palette.mix(look[i + 1], look[0], t.alpha[i]);
                     atLeast(t.name + " muted over light " + i + " slot " + slot, 4.5, p.muted, under);
+                    atLeast(t.name + " dock text over light " + i + " slot " + slot, 6, p.dockText, under);
+                    atLeast(t.name + " warn over light " + i + " slot " + slot, 4.5, p.warn, under);
+                    atLeast(t.name + " bad over light " + i + " slot " + slot, 4.5, p.bad, under);
                 }
+                atLeast(t.name + " dock text on the dock", 7, p.dockText, p.sheet);
             }
         }
     }
