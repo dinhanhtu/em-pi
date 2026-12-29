@@ -109,7 +109,7 @@ takes deep links). Its tabs:
   second: the command, `running 3.2 s` / `done · 1.2 s` / `exit 2 · 1.2 s`, and the output with its colours. Each run has Stop (while it runs), Hide output, Show all
   output (the list carries only the last 8000 characters), Copy, Rerun, Edit (back into the box), Pin and Remove; Clear log removes what is not pinned. The arrows
   step through past commands and a key row types `| / ~ - -- && > $ * " ' . ../ 2>&1`; while a command runs, a line answers it (its standard input) and ^C interrupts it
-  (`ConsoleLogic`, tested in `ConsoleLogicTest`). Not carried over, a button opens the dashboard's Console: the terminal view, find in the output, share links,
+  (`ConsoleLogic`, tested in `ConsoleLogicTest`). Clear log and the button that opens the dashboard's Console sit behind a More chip in the header. Not carried over, that button opens the dashboard's Console: the terminal view, find in the output, share links,
   labels, uploads and the ghost autocomplete. A pane's own Console (its tray's "Console") is the same screen over that pane, in that pane's folder, with Back to the pane and "Ask agent" on a run, which hands its command, exit and output to the pane's agent.
   The Git screen (`GitScreen`, web GitView.tsx; a pane's Git chip, an overlay over that pane with Back) shows the branch and its ahead/behind, the remotes and the commit author,
   and runs Fetch, Pull (asks first) and Push (asks first). Branches switches (asks first) or creates one. Changes lists Conflicts, Staged, Changes and Untracked with Stage and

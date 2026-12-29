@@ -3,6 +3,7 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -41,6 +42,7 @@ final class ConsoleScreen extends PollingScreen {
     private String raw = "";
     private String lastKey = "";
     private boolean sending;
+    private boolean moreOpen;
     private TextView error;
     private TextView where;
     private ConsoleBox box;
@@ -123,8 +125,20 @@ final class ConsoleScreen extends PollingScreen {
         LinearLayout.LayoutParams title = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
         title.weight = 1f;
         bar.addView(UiKit.text(host, "Console", 18, p.text, true), title);
-        bar.addView(UiKit.button(host, p, "Clear log", UiKit.PLAIN, v -> clearLog()));
+        // Clear log and the dashboard link fold behind one chip, as on the Panes list
+        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
+        LinearLayout extra = UiKit.column(host);
+        extra.addView(UiKit.button(host, p, "Clear log", UiKit.PLAIN, v -> clearLog()));
+        extra.addView(UiKit.button(host, p, "Terminal, search and sharing on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 6));
+        extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> {
+            moreOpen = !moreOpen;
+            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
+            extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        });
+        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
+        column.addView(extra, UiKit.wide(host, 6));
         if (!ofPane) column.addView(ConsolePicker.build(host, p, names, project, this::pick), UiKit.wide(host, 8));
         where = UiKit.text(host, "", 12, p.muted, false);
         column.addView(where, UiKit.wide(host, 2));
@@ -156,7 +170,6 @@ final class ConsoleScreen extends PollingScreen {
         column.addView(box.view, UiKit.wide(host, 6));
         runs = UiKit.column(host);
         column.addView(runs, UiKit.wide(host, 8));
-        column.addView(UiKit.button(host, p, "Terminal, search and sharing on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 12));
         lastKey = "";
     }
 
