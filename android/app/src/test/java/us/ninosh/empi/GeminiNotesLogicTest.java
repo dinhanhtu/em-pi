@@ -2,7 +2,9 @@ package us.ninosh.empi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -126,11 +128,11 @@ public class GeminiNotesLogicTest {
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, null, "a", false, 0);
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", now - 49 * HOUR, null, null, "b", false, 0);
         GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("c", now - 20_000L, null, null, "c", false, 0);
-        assertEquals("3 notes \u00b7 oldest 2d \u00b7 newest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, b, c), now));
-        assertEquals("2 notes \u00b7 oldest 5m \u00b7 newest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(c, a), now));
-        assertEquals("2 notes \u00b7 oldest 2d \u00b7 newest 5m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, b), now));
-        assertEquals("1 note \u00b7 oldest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(c), now));
-        assertEquals("0 notes", GeminiNotesLogic.waitingTotal(java.util.Collections.<GeminiNotesLogic.Note>emptyList(), now));
+        assertEquals("3 notes \u00b7 oldest 2d \u00b7 newest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, b, c), now).text());
+        assertEquals("2 notes \u00b7 oldest 5m \u00b7 newest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(c, a), now).text());
+        assertEquals("2 notes \u00b7 oldest 2d \u00b7 newest 5m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, b), now).text());
+        assertEquals("1 note \u00b7 oldest <1m", GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(c), now).text());
+        assertEquals("0 notes", GeminiNotesLogic.waitingTotal(java.util.Collections.<GeminiNotesLogic.Note>emptyList(), now).text());
     }
 
     @Test
@@ -140,11 +142,37 @@ public class GeminiNotesLogicTest {
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("read/b", 1, null, null, "b", true, now - 49 * HOUR);
         GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("read/c", 1, null, null, "c", true, now - 20_000L);
         GeminiNotesLogic.Note old = new GeminiNotesLogic.Note("read/d", 1, null, null, "d", true, 0);
-        assertEquals("3 notes \u00b7 oldest read 2d \u00b7 newest read <1m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a, b, c), now));
-        assertEquals("2 notes \u00b7 oldest read 2d \u00b7 newest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a, b), now));
-        assertEquals("1 note \u00b7 oldest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a), now));
-        assertEquals("2 notes \u00b7 oldest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(old, a), now));
-        assertEquals("1 note", GeminiNotesLogic.readTotal(java.util.Arrays.asList(old), now));
+        assertEquals("3 notes \u00b7 oldest read 2d \u00b7 newest read <1m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a, b, c), now).text());
+        assertEquals("2 notes \u00b7 oldest read 2d \u00b7 newest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a, b), now).text());
+        assertEquals("1 note \u00b7 oldest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a), now).text());
+        assertEquals("2 notes \u00b7 oldest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(old, a), now).text());
+        assertEquals("1 note", GeminiNotesLogic.readTotal(java.util.Arrays.asList(old), now).text());
+    }
+
+    @Test
+    public void totalsPointAtTheOldestAndNewestNoteSoTheScreenCanJumpToThem() {
+        long now = 100 * HOUR;
+        GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", now - 5 * 60_000L, null, null, "a", false, 0);
+        GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", now - 49 * HOUR, null, null, "b", false, 0);
+        GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("c", now - 20_000L, null, null, "c", false, 0);
+        GeminiNotesLogic.Total t = GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, b, c), now);
+        assertEquals("oldest 2d", t.oldestLabel);
+        assertEquals("newest <1m", t.newestLabel);
+        assertSame(b, t.oldest);
+        assertSame(c, t.newest);
+        GeminiNotesLogic.Total same = GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a, a2(now)), now);
+        assertNotSame(same.oldest, same.newest);
+        assertNull(GeminiNotesLogic.waitingTotal(java.util.Arrays.asList(a), now).newest);
+        GeminiNotesLogic.Note r1 = new GeminiNotesLogic.Note("read/1", 1, null, null, "1", true, now - 3 * HOUR);
+        GeminiNotesLogic.Note r2 = new GeminiNotesLogic.Note("read/2", 1, null, null, "2", true, now - 60_000L);
+        GeminiNotesLogic.Note r0 = new GeminiNotesLogic.Note("read/0", 1, null, null, "0", true, 0);
+        GeminiNotesLogic.Total r = GeminiNotesLogic.readTotal(java.util.Arrays.asList(r2, r0, r1), now);
+        assertSame(r1, r.oldest);
+        assertSame(r2, r.newest);
+    }
+
+    private static GeminiNotesLogic.Note a2(long now) {
+        return new GeminiNotesLogic.Note("a2", now - 5 * 60_000L, null, null, "a2", false, 0);
     }
 
     @Test

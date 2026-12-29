@@ -116,41 +116,63 @@ final class GeminiNotesLogic {
     }
 
     /**
-     * "3 notes \u00b7 oldest 2h \u00b7 newest 5m" above the Waiting list: how many wait and how long the longest and the shortest have
-     * waited ("<1m" under a minute). One note has no separate newest, so it reads "1 note \u00b7 oldest 2h".
+     * What sits beside the sort button: the note count and, when notes are timed, the earliest and the latest of them with how long
+     * ago, each as a label the screen can make a jump to that note ("oldest 2h", "newest read 5m"). One timed note has only an oldest.
      */
-    static String waitingTotal(List<Note> waiting, long now) {
-        String count = waiting.size() == 1 ? "1 note" : waiting.size() + " notes";
-        if (waiting.isEmpty()) return count;
-        long first = waiting.get(0).at;
-        long last = first;
-        for (Note n : waiting) {
-            first = Math.min(first, n.at);
-            last = Math.max(last, n.at);
+    static final class Total {
+        final String count;
+        final Note oldest;
+        final String oldestLabel;
+        final Note newest;
+        final String newestLabel;
+
+        Total(String count, Note oldest, String oldestLabel, Note newest, String newestLabel) {
+            this.count = count;
+            this.oldest = oldest;
+            this.oldestLabel = oldestLabel;
+            this.newest = newest;
+            this.newestLabel = newestLabel;
         }
-        String s = count + " \u00b7 oldest " + waited(first, now);
-        return waiting.size() == 1 ? s : s + " \u00b7 newest " + waited(last, now);
+
+        /** The same words in one line: "3 notes \u00b7 oldest 2h \u00b7 newest 5m". */
+        String text() {
+            return count + (oldest == null ? "" : " \u00b7 " + oldestLabel) + (newest == null ? "" : " \u00b7 " + newestLabel);
+        }
+    }
+
+    /** The Waiting tab's total: ages by when each note was written ("<1m" under a minute). */
+    static Total waitingTotal(List<Note> waiting, long now) {
+        return total(waiting, false, now);
     }
 
     /**
-     * "3 notes \u00b7 oldest read 2d \u00b7 newest read 5m" above the Read list: how many Gemini has read and how long ago it read the
-     * earliest and the latest of them. A note with no read time (an older server) is counted but not timed; one timed note shows only its oldest,
-     * none shows the plain count.
+     * The Read tab's total: ages by when Gemini read each note. A note with no read time (an older server) is counted but not timed;
+     * none timed gives the plain count.
      */
-    static String readTotal(List<Note> seen, long now) {
-        String count = seen.size() == 1 ? "1 note" : seen.size() + " notes";
-        long first = 0;
-        long last = 0;
+    static Total readTotal(List<Note> seen, long now) {
+        return total(seen, true, now);
+    }
+
+    private static Total total(List<Note> notes, boolean byRead, long now) {
+        String count = notes.size() == 1 ? "1 note" : notes.size() + " notes";
+        Note lo = null;
+        Note hi = null;
         int timed = 0;
-        for (Note n : seen) {
-            if (n.readAt <= 0) continue;
-            first = timed == 0 ? n.readAt : Math.min(first, n.readAt);
-            last = timed == 0 ? n.readAt : Math.max(last, n.readAt);
+        for (Note n : notes) {
+            if (byRead && n.readAt <= 0) continue;
+            if (lo == null || when(n, byRead) < when(lo, byRead)) lo = n;
+            if (hi == null || when(n, byRead) >= when(hi, byRead)) hi = n; // on a tie the later one, so a tie still gives two notes
             timed++;
         }
-        if (timed == 0) return count;
-        String s = count + " \u00b7 oldest read " + waited(first, now);
-        return timed == 1 ? s : s + " \u00b7 newest read " + waited(last, now);
+        if (lo == null) return new Total(count, null, null, null, null);
+        String word = byRead ? " read " : " ";
+        String oldest = "oldest" + word + waited(when(lo, byRead), now);
+        if (timed == 1) return new Total(count, lo, oldest, null, null);
+        return new Total(count, lo, oldest, hi, "newest" + word + waited(when(hi, byRead), now));
+    }
+
+    private static long when(Note n, boolean byRead) {
+        return byRead ? n.readAt : n.at;
     }
 
     private static String waited(long at, long now) {

@@ -14,9 +14,11 @@ import android.widget.TextView;
 
 import org.json.JSONException;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -33,6 +35,7 @@ import java.util.TimeZone;
 final class GeminiNotesScreen extends PollingScreen {
     private static final long PERIOD_MS = 15000;
     private static final long UNDO_MS = 8000;
+    private static final long FLASH_MS = 1500;
     /** The Read tab's sort choice, kept on the phone (true: newest read first). */
     private static final String SORT_KEY = "gemini_notes_by_read";
     /** The Waiting tab's sort choice, kept on the phone (true: longest waiting first). */
@@ -64,6 +67,14 @@ final class GeminiNotesScreen extends PollingScreen {
     /** The server's id for the last delete while its Undo bar shows, else null. */
     private String undo;
     private String undoText = "";
+    /** The note a tap on "oldest" or "newest" just scrolled to, outlined for a moment, else null. */
+    private String flash;
+    /** The rows drawn by the last render, by note id, for a jump. */
+    private final Map<String, View> rows = new HashMap<>();
+    private final Runnable unflash = () -> {
+        flash = null;
+        render();
+    };
     private final Runnable expire = () -> {
         undo = null;
         render();
@@ -122,11 +133,12 @@ final class GeminiNotesScreen extends PollingScreen {
     @Override
     protected void render() {
         long now = System.currentTimeMillis();
-        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo + "|" + byRead + "|" + longestFirst;
+        String key = raw + "|" + tab + "|" + now / 60000 + "|" + unfolded + "|" + problem + "|" + confirming + "|" + undo + "|" + byRead + "|" + longestFirst + "|" + flash;
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
         pills.removeAllViews();
+        rows.clear();
         if (problem != null) results.addView(PaneTxFoot.note(host, problem, p.warn));
         if (undo != null) results.addView(undoBar(), UiKit.wide(host, 8));
         if (notes == null) {
@@ -165,9 +177,14 @@ final class GeminiNotesScreen extends PollingScreen {
         }
         LinearLayout sortRow = UiKit.row(host);
         sortRow.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView total = UiKit.text(host, tab == READ ? GeminiNotesLogic.readTotal(shown, now) : GeminiNotesLogic.waitingTotal(shown, now), 13, p.muted, false);
-        total.setTypeface(Typeface.DEFAULT);
-        sortRow.addView(total, UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, UiKit.dp(host, 4), 0));
+        GeminiNotesLogic.Total total = tab == READ ? GeminiNotesLogic.readTotal(shown, now) : GeminiNotesLogic.waitingTotal(shown, now);
+        LinearLayout totals = UiKit.row(host);
+        TextView counted = UiKit.text(host, total.count, 13, p.muted, false);
+        counted.setTypeface(Typeface.DEFAULT);
+        totals.addView(counted);
+        if (total.oldest != null) jumpChip(totals, total.oldestLabel, total.oldest, tab == READ ? "Jump to the note Gemini read longest ago" : "Jump to the note that has waited longest");
+        if (total.newest != null) jumpChip(totals, total.newestLabel, total.newest, tab == READ ? "Jump to the note Gemini read last" : "Jump to the note that arrived last");
+        sortRow.addView(totals, UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, UiKit.dp(host, 4), 0));
         results.addView(sortRow, UiKit.wide(host, 0));
         boolean sure = confirming;
         String which = tab == READ ? "read" : "waiting";
@@ -178,8 +195,38 @@ final class GeminiNotesScreen extends PollingScreen {
         card.setBackground(UiKit.shape(host, p.surface, p.border, 1, 24));
         int pad = UiKit.dp(host, 12);
         card.setPadding(pad, pad, pad, pad);
-        for (GeminiNotesLogic.Note n : shown) card.addView(row(n, now), UiKit.wide(host, card.getChildCount() == 0 ? 0 : 8));
+        for (GeminiNotesLogic.Note n : shown) {
+            View r = row(n, now);
+            rows.put(n.id, r);
+            card.addView(r, UiKit.wide(host, card.getChildCount() == 0 ? 0 : 8));
+        }
         results.addView(card, UiKit.wide(host, 0));
+    }
+
+    /** " \u00b7 oldest 2h": an underlined label that scrolls to that note and outlines it for a moment. */
+    private void jumpChip(LinearLayout into, String label, GeminiNotesLogic.Note target, String describe) {
+        TextView dot = UiKit.text(host, " \u00b7", 13, p.muted, false);
+        dot.setTypeface(Typeface.DEFAULT);
+        into.addView(dot);
+        TextView chip = UiKit.text(host, label, 13, p.accent, false);
+        chip.setTypeface(Typeface.DEFAULT);
+        chip.setPaintFlags(chip.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        int side = UiKit.dp(host, 4);
+        chip.setPadding(side, UiKit.dp(host, 12), side, UiKit.dp(host, 12));
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setClickable(true);
+        chip.setContentDescription(describe + ": " + label);
+        chip.setOnClickListener(v -> jumpTo(target));
+        into.addView(chip);
+    }
+
+    private void jumpTo(GeminiNotesLogic.Note target) {
+        View at = rows.get(target.id);
+        if (at != null) scrollTo(at);
+        flash = target.id;
+        column.removeCallbacks(unflash);
+        column.postDelayed(unflash, FLASH_MS);
+        render();
     }
 
     /** What this screen changes, and only for a note the user picked: a read one goes back among the waiting ones, or a note goes away for good. */
@@ -284,7 +331,8 @@ final class GeminiNotesScreen extends PollingScreen {
 
     private View row(GeminiNotesLogic.Note n, long now) {
         LinearLayout row = UiKit.row(host);
-        row.setBackground(UiKit.shape(host, p.wash(n.read ? p.muted : p.accent, 0.12f), p.border, 1, 16));
+        boolean flashing = n.id.equals(flash);
+        row.setBackground(flashing ? UiKit.shape(host, p.wash(p.accent, 0.3f), p.accent, 2, 16) : UiKit.shape(host, p.wash(n.read ? p.muted : p.accent, 0.12f), p.border, 1, 16));
         int pad = UiKit.dp(host, 12);
         row.setPadding(pad, UiKit.dp(host, 10), pad, UiKit.dp(host, 10));
         row.setMinimumHeight(UiKit.dp(host, 48));
