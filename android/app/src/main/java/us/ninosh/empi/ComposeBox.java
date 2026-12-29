@@ -5,6 +5,7 @@ import android.content.Context;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -129,7 +130,12 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         root.addView(note, UiKit.wide(host, 4));
         root.addView(error, UiKit.wide(host, 4));
         root.addView(check.list(), UiKit.wide(host, 4));
-        root.addView(tools, UiKit.wide(host, 6));
+        // seven buttons do not fit one phone row: it scrolls sideways, so no label wraps letter by letter and none is pushed off the screen
+        HorizontalScrollView toolsScroll = new HorizontalScrollView(host);
+        toolsScroll.setHorizontalScrollBarEnabled(false);
+        toolsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        toolsScroll.addView(tools);
+        root.addView(toolsScroll, UiKit.wide(host, 6));
         if (keys != null) root.addView(keys.view(), UiKit.wide(host, 6));
         root.addView(tray.view(), UiKit.wide(host, 6));
         root.addView(snippets.list(), UiKit.wide(host, 6));

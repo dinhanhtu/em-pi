@@ -46,10 +46,13 @@ final class PaneReplyFoot implements PaneSection {
         vi = UiKit.button(host, p, "VI", UiKit.PLAIN, v -> toggleVi());
         speaker = Speaker.shared(host);
         speak = UiKit.button(host, p, "Speak", UiKit.PLAIN, v -> toggleSpeak());
+        Button copy = PaneReplyCopy.button(host, p, "Copy", reply::text);
+        // the flat text buttons the web puts under a reply, and the transcript bubbles already use
+        for (Button b : new Button[] {pin, vi, speak, copy}) PaneTxFoot.quiet(host, p, b);
         row.addView(pin);
         row.addView(vi);
         row.addView(speak);
-        row.addView(PaneReplyCopy.button(host, p, "Copy", reply::text));
+        row.addView(copy);
         row.setVisibility(View.GONE);
         speaker.listen(speakerListener);
     }

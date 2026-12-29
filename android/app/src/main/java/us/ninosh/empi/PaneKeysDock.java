@@ -32,7 +32,10 @@ final class PaneKeysDock {
         this.mods = mods;
         this.keySent = keySent;
         toggle = PaneKeysButtons.key(host, p, "Keys", null);
-        toggle.setTypeface(Typeface.DEFAULT);
+        toggle.setTypeface(Typeface.DEFAULT_BOLD);
+        toggle.setMinHeight(UiKit.dp(host, 40));
+        toggle.setMinimumHeight(UiKit.dp(host, 40));
+        toggle.setPadding(UiKit.dp(host, 16), 0, UiKit.dp(host, 16), 0);
         toggle.setOnClickListener(v -> {
             boolean on = !open();
             PaneListPrefs.setFlag(host, OPEN_FLAG, on);
@@ -97,7 +100,7 @@ final class PaneKeysDock {
 
     private void show() {
         boolean on = open();
-        PaneKeysButtons.style(host, p, toggle, on);
+        PaneKeysButtons.style(host, p, toggle, on, 999);
         toggle.setContentDescription(on ? "Hide the key row" : "Show the key row, saved messages and recent commands");
         holder.removeAllViews();
         if (on && row != null) holder.addView(row.view());

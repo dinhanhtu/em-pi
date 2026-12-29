@@ -179,9 +179,8 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
 
         head = UiKit.row(host);
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        Button back = UiKit.button(host, p, "\u2039", UiKit.PLAIN, v -> hooks.back());
-        back.setContentDescription("Back to panes");
-        head.addView(back, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 8), 0));
+        View back = UiKit.iconButton(host, p, "\u2039", "Back to panes", v -> hooks.back());
+        head.addView(back, UiKit.lp(-2, -2, 0, 0, UiKit.dp(host, 10), 0));
         LinearLayout words = UiKit.column(host);
         title = UiKit.text(host, "Pane", mini ? 16 : 18, p.text, true);
         title.setSingleLine();

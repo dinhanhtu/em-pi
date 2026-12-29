@@ -14,6 +14,7 @@ import android.view.WindowInsetsController;
 import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 
 import java.util.Collections;
@@ -35,6 +36,8 @@ public final class NativeHomeActivity extends Activity {
     private AuroraView aurora;
     private LinearLayout root;
     private LinearLayout bar;
+    /** The tabs themselves: one line each, the row scrolling sideways when they are wider than the screen. */
+    private LinearLayout tabRow;
     private FrameLayout content;
     private PanesScreen panes;
     private InboxScreen inbox;
@@ -89,6 +92,12 @@ public final class NativeHomeActivity extends Activity {
         bar = UiKit.row(this);
         int pad = UiKit.dp(this, 8);
         bar.setPadding(pad, pad, pad, pad / 2);
+        tabRow = UiKit.row(this);
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setFillViewport(true);
+        tabScroll.addView(tabRow);
+        bar.addView(tabScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.addView(bar);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -702,7 +711,7 @@ public final class NativeHomeActivity extends Activity {
         String key = panesLabel + "|" + inboxLabel + "|" + (current == panes) + "|" + (current == stats) + "|" + classic;
         if (key.equals(barKey)) return;
         barKey = key;
-        bar.removeAllViews();
+        tabRow.removeAllViews();
         tab(panesLabel, current == panes, v -> select(panes));
         tab(inboxLabel, current == inbox, v -> select(inbox));
         tab("Stats", current == stats, v -> select(stats));
@@ -722,13 +731,10 @@ public final class NativeHomeActivity extends Activity {
 
     private void tab(String label, boolean selected, View.OnClickListener onClick) {
         Button b = UiKit.button(this, p, label, selected ? UiKit.PRIMARY : UiKit.PLAIN, onClick);
-        b.setMinWidth(0);
+        b.setSingleLine(true);
         b.setTextSize(14);
-        int pad = UiKit.dp(this, 6);
-        b.setPadding(pad, 0, pad, 0);
-        LinearLayout.LayoutParams l = UiKit.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 3), 0, UiKit.dp(this, 3), 0);
-        l.weight = 1f;
-        bar.addView(b, l);
+        LinearLayout.LayoutParams l = UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 3), 0, UiKit.dp(this, 3), 0);
+        tabRow.addView(b, l);
     }
 
     private void openPane(String id) {

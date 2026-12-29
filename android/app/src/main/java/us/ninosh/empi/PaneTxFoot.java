@@ -34,7 +34,13 @@ final class PaneTxFoot {
         b.setBackground(null);
         b.setTextColor(p.muted);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        b.setMinWidth(UiKit.dp(host, 44));
+        b.setMinWidth(UiKit.dp(host, 40));
+        // a text link under a message, not a 40dp pill: the row under a reply took as much height as a button
+        b.setMinHeight(UiKit.dp(host, 32));
+        b.setMinimumHeight(UiKit.dp(host, 32));
+        // UiKit.button pads 14dp a side: four of these under a message ran past the bubble and clipped Copy
+        int side = UiKit.dp(host, 8);
+        b.setPadding(side, 0, side, 0);
     }
 
     /** `time` may be empty and `copy` null, but not both. `pin` (may be null) sits before Copy. */

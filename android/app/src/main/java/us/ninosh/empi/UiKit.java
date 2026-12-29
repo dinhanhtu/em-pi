@@ -42,28 +42,52 @@ final class UiKit {
         return d;
     }
 
-    /** A button at least 44dp tall: a filled accent one, a red-outlined danger one or a plain one. */
+    /**
+     * A pill button at least 40dp tall, as the Panes filter chips and the web's .chip-btn are: a filled accent one, a
+     * red-outlined danger one or a plain (surface, hairline) one.
+     */
     static Button button(Context ctx, Palette p, String label, int style, View.OnClickListener onClick) {
         Button b = new Button(ctx);
         b.setText(label);
         b.setAllCaps(false);
-        b.setMinHeight(dp(ctx, 44));
-        b.setMinWidth(dp(ctx, 64));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        // the Button theme also gives the View itself a 48dp by 88dp minimum, so both sets of minimums are set
+        b.setMinHeight(dp(ctx, 40));
+        b.setMinimumHeight(dp(ctx, 40));
+        // a one- or two-glyph label ("+", "VI", an emoji) is a round button, not a wide pill
+        boolean glyph = label.codePointCount(0, label.length()) <= 2;
+        b.setMinWidth(dp(ctx, glyph ? 40 : 48));
+        b.setMinimumWidth(dp(ctx, glyph ? 40 : 48));
         b.setStateListAnimator(null);
-        int pad = dp(ctx, 14);
+        int pad = dp(ctx, glyph ? 4 : 16);
         b.setPadding(pad, 0, pad, 0);
         if (style == PRIMARY) {
-            b.setBackground(shape(ctx, p.accent, p.accent, 0, 12));
+            b.setBackground(shape(ctx, p.accent, p.accent, 0, 999));
             b.setTextColor(p.accentFg);
         } else if (style == DANGER) {
-            b.setBackground(shape(ctx, p.wash(p.bad, 0.18f), p.bad, 1, 12));
+            b.setBackground(shape(ctx, p.wash(p.bad, 0.18f), p.bad, 1, 999));
             b.setTextColor(p.bad);
         } else {
-            b.setBackground(shape(ctx, p.surface, p.border, 1, 12));
+            b.setBackground(shape(ctx, p.surface, p.border, 1, 999));
             b.setTextColor(p.text);
         }
         b.setOnClickListener(onClick);
         return b;
+    }
+
+    /** A 44dp round button holding one glyph (a back chevron, a close cross); `description` is what a screen reader says. */
+    static TextView iconButton(Context ctx, Palette p, String glyph, String description, View.OnClickListener onClick) {
+        TextView t = text(ctx, glyph, 24, p.text, true);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setMinWidth(dp(ctx, 44));
+        t.setMinHeight(dp(ctx, 44));
+        t.setBackground(shape(ctx, p.surface, p.border, 1, 999));
+        t.setContentDescription(description);
+        t.setClickable(true);
+        t.setOnClickListener(onClick);
+        return t;
     }
 
     /** A pill: tinted by its hue as the look allows. `keepHue` keeps the hue's text colour at tint 0 for chips that must stand out. */
