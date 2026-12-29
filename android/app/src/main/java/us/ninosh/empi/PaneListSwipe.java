@@ -57,8 +57,14 @@ final class PaneListSwipe extends LinearLayout {
         return to < -1 || to >= keys.size() ? STAY : to;
     }
 
+    /**
+     * Watches every touch from dispatch, not from the intercept hook: that hook is skipped for a press nothing under it handles,
+     * and the page's ScrollView steals a drag as soon as it drifts a little vertically. A mostly sideways drag tells the scroller
+     * to let go, so a finger that wobbles up or down still swipes.
+     */
     @Override
-    public boolean onInterceptTouchEvent(MotionEvent e) {
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        int step = 0;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getRawX();
@@ -67,6 +73,11 @@ final class PaneListSwipe extends LinearLayout {
                 // Text being typed or selected, and a row that scrolls sideways itself, own their drags.
                 tracking = !ownsDrags(this, (int) e.getRawX(), (int) e.getRawY());
                 break;
+            case MotionEvent.ACTION_MOVE:
+                if (tracking && sideways((e.getRawX() - downX) / density, (e.getRawY() - downY) / density) && getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                break;
             case MotionEvent.ACTION_POINTER_DOWN:
             case MotionEvent.ACTION_CANCEL:
                 tracking = false;
@@ -74,15 +85,27 @@ final class PaneListSwipe extends LinearLayout {
             case MotionEvent.ACTION_UP:
                 if (tracking) {
                     float width = getResources().getDisplayMetrics().widthPixels / density;
-                    int step = swipeStep((e.getRawX() - downX) / density, (e.getRawY() - downY) / density, e.getEventTime() - downAt, downX / density, width);
-                    if (step != 0) onStep.accept(step);
+                    step = swipeStep((e.getRawX() - downX) / density, (e.getRawY() - downY) / density, e.getEventTime() - downAt, downX / density, width);
                 }
                 tracking = false;
                 break;
             default:
                 break;
         }
-        return false;
+        boolean handled = super.dispatchTouchEvent(e);
+        if (step != 0) onStep.accept(step);
+        return handled;
+    }
+
+    /** A press nothing under it handles still has to reach this view, or its drag never arrives. */
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        return tracking || super.onTouchEvent(e);
+    }
+
+    /** Moving more along the row than up or down, past a couple of dp: taken before the scroller's own slop (8 dp) can claim it. */
+    static boolean sideways(float dx, float dy) {
+        return Math.abs(dx) > 2 && Math.abs(dx) > Math.abs(dy);
     }
 
     /** Whether the view under the point, or one above it, takes a sideways drag for its own. */
