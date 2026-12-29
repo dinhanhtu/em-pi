@@ -38,6 +38,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private AutopilotView autopilot;
     private InboxScope scope;
     private long scopeAt;
+    private boolean moreOpen;
     private List<PaneInfo> paneList = new ArrayList<>();
     private final Consumer<String> openPane;
 
@@ -62,7 +63,18 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         count = UiKit.text(host, "", 14, p.muted, true);
         bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(UiKit.button(host, p, "Refresh", UiKit.PLAIN, v -> refresh()));
+        // the dashboard link folds behind one chip, as on the Panes list
+        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
+        Button web = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboard.accept("inbox"));
+        web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> {
+            moreOpen = !moreOpen;
+            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
+            web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
+        });
+        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 4));
+        column.addView(web, UiKit.wide(host, 6));
         autopilot = new AutopilotView(host, p);
         column.addView(autopilot.view(), UiKit.wide(host, 4));
         projects = new InboxProjectBar(host, p, () -> {
@@ -86,9 +98,6 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         column.addView(pcNotices.view(), UiKit.wide(host, 10));
         routines = new RoutinesView(host, p, r -> projects.shows(r), new RoutineGo(openPane, id -> openDashboard.accept("session/" + id)));
         column.addView(routines.view(), UiKit.wide(host, 10));
-
-        Button more = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboard.accept("inbox"));
-        column.addView(more, UiKit.wide(host, 16));
     }
 
     @Override

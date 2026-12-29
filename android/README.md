@@ -124,7 +124,7 @@ takes deep links). Its tabs:
   tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max).
-  A routine's plan, steps, history and editing stay in the dashboard (**More in the dashboard**). The **Autopilot** card on top turns
+  A routine's plan, steps, history and editing stay in the dashboard (**More in the dashboard**, behind a **More** chip in the Inbox header). The **Autopilot** card on top turns
   autopilot on for 1, 4 or 12 hours (or extends or ends it), sets the wait, what it answers, and which routines and projects it leaves to
   you, and lists what it did (`AutopilotView`, `AutopilotState`, `AutopilotLog`; open or closed is kept like the web's). A question's text is drawn as markdown, selectable, with Show raw / Copy
   under it (`OutputText`, as a step's printed output and a failure are), and a "commit and push?" question has the web's fold "Project now:
