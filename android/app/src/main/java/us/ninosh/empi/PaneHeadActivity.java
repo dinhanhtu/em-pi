@@ -136,7 +136,7 @@ final class PaneHeadActivity implements PaneSection {
         s.append("  ").append(job.optString("label"));
         if (!meta.isEmpty()) s.append("  ").append(meta);
         jobs.addView(UiKit.text(host, s, 13, p.muted, false), UiKit.wide(host, 4));
-        if (counted) jobs.addView(PaneHeadMeter.row(host, p, "", Math.min(100, job.optDouble("done") / job.optDouble("total") * 100), PaneHeadFormat.OK, "", ""));
+        if (counted) jobs.addView(new PaneHeadMotion.StripeBar(host, p.border, p.state("working"), Math.min(100, job.optDouble("done") / job.optDouble("total") * 100)), UiKit.lp(LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(host, 4), 0, UiKit.dp(host, 3), 0, UiKit.dp(host, 4)));
     }
 
     private void addSubs(JSONArray list, String agent) {
@@ -150,10 +150,15 @@ final class PaneHeadActivity implements PaneSection {
         subs.addView(UiKit.text(host, cap, 13, p.muted, false), UiKit.wide(host, 6));
         for (int i = 0; i < rows.size() && i < PaneHeadBars.SHOWN; i++) {
             PaneHeadBars.Sub r = rows.get(i);
-            TextView t = UiKit.text(host, (r.working ? "\u25cf " : "\u25cb ") + r.name, 13, r.working ? p.state("working") : p.muted, false);
-            t.setPadding(UiKit.dp(host, 14f * r.depth), 0, 0, 0);
+            TextView t = UiKit.text(host, r.name, 13, r.working ? p.state("working") : p.muted, false);
             t.setContentDescription((r.working ? "working " : "finished ") + r.name);
-            subs.addView(t);
+            int box = PaneHeadMotion.SubDot.size(host);
+            LinearLayout row = UiKit.row(host);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(UiKit.dp(host, 14f * r.depth), 0, 0, 0);
+            row.addView(new PaneHeadMotion.SubDot(host, r.working ? p.state("working") : p.muted, r.working), new LinearLayout.LayoutParams(box, box));
+            row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            subs.addView(row);
         }
         if (rows.size() > PaneHeadBars.SHOWN) subs.addView(UiKit.text(host, "+" + (rows.size() - PaneHeadBars.SHOWN) + " more", 13, p.muted, false));
     }
