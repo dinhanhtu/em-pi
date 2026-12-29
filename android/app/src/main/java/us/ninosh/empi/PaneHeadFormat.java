@@ -223,6 +223,13 @@ final class PaneHeadFormat {
         return shortModel(context.optString("model"));
     }
 
+    /** The family a short model name belongs to, for its chip's hue: opus, sonnet, haiku, gpt, gemini, or other. */
+    static String modelFamily(String model) {
+        String m = model.toLowerCase(Locale.ROOT);
+        for (String f : new String[] {"opus", "sonnet", "haiku", "gemini"}) if (m.contains(f)) return f;
+        return m.startsWith("gpt") || m.startsWith("codex") || m.matches("o\\d.*") ? "gpt" : "other";
+    }
+
     /** "anthropic/claude-sonnet-4-6" and "claude-sonnet-4-6-20250929" both read "sonnet-4-6". */
     static String shortModel(String m) {
         return m.replaceAll("^.*/", "").replaceAll("^claude-", "").replaceAll("-\\d{8}$", "");

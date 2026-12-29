@@ -118,8 +118,6 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         if (next.name != null && !next.name.isEmpty() && !next.project().isEmpty()) line.append(next.project()).append(" \u00b7 ");
         if (next.runStart > 0 && "working".equals(next.status)) line.append("running ").append(PaneOrder.timeAgo(next.runStart, now));
         else line.append(PaneOrder.timeAgo(next.lastChange, now));
-        String model = PaneHeadFormat.cardModel(next.raw.optJSONObject("context"));
-        if (!model.isEmpty()) line.append(" \u00b7 ").append(model);
         PaneHeadFormat.Part ctx = PaneHeadFormat.cardContext(next.raw.optJSONObject("context"));
         if (ctx != null) {
             line.append(" \u00b7 ");
@@ -158,6 +156,15 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     private void status() {
         head.removeViews(1, head.getChildCount() - 1);
         if (pane.agent != null) head.addView(UiKit.chip(host, p, pane.agent, p.agent(pane.agent), false), UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 6), 0, 0, 0));
+        String model = PaneHeadFormat.cardModel(pane.raw.optJSONObject("context"));
+        if (!model.isEmpty()) {
+            TextView m = UiKit.chip(host, p, model, p.model(PaneHeadFormat.modelFamily(model)), true);
+            m.setSingleLine();
+            m.setEllipsize(TextUtils.TruncateAt.END);
+            m.setMaxWidth(UiKit.dp(host, 110));
+            m.setContentDescription("Model " + model);
+            head.addView(m, UiKit.lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 6), 0, 0, 0));
+        }
         TextView chip = UiKit.statusChip(host, p, "\u25CF " + PaneOrder.statusLabel(pane, approval.isOpen()), pane.status, pane.needsYou());
         if (pane.needsYou()) {
             chip.setOnClickListener(v -> cb.popup(pane.id));

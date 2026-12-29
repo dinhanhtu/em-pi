@@ -106,6 +106,17 @@ final class Palette {
         return accentText;
     }
 
+    /** The hue of a model chip: opus amber, sonnet blue, haiku teal, gpt green, gemini and any other model the accent. */
+    int model(String family) {
+        switch (family) {
+            case "opus": return amber;
+            case "sonnet": return blue;
+            case "haiku": return teal;
+            case "gpt": return ok;
+            default: return accentText;
+        }
+    }
+
     /** The status dot's traffic light, as in the web's paneColor.css: green idle, amber waiting on you, red busy. */
     int dot(String status) {
         if ("attention".equals(status)) return warn;
