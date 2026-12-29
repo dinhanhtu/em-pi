@@ -121,7 +121,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
         TextView meta = UiKit.text(host, line, 12, p.muted, false);
         sub.addView(meta);
 
-        // an unnamed pane shows the session title under its project name (PaneHeadNotes), so only a real prompt or the screen's last line goes here
+        // the session title (the current task) is shown under the title by PaneHeadNotes, so only a real prompt or the screen's last line goes here
         String said = next.lastPrompt != null && !next.lastPrompt.isEmpty() ? next.lastPrompt : next.lastLine();
         prompt.setText(said);
         prompt.setVisibility(said.isEmpty() ? View.GONE : View.VISIBLE);

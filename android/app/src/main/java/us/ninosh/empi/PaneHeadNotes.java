@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -8,7 +9,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 /**
- * Under a card's title: the agent's session title (when the pane has no name of its own), the countdown to Autopilot
+ * Under a card's title: the agent's session title (its current task, one line), the countdown to Autopilot
  * answering for you, and what Autopilot last did (web PaneList.tsx, autopilotNote.ts, AutopilotCountdown.tsx).
  */
 final class PaneHeadNotes implements PaneSection {
@@ -25,6 +26,8 @@ final class PaneHeadNotes implements PaneSection {
         this.p = p;
         root = UiKit.column(host);
         title = UiKit.text(host, "", 13, p.muted, false);
+        title.setSingleLine();
+        title.setEllipsize(TextUtils.TruncateAt.END);
         countdown = UiKit.text(host, "", 13, p.warn, true);
         note = UiKit.text(host, "", 13, p.muted, false);
         root.addView(title);
@@ -39,8 +42,7 @@ final class PaneHeadNotes implements PaneSection {
 
     @Override
     public void update(PaneInfo pane, long now) {
-        boolean named = pane.name != null && !pane.name.isEmpty();
-        boolean titled = !named && pane.sessionTitle != null && !pane.sessionTitle.isEmpty();
+        boolean titled = pane.sessionTitle != null && !pane.sessionTitle.isEmpty();
         title.setText(titled ? pane.sessionTitle : "");
         title.setVisibility(titled ? View.VISIBLE : View.GONE);
         // The server's figure ages on the way here, so the local clock counts from each reading.
