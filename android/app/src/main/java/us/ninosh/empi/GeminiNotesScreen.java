@@ -144,27 +144,32 @@ final class GeminiNotesScreen extends PollingScreen {
             results.addView(PaneTxFoot.note(host, tab == READ ? "Nothing read in the last week." : "Nothing waiting. Agents leave a note here when they finish something; the connector adds its own when an agent needs you.", p.muted));
             return;
         }
+        String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
+        Button sort;
         if (tab == READ) {
-            Button sort = UiKit.button(host, p, byRead ? "Newest read first" : "Newest written first", UiKit.PLAIN, v -> {
+            sort = UiKit.button(host, p, byRead ? "Newest read first" : "Newest written first", UiKit.PLAIN, v -> {
                 byRead = !byRead;
                 Session.prefs(host).edit().putBoolean(SORT_KEY, byRead).apply();
                 confirming = false;
                 render();
             });
             sort.setContentDescription(byRead ? "Sorted by when Gemini read them, newest first. Tap to sort by when they were written" : "Sorted by when they were written, newest first. Tap to sort by when Gemini read them");
-            results.addView(sort, UiKit.wide(host, 0));
         } else {
-            Button sort = UiKit.button(host, p, longestFirst ? "Longest waiting first" : "Newest first", UiKit.PLAIN, v -> {
+            sort = UiKit.button(host, p, longestFirst ? "Longest waiting first" : "Newest first", UiKit.PLAIN, v -> {
                 longestFirst = !longestFirst;
                 Session.prefs(host).edit().putBoolean(WAIT_SORT_KEY, longestFirst).apply();
                 confirming = false;
                 render();
             });
             sort.setContentDescription(longestFirst ? "Sorted by how long they have waited, longest first. Tap to sort newest first" : "Sorted newest first. Tap to sort by how long they have waited, longest first");
-            results.addView(sort, UiKit.wide(host, 0));
         }
+        LinearLayout sortRow = UiKit.row(host);
+        sortRow.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView total = UiKit.text(host, count, 13, p.muted, false);
+        total.setTypeface(Typeface.DEFAULT);
+        sortRow.addView(total, UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, UiKit.dp(host, 4), 0));
+        results.addView(sortRow, UiKit.wide(host, 0));
         boolean sure = confirming;
-        String count = shown.size() == 1 ? "1 note" : shown.size() + " notes";
         String which = tab == READ ? "read" : "waiting";
         Button all = UiKit.button(host, p, sure ? "Tap again to delete " + count : "Delete all " + which, sure ? UiKit.PRIMARY : UiKit.PLAIN, v -> deleteAll(shown));
         all.setContentDescription(sure ? "Delete " + count : "Delete all " + count + " that are " + which);
