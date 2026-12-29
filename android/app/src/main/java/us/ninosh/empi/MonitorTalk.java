@@ -18,6 +18,7 @@ final class MonitorTalk {
         message.setMinLines(2);
         message.setContentDescription("What to change in the plan");
         view.addView(message, UiKit.wide(host, 6));
+        view.addView(ComposeCheckView.under(host, p, message), UiKit.wide(host, 0));
         send = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> onSend.run());
         view.addView(send, UiKit.wide(host, 6));
     }
