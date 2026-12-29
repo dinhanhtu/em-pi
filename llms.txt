@@ -1,0 +1,23 @@
+# em-pi (@em-ai/pi-skills)
+
+> Earth Mind (em) SDD pipeline skills, extensions and themes for the Pi coding agent (https://pi.dev/). This file tells an AI agent how to install them for the user.
+
+## Install
+
+Do these steps in order. Stop and tell the user if a step fails; do not work around it.
+
+1. Check that Pi is installed: run `pi --help`. If the command is missing, tell the user to install Pi from https://pi.dev/ and stop.
+2. Install the package for the current project:
+   `pi install npm:@em-ai/pi-skills -l`
+   To install from a local clone instead: `pi install /path/to/em-pi`.
+   Drop `-l` only if the user asks for a global install.
+3. Check it is registered: run `pi list` and look for `@em-ai/pi-skills`.
+4. Optional, only if the user wants the full SDD tooling: the skills work best with the `em` CLI (they fall back to manual validation steps without it). Build it with
+   `cargo install --git https://github.com/travisdinh/ai-workspace`
+   or download a release from https://github.com/travisdinh/ai-workspace/releases.
+5. Provider: Pi needs a model provider. Ask the user which one to use. Never write an API key, token or password into a file or a command you run; ask the user to set it in their own environment (for example `ANTHROPIC_API_KEY`). The options (Anthropic key, LiteLLM gateway, AWS Bedrock) are in the README under "Provider Setup".
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/dinhanhtu/em-pi/main/README.md): what is included, extensions, provider setup.
+- [Phone dashboard and Android app](https://raw.githubusercontent.com/dinhanhtu/em-pi/main/mobile/README.md): optional; not part of the Pi package install.

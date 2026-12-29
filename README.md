@@ -177,6 +177,18 @@ pi install npm:@runkids/figlens -g
 
 ## Installation
 
+### With an AI agent
+
+Paste this to your agent:
+
+```
+Install em-pi for me by reading https://raw.githubusercontent.com/dinhanhtu/em-pi/main/llms.txt
+```
+
+The agent installs the package with `pi install`, checks it with `pi list`, and asks you which model provider to use. It is told never to write an API key into a file; set the key in your own environment.
+
+### By hand
+
 ```bash
 # Project-level install
 pi install npm:@em-ai/pi-skills -l
