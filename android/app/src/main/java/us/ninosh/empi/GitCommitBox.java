@@ -46,6 +46,7 @@ final class GitCommitBox {
             }
         });
         view.addView(message, UiKit.wide(host, 0));
+        view.addView(ComposeCheckView.under(host, p, message), UiKit.wide(host, 0));
         send = UiKit.button(host, p, "Commit", UiKit.PRIMARY, v -> h.commit(message.getText().toString()));
         view.addView(send, UiKit.wide(host, 6));
         view.setVisibility(View.GONE);
