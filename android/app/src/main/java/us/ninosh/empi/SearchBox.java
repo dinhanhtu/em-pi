@@ -20,6 +20,8 @@ import java.util.function.Supplier;
  * whole suggestion to tap. The filtering stays the caller's: it gets the text on every change and reports how many items match.
  */
 final class SearchBox {
+    private final Activity host;
+    private final Palette p;
     private final SearchRecent recent;
     private final Supplier<List<String>> names;
     private final ComposeField field;
@@ -29,6 +31,8 @@ final class SearchBox {
 
     /** `text` is what the box starts with; `onText` hears the changes after that, not this. */
     SearchBox(Activity host, Palette p, String hint, String store, String text, Supplier<List<String>> names, Consumer<String> onText) {
+        this.host = host;
+        this.p = p;
         recent = new SearchRecent(host, store);
         this.names = names;
         root = UiKit.column(host);
@@ -66,6 +70,12 @@ final class SearchBox {
         field.onHit(paint);
         root.addView(hit, UiKit.lp(-2, -2, UiKit.dp(host, 4), UiKit.dp(host, 2), 0, 0));
         suggest();
+    }
+
+    /** Adds the grammar check (a Check button, Ctrl-G) under the box, for a search that takes words, not names. */
+    SearchBox checked() {
+        root.addView(ComposeCheckView.under(host, p, field), UiKit.wide(host, 0));
+        return this;
     }
 
     /** The field with its suggestion line: show, hide and place this. */

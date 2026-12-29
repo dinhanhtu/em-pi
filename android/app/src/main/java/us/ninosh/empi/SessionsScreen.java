@@ -74,7 +74,7 @@ final class SessionsScreen extends PollingScreen {
         }, text -> {
             query = text;
             render();
-        });
+        }).checked();
         column.addView(find.view(), UiKit.wide(host, 8));
         count = UiKit.text(host, "", 12, p.muted, false);
         column.addView(count, UiKit.wide(host, 4));
