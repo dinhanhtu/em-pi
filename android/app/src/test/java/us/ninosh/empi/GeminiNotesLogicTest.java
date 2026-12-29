@@ -134,6 +134,20 @@ public class GeminiNotesLogicTest {
     }
 
     @Test
+    public void readTotalCountsTheNotesAndNamesTheOldestAndNewestReadTime() {
+        long now = 100 * HOUR;
+        GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("read/a", 1, null, null, "a", true, now - 5 * 60_000L);
+        GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("read/b", 1, null, null, "b", true, now - 49 * HOUR);
+        GeminiNotesLogic.Note c = new GeminiNotesLogic.Note("read/c", 1, null, null, "c", true, now - 20_000L);
+        GeminiNotesLogic.Note old = new GeminiNotesLogic.Note("read/d", 1, null, null, "d", true, 0);
+        assertEquals("3 notes \u00b7 oldest read 2d \u00b7 newest read <1m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a, b, c), now));
+        assertEquals("2 notes \u00b7 oldest read 2d \u00b7 newest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a, b), now));
+        assertEquals("1 note \u00b7 oldest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(a), now));
+        assertEquals("2 notes \u00b7 oldest read 5m", GeminiNotesLogic.readTotal(java.util.Arrays.asList(old, a), now));
+        assertEquals("1 note", GeminiNotesLogic.readTotal(java.util.Arrays.asList(old), now));
+    }
+
+    @Test
     public void longestWaitingFirstPutsTheEarliestWrittenNoteFirstAndKeepsTiesInOrder() {
         GeminiNotesLogic.Note a = new GeminiNotesLogic.Note("a", 300, null, null, "a", false, 0);
         GeminiNotesLogic.Note b = new GeminiNotesLogic.Note("b", 100, null, null, "b", false, 0);

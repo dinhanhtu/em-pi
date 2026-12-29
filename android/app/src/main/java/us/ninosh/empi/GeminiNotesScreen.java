@@ -165,7 +165,7 @@ final class GeminiNotesScreen extends PollingScreen {
         }
         LinearLayout sortRow = UiKit.row(host);
         sortRow.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView total = UiKit.text(host, tab == READ ? count : GeminiNotesLogic.waitingTotal(shown, now), 13, p.muted, false);
+        TextView total = UiKit.text(host, tab == READ ? GeminiNotesLogic.readTotal(shown, now) : GeminiNotesLogic.waitingTotal(shown, now), 13, p.muted, false);
         total.setTypeface(Typeface.DEFAULT);
         sortRow.addView(total, UiKit.lp(-2, -2, UiKit.dp(host, 12), 0, UiKit.dp(host, 4), 0));
         results.addView(sortRow, UiKit.wide(host, 0));

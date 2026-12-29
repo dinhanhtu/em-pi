@@ -132,6 +132,27 @@ final class GeminiNotesLogic {
         return waiting.size() == 1 ? s : s + " \u00b7 newest " + waited(last, now);
     }
 
+    /**
+     * "3 notes \u00b7 oldest read 2d \u00b7 newest read 5m" above the Read list: how many Gemini has read and how long ago it read the
+     * earliest and the latest of them. A note with no read time (an older server) is counted but not timed; one timed note shows only its oldest,
+     * none shows the plain count.
+     */
+    static String readTotal(List<Note> seen, long now) {
+        String count = seen.size() == 1 ? "1 note" : seen.size() + " notes";
+        long first = 0;
+        long last = 0;
+        int timed = 0;
+        for (Note n : seen) {
+            if (n.readAt <= 0) continue;
+            first = timed == 0 ? n.readAt : Math.min(first, n.readAt);
+            last = timed == 0 ? n.readAt : Math.max(last, n.readAt);
+            timed++;
+        }
+        if (timed == 0) return count;
+        String s = count + " \u00b7 oldest read " + waited(first, now);
+        return timed == 1 ? s : s + " \u00b7 newest read " + waited(last, now);
+    }
+
     private static String waited(long at, long now) {
         String t = PaneOrder.timeAgo(at, now);
         return t.equals("now") ? "<1m" : t;
