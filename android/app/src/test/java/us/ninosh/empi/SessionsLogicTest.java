@@ -88,4 +88,30 @@ public class SessionsLogicTest {
         assertEquals("Today", h.get("n1"));
         assertEquals("Yesterday", h.get("y1"));
     }
+
+    @Test
+    public void aSessionPageGivesItsSubAgentsNestedAndNoneWhenAbsent() throws Exception {
+        String page = "{\"ok\":true,\"entries\":[],\"children\":[{\"id\":\"k1\",\"agentName\":\"explore\",\"title\":\"Find it\",\"updated\":1000,\"children\":[{\"id\":\"k2\",\"title\":\"Deeper\",\"updated\":900}]}]}";
+        List<PaneTxSubs.Row> rows = PaneTxSubs.rows(SessionsLogic.subAgents(page), true, 2000);
+        assertEquals(2, rows.size());
+        assertEquals("explore", rows.get(0).agentName);
+        assertEquals(1, rows.get(1).depth);
+        assertEquals(0, SessionsLogic.subAgents("{\"ok\":true,\"entries\":[]}").length());
+    }
+
+    @Test
+    public void anEmptyFoldSaysWhetherNoneRanOrOnlyOlderOnes() {
+        assertEquals("No sub-agents.", SessionsLogic.noSubsNote(0, 0));
+        assertEquals("No sub-agents in 3 days.", SessionsLogic.noSubsNote(0, 4));
+        assertEquals("", SessionsLogic.noSubsNote(2, 4));
+    }
+
+    @Test
+    public void aSubAgentRowSaysHowLongAgoItRan() throws Exception {
+        long now = 10L * 3600 * 1000;
+        String page = "{\"children\":[{\"id\":\"k1\",\"title\":\"a\",\"updated\":" + (now - 2 * 3600 * 1000) + "},{\"id\":\"k2\",\"title\":\"b\",\"updated\":" + (now - 1000) + "}]}";
+        List<PaneTxSubs.Row> rows = PaneTxSubs.rows(SessionsLogic.subAgents(page), true, now);
+        assertEquals("just now", PaneTxSubs.small(rows.get(0), now));
+        assertTrue(PaneTxSubs.small(rows.get(1), now).startsWith("2h ago"));
+    }
 }

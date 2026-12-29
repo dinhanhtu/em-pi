@@ -88,8 +88,10 @@ takes deep links). Its tabs:
   "Load more sessions" (100 more per agent). A tap opens the session's page, native (`SessionScreen`): the whole session in the transcript reader (search, pins, copy, sub-agent
   links), with Resume (a first tap asks, a second starts it in a new pane and opens that; a note offers the pane when the same agent already runs in the folder) or, when it
   is open in a pane, Open pane, and "Continue in" omp or agy (`SessionActions`, tested in `SessionActionsLogicTest`). The same page opens from an Inbox routine's session and from
-  an alert or pane card that links to one. A session that is open in a pane has "Open the pane" in the list (`SessionsLogic`, tested in `SessionsLogicTest`). Not carried over:
-  the sub-agent rows under a session and the search over their titles (the list is asked without them to stay small), and the page's pinned-message jump back to the pin list.
+  an alert or pane card that links to one. A session that is open in a pane has "Open the pane" in the list (`SessionsLogic`, tested in `SessionsLogicTest`).
+  Each card has a "Sub-agents" button (`SessionsSubs`): the list is asked without them to stay small, so a tap reads that one session's `/api/sessions/<id>?limit=1`, lists the
+  sub-agents as the session page does (the last 3 days, "Show N older" for the rest, nested ones indented), and a tap on a row opens that sub-agent's session. Not carried over:
+  the search over the sub-agents' titles (it needs them loaded for every row), and the page's pinned-message jump back to the pin list.
   The Monitor screen (`MonitorScreen`, web Monitor.tsx; the pane list's "Monitor" chip, an overlay with Back) reads `/api/monitor` and `/api/monitor/plan` every 10 s
   (every 3 s while a plan is being written or an auto run goes): the day's headline, "To settle today" (a tap opens the issue's pane), the plan with its run order,
   one card per pane with its tasks, Skip, Stage and Pane per task, "Model · Account" and "Send to <pane>" after a question (the model and the Claude account are

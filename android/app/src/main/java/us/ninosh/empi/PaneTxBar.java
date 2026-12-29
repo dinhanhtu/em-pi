@@ -178,9 +178,7 @@ final class PaneTxBar {
             line.setPadding(UiKit.dp(host, 14 * r.depth), UiKit.dp(host, 6), 0, 0);
             String who = r.agentName.isEmpty() ? "sub-agent" : r.agentName;
             line.addView(UiKit.text(host, who + " \u00b7 " + r.title, 14, p.text, false));
-            String when = PaneOrder.timeAgo(r.updated, now);
-            String small = (r.usage.isEmpty() ? "" : r.usage + " \u00b7 ") + (when.equals("now") ? "just now" : when + " ago") + (r.tokens > 0 ? " \u00b7 " + PaneHeadFormat.compact(r.tokens) : "");
-            line.addView(UiKit.text(host, small, 12, p.muted, false));
+            line.addView(UiKit.text(host, PaneTxSubs.small(r, now), 12, p.muted, false));
             line.setMinimumHeight(UiKit.dp(host, 44));
             UsageTouch.named(line, "Open a sub-agent");
             line.setOnClickListener(v -> {

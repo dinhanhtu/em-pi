@@ -149,6 +149,18 @@ final class SessionsLogic {
         return Math.max(1, Math.round(bytes / 1024.0)) + " KB";
     }
 
+    /** The sub-agents in GET /api/sessions/<id>'s answer, nested as sent; empty when the session spawned none. */
+    static JSONArray subAgents(String body) throws JSONException {
+        JSONArray kids = new JSONObject(body).optJSONArray("children");
+        return kids == null ? new JSONArray() : kids;
+    }
+
+    /** What an open fold says when it lists nothing: none at all, or none in the recent days (the older ones sit behind a button); "" otherwise. */
+    static String noSubsNote(int listed, int older) {
+        if (listed > 0) return "";
+        return older > 0 ? "No sub-agents in " + PaneTxSubs.RECENT_DAYS + " days." : "No sub-agents.";
+    }
+
     /** "17h ago · 340 KB · $1.20 · 2.1M tokens". */
     static String sub(Session s, long now) {
         StringBuilder b = new StringBuilder(StatsLogic.agoLabel(s.updated, now)).append(" \u00b7 ").append(sizeLabel(s.size));

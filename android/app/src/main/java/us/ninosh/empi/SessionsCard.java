@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 final class SessionsCard {
     private SessionsCard() {}
 
-    static View build(Activity host, Palette p, SessionsLogic.Session s, SessionsLogic.Open at, long now, SessionsScreen.Hooks hooks) {
+    static View build(Activity host, Palette p, SessionsLogic.Session s, SessionsLogic.Open at, long now, SessionsScreen.Hooks hooks, SessionsSubs subs) {
         LinearLayout card = UiKit.column(host);
         // a session open in a pane right now glows in the accent, as a working pane card does
         card.setBackground(at != null ? UiKit.glow(host, p, p.accent, 0.22f, 16) : UiKit.shape(host, p.surface, p.border, 1, 16));
@@ -35,6 +35,7 @@ final class SessionsCard {
             Button pane = UiKit.button(host, p, "Open the pane \u00b7 " + at.label, UiKit.PLAIN, v -> hooks.openPane(at.paneId));
             card.addView(pane, UiKit.wide(host, 6));
         }
+        subs.add(card, s.id, now);
         return card;
     }
 }

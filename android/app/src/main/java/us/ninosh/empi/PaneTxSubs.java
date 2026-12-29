@@ -85,6 +85,12 @@ final class PaneTxSubs {
         return String.join(" \u00b7 ", parts);
     }
 
+    /** The small print under a row's title: its usage, how long ago it ran and its tokens. */
+    static String small(Row r, long now) {
+        String when = PaneOrder.timeAgo(r.updated, now);
+        return (r.usage.isEmpty() ? "" : r.usage + " \u00b7 ") + (when.equals("now") ? "just now" : when + " ago") + (r.tokens > 0 ? " \u00b7 " + PaneHeadFormat.compact(r.tokens) : "");
+    }
+
     /** "own 4.1M + sub-agents 54.8M" for a session that spawned sub-agents, else "". */
     static String splitLabel(JSONObject totals) {
         double subs = totals.optDouble("subagents", 0);

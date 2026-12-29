@@ -30,6 +30,7 @@ final class SessionsScreen extends PollingScreen {
     }
 
     private final Hooks hooks;
+    private final SessionsSubs subs;
     private final SessionsFilters filters;
     private final PaneListChips.Row chips;
     private final PaneListChips.Row routineChips;
@@ -48,6 +49,11 @@ final class SessionsScreen extends PollingScreen {
     SessionsScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
         this.hooks = hooks;
+        // a fold opening is not a poll: the page is rebuilt at once, whatever the key says
+        subs = new SessionsSubs(host, p, () -> {
+            drawn = "";
+            render();
+        }, hooks::openSession);
         chips = new PaneListChips.Row(host);
         routineChips = new PaneListChips.Row(host);
         filters = new SessionsFilters(host, p, chips, routineChips, this::render);
@@ -154,7 +160,7 @@ final class SessionsScreen extends PollingScreen {
         Map<String, String> days = SessionsLogic.dayHeadings(shown, now);
         for (SessionsLogic.Session s : shown) {
             if (days.containsKey(s.id)) results.addView(UiKit.text(host, days.get(s.id), 13, p.muted, true), UiKit.wide(host, 12));
-            results.addView(SessionsCard.build(host, p, s, open.get(s.id), now, hooks), UiKit.wide(host, 6));
+            results.addView(SessionsCard.build(host, p, s, open.get(s.id), now, hooks, subs), UiKit.wide(host, 6));
         }
         if (capped && sessions != null) {
             Button more = UiKit.button(host, p, "Load more sessions", UiKit.PLAIN, v -> {
