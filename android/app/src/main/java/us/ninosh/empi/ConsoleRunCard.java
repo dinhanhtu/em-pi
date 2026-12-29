@@ -63,7 +63,7 @@ final class ConsoleRunCard {
             tv.setTextColor(PaneTermAnsi.screenFg(p.dark));
         }
         tv.setTypeface(Typeface.MONOSPACE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 12));
         tv.setTextIsSelectable(true);
         int pad = UiKit.dp(host, 8);
         tv.setPadding(pad, pad, pad, pad);

@@ -53,10 +53,15 @@ final class UiKit {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
     }
 
+    /** A size written at a call site, times the text size the user chose (see {@link TextSize}). */
+    static float sp(Context ctx, float v) {
+        return v * TextSize.scale(ctx);
+    }
+
     static TextView text(Context ctx, CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(ctx);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(ctx, sp));
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
@@ -104,7 +109,7 @@ final class UiKit {
         Button b = new Button(ctx);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(ctx, 14));
         b.setTypeface(Typeface.DEFAULT_BOLD);
         // the Button theme also gives the View itself a 48dp by 88dp minimum, so both sets of minimums are set
         b.setMinHeight(dp(ctx, 40));
@@ -159,7 +164,7 @@ final class UiKit {
         e.setHint(hint);
         e.setHintTextColor(p.muted);
         e.setTextColor(p.text);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(ctx, 15));
         e.setBackground(shape(ctx, Palette.mix(p.bg, p.surface, p.dark ? 0.55f : 0.0f), p.border, 1, 12));
         e.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10));
         e.setMinHeight(dp(ctx, 44));

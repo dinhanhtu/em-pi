@@ -33,7 +33,7 @@ final class PaneTxFoot {
     static void quiet(Activity host, Palette p, Button b) {
         b.setBackground(null);
         b.setTextColor(p.muted);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 12));
         b.setMinWidth(UiKit.dp(host, 40));
         // a text link under a message, not a 40dp pill: the row under a reply took as much height as a button
         b.setMinHeight(UiKit.dp(host, 32));

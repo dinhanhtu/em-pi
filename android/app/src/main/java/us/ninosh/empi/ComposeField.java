@@ -31,7 +31,7 @@ final class ComposeField extends EditText {
         setHint(hint);
         setHintTextColor(p.muted);
         setTextColor(p.text);
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, UiKit.sp(ctx, 15));
         setBackground(UiKit.shape(ctx, Palette.mix(p.bg, p.surface, p.dark ? 0.55f : 0.0f), p.border, 1, 12));
         setPadding(UiKit.dp(ctx, 12), UiKit.dp(ctx, 10), UiKit.dp(ctx, 12), UiKit.dp(ctx, 10));
         setMinHeight(UiKit.dp(ctx, 44));

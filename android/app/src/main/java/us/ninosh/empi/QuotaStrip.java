@@ -55,6 +55,7 @@ final class QuotaStrip {
     void relook(Palette next) {
         p = next;
         view.setTextColor(p.muted);
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 12));
         draw();
     }
 

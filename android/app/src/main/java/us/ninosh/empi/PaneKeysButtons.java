@@ -19,7 +19,7 @@ final class PaneKeysButtons {
         b.setText(label);
         b.setAllCaps(false);
         b.setTypeface(Typeface.MONOSPACE);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 14));
         b.setGravity(Gravity.CENTER);
         b.setMinWidth(UiKit.dp(host, 48));
         b.setMinimumWidth(UiKit.dp(host, 48));

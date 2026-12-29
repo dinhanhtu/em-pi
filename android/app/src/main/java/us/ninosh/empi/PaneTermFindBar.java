@@ -97,7 +97,7 @@ final class PaneTermFindBar {
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setSingleLine(true);
         field.setTypeface(Typeface.MONOSPACE);
-        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiKit.sp(host, 15));
         field.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         field.setText(query);
         field.setOnEditorActionListener((v, action, e) -> {

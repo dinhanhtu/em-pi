@@ -72,6 +72,7 @@ final class Look {
     static void pick(Activity activity, Runnable changed) {
         new AlertDialog.Builder(activity)
                 .setTitle("Look")
+                .setNeutralButton("Text size…", (dialog, which) -> TextSize.pick(activity, changed))
                 .setSingleChoiceItems(NAMES, selected(activity), (dialog, which) -> {
                     boolean different = which != selected(activity);
                     if (which == AURORA) Session.prefs(activity).edit().putBoolean(GLASS_KEY, true).apply();
