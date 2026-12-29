@@ -103,8 +103,8 @@ final class PaneTxBubbles {
     }
 
     private GradientDrawable bubble(boolean user, boolean hit) {
-        int fill = user ? Palette.mix(p.accent, p.surface, p.dark ? 0.28f : 0.55f) : p.surface;
-        int stroke = user ? Palette.mix(p.accentText, p.surface, 0.24f) : p.border;
+        int fill = user ? p.userBubble : p.surface;
+        int stroke = user ? p.userBubbleBorder : p.border;
         GradientDrawable d = hit ? UiKit.shape(host, fill, p.accent, 2, 18) : UiKit.shape(host, fill, stroke, 1, 18);
         float r = UiKit.dp(host, 18);
         float tail = UiKit.dp(host, 4);

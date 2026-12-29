@@ -10,6 +10,7 @@ import android.content.res.Configuration;
  * app's own preferences so the native screens and the page (through the app bridge) show the same one.
  * Aurora Glass is a fourth, native-only choice (the page has no such look): while it is on, the native screens use it and
  * the stored web look is left as it was; picking one of the three, from here or from the page, turns it off.
+ * Four {@link LightTheme}s follow it in the picker: the same glass look on a pale ground, also native-only.
  */
 final class Look {
     static final int ORIGINAL = 0;
@@ -19,9 +20,21 @@ final class Look {
     /** The index Aurora Glass has in the picker, after the web's three. */
     static final int AURORA = 3;
     private static final String GLASS_KEY = "look-glass";
-    private static final String[] NAMES = {"Original", "Moderate", "Colorful", "Aurora Glass"};
+    /** Which glass the native screens show while it is on: 0 is the dark Aurora Glass, 1 to 4 the {@link LightTheme}s. */
+    private static final String VARIANT_KEY = "look-glass-light";
+    private static final String[] NAMES = names();
 
     private Look() {}
+
+    private static String[] names() {
+        String[] n = new String[AURORA + 1 + LightTheme.ALL.length];
+        n[ORIGINAL] = "Original";
+        n[MODERATE] = "Moderate";
+        n[COLORFUL] = "Colorful";
+        n[AURORA] = "Aurora Glass";
+        for (int i = 0; i < LightTheme.ALL.length; i++) n[AURORA + 1 + i] = LightTheme.ALL[i].name;
+        return n;
+    }
 
     static int get(Context ctx) {
         int look = Session.prefs(ctx).getInt(KEY, COLORFUL);
@@ -42,9 +55,13 @@ final class Look {
         else Session.prefs(ctx).edit().putBoolean(GLASS_KEY, true).apply();
     }
 
-    /** The picker index the native screens are showing: the web look, or {@link #AURORA}. */
+    private static int variant(Context ctx) {
+        return Math.max(0, Math.min(LightTheme.ALL.length, Session.prefs(ctx).getInt(VARIANT_KEY, 0)));
+    }
+
+    /** The picker index the native screens are showing: the web look, {@link #AURORA}, or one of the light themes after it. */
     static int selected(Context ctx) {
-        return glass(ctx) ? AURORA : get(ctx);
+        return glass(ctx) ? AURORA + variant(ctx) : get(ctx);
     }
 
     static boolean valid(int look) {
@@ -65,7 +82,7 @@ final class Look {
     static Palette palette(Context ctx) {
         boolean dark = (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         boolean glass = glass(ctx);
-        return new Palette(dark, glass ? 1f : tint(get(ctx)), glass);
+        return new Palette(dark, glass ? 1f : tint(get(ctx)), glass, glass ? LightTheme.of(variant(ctx)) : null);
     }
 
     /** Asks which look to use; `changed` runs after a different one was picked. */
@@ -75,7 +92,7 @@ final class Look {
                 .setNeutralButton("Text size…", (dialog, which) -> TextSize.pick(activity, changed))
                 .setSingleChoiceItems(NAMES, selected(activity), (dialog, which) -> {
                     boolean different = which != selected(activity);
-                    if (which == AURORA) Session.prefs(activity).edit().putBoolean(GLASS_KEY, true).apply();
+                    if (which >= AURORA) Session.prefs(activity).edit().putBoolean(GLASS_KEY, true).putInt(VARIANT_KEY, which - AURORA).apply();
                     else set(activity, which);
                     dialog.dismiss();
                     if (different) changed.run();

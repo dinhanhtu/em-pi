@@ -7,10 +7,14 @@ package us.ninosh.empi;
  * The glass variant (Aurora Glass, as the pi-dash remote draws it) is always dark: its screens are clear over an
  * animated aurora, and cards are translucent, so the lights show through. Colours derived with {@link #mix} read only the
  * RGB of the surface, so they stay opaque tints of the same dark tone.
+ * A {@link LightTheme} is the same glass look on a pale ground: cards are frosted white, the ink is dark, and `dark` is false
+ * whatever the system's night mode says.
  */
 final class Palette {
     final boolean dark;
     final boolean glass;
+    /** The light glass theme in use, or null: Aurora Glass proper (dark) and the three web looks have none. */
+    final LightTheme light;
     final float k;
 
     final int bg;
@@ -26,7 +30,10 @@ final class Palette {
     final int accentFg;
     final int accentText;
     /** The far end of the accent gradient: lime runs into this teal. */
-    final int accentEnd = 0xFF62CDBE;
+    final int accentEnd;
+    /** The person's own message bubble and its hairline. */
+    final int userBubble;
+    final int userBubbleBorder;
     final int ok;
     final int warn;
     final int bad;
@@ -39,27 +46,38 @@ final class Palette {
     }
 
     Palette(boolean wantDark, float tint, boolean glass) {
-        this.glass = glass;
-        this.dark = wantDark || glass;
+        this(wantDark, tint, glass, null);
+    }
+
+    /** `light` non-null is a light glass theme: it implies glass, and is never dark. */
+    Palette(boolean wantDark, float tint, boolean glass, LightTheme light) {
+        this.light = light;
+        this.glass = glass || light != null;
+        boolean darkGlass = glass && light == null;
+        this.dark = light == null && (wantDark || glass);
         this.k = tint;
-        bg = glass ? 0xFF111314 : dark ? 0xFF090D12 : 0xFFEAF0F2;
-        page = glass ? 0 : bg;
+        bg = light != null ? light.bg : darkGlass ? 0xFF111314 : dark ? 0xFF090D12 : 0xFFEAF0F2;
+        page = this.glass ? 0 : bg;
         // The web's translucent surface, already laid over its background.
         int plain = dark ? 0xFF152426 : 0xFFF7FAF5;
-        sheet = glass ? 0xFF161B1F : plain;
-        surface = glass ? 0x8C141A20 : plain;
-        text = glass ? 0xFFF4F7F8 : dark ? 0xFFEDF1F5 : 0xFF12171E;
-        muted = glass ? 0xFFB4BEC3 : dark ? 0xFF9DA8B6 : 0xFF4B5563;
-        accent = 0xFFAFD472;
-        accentFg = 0xFF0D1A0A;
-        accentText = dark ? 0xFFAFD472 : 0xFF1A7444;
+        // A light theme's sheet is the frost of its dock and sticky bars: 88% white on the ground, opaque.
+        sheet = light != null ? mix(0xFFFFFFFF, light.bg, 0.88f) : darkGlass ? 0xFF161B1F : plain;
+        surface = light != null ? light.surface : darkGlass ? 0x8C141A20 : plain;
+        text = light != null ? light.text : darkGlass ? 0xFFF4F7F8 : dark ? 0xFFEDF1F5 : 0xFF12171E;
+        muted = light != null ? light.muted : darkGlass ? 0xFFB4BEC3 : dark ? 0xFF9DA8B6 : 0xFF4B5563;
+        accent = light != null ? light.cta : 0xFFAFD472;
+        accentFg = light != null ? light.ctaFg : 0xFF0D1A0A;
+        accentEnd = light != null ? mix(0xFF000000, light.cta, 0.18f) : 0xFF62CDBE;
+        accentText = light != null ? light.accentText : dark ? 0xFFAFD472 : 0xFF1A7444;
         ok = dark ? 0xFF5FD391 : 0xFF1A7444;
         warn = dark ? 0xFFFFB037 : 0xFF8A5A0F;
         bad = dark ? 0xFFFF7A73 : 0xFFA62C37;
         teal = dark ? 0xFF6DF0E4 : 0xFF1B7C83;
         amber = dark ? 0xFFFFC94D : 0xFF8A5A0F;
         blue = dark ? 0xFFB4C6FF : 0xFF34509B;
-        border = glass ? 0x21FFFFFF : mix(accentText, surface, 0.20f);
+        border = light != null ? light.border : darkGlass ? 0x21FFFFFF : mix(accentText, surface, 0.20f);
+        userBubble = light != null ? light.bubble : mix(accent, surface, dark ? 0.28f : 0.55f);
+        userBubbleBorder = light != null ? light.bubbleBorder : mix(accentText, surface, 0.24f);
     }
 
     /** `top` laid over `base` with the given opacity; the result keeps `base`'s own alpha, so a glass surface stays glass. */

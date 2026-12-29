@@ -59,10 +59,15 @@ final class Card extends LinearLayout {
         edge(p, state, fill, loud);
     }
 
-    /** The light on a glass card: a sheen from the top edge and a rim bright at the top left; none on the other looks. */
+    /**
+     * The light on a dark glass card: a sheen from the top edge and a rim bright at the top left. A white sheen would vanish
+     * on a pale ground, so a light theme's card has a soft shadow under its hairline instead; the other looks have neither.
+     */
     private void sheen(Palette p, float radiusDp, boolean loud) {
         Context ctx = getContext();
-        setForeground(p.glass ? new GlassSheen(UiKit.dp(ctx, radiusDp), Math.max(1, UiKit.dp(ctx, 1)), loud ? 0.5f : 1f) : null);
+        boolean dark = p.glass && p.light == null;
+        setForeground(dark ? new GlassSheen(UiKit.dp(ctx, radiusDp), Math.max(1, UiKit.dp(ctx, 1)), loud ? 0.5f : 1f) : null);
+        setElevation(p.light != null ? UiKit.dp(ctx, 2) : 0f);
     }
 
     /** A one-line translucent strip with fully rounded ends and no state edge (the system and steward rows under the top bar). */

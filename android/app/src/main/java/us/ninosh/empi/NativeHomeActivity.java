@@ -648,7 +648,7 @@ public final class NativeHomeActivity extends Activity {
         if (aurora != null) stage.removeView(aurora);
         aurora = null;
         if (p.glass) {
-            aurora = new AuroraView(this);
+            aurora = new AuroraView(this, p.light != null ? p.light.alpha : AuroraView.ALPHA);
             barKey = "";
             stage.addView(aurora, 0, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -719,7 +719,7 @@ public final class NativeHomeActivity extends Activity {
         if (key.equals(barKey)) return;
         barKey = key;
         int look = Math.max(BottomDock.PANES, tab);
-        if (aurora != null) aurora.setTheme(WadaVol2.look(look, slot));
+        if (aurora != null) aurora.setTheme(p.light != null ? p.light.look(slot) : WadaVol2.look(look, slot));
         WeatherTheme.refresh(this, this::tabs);
         bar.removeAllViews();
         bar.addView(new TopIconBar(this, p, new TopIconBar.Actions() {
@@ -780,7 +780,7 @@ public final class NativeHomeActivity extends Activity {
             }
         }, gemini, unread).view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         if (dock.getChildCount() > 1) dock.removeViewAt(0);
-        dock.addView(new BottomDock(this, p, tab, waiting, p.glass ? WadaVol2.accent(look, slot) : p.accentText, this::dockPicked).view, 0);
+        dock.addView(new BottomDock(this, p, tab, waiting, p.glass && p.light == null ? WadaVol2.accent(look, slot) : p.accentText, this::dockPicked).view, 0);
     }
 
     /** Which dock tab is open, or -1 on the Inbox. */

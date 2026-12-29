@@ -23,7 +23,8 @@ final class AuroraView extends View {
     private static final long CYCLE_MS = 46_000;
     private static final long FRAME_MS = 33;
     private static final long FADE_MS = 900;
-    private static final float[] ALPHA = {0.58f, 0.38f, 0.42f};
+    /** Peak opacity of the three lights in the dark look; a {@link LightTheme} brings its own. */
+    static final float[] ALPHA = {0.58f, 0.38f, 0.42f};
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RadialGradient[] shaders = new RadialGradient[3];
@@ -38,11 +39,11 @@ final class AuroraView extends View {
     private final Matrix matrix = new Matrix();
     private final Runnable tick = this::advance;
 
-    /** Starts on the Panes look in clear weather until {@link #setTheme} says otherwise. */
-    AuroraView(Context ctx) {
+    /** Starts on the Panes look in clear weather until {@link #setTheme} says otherwise; `alpha` is the peak opacity of each light. */
+    AuroraView(Context ctx, float[] alpha) {
         super(ctx);
         for (int i = 0; i < 3; i++) {
-            int peak = Color.argb(Math.round(ALPHA[i] * 255), 255, 255, 255);
+            int peak = Color.argb(Math.round(alpha[i] * 255), 255, 255, 255);
             shaders[i] = new RadialGradient(0f, 0f, 1f, peak, 0x00FFFFFF, Shader.TileMode.CLAMP);
         }
         setTheme(WadaVol2.look(BottomDock.PANES, WadaVol2.CLEAR));
