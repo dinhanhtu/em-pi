@@ -54,6 +54,15 @@ final class SessionsFilters {
         save();
     }
 
+    /** Only that routine's sessions, from any agent, open or not: what a tap on its row in Stats shows. */
+    void pickRoutine(String name) {
+        agent = "all";
+        onlyOpen = false;
+        onlyRoutine = true;
+        routine = name;
+        save();
+    }
+
     boolean any() {
         return !agent.equals("all") || onlyOpen || onlyRoutine;
     }

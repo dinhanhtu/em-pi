@@ -50,8 +50,9 @@ takes deep links). Its tabs:
   range chip (one chip when shut, the four when tapped; stored as `stats-range`), the per-agent totals table that also picks the source
   (omp, agy, Claude, the Alibaba slice; `stats-source`), spend per routine, the quota strip, the system strip, four tiles with the change against
   the stretch before, the over-time bars (a tap names a bucket, a drag reads along them, `StatsBarsView`) and the By model / By project rankings
-  with their shares. Compaction and App usage open under it (the usage switch is the same one as in Settings). Not ported: the pane links under a
-  project and a tap on a routine row (the web jumps to its Sessions filter). The wording and sums are
+  with their shares. A tap on a row of the spend per routine table opens Sessions narrowed to that routine (all agents, not only open: `SessionsFilters.pickRoutine`,
+  the same stored filter the web writes). Compaction and App usage open under it (the usage switch is the same one as in Settings). Not ported: the pane links under a
+  project. The wording and sums are
   `StatsLogic`, tested in `StatsLogicTest`.
   The Projects screen (`ProjectsScreen`, web Projects.tsx; the pane list's "+ Project") reads `/api/projects` every 5 s: a search box (every word in
   the name), one All / Open now chip, the open target ("Opens in this app", "Opens in tmux"), and a row per folder with its git, open-pane count and "recent"

@@ -9,6 +9,7 @@ import org.json.JSONException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** What the agents cost and how much they did, per agent, model and project, with the quota left (web Stats.tsx). */
 final class StatsScreen extends PollingScreen {
@@ -30,9 +31,11 @@ final class StatsScreen extends PollingScreen {
     private LinearLayout top;
     private LinearLayout rest;
     private SystemStripView system;
+    private final Consumer<String> openRoutine;
 
-    StatsScreen(Activity host, Palette p) {
+    StatsScreen(Activity host, Palette p, Consumer<String> openRoutine) {
         super(host, p, PERIOD_MS);
+        this.openRoutine = openRoutine;
         String r = PaneListPrefs.text(host, RANGE_KEY, "7d");
         range = Arrays.asList(StatsLogic.RANGES).contains(r) ? r : "7d";
         String s = PaneListPrefs.text(host, SOURCE_KEY, "omp");
@@ -134,7 +137,7 @@ final class StatsScreen extends PollingScreen {
         top.addView(rangeChips());
         if (read != null) {
             top.addView(StatsParts.totals(host, p, read.summary, range, source, s -> choose(null, s)), UiKit.wide(host, 8));
-            View spend = StatsParts.spend(host, p, read.spends);
+            View spend = StatsParts.spend(host, p, read.spends, openRoutine);
             if (spend != null) top.addView(spend, UiKit.wide(host, 8));
             View quota = StatsQuota.view(host, p, read.quota, read.quotaAt, quotaOpen, () -> {
                 quotaOpen = !quotaOpen;

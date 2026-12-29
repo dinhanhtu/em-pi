@@ -85,14 +85,14 @@ final class StatsParts {
         return c;
     }
 
-    /** What each routine's agents spent in the range; null with nothing to show. */
-    static View spend(Activity host, Palette p, List<StatsTotals.Spend> rows) {
+    /** What each routine's agents spent in the range, null with nothing to show; a tap on a row hands its routine to `pick` (the web jumps to that routine's sessions). */
+    static View spend(Activity host, Palette p, List<StatsTotals.Spend> rows, Consumer<String> pick) {
         if (rows.isEmpty()) return null;
         Card c = card(host, p, p.amber);
         c.setContentDescription("Spend per routine");
         c.body.addView(line(host, p, new String[] {"Routines", "Requests", "Cost", "Tokens"}, true, false, false, null));
         for (StatsTotals.Spend r : rows) {
-            c.body.addView(line(host, p, new String[] {r.routine, PaneHeadFormat.compact(r.requests), r.cost > 0 ? PaneHeadFormat.money(r.cost) : "n/a", PaneHeadFormat.compact(r.tokens)}, false, false, false, null));
+            c.body.addView(line(host, p, new String[] {r.routine, PaneHeadFormat.compact(r.requests), r.cost > 0 ? PaneHeadFormat.money(r.cost) : "n/a", PaneHeadFormat.compact(r.tokens)}, false, false, false, v -> pick.accept(r.routine)));
         }
         return c;
     }

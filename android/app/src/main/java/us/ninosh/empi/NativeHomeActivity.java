@@ -177,7 +177,10 @@ public final class NativeHomeActivity extends Activity {
         inbox = new InboxScreen(this, p, view -> openDashboard(DashboardLink.EXTRA_VIEW, view), this::tabs, this::openPane);
         content.addView(panes.view());
         content.addView(inbox.view());
-        stats = new StatsScreen(this, p);
+        stats = new StatsScreen(this, p, name -> {
+            sessions.showRoutine(name);
+            openSessions();
+        });
         content.addView(stats.view());
         pins = new PinsFlow(this, p, this::closePins);
         pins.view().setVisibility(View.GONE);

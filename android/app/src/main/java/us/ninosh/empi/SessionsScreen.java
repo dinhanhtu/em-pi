@@ -46,6 +46,10 @@ final class SessionsScreen extends PollingScreen {
     private TextView totals;
     private LinearLayout results;
 
+    void showRoutine(String name) {
+        filters.pickRoutine(name);
+    }
+
     SessionsScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
         this.hooks = hooks;
