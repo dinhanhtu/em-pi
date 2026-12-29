@@ -248,10 +248,11 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     }
 
     /** A fix from the grammar check: the box now holds `text`, with the caret after it. */
-    private void fix(String text) {
+    private boolean fix(String text) {
         quietly(() -> field.setText(text));
         field.setSelection(text.length());
         field.requestFocus();
+        return true;
     }
 
     private void buttons() {

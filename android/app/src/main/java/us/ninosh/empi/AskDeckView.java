@@ -144,7 +144,7 @@ final class AskDeckView {
     }
 
     private View noteField(AskInfo.DeckState s) {
-        GhostBox ghost = new GhostBox(host, p, "Optional note for this card", false);
+        GhostBox ghost = new GhostBox(host, p, "Optional note for this card", false).checked();
         EditText e = ghost.field();
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(NOTE_MAX)});
         // what the terminal already holds as the card's note shows until the person edits it

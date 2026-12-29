@@ -8,7 +8,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -20,7 +20,7 @@ final class ComposeCheckView {
     private final Activity host;
     private final Palette p;
     private final Supplier<String> draft;
-    private final Consumer<String> put;
+    private final Predicate<String> put;
     private final Button button;
     private final LinearLayout list;
     private final TextView note;
@@ -29,8 +29,8 @@ final class ComposeCheckView {
     /** Bumped by every check and every {@link #reset}: an answer for an older draft is dropped. */
     private int round;
 
-    /** `draft` reads the box; `put` writes a fixed draft back into it. */
-    ComposeCheckView(Activity host, Palette p, Supplier<String> draft, Consumer<String> put) {
+    /** `draft` reads the box; `put` writes a fixed draft back into it and says whether the box took it (a length limit may not). */
+    ComposeCheckView(Activity host, Palette p, Supplier<String> draft, Predicate<String> put) {
         this.host = host;
         this.p = p;
         this.draft = draft;
@@ -93,25 +93,33 @@ final class ComposeCheckView {
     private void fix(ComposeCheck.Issue i) {
         String next = ComposeCheck.apply(draft.get(), i);
         if (next == null) return;
-        put.accept(next); // the box reports the change back through typed(), which drops this row
+        // the box reports the change back through typed(), which drops this row
+        say(put.test(next) ? "" : "That fix would make the text too long: shorten it first.");
+    }
+
+    private void say(String words) {
+        note.setText(words);
+        note.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void show(String words) {
         list.removeAllViews();
-        note.setText(words);
+        say(words);
         list.addView(note);
         list.setVisibility(View.VISIBLE);
     }
 
     private void hide() {
         list.removeAllViews();
+        say("");
         list.addView(note);
-        note.setText("");
         list.setVisibility(View.GONE);
     }
 
     private void rows() {
         list.removeAllViews();
+        say("");
+        list.addView(note);
         for (ComposeCheck.Issue i : issues) {
             Button row = UiKit.button(host, p, ComposeCheck.label(i), UiKit.PLAIN, v -> fix(i));
             row.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);

@@ -160,7 +160,7 @@ final class GateCard {
     }
 
     private void buildText() {
-        GhostBox ghost = new GhostBox(host, p, gate.placeholder == null ? "" : gate.placeholder, true);
+        GhostBox ghost = new GhostBox(host, p, gate.placeholder == null ? "" : gate.placeholder, true).checked();
         EditText field = ghost.field();
         TextView hint = UiKit.text(host, gate.textHint(""), 12, p.muted, false);
         Button send = UiKit.button(host, p, "Send", UiKit.PRIMARY, v -> send("{\"text\":" + Answers.quote(field.getText().toString().trim()) + "}"));

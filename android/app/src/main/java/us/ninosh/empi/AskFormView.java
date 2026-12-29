@@ -134,7 +134,7 @@ final class AskFormView {
     }
 
     private void addBox(int fi, String hint, int max, float top) {
-        GhostBox ghost = new GhostBox(host, p, hint == null ? "" : hint, false);
+        GhostBox ghost = new GhostBox(host, p, hint == null ? "" : hint, false).checked();
         EditText e = ghost.field();
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
