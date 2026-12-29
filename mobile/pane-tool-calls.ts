@@ -1,4 +1,4 @@
-// How many tool calls an agent has made in the session a pane runs, for the pane list. The session logs only ever grow,
+// How many tool calls and messages an agent has made in the session a pane runs, for the pane list. The session logs only ever grow,
 // so each one is read once and then only from where the last read stopped; the first read of a big log runs in the
 // background and the count shows up on a later poll (null until then), like the other cached lookups of the list.
 
@@ -32,6 +32,40 @@ function callsIn(kind: LogKind, line: string): number {
   }
 }
 
+/** True when message content holds visible text: a plain string, or a block of type "text" with something in it. */
+function hasText(content: unknown): boolean {
+  if (typeof content === "string") return content.trim() !== "";
+  return blocks(content).some((b) => b.type === "text" && typeof (b as { text?: unknown }).text === "string" && (b as { text: string }).text.trim() !== "");
+}
+
+/** 1 when a log line is a message of the conversation: a prompt the person typed or an assistant reply with text; a tool result, a turn that only calls tools, a sub-agent turn and an agy line count none. */
+function messageIn(kind: LogKind, line: string): number {
+  try {
+    if (kind === "omp") {
+      if (!line.includes('"role":"user"') && !line.includes('"role":"assistant"')) return 0;
+      const o = JSON.parse(line) as Record<string, any>;
+      const m = o.type === "message" ? o.message : null;
+      return (m?.role === "user" || m?.role === "assistant") && hasText(m.content) ? 1 : 0;
+    }
+    if (kind === "claude") {
+      if ((!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) || line.includes('"type":"tool_result"')) return 0;
+      const o = JSON.parse(line) as Record<string, any>;
+      if (o.isSidechain || o.isMeta || (o.type !== "user" && o.type !== "assistant")) return 0;
+      return hasText(o.message?.content) ? 1 : 0;
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Messages in a run of whole log lines. */
+export function countMessages(kind: LogKind, text: string): number {
+  let n = 0;
+  for (const line of text.split("\n")) if (line) n += messageIn(kind, line);
+  return n;
+}
+
 /** Tool calls in a run of whole log lines. */
 export function countToolCalls(kind: LogKind, text: string): number {
   let n = 0;
@@ -42,6 +76,7 @@ export function countToolCalls(kind: LogKind, text: string): number {
 interface Tally {
   offset: number; // bytes counted so far, always at the start of a line
   count: number;
+  messages: number;
   ready: boolean; // the whole log has been read once
   reading: boolean;
 }
@@ -64,7 +99,9 @@ async function advance(file: string, kind: LogKind, t: Tally): Promise<void> {
         carry = data;
         continue;
       }
-      t.count += countToolCalls(kind, data.subarray(0, end).toString("utf8"));
+      const text = data.subarray(0, end).toString("utf8");
+      t.count += countToolCalls(kind, text);
+      t.messages += countMessages(kind, text);
       carry = data.subarray(end + 1);
       t.offset = pos - carry.length;
     }
@@ -74,18 +111,36 @@ async function advance(file: string, kind: LogKind, t: Tally): Promise<void> {
   }
 }
 
-/** The count so far for the session log `file`; null while the first read is still going or when there is no log. */
-export function toolCallsCached(file: string | null, kind: LogKind): number | null {
+/** The tally of the session log `file`, brought up to date in the background; null when there is no file. */
+function tallyOf(file: string | null, kind: LogKind): Tally | null {
   if (!file) return null;
   let t = tallies.get(file);
-  if (!t) tallies.set(file, (t = { offset: 0, count: 0, ready: false, reading: false }));
-  let size: number;
+  if (!t) tallies.set(file, (t = { offset: 0, count: 0, messages: 0, ready: false, reading: false }));
   try {
-    size = statSync(file).size;
+    const size = statSync(file).size;
+    if (size < t.offset && !t.reading) Object.assign(t, { offset: 0, count: 0, messages: 0, ready: false }); // rewritten shorter: count again
+    refresh(file, kind, t, size);
   } catch {
-    return t.ready ? t.count : null;
+    // no log (any more): keep what was counted
   }
-  if (size < t.offset && !t.reading) Object.assign(t, { offset: 0, count: 0, ready: false }); // rewritten shorter: count again
+  return t;
+}
+
+/** The tool-call count so far for the session log `file`; null while the first read is still going or when there is no log. */
+export function toolCallsCached(file: string | null, kind: LogKind): number | null {
+  const t = tallyOf(file, kind);
+  return t?.ready ? t.count : null;
+}
+
+/** The message count so far for the session log `file`; null while the first read is still going, when there is no log, or for agy, whose log has no counted messages. */
+export function messagesCached(file: string | null, kind: LogKind): number | null {
+  if (kind === "agy") return null;
+  const t = tallyOf(file, kind);
+  return t?.ready ? t.messages : null;
+}
+
+/** Starts a background read of whatever the log gained since the last one. */
+function refresh(file: string, kind: LogKind, t: Tally, size: number): void {
   if (size > t.offset && !t.reading) {
     t.reading = true;
     advance(file, kind, t)
@@ -94,5 +149,4 @@ export function toolCallsCached(file: string | null, kind: LogKind): number | nu
         t.reading = false;
       });
   }
-  return t.ready ? t.count : null;
 }

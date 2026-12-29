@@ -84,6 +84,13 @@ final class PaneHeadFormat {
         return n == 1 ? "1 tool call" : compact(n) + " tool calls";
     }
 
+    /** "42 messages" (or "1 message") for the pane's session; "" when the server has no count yet (a missing key or JSON null). */
+    static String messages(JSONObject pane) {
+        if (pane.isNull("messages")) return "";
+        long n = pane.optLong("messages", 0);
+        return n == 1 ? "1 message" : compact(n) + " messages";
+    }
+
     /** The name of the tool the agent called most recently ("bash", "edit"); "" when the server has none (a missing key, JSON null or an empty name). */
     static String lastTool(JSONObject pane) {
         if (pane.isNull("lastTool")) return "";

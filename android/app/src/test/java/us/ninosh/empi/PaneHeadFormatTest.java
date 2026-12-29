@@ -62,6 +62,15 @@ public class PaneHeadFormatTest {
     }
 
     @Test
+    public void messagesReadsAsAPluralCountAndIsEmptyWithoutOne() throws Exception {
+        assertEquals("42 messages", PaneHeadFormat.messages(new JSONObject("{\"messages\":42}")));
+        assertEquals("1 message", PaneHeadFormat.messages(new JSONObject("{\"messages\":1}")));
+        assertEquals("1.2K messages", PaneHeadFormat.messages(new JSONObject("{\"messages\":1234}")));
+        assertEquals("", PaneHeadFormat.messages(new JSONObject("{\"messages\":null}")));
+        assertEquals("", PaneHeadFormat.messages(new JSONObject("{}")));
+    }
+
+    @Test
     public void hostIsTheMachineNameAndEmptyWhenTheServerHasNone() throws Exception {
         assertEquals("travis", PaneHeadFormat.host(new JSONObject("{\"host\":\"travis\"}")));
         assertEquals("", PaneHeadFormat.host(new JSONObject("{\"host\":null}")));

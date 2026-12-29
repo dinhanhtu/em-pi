@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { countToolCalls, toolCallsCached } from "../pane-tool-calls.ts";
+import { countMessages, countToolCalls, messagesCached, toolCallsCached } from "../pane-tool-calls.ts";
 
 const omp = (role: string, content: unknown) => JSON.stringify({ type: "message", message: { role, content } });
 const ompCalls = (n: number) => omp("assistant", Array.from({ length: n }, () => ({ type: "toolCall", name: "bash", arguments: {} })));
@@ -22,6 +22,45 @@ describe("countToolCalls", () => {
   });
   test("a line that is not JSON counts nothing", () => {
     expect(countToolCalls("omp", '{"type":"message" "toolCall"\n')).toBe(0);
+  });
+});
+
+describe("countMessages", () => {
+  test("omp counts typed prompts and replies with text, not tool results or tool-only turns", () => {
+    const text = [omp("user", [{ type: "text", text: "fix it" }]), ompCalls(2), omp("toolResult", [{ type: "text", text: "ok" }]), omp("assistant", [{ type: "thinking" }, { type: "text", text: "done" }]), omp("assistant", [{ type: "text", text: "  " }])].join("\n");
+    expect(countMessages("omp", text)).toBe(2);
+  });
+  test("claude counts prompts (plain or block) and text replies, skipping tool results, meta lines and sub-agent turns", () => {
+    const line = (o: object) => JSON.stringify(o);
+    const text = [
+      line({ type: "user", message: { role: "user", content: "hello" } }),
+      line({ type: "assistant", message: { content: [{ type: "text", text: "hi" }] } }),
+      line({ type: "assistant", message: { content: [{ type: "tool_use", name: "Bash" }] } }),
+      line({ type: "user", message: { content: [{ type: "tool_result", content: "x" }] } }),
+      line({ type: "user", isMeta: true, message: { content: "caveat" } }),
+      line({ type: "assistant", isSidechain: true, message: { content: [{ type: "text", text: "sub" }] } }),
+      line({ type: "user", message: { content: [{ type: "text", text: "thanks" }] } }),
+    ].join("\n");
+    expect(countMessages("claude", text)).toBe(3);
+  });
+  test("agy has no counted messages", () => {
+    expect(countMessages("agy", JSON.stringify({ type: "PLANNER_RESPONSE", content: "hi" }))).toBe(0);
+  });
+});
+
+describe("messagesCached", () => {
+  const dir = mkdtempSync(join(tmpdir(), "messages-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  test("counts a log in the background and then what is appended; agy and a missing log have none", async () => {
+    const file = join(dir, "m.jsonl");
+    writeFileSync(file, omp("user", "a") + "\n" + omp("assistant", [{ type: "text", text: "b" }]) + "\n");
+    for (let i = 0; i < 100 && messagesCached(file, "omp") !== 2; i++) await Bun.sleep(10);
+    expect(messagesCached(file, "omp")).toBe(2);
+    appendFileSync(file, omp("user", "c") + "\n");
+    for (let i = 0; i < 100 && messagesCached(file, "omp") !== 3; i++) await Bun.sleep(10);
+    expect(messagesCached(file, "omp")).toBe(3);
+    expect(messagesCached(file, "agy")).toBeNull();
+    expect(messagesCached(join(dir, "none.jsonl"), "omp")).toBeNull();
   });
 });
 

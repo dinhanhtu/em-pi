@@ -125,6 +125,8 @@ final class PaneCard implements AskHost, ComposeBox.Host {
             line.append(ctx.text);
             line.setSpan(new android.text.style.ForegroundColorSpan(PaneHeadTone.color(p, ctx.tone)), from, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
+        String msgs = PaneHeadFormat.messages(next.raw);
+        if (!msgs.isEmpty()) line.append(" \u00b7 ").append(msgs);
         String calls = PaneHeadFormat.toolCalls(next.raw);
         if (!calls.isEmpty()) line.append(" \u00b7 ").append(calls);
         String last = PaneHeadFormat.lastTool(next.raw);
