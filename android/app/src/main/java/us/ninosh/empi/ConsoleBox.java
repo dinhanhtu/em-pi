@@ -2,6 +2,7 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -9,9 +10,13 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 
+import java.util.Collections;
 import java.util.List;
 
-/** The command box with its key row, and the line that answers a running command; what was typed survives the screen being drawn again. */
+/**
+ * The command box with its key row, and the line that answers a running command; what was typed survives the screen being drawn again.
+ * The command box completes from the host's zsh history, as the web's does.
+ */
 final class ConsoleBox {
     interface Host {
         void run(String command);
@@ -44,7 +49,14 @@ final class ConsoleBox {
             answerDraft = before.answerDraft;
         }
         view = UiKit.column(activity);
-        input = UiKit.field(activity, p, "Command to run in this folder", false);
+        GhostBox ghost = new GhostBox(activity, p, "Command to run in this folder", false);
+        ComposeField command = ghost.field();
+        input = command;
+        // a command is not prose: no capital after a full stop, no word suggestions, and the history match is case-sensitive
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        // the messages sent from this phone are not commands; the host's history is the only list
+        PaneKeysHistory shell = new PaneKeysHistory(activity, command, "/api/console/history", "commands");
+        shell.local(Collections.emptyList());
         input.setText(draft);
         input.setSelection(draft.length());
         input.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -55,10 +67,11 @@ final class ConsoleBox {
         input.addTextChangedListener(watch(s -> {
             draft = s;
             if (!setting) past = -1;
+            shell.typed(s);
         }));
         go = UiKit.button(activity, p, "Run", UiKit.PRIMARY, v -> host.run(command()));
         LinearLayout line = UiKit.row(activity);
-        line.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+        line.addView(ghost.view(), new LinearLayout.LayoutParams(0, -2, 1f));
         line.addView(go, UiKit.lp(-2, -2, UiKit.dp(activity, 8), 0, 0, 0));
         view.addView(line, UiKit.wide(activity, 0));
         view.addView(ConsoleKeys.row(activity, p, input, () -> older(1), () -> older(-1)), UiKit.wide(activity, 4));

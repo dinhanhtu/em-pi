@@ -112,7 +112,7 @@ takes deep links). Its tabs:
   output (the list carries only the last 8000 characters), Copy, Rerun, Edit (back into the box), Pin and Remove; Clear log removes what is not pinned. The arrows
   step through past commands and a key row types `| / ~ - -- && > $ * " ' . ../ 2>&1`; while a command runs, a line answers it (its standard input) and ^C interrupts it
   (`ConsoleLogic`, tested in `ConsoleLogicTest`). Clear log and the button that opens the dashboard's Console sit behind a More chip in the header. Not carried over, that button opens the dashboard's Console: the terminal view, find in the output, share links,
-  labels, uploads and the ghost autocomplete. A pane's own Console (its tray's "Console") is the same screen over that pane, in that pane's folder, with Back to the pane and "Ask agent" on a run, which hands its command, exit and output to the pane's agent.
+  labels and uploads. The command box completes from the host's zsh history (grey text and a tap line, `GhostBox` with `PaneKeysHistory`). A pane's own Console (its tray's "Console") is the same screen over that pane, in that pane's folder, with Back to the pane and "Ask agent" on a run, which hands its command, exit and output to the pane's agent.
   The Git screen (`GitScreen`, web GitView.tsx; a pane's Git chip, an overlay over that pane with Back) shows the branch and its ahead/behind, the remotes and the commit author,
   and runs Fetch, Pull (asks first) and Push (asks first). Branches switches (asks first) or creates one. Changes lists Conflicts, Staged, Changes and Untracked with Stage and
   Unstage per file or all at once, a tap on a file opens its diff, and the commit box keeps its draft on the phone until the commit goes through. History searches the log,
