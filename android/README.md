@@ -123,7 +123,7 @@ takes deep links). Its tabs:
   opens as text (Wrap, or the last 200 KB), a Markdown preview, a picture or a diff of its changes, with Copy text and Save (the system download manager); Copy path and Copy link (only when the server has a files host for it) sit behind a More chip. The pane keeps its last folder
   and file for the next visit (`ExplorerLogic`, `ExplorerData`, tested in `ExplorerLogicTest`). A folder page's Recent chip lists the last 5 files opened in the project (kept per project on the phone, `ExplorerRecent`). A folder page also shows the pane's activity strip (`ExplorerActivity`).
   The app keeps the dashboard's usage log (`Usage`; `/api/usage`, same screen and control names, so one Stats ranking): screens opened and held, controls
-  tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name and file:line, never the message). It never
+  tapped, taps that did nothing (rage), failed requests, a dashboard outage and crashes (exception name, file:line and the app's version, never the message). It never
   records what was typed or read. Settings has a "Usage log on/off" switch of its own; the dashboard in a browser has its own.
 - **Inbox**: the routines' questions (single choice, multi-select with a minimum, text with min/max).
   A routine's plan, steps, history and editing stay in the dashboard (**More in the dashboard**, behind a **More** chip in the Inbox header). The **Autopilot** card on top turns

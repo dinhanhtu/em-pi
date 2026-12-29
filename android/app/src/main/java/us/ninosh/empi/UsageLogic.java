@@ -56,9 +56,9 @@ final class UsageLogic {
         return status >= 400 && status != 401 && !url.startsWith("/api/usage") && !EXPECTED.matcher(apiLabel(method, url, status)).matches();
     }
 
-    /** A crash's name and the screen it happened on, in the 80 characters the log keeps. */
-    static String errorLabel(String name, String screen) {
-        String where = " in " + screen;
+    /** A crash's name, the screen it happened on and the build that crashed, in the 80 characters the log keeps: a phone not yet updated past a fix shows up as its old version, not as a new bug. */
+    static String errorLabel(String name, String screen, String version) {
+        String where = " in " + screen + " v" + version;
         String head = name.trim().replaceFirst("^Uncaught\\s+", "");
         if (head.isEmpty()) head = "crash";
         return cut(head, Math.max(0, 80 - where.length())) + where;

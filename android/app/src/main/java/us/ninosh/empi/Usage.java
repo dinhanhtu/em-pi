@@ -47,13 +47,21 @@ final class Usage {
         Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {
-                track("error", UsageLogic.errorLabel(crashName(e), screen), 0);
+                track("error", UsageLogic.errorLabel(crashName(e), screen, version()), 0);
                 flush(true);
             } catch (RuntimeException ignored) {
                 // a failing report must not hide the crash
             }
             if (before != null) before.uncaughtException(t, e);
         });
+    }
+
+    private static String version() {
+        try {
+            return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
     }
 
     static boolean on() {

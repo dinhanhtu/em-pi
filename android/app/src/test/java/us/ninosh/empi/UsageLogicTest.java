@@ -89,10 +89,10 @@ public class UsageLogicTest {
 
     @Test
     public void aCrashNameKeepsEightyCharactersWithItsScreen() {
-        assertEquals("IllegalStateException PaneScreen.java:12 in pane", UsageLogic.errorLabel("IllegalStateException PaneScreen.java:12", "pane"));
-        String label = UsageLogic.errorLabel("x".repeat(200), "pins");
+        assertEquals("IllegalStateException PaneScreen.java:12 in pane v1.43", UsageLogic.errorLabel("IllegalStateException PaneScreen.java:12", "pane", "1.43"));
+        String label = UsageLogic.errorLabel("x".repeat(200), "pins", "1.43");
         assertEquals(80, label.length());
-        assertTrue(label.endsWith(" in pins"));
+        assertTrue(label.endsWith(" in pins v1.43"));
     }
 
     @Test
