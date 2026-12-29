@@ -148,8 +148,8 @@ final class GeminiNotesScreen extends PollingScreen {
         List<GeminiNotesLogic.Note> waiting = GeminiNotesLogic.side(notes, false);
         List<GeminiNotesLogic.Note> seen = GeminiNotesLogic.side(notes, true);
         if (tab == UNSET) tab = waiting.isEmpty() && !seen.isEmpty() ? READ : WAITING;
-        pill(GeminiNotesLogic.pillLabel("Waiting", waiting, false, now), WAITING);
-        pill(GeminiNotesLogic.pillLabel("Read", seen, true, now), READ);
+        pill(GeminiNotesLogic.pillLabel("Waiting", waiting, false, now), WAITING, GeminiNotesLogic.waitingTotal(waiting, now).oldest);
+        pill(GeminiNotesLogic.pillLabel("Read", seen, true, now), READ, GeminiNotesLogic.readTotal(seen, now).oldest);
         List<GeminiNotesLogic.Note> shown = tab == READ ? (byRead ? GeminiNotesLogic.byReadTime(seen) : seen) : (longestFirst ? GeminiNotesLogic.longestWaitingFirst(waiting) : waiting);
         results.addView(heading(tab == READ ? "Gemini has read" : "Waiting for Gemini"));
         if (shown.isEmpty()) {
@@ -218,6 +218,21 @@ final class GeminiNotesScreen extends PollingScreen {
         chip.setContentDescription(describe + ": " + label);
         chip.setOnClickListener(v -> jumpTo(target));
         into.addView(chip);
+    }
+
+    /** Scrolls to a row built a moment ago: after its first layout, since a new row has no position until then. */
+    private void scrollWhenLaidOut(View at) {
+        if (at.isLaidOut() && !at.isLayoutRequested()) {
+            scrollTo(at);
+            return;
+        }
+        at.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                v.removeOnLayoutChangeListener(this);
+                v.post(() -> scrollTo(v));
+            }
+        });
     }
 
     private void jumpTo(GeminiNotesLogic.Note target) {
@@ -308,12 +323,20 @@ final class GeminiNotesScreen extends PollingScreen {
         });
     }
 
-    private void pill(String label, int which) {
+    /** A tab pill: a tap shows that tab, scrolls to its oldest note (the first age in the label) and outlines it for a moment. */
+    private void pill(String label, int which, GeminiNotesLogic.Note oldest) {
         Button b = UiKit.button(host, p, label, tab == which ? UiKit.PRIMARY : UiKit.PLAIN, v -> {
             tab = which;
             problem = null;
             confirming = false;
+            if (oldest != null) {
+                flash = oldest.id;
+                column.removeCallbacks(unflash);
+                column.postDelayed(unflash, FLASH_MS);
+            }
             render();
+            View at = oldest == null ? null : rows.get(oldest.id);
+            if (at != null) scrollWhenLaidOut(at);
         });
         b.setMinHeight(UiKit.dp(host, 48));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
