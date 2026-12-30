@@ -14,7 +14,8 @@ import java.util.function.Function;
 /**
  * The Docs tab (web GitDocs.tsx): the project's Markdown files, a filter once there are many, and one file read as a page
  * through the same Markdown view as a reply, with a Contents list that scrolls to a heading and, in a long file, a find box;
- * a link to another listed file or to a heading opens or scrolls to it. Diagram pages stay on the dashboard.
+ * a link to another listed file or to a heading opens or scrolls to it. A diagram page archify wrote opens in a sandboxed
+ * page view instead ({@link GitPagePreview}).
  */
 final class GitDocs {
     final LinearLayout view;
@@ -28,12 +29,12 @@ final class GitDocs {
     private final SearchBox find;
     private final List<String> files = new ArrayList<>();
     private String query = "";
-    private int pages;
     private String problem;
     private boolean loaded;
     private boolean loading;
     private String open;
     private GitDocsLogic.Doc doc;
+    private GitPagePreview preview;
     private int generation;
     /** The anchor ("" for the top) a file opened by a link scrolls to once it has drawn. */
     private String landing;
@@ -105,7 +106,6 @@ final class GitDocs {
             } else {
                 loaded = true;
                 files.addAll(l.files);
-                pages = l.pages;
             }
             draw();
         });
@@ -136,6 +136,9 @@ final class GitDocs {
     }
 
     private void draw() {
+        // a page view runs scripts: stop it when its page is left or redrawn
+        if (preview != null) preview.release();
+        preview = null;
         list.setVisibility(open == null ? View.VISIBLE : View.GONE);
         if (open != null) find.view().setVisibility(View.GONE);
         page.setVisibility(open == null ? View.GONE : View.VISIBLE);
@@ -151,11 +154,9 @@ final class GitDocs {
         find.view().setVisibility(search ? View.VISIBLE : View.GONE);
         List<String> shown = GitDocsLogic.filter(files, query);
         find.count(shown.size());
-        if (loaded && files.isEmpty()) list.addView(UiKit.text(host, "No Markdown files in this project.", 14, p.muted, false), UiKit.wide(host, 6));
+        if (loaded && files.isEmpty()) list.addView(UiKit.text(host, "No Markdown files or diagram pages in this project.", 14, p.muted, false), UiKit.wide(host, 6));
         else if (loaded && shown.isEmpty()) list.addView(UiKit.text(host, "No file matches.", 14, p.muted, false), UiKit.wide(host, 6));
         for (String path : shown) list.addView(ExplorerRows.build(host, p, false, path, "", false, () -> openFile(path)));
-        String note = GitDocsLogic.pagesNote(pages);
-        if (note != null) list.addView(ExplorerRows.note(host, p, note), UiKit.wide(host, 6));
         if (!loading) list.addView(UiKit.button(host, p, "Refresh the list", UiKit.PLAIN, v -> loadList()), UiKit.wide(host, 8));
     }
 
@@ -178,7 +179,12 @@ final class GitDocs {
             page.addView(ExplorerRows.note(host, p, "Loading\u2026"), UiKit.wide(host, 6));
             return;
         }
-        pageView.into(page, doc);
+        if (GitDocsLogic.isPage(open)) {
+            preview = new GitPagePreview(host, p, open, doc.text);
+            page.addView(preview.view, UiKit.wide(host, 6));
+        } else {
+            pageView.into(page, doc);
+        }
         if (landing != null) {
             String anchor = landing;
             landing = null;

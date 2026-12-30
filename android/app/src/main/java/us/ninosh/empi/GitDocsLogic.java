@@ -23,19 +23,19 @@ final class GitDocsLogic {
         return HISTORY.equals(stored) || DOCS.equals(stored) ? stored : CHANGES;
     }
 
-    /** The Markdown files, in the order the server sent, and how many diagram pages (html) it left out for the dashboard. */
+    /** The Markdown files and diagram pages, in the order the server sent. */
     static final class Listing {
         final List<String> files = new ArrayList<>();
-        int pages;
 
         Listing(String body) throws JSONException {
             JSONArray a = new JSONObject(body).getJSONArray("docs");
-            for (int i = 0; i < a.length(); i++) {
-                String path = a.getString(i);
-                if (path.toLowerCase(Locale.ROOT).endsWith(".html")) pages++;
-                else files.add(path);
-            }
+            for (int i = 0; i < a.length(); i++) files.add(a.getString(i));
         }
+    }
+
+    /** A diagram page archify wrote (the server lists only those html files): it runs as a page, not as Markdown. */
+    static boolean isPage(String path) {
+        return path.toLowerCase(Locale.ROOT).endsWith(".html");
     }
 
     static final class Doc {
@@ -90,11 +90,5 @@ final class GitDocsLogic {
     /** How far a contents entry is pushed in, in dp: each level under the top one adds a step. */
     static int indent(int level) {
         return Math.max(0, level - 1) * 14;
-    }
-
-    /** The line under the list about diagram pages, which only the dashboard can run. */
-    static String pagesNote(int pages) {
-        if (pages == 0) return null;
-        return pages == 1 ? "1 diagram page stays on the dashboard." : pages + " diagram pages stay on the dashboard.";
     }
 }

@@ -2,7 +2,6 @@ package us.ninosh.empi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -20,10 +19,17 @@ public class GitDocsLogicTest {
     }
 
     @Test
-    public void theListKeepsMarkdownInServerOrderAndCountsDiagramPagesApart() throws Exception {
-        GitDocsLogic.Listing l = new GitDocsLogic.Listing("{\"docs\":[\"README.md\",\"AGENTS.markdown\",\"docs/arch.HTML\",\"docs/plan.md\",\"out/flow.html\"]}");
-        assertEquals(Arrays.asList("README.md", "AGENTS.markdown", "docs/plan.md"), l.files);
-        assertEquals(2, l.pages);
+    public void theListKeepsMarkdownAndDiagramPagesInServerOrder() throws Exception {
+        GitDocsLogic.Listing l = new GitDocsLogic.Listing("{\"docs\":[\"README.md\",\"docs/arch.HTML\",\"docs/plan.md\",\"out/flow.html\"]}");
+        assertEquals(Arrays.asList("README.md", "docs/arch.HTML", "docs/plan.md", "out/flow.html"), l.files);
+    }
+
+    @Test
+    public void onlyAnHtmlPathRunsAsADiagramPage() {
+        assertTrue(GitDocsLogic.isPage("docs/arch.HTML"));
+        assertTrue(GitDocsLogic.isPage("flow.html"));
+        assertFalse(GitDocsLogic.isPage("README.md"));
+        assertFalse(GitDocsLogic.isPage("html.md"));
     }
 
     @Test
@@ -46,13 +52,6 @@ public class GitDocsLogicTest {
     @Test
     public void thePathIsEncodedSoASpaceOrHashStaysInTheQuery() {
         assertEquals("/api/panes/p/git/doc?path=docs%2Fmy%20plan%23.md", GitDocsLogic.doc("/api/panes/p/git", "docs/my plan#.md"));
-    }
-
-    @Test
-    public void theNoteSaysHowManyPagesStayOnTheDashboard() {
-        assertNull(GitDocsLogic.pagesNote(0));
-        assertEquals("1 diagram page stays on the dashboard.", GitDocsLogic.pagesNote(1));
-        assertEquals("3 diagram pages stay on the dashboard.", GitDocsLogic.pagesNote(3));
     }
 
     @Test
