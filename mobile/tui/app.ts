@@ -55,6 +55,7 @@ import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.t
 import { modeChip, modeSaid, nextMode, REPLY_MODE_KEY, sentText } from "./reply-mode.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
+import { screenRows } from "./screen-tail.ts";
 import { finishCommand } from "./shell-complete.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
 import { canResume, resumeAsk, resumePath } from "./resume-read.ts";
@@ -364,7 +365,7 @@ export class App {
     const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`), (msg) => this.leaveGone(id, msg));
     const shown = !!r && this.mode.k === "pane" && this.mode.id === id;
     if (shown) {
-      this.mode.lines = r.lines.split("\n");
+      this.mode.lines = screenRows(r.lines, agent);
       this.redraw();
     }
     const [approval, ask, badge] = await dialogs;
