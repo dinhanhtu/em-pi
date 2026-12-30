@@ -26,6 +26,11 @@ final class PaneReplySpans {
     private PaneReplySpans() {}
 
     static CharSequence build(List<PaneReplyInline.Run> runs, Palette p) {
+        return build(runs, p, null);
+    }
+
+    /** `docs` makes the relative links of a project file (marked by DocLinks) tappable; without it they read as typed. */
+    static CharSequence build(List<PaneReplyInline.Run> runs, Palette p, DocLinks.Target docs) {
         SpannableStringBuilder out = new SpannableStringBuilder();
         for (PaneReplyInline.Run r : runs) {
             int from = out.length();
@@ -50,6 +55,10 @@ final class PaneReplySpans {
             if (r.color != null) out.setSpan(new ForegroundColorSpan(r.color), from, to, mode);
             if (r.bg != null) out.setSpan(new BackgroundColorSpan(r.bg), from, to, mode);
             if (r.url != null && (r.flags & PaneReplyInline.IMAGE) == 0) out.setSpan(new Link(r.url, p.accentText), from, to, mode);
+            if (docs != null && r instanceof DocLinks.Run) {
+                ClickableSpan go = DocLinks.span((DocLinks.Run) r, docs, p.accentText);
+                if (go != null) out.setSpan(go, from, to, mode);
+            }
         }
         return out;
     }

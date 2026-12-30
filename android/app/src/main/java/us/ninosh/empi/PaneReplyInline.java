@@ -17,7 +17,7 @@ final class PaneReplyInline {
     static final int IMAGE = 16;
 
     /** `url` is set on a link; a tinted word (`$\textcolor{red}{words}$`) carries its colours as ARGB. */
-    static final class Run {
+    static class Run {
         final String text;
         final int flags;
         final String url;

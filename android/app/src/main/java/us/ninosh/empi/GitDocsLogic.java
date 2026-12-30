@@ -83,7 +83,7 @@ final class GitDocsLogic {
     /** A heading as it reads, without its Markdown marks (`code`, **bold**, link targets). */
     static String headingText(String markdown) {
         StringBuilder s = new StringBuilder();
-        for (PaneReplyInline.Run r : PaneReplyInline.parse(markdown)) s.append(r.text);
+        for (PaneReplyInline.Run r : DocLinks.mark(PaneReplyInline.parse(markdown))) s.append(r.text);
         return s.toString().trim();
     }
 

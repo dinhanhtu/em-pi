@@ -29,6 +29,7 @@ final class PaneReplyRender {
     private int gap = 8;
     private boolean selectable;
     private Heads heads;
+    private DocLinks.Target docs;
     private String tapName;
 
     /** The space between blocks in dp: the Mini layout tightens it, as the web's `.pane-mini .md-p`. */
@@ -44,6 +45,12 @@ final class PaneReplyRender {
 
     PaneReplyRender heads(Heads next) {
         heads = next;
+        return this;
+    }
+
+    /** Relative links in the text open other project files or scroll to a heading (a file read as a page); without it they read as typed. */
+    PaneReplyRender docs(DocLinks.Target next) {
+        docs = next;
         return this;
     }
 
@@ -84,22 +91,27 @@ final class PaneReplyRender {
     }
 
     private TextView prose(String text, float sp, int color) {
-        return prose(PaneReplyInline.parse(text), sp, color);
+        return prose(runs(text), sp, color);
+    }
+
+    private List<PaneReplyInline.Run> runs(String text) {
+        List<PaneReplyInline.Run> parsed = PaneReplyInline.parse(text);
+        return docs == null ? parsed : DocLinks.mark(parsed);
     }
 
     private TextView prose(List<PaneReplyInline.Run> runs, float sp, int color) {
-        TextView t = UiKit.text(host, PaneReplySpans.build(runs, p), sp, color, false);
+        TextView t = UiKit.text(host, PaneReplySpans.build(runs, p, docs), sp, color, false);
         PaneReplySpans.linkTaps(t);
         t.setOnClickListener(v -> tap.run());
         if (tapName != null) UsageTouch.named(t, tapName);
         if (selectable) t.setTextIsSelectable(true);
-        PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p)));
+        PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p, docs)));
         return t;
     }
 
     /** Prose that may hold pictures: they sit between the lines of text around them, since a text view cannot flow around one. */
     private View body(String text, float sp, int color) {
-        List<PaneReplyInline.Run> runs = PaneReplyInline.parse(text);
+        List<PaneReplyInline.Run> runs = runs(text);
         boolean pictures = false;
         for (PaneReplyInline.Run r : runs) pictures |= (r.flags & PaneReplyInline.IMAGE) != 0;
         if (!pictures) return prose(runs, sp, color);

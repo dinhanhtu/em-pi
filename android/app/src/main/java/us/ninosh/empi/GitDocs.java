@@ -2,9 +2,7 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.graphics.Typeface;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -15,8 +13,8 @@ import java.util.function.Function;
 
 /**
  * The Docs tab (web GitDocs.tsx): the project's Markdown files, a filter once there are many, and one file read as a page
- * through the same Markdown view as a reply, with a Contents list that scrolls to a heading and, in a long file, a find box.
- * Diagram pages and links between files stay on the dashboard.
+ * through the same Markdown view as a reply, with a Contents list that scrolls to a heading and, in a long file, a find box;
+ * a link to another listed file or to a heading opens or scrolls to it. Diagram pages stay on the dashboard.
  */
 final class GitDocs {
     final LinearLayout view;
@@ -24,7 +22,7 @@ final class GitDocs {
     private final Palette p;
     private final String base;
     private final Consumer<View> reveal;
-    private final Function<LinearLayout, View> finder;
+    private final GitDocsPage pageView;
     private final LinearLayout list;
     private final LinearLayout page;
     private final SearchBox find;
@@ -37,22 +35,34 @@ final class GitDocs {
     private String open;
     private GitDocsLogic.Doc doc;
     private int generation;
+    /** The anchor ("" for the top) a file opened by a link scrolls to once it has drawn. */
+    private String landing;
 
-    private static final class Head {
-        final int level;
-        final String text;
-        final View view;
-
-        Head(int level, String text, View view) {
-            this.level = level;
-            this.text = text;
-            this.view = view;
+    private final DocLinks.Target links = new DocLinks.Target() {
+        @Override
+        public String resolve(String href) {
+            return DocLinks.resolve(open, href, files);
         }
-    }
+
+        @Override
+        public void open(String path, String anchor) {
+            if (path.equals(open)) {
+                jump(anchor);
+                return;
+            }
+            landing = anchor;
+            openFile(path);
+        }
+
+        @Override
+        public void jump(String anchor) {
+            pageView.jump(anchor);
+        }
+    };
 
     /** `reveal` scrolls the screen to a view of the page; `finder` gives the find box for the page's Markdown column. */
     GitDocs(Activity host, Palette p, String base, Consumer<View> reveal, Function<LinearLayout, View> finder) {
-        this.finder = finder;
+        this.pageView = new GitDocsPage(host, p, reveal, finder, links);
         this.host = host;
         this.p = p;
         this.base = base;
@@ -118,6 +128,7 @@ final class GitDocs {
     private void close() {
         ++generation;
         open = null;
+        landing = null;
         doc = null;
         problem = null;
         loading = false;
@@ -167,33 +178,14 @@ final class GitDocs {
             page.addView(ExplorerRows.note(host, p, "Loading\u2026"), UiKit.wide(host, 6));
             return;
         }
-        GitDocsLogic.Doc shown = doc;
-        page.addView(UiKit.bar(host, PaneReplyCopy.button(host, p, "Copy text", () -> shown.text)), UiKit.wide(host, 6));
-        LinearLayout md = UiKit.column(host);
-        List<Head> heads = new ArrayList<>();
-        new PaneReplyRender(host, p, () -> { }, null).selectable().heads((level, text, v) -> heads.add(new Head(level, text, v)))
-                .into(md, PaneReplyBlocks.parse(shown.text));
-        if (heads.size() >= GitDocsLogic.CONTENTS_FROM) page.addView(contents(heads), UiKit.wide(host, 6));
-        if (GitDocsLogic.findable(shown.text)) page.addView(finder.apply(md), UiKit.wide(host, 6));
-        page.addView(md, UiKit.wide(host, 6));
-        if (shown.truncated) page.addView(ExplorerRows.note(host, p, "Cut at 200 KB."), UiKit.wide(host, 6));
-    }
-
-    /** A fold of the page's headings; a tap scrolls to one and leaves the list open, as on the web. */
-    private LinearLayout contents(List<Head> heads) {
-        LinearLayout box = UiKit.column(host);
-        LinearLayout entries = UiKit.column(host);
-        entries.setVisibility(View.GONE);
-        box.addView(UiKit.button(host, p, "Contents (" + heads.size() + ")", UiKit.PLAIN, v ->
-                entries.setVisibility(entries.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
-        for (Head h : heads) {
-            Button b = UiKit.button(host, p, h.text, UiKit.PLAIN, v -> reveal.accept(h.view));
-            UsageTouch.named(b, "Jump to a heading");
-            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            b.setAllCaps(false);
-            entries.addView(b, UiKit.lp(-1, -2, UiKit.dp(host, GitDocsLogic.indent(h.level)), UiKit.dp(host, 2), 0, 0));
+        pageView.into(page, doc);
+        if (landing != null) {
+            String anchor = landing;
+            landing = null;
+            // after the layout pass, so the heading has a position to scroll to
+            page.post(() -> {
+                if (!pageView.jump(anchor)) reveal.accept(head);
+            });
         }
-        box.addView(entries, UiKit.wide(host, 4));
-        return box;
     }
 }
