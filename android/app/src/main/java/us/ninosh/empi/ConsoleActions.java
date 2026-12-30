@@ -106,6 +106,28 @@ final class ConsoleActions implements ConsoleRunCard.Actions {
     }
 
     @Override
+    public void share(String id) {
+        String at = ctx.base();
+        ConsoleShare.confirm(host, () -> write(() -> NativeApi.post(host, at + "/" + id + "/share", "{}")));
+    }
+
+    @Override
+    public void revoke(String id) {
+        String at = ctx.base();
+        write(() -> NativeApi.delete(host, at + "/" + id + "/share"));
+    }
+
+    @Override
+    public void link(String token, boolean send) {
+        Bg.run(host, () -> ConsoleShare.url(ConsoleShare.address(NativeApi.get(host, "/api/public-url")), token), (url, e) -> {
+            ctx.say(e == null ? null : ConsoleLogic.words(e));
+            if (url == null) return;
+            if (send) ConsoleShare.send(host, url);
+            else ConsoleShare.copy(host, url);
+        });
+    }
+
+    @Override
     public void stop(String id) {
         String at = ctx.base();
         write(() -> NativeApi.post(host, at + "/" + id + "/stop", "{}"));

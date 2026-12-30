@@ -34,6 +34,9 @@ final class ConsoleLogic {
         final boolean pinned;
         final boolean shortened;
         final String label;
+        /** The public link to this output, "" and 0 when it has none (the server drops one that has expired). */
+        final String shareToken;
+        final long shareExpires;
 
         Run(JSONObject o) throws JSONException {
             id = o.getString("id");
@@ -45,6 +48,9 @@ final class ConsoleLogic {
             pinned = o.optBoolean("pinned");
             shortened = o.optBoolean("shortened");
             label = o.optString("label", "");
+            JSONObject share = o.optJSONObject("share");
+            shareToken = share == null ? "" : share.getString("token");
+            shareExpires = share == null ? 0 : share.getLong("expires");
         }
 
         boolean running() {

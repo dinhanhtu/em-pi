@@ -32,6 +32,14 @@ final class ConsoleRunCard {
 
         void stop(String id);
 
+        /** Makes the run's public link (after the warning). */
+        void share(String id);
+
+        void revoke(String id);
+
+        /** Copies the link made from the token, or sends it with the share sheet. */
+        void link(String token, boolean send);
+
         /** Whether the Console belongs to a pane, whose agent can be handed a run's output. */
         boolean canAsk();
 
@@ -52,8 +60,10 @@ final class ConsoleRunCard {
         card.body.addView(command);
         String line = ConsoleLogic.status(r, now) + (r.pinned ? " \u00b7 pinned" : "");
         card.body.addView(UiKit.text(host, line, 12, r.running() ? p.accentText : r.exit == 0 ? p.muted : p.bad, false), UiKit.wide(host, 2));
+        int left = ConsoleShare.minutesLeft(r, now);
+        if (left > 0) card.body.addView(UiKit.text(host, ConsoleShare.lineOf(left), 12, p.muted, false), UiKit.wide(host, 2));
         if (!folded) card.body.addView(out(host, p, r, output, look), UiKit.wide(host, 8));
-        card.body.addView(actions(host, p, r, output, whole, folded, a), UiKit.wide(host, 8));
+        card.body.addView(actions(host, p, r, output, whole, folded, left > 0, a), UiKit.wide(host, 8));
         return card;
     }
 
@@ -97,7 +107,7 @@ final class ConsoleRunCard {
         });
     }
 
-    private static View actions(Activity host, Palette p, ConsoleLogic.Run r, String output, boolean whole, boolean folded, Actions a) {
+    private static View actions(Activity host, Palette p, ConsoleLogic.Run r, String output, boolean whole, boolean folded, boolean linked, Actions a) {
         List<View> bs = new ArrayList<>();
         if (r.running()) bs.add(UiKit.button(host, p, "Stop", UiKit.DANGER, v -> a.stop(r.id)));
         bs.add(UiKit.button(host, p, folded ? "Show output" : "Hide output", UiKit.PLAIN, v -> a.fold(r.id)));
@@ -109,6 +119,13 @@ final class ConsoleRunCard {
         bs.add(UiKit.button(host, p, "Edit", UiKit.PLAIN, v -> a.edit(r.command)));
         bs.add(UiKit.button(host, p, r.pinned ? "Unpin" : "Pin", UiKit.PLAIN, v -> a.pin(r.id, !r.pinned)));
         bs.add(UiKit.button(host, p, r.label.isEmpty() ? "Label" : "Rename", UiKit.PLAIN, v -> ConsoleLabel.ask(host, p, r.label, text -> a.label(r.id, text))));
+        if (linked) {
+            bs.add(UiKit.button(host, p, "Copy link", UiKit.PLAIN, v -> a.link(r.shareToken, false)));
+            bs.add(UiKit.button(host, p, "Send\u2026", UiKit.PLAIN, v -> a.link(r.shareToken, true)));
+            bs.add(UiKit.button(host, p, "Revoke link", UiKit.PLAIN, v -> a.revoke(r.id)));
+        } else if (ConsoleShare.canShare(r, output)) {
+            bs.add(UiKit.button(host, p, "Share", UiKit.PLAIN, v -> a.share(r.id)));
+        }
         if (!r.running()) bs.add(UiKit.button(host, p, "Remove", UiKit.PLAIN, v -> a.remove(r.id)));
         HorizontalScrollView scroll = new HorizontalScrollView(host);
         scroll.setHorizontalScrollBarEnabled(false);
