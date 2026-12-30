@@ -12,12 +12,14 @@ import android.widget.LinearLayout;
 final class ConsoleKeys {
     private ConsoleKeys() {}
 
-    static HorizontalScrollView row(Activity host, Palette p, EditText input, Runnable older, Runnable newer) {
+    static HorizontalScrollView row(Activity host, Palette p, EditText input, Runnable older, Runnable newer, Runnable attach, Runnable recent) {
         HorizontalScrollView scroll = new HorizontalScrollView(host);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout bar = UiKit.row(host);
         add(host, bar, key(host, p, "\u2191", "Previous command", v -> older.run()));
         add(host, bar, key(host, p, "\u2193", "Next command", v -> newer.run()));
+        add(host, bar, key(host, p, "Attach", "Send a file from this phone and put its path in the command", v -> attach.run()));
+        add(host, bar, key(host, p, "Recent", "Files changed lately in this folder", v -> recent.run()));
         for (String piece : ConsoleLogic.SNIPPETS) {
             add(host, bar, key(host, p, piece, "Insert " + piece, v -> {
                 Editable e = input.getText();

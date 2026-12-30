@@ -1,6 +1,7 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
+import android.net.Uri;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -27,6 +28,12 @@ final class ConsoleBox {
 
         /** The commands run here, newest first, each once. */
         List<String> history();
+
+        /** Where the folder's runs are (its Console route), or null while there is none. */
+        String base();
+
+        /** Shows a problem above the box, or clears it for null. */
+        void say(String problem);
     }
 
     final LinearLayout view;
@@ -36,6 +43,9 @@ final class ConsoleBox {
     private final View answerCheck;
     private final Button go;
     private final Host host;
+    private final Activity activity;
+    private final ConsoleRecent recent;
+    private int uploading;
     private String draft = "";
     private String answerDraft = "";
     private int past = -1;
@@ -44,6 +54,7 @@ final class ConsoleBox {
     /** `before` is the box this one replaces, if any: its drafts carry over. */
     ConsoleBox(Activity activity, Palette p, Host host, ConsoleBox before) {
         this.host = host;
+        this.activity = activity;
         if (before != null) {
             draft = before.draft;
             answerDraft = before.answerDraft;
@@ -74,7 +85,9 @@ final class ConsoleBox {
         line.addView(ghost.view(), new LinearLayout.LayoutParams(0, -2, 1f));
         line.addView(go, UiKit.lp(-2, -2, UiKit.dp(activity, 8), 0, 0, 0));
         view.addView(line, UiKit.wide(activity, 0));
-        view.addView(ConsoleKeys.row(activity, p, input, () -> older(1), () -> older(-1)), UiKit.wide(activity, 4));
+        recent = new ConsoleRecent(activity, p, path -> insert(ConsoleFiles.shellWord(path)));
+        view.addView(ConsoleKeys.row(activity, p, input, () -> older(1), () -> older(-1), this::attach, () -> recent.toggle(host.base())), UiKit.wide(activity, 4));
+        view.addView(recent.view, UiKit.wide(activity, 4));
         answer = UiKit.field(activity, p, "Answer the newest running command", false);
         answer.setText(answerDraft);
         answer.addTextChangedListener(watch(s -> answerDraft = s));
@@ -103,6 +116,39 @@ final class ConsoleBox {
         input.setText(text);
         input.setSelection(text.length());
         setting = false;
+    }
+
+    /** `text` at the caret, spaced from the words beside it, as the web's put does. */
+    private void insert(String text) {
+        String value = command();
+        int s = input.getSelectionStart();
+        int t = input.getSelectionEnd();
+        if (s < 0 || t < 0) s = t = value.length();
+        ConsoleFiles.Edit out = ConsoleFiles.insert(value, s, t, text, true);
+        input.setText(out.value);
+        input.setSelection(out.caret);
+        input.requestFocus();
+    }
+
+    /** Sends picked files to the folder and puts each one's path in the command; any kind of file, as on the web. */
+    private void attach() {
+        String base = host.base();
+        if (base == null || uploading > 0) return;
+        ComposePicker.startAny(activity, uris -> {
+            if (uris.isEmpty()) {
+                host.say("The picker gave no file. Try again.");
+                return;
+            }
+            host.say(null);
+            for (Uri u : uris) {
+                uploading++;
+                Bg.run(activity, () -> ConsoleFiles.send(activity, base, u), (path, e) -> {
+                    uploading--;
+                    if (path == null) host.say(ConsoleLogic.words(e));
+                    else insert(ConsoleFiles.shellWord(path));
+                });
+            }
+        });
     }
 
     void edit(String text) {

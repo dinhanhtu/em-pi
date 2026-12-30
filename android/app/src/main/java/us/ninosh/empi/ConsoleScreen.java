@@ -17,7 +17,8 @@ import java.util.Set;
 
 /**
  * The global Console (web GlobalConsole.tsx): a project folder, a command box and the runs below it, newest first, since the
- * box is above them, completing from the host's shell history. A run can be named and a finished one shared as a link. Terminal and uploads stay on the dashboard.
+ * box is above them, completing from the host's shell history. A run can be named and a finished one shared as a link, and a file
+ * sent from the phone or one changed lately goes into the command. The terminal stays on the dashboard.
  */
 final class ConsoleScreen extends PollingScreen {
     private static final long PERIOD_MS = 1000;
@@ -25,7 +26,7 @@ final class ConsoleScreen extends PollingScreen {
     interface Hooks {
         void back();
 
-        /** The dashboard's Console, for the terminal and uploads the native one leaves out. */
+        /** The dashboard's Console, for the terminal the native one leaves out. */
         void openWeb();
     }
 
@@ -133,7 +134,7 @@ final class ConsoleScreen extends PollingScreen {
         Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
         LinearLayout extra = UiKit.column(host);
         extra.addView(UiKit.button(host, p, "Clear log", UiKit.PLAIN, v -> clearLog()));
-        extra.addView(UiKit.button(host, p, "Terminal and uploads on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 6));
+        extra.addView(UiKit.button(host, p, "Terminal on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 6));
         extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
         more.setOnClickListener(v -> {
             moreOpen = !moreOpen;
@@ -170,6 +171,16 @@ final class ConsoleScreen extends PollingScreen {
             @Override
             public List<String> history() {
                 return listing == null ? new java.util.ArrayList<>() : ConsoleLogic.history(listing.runs);
+            }
+
+            @Override
+            public String base() {
+                return ConsoleScreen.this.base();
+            }
+
+            @Override
+            public void say(String problem) {
+                ConsoleScreen.this.say(problem);
             }
         }, box);
         box.busy(sending);

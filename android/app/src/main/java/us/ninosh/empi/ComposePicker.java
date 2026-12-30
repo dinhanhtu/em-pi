@@ -46,8 +46,18 @@ final class ComposePicker {
     private ComposePicker() {}
 
     static void start(Activity host, Listener listener) {
+        open(host, listener, true);
+    }
+
+    /** Any kind of file, for a command's argument; a message only takes the kinds the server reads. */
+    static void startAny(Activity host, Listener listener) {
+        open(host, listener, false);
+    }
+
+    private static void open(Activity host, Listener listener, boolean onlyReadable) {
         Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, TYPES).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        if (onlyReadable) open.putExtra(Intent.EXTRA_MIME_TYPES, TYPES);
         waiting = listener;
         try {
             host.startActivityForResult(open, REQUEST);
