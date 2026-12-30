@@ -81,8 +81,9 @@ takes deep links). Its tabs:
   each paired and was last seen, Revoke after a question (this device warns that it signs itself out) and Revoke the other N (`DevicesLogic`, tested in
   `DevicesLogicTest`). A "Notifications" section (`NotifySettings`, `DigestPanel`, web NotifyPrefs.tsx and DigestSettings.tsx) holds this app's switch (starts or stops
   the background connection), the kinds this phone shows and its quiet hours (kept in the app and read by `NotifyFilter`), the daily summary with its time, "Send now" and
-  cost limits, and the quota warning level (both saved on the server at once; `NotifyPrefsLogic`, tested in `NotifyPrefsLogicTest`). Not carried over: the pairing QR code
-  (no QR drawing in the app): a button behind the header's More chip opens the dashboard's Devices page for it.
+  cost limits, and the quota warning level (both saved on the server at once; `NotifyPrefsLogic`, tested in `NotifyPrefsLogicTest`). "Pair a device" (`DevicesPair`) makes
+  a one-use code (`POST /api/pair`) and shows it as a QR code (`QrView`, drawn by the app's own encoder `QrCode`, `QrData`, `QrPenalty`: byte mode, level M, versions 1 to 40; `QrCodeTest`
+  compares it with `qrencode` output) with the minutes left, Copy link and New code; the list is read again every 3 s while the code lives, so the device that pairs appears.
   The Sessions screen (`SessionsScreen`, web Sessions.tsx; the pane list's "Sessions" chip, an overlay with Back) reads `/api/sessions?children=0` and
   `/api/sessions/open` every 10 s: past omp, agy and Claude Code sessions newest first under day headings, a search over title, project and folder,
   agent chips (All, omp, agy, claude, alibaba) with counts, "Open now" and "Routines" (pick one routine when several), "Clear filters", the totals line and

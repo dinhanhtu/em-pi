@@ -279,12 +279,6 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void openWeb() {
-                closeDevices();
-                openDashboard(DashboardLink.EXTRA_VIEW, "devices");
-            }
-
-            @Override
             public void setNotifications(boolean on) {
                 Session.prefs(NativeHomeActivity.this).edit().putBoolean(Session.KEY_NOTIFY, on).apply();
                 if (on) startNotifications();

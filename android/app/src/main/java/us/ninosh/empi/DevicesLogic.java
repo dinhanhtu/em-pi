@@ -55,6 +55,28 @@ final class DevicesLogic {
         return out;
     }
 
+    /** A pairing code as `POST /api/pair` answers it: the address the other device opens and how many seconds it lives. */
+    static final class Pairing {
+        final String url;
+        final long expiresIn;
+
+        Pairing(String url, long expiresIn) {
+            this.url = url;
+            this.expiresIn = expiresIn;
+        }
+    }
+
+    static Pairing parsePairing(String json) throws JSONException {
+        JSONObject o = new JSONObject(json);
+        return new Pairing(o.getString("url"), o.getLong("expiresIn"));
+    }
+
+    /** Minutes and seconds left, "1:05" (web countdownLabel). */
+    static String countdown(long seconds) {
+        long s = Math.max(0, seconds);
+        return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+    }
+
     /** The hostname of an address the server reports, or null when it is absent or not a URL. */
     static String hostOf(String url) {
         if (url == null || url.isEmpty() || url.equals("null")) return null;

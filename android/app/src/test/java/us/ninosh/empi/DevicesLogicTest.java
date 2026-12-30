@@ -56,4 +56,15 @@ public class DevicesLogicTest {
         assertEquals("Revoke the other device? It is signed out; this one stays.", DevicesLogic.revokeOthersQuestion(1));
         assertEquals("Paired 1h ago \u00b7 last seen just now", DevicesLogic.sub(new DevicesLogic.Device("c", "x", 99 * HOUR, 100 * HOUR, false), 100 * HOUR));
     }
+
+    @Test
+    public void pairingCodeIsReadAndItsCountdownShowsMinutesAndPaddedSeconds() throws Exception {
+        DevicesLogic.Pairing code = DevicesLogic.parsePairing("{\"ok\":true,\"url\":\"https://h.ts.net/pair?code=abc\",\"expiresIn\":120}");
+        assertEquals("https://h.ts.net/pair?code=abc", code.url);
+        assertEquals(120, code.expiresIn);
+        assertEquals("2:00", DevicesLogic.countdown(120));
+        assertEquals("1:05", DevicesLogic.countdown(65));
+        assertEquals("0:09", DevicesLogic.countdown(9));
+        assertEquals("0:00", DevicesLogic.countdown(-3));
+    }
 }

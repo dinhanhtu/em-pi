@@ -15,15 +15,12 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.List;
 
-/** The devices paired with the server, how this phone reaches it and its notification settings; each device can be signed out (web Devices.tsx). Pairing another device needs a QR code, so that stays on the web page. */
+/** The devices paired with the server, a QR code to pair another, how this phone reaches the server and its notification settings; each device can be signed out (web Devices.tsx). */
 final class DevicesScreen extends PollingScreen {
     private static final long PERIOD_MS = 15000;
 
     interface Hooks {
         void back();
-
-        /** The dashboard's Devices page: the pairing QR code lives there. */
-        void openWeb();
 
         /** Turns this app's notifications on or off: the background connection starts or stops. */
         void setNotifications(boolean on);
@@ -36,7 +33,7 @@ final class DevicesScreen extends PollingScreen {
     private TextView error;
     private LinearLayout results;
     private NotifySettings settings;
-    private boolean moreOpen;
+    private DevicesPair pair;
 
     DevicesScreen(Activity host, Palette p, Hooks hooks) {
         super(host, p, PERIOD_MS);
@@ -58,23 +55,14 @@ final class DevicesScreen extends PollingScreen {
         LinearLayout.LayoutParams title = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         title.leftMargin = UiKit.dp(host, 12);
         bar.addView(UiKit.text(host, "Devices", 18, p.text, true), title);
-        // the dashboard link folds behind one chip, as on the Panes list
-        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
-        Button web = UiKit.button(host, p, "Pair a device", UiKit.PLAIN, v -> hooks.openWeb());
-        web.setContentDescription("Open the Devices page of the dashboard");
-        web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
-        more.setOnClickListener(v -> {
-            moreOpen = !moreOpen;
-            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
-            web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
-        });
-        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 0));
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         column.addView(error, UiKit.wide(host, 6));
-        column.addView(web, UiKit.wide(host, 10));
-        // Kept across polls and relooks: only its colours change, so an open section stays open.
+        // Kept across polls and relooks: only its colours change, so an open section stays open and a live code keeps counting.
+        if (pair == null) pair = new DevicesPair(host, p, this::refresh);
+        else pair.relook(p);
+        column.addView(pair.view(), UiKit.wide(host, 10));
         if (settings == null) settings = new NotifySettings(host, p, hooks::setNotifications);
         else settings.relook(p);
         column.addView(settings.view(), UiKit.wide(host, 8));
