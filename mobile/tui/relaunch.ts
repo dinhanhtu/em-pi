@@ -17,6 +17,11 @@ export function relaunchAsk(paneId: string, agent: string | null, how: Relaunch)
   return { ask: `${AGENT_ASK[how](agent)} (y/n)` };
 }
 
+/** The pane's key hint for the three keys: a rex pane refuses them, so it does not advertise them, as the phone's Session menu there offers Close alone. */
+export function relaunchHint(paneId: string): string {
+  return rexPane(paneId) ? "" : " · N/U/R new/resume/restart";
+}
+
 export async function relaunchPane(api: Api, paneId: string, how: Relaunch): Promise<void> {
   await api.post(`/api/panes/${encodeURIComponent(paneId)}/${how}`, {});
 }
