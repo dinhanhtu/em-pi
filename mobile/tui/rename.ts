@@ -20,4 +20,6 @@ export function renameKey(r: Renaming, k: string): "save" | "cancel" | "typing" 
   return "typing";
 }
 
+export const NAME_HINT = "type a name · Enter save · empty clears · Esc cancel";
+
 export const renameToast = (name: string, p: Pane): string => (name.trim() === "" ? `Cleared the name of ${p.name ?? p.paneId}.` : `Named it ${name.trim()}.`);

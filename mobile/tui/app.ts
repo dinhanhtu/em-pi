@@ -127,6 +127,7 @@ export type Mode =
       attach?: AttachBox;
       open?: OpenBox;
       pin?: PinBox;
+      naming?: Renaming;
       snip?: SnippetBox;
       snipNew?: SnippetNew;
       approval?: PaneApproval;
@@ -1740,6 +1741,7 @@ export class App {
     if (m.model) return this.modelBoxKey(m, m.model, k);
     if (m.open) return this.openBoxKey(m, m.open, k);
     if (m.pin) return this.pinBoxKey(m, m.pin, k);
+    if (m.naming) return this.paneNameKey(m, m.naming, k);
     if (m.attach) return this.attachBoxKey(m, m.attach, k);
     if (m.snipNew) return this.snippetNewKey(m, m.snipNew, k);
     if (m.snip) return this.snippetBoxKey(m, m.snip, k);
@@ -1830,6 +1832,7 @@ export class App {
     else if (k === "X") this.closeOpen(m.id);
     else if (RELAUNCH_KEYS[k]) this.askRelaunch(m, RELAUNCH_KEYS[k]);
     else if (k === "P") await this.openPin(m);
+    else if (k === "E") this.openName(m);
     else if (k === "D") await this.askAccount(m);
     else if (k === ";") await this.openSnippets(m);
     else if (k === "T") {
@@ -2520,6 +2523,24 @@ export class App {
     box.sel = Math.min(sel, box.list.length - 1);
     m.snip = box;
     this.say("Removed the saved message.");
+  }
+
+  /** `E` in an open pane: name it, as the phone's name box in Settings does; a shell pane has no steward report to carry the box. */
+  private openName(m: Extract<Mode, { k: "pane" }>): void {
+    const p = this.panes.find((x) => x.paneId === m.id);
+    if (!p) return this.say("That pane is gone.", true);
+    m.find = undefined;
+    m.naming = startRename(p);
+  }
+
+  private async paneNameKey(m: Extract<Mode, { k: "pane" }>, r: Renaming, k: string): Promise<void> {
+    const done = renameKey(r, k);
+    if (done === "typing") return;
+    m.naming = undefined;
+    if (done !== "save") return;
+    await this.saveName(r);
+    const p = this.panes.find((x) => x.paneId === r.id);
+    if (p) m.title = p.name ?? p.cwd.split("/").pop() ?? p.paneId; // as openPane titles it
   }
 
   private async openPin(m: Extract<Mode, { k: "pane" }>): Promise<void> {

@@ -30,6 +30,7 @@ import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
 import { badgeNote } from "./console-badge.ts";
 import { relaunchHint } from "./relaunch.ts";
+import { NAME_HINT } from "./rename.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
 import { newestHint, newestLines } from "./explorer-newest.ts";
@@ -105,7 +106,7 @@ export function renderApp(app: App, spare = 0): string[] {
     const waiting = app.waitingElsewhere(m.id);
     // The banner takes a row the screen gives up, as the box under it does.
     const picks = m.model?.options?.length ? paintRow(t.muted(modelOptionsRow(m.model.options)), w, PALETTE.darkTitanium) : null;
-    const box = (m.later || m.model || m.open || m.pin || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? tones.rows.length : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0) + (picks ? 1 : 0);
+    const box = (m.later || m.model || m.open || m.pin || m.naming || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? tones.rows.length : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0) + (picks ? 1 : 0);
     const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
@@ -121,6 +122,7 @@ export function renderApp(app: App, spare = 0): string[] {
     else if (m.model) lines.push(...(picks ? [picks] : []), paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.open) lines.push(paintRow(`${t.cyan(openPrompt(m.open))}${m.open.agent ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
+    else if (m.naming) lines.push(paintRow(`${t.cyan(`Name: ${m.naming.text}`)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${m.attach.recent ? "" : t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
@@ -131,7 +133,7 @@ export function renderApp(app: App, spare = 0): string[] {
     }
     const answer = m.approval?.shown ? `1-${Math.min(9, m.approval.shown.options.length)} answer · ` : m.ask ? askHint(m.ask) : "";
     const hintForFind = find ? (find.typing ? "type to find · Enter keep · Esc close" : "n next · N previous · / edit · Esc close") : "";
-    hint = m.open ? openHint(m.open) : m.keys
+    hint = m.open ? openHint(m.open) : m.naming ? NAME_HINT : m.keys
       ? keysHint
       : find
         ? hintForFind
@@ -143,7 +145,7 @@ export function renderApp(app: App, spare = 0): string[] {
               ? tones ? tones.hint : app.modeChip(m.id) + editHint(m.ed ?? newEdit(m.typing))
               : m.ask?.typing != null
                 ? answer.replace(/ · $/, "")
-                : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${waiting ? " · o waiting pane" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later${relaunchHint(m.id)} · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+                : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${waiting ? " · o waiting pane" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later${relaunchHint(m.id)} · E name · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
