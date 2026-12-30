@@ -1,7 +1,7 @@
 // The text client's state: what is loaded, which screen is open, and what each key does. It keeps no truth of its own: every action
 // is a call to the dashboard, and the next poll shows the result.
 
-import { paneTitle, projectOf } from "../web/src/logic.ts";
+import { filterPanes, paneTitle, projectOf, pushRecent } from "../web/src/logic.ts";
 import { panesInProcess } from "./pane-backend.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange, StatsReport } from "../web/src/types.ts";
@@ -55,6 +55,7 @@ import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.t
 import { modeChip, modeSaid, nextMode, REPLY_MODE_KEY, sentText } from "./reply-mode.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
+import { finishCommand } from "./shell-complete.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
 import { canResume, resumeAsk, resumePath } from "./resume-read.ts";
 import { paneSession } from "./pane-transcript.ts";
@@ -204,6 +205,8 @@ export class App {
   private consoleProject: string | null = null;
   /** `B` in an open pane; kept for the session only, as the TUI has no settings file of its own. */
   afterSend: AfterSend = "stay";
+  /** The commands run in shell panes from the text client lately, newest first, which Tab in a command box finishes a line from first. */
+  private recentCommands: string[] = [];
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
   filtering = false;
   renaming: Renaming | null = null;
@@ -1052,6 +1055,20 @@ export class App {
     const no = lineRefusal(text);
     if (no) return (m.typing = text), this.say(no, true);
     if (!(await this.run(async () => (await runLine(this.api, m.id, text), true)))) m.typing = text;
+    else this.recentCommands = pushRecent(this.recentCommands, text);
+  }
+
+  /** Tab in a shell pane's command box: the line finished from the commands run here, then the host's zsh history. True when Tab was spent on that. */
+  private async shellTab(m: Extract<Mode, { k: "pane" }>, k: string): Promise<boolean> {
+    const line = m.typing ?? "";
+    if (k !== "tab" || (m.ed && m.ed.mode !== "insert") || line.includes("\n") || !isShellPane(this.panes, m.id)) return false;
+    const done = await finishCommand(line, this.recentCommands, async (l) => (await this.run(() => this.api.get<{ commands: string[] }>(historyPath(l))))?.commands ?? null);
+    if (this.mode !== m || m.typing !== line) return true; // a key typed meanwhile wins over the answer
+    m.typing = done.text;
+    if (done.text !== line) m.ed = undefined;
+    if (done.note) this.say(done.note, true);
+    else this.redraw();
+    return true;
   }
 
   /** An agent pane's message that opens like "tell raspberry to ..." goes to that pane instead, after a yes unless the server sends without asking. True when handled here; the draft stays unless it went through. */
@@ -1767,6 +1784,7 @@ export class App {
     if (m.typing !== null) {
       if (await this.wordingKey(m, k)) return;
       if (this.atKey(m, k)) return;
+      if (await this.shellTab(m, k)) return;
       if (k === REPLY_MODE_KEY && this.paneAgent(m.id)) return this.setReplyMode(m.id);
       const step = this.editBox(m, k);
       if (step.out === "send") {
