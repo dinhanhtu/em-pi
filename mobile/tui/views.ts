@@ -13,6 +13,7 @@ import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
 import { searchHitRows } from "./search-hit.ts";
 import { inProject } from "./project-filter.ts";
+import { shellHits, shellHitsNote } from "./shell-hits.ts";
 import { paneSuggestion } from "./suggest.ts";
 import { clip, pad, wrap } from "./term.ts";
 import { fillBg, fg, PALETTE, paintRow, selectRow, t } from "./theme.ts";
@@ -75,6 +76,8 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
 
 export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = "", project: string | null = null): string[] {
   const list = listedPanes(panes, showAll, query, project);
+  const hidden = shellHits(panes, showAll, query, project, list.length);
+  if (hidden > 0) return [t.muted("  No matching panes."), t.muted(shellHitsNote(hidden))];
   if (!list.length) return [t.muted(query.trim() ? "  No matching panes." : showAll ? "  No tmux panes found." : "  No agent panes running.")];
   const card = (p: Pane, on: boolean): string[] => {
     const ctx = cardContext(p.context)?.text;
