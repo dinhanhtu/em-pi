@@ -22,9 +22,6 @@ final class PcScreen extends PollingScreen {
 
     interface Hooks {
         void back();
-
-        /** The dashboard's This PC page, for pairing phones and the lock time. */
-        void openWeb();
     }
 
     /** A change the person made: it is sent, the answer checked, and the page read again. */
@@ -32,6 +29,9 @@ final class PcScreen extends PollingScreen {
         void put(String path, String body);
 
         void post(String path, String body);
+
+        /** `done` runs when the answer is in, a refusal or not, for a button that waits on a slow write. */
+        void post(String path, String body, Runnable done);
     }
 
     private final Hooks hooks;
@@ -41,8 +41,10 @@ final class PcScreen extends PollingScreen {
     private PcLevelsCard levels;
     private PcCaptureCard capture;
     private PcLockCard lockCard;
+    private PcPhonesCard phonesCard;
     private PcLogic.State state;
     private PcLogic.Lock lock;
+    private PcPhones phones;
     private boolean lockKnown;
     private List<String> systemLines;
     private long systemAt;
@@ -73,18 +75,24 @@ final class PcScreen extends PollingScreen {
         Write write = new Write() {
             @Override
             public void put(String path, String body) {
-                send(true, path, body);
+                send(true, path, body, null);
             }
 
             @Override
             public void post(String path, String body) {
-                send(false, path, body);
+                send(false, path, body, null);
+            }
+
+            @Override
+            public void post(String path, String body, Runnable done) {
+                send(false, path, body, done);
             }
         };
         shot = new PcScreenCard(host, p, card(), this::say);
         levels = new PcLevelsCard(host, p, card(), card(), write);
         capture = new PcCaptureCard(host, p, card(), this::say);
-        lockCard = new PcLockCard(host, p, card(), write, hooks::openWeb);
+        lockCard = new PcLockCard(host, p, card(), write);
+        phonesCard = new PcPhonesCard(host, p, card(), write);
         Card sys = card();
         sys.body.addView(UiKit.text(host, "System", 16, p.text, true));
         system = UiKit.text(host, "Reading\u2026", 13, p.text, false);
@@ -103,8 +111,9 @@ final class PcScreen extends PollingScreen {
         error.setVisibility(problem == null ? View.GONE : View.VISIBLE);
     }
 
-    private void send(boolean put, String path, String body) {
+    private void send(boolean put, String path, String body, Runnable done) {
         Bg.run(host, () -> put ? NativeApi.put(host, path, body) : NativeApi.post(host, path, body), (answer, e) -> {
+            if (done != null) done.run();
             say(e == null ? null : PcLogic.words(e));
             refresh();
         });
@@ -119,6 +128,7 @@ final class PcScreen extends PollingScreen {
                     state = PcLogic.parseState(bodies[0]);
                     lockKnown = bodies[1] != null;
                     lock = lockKnown ? PcLogic.parseLock(bodies[1]) : null;
+                    phones = lockKnown ? PcPhones.parse(bodies[1]) : null;
                 } catch (JSONException bad) {
                     finished(new NativeApi.Refusal("The PC's answer was not understood.", 0));
                     return;
@@ -159,6 +169,7 @@ final class PcScreen extends PollingScreen {
         levels.show(state);
         capture.hasCamera(state.camera);
         lockCard.show(lockKnown ? lock : null);
+        phonesCard.show(lockKnown ? phones : null);
         if (systemLines != null && !systemLines.isEmpty()) system.setText(String.join("\n", systemLines));
     }
 }

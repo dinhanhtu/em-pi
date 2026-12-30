@@ -343,12 +343,6 @@ public final class NativeHomeActivity extends Activity {
             public void back() {
                 closePc();
             }
-
-            @Override
-            public void openWeb() {
-                closePc();
-                openDashboard(DashboardLink.EXTRA_VIEW, "pc");
-            }
         });
         pc.view().setVisibility(View.GONE);
         content.addView(pc.view());

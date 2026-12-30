@@ -8,7 +8,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** The PC's screen lock: its state, Lock now and Unlock, the two proximity switches and the "Lock after" time (web panel "Lock" card). Pairing stays on the dashboard. */
+/** The PC's screen lock: its state, Lock now and Unlock, the two proximity switches and the "Lock after" time (web panel "Lock" card). Pairing phones is {@link PcPhonesCard}. */
 final class PcLockCard {
     private final Activity host;
     private final Palette p;
@@ -18,7 +18,7 @@ final class PcLockCard {
     private final EditText grace;
     private PcLogic.Lock lock;
 
-    PcLockCard(Activity host, Palette p, Card card, PcScreen.Write write, Runnable openWeb) {
+    PcLockCard(Activity host, Palette p, Card card, PcScreen.Write write) {
         this.host = host;
         this.p = p;
         card.body.addView(UiKit.text(host, "Lock", 16, p.text, true));
@@ -56,7 +56,6 @@ final class PcLockCard {
         time.addView(UiKit.text(host, "s off WiFi", 14, p.text, false), UiKit.lp(-2, -2, UiKit.dp(host, 8), 0, UiKit.dp(host, 8), 0));
         time.addView(UiKit.button(host, p, "Set", UiKit.PLAIN, v -> save.run()));
         card.body.addView(time, UiKit.wide(host, 8));
-        card.body.addView(UiKit.button(host, p, "Pairing on the dashboard", UiKit.PLAIN, v -> openWeb.run()), UiKit.wide(host, 8));
     }
 
     /** A poll must not overwrite what is being typed. */

@@ -105,8 +105,8 @@ takes deep links). Its tabs:
   Refresh, a new one with every poll while Live is on), output and input volume with Mute, brightness, each monitor Turn off/on, "Listen 5 s" (the PC's microphone
   played on the phone) and Camera (only when the PC has one; nothing is captured before a tap), Lock now, Unlock, the Proximity lock and Auto-unlock switches, and
   the System card (CPU, memory, hottest sensor, battery, network and what is slowing the PC; one read takes the PC about 2 s, so it is asked every 10 s) (`PcLogic`,
-  tested in `PcLogicTest`). A slider is sent when released and a poll does not move it while it is held. Not carried over, a button opens the dashboard's page:
-  pairing phones and the WiFi scan. The Lock card has the "Lock after N s off WiFi" box (15 to 600, sent by Done or Set; `PcLogic.graceSeconds`).
+  tested in `PcLogicTest`). A slider is sent when released and a poll does not move it while it is held. The Lock card has the "Lock after N s off WiFi" box (15 to 600, sent by Done or Set; `PcLogic.graceSeconds`).
+  The Phones card pairs the phones the lock watches: Find my phone (the PC finds it through tailscale), Scan WiFi, the paired phones with when each last answered and Unpair, and a Devices on this WiFi fold whose rows have Name or Rename and This is my phone (`PcPhones`, `PcPhonesCard`, tested in `PcPhonesTest`).
   The Console screen (`ConsoleScreen`, web GlobalConsole.tsx; the pane list's "Console" chip, an overlay with Back) runs a command in a project folder of the PC
   (the spinner remembers the last folder; the server runs it with the host shell) and lists the runs newest first, since the command box is above them, read every
   second: the command, `running 3.2 s` / `done · 1.2 s` / `exit 2 · 1.2 s`, and the output with its colours. Each run has Stop (while it runs), Hide output, Show all
