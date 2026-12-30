@@ -5,6 +5,7 @@
 
 import type { Api } from "./api.ts";
 import { openIn } from "./projects.ts";
+import { stewardBrief } from "./steward-brief.ts";
 import { wrap } from "./term.ts";
 
 // The same shape as the phone's Send, kept here so the text client does not pull the phone's DOM code into its typecheck.
@@ -60,7 +61,7 @@ export async function askSteward(
 ): Promise<StewardReport | null> {
   const failed = (error: string): StewardReport => ({ ...stewardWorking(ask), state: "failed", error });
   try {
-    const { id } = await api.post<{ id: string }>(paneId === null ? "/api/steward" : `/api/panes/${encodeURIComponent(paneId)}/steward`, ask ? { ask } : {});
+    const { id } = await api.post<{ id: string }>(paneId === null ? "/api/steward" : `/api/panes/${encodeURIComponent(paneId)}/steward`, await stewardBrief(api, ask));
     for (let waited = 0; waited < giveUpMs; waited += pollMs) {
       await sleep(pollMs);
       if (stale()) return null;
