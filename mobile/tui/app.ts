@@ -59,6 +59,7 @@ import { handoverAsk, handoverTarget } from "./handover.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
+import { goneNote } from "./pane-gone.ts";
 import { afterSendNote, afterSendTarget, cycleAfterSend, type AfterSend } from "./after-send.ts";
 import { otherWaiting, type OtherWaiting } from "./other-waiting.ts";
 import { projectChips, projectNote, stepProject } from "./project-filter.ts";
@@ -254,11 +255,12 @@ export class App {
     this.redraw();
   }
 
-  private async run<T>(job: () => Promise<T>): Promise<T | undefined> {
+  /** `handled` takes a failure's message first: true means the caller dealt with it, so no toast. */
+  private async run<T>(job: () => Promise<T>, handled?: (message: string) => boolean): Promise<T | undefined> {
     try {
       return await job();
     } catch (err) {
-      this.say((err as Error).message, true);
+      if (!handled?.((err as Error).message)) this.say((err as Error).message, true);
       return undefined;
     }
   }
@@ -354,7 +356,7 @@ export class App {
     const agent = this.panes.find((p) => p.paneId === id)?.agent ?? null;
     // The screen and the pane's dialogs are three reads of the server; started together a key press waits for the slowest, not the sum.
     const dialogs = Promise.all([readApproval(this.api, id, agent, this.mode.approval), readAsk(this.api, id, agent, this.mode.ask), readConsoleBadge(this.api, id, this.mode.consoleBadge)]);
-    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`));
+    const r = await this.run(() => this.api.get<{ lines: string }>(`/api/panes/${encodeURIComponent(id)}/screen?lines=80&color=1`), (msg) => this.leaveGone(id, msg));
     const shown = !!r && this.mode.k === "pane" && this.mode.id === id;
     if (shown) {
       this.mode.lines = r.lines.split("\n");
@@ -369,6 +371,16 @@ export class App {
     if ("error" in r) return this.say(r.error, true);
     copyToClipboard(r.text);
     this.say(r.note);
+  /** True when `msg` says pane `id` is gone for good: if it is still the open pane the list opens, re-read so the pane leaves it. */
+  private leaveGone(id: string, msg: string): boolean {
+    const note = goneNote(msg);
+    if (!note) return false;
+    if (this.mode.k === "pane" && this.mode.id === id) {
+      this.mode = { k: "list" };
+      this.say(note, true);
+      void this.poll();
+    }
+    return true;
   }
 
   private async older(): Promise<void> {
