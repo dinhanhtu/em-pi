@@ -62,6 +62,21 @@ public class PcLogicTest {
     }
 
     @Test
+    public void lockAfterIsClampedToThePanelsRangeAndSentAsSeconds() throws Exception {
+        assertEquals(90, PcLogic.graceSeconds(" 90 "));
+        assertEquals(15, PcLogic.graceSeconds("3"));
+        assertEquals(600, PcLogic.graceSeconds("99999"));
+        assertEquals(-1, PcLogic.graceSeconds(""));
+        assertEquals(-1, PcLogic.graceSeconds("1.5"));
+        assertEquals(-1, PcLogic.graceSeconds("99999999999"));
+        JSONObject b = new JSONObject(PcLogic.graceBody(120));
+        assertEquals("grace", b.getString("action"));
+        assertEquals(120, b.getInt("grace_secs"));
+        assertEquals(45, PcLogic.parseLock("{\"grace_secs\":45}").graceSecs);
+        assertEquals(0, PcLogic.parseLock("{}").graceSecs);
+    }
+
+    @Test
     public void systemLinesCoverTheMachineAndWhatIsSlowingIt() throws Exception {
         List<String> l = PcLogic.systemLines("{\"cpu\":{\"pct\":42.4,\"cores\":8},\"memory\":{\"used\":8589934592,\"total\":17179869184,\"swap_used\":0,\"swap_total\":0},"
             + "\"hottest\":{\"label\":\"Package\",\"celsius\":71.6},\"battery\":{\"pct\":80,\"charging\":true},\"net\":{\"iface\":\"wlan0\",\"rx_bps\":2097152,\"tx_bps\":10240},"

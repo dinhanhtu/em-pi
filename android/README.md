@@ -106,7 +106,7 @@ takes deep links). Its tabs:
   played on the phone) and Camera (only when the PC has one; nothing is captured before a tap), Lock now, Unlock, the Proximity lock and Auto-unlock switches, and
   the System card (CPU, memory, hottest sensor, battery, network and what is slowing the PC; one read takes the PC about 2 s, so it is asked every 10 s) (`PcLogic`,
   tested in `PcLogicTest`). A slider is sent when released and a poll does not move it while it is held. Not carried over, a button opens the dashboard's page:
-  pairing phones, the WiFi scan and the lock time.
+  pairing phones and the WiFi scan. The Lock card has the "Lock after N s off WiFi" box (15 to 600, sent by Done or Set; `PcLogic.graceSeconds`).
   The Console screen (`ConsoleScreen`, web GlobalConsole.tsx; the pane list's "Console" chip, an overlay with Back) runs a command in a project folder of the PC
   (the spinner remembers the last folder; the server runs it with the host shell) and lists the runs newest first, since the command box is above them, read every
   second: the command, `running 3.2 s` / `done · 1.2 s` / `exit 2 · 1.2 s`, and the output with its colours. Each run has Stop (while it runs), Hide output, Show all

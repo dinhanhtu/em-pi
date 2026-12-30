@@ -65,8 +65,11 @@ final class PcLogic {
         final boolean present;
         final boolean locked;
         final int paired;
+        /** Seconds off the WiFi before the PC locks; 0 when this pcnode does not say. */
+        final int graceSecs;
 
         Lock(JSONObject o) {
+            graceSecs = o.optInt("grace_secs", 0);
             enabled = o.optBoolean("enabled", false);
             autoUnlock = o.optBoolean("auto_unlock", false);
             present = o.optBoolean("present", false);
@@ -156,6 +159,21 @@ final class PcLogic {
 
     static String lockFlagBody(String action, boolean value) {
         return body("action", action, "value", value);
+    }
+
+    /** The panel's "Lock after" box takes 15 to 600 s and pcnode clamps to the same; clamping here keeps the box showing what was saved. */
+    static final int GRACE_MIN = 15;
+    static final int GRACE_MAX = 600;
+
+    /** The box's text as whole seconds within the panel's range; -1 when it holds no number. */
+    static int graceSeconds(String typed) {
+        String t = typed == null ? "" : typed.trim();
+        if (t.isEmpty() || t.length() > 6 || !t.matches("\\d+")) return -1;
+        return Math.max(GRACE_MIN, Math.min(GRACE_MAX, Integer.parseInt(t)));
+    }
+
+    static String graceBody(int secs) {
+        return body("action", "grace", "grace_secs", secs);
     }
 
     static String micBody(int seconds) {
