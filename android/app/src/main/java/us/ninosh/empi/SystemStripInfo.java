@@ -61,6 +61,14 @@ final class SystemStripInfo {
         return Math.round(n / (1024.0 * 1024)) + " MB";
     }
 
+    /** Compact size for the bottom status strip: "120G", "54.5G", "512M". */
+    static String compactBytes(double n) {
+        double gb = n / (1024.0 * 1024 * 1024);
+        if (gb >= 100) return Math.round(gb) + "G";
+        if (gb >= 1) return (Math.abs(gb - Math.rint(gb)) < 0.05 ? String.valueOf(Math.round(gb)) : String.format(Locale.ROOT, "%.1f", gb)) + "G";
+        return Math.round(n / (1024.0 * 1024)) + "M";
+    }
+
     static String minutesLabel(long min) {
         return min >= 60 ? (min / 60) + "h " + (min % 60) + "m" : min + "m";
     }
@@ -94,6 +102,28 @@ final class SystemStripInfo {
             out.add(new Part("ram", "RAM " + Math.round(used) + "%", tone(100 - used)));
         }
         if (disk != null) out.add(new Part("disk", "disk " + bytesLabel(disk.optDouble("freeBytes")) + " free", tone(diskFreePct())));
+        return out;
+    }
+
+    /** Compact severity-sorted figures for the bottom strip: bad -> warn -> ok, stable Bat, CPU, RAM, Disk. */
+    List<Part> compactParts() {
+        List<Part> out = new ArrayList<>();
+        if (battery != null) {
+            double pct = battery.optDouble("percent");
+            out.add(new Part("battery", "Bat " + num(pct) + "%", !"Discharging".equals(battery.optString("status")) ? 0 : tone(pct)));
+        }
+        if (cpu != null) {
+            double pct = cpu.optDouble("percent");
+            out.add(new Part("cpu", "CPU " + num(pct) + "%", tone(100 - pct)));
+        }
+        if (memory != null) {
+            double used = ramUsedPct();
+            out.add(new Part("ram", "RAM " + Math.round(used) + "%", tone(100 - used)));
+        }
+        if (disk != null) {
+            out.add(new Part("disk", compactBytes(disk.optDouble("freeBytes")), tone(diskFreePct())));
+        }
+        out.sort((a, b) -> Integer.compare(b.tone, a.tone));
         return out;
     }
 }

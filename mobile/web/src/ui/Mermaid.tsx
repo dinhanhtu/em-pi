@@ -25,9 +25,9 @@ export function Mermaid({ code }: { code: string }) {
   const [svg, setSvg] = useState<string | null>(null);
   const [dark, setDark] = useState(isDark);
   useEffect(() => {
-    // the theme button flips the attribute without remounting the picture
+    // the theme or palette button can flip the effective darkness without remounting the picture
     const mo = new MutationObserver(() => setDark(isDark()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
     return () => mo.disconnect();
   }, []);
   useEffect(() => {

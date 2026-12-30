@@ -58,6 +58,24 @@ final class Look {
         return m >= MODE_LIGHT && m <= MODE_SYSTEM ? m : MODE_SYSTEM;
     }
 
+    static boolean validTheme(int theme) {
+        return theme >= 0 && theme < ThemeSpec.THEMES.length;
+    }
+
+    static boolean validMode(int mode) {
+        return mode >= MODE_LIGHT && mode <= MODE_SYSTEM;
+    }
+
+    /** Sets the native theme (0 to 3). */
+    static void setTheme(Context ctx, int theme) {
+        if (validTheme(theme)) Session.prefs(ctx).edit().putInt(THEME_KEY, theme).apply();
+    }
+
+    /** Sets the native mode (light, dark or system). */
+    static void setMode(Context ctx, int mode) {
+        if (validMode(mode)) Session.prefs(ctx).edit().putInt(MODE_KEY, mode).apply();
+    }
+
     /** Whether a mode shows the dark variant, given whether the system is in night mode. */
     static boolean dark(int mode, boolean systemNight) {
         return mode == MODE_DARK || mode == MODE_SYSTEM && systemNight;

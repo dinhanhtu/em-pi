@@ -1,27 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { appBridge } from "../appBridge.ts";
-import { initLook } from "../look.ts";
+import { MODE_SYNC, PALETTE_CHANGED, initLook, type Mode } from "../look.ts";
 import { LookButton } from "./LookButton.tsx";
 import { ThemeIcon } from "./icons.tsx";
 
-type Theme = "auto" | "light" | "dark";
 const KEY = "em-pi-theme";
-const NEXT: Record<Theme, Theme> = { auto: "light", light: "dark", dark: "auto" };
-const THEME_COLOR = { dark: "#090d12", light: "#eaf0f2" } as const;
+const NEXT: Record<Mode, Mode> = { auto: "light", light: "dark", dark: "auto" };
 
-let currentTheme: Theme = "auto";
+let currentTheme: Mode = "auto";
 
-function syncThemeColor() {
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (!meta) return;
-  const effective = currentTheme === "auto"
+function effectiveMode(): "light" | "dark" {
+  const attr = document.documentElement.dataset.theme;
+  if (attr === "light" || attr === "dark") return attr;
+  return currentTheme === "auto"
     ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
     : currentTheme;
-  meta.setAttribute("content", THEME_COLOR[effective]);
+}
+
+export function syncThemeColor(): void {
+  const effective = effectiveMode();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    const styles = getComputedStyle(document.documentElement);
+    const palBg = styles.getPropertyValue(effective === "light" ? "--bg-light" : "--bg-dark").trim();
+    const bg = palBg || getComputedStyle(document.body).backgroundColor.trim() || styles.getPropertyValue("--bg").trim();
+    if (bg && !bg.includes("light-dark(")) meta.setAttribute("content", bg);
+  }
   appBridge()?.send("bar.light", effective === "light"); // the app's status bar icons must read on the page behind them
 }
 
-function apply(t: Theme) {
+function apply(t: Mode): void {
   currentTheme = t;
   if (t === "auto") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.dataset.theme = t;
@@ -29,18 +37,35 @@ function apply(t: Theme) {
 }
 
 export function initTheme(): void {
+  apply((localStorage.getItem(KEY) as Mode | null) ?? "auto");
   initLook();
-  apply((localStorage.getItem(KEY) as Theme | null) ?? "auto");
+  syncThemeColor();
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", syncThemeColor);
+  window.addEventListener(PALETTE_CHANGED, syncThemeColor);
+  window.addEventListener(MODE_SYNC, (e) => {
+    const mode = (e as CustomEvent<Mode>).detail;
+    if (mode !== "auto" && mode !== "light" && mode !== "dark") return;
+    localStorage.setItem(KEY, mode);
+    apply(mode);
+  });
 }
 
 export function ThemeButton() {
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem(KEY) as Theme | null) ?? "auto");
+  const [theme, setTheme] = useState<Mode>(() => (localStorage.getItem(KEY) as Mode | null) ?? "auto");
+  useEffect(() => {
+    const sync = (e: Event) => {
+      const mode = (e as CustomEvent<Mode>).detail;
+      if (mode === "auto" || mode === "light" || mode === "dark") setTheme(mode);
+    };
+    window.addEventListener(MODE_SYNC, sync);
+    return () => window.removeEventListener(MODE_SYNC, sync);
+  }, []);
   const cycle = () => {
     const next = NEXT[theme];
     localStorage.setItem(KEY, next);
     apply(next);
     setTheme(next);
+    appBridge()?.send("setPalette", { mode: next });
   };
   return (
     <>

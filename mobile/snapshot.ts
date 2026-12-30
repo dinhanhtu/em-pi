@@ -20,13 +20,16 @@ import { paneNames } from "./pane-names.ts";
 import { paneWatches } from "./pane-watches.ts";
 import { panePins, paneKey } from "./pane-pins.ts";
 import { lastReplyParts } from "./last-reply.ts";
-import { lastPromptCached, sessionFileCached } from "./prompts.ts";
+import { lastPromptCached, lastPromptFromFile, sessionFileCached } from "./prompts.ts";
 import { answersIn, lastAutopilot } from "./autopilot-pane.ts";
 import { accountName } from "./pane-account-name.ts";
 import { hostName } from "./host-name.ts";
 import { sessionIdOf } from "./session-id.ts";
 import { sessionTitleCached } from "./session-title.ts";
 import { paneGits } from "./pane-git.ts";
+import { activeForPane, quotaPace } from "./quota-pace.ts";
+import { readQuota } from "./quota.ts";
+import { readAlibaba } from "./alibaba-quota.ts";
 import { messagesCached, toolCallsCached } from "./pane-tool-calls.ts";
 import { sessionStartCached } from "./pane-session-start.ts";
 import { agentBusy, paneStatus, runningSince } from "./pane-status.ts";
@@ -68,16 +71,20 @@ async function buildSnapshot() {
   await paneStarts().refresh(panes.map((p) => p.pid), now);
   // Each pane's screen is read through a process of its own, so a list of 25 panes took as long as 25 reads one after another;
   // a few at a time keeps the order and the child count bounded (see single-flight.ts).
-  return mapLimit(panes, READ_AT_ONCE, async (p) => {
+  const result = await mapLimit(panes, READ_AT_ONCE, async (p) => {
     const target = targets.get(p.paneId);
     const captured = stripComposer(target ? await captureTarget(target, 30) : await capturePane(p.paneId, 30));
     const { busy: screenBusy, lastChange } = outputWatch.note(p.paneId, captured, now);
     // collabLinks is only written by triggerCollab: scanning scrollback here
     // would resurrect a link that /collab stop already revoked.
     const agent = target ? "omp" : agentOf(p.command);
-    const lastPrompt = target ? lastPromptCached(p, target) : null;
     const file = target ? sessionFileCached(p.paneId) : null;
     const claudeLog = claudePaneLog(p, agent, now);
+    const lastPrompt = target
+      ? lastPromptCached(p, target)
+      : claudeLog
+        ? lastPromptFromFile(claudeLog.file, claudeLineParser(claudeLog.id), '"type":"user"')
+        : null;
     const busy = agentBusy(agent, screenBusy, file, captured);
     const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
     const reply = file ? lastReplyParts(file) : claudeReplyParts(claudeLog);
@@ -130,6 +137,25 @@ async function buildSnapshot() {
       collabLink: collabLinks.get(p.paneId) ?? null,
     };
   });
+  const baseQuota = readQuota();
+  const alibaba = readAlibaba()?.provider ?? null;
+  const knownProviders = alibaba ? [...baseQuota.providers, alibaba] : baseQuota.providers;
+  quotaPace().record(
+    result.map((p) => ({
+      paneId: p.paneId,
+      label: p.name || p.windowName || p.cwd.split("/").filter(Boolean).pop() || p.target,
+      agent: p.agent,
+      provider: p.context?.provider ?? null,
+      active: activeForPane(p.agent, p.paneId),
+      cost: p.totals?.cost ?? null,
+      tokens: p.totals?.tokens ?? 0,
+      input: p.totals?.input,
+      output: p.totals?.output,
+    })),
+    now,
+    knownProviders,
+  );
+  return result;
 }
 
 /** Every poller and monitor asks for the whole list; one run at a time serves them all. */

@@ -7,7 +7,7 @@ const STALE_MS = 300_000;
 export function QuotaBar() {
   const { data } = useQuota();
   if (!data) return null;
-  const rows = quotaWorst(data.providers);
+  const rows = quotaWorst(data.providers, { includePace: true });
   if (rows.length === 0) return null;
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   const old = age !== null && age > STALE_MS ? `Quota cache is ${timeAgo(data.fetchedAt! * 1000)} old` : null;

@@ -8,8 +8,10 @@ import { initTheme } from "./ui/ThemeButton.tsx";
 import { NewBuild } from "./ui/NewBuild.tsx";
 import { SendUndo } from "./ui/SendUndo.tsx";
 import { QuotaBar } from "./ui/QuotaBar.tsx";
+import { SystemStrip } from "./ui/SystemStrip.tsx";
 import { ConsoleLauncher } from "./ui/ConsoleLauncher.tsx";
 import "./base.css";
+import "./palettes.css";
 import "./components.css";
 import "./codeblock.css";
 import "./floatingBars.css";
@@ -30,8 +32,9 @@ adoptDeepLink();
 startUsage();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
     <QuotaBar />
+    <App />
+    <SystemStrip compact />
     <ConsoleLauncher />
     <NewBuild />
     <SendUndo />

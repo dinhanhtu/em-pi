@@ -34,7 +34,7 @@ final class QuotaStrip {
         view.setSingleLine(true);
         view.setGravity(Gravity.CENTER);
         view.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 4), UiKit.dp(host, 12), UiKit.dp(host, 4));
-        view.setLayoutParams(UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));
+        view.setLayoutParams(UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, UiKit.dp(host, 8), UiKit.dp(host, 4)));
         frost();
         view.setContentDescription("AI quota remaining");
         view.setVisibility(View.GONE);
@@ -82,7 +82,7 @@ final class QuotaStrip {
         if (!running) return;
         Bg.run(host, () -> {
             JSONArray providers = new JSONObject(NativeApi.get(host, "/api/quota")).optJSONArray("providers");
-            return providers == null ? java.util.Collections.<String[]>emptyList() : StatsLogic.quotaWorst(providers);
+            return providers == null ? java.util.Collections.<String[]>emptyList() : StatsLogic.quotaWorst(providers, true);
         }, (read, e) -> {
             // a failed read keeps the last line: a quota figure a minute old beats a blank
             if (read != null) {

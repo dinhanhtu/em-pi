@@ -7,6 +7,7 @@ import { readBattery, readCpu, readDisk, readMemory } from "./system.ts";
 import { tmuxStatus } from "./tmux-check.ts";
 import { backend } from "./panes.ts";
 import { freshQuota } from "./quota-refresh.ts";
+import { quotaPace } from "./quota-pace.ts";
 import { isRange } from "./stats.ts";
 import { buildAlibaba, buildSummary, isSource, reportFor } from "./stats-summary.ts";
 import { isSubscription, sendToAll, type Sender, type SubscriptionStore, type Vapid } from "./push.ts";
@@ -135,7 +136,7 @@ export async function handleApi(req: Request, url: URL, ctx: ApiContext): Promis
 
   if (path === "/api/quota" && req.method === "GET") {
     if (!isAuthed(req, ctx.token)) return fail(401, "unauthorized");
-    return Response.json({ ok: true, ...(await freshQuota()) });
+    return Response.json({ ok: true, ...quotaPace().attach(await freshQuota()) });
   }
 
   if ((path === "/api/stats" || path === "/api/stats/summary") && req.method === "GET") {

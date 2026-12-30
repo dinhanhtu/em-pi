@@ -234,18 +234,36 @@ export function quotaPart(w: { key: string; label?: string; remaining: number; r
   return { key: w.key, text: `${w.label ?? w.key} ${pct}%${reset}`, tone };
 }
 
+export function etaLabel(hours: number): string {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m`;
+  if (hours < 48) return `${Math.round(hours)}h`;
+  return `${Math.round(hours / 24)}d`;
+}
+
+const worseTone = (a: QuotaTone, b: QuotaTone): QuotaTone => {
+  const rank: Record<QuotaTone, number> = { ok: 0, warn: 1, bad: 2 };
+  return rank[b] > rank[a] ? b : a;
+};
+
 /** The tightest window per provider, for the collapsed quota line ("agy 5h 32%"): one short fact each, a blocked provider before a healthy one so a cut line loses the least; every window and reset time is a tap away. */
-export function quotaWorst(providers: QuotaProvider[]): { id: string; label: string; text: string; tone: QuotaTone }[] {
-const rank: Record<QuotaTone, number> = { bad: 0, warn: 1, ok: 2 };
-return providers
-.filter((p) => p.windows.length > 0)
-.map((p) => {
-const w = p.windows.reduce((a, b) => (b.remaining < a.remaining ? b : a));
-const pct = w.remaining < 10 ? w.remaining.toFixed(1) : String(Math.round(w.remaining));
-const name = p.windows.length > 1 ? `${w.label ?? w.key} ` : "";
-return { id: p.id, label: p.label, text: `${name}${pct}%${p.staleAt === undefined ? "" : " stale"}`, tone: quotaTone(w.remaining) };
-})
-.sort((a, b) => rank[a.tone] - rank[b.tone]);
+export function quotaWorst(providers: QuotaProvider[], opts?: { includePace?: boolean }): { id: string; label: string; text: string; tone: QuotaTone }[] {
+  const rank: Record<QuotaTone, number> = { bad: 0, warn: 1, ok: 2 };
+  const includePace = opts?.includePace ?? false;
+  return providers
+    .filter((p) => p.windows.length > 0)
+    .map((p) => {
+      const w = p.windows.reduce((a, b) => (b.remaining < a.remaining ? b : a));
+      const pct = w.remaining < 10 ? w.remaining.toFixed(1) : String(Math.round(w.remaining));
+      const name = p.windows.length > 1 ? `${w.label ?? w.key} ` : "";
+      let tone = quotaTone(w.remaining);
+      let extra = "";
+      if (includePace && w.pace?.paceIndex != null && w.pace.etaHours != null && w.pace.paceIndex > 1.0 && w.pace.etaHours > 0) {
+        extra = ` ${w.pace.paceIndex.toFixed(1)}x ~${etaLabel(w.pace.etaHours)}`;
+        tone = worseTone(tone, w.pace.paceIndex > 1.5 ? "bad" : "warn");
+      }
+      return { id: p.id, label: p.label, text: `${name}${pct}%${p.staleAt === undefined ? "" : " stale"}${extra}`, tone };
+    })
+    .sort((a, b) => rank[a.tone] - rank[b.tone]);
 }
 
 
@@ -357,6 +375,13 @@ export function bytesLabel(n: number): string {
   return gb >= 100 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
 }
 
+export function compactBytesLabel(n: number): string {
+  const gb = n / 1024 ** 3;
+  if (gb >= 100) return `${Math.round(gb)}G`;
+  if (gb >= 1) return `${Math.abs(gb - Math.round(gb)) < 0.05 ? Math.round(gb) : gb.toFixed(1)}G`;
+  return `${Math.round(n / 1024 ** 2)}M`;
+}
+
 /**
  * The host's battery, CPU, RAM and disk as one short figure each, with the tone the strip's bars use. A battery that is
  * charging or full never reads as low; disk is judged by what is free, the others by what is used.
@@ -374,6 +399,23 @@ export function systemParts(s: SystemInfo): { key: "battery" | "cpu" | "ram" | "
     out.push({ key: "disk", text: `disk ${bytesLabel(s.disk.freeBytes)} free`, tone: quotaTone(free) });
   }
   return out;
+}
+
+/** Compact severity-sorted figures for the bottom PC status strip: bad -> warn -> ok (stable Bat, CPU, RAM, Disk). */
+export function compactSystemParts(s: SystemInfo): { key: "battery" | "cpu" | "ram" | "disk"; text: string; tone: QuotaTone }[] {
+  const rank: Record<QuotaTone, number> = { bad: 0, warn: 1, ok: 2 };
+  const out: { key: "battery" | "cpu" | "ram" | "disk"; text: string; tone: QuotaTone }[] = [];
+  if (s.battery) out.push({ key: "battery", text: `Bat ${s.battery.percent}%`, tone: s.battery.status !== "Discharging" ? "ok" : quotaTone(s.battery.percent) });
+  if (s.cpu) out.push({ key: "cpu", text: `CPU ${s.cpu.percent}%`, tone: quotaTone(100 - s.cpu.percent) });
+  if (s.memory) {
+    const used = (s.memory.usedBytes / s.memory.totalBytes) * 100;
+    out.push({ key: "ram", text: `RAM ${Math.round(used)}%`, tone: quotaTone(100 - used) });
+  }
+  if (s.disk) {
+    const free = (s.disk.freeBytes / s.disk.totalBytes) * 100;
+    out.push({ key: "disk", text: compactBytesLabel(s.disk.freeBytes), tone: quotaTone(free) });
+  }
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
 }
 
 export function minutesLabel(min: number): string {

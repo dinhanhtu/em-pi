@@ -146,10 +146,58 @@ final class AppBridge implements WebViewCompat.WebMessageListener {
         return lookValue();
     }
 
+    private static String modeName(int mode) {
+        if (mode == Look.MODE_LIGHT) return "light";
+        if (mode == Look.MODE_DARK) return "dark";
+        return "auto";
+    }
+
+    private static int parseMode(String mode) {
+        if ("light".equals(mode)) return Look.MODE_LIGHT;
+        if ("dark".equals(mode)) return Look.MODE_DARK;
+        if ("auto".equals(mode) || "system".equals(mode)) return Look.MODE_SYSTEM;
+        return -1;
+    }
+
+    /** {@code {theme, mode, look, weatherSlot}}: the active native theme spec and live weather slot for the web page. */
+    private JSONObject paletteValue() {
+        try {
+            return new JSONObject()
+                    .put("theme", Look.theme(context))
+                    .put("mode", modeName(Look.mode(context)))
+                    .put("look", Look.get(context))
+                    .put("weatherSlot", WeatherTheme.slot(context));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private JSONObject setPalette(JSONObject args) {
+        if (args == null) return paletteValue();
+        if (args.has("theme") && !args.isNull("theme")) {
+            int theme = args.optInt("theme", -1);
+            if (!Look.validTheme(theme)) throw new IllegalArgumentException("Unknown theme.");
+            Look.setTheme(context, theme);
+        }
+        if (args.has("mode") && !args.isNull("mode")) {
+            int mode = parseMode(args.optString("mode", ""));
+            if (!Look.validMode(mode)) throw new IllegalArgumentException("Unknown mode.");
+            Look.setMode(context, mode);
+        }
+        if (args.has("look") && !args.isNull("look")) {
+            int look = args.optInt("look", -1);
+            if (!Look.valid(look)) throw new IllegalArgumentException("Unknown look.");
+            Look.set(context, look);
+        }
+        return paletteValue();
+    }
+
     private Object run(String op, JSONArray a) {
         switch (op) {
             case "look": return lookValue();
             case "setLook": return setLook(a.optJSONObject(0));
+            case "palette": return paletteValue();
+            case "setPalette": return setPalette(a.optJSONObject(0));
             case "notify.get": return host.notificationsOn();
             case "notify.set": host.setNotifications(a.optBoolean(0)); return null;
             case "prefs.get": return host.notifyPrefs();

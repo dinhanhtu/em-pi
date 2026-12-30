@@ -1,5 +1,5 @@
 import { usePoll, useStoredFlag } from "../hooks.ts";
-import { bytesLabel, minutesLabel, systemParts } from "../logic.ts";
+import { bytesLabel, compactSystemParts, minutesLabel, systemParts } from "../logic.ts";
 import type { SystemInfo } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 import { systemOpenFlag, type SystemScreen } from "../systemOpen.ts";
@@ -16,14 +16,25 @@ function Row({ name, pct, note, tone, label }: { name: string; pct: number; note
 }
 
 /**
- * Host battery, CPU and RAM in use and free disk space. Closed it is one line, amber or red where something is low: open,
- * the bars sat between the person and the first agent, so a phone showed them and no pane without a scroll.
+ * Host battery, CPU and RAM in use and free disk space. In compact mode it renders a single severity-sorted frosted bar
+ * under the bottom nav that opens This PC on tap; in expanded mode (Stats) it opens to verbose bars.
  */
-export function SystemStrip({ screen = "panes" }: { screen?: SystemScreen }) {
+export function SystemStrip({ screen = "panes", compact = false }: { screen?: SystemScreen; compact?: boolean }) {
   const { data } = usePoll<SystemInfo>("/api/system", 60000);
   const flag = systemOpenFlag(screen);
   const [open, setOpen] = useStoredFlag(flag.key, flag.initial);
   if (!data || (!data.battery && !data.cpu && !data.memory && !data.disk)) return null;
+  if (compact) {
+    const parts = compactSystemParts(data);
+    if (parts.length === 0) return null;
+    return (
+      <a className="quota-bar system-bar" href="#/pc" aria-label={`PC status: ${parts.map((p) => p.text).join(", ")}. Open This PC`} title="Open This PC">
+        {parts.map((p) => (
+          <span className={`quota-bar-item${p.tone === "ok" ? "" : ` ${p.tone}`}`} key={p.key}>{p.text}</span>
+        ))}
+      </a>
+    );
+  }
   const { battery: b, cpu: c, memory: m, disk: d } = data;
   const tone = Object.fromEntries(systemParts(data).map((p) => [p.key, p.tone])) as Record<string, "ok" | "warn" | "bad">;
   const ramUsed = m ? (m.usedBytes / m.totalBytes) * 100 : 0;

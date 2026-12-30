@@ -33,10 +33,12 @@ public final class NativeHomeActivity extends Activity {
     private FrameLayout stage;
     private AuroraView aurora;
     private LinearLayout root;
+    private LinearLayout topChrome;
     private LinearLayout bar;
-    /** The four fixed tabs and the quota line under them. */
+    /** The four fixed tabs and the compact PC status line under them. */
     private LinearLayout dock;
     private QuotaStrip quota;
+    private SystemStripView systemBar;
     private FrameLayout content;
     private PanesScreen panes;
     private InboxScreen inbox;
@@ -89,16 +91,22 @@ public final class NativeHomeActivity extends Activity {
             }
             return insets;
         });
+        topChrome = UiKit.column(this);
         bar = UiKit.row(this);
         int pad = UiKit.dp(this, 8);
         bar.setPadding(pad, pad, pad, pad / 2);
-        root.addView(bar);
+        topChrome.addView(bar);
+        quota = new QuotaStrip(this, p);
+        topChrome.addView(quota.view());
+        root.addView(topChrome);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         dock = UiKit.column(this);
-        dock.setPadding(pad, pad / 2, pad, pad / 4);
-        quota = new QuotaStrip(this, p);
-        dock.addView(quota.view());
+        dock.setPadding(pad, pad / 2, pad, pad);
+        systemBar = SystemStripView.compact(this, p, backend -> {
+            if (panes != null) panes.setBackend(backend);
+        }, this::openPc);
+        dock.addView(systemBar.view);
         root.addView(dock);
 
         panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
@@ -504,6 +512,7 @@ public final class NativeHomeActivity extends Activity {
         // the look may have been changed by the dashboard page meanwhile
         if (Look.selected(this) != appliedLook) applyLook();
         quota.start();
+        systemBar.start();
         WeatherTheme.refresh(this, this::tabs);
         if (sessionOpen()) session.show();
         else showTop();
@@ -577,6 +586,7 @@ public final class NativeHomeActivity extends Activity {
         resumed = false;
         Usage.pause();
         quota.stop();
+        systemBar.stop();
         hideAll();
         panes.stopSteward();
         super.onPause();
@@ -684,6 +694,7 @@ public final class NativeHomeActivity extends Activity {
         git.relook(p);
         explorer.relook(p);
         quota.relook(p);
+        systemBar.relook(p);
         tabs();
         if (pane != null) showPane(paneId, paneOrder);
         // the rebuilt pane page was added last, so it would sit over an open Git page
@@ -803,9 +814,9 @@ public final class NativeHomeActivity extends Activity {
         else tabs();
     }
 
-    /** Shows or hides the top bar and the dock together, for a screen that takes the whole window. */
+    /** Shows or hides the top bar, quota strip and dock together, for a screen that takes the whole window. */
     private void chrome(int visibility) {
-        bar.setVisibility(visibility);
+        topChrome.setVisibility(visibility);
         dock.setVisibility(visibility);
     }
 
@@ -997,7 +1008,7 @@ public final class NativeHomeActivity extends Activity {
     /** One past session read in full over whatever is open, the tab bar out of the way; Back returns to what was under it. */
     private void openSession(String id) {
         if (!sessionOpen()) {
-            barBeforeSession = bar.getVisibility() == View.VISIBLE;
+            barBeforeSession = topChrome.getVisibility() == View.VISIBLE;
             dockBeforeSession = dock.getVisibility() == View.VISIBLE;
             chrome(View.GONE);
         }
@@ -1012,7 +1023,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeSession() {
         session.close();
         session.view().setVisibility(View.GONE);
-        if (barBeforeSession) bar.setVisibility(View.VISIBLE);
+        if (barBeforeSession) topChrome.setVisibility(View.VISIBLE);
         if (dockBeforeSession) dock.setVisibility(View.VISIBLE);
         Usage.screen(sessionsOpen() ? "sessions" : pane != null ? "pane" : screenName());
         if (resumed) showTop();
@@ -1026,7 +1037,7 @@ public final class NativeHomeActivity extends Activity {
     private void openSessions() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        topChrome.setVisibility(View.GONE);
         sessions.view().setVisibility(View.VISIBLE);
         tabs();
         Usage.screen("sessions");
@@ -1036,7 +1047,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeSessions() {
         sessions.hide();
         sessions.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        topChrome.setVisibility(View.VISIBLE);
         tabs();
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());
@@ -1130,7 +1141,7 @@ public final class NativeHomeActivity extends Activity {
     private void openTasks() {
         if (resumed) current.hide();
         current.view().setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
+        topChrome.setVisibility(View.GONE);
         tasks.view().setVisibility(View.VISIBLE);
         tabs();
         Usage.screen("tasks");
@@ -1140,7 +1151,7 @@ public final class NativeHomeActivity extends Activity {
     private void closeTasks() {
         tasks.hide();
         tasks.view().setVisibility(View.GONE);
-        bar.setVisibility(View.VISIBLE);
+        topChrome.setVisibility(View.VISIBLE);
         tabs();
         current.view().setVisibility(View.VISIBLE);
         Usage.screen(screenName());

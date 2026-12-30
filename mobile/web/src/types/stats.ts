@@ -66,12 +66,21 @@ export interface AlertItem {
   muted?: boolean;
 }
 
+export interface QuotaPace {
+  pctPerHour: number;
+  etaHours: number | null;
+  paceIndex: number | null;
+  source: "panes" | "avg";
+  paneShares?: { label: string; pct: number }[];
+}
+
 export interface QuotaWindow {
   /** "month" is the Alibaba Token Plan's credits; `label` then names the window. */
   key: "5h" | "7d" | "month";
   label?: string;
   remaining: number;
   resetsAt: number | null;
+  pace?: QuotaPace;
 }
 
 export interface QuotaProvider {

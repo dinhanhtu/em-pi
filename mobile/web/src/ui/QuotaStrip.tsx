@@ -1,5 +1,5 @@
 import { useStoredFlag } from "../hooks.ts";
-import { quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
+import { etaLabel, quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
 import type { QuotaWindow } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 import { useQuota } from "./useQuota.ts";
@@ -7,14 +7,23 @@ import { useQuota } from "./useQuota.ts";
 export function Meter({ w }: { w: QuotaWindow }) {
   const pct = Math.round(w.remaining);
   const shown = w.remaining < 10 ? w.remaining.toFixed(1) : String(pct);
-  const reset = w.resetsAt ? ` · resets in ${resetLabel(w.resetsAt)}` : "";
+  const reset = w.resetsAt ? `resets in ${resetLabel(w.resetsAt)}` : null;
+  const paceParts = [
+    w.pace && w.pace.pctPerHour > 0 ? `${w.pace.pctPerHour.toFixed(1)}%/h` : null,
+    w.pace?.paceIndex != null && w.pace.paceIndex > 0 ? `${w.pace.paceIndex.toFixed(1)}x` : null,
+    w.pace?.etaHours != null && w.pace.etaHours > 0 ? `ETA ~${etaLabel(w.pace.etaHours)}` : null,
+    reset,
+  ].filter(Boolean);
+  const detail = paceParts.join(" · ");
+  const shares = w.pace?.paneShares?.slice(0, 3).map((s) => `${s.label} ${s.pct}%`).join(" · ");
   const name = w.label ?? w.key;
   return (
-    <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${name} ${pct}% left${reset}`}>
+    <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${name} ${pct}% left${detail ? ` · ${detail}` : ""}`}>
       <span className="meter-key">{name}</span>
       <span className="meter-track"><span className={`meter-fill ${quotaTone(w.remaining)}`} style={{ width: `${Math.max(2, pct)}%` }} /></span>
       <span className="meter-pct">{shown}%</span>
-      {w.resetsAt && <span className="meter-reset">resets in {resetLabel(w.resetsAt)}</span>}
+      {detail && <span className="meter-reset">{detail}</span>}
+      {shares && <span className="meter-reset">{shares}</span>}
     </div>
   );
 }

@@ -51,7 +51,9 @@ final class StatsQuota {
                 long resets = w.isNull("resetsAt") ? 0 : w.optLong("resetsAt", 0);
                 String key = w.isNull("label") ? w.optString("key") : w.optString("label");
                 String figure = (rem < 10 ? String.format(java.util.Locale.ROOT, "%.1f", rem) : String.valueOf(Math.round(rem))) + "%";
-                box.addView(PaneHeadMeter.row(host, p, key, rem, PaneHeadFormat.quotaTone(rem), figure, resets > 0 ? "resets in " + PaneHeadFormat.resetLabel(resets, now) : ""));
+                box.addView(PaneHeadMeter.row(host, p, key, rem, PaneHeadFormat.quotaTone(rem), figure, StatsLogic.paceDetail(w, resets, now)));
+                String shares = StatsLogic.paceShares(w);
+                if (shares != null) box.addView(UiKit.text(host, shares, 11, p.muted, false));
             }
             card.body.addView(box, UiKit.wide(host, 6));
         }

@@ -30,7 +30,6 @@ import { PaneName } from "../ui/PaneName.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
 import { ReplyFoot } from "../ui/ReplyFoot.tsx";
 import { useVi } from "../useVi.ts";
-import { SystemStrip } from "../ui/SystemStrip.tsx";
 import { CodeRunTarget } from "../ui/CodeRun.tsx";
 import { RichText } from "../ui/RichText.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
@@ -293,7 +292,6 @@ export function PaneList({ panes, error, reload }: Props) {
 
   return (
     <>
-      <SystemStrip />
       {panes && panes.some((p) => p.agent) && <StewardDesk panes={panes} />}
       {inProcess && (
         <section className="notice" aria-label="Panes run in this dashboard">

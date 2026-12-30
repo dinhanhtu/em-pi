@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -13,42 +14,81 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * "This computer · battery 80% · CPU 12% · RAM 41% · disk 120 GB free", opening to bars (web/src/ui/SystemStrip.tsx). Read
- * from GET /api/system at most once a minute, whenever the list refreshes; hidden while there is nothing to show.
+ * Host battery, CPU, RAM and disk read from GET /api/system at most once a minute.
+ * In expandable mode (StatsScreen) it opens to verbose bars; in compact mode (under BottomDock)
+ * it shows a single severity-sorted frosted line ("Bat 100%  CPU 6%  RAM 42%  120G") that opens PcScreen on tap.
  */
 final class SystemStripView {
     private static final long PERIOD_MS = 60_000;
 
     final LinearLayout view;
     private final Activity host;
-    private final Palette p;
+    private Palette p;
     private final Consumer<String> backend;
+    private final boolean compact;
+    private final Runnable onTap;
     private SystemStripInfo info;
     private long readAt;
     private boolean reading;
+    private boolean running;
     private boolean open;
+    private final Runnable tick = () -> {
+        if (running) poll(System.currentTimeMillis());
+    };
 
-    /** `backend` hears "tmux" or "pty" (or null) after each read: the list shows its notice for pty. */
+    /** Expandable card mode (StatsScreen). */
     SystemStripView(Activity host, Palette p, Consumer<String> backend) {
+        this(host, p, backend, false, null);
+    }
+
+    /** Compact frosted bottom strip mode (NativeHomeActivity under BottomDock). */
+    static SystemStripView compact(Activity host, Palette p, Consumer<String> backend, Runnable onTap) {
+        return new SystemStripView(host, p, backend, true, onTap);
+    }
+
+    private SystemStripView(Activity host, Palette p, Consumer<String> backend, boolean compact, Runnable onTap) {
         this.host = host;
         this.p = p;
         this.backend = backend;
-        open = PaneListPrefs.flag(host, PaneListPrefs.SYSTEM_OPEN, false);
+        this.compact = compact;
+        this.onTap = onTap;
+        open = !compact && PaneListPrefs.flag(host, PaneListPrefs.SYSTEM_OPEN, false);
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
     }
 
+    void start() {
+        if (running) return;
+        running = true;
+        poll(System.currentTimeMillis());
+    }
+
+    void stop() {
+        running = false;
+        view.removeCallbacks(tick);
+    }
+
+    void relook(Palette next) {
+        p = next;
+        draw();
+    }
+
     /** Reads again when the last read is a minute old. Errors keep what was shown: a blip is not worth a banner. */
     void poll(long now) {
-        if (reading || now - readAt < PERIOD_MS) return;
+        if (reading || now - readAt < PERIOD_MS) {
+            if (running && !reading) view.postDelayed(tick, Math.max(1000L, PERIOD_MS - (now - readAt)));
+            return;
+        }
         reading = true;
         Bg.run(host, () -> SystemStripInfo.parse(NativeApi.get(host, "/api/system")), (read, e) -> {
             reading = false;
-            if (read == null) return;
-            readAt = System.currentTimeMillis();
-            info = read;
-            backend.accept(read.paneBackend);
-            draw();
+            if (read != null) {
+                readAt = System.currentTimeMillis();
+                info = read;
+                if (backend != null) backend.accept(read.paneBackend);
+                draw();
+            }
+            if (running) view.postDelayed(tick, PERIOD_MS);
         });
     }
 
@@ -59,6 +99,10 @@ final class SystemStripView {
             return;
         }
         view.setVisibility(View.VISIBLE);
+        if (compact) {
+            drawCompact();
+            return;
+        }
         Card card = new Card(host).pill(p);
         TextView line = UiKit.text(host, summary(), 14, p.text, false);
         line.setSingleLine(true);
@@ -75,7 +119,7 @@ final class SystemStripView {
         chevron.setRotation(open ? 90 : 0);
         chevron.setContentDescription(open ? "Hide the host details" : "Show battery, CPU, RAM and disk");
         LinearLayout head = UiKit.row(host);
-        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(line, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(chevron);
         card.body.addView(head);
@@ -97,6 +141,28 @@ final class SystemStripView {
             if (info.disk != null) row(card, "Disk", info.diskFreePct(), part("disk").tone, SystemStripInfo.bytesLabel(info.disk.optDouble("freeBytes")) + " free");
         }
         view.addView(card, UiKit.wide(host, 8));
+    }
+
+    private void drawCompact() {
+        SpannableStringBuilder s = new SpannableStringBuilder();
+        List<SystemStripInfo.Part> parts = info.compactParts();
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) s.append("  ");
+            int from = s.length();
+            s.append(parts.get(i).text);
+            if (parts.get(i).tone != 0) {
+                s.setSpan(new ForegroundColorSpan(color(parts.get(i).tone)), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        TextView bar = UiKit.text(host, s, 12, p.dockText, false);
+        bar.setSingleLine(true);
+        bar.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.setGravity(Gravity.CENTER);
+        bar.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 4), UiKit.dp(host, 12), UiKit.dp(host, 4));
+        bar.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+        bar.setContentDescription("PC status: " + s + ". Open This PC");
+        if (onTap != null) bar.setOnClickListener(v -> onTap.run());
+        view.addView(bar, UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));
     }
 
     private SystemStripInfo.Part part(String key) {
@@ -122,7 +188,7 @@ final class SystemStripView {
 
     private void row(Card card, String name, double pct, int tone, String note) {
         LinearLayout r = UiKit.row(host);
-        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
         TextView n = UiKit.text(host, name, 13, p.muted, true);
         r.addView(n, new LinearLayout.LayoutParams(UiKit.dp(host, 56), LinearLayout.LayoutParams.WRAP_CONTENT));
         int shown = (int) Math.max(2, Math.min(100, Math.round(pct)));

@@ -1,0 +1,245 @@
+/* Four glass palettes (Morning Dew, Nordic Glacier, Sanzo Wada, Studio) in light and dark variants,
+   mirrored from android/app/src/main/java/us/ninosh/empi/ThemeSpec.java (tuned through v1.59, 7fd31aac)
+   and WadaVol2.java (Sanzo Wada dark 4 tabs x 6 weather slots).
+   Loaded after base.css so palettes override base tokens while keeping --k (data-look) scaling intact. */
+
+:root[data-palette] {
+  --bg: light-dark(var(--bg-light), var(--bg-dark));
+  --accent: var(--cta);
+  --accent-2: var(--ctx-end);
+  --accent-fg: var(--cta-fg);
+  --accent-grad: linear-gradient(135deg var(--in-oklab), var(--cta), color-mix(in srgb, var(--cta) 88%, light-dark(#000, #fff)));
+  --surface-bar: var(--dock);
+  --surface-overlay: color-mix(in srgb, var(--dock) 96%, var(--bg));
+  --surface-2: light-dark(
+    color-mix(in srgb, var(--accent-text) 8%, var(--surface)),
+    color-mix(in srgb, var(--accent-text) 11%, var(--surface))
+  );
+  --surface-hover: light-dark(
+    color-mix(in srgb, var(--accent-text) 14%, var(--surface)),
+    color-mix(in srgb, var(--accent-text) 18%, var(--surface))
+  );
+  --input-bg: light-dark(rgba(255, 255, 255, 0.72), color-mix(in srgb, var(--bg-dark) 62%, transparent));
+  --border-strong: color-mix(in srgb, var(--accent-text) 36%, var(--border));
+  --screen-bg: light-dark(rgba(250, 251, 252, 0.86), color-mix(in srgb, var(--bg-dark) 82%, transparent));
+
+  --backdrop-dark:
+    radial-gradient(78% 60% at 14% 10% var(--in-oklab), color-mix(in srgb, var(--blob-1-dark) calc(var(--a1-dark) * 100% * var(--k, 1)), transparent), transparent 68%),
+    radial-gradient(70% 56% at 88% 18% var(--in-oklab), color-mix(in srgb, var(--blob-2-dark) calc(var(--a2-dark) * 100% * var(--k, 1)), transparent), transparent 64%),
+    radial-gradient(74% 58% at 50% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-dark) calc(var(--a3-dark) * 100% * var(--k, 1)), transparent), transparent 66%),
+    var(--bg-dark);
+  --backdrop-light:
+    radial-gradient(78% 60% at 14% 10% var(--in-oklab), color-mix(in srgb, var(--blob-1-light) calc(var(--a1-light) * 100% * var(--k, 1)), transparent), transparent 68%),
+    radial-gradient(70% 56% at 88% 18% var(--in-oklab), color-mix(in srgb, var(--blob-2-light) calc(var(--a2-light) * 100% * var(--k, 1)), transparent), transparent 64%),
+    radial-gradient(74% 58% at 50% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-light) calc(var(--a3-light) * 100% * var(--k, 1)), transparent), transparent 66%),
+    var(--bg-light);
+
+  /* Softened dark rim; light mode clears it in favor of the 1px tinted border + light shadow. */
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24);
+  --backdrop: var(--backdrop-dark);
+  --user-bg: var(--user-bg-dark);
+  --warn: light-dark(#774c09, #ffb037);
+  --bad: light-dark(#a62c37, #ff7a73);
+}
+
+:root[data-palette][data-theme="light"] {
+  --backdrop: var(--backdrop-light);
+  --user-bg: var(--user-bg-light);
+  --glass-highlight: none;
+  --shadow-card: 0 6px 20px -8px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-palette]:not([data-theme="dark"]) {
+    --backdrop: var(--backdrop-light);
+    --user-bg: var(--user-bg-light);
+    --glass-highlight: none;
+    --shadow-card: 0 6px 20px -8px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+}
+
+/* ---- Morning Dew: mint and emerald ---- */
+:root[data-palette="morning-dew"] {
+  --bg-light: #f5f9f7;
+  --blob-1-light: #cbefdf; --blob-2-light: #e4f5ce; --blob-3-light: #d6eef8;
+  --a1-light: 0.32; --a2-light: 0.28; --a3-light: 0.30;
+
+  --bg-dark: #0c1311;
+  --blob-1-dark: #2a6455; --blob-2-dark: #3a7468; --blob-3-dark: #2d5870;
+  --a1-dark: 0.36; --a2-dark: 0.26; --a3-dark: 0.28;
+
+  --surface: light-dark(rgba(255, 255, 255, 0.839), rgba(18, 29, 26, 0.620));
+  --border: light-dark(#d5e4dc, rgba(210, 232, 222, 0.161));
+  --user-bg-light: #e2f4ea;
+  --user-bg-dark: #172823;
+  --user-border: light-dark(#c4e4d3, #2f4a40);
+  --text: light-dark(#11211b, #ecf3f0);
+  --muted: light-dark(#4e665c, #a0b3ab);
+  --accent-text: light-dark(#0d4f36, #8cd8bc);
+  --cta: light-dark(#157a57, #5cbe9f);
+  --cta-fg: light-dark(#ffffff, #06241b);
+  --pill-on: light-dark(#d3f3e2, #1d332c);
+  --pill-on-ink: light-dark(#0d4f36, #8cd8bc);
+  --pill-on-border: light-dark(transparent, rgba(140, 216, 188, 0.220));
+  --pill-off: light-dark(rgba(255, 255, 255, 0.749), rgba(20, 31, 28, 0.541));
+  --pill-off-border: light-dark(#d5e4dc, #31433d);
+  --pill-off-ink: light-dark(#1e332b, #d2e0da);
+  --busy: light-dark(#fde8e5, #331b1c);
+  --busy-ink: light-dark(#b63322, #ff8f85);
+  --ready: light-dark(#dcfce7, #172b22);
+  --ready-ink: light-dark(#15803d, #86d8b5);
+  --ok: light-dark(#1a7444, #80c9a6);
+  --ctx-start: light-dark(#0ea5a4, #45b8a6);
+  --ctx-end: light-dark(#0ea5a4, #45b8a6);
+  --track: light-dark(#dceae4, #1e2e2a);
+  --dock: light-dark(rgba(255, 255, 255, 0.878), rgba(14, 22, 20, 0.839));
+  --dock-hair: light-dark(#d5e4dc, rgba(210, 232, 222, 0.141));
+}
+
+/* ---- Nordic Glacier: daylight frost ---- */
+:root[data-palette="nordic-glacier"] {
+  --bg-light: #f7f6f4;
+  --blob-1-light: #dae6f4; --blob-2-light: #f1e9d6; --blob-3-light: #eadfef;
+  --a1-light: 0.28; --a2-light: 0.26; --a3-light: 0.28;
+
+  --bg-dark: #100f17;
+  --blob-1-dark: #34497f; --blob-2-dark: #86583f; --blob-3-dark: #5a3f78;
+  --a1-dark: 0.38; --a2-dark: 0.24; --a3-dark: 0.28;
+
+  --surface: light-dark(rgba(255, 253, 250, 0.878), rgba(26, 26, 38, 0.651));
+  --border: light-dark(#e3e4e8, rgba(234, 226, 232, 0.161));
+  --user-bg-light: #edf0f6;
+  --user-bg-dark: #211f2e;
+  --user-border: light-dark(#d6dfee, #433f58);
+  --text: light-dark(#17171f, #f6f3f4);
+  --muted: light-dark(#5c6376, #b2adbe);
+  --accent-text: light-dark(#164ec2, #9cc4fa);
+  --cta: light-dark(#1d63ed, #6ea8f7);
+  --cta-fg: light-dark(#ffffff, #07172e);
+  --pill-on: light-dark(#e3ebf8, #262a45);
+  --pill-on-ink: light-dark(#164ec2, #9cc4fa);
+  --pill-on-border: light-dark(transparent, rgba(156, 196, 250, 0.220));
+  --pill-off: light-dark(#fcfbf8, rgba(27, 27, 40, 0.541));
+  --pill-off-border: light-dark(#e3e4e8, #3f4058);
+  --pill-off-ink: light-dark(#26293a, #e6e2ec);
+  --busy: light-dark(#fee2e2, #331921);
+  --busy-ink: light-dark(#b91c1c, #ff8fa3);
+  --ready: light-dark(#e4f1f6, #122b3b);
+  --ready-ink: light-dark(#0369a1, #7dd3fc);
+  --ok: light-dark(#1a7444, #5fd391);
+  --ctx-start: light-dark(#2563eb, #6ea8f7);
+  --ctx-end: light-dark(#06b6d4, #8ab8f0);
+  --track: light-dark(#e8e8ea, #2a2b3e);
+  --dock: light-dark(rgba(255, 253, 250, 0.878), rgba(16, 16, 26, 0.839));
+  --dock-hair: light-dark(#e3e4e8, rgba(234, 226, 232, 0.141));
+}
+
+/* ---- Sanzo Wada: Spring Breeze (light) / Evening Washi (dark); follows tab and weather ---- */
+:root[data-palette="sanzo-wada"] {
+  --bg-light: #faf8f3;
+  --blob-1-light: #c6e3a6; --blob-2-light: #fac8aa; --blob-3-light: #b9e3d5;
+  --a1-light: 0.50; --a2-light: 0.46; --a3-light: 0.42;
+
+  --bg-dark: #161410;
+  --blob-1-dark: #4a5230; --blob-2-dark: #7a4a32; --blob-3-dark: #3a5244;
+  --a1-dark: 0.36; --a2-dark: 0.25; --a3-dark: 0.26;
+
+  --surface: light-dark(rgba(255, 253, 249, 0.859), rgba(31, 29, 23, 0.651));
+  --border: light-dark(#e6dfd1, rgba(235, 221, 200, 0.161));
+  --user-bg-light: #edf3e4;
+  --user-bg-dark: #2c2c1f;
+  --user-border: light-dark(#d5e2c4, #4c4a33);
+  --text: light-dark(#1d201b, #f7f1e6);
+  --muted: light-dark(#5a5b52, #e0d8c6);
+  --accent-text: light-dark(#28421b, #ccd995);
+  --cta: light-dark(#2e5a36, #b8c97a);
+  --cta-fg: light-dark(#faf8f3, #1c2410);
+  --pill-on: light-dark(#dceac9, #2f351f);
+  --pill-on-ink: light-dark(#28421b, #ccd995);
+  --pill-on-border: light-dark(transparent, rgba(204, 217, 149, 0.220));
+  --pill-off: light-dark(#f4f0e6, rgba(33, 30, 24, 0.541));
+  --pill-off-border: light-dark(#e2dacb, #443f32);
+  --pill-off-ink: light-dark(#2b2e28, #e2d8c6);
+  --busy: light-dark(#fadcd6, #38201b);
+  --busy-ink: light-dark(#a8301f, #f29a85);
+  --ready: light-dark(#e2efe8, #1e2e22);
+  --ready-ink: light-dark(#236347, #9cd2ae);
+  --ok: light-dark(#1a7444, #5fd391);
+  --ctx-start: light-dark(#2a9d8f, #6ab89a);
+  --ctx-end: light-dark(#2a9d8f, #6ab89a);
+  --track: light-dark(#e8e2d5, #2c2a22);
+  --dock: light-dark(rgba(255, 253, 249, 0.878), rgba(24, 21, 16, 0.839));
+  --dock-hair: light-dark(#e6dfd1, rgba(235, 221, 200, 0.141));
+}
+
+/* ---- Studio: Pearl (light) / Obsidian (dark) ---- */
+:root[data-palette="studio"] {
+  --bg-light: #eceef2;
+  --blob-1-light: #cde7e3; --blob-2-light: #f0e3c8; --blob-3-light: #d6dbee;
+  --a1-light: 0.25; --a2-light: 0.22; --a3-light: 0.24;
+
+  --bg-dark: #0d1015;
+  --blob-1-dark: #1a5876; --blob-2-dark: #5e4b2b; --blob-3-dark: #3a3a7a;
+  --a1-dark: 0.32; --a2-dark: 0.22; --a3-dark: 0.26;
+
+  --surface: light-dark(rgba(243, 245, 248, 0.902), rgba(20, 24, 32, 0.690));
+  --border: light-dark(#d5dae3, rgba(226, 230, 237, 0.141));
+  --user-bg-light: #dcebe9;
+  --user-bg-dark: #14262f;
+  --user-border: light-dark(#bbd9d5, #244556);
+  --text: light-dark(#14171f, #f2f5f8);
+  --muted: light-dark(#555d70, #9da7b8);
+  --accent-text: light-dark(#0f5e56, #67e3f2);
+  --cta: light-dark(#0b7a70, #2bc4e4);
+  --cta-fg: light-dark(#ffffff, #041f2c);
+  --pill-on: light-dark(#c4ede4, #142b36);
+  --pill-on-ink: light-dark(#0f5e56, #67e3f2);
+  --pill-on-border: light-dark(transparent, rgba(103, 227, 242, 0.220));
+  --pill-off: light-dark(#f2f4f7, rgba(23, 27, 36, 0.541));
+  --pill-off-border: light-dark(#d2d7e0, #2c3340);
+  --pill-off-ink: light-dark(#1f2430, #d2d8e4);
+  --busy: light-dark(#ffe4e6, #331720);
+  --busy-ink: light-dark(#be123c, #fb7185);
+  --ready: light-dark(#e7f6c5, #222b1c);
+  --ready-ink: light-dark(#3f6212, #cde7b0);
+  --ok: light-dark(#1a7444, #86cba3);
+  --ctx-start: light-dark(#0d9488, #2bc4e4);
+  --ctx-end: light-dark(#0d9488, #2bc4e4);
+  --track: light-dark(#dadfe8, #202733);
+  --dock: light-dark(rgba(243, 245, 248, 0.878), rgba(15, 18, 24, 0.851));
+  --dock-hair: light-dark(#d5dae3, rgba(226, 230, 237, 0.141));
+}
+
+/* ---- Sanzo Wada 4-tab x 6-weather aurora (dark: WadaVol2, light: ThemeSpec tabBlobs + TINT/BASE_MIX/BLOB_MIX) ---- */
+/* Panes */
+:root[data-palette="sanzo-wada"][data-tab="panes"][data-weather="0"] { --bg-dark: #182019; --blob-1-dark: #8ad99a; --blob-2-dark: #1ab294; --blob-3-dark: #bbd268; --bg-light: #faf7ef; --blob-1-light: #cce4a6; --blob-2-light: #fbcbaa; --blob-3-light: #c0e4d1; }
+:root[data-palette="sanzo-wada"][data-tab="panes"][data-weather="1"] { --bg-dark: #1a1f1a; --blob-1-dark: #91ce9c; --blob-2-dark: #43a798; --blob-3-dark: #a4c376; --bg-light: #f8f7f3; --blob-1-light: #c8e4b0; --blob-2-light: #f6ccb3; --blob-3-light: #bce4d9; }
+:root[data-palette="sanzo-wada"][data-tab="panes"][data-weather="2"] { --bg-dark: #1c1d19; --blob-1-dark: #a5bca0; --blob-2-dark: #7c9181; --blob-3-dark: #969b78; --bg-light: #f7f6f2; --blob-1-light: #c8e2b0; --blob-2-light: #f5cbb3; --blob-3-light: #bde2d8; }
+:root[data-palette="sanzo-wada"][data-tab="panes"][data-weather="3"] { --bg-dark: #171e1b; --blob-1-dark: #7fcab8; --blob-2-dark: #40919b; --blob-3-dark: #609e81; --bg-light: #f5f5f2; --blob-1-light: #c4e0b1; --blob-2-light: #f0cab4; --blob-3-light: #b9e0d8; }
+:root[data-palette="sanzo-wada"][data-tab="panes"][data-weather="4"] { --bg-dark: #111912; --blob-1-dark: #5ee388; --blob-2-dark: #22a676; --blob-3-dark: #d6db3e; --bg-light: #f6f4f2; --blob-1-light: #c6deb0; --blob-2-light: #f2c7b4; --blob-3-light: #bcded8; }
+:root[data-palette="sanzo-wada"][data-tab="panes"][data-weather="5"] { --bg-dark: #141510; --blob-1-dark: #99c39a; --blob-2-dark: #437562; --blob-3-dark: #64765a; --bg-light: #f6f5f2; --blob-1-light: #c7e1b0; --blob-2-light: #f3cab3; --blob-3-light: #bce1d7; }
+
+/* Sessions */
+:root[data-palette="sanzo-wada"][data-tab="sessions"][data-weather="0"] { --bg-dark: #171c22; --blob-1-dark: #98c1e4; --blob-2-dark: #428ec8; --blob-3-dark: #6bbdcf; --bg-light: #faf7ef; --blob-1-light: #bcd8eb; --blob-2-light: #c0e3e2; --blob-3-light: #ced3eb; }
+:root[data-palette="sanzo-wada"][data-tab="sessions"][data-weather="1"] { --bg-dark: #1a1e25; --blob-1-dark: #9cb6d1; --blob-2-dark: #5d83ae; --blob-3-dark: #7ca3b7; --bg-light: #f8f7f3; --blob-1-light: #b8d8f3; --blob-2-light: #bce3ea; --blob-3-light: #cbd3f3; }
+:root[data-palette="sanzo-wada"][data-tab="sessions"][data-weather="2"] { --bg-dark: #1c1f22; --blob-1-dark: #abb2ba; --blob-2-dark: #79838f; --blob-3-dark: #8c979f; --bg-light: #f7f6f2; --blob-1-light: #b8d7f1; --blob-2-light: #bde1e8; --blob-3-light: #cad2f1; }
+:root[data-palette="sanzo-wada"][data-tab="sessions"][data-weather="3"] { --bg-dark: #161c22; --blob-1-dark: #89b6d7; --blob-2-dark: #43759f; --blob-3-dark: #52a0ae; --bg-light: #f5f5f2; --blob-1-light: #b5d6f1; --blob-2-light: #b9e0e8; --blob-3-light: #c6d0f1; }
+:root[data-palette="sanzo-wada"][data-tab="sessions"][data-weather="4"] { --bg-dark: #11151e; --blob-1-dark: #7db3f5; --blob-2-dark: #3266c8; --blob-3-dark: #b68eed; --bg-light: #f6f4f2; --blob-1-light: #b7d3f0; --blob-2-light: #bcdde8; --blob-3-light: #c9cef0; }
+:root[data-palette="sanzo-wada"][data-tab="sessions"][data-weather="5"] { --bg-dark: #131417; --blob-1-dark: #a5b6c8; --blob-2-dark: #435875; --blob-3-dark: #5a6678; --bg-light: #f6f5f2; --blob-1-light: #b8d6f0; --blob-2-light: #bce0e7; --blob-3-light: #cad1f0; }
+
+/* Tasks */
+:root[data-palette="sanzo-wada"][data-tab="tasks"][data-weather="0"] { --bg-dark: #1a150c; --blob-1-dark: #f2c75b; --blob-2-dark: #e09a2b; --blob-3-dark: #d2b04c; --bg-light: #faf7ef; --blob-1-light: #f7dc96; --blob-2-light: #fbc9ad; --blob-3-light: #e0e4a8; }
+:root[data-palette="sanzo-wada"][data-tab="tasks"][data-weather="1"] { --bg-dark: #1b170f; --blob-1-dark: #e0c06a; --blob-2-dark: #c48a3a; --blob-3-dark: #b5a05a; --bg-light: #f8f7f3; --blob-1-light: #f2dca0; --blob-2-light: #f6c9b7; --blob-3-light: #dce4b1; }
+:root[data-palette="sanzo-wada"][data-tab="tasks"][data-weather="2"] { --bg-dark: #1a1814; --blob-1-dark: #c9b58a; --blob-2-dark: #8f7f5e; --blob-3-dark: #a3926a; --bg-light: #f7f6f2; --blob-1-light: #f1daa0; --blob-2-light: #f5c8b7; --blob-3-light: #dce2b1; }
+:root[data-palette="sanzo-wada"][data-tab="tasks"][data-weather="3"] { --bg-dark: #171510; --blob-1-dark: #d6b25e; --blob-2-dark: #a8793a; --blob-3-dark: #8e8a55; --bg-light: #f5f5f2; --blob-1-light: #ecd9a2; --blob-2-light: #f0c7b8; --blob-3-light: #d7e0b3; }
+:root[data-palette="sanzo-wada"][data-tab="tasks"][data-weather="4"] { --bg-dark: #140e06; --blob-1-dark: #ffb02e; --blob-2-dark: #e0661f; --blob-3-dark: #ffd84a; --bg-light: #f6f4f2; --blob-1-light: #efd6a1; --blob-2-light: #f2c5b7; --blob-3-light: #dadeb2; }
+:root[data-palette="sanzo-wada"][data-tab="tasks"][data-weather="5"] { --bg-dark: #0f0d09; --blob-1-dark: #c8a869; --blob-2-dark: #7a5a2b; --blob-3-dark: #6f6240; --bg-light: #f6f5f2; --blob-1-light: #efd9a1; --blob-2-light: #f3c8b7; --blob-3-light: #dae1b2; }
+
+/* Stats */
+:root[data-palette="sanzo-wada"][data-tab="stats"][data-weather="0"] { --bg-dark: #1a111c; --blob-1-dark: #e0a6f0; --blob-2-dark: #b44fcf; --blob-3-dark: #f0709f; --bg-light: #faf7ef; --blob-1-light: #e0c6e7; --blob-2-light: #f6c6d0; --blob-3-light: #cec4e7; }
+:root[data-palette="sanzo-wada"][data-tab="stats"][data-weather="1"] { --bg-dark: #1a131d; --blob-1-dark: #cfa3de; --blob-2-dark: #9654b0; --blob-3-dark: #d97b9e; --bg-light: #f8f7f3; --blob-1-light: #dbc7ef; --blob-2-light: #f1c7d8; --blob-3-light: #cbc5ef; }
+:root[data-palette="sanzo-wada"][data-tab="stats"][data-weather="2"] { --bg-dark: #1b1620; --blob-1-dark: #bba8c6; --blob-2-dark: #846b94; --blob-3-dark: #9c7a8c; --bg-light: #f7f6f2; --blob-1-light: #dbc6ee; --blob-2-light: #f0c6d7; --blob-3-light: #cac4ee; }
+:root[data-palette="sanzo-wada"][data-tab="stats"][data-weather="3"] { --bg-dark: #151220; --blob-1-dark: #b69be8; --blob-2-dark: #6a4fb8; --blob-3-dark: #8a6aa8; --bg-light: #f5f5f2; --blob-1-light: #d6c5ed; --blob-2-light: #ebc5d8; --blob-3-light: #c6c3ed; }
+:root[data-palette="sanzo-wada"][data-tab="stats"][data-weather="4"] { --bg-dark: #12081c; --blob-1-dark: #e095ff; --blob-2-dark: #8b2de0; --blob-3-dark: #ff4f8b; --bg-light: #f6f4f2; --blob-1-light: #d9c2ed; --blob-2-light: #eec2d7; --blob-3-light: #c9c0ed; }
+:root[data-palette="sanzo-wada"][data-tab="stats"][data-weather="5"] { --bg-dark: #0e0a12; --blob-1-dark: #cba6d9; --blob-2-dark: #5a3a78; --blob-3-dark: #7c4a66; --bg-light: #f6f5f2; --blob-1-light: #dac5ec; --blob-2-light: #efc5d7; --blob-3-light: #cac4ec; }

@@ -135,6 +135,11 @@ final class StatsLogic {
 
     /** One entry per provider with a window: its tightest window's short text, the blocked ones first. */
     static List<String[]> quotaWorst(JSONArray providers) {
+        return quotaWorst(providers, false);
+    }
+
+    /** Same as {@link #quotaWorst(JSONArray)}, optionally appending paceIndex + ETA when projected to run out before reset. */
+    static List<String[]> quotaWorst(JSONArray providers, boolean includePace) {
         List<String[]> rows = new ArrayList<>();
         for (int i = 0; providers != null && i < providers.length(); i++) {
             JSONObject p = providers.optJSONObject(i);
@@ -145,10 +150,62 @@ final class StatsLogic {
             double rem = w.optDouble("remaining", 0);
             String pct = rem < 10 ? String.format(java.util.Locale.ROOT, "%.1f", rem) : String.valueOf(Math.round(rem));
             String name = ws.length() > 1 ? (w.isNull("label") ? w.optString("key") : w.optString("label")) + " " : "";
-            rows.add(new String[] {p.optString("label"), name + pct + "%" + (p.has("staleAt") ? " stale" : ""), String.valueOf(PaneHeadFormat.quotaTone(rem))});
+            int tone = PaneHeadFormat.quotaTone(rem);
+            String extra = "";
+            if (includePace) {
+                JSONObject pace = w.optJSONObject("pace");
+                if (pace != null && !pace.isNull("paceIndex") && !pace.isNull("etaHours")) {
+                    double idx = pace.optDouble("paceIndex", 0);
+                    double eta = pace.optDouble("etaHours", 0);
+                    if (idx > 1.0 && eta > 0) {
+                        extra = " " + String.format(java.util.Locale.ROOT, "%.1fx", idx) + " ~" + etaLabel(eta);
+                        tone = Math.max(tone, idx > 1.5 ? PaneHeadFormat.BAD : PaneHeadFormat.WARN);
+                    }
+                }
+            }
+            rows.add(new String[] {p.optString("label"), name + pct + "%" + (p.has("staleAt") ? " stale" : "") + extra, String.valueOf(tone)});
         }
         // stable: a healthy provider keeps the server's order behind the blocked ones
         rows.sort((a, b) -> Integer.compare(Integer.parseInt(b[2]), Integer.parseInt(a[2])));
         return rows;
+    }
+
+    static String etaLabel(double hours) {
+        if (hours < 1) return Math.max(1, Math.round(hours * 60)) + "m";
+        if (hours < 48) return Math.round(hours) + "h";
+        return Math.round(hours / 24) + "d";
+    }
+
+    /** "3.2%/h · 1.6x · ETA ~18h · resets in 2d" for the expanded Stats quota meter. */
+    static String paceDetail(JSONObject w, long resets, long now) {
+        List<String> parts = new ArrayList<>();
+        JSONObject pace = w == null ? null : w.optJSONObject("pace");
+        if (pace != null) {
+            double rate = pace.optDouble("pctPerHour", 0);
+            if (rate > 0) parts.add(String.format(java.util.Locale.ROOT, "%.1f%%/h", rate));
+            if (!pace.isNull("paceIndex") && pace.optDouble("paceIndex", 0) > 0) {
+                parts.add(String.format(java.util.Locale.ROOT, "%.1fx", pace.optDouble("paceIndex")));
+            }
+            if (!pace.isNull("etaHours") && pace.optDouble("etaHours", 0) > 0) {
+                parts.add("ETA ~" + etaLabel(pace.optDouble("etaHours")));
+            }
+        }
+        if (resets > 0) parts.add("resets in " + PaneHeadFormat.resetLabel(resets, now));
+        return String.join(" \u00b7 ", parts);
+    }
+
+    /** Top pane contributors ("alpha 75% · beta 25%"), or null when none. */
+    static String paceShares(JSONObject w) {
+        JSONObject pace = w == null ? null : w.optJSONObject("pace");
+        JSONArray shares = pace == null ? null : pace.optJSONArray("paneShares");
+        if (shares == null || shares.length() == 0) return null;
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < Math.min(3, shares.length()); i++) {
+            JSONObject sh = shares.optJSONObject(i);
+            if (sh == null) continue;
+            if (s.length() > 0) s.append(" \u00b7 ");
+            s.append(sh.optString("label")).append(' ').append(sh.optInt("pct")).append('%');
+        }
+        return s.length() > 0 ? s.toString() : null;
     }
 }

@@ -114,8 +114,8 @@
 html, body { height: 100%; }
 /* A column so the quota bar takes its own row under whichever screen is open instead of floating over its composer or nav. */
 #root { height: 100dvh; display: flex; flex-direction: column; }
-/* The bar sits below the nav and the composer, so it owns the bottom inset (--safe-bottom-outer keeps the real value) and they must not pad for it twice. */
-#root:has(> .quota-bar) { --safe-bottom: 0px; }
+/* The bottom PC status strip sits below the nav and the composer, so it owns the bottom inset (--safe-bottom-outer keeps the real value) and they must not pad for it twice. */
+#root:has(> .system-bar) { --safe-bottom: 0px; }
 body {
   margin: 0;
   background-color: var(--bg);
@@ -140,9 +140,9 @@ button {
 button:active { transform: scale(0.98); }
 button:disabled { opacity: 0.5; }
 button.primary {
-  background: var(--accent-grad);
-  border-color: color-mix(in oklab, var(--accent) 75%, white 25%);
-  color: var(--accent-fg);
+  background: var(--cta, var(--accent-grad));
+  border-color: var(--cta, color-mix(in oklab, var(--accent) 75%, white 25%));
+  color: var(--cta-fg, var(--accent-fg));
   font-weight: 600;
   box-shadow: var(--glow);
 }
@@ -197,7 +197,7 @@ a { color: var(--accent-text); }
 .bottom-nav a svg { width: 24px; height: 24px; }
 .bottom-nav a[aria-current="page"] { color: var(--accent-text); font-weight: 600; }
 .bottom-nav a[aria-current="page"] svg { filter: drop-shadow(0 0 8px color-mix(in oklab, var(--accent) calc(45% * var(--k, 1)), transparent)); }
-.bottom-nav .count { position: absolute; transform: translate(14px, -14px); background: var(--warn); color: #111; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 18px; padding: 0 5px; text-align: center; }
+.bottom-nav .count { position: absolute; transform: translate(14px, -14px); background: var(--warn); color: light-dark(#fff, #111); border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 18px; padding: 0 5px; text-align: center; }
 .bottom-nav .tab { position: relative; display: contents; }
 .notice { color: var(--muted); text-align: center; padding: 32px 8px; }
 .retry-hint { color: var(--muted); font-size: 12px; margin-top: 8px; }

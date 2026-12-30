@@ -71,10 +71,10 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     private TextView emptyText;
     private Button showShells;
     private StewardDesk desk;
-    private SystemStripView system;
     private PaneListBar bar;
     private BulkModelView bulk;
     private AttentionPopup popup;
+    private String lastBackend;
 
     PanesScreen(Activity host, Palette p, Consumer<String> openPane, Runnable badgeChanged) {
         this(host, p, openPane, badgeChanged, null);
@@ -163,20 +163,22 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         Speaker.release();
     }
 
+    /** Called by the global bottom PC strip after reading /api/system so the pty notice stays current. */
+    void setBackend(String backend) {
+        lastBackend = backend;
+        if (ptyNote != null) ptyNote.setVisibility("pty".equals(backend) ? View.VISIBLE : View.GONE);
+    }
+
     @Override
     protected void header() {
         if (desk != null) desk.shutdown();
         PaneListSwipe swipe = new PaneListSwipe(host, this::swiped);
         column.addView(swipe, UiKit.wide(host, 0));
-        system = new SystemStripView(host, p, backend -> {
-            ptyNote.setVisibility("pty".equals(backend) ? View.VISIBLE : View.GONE);
-        });
-        swipe.addView(system.view, UiKit.wide(host, 4));
         desk = new StewardDesk(host, p, hooks);
         desk.view.setVisibility(View.GONE);
         swipe.addView(desk.view, UiKit.wide(host, 8));
         ptyNote = UiKit.text(host, "Panes run inside this dashboard: tmux is not installed. They stop when it restarts, and no desktop terminal can attach. Install tmux to keep panes across restarts.", 13, p.warn, false);
-        ptyNote.setVisibility(View.GONE);
+        ptyNote.setVisibility("pty".equals(lastBackend) ? View.VISIBLE : View.GONE);
         swipe.addView(ptyNote, UiKit.wide(host, 8));
         bar = new PaneListBar(host, p, filter, new PaneListBar.Host() {
             @Override
@@ -299,7 +301,6 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         PaneListFilter.Result r = filter.apply(panes, showAll);
         last = r;
         loading.setVisibility(loaded ? View.GONE : View.VISIBLE);
-        system.poll(now);
         bulk.update(r.visible);
         boolean anyAgent = false;
         for (PaneInfo pane : panes) anyAgent |= pane.agent != null;
