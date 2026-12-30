@@ -21,6 +21,7 @@ import { newestKey, readNewest } from "./explorer-newest.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
 import { messageKey, moveAll, moveFile, stagedCount, type GitMove } from "./git-stage.ts";
+import { finishSubject, subjectPath } from "./git-subject.ts";
 import { syncFor, type GitSync } from "./git-sync.ts";
 import type { GitBranch } from "../web/src/types/git.ts";
 import type { ReplyMode } from "../web/src/replyMode.ts";
@@ -1112,6 +1113,16 @@ export class App {
 
   /** The commit message being typed: Enter commits what is staged with it, Esc keeps the screen as it was. */
   private async commitMessageKey(m: Extract<Mode, { k: "git" }>, k: string): Promise<void> {
+    if (k === "tab") {
+      const line = m.msg ?? "";
+      const r = await this.run(() => this.api.get<{ subjects: string[] }>(subjectPath(m.id, line)));
+      if (!r || this.mode !== m || m.msg !== line) return; // a key typed meanwhile wins over the answer
+      const done = finishSubject(line, r);
+      m.msg = done.text;
+      if (done.note) this.say(done.note, true);
+      else this.redraw();
+      return;
+    }
     const { text, step } = messageKey(m.msg ?? "", k);
     m.msg = text;
     if (step === "cancel") m.msg = undefined;

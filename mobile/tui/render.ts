@@ -272,7 +272,7 @@ export function renderApp(app: App, spare = 0): string[] {
     const typed = m.msg !== undefined ? inputRows(`commit message: ${m.msg}`, w) : [];
     lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...rows.slice(0, body - 1 - typed.length), ...typedLines(typed, w)];
     hint = m.msg !== undefined
-      ? "Enter commit the staged files · Esc cancel"
+      ? "Enter commit the staged files · Tab finish from earlier subjects · Esc cancel"
       : `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ Enter diff · s/a/u stage"} · c commit · r read again · q back · l log · d docs · B branches · p/P/f sync`;
   } else if (m.k === "docs") {
     const doc = m.doc;
