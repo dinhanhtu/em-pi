@@ -23,6 +23,7 @@ import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion
 import { messageKey, moveAll, moveFile, stagedCount, type GitMove } from "./git-stage.ts";
 import { syncFor, type GitSync } from "./git-sync.ts";
 import type { GitBranch } from "../web/src/types/git.ts";
+import type { ReplyMode } from "../web/src/replyMode.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
 import { attachFile, attachKey, recentPictures, startAttach, withAttached, type AttachBox } from "./attach.ts";
@@ -50,6 +51,7 @@ import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { exportSession } from "./copy-session.ts";
 import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
+import { modeChip, modeSaid, nextMode, REPLY_MODE_KEY, sentText } from "./reply-mode.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
@@ -228,6 +230,7 @@ export class App {
   edit: ((text: string, file: string) => Promise<string>) | null = null; // the person's editor; only a real terminal has one
   private wording: { owner: object; pick: WordingPick } | null = null; // the tone row open under a message box
   private lastTone: Tone = DEFAULT_TONE;
+  private replyModes = new Map<string, ReplyMode>(); // the answer style chosen with Ctrl-O, by pane
   private checked: { owner: object; issues: WordingIssue[] } | null = null; // the issue rows open under a message box
   private atProjects: AtProject[] | null = null; // read when the first @ is typed in a message box, then kept
   private atAsked = false; // the read is under way or failed, so each key typed meanwhile does not start another
@@ -382,6 +385,11 @@ export class App {
   /** The agent in a pane, if any: only those have a transcript, as only those show the phone's Transcript button. */
   paneAgent(id: string): string | null {
     return this.panes.find((p) => p.paneId === id)?.agent ?? null;
+  }
+
+  /** The chip a pane's message box hint starts with, saying the style its next message carries. */
+  modeChip(id: string): string {
+    return this.paneAgent(id) ? modeChip(this.replyModes.get(id)) : "";
   }
 
   /** The panes the Panes list shows: the agent filter, the project picked with `[` and `]`, then the search words. */
@@ -997,6 +1005,14 @@ export class App {
     const step = this.editBox(m, k);
     const pane = m.back?.k === "pane" ? m.back.id : null;
     if (step.out === "send" && pane && step.text.trim() && (await this.run(() => this.api.post(`/api/panes/${pane}/send`, { text: step.text })))) this.say("Sent to the pane.");
+  }
+
+  /** Ctrl-O in a pane's message box: the next answer style, kept for that pane. */
+  private setReplyMode(id: string): void {
+    const mode = nextMode(this.replyModes.get(id));
+    if (mode) this.replyModes.set(id, mode);
+    else this.replyModes.delete(id);
+    this.say(modeSaid(mode));
   }
 
   /** A line typed in a pane at a shell prompt is a command for it, as the phone's Run a command box; a refused one stays in the box. */
@@ -1708,12 +1724,13 @@ export class App {
     if (m.typing !== null) {
       if (await this.wordingKey(m, k)) return;
       if (this.atKey(m, k)) return;
+      if (k === REPLY_MODE_KEY && this.paneAgent(m.id)) return this.setReplyMode(m.id);
       const step = this.editBox(m, k);
       if (step.out === "send") {
         let sent = false;
         if (step.text.trim() && !(await this.forward(m, step.text))) {
           if (isShellPane(this.panes, m.id)) await this.runCommand(m, step.text);
-          else sent = !!(await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: step.text })));
+          else sent = !!(await this.run(() => this.api.post(`/api/panes/${id}/send`, { text: sentText(step.text, this.replyModes.get(m.id)) })));
         }
         if (!(sent && (await this.leaveAfterSend(m)))) await this.peek();
       }

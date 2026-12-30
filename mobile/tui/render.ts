@@ -138,7 +138,7 @@ export function renderApp(app: App, spare = 0): string[] {
           : m.attach
             ? attachHint(m.attach)
             : m.typing !== null
-              ? tones ? tones.hint : editHint(m.ed ?? newEdit(m.typing))
+              ? tones ? tones.hint : app.modeChip(m.id) + editHint(m.ed ?? newEdit(m.typing))
               : m.ask?.typing != null
                 ? answer.replace(/ · $/, "")
                 : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${waiting ? " · o waiting pane" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later · N/U/R new/resume/restart · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
