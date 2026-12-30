@@ -26,6 +26,8 @@ final class ConsoleRunCard {
 
         void pin(String id, boolean pinned);
 
+        void label(String id, String label);
+
         void remove(String id);
 
         void stop(String id);
@@ -43,6 +45,7 @@ final class ConsoleRunCard {
         Card card = new Card(host);
         int state = r.running() ? p.accent : r.exit == 0 ? p.ok : p.bad;
         card.style(p, state, r.running() ? 0.16f : 0.10f, false);
+        if (!r.label.isEmpty()) card.body.addView(UiKit.text(host, r.label, 15, p.text, true), UiKit.wide(host, 0));
         TextView command = UiKit.text(host, "$ " + r.command, 14, p.text, true);
         command.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         command.setTextIsSelectable(true);
@@ -105,6 +108,7 @@ final class ConsoleRunCard {
         bs.add(UiKit.button(host, p, "Rerun", UiKit.PLAIN, v -> a.rerun(r.command)));
         bs.add(UiKit.button(host, p, "Edit", UiKit.PLAIN, v -> a.edit(r.command)));
         bs.add(UiKit.button(host, p, r.pinned ? "Unpin" : "Pin", UiKit.PLAIN, v -> a.pin(r.id, !r.pinned)));
+        bs.add(UiKit.button(host, p, r.label.isEmpty() ? "Label" : "Rename", UiKit.PLAIN, v -> ConsoleLabel.ask(host, p, r.label, text -> a.label(r.id, text))));
         if (!r.running()) bs.add(UiKit.button(host, p, "Remove", UiKit.PLAIN, v -> a.remove(r.id)));
         HorizontalScrollView scroll = new HorizontalScrollView(host);
         scroll.setHorizontalScrollBarEnabled(false);

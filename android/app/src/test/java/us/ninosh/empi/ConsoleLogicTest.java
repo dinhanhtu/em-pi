@@ -93,4 +93,14 @@ public class ConsoleLogicTest {
     public void copyDropsColourCodes() {
         assertEquals("fail ok", ConsoleLogic.plain("\u001b[31mfail\u001b[0m ok"));
     }
+
+    @Test
+    public void aRunKeepsItsNameAndNamingItSendsOneLine() throws Exception {
+        String named = "{\"id\":\"aaaaaaa3\",\"command\":\"make\",\"started\":1,\"ended\":2,\"exit\":0,\"output\":\"\",\"label\":\"nightly build\",\"pinned\":false,\"shortened\":false}";
+        assertEquals("nightly build", new ConsoleLogic.Run(new JSONObject(named)).label);
+        assertEquals("", new ConsoleLogic.Listing(LIST).runs.get(0).label);
+        assertEquals("say \"hi\"", new JSONObject(ConsoleLogic.labelBody("say \"hi\"")).getString("label"));
+        assertEquals("", new JSONObject(ConsoleLogic.labelBody("")).getString("label"));
+        assertEquals(80, ConsoleLogic.MAX_LABEL);
+    }
 }

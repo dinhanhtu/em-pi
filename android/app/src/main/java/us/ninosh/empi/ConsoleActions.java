@@ -78,6 +78,12 @@ final class ConsoleActions implements ConsoleRunCard.Actions {
     }
 
     @Override
+    public void label(String id, String label) {
+        String at = ctx.base();
+        write(() -> NativeApi.post(host, at + "/" + id + "/label", ConsoleLogic.labelBody(label)));
+    }
+
+    @Override
     public void remove(String id) {
         String at = ctx.base();
         write(() -> NativeApi.delete(host, at + "/" + id));

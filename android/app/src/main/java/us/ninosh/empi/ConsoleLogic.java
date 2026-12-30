@@ -15,6 +15,8 @@ import java.util.Locale;
 final class ConsoleLogic {
     static final String LAST_KEY = "em-pi.global-console.project";
     static final int MAX_COMMAND = 4000;
+    /** The server refuses a longer name for a run. */
+    static final int MAX_LABEL = 80;
     private static final int MAX_ASK = 4000;
     /** Short pieces a phone keyboard makes awkward to type (web SNIPPETS). */
     static final String[] SNIPPETS = {"|", "/", "~", "-", "--", "&&", ">", "$", "*", "\"", "'", ".", "../", "2>&1"};
@@ -31,6 +33,7 @@ final class ConsoleLogic {
         final String output;
         final boolean pinned;
         final boolean shortened;
+        final String label;
 
         Run(JSONObject o) throws JSONException {
             id = o.getString("id");
@@ -41,6 +44,7 @@ final class ConsoleLogic {
             output = o.optString("output", "");
             pinned = o.optBoolean("pinned");
             shortened = o.optBoolean("shortened");
+            label = o.optString("label", "");
         }
 
         boolean running() {
@@ -152,6 +156,10 @@ final class ConsoleLogic {
 
     static String pinBody(boolean pinned) throws JSONException {
         return new JSONObject().put("pinned", pinned).toString();
+    }
+
+    static String labelBody(String label) throws JSONException {
+        return new JSONObject().put("label", label).toString();
     }
 
     /** "3.2 s" under a minute (one decimal under 10), then "1m 05s". */

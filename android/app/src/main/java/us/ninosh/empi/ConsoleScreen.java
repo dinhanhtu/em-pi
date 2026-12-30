@@ -17,7 +17,7 @@ import java.util.Set;
 
 /**
  * The global Console (web GlobalConsole.tsx): a project folder, a command box and the runs below it, newest first, since the
- * box is above them, completing from the host's shell history. Terminal, find, share link, labels and uploads stay on the dashboard; a pane's own Console too.
+ * box is above them, completing from the host's shell history. A run can be named. Terminal, share link and uploads stay on the dashboard; a pane's own Console too.
  */
 final class ConsoleScreen extends PollingScreen {
     private static final long PERIOD_MS = 1000;
