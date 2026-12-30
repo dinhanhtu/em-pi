@@ -138,7 +138,7 @@ export type Mode =
   | ({ k: "projects" } & ProjectsState)
   | ({ k: "console"; back: Mode } & ConsoleState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
-  | ({ k: "steward"; id: string | null; title: string; from: number; at?: number; asking?: { text: string } } & StewardReport)
+  | ({ k: "steward"; id: string | null; title: string; from: number; at?: number; asking?: { text: string }; naming?: Renaming } & StewardReport)
   | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
@@ -2290,6 +2290,19 @@ export class App {
   }
 
   private async stewardKey(m: Extract<Mode, { k: "steward" }>, k: string): Promise<void> {
+    if (m.naming) {
+      const r = m.naming;
+      const done = renameKey(r, k);
+      if (done !== "typing") m.naming = undefined;
+      if (done === "save") {
+        await this.saveName(r);
+        const p = this.panes.find((x) => x.paneId === r.id);
+        if (p) m.title = p.name ?? p.cwd.split("/").pop() ?? p.paneId; // as openPane titles it, so Esc back shows the new name
+      }
+      return this.redraw();
+    }
+    const named = m.id === null ? undefined : this.panes.find((p) => p.paneId === m.id);
+    if (k === "n" && named) return void ((m.naming = startRename(named)), this.redraw());
     if (m.asking) {
       const step = askBoxKey(m.asking, k);
       if (step === "typing") return;
