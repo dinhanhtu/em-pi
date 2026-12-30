@@ -371,6 +371,8 @@ export class App {
     if ("error" in r) return this.say(r.error, true);
     copyToClipboard(r.text);
     this.say(r.note);
+  }
+
   /** True when `msg` says pane `id` is gone for good: if it is still the open pane the list opens, re-read so the pane leaves it. */
   private leaveGone(id: string, msg: string): boolean {
     const note = goneNote(msg);
