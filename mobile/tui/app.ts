@@ -56,6 +56,7 @@ import { modeChip, modeSaid, nextMode, REPLY_MODE_KEY, sentText } from "./reply-
 import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
+import { canResume, resumeAsk, resumePath } from "./resume-read.ts";
 import { paneSession } from "./pane-transcript.ts";
 import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
@@ -514,12 +515,26 @@ export class App {
   private resume(): void {
     const s = listedSessions(this.sessions, this.filter.sessions)[this.sel.sessions];
     if (!s) return;
-    const running = this.panes.find((p) => p.agent === s.agent && projectOf(p.cwd) === s.project);
-    const label = s.title || s.project;
-    const prompt = running
-      ? `${s.agent} already runs in ${running.paneId}. Resume "${label}" in another pane? (y/n)`
-      : `Resume "${label}" in ${s.agent}? (y/n)`;
-    this.startPane(prompt, `/api/sessions/${encodeURIComponent(s.id)}/resume`, {}, (id) => `Resumed ${s.agent} in pane ${id}.`);
+    this.startPane(resumeAsk(s.title || s.project, s, this.panes), resumePath(s.id), {}, (id) => `Resumed ${s.agent} in pane ${id}.`);
+  }
+
+  /** `R` in a session's transcript: a session already open in a pane just opens it (the phone shows Open pane instead of Resume); otherwise ask, start it and open the new pane. */
+  private async resumeRead(m: Extract<Mode, { k: "read" }>): Promise<void> {
+    if (this.openSessions.has(m.id)) return this.openSessionPane(m.id);
+    const s = this.sessions.find((x) => x.id === m.id);
+    this.mode = {
+      k: "confirm",
+      back: m,
+      text: resumeAsk(m.title, s, this.panes),
+      run: async () => {
+        const r = await this.run(() => this.api.post<{ paneId: string }>(resumePath(m.id), {}));
+        if (!r) return;
+        await this.poll();
+        const p = this.panes.find((x) => x.paneId === r.paneId);
+        if (!p) return void ((this.tab = "panes"), (this.mode = { k: "list" }), this.say(`Resumed in pane ${r.paneId}.`));
+        await this.openPane(p);
+      },
+    };
   }
 
   private closeSelected(): void {
@@ -828,6 +843,7 @@ export class App {
     else if (k === "p" && !m.back) await this.openSessionPane(m.id);
     else if (k === "s") await this.openSubAgents(m);
     else if ((k === "h" || k === "H") && m.back?.k === "pane") this.handoverPane(m, k === "h" ? 0 : 1);
+    else if (k === "R" && canResume(m.back)) await this.resumeRead(m);
     else if (k === "y") await this.copySession(m);
     else if (k === "r") await this.runCode(m);
     else if (k === "t") await this.askJump(m);

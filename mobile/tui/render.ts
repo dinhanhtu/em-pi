@@ -24,6 +24,7 @@ import { modelOptionsRow } from "./model-complete.ts";
 import { bulkPrompt } from "./bulk-model.ts";
 import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
+import { canResume } from "./resume-read.ts";
 import { afterSendHint } from "./after-send.ts";
 import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
@@ -262,7 +263,7 @@ export function renderApp(app: App, spare = 0): string[] {
     lines = [head, ...win.rows, ...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? tones.rows.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium))];
     hint = m.jump ? JUMP_HINT : m.typing != null
       ? tones ? tones.hint : editHint(m.ed ?? newEdit(m.typing))
-      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""} · t jump to a time · s sub-agents · y copy all · r run a code block${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;
+      : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${canResume(m.back) && !openHere ? " · R resume" : ""} · t jump to a time · s sub-agents · y copy all · r run a code block${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;
   } else if (m.k === "git") {
     const win = scrollSlice(app.gitText(m), m.from, body - 1);
     m.from = win.from;
