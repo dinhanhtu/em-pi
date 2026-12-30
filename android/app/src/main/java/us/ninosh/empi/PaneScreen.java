@@ -92,6 +92,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
     private final Poll badgePoll = new Poll(BADGE_MS);
     private final Poll ghostPoll = new Poll(GHOST_MS);
     private final Runnable tick = this::tick;
+    private final java.util.function.Consumer<String> toConsole = this::sendToConsole;
     private final PaneScreenTray.State tray = new PaneScreenTray.State();
 
     private final PaneListSwipe root;
@@ -170,6 +171,7 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         this.base = "/api/panes/" + android.net.Uri.encode(id);
         this.order = order;
         this.hooks = hooks;
+        ConsoleDraft.target(toConsole);
         mini = PaneMini.on(host);
         int pad = UiKit.dp(host, 10);
         root = new PaneListSwipe(host, this::swiped);
@@ -324,9 +326,16 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         agentSlot.addView(agentControls.view());
     }
 
+    /** A reply's Run: the command waits for this pane's Console, which opens over the page. */
+    private void sendToConsole(String code) {
+        ConsoleDraft.stash(id, code);
+        hooks.dashboard("console/" + id);
+    }
+
     /** The page is replaced: everything it listened to or held is let go. */
     void release() {
         released = true;
+        ConsoleDraft.release(toConsole);
         hide();
         steward.release();
         if (agentControls != null) agentControls.release();

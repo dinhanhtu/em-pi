@@ -113,6 +113,8 @@ final class ConsoleScreen extends PollingScreen {
         folded.clear();
         sending = false;
         build();
+        String waiting = ConsoleDraft.take(id);
+        if (waiting != null) box.put(waiting);
     }
 
     private void say(String problem) {

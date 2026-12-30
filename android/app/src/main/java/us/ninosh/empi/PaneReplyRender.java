@@ -198,7 +198,7 @@ final class PaneReplyRender {
         return scroll;
     }
 
-    /** The code and, under it, Copy code: a command in a reply reaches the clipboard without selecting text on a phone. */
+    /** The code and, under it, Run (in a pane's own reply: into its Console's input line, nothing runs yet) and Copy code. */
     private View code(String text) {
         LinearLayout box = UiKit.column(host);
         box.addView(mono(text, 12));
@@ -206,6 +206,7 @@ final class PaneReplyRender {
         if (copy != null) {
             LinearLayout foot = UiKit.row(host);
             foot.setGravity(Gravity.END);
+            if (pane != null && ConsoleDraft.ready()) foot.addView(UiKit.button(host, p, "Run", UiKit.PLAIN, v -> ConsoleDraft.run(copy)));
             foot.addView(PaneReplyCopy.button(host, p, "Copy code", () -> copy));
             box.addView(foot);
         }
