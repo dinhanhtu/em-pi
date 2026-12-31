@@ -34,9 +34,9 @@
     radial-gradient(80% 64% at 48% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-light) calc(var(--a3-light) * 100% * var(--k, 1)), transparent), transparent 70%),
     linear-gradient(150deg var(--in-oklab), color-mix(in srgb, var(--blob-1-light) 16%, var(--bg-light)) 0%, var(--bg-light) 50%, color-mix(in srgb, var(--blob-3-light) 14%, var(--bg-light)) 100%);
 
-  /* Softened dark rim; light mode clears it in favor of the 1px tinted border + light shadow. */
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24);
+  /* Flat frosted look: crisp 1px borders and zero drop shadow across all pages and themes. */
+  --glass-highlight: none;
+  --shadow-card: none;
   --backdrop: var(--backdrop-dark);
   --user-bg: var(--user-bg-dark);
   --warn: light-dark(#774c09, #ffb037);
@@ -47,7 +47,7 @@
   --backdrop: var(--backdrop-light);
   --user-bg: var(--user-bg-light);
   --glass-highlight: none;
-  --shadow-card: 0 6px 20px -8px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-card: none;
 }
 
 @media (prefers-color-scheme: light) {
@@ -55,7 +55,7 @@
     --backdrop: var(--backdrop-light);
     --user-bg: var(--user-bg-light);
     --glass-highlight: none;
-    --shadow-card: 0 6px 20px -8px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --shadow-card: none;
   }
 }
 

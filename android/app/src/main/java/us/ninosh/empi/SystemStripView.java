@@ -165,7 +165,7 @@ final class SystemStripView {
         bar.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.setGravity(Gravity.CENTER);
         bar.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 4), UiKit.dp(host, 12), UiKit.dp(host, 4));
-        bar.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+        bar.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 0.3f, 14));
         bar.setContentDescription("PC status: " + s + ". " + (open ? "Hide the host details" : "Show battery, CPU, RAM and disk"));
         bar.setOnClickListener(v -> {
             open = !open;
@@ -174,7 +174,7 @@ final class SystemStripView {
         if (open) {
             LinearLayout panel = UiKit.column(host);
             panel.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 8), UiKit.dp(host, 12), UiKit.dp(host, 8));
-            panel.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+            panel.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 0.3f, 14));
             rows(panel);
             if (openPc != null) panel.addView(UiKit.button(host, p, "Open This PC", UiKit.PLAIN, v -> {
                 open = false;

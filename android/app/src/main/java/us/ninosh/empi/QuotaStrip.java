@@ -71,9 +71,9 @@ final class QuotaStrip {
         return s.toString();
     }
 
-    /** The strip is frosted like the dock above it: the sheet colour and the theme's hairline. */
+    /** The strip is frosted like the dock above it: the sheet colour and a 1px hairline. */
     private void frost() {
-        box.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+        box.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 0.3f, 14));
     }
 
     void relook(Palette next) {

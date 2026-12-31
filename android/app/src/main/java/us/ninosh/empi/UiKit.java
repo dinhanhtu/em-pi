@@ -71,7 +71,7 @@ final class UiKit {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
         d.setCornerRadius(dp(ctx, radiusDp));
-        if (strokeDp > 0) d.setStroke(Math.max(1, dp(ctx, strokeDp)), stroke);
+        if (strokeDp > 0) d.setStroke(strokeDp <= 1f ? 1 : Math.max(1, dp(ctx, strokeDp)), stroke);
         return d;
     }
 
@@ -97,7 +97,7 @@ final class UiKit {
         if (p.k <= 0) return shape(ctx, p.surface, p.border, 1, radiusDp);
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {p.wash(hue, wash), p.surface});
         d.setCornerRadius(dp(ctx, radiusDp));
-        d.setStroke(dp(ctx, 1), Palette.mix(hue, p.surface, 0.45f));
+        d.setStroke(1, Palette.mix(hue, p.surface, 0.45f));
         return d;
     }
 

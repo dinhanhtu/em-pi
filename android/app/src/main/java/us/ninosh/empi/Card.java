@@ -1,7 +1,6 @@
 package us.ninosh.empi;
 
 import android.content.Context;
-import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
@@ -55,37 +54,23 @@ final class Card extends LinearLayout {
             bg.setColor(fill);
         }
         bg.setCornerRadius(UiKit.dp(ctx, 20));
-        bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : p.border);
+        bg.setStroke(loud ? Math.max(1, UiKit.dp(ctx, 1)) : 1, loud ? Palette.mix(state, fill, 0.85f) : p.border);
         setBackground(bg);
         sheen(p, 20, loud);
         edge(p, state, fill, loud);
     }
 
     /**
-     * The light on a dark glass card: a sheen from the top edge and a rim bright at the top left, quieter on a theme's dark
-     * variant. A white sheen would vanish on a pale ground, so a light theme's card has a low-alpha shadow under its hairline
-     * instead (the outline's own alpha, since the fill is translucent and a full-strength shadow would show through it).
+     * Flat frosted light on dark glass cards with a 1px specular rim; no drop shadow on any theme so every page reads flat.
      */
     private void sheen(Palette p, float radiusDp, boolean loud) {
         Context ctx = getContext();
         float r = UiKit.dp(ctx, radiusDp);
         boolean lit = p.glass && (p.theme == null || p.theme.dark);
         float strength = loud ? 0.5f : 1f;
-        int rim = Math.max(1, UiKit.dp(ctx, 1));
-        setForeground(!lit ? null : p.theme != null ? GlassSheen.soft(r, rim, strength) : new GlassSheen(r, rim, strength));
-        boolean raised = p.theme != null && !p.theme.dark;
-        setElevation(raised ? UiKit.dp(ctx, 3.5f) : 0f);
-        setOutlineProvider(raised ? shadow(r) : ViewOutlineProvider.BACKGROUND);
-    }
-
-    private static ViewOutlineProvider shadow(float radius) {
-        return new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-                outline.setAlpha(0.22f);
-            }
-        };
+        setForeground(!lit ? null : p.theme != null ? GlassSheen.soft(r, 1f, strength) : new GlassSheen(r, 1f, strength));
+        setElevation(0f);
+        setOutlineProvider(ViewOutlineProvider.BACKGROUND);
     }
 
     /** A one-line translucent strip with fully rounded ends and no state edge (the system and steward rows under the top bar). */
@@ -99,7 +84,7 @@ final class Card extends LinearLayout {
     }
 
     /**
-     * A pane's card: a green wash at the top that darkens toward the bottom, a lime hairline and a crisp edge in the pane's
+     * A pane's card: a green wash at the top that darkens toward the bottom, a 1px hairline and a crisp edge in the pane's
      * state colour. `loud` (the pane needs the person) swaps the hairline for a coloured border.
      */
     void pane(Palette p, int state, boolean loud) {
@@ -115,17 +100,14 @@ final class Card extends LinearLayout {
         }
         bg.setCornerRadius(UiKit.dp(ctx, 22));
         int hairline = p.k > 0 ? Palette.mix(p.accent, fill, 0.32f) : p.border;
-        bg.setStroke(Math.max(1, UiKit.dp(ctx, loud ? 1.5f : 1)), loud ? Palette.mix(state, fill, 0.85f) : hairline);
+        bg.setStroke(loud ? Math.max(1, UiKit.dp(ctx, 1)) : 1, loud ? Palette.mix(state, fill, 0.85f) : hairline);
         setBackground(bg);
         sheen(p, 22, loud);
-        edge(p, state, fill, true);
+        edge(p, state, fill, loud);
     }
 
     private void edge(Palette p, int state, int fill, boolean loud) {
-        GradientDrawable bar = new GradientDrawable();
-        bar.setColor(loud ? state : Palette.mix(state, fill, p.k));
-        bar.setCornerRadius(UiKit.dp(getContext(), 2));
-        stripe.setBackground(bar);
-        stripe.setVisibility(p.k > 0 ? VISIBLE : GONE);
+        stripe.setVisibility(p.k > 0 || loud ? VISIBLE : GONE);
+        stripe.setBackground(UiKit.shape(getContext(), state, state, 0, 2));
     }
 }

@@ -26,7 +26,7 @@ final class BottomDock {
     /** `selected` is one of the tab constants; `panes` is how many panes wait for the person; `accent` colours the open tab. */
     BottomDock(Activity host, Palette p, int selected, int panes, int accent, Pick pick) {
         view = UiKit.row(host);
-        view.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 24));
+        view.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 0.3f, 24));
         int pad = UiKit.dp(host, 4);
         view.setPadding(pad, pad, pad, pad);
         for (int i = 0; i < LABEL.length; i++) {
