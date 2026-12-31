@@ -129,7 +129,7 @@ function Screens({ route, panes }: { route: Route; panes: Polled<Pane[]> }) {
         <button className="icon-btn" data-track="Monitor" aria-label="Monitor: every pane, resources, issues and tomorrow's plan" title="Monitor" onClick={() => go("#/monitor")}><GaugeIcon /></button>
         <AlertsButton held={held} snoozed={snoozed} onSnooze={() => setSnoozeOpen(!snoozeOpen)} />
         <LookButton />
-        <MoreMenu inbox={inbox} inboxLabel={inboxText} onMessage={setNote} />
+        <MoreMenu onMessage={setNote} />
       </header>
       <main className="content" ref={place}>
         <OfflineNote />
