@@ -136,16 +136,24 @@ final class LensBubble {
         return Math.max(UiKit.dp(host, 8), Math.min(top, contentHeight() - UiKit.dp(host, HEIGHT_DP) - UiKit.dp(host, 8)));
     }
 
+    /** The vertical twin of {@link #clampFocusLeft}: the lens may look at the screen's top and bottom edges. */
+    private int clampFocusTop(int top) {
+        int h = UiKit.dp(host, HEIGHT_DP);
+        int margin = UiKit.dp(host, 8);
+        int past = margin + Math.round(h / 2f * (1 - 1f / zoom));
+        return Math.max(margin - past, Math.min(top, contentHeight() - h - margin + past));
+    }
+
     /** The place the pill was left at ("left:top" in dp), else the middle of the screen. */
     private void restore() {
         String saved = PaneListPrefs.text(host, KEY, "");
         if (saved.matches("-?\\d+:\\d+")) {
             String[] xy = saved.split(":");
             pillLeft = clampFocusLeft(UiKit.dp(host, Integer.parseInt(xy[0])));
-            pillTop = clampTop(UiKit.dp(host, Integer.parseInt(xy[1])));
+            pillTop = clampFocusTop(UiKit.dp(host, Integer.parseInt(xy[1])));
         } else {
             pillLeft = (contentWidth() - pillWidth()) / 2;
-            pillTop = clampTop((contentHeight() - UiKit.dp(host, HEIGHT_DP)) / 2);
+            pillTop = clampFocusTop((contentHeight() - UiKit.dp(host, HEIGHT_DP)) / 2);
         }
     }
 
@@ -179,13 +187,14 @@ final class LensBubble {
         if (dotX >= 0) fit(dot, size, size, Gravity.TOP | Gravity.START, dotX - size / 2, 0, top);
         else fit(dot, size, size, Gravity.TOP | (dotLeft ? Gravity.START : Gravity.END), dotLeft ? edge : 0, dotLeft ? 0 : edge, top);
         if (pill == null) return;
-        fit(pill, pillWidth(), UiKit.dp(host, HEIGHT_DP), Gravity.TOP | Gravity.START, clampLeft(pillLeft), 0, pillTop);
+        fit(pill, pillWidth(), UiKit.dp(host, HEIGHT_DP), Gravity.TOP | Gravity.START, clampLeft(pillLeft), 0, clampTop(pillTop));
         if (chips == null) return;
         int pillH = UiKit.dp(host, HEIGHT_DP);
         int chipsH = UiKit.dp(host, CHIP_H_DP + 2 * CHIPS_PAD_DP);
         int gap = UiKit.dp(host, CHIPS_GAP_DP);
         // Under the pill, or over it when the screen's bottom is in the way.
-        int chipsTop = pillTop + pillH + gap + chipsH <= contentHeight() ? pillTop + pillH + gap : pillTop - gap - chipsH;
+        int windowTop = clampTop(pillTop);
+        int chipsTop = windowTop + pillH + gap + chipsH <= contentHeight() ? windowTop + pillH + gap : windowTop - gap - chipsH;
         int chipsW = UiKit.dp(host, ZOOMS.length * CHIP_W_DP + 2 * CHIPS_PAD_DP);
         fit(chips, chipsW, chipsH, Gravity.TOP | Gravity.START, clampLeft(pillLeft) + pillWidth() / 2 - chipsW / 2, 0, chipsTop);
     }
@@ -214,6 +223,7 @@ final class LensBubble {
         if (z == zoom) return;
         zoom = z;
         pillLeft = clampFocusLeft(pillLeft);
+        pillTop = clampFocusTop(pillTop);
         PaneListPrefs.setText(host, ZOOM_KEY, String.valueOf(z));
         parent.removeView(chips);
         chips = zoomChips();
@@ -262,7 +272,7 @@ final class LensBubble {
             grabY = y - (pillTop + UiKit.dp(host, HEIGHT_DP) / 2f);
         }
         pillLeft = clampFocusLeft(Math.round(x - grabX - pillWidth() / 2f));
-        pillTop = clampTop(Math.round(y - grabY - UiKit.dp(host, HEIGHT_DP) / 2f));
+        pillTop = clampFocusTop(Math.round(y - grabY - UiKit.dp(host, HEIGHT_DP) / 2f));
         place();
         float density = host.getResources().getDisplayMetrics().density;
         if (dropped) PaneListPrefs.setText(host, KEY, Math.round(pillLeft / density) + ":" + Math.round(pillTop / density));
@@ -290,7 +300,8 @@ final class LensBubble {
         float cy = at[1] + pill.getHeight() / 2f;
         // Dragged past where the window can go, the window stays on the screen and what it shows keeps moving.
         float sourceX = cx + pillLeft - clampLeft(pillLeft);
-        magnifier.show(sourceX, cy, cx, cy);
+        float sourceY = cy + pillTop - clampTop(pillTop);
+        magnifier.show(sourceX, sourceY, cx, cy);
         handler.postDelayed(refresh, REFRESH_MS);
     }
 

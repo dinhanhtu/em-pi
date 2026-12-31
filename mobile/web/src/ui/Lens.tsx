@@ -95,20 +95,23 @@ function Pill({ onClose }: { onClose: () => void }) {
   const past = (width / 2) * (1 - 1 / zoom);
   const clampFocusLeft = (left: number) => Math.max(-past, Math.min(left, window.innerWidth - width + past));
   const clampTop = (top: number) => Math.max(8, Math.min(top, window.innerHeight - HEIGHT - 8));
+  const pastY = 8 + (HEIGHT / 2) * (1 - 1 / zoom);
+  const clampFocusTop = (top: number) => Math.max(8 - pastY, Math.min(top, window.innerHeight - HEIGHT - 8 + pastY));
   const rest = parsePill(saved);
   const at = live ?? { left: rest?.left ?? (window.innerWidth - width) / 2, top: rest?.top ?? window.innerHeight / 2 - HEIGHT / 2 };
   const focusLeft = clampFocusLeft(at.left);
   const left = clampLeft(focusLeft);
-  const top = clampTop(at.top);
+  const focusTop = clampFocusTop(at.top);
+  const top = clampTop(focusTop);
   // What is under the middle of the lens is drawn at its middle, `zoom` times larger.
-  const shift = `translate(${width / 2 - zoom * (focusLeft + width / 2)}px, ${HEIGHT / 2 - zoom * (top + HEIGHT / 2)}px) scale(${zoom})`;
+  const shift = `translate(${width / 2 - zoom * (focusLeft + width / 2)}px, ${HEIGHT / 2 - zoom * (focusTop + HEIGHT / 2)}px) scale(${zoom})`;
   // The zoom buttons sit outside the pill, under it or, at the screen's bottom, over it.
   const chipsTop = top + HEIGHT + CHIPS_GAP + CHIPS_HEIGHT <= window.innerHeight ? top + HEIGHT + CHIPS_GAP : top - CHIPS_GAP - CHIPS_HEIGHT;
-  const moveTo = (e: PointerEvent, from: { x: number; y: number; left: number; top: number }) => ({ left: clampFocusLeft(from.left + e.clientX - from.x), top: clampTop(from.top + e.clientY - from.y) });
+  const moveTo = (e: PointerEvent, from: { x: number; y: number; left: number; top: number }) => ({ left: clampFocusLeft(from.left + e.clientX - from.x), top: clampFocusTop(from.top + e.clientY - from.y) });
 
   const handlers = {
     onPointerDown(e: PointerEvent<HTMLElement>) {
-      grab.current = { x: e.clientX, y: e.clientY, left: focusLeft, top };
+      grab.current = { x: e.clientX, y: e.clientY, left: focusLeft, top: focusTop };
       moved.current = false;
       e.currentTarget.setPointerCapture(e.pointerId);
     },
