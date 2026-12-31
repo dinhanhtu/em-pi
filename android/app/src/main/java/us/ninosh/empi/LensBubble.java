@@ -1,25 +1,26 @@
 package us.ninosh.empi;
 
-import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
-import android.os.Build;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Outline;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.Magnifier;
 import android.widget.TextView;
 
 /**
  * The magnifier (web/src/ui/Lens.tsx): a round button resting at the left edge at mid-height, clear of the bars, that
  * can be dragged anywhere and opens a borderless pill 96% of the screen wide showing what is under it at 2x or 3x.
- * The pill is dragged anywhere, and a tap puts it away. The pill itself draws nothing: a platform Magnifier window is
- * laid over it, so the lens never magnifies itself, and the view underneath only catches the touches. That window
- * covers anything drawn inside the pill, so the zoom buttons sit outside it. Magnifier needs Android 10, so older
- * phones get no button.
+ * The pill is dragged anywhere, and a tap puts it away. As the web lens copies the page into itself scaled up, the pill
+ * draws the window's own views into a bitmap at 2x or 3x, vector-sharp, with the lens's views left out so it never
+ * magnifies itself, and wears the same glass (LensGlass) as the web one. The platform Magnifier is not used: its
+ * window cannot be dressed like the web lens.
  */
 final class LensBubble {
     private static final int DOT_DP = 40;
@@ -32,7 +33,7 @@ final class LensBubble {
     private static final int CHIPS_PAD_DP = 3;
     private static final int CHIPS_GAP_DP = 8;
     private static final String ZOOM_KEY = "lens-zoom";
-    /** The page behind keeps moving (a scrolling list, a streaming reply), and the Magnifier only copies it when asked. */
+    /** The page behind keeps moving (a scrolling list, a streaming reply), and the lens only copies it when asked. */
     private static final long REFRESH_MS = 66;
     private static final String KEY = "lens-pos";
     private static final String DOT_KEY = "lens-dot";
@@ -58,8 +59,8 @@ final class LensBubble {
     /** Where the finger took hold of the pill, from its middle; unset (NaN) until the drag has moved. */
     private float grabX = Float.NaN;
     private float grabY;
-    private Magnifier magnifier;
-    private int magnifierWidth;
+    /** What is under the pill, drawn again each refresh. */
+    private Bitmap shot;
     private boolean open;
 
     /** `parent` is a screen-sized overlay padded by the system bars; the button rests under `below`, the top bar. */
@@ -67,7 +68,6 @@ final class LensBubble {
         this.host = host;
         this.parent = parent;
         this.below = below;
-        if (Build.VERSION.SDK_INT < 29) return;
         if (PaneListPrefs.text(host, ZOOM_KEY, "").equals("3")) zoom = 3;
         String rest = PaneListPrefs.text(host, DOT_KEY, "");
         if (rest.matches("[lr]:\\d+")) {
@@ -79,7 +79,6 @@ final class LensBubble {
     }
 
     void relook(Palette p) {
-        if (Build.VERSION.SDK_INT < 29) return;
         look = p;
         if (dot != null) parent.removeView(dot);
         dot = new FrameLayout(host);
@@ -229,8 +228,6 @@ final class LensBubble {
         chips = zoomChips();
         parent.addView(chips, new FrameLayout.LayoutParams(0, 0));
         place();
-        // The window holding the lens takes the new zoom on its next copy.
-        hideLens();
         handler.post(refresh);
     }
 
@@ -238,7 +235,7 @@ final class LensBubble {
         open = on;
         dot.setVisibility(on ? View.GONE : View.VISIBLE);
         if (on) {
-            pill = new LensTouch(host);
+            pill = new LensView(host);
             pill.setContentDescription("Magnifier: drag to move it, tap to put it away");
             pill.setOnClickListener(v -> setOpen(false));
             BubbleDrag drag = new BubbleDrag(host, this::dragged);
@@ -254,7 +251,7 @@ final class LensBubble {
             handler.post(refresh);
         } else {
             handler.removeCallbacks(refresh);
-            hideLens();
+            shot = null;
             parent.removeView(pill);
             parent.removeView(chips);
             pill = null;
@@ -278,55 +275,68 @@ final class LensBubble {
         if (dropped) PaneListPrefs.setText(host, KEY, Math.round(pillLeft / density) + ":" + Math.round(pillTop / density));
     }
 
-    /** Lays the Magnifier window over the pill and copies what is under it again. */
-    @TargetApi(29)
+    /** Copies what is under the pill again, scaled up around the point the lens looks at. */
     private void render() {
         handler.removeCallbacks(refresh);
-        if (!open || pill == null || !pill.isAttachedToWindow() || pill.getWidth() == 0) return;
-        if (magnifier != null && magnifierWidth != pill.getWidth()) hideLens();
-        if (magnifier == null) {
-            int h = pill.getHeight();
-            magnifier = new Magnifier.Builder(host.getWindow().getDecorView())
-                .setSize(pill.getWidth(), h)
-                .setCornerRadius(h / 2f)
-                .setInitialZoom(zoom)
-                .setElevation(UiKit.dp(host, 10))
-                .setOverlay(new LensGlass(host.getResources().getDisplayMetrics().density))
-                .build();
-            magnifierWidth = pill.getWidth();
-        }
+        if (!open || pill == null || chips == null || !pill.isAttachedToWindow() || pill.getWidth() == 0) return;
+        int w = pill.getWidth();
+        int h = pill.getHeight();
+        if (shot == null || shot.getWidth() != w || shot.getHeight() != h) shot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         int[] at = new int[2];
         pill.getLocationInWindow(at);
-        float cx = at[0] + pill.getWidth() / 2f;
-        float cy = at[1] + pill.getHeight() / 2f;
         // Dragged past where the window can go, the window stays on the screen and what it shows keeps moving.
-        float sourceX = cx + pillLeft - clampLeft(pillLeft);
-        float sourceY = cy + pillTop - clampTop(pillTop);
-        magnifier.show(sourceX, sourceY, cx, cy);
+        float sourceX = at[0] + w / 2f + pillLeft - clampLeft(pillLeft);
+        float sourceY = at[1] + h / 2f + pillTop - clampTop(pillTop);
+        shot.eraseColor(0);
+        Canvas c = new Canvas(shot);
+        c.translate(w / 2f, h / 2f);
+        c.scale(zoom, zoom);
+        c.translate(-sourceX, -sourceY);
+        // Only what the lens shows is drawn, not the rest of the screen.
+        c.clipRect(sourceX - w / (2f * zoom), sourceY - h / (2f * zoom), sourceX + w / (2f * zoom), sourceY + h / (2f * zoom));
+        // The lens's own views are hidden for the copy and shown again before the next frame.
+        pill.setVisibility(View.INVISIBLE);
+        chips.setVisibility(View.INVISIBLE);
+        host.getWindow().getDecorView().draw(c);
+        pill.setVisibility(View.VISIBLE);
+        chips.setVisibility(View.VISIBLE);
+        pill.invalidate();
         handler.postDelayed(refresh, REFRESH_MS);
     }
 
-    @TargetApi(29)
-    private void hideLens() {
-        if (magnifier == null) return;
-        magnifier.dismiss();
-        magnifier = null;
-    }
+    /** The pill: the copy under glass, and the catcher of its touches; the copy stops while the app is not in front. */
+    private final class LensView extends View {
+        private Bitmap glass;
 
-    /** The catcher of the pill's touches; its Magnifier window goes with the app leaving the front and returns with it. */
-    private final class LensTouch extends View {
-        LensTouch(Context c) {
+        LensView(Context c) {
             super(c);
+            setElevation(UiKit.dp(host, 10));
+            setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View v, Outline outline) {
+                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f);
+                }
+            });
+            setClipToOutline(true);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (shot != null) canvas.drawBitmap(shot, 0, 0, null);
+            if (glass == null || glass.getWidth() != getWidth() || glass.getHeight() != getHeight()) {
+                glass = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+                LensGlass look = new LensGlass(host.getResources().getDisplayMetrics().density);
+                look.setBounds(0, 0, getWidth(), getHeight());
+                look.draw(new Canvas(glass));
+            }
+            canvas.drawBitmap(glass, 0, 0, null);
         }
 
         @Override
         protected void onWindowVisibilityChanged(int visibility) {
             super.onWindowVisibilityChanged(visibility);
             if (visibility == View.VISIBLE) handler.post(refresh);
-            else {
-                handler.removeCallbacks(refresh);
-                hideLens();
-            }
+            else handler.removeCallbacks(refresh);
         }
     }
 }

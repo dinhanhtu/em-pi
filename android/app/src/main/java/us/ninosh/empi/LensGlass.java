@@ -11,7 +11,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
-/** What the magnifier's window wears: a bright rim with a soft glow inside it, a curved sheen over the right side, and a glint on the top and bottom edge, as a pane of glass. */
+/** What the lens wears: a bright rim with a soft glow inside it, a curved sheen over the right side, and a glint on the top and bottom edge, as a pane of glass. */
 final class LensGlass extends Drawable {
     private final float density;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
