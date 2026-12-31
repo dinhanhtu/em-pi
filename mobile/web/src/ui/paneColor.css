@@ -2,7 +2,6 @@
 .card:not(.attention):not(.failed):has(.chip.idle) { --state: var(--ok); }
 .card:not(.attention):not(.failed):has(.chip.working) { --state: var(--bad); }
 .card[class]:not(.attention):not(.failed):has(.chip.idle, .chip.working) {
-  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--state) calc(25% * var(--k, 1)), transparent), transparent 62%);
   box-shadow: inset 4px 0 0 color-mix(in oklab, var(--state) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 

@@ -6,7 +6,6 @@
 [data-page="inbox"] > .card[data-track="PC notice"]:not(.attention):not(.failed) { --hue: light-dark(#1b7c83, #6df0e4); }
 [data-page="inbox"] > .card[style*="opacity"]:not(.attention):not(.failed) { --hue: var(--ok); }
 [data-page="inbox"] > .card:not(.attention):not(.failed) {
-  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent), transparent 60%);
   box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 [data-page="inbox"] > .card:not(.attention):not(.failed) > .project { color: var(--hue); }

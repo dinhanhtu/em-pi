@@ -4,7 +4,6 @@
 .feature:nth-of-type(4n+3) { --hue: light-dark(#8a5a0f, #ffc94d); }
 .feature:nth-of-type(4n+4) { --hue: light-dark(#34509b, #b4c6ff); }
 .feature {
-  background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent), transparent 60%);
   box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 .feature > summary .chip { background: color-mix(in oklab, var(--hue) calc(34% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }

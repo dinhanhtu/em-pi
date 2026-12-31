@@ -4,7 +4,6 @@
 .tiles > .tile:nth-child(4n+3) { --hue: light-dark(#1b7c83, #6df0e4); }
 .tiles > .tile:nth-child(4n+4) { --hue: light-dark(#34509b, #b4c6ff); }
 .tiles > .tile {
-  background-image: linear-gradient(135deg var(--in-oklab), color-mix(in oklab, var(--hue) calc(30% * var(--k, 1)), transparent), transparent 75%);
   box-shadow: inset 0 3px 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 .tile-value { color: var(--hue); }
@@ -16,4 +15,3 @@
 .rank-row .meter-fill.ok { background: linear-gradient(90deg var(--in-oklab), color-mix(in oklab, var(--hue) calc(70% * var(--k, 1)), transparent), var(--hue)); }
 .rank-row .meter-track { background: color-mix(in oklab, var(--hue) calc(27% * var(--k, 1)), transparent); }
 .rank-name { color: var(--hue); }
-.bars { background-image: linear-gradient(180deg var(--in-oklab), color-mix(in oklab, var(--accent) calc(19% * var(--k, 1)), transparent), transparent 70%); }
