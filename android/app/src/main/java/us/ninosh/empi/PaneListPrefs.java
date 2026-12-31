@@ -29,6 +29,8 @@ final class PaneListPrefs {
     static final String READ_NEW = "pane-read-new";
     /** Start in the web dashboard instead of the native screens. */
     static final String CLASSIC = "classic-app";
+    /** The versionCode that last ran, so {@link ClassicApp#resetOnUpdate} can tell a first run of a new build. */
+    static final String LAST_VERSION_CODE = "last-version-code";
     static final String VOICE_NAME = "steward-voice-name";
     static final String RATE = "steward-rate";
     static final String USAGE_OFF = "em-pi.no-usage";

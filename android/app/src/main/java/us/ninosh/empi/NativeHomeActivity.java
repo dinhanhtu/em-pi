@@ -405,6 +405,7 @@ public final class NativeHomeActivity extends Activity {
         select(panes);
 
         startNotifications();
+        ClassicApp.resetOnUpdate(this);
         // A recreated activity keeps its intent; the tap that started it must not reopen its pane.
         if (state == null && !classicLaunch(getIntent())) follow(getIntent());
     }
@@ -421,6 +422,11 @@ public final class NativeHomeActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (ClassicApp.isLauncherTap(intent)) {
+            // The icon brings this screen forward even with Classic on; Classic only takes over a cold launch or an explicit open.
+            closeOverlays();
+            return;
+        }
         if (!classicLaunch(intent)) follow(intent);
     }
 
