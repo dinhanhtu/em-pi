@@ -15,6 +15,7 @@ import { GaugeIcon, PinIcon } from "./ui/icons.tsx";
 import { LookButton } from "./ui/LookButton.tsx";
 import { MoreMenu } from "./ui/MoreMenu.tsx";
 import { SnoozeBar } from "./ui/SnoozeBar.tsx";
+import { Lens } from "./ui/Lens.tsx";
 import { StewardBubble } from "./ui/StewardBubble.tsx";
 import { AutopilotBanner } from "./ui/AutopilotBanner.tsx";
 import { PaneList } from "./views/PaneList.tsx";
@@ -42,7 +43,7 @@ const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "S
 
 const NO_PANES: Pane[] = [];
 
-/** The steward bubble floats over every screen, so it sits beside them here instead of inside one of them. */
+/** The steward bubble and the magnifier float over every screen, so it sits beside them here instead of inside one of them. */
 export function App() {
   const route = useRoute();
   const panes = usePoll<Pane[]>("/api/panes", panesPollMs(route.name));
@@ -50,6 +51,7 @@ export function App() {
     <>
       <Screens route={route} panes={panes} />
       <StewardBubble panes={panes.data ?? NO_PANES} route={route} />
+      <Lens />
     </>
   );
 }

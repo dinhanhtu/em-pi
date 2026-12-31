@@ -67,7 +67,7 @@ final class StewardBubble {
     }
 
     /** Covers the screen (inside the system bars) and takes no touch of its own, so the screens below keep theirs. */
-    View view() {
+    FrameLayout view() {
         return overlay;
     }
 

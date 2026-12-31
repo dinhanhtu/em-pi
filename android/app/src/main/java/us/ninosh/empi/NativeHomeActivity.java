@@ -34,6 +34,7 @@ public final class NativeHomeActivity extends Activity {
     private AuroraView aurora;
     private LinearLayout root;
     private StewardBubble steward;
+    private LensBubble lens;
     private LinearLayout topChrome;
     private LinearLayout bar;
     /** The four fixed tabs and the compact PC status line under them. */
@@ -137,6 +138,7 @@ public final class NativeHomeActivity extends Activity {
             }
         }, this::stewardConsole);
         dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> steward.dock(dock.getVisibility() == View.VISIBLE ? b - t : 0));
+        lens = new LensBubble(this, p, steward.view(), topChrome);
         panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
             @Override
             public void openProjects() {
@@ -676,6 +678,7 @@ public final class NativeHomeActivity extends Activity {
         barColors();
         panes.relook(p);
         steward.relook(p);
+        lens.relook(p);
         inbox.relook(p);
         stats.relook(p);
         pins.relook(p);

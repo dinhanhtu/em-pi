@@ -28,6 +28,7 @@ export const SelectIcon = () => svg(<><rect x="4" y="4" width="16" height="16" r
 export const DownloadIcon = () => svg(<><path d="M12 4v11" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></>);
 export const TopIcon = () => svg(<><path d="M5 4h14" /><path d="m7 14 5-5 5 5M12 9v11" /></>);
 export const StewardIcon = () => svg(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5v-8Z" /><path d="M9 8.5h6M9 11.5h3.5" /></>);
+export const LensIcon = () => svg(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5" /></>);
 export const MoreIcon = () => svg(<><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></>);
 export const SpeakerIcon = ({ stop = false }: { stop?: boolean }) => svg(<><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />{stop ? <path d="m16 9 5 6M21 9l-5 6" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</>);
 export const FolderIcon = () => svg(<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.5h6.5A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" />);

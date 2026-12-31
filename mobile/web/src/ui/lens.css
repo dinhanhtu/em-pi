@@ -1,0 +1,6 @@
+/* The magnifier: a round button resting at the left edge at mid-height, clear of the bars and chips and draggable, or, opened, a borderless pill that shows a live copy of the page. */
+.lens-dot { position: fixed; z-index: 7; touch-action: none; user-select: none; width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--surface-bar, var(--surface)); backdrop-filter: var(--bar-blur); border: 1px solid var(--border); color: var(--muted); opacity: 0.85; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+.lens-dot svg { width: 22px; height: 22px; }
+/* No border: a shadow lifts it off the page. */
+.lens-pill { position: fixed; z-index: 40; overflow: hidden; border-radius: 999px; border: 0; background: var(--bg); touch-action: none; user-select: none; cursor: grab; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.lens-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; overflow: hidden; }
