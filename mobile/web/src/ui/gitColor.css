@@ -21,7 +21,7 @@
 .git-refs em { border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }
 .git-log .day-head { color: var(--accent-text); }
 .git-branch[aria-current="true"] { border-color: var(--accent-text); font-weight: 600; }
-.git-note { background: color-mix(in oklab, var(--ok) calc(23% * var(--k, 1)), transparent); border-radius: 10px; }
+.git-note { border-radius: 10px; }
 
 /* Docs tab: file rows take turns in four hues (edge stripe only); an open document gets hued headings, a tinted table head, accent quote and list marks, and an edge stripe on code blocks. */
 .git-file:has(> .doc-row) { --hue: var(--accent-text); padding-left: 10px; box-shadow: inset 3px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent); }
