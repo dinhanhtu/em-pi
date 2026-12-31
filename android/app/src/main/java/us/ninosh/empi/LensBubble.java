@@ -118,8 +118,18 @@ final class LensBubble {
         return Math.round(contentWidth() * WIDTH);
     }
 
+    /** Where the pill's window can sit: wholly on the screen. */
     private int clampLeft(int left) {
         return Math.max(0, Math.min(left, contentWidth() - pillWidth()));
+    }
+
+    /**
+     * Where the pill can be dragged to: past the window's own range, until the lens looks at the screen's very edge
+     * (the middle of what it shows, half its width at this zoom, from the edge), so the text there can be read.
+     */
+    private int clampFocusLeft(int left) {
+        int past = Math.round(pillWidth() / 2f * (1 - 1f / zoom));
+        return Math.max(-past, Math.min(left, contentWidth() - pillWidth() + past));
     }
 
     private int clampTop(int top) {
@@ -131,7 +141,7 @@ final class LensBubble {
         String saved = PaneListPrefs.text(host, KEY, "");
         if (saved.matches("-?\\d+:\\d+")) {
             String[] xy = saved.split(":");
-            pillLeft = clampLeft(UiKit.dp(host, Integer.parseInt(xy[0])));
+            pillLeft = clampFocusLeft(UiKit.dp(host, Integer.parseInt(xy[0])));
             pillTop = clampTop(UiKit.dp(host, Integer.parseInt(xy[1])));
         } else {
             pillLeft = (contentWidth() - pillWidth()) / 2;
@@ -203,6 +213,7 @@ final class LensBubble {
     private void setZoom(int z) {
         if (z == zoom) return;
         zoom = z;
+        pillLeft = clampFocusLeft(pillLeft);
         PaneListPrefs.setText(host, ZOOM_KEY, String.valueOf(z));
         parent.removeView(chips);
         chips = zoomChips();
@@ -250,7 +261,7 @@ final class LensBubble {
             grabX = x - (pillLeft + pillWidth() / 2f);
             grabY = y - (pillTop + UiKit.dp(host, HEIGHT_DP) / 2f);
         }
-        pillLeft = clampLeft(Math.round(x - grabX - pillWidth() / 2f));
+        pillLeft = clampFocusLeft(Math.round(x - grabX - pillWidth() / 2f));
         pillTop = clampTop(Math.round(y - grabY - UiKit.dp(host, HEIGHT_DP) / 2f));
         place();
         float density = host.getResources().getDisplayMetrics().density;
@@ -277,7 +288,9 @@ final class LensBubble {
         pill.getLocationInWindow(at);
         float cx = at[0] + pill.getWidth() / 2f;
         float cy = at[1] + pill.getHeight() / 2f;
-        magnifier.show(cx, cy, cx, cy);
+        // Dragged past where the window can go, the window stays on the screen and what it shows keeps moving.
+        float sourceX = cx + pillLeft - clampLeft(pillLeft);
+        magnifier.show(sourceX, cy, cx, cy);
         handler.postDelayed(refresh, REFRESH_MS);
     }
 

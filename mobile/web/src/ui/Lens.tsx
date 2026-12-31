@@ -90,21 +90,25 @@ function Pill({ onClose }: { onClose: () => void }) {
   }, []);
 
   const width = window.innerWidth * WIDTH;
+  // The pill's window stays on the screen; dragged further, what it shows keeps moving until the lens looks at the screen's very edge.
   const clampLeft = (left: number) => Math.max(0, Math.min(left, window.innerWidth - width));
+  const past = (width / 2) * (1 - 1 / zoom);
+  const clampFocusLeft = (left: number) => Math.max(-past, Math.min(left, window.innerWidth - width + past));
   const clampTop = (top: number) => Math.max(8, Math.min(top, window.innerHeight - HEIGHT - 8));
   const rest = parsePill(saved);
   const at = live ?? { left: rest?.left ?? (window.innerWidth - width) / 2, top: rest?.top ?? window.innerHeight / 2 - HEIGHT / 2 };
-  const left = clampLeft(at.left);
+  const focusLeft = clampFocusLeft(at.left);
+  const left = clampLeft(focusLeft);
   const top = clampTop(at.top);
   // What is under the middle of the lens is drawn at its middle, `zoom` times larger.
-  const shift = `translate(${width / 2 - zoom * (left + width / 2)}px, ${HEIGHT / 2 - zoom * (top + HEIGHT / 2)}px) scale(${zoom})`;
+  const shift = `translate(${width / 2 - zoom * (focusLeft + width / 2)}px, ${HEIGHT / 2 - zoom * (top + HEIGHT / 2)}px) scale(${zoom})`;
   // The zoom buttons sit outside the pill, under it or, at the screen's bottom, over it.
   const chipsTop = top + HEIGHT + CHIPS_GAP + CHIPS_HEIGHT <= window.innerHeight ? top + HEIGHT + CHIPS_GAP : top - CHIPS_GAP - CHIPS_HEIGHT;
-  const moveTo = (e: PointerEvent, from: { x: number; y: number; left: number; top: number }) => ({ left: clampLeft(from.left + e.clientX - from.x), top: clampTop(from.top + e.clientY - from.y) });
+  const moveTo = (e: PointerEvent, from: { x: number; y: number; left: number; top: number }) => ({ left: clampFocusLeft(from.left + e.clientX - from.x), top: clampTop(from.top + e.clientY - from.y) });
 
   const handlers = {
     onPointerDown(e: PointerEvent<HTMLElement>) {
-      grab.current = { x: e.clientX, y: e.clientY, left, top };
+      grab.current = { x: e.clientX, y: e.clientY, left: focusLeft, top };
       moved.current = false;
       e.currentTarget.setPointerCapture(e.pointerId);
     },
