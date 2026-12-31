@@ -4,9 +4,11 @@ import { useStoredText } from "../hooks.ts";
 import { LensIcon } from "./icons.tsx";
 import "./lens.css";
 
-const ZOOM = 2;
+const ZOOMS = [2, 3];
 const HEIGHT = 88;
-const WIDTH = 0.9;
+const WIDTH = 0.96;
+const CHIPS_HEIGHT = 36;
+const CHIPS_GAP = 8;
 const DRAG_PX = 6;
 const REFRESH_MS = 200;
 const DOT = 40;
@@ -75,6 +77,8 @@ function Pill({ onClose }: { onClose: () => void }) {
   const [saved, save] = useStoredText("lens-pos", "");
   const [live, setLive] = useState<{ left: number; top: number } | null>(null);
   const [, resized] = useState(0);
+  const [savedZoom, saveZoom] = useStoredText("lens-zoom", "");
+  const zoom = ZOOMS.find((z) => String(z) === savedZoom) ?? ZOOMS[0]!;
   const world = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const moved = useRef(false);
@@ -92,8 +96,10 @@ function Pill({ onClose }: { onClose: () => void }) {
   const at = live ?? { left: rest?.left ?? (window.innerWidth - width) / 2, top: rest?.top ?? window.innerHeight / 2 - HEIGHT / 2 };
   const left = clampLeft(at.left);
   const top = clampTop(at.top);
-  // What is under the middle of the lens is drawn at its middle, ZOOM times larger.
-  const shift = `translate(${width / 2 - ZOOM * (left + width / 2)}px, ${HEIGHT / 2 - ZOOM * (top + HEIGHT / 2)}px) scale(${ZOOM})`;
+  // What is under the middle of the lens is drawn at its middle, `zoom` times larger.
+  const shift = `translate(${width / 2 - zoom * (left + width / 2)}px, ${HEIGHT / 2 - zoom * (top + HEIGHT / 2)}px) scale(${zoom})`;
+  // The zoom buttons sit outside the pill, under it or, at the screen's bottom, over it.
+  const chipsTop = top + HEIGHT + CHIPS_GAP + CHIPS_HEIGHT <= window.innerHeight ? top + HEIGHT + CHIPS_GAP : top - CHIPS_GAP - CHIPS_HEIGHT;
   const moveTo = (e: PointerEvent, from: { x: number; y: number; left: number; top: number }) => ({ left: clampLeft(from.left + e.clientX - from.x), top: clampTop(from.top + e.clientY - from.y) });
 
   const handlers = {
@@ -122,9 +128,18 @@ function Pill({ onClose }: { onClose: () => void }) {
     },
   };
   return (
-    <div className="lens-pill" role="img" aria-label="Magnifier: drag to move it, tap to put it away" style={{ left, top, width, height: HEIGHT }} {...handlers}>
-      <div ref={world} className="lens-world" inert style={{ width: window.innerWidth, height: window.innerHeight, transform: shift }} />
-    </div>
+    <>
+      <div className="lens-pill" role="img" aria-label="Magnifier: drag to move it, tap to put it away" style={{ left, top, width, height: HEIGHT }} {...handlers}>
+        <div ref={world} className="lens-world" inert style={{ width: window.innerWidth, height: window.innerHeight, transform: shift }} />
+      </div>
+      <div className="lens-zooms" role="group" aria-label="Magnifier zoom" style={{ left: left + width / 2, top: chipsTop, height: CHIPS_HEIGHT }}>
+        {ZOOMS.map((z) => (
+          <button key={z} className={z === zoom ? "on" : ""} aria-pressed={z === zoom} data-track={`Lens ${z}x`} onClick={() => saveZoom(String(z))}>
+            {z}×
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -194,7 +209,7 @@ function Dot({ onOpen }: { onOpen: () => void }) {
 
 /**
  * A magnifier over the app. Put away it is a small round button at the screen's edge, clear of the bars; opened it is a
- * pill 90% of the screen wide that shows what is under it at ZOOM times, drags anywhere, and goes away again on a tap.
+ * pill 96% of the screen wide that shows what is under it at 2x or 3x (buttons beside it), drags anywhere, and goes away again on a tap.
  * It draws a live copy of the page rather than the page itself, so the page under it keeps working while it is in use.
  */
 export function Lens() {

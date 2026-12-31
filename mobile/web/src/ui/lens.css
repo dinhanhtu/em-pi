@@ -4,3 +4,6 @@
 /* No border: a shadow lifts it off the page. */
 .lens-pill { position: fixed; z-index: 40; overflow: hidden; border-radius: 999px; border: 0; background: var(--bg); touch-action: none; user-select: none; cursor: grab; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
 .lens-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; overflow: hidden; }
+.lens-zooms { position: fixed; z-index: 41; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-bar, var(--surface)); backdrop-filter: var(--bar-blur); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); touch-action: manipulation; }
+.lens-zooms button { min-width: 52px; height: 100%; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 600; }
+.lens-zooms button.on { background: var(--accent); color: var(--accent-fg); }

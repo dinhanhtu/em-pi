@@ -9,21 +9,29 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Magnifier;
+import android.widget.TextView;
 
 /**
  * The magnifier (web/src/ui/Lens.tsx): a round button resting at the left edge at mid-height, clear of the bars, that
- * can be dragged anywhere and opens a borderless pill 90% of the screen wide showing what is under it at twice the
- * size. The pill is dragged anywhere, and a tap puts it away. The
- * pill itself draws nothing: a platform Magnifier window is laid over it, so the lens never magnifies itself, and the
- * view underneath only catches the touches. Magnifier needs Android 10, so older phones get no button.
+ * can be dragged anywhere and opens a borderless pill 96% of the screen wide showing what is under it at 2x or 3x.
+ * The pill is dragged anywhere, and a tap puts it away. The pill itself draws nothing: a platform Magnifier window is
+ * laid over it, so the lens never magnifies itself, and the view underneath only catches the touches. That window
+ * covers anything drawn inside the pill, so the zoom buttons sit outside it. Magnifier needs Android 10, so older
+ * phones get no button.
  */
 final class LensBubble {
     private static final int DOT_DP = 40;
     private static final int EDGE_DP = 10;
     private static final int HEIGHT_DP = 88;
-    private static final float WIDTH = 0.9f;
-    private static final float ZOOM = 2f;
+    private static final float WIDTH = 0.96f;
+    private static final int[] ZOOMS = {2, 3};
+    private static final int CHIP_W_DP = 56;
+    private static final int CHIP_H_DP = 34;
+    private static final int CHIPS_PAD_DP = 3;
+    private static final int CHIPS_GAP_DP = 8;
+    private static final String ZOOM_KEY = "lens-zoom";
     /** The page behind keeps moving (a scrolling list, a streaming reply), and the Magnifier only copies it when asked. */
     private static final long REFRESH_MS = 66;
     private static final String KEY = "lens-pos";
@@ -36,6 +44,9 @@ final class LensBubble {
     private final View below;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::render;
+    private Palette look;
+    private int zoom = ZOOMS[0];
+    private LinearLayout chips;
     private FrameLayout dot;
     private boolean dotLeft = true;
     private int dotTop = -1;
@@ -57,6 +68,7 @@ final class LensBubble {
         this.parent = parent;
         this.below = below;
         if (Build.VERSION.SDK_INT < 29) return;
+        if (PaneListPrefs.text(host, ZOOM_KEY, "").equals("3")) zoom = 3;
         String rest = PaneListPrefs.text(host, DOT_KEY, "");
         if (rest.matches("[lr]:\\d+")) {
             dotLeft = rest.charAt(0) == 'l';
@@ -68,6 +80,7 @@ final class LensBubble {
 
     void relook(Palette p) {
         if (Build.VERSION.SDK_INT < 29) return;
+        look = p;
         if (dot != null) parent.removeView(dot);
         dot = new FrameLayout(host);
         dot.setBackground(UiKit.ripple(host, p, UiKit.shape(host, p.surface, p.border, 1, DOT_DP / 2f), false, DOT_DP / 2f));
@@ -157,6 +170,47 @@ final class LensBubble {
         else fit(dot, size, size, Gravity.TOP | (dotLeft ? Gravity.START : Gravity.END), dotLeft ? edge : 0, dotLeft ? 0 : edge, top);
         if (pill == null) return;
         fit(pill, pillWidth(), UiKit.dp(host, HEIGHT_DP), Gravity.TOP | Gravity.START, clampLeft(pillLeft), 0, pillTop);
+        if (chips == null) return;
+        int pillH = UiKit.dp(host, HEIGHT_DP);
+        int chipsH = UiKit.dp(host, CHIP_H_DP + 2 * CHIPS_PAD_DP);
+        int gap = UiKit.dp(host, CHIPS_GAP_DP);
+        // Under the pill, or over it when the screen's bottom is in the way.
+        int chipsTop = pillTop + pillH + gap + chipsH <= contentHeight() ? pillTop + pillH + gap : pillTop - gap - chipsH;
+        int chipsW = UiKit.dp(host, ZOOMS.length * CHIP_W_DP + 2 * CHIPS_PAD_DP);
+        fit(chips, chipsW, chipsH, Gravity.TOP | Gravity.START, clampLeft(pillLeft) + pillWidth() / 2 - chipsW / 2, 0, chipsTop);
+    }
+
+    /** The 2x / 3x buttons: the chosen one filled with the accent. */
+    private LinearLayout zoomChips() {
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int pad = UiKit.dp(host, CHIPS_PAD_DP);
+        row.setPadding(pad, pad, pad, pad);
+        row.setBackground(UiKit.shape(host, look.surface, look.border, 1, (CHIP_H_DP + 2 * CHIPS_PAD_DP) / 2f));
+        row.setElevation(UiKit.dp(host, 12));
+        for (int z : ZOOMS) {
+            boolean on = z == zoom;
+            TextView chip = UiKit.text(host, z + "×", 14, on ? look.accentFg : look.muted, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setBackground(on ? UiKit.accentFill(host, look, CHIP_H_DP / 2f) : null);
+            chip.setContentDescription("Magnifier " + z + " times");
+            chip.setOnClickListener(v -> setZoom(z));
+            row.addView(chip, new LinearLayout.LayoutParams(UiKit.dp(host, CHIP_W_DP), UiKit.dp(host, CHIP_H_DP)));
+        }
+        return row;
+    }
+
+    private void setZoom(int z) {
+        if (z == zoom) return;
+        zoom = z;
+        PaneListPrefs.setText(host, ZOOM_KEY, String.valueOf(z));
+        parent.removeView(chips);
+        chips = zoomChips();
+        parent.addView(chips, new FrameLayout.LayoutParams(0, 0));
+        place();
+        // The window holding the lens takes the new zoom on its next copy.
+        hideLens();
+        handler.post(refresh);
     }
 
     private void setOpen(boolean on) {
@@ -173,13 +227,17 @@ final class LensBubble {
             });
             restore();
             parent.addView(pill, new FrameLayout.LayoutParams(0, 0));
+            chips = zoomChips();
+            parent.addView(chips, new FrameLayout.LayoutParams(0, 0));
             place();
             handler.post(refresh);
         } else {
             handler.removeCallbacks(refresh);
             hideLens();
             parent.removeView(pill);
+            parent.removeView(chips);
             pill = null;
+            chips = null;
         }
     }
 
@@ -210,7 +268,7 @@ final class LensBubble {
             magnifier = new Magnifier.Builder(host.getWindow().getDecorView())
                 .setSize(pill.getWidth(), h)
                 .setCornerRadius(h / 2f)
-                .setInitialZoom(ZOOM)
+                .setInitialZoom(zoom)
                 .setElevation(UiKit.dp(host, 10))
                 .build();
             magnifierWidth = pill.getWidth();
