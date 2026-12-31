@@ -48,6 +48,42 @@ final class ProjectsLogic {
         }
     }
 
+    /** What a tapped row opens to, as `GET /api/projects/detail` answers: git state, the panes working in the project and its latest sessions. */
+    static final class Detail {
+        /** Null when the folder is no repository. */
+        final String git;
+        /** The last commit as "2h ago: fix it"; null without one. */
+        final String commit;
+        final List<String[]> panes = new ArrayList<>(); // id, name, "agent · status"
+        final List<String[]> sessions = new ArrayList<>(); // id, title, "omp · 2h ago"
+
+        Detail(String json, long now) throws JSONException {
+            JSONObject o = new JSONObject(json);
+            JSONObject g = o.optJSONObject("git");
+            git = PaneHeadFormat.gitLabel(g);
+            String subject = g == null || g.isNull("subject") ? "" : g.optString("subject");
+            long at = g == null || g.isNull("at") ? 0 : g.optLong("at");
+            commit = subject.isEmpty() ? null : at > 0 ? StatsLogic.agoLabel(at, now) + ": " + subject : subject;
+            JSONArray ps = o.optJSONArray("panes");
+            for (int i = 0; ps != null && i < ps.length(); i++) {
+                JSONObject p = ps.getJSONObject(i);
+                List<String> tail = new ArrayList<>();
+                if (!p.isNull("agent")) tail.add(p.optString("agent"));
+                tail.add(statusLabel(p.optString("status")));
+                panes.add(new String[] {p.getString("paneId"), p.optString("name"), String.join(" \u00b7 ", tail)});
+            }
+            JSONArray ss = o.optJSONArray("sessions");
+            for (int i = 0; ss != null && i < ss.length(); i++) {
+                JSONObject s = ss.getJSONObject(i);
+                sessions.add(new String[] {s.getString("id"), s.optString("title"), s.optString("agent") + " \u00b7 " + StatsLogic.agoLabel(s.optLong("updated"), now)});
+            }
+        }
+    }
+
+    static String statusLabel(String status) {
+        return status.equals("attention") ? "needs you" : status;
+    }
+
     /** Up to six projects opened lately first (newest first), the rest in the server's order. */
     static List<Entry> order(List<StewardAtProjects.Project> projects, List<String> recent) {
         Map<String, StewardAtProjects.Project> byName = new HashMap<>();

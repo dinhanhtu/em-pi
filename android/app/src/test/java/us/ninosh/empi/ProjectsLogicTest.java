@@ -81,4 +81,26 @@ public class ProjectsLogicTest {
         assertEquals("Opens in rex", ProjectsLogic.openHint("rex"));
         assertNull(ProjectsLogic.openHint(""));
     }
+
+    @Test
+    public void aProjectDetailReadsGitPanesAndSessions() throws Exception {
+        long now = 10L * 3600_000;
+        String body = "{\"ok\":true,\"git\":{\"branch\":\"main\",\"head\":\"abc\",\"changed\":3,\"ahead\":1,\"behind\":0,\"subject\":\"fix it\",\"at\":" + (now - 2 * 3600_000) + "},"
+            + "\"panes\":[{\"paneId\":\"%1\",\"name\":\"api\",\"agent\":\"omp\",\"status\":\"attention\"},{\"paneId\":\"%2\",\"name\":\"zsh\",\"agent\":null,\"status\":\"idle\"}],"
+            + "\"sessions\":[{\"id\":\"s1\",\"agent\":\"claude\",\"title\":\"Fix it\",\"updated\":" + (now - 3600_000) + "}]}";
+        ProjectsLogic.Detail d = new ProjectsLogic.Detail(body, now);
+        assertEquals("main \u00b7 3 changed \u00b7 \u21911", d.git);
+        assertEquals("2h ago: fix it", d.commit);
+        assertEquals("omp \u00b7 needs you", d.panes.get(0)[2]);
+        assertEquals("idle", d.panes.get(1)[2]); // a shell pane has no agent to name
+        assertEquals("claude \u00b7 1h ago", d.sessions.get(0)[2]);
+    }
+
+    @Test
+    public void aFolderWithoutGitHasNoGitLineAndNothingOpenIsEmpty() throws Exception {
+        ProjectsLogic.Detail d = new ProjectsLogic.Detail("{\"ok\":true,\"git\":null,\"panes\":[],\"sessions\":[]}", 0);
+        assertNull(d.git);
+        assertNull(d.commit);
+        assertTrue(d.panes.isEmpty() && d.sessions.isEmpty());
+    }
 }

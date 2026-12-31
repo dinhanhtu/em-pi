@@ -214,6 +214,11 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
+            public void openSession(String id) {
+                NativeHomeActivity.this.openSession(id);
+            }
+
+            @Override
             public void console(String id) {
                 closeProjects();
                 openDashboard(DashboardLink.EXTRA_VIEW, "console/" + id);

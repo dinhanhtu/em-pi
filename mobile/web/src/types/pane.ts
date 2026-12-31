@@ -126,6 +126,13 @@ export interface Project {
   open: number; // panes already working in it
 }
 
+/** What a tapped project row opens to: its git state, the panes working in it and its latest sessions. */
+export interface ProjectDetail {
+  git: { branch: string | null; head: string | null; changed: number; ahead: number; behind: number; subject: string | null; at: number | null } | null;
+  panes: { paneId: string; name: string; agent: string | null; status: Status }[];
+  sessions: { id: string; agent: "omp" | "claude" | "agy"; title: string; updated: number }[];
+}
+
 /** Where a new pane opens on this host: a live rex server, else tmux, else the dashboard's own process. */
 export type OpenTarget = "rex" | "tmux" | "pty";
 

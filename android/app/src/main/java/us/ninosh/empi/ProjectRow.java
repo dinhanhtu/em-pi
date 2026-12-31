@@ -6,7 +6,7 @@ import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 
-/** One project of the Projects screen: its name, what is open in it, the Start menu and the issues box (web Projects.tsx). */
+/** One project of the Projects screen: its name (a tap opens its git state, panes and sessions in place), what is open in it, the Start menu and the issues box (web Projects.tsx). */
 final class ProjectRow {
     /** What the screen is doing right now; at most one project is opening, and one menu or note box is open. */
     static final class State {
@@ -26,6 +26,13 @@ final class ProjectRow {
     }
 
     interface Actions {
+        /** A tap on the row: open its git state, panes and sessions in place, or shut them. */
+        void peek(String name);
+
+        void openPane(String id);
+
+        void openSession(String id);
+
         void open(StewardAtProjects.Project project, String agent, boolean console);
 
         void menu(String name);
@@ -37,7 +44,7 @@ final class ProjectRow {
 
     private ProjectRow() {}
 
-    static View build(Activity host, Palette p, ProjectsLogic.Entry e, State s, Actions a) {
+    static View build(Activity host, Palette p, ProjectsLogic.Entry e, State s, Actions a, ProjectPeek peek) {
         StewardAtProjects.Project project = e.project;
         LinearLayout card = UiKit.column(host);
         card.setBackground(UiKit.shape(host, e.project.open > 0 ? p.wash(p.ok, 0.12f) : p.surface, p.border, 1, 12));
@@ -46,11 +53,9 @@ final class ProjectRow {
         LinearLayout top = UiKit.row(host);
         LinearLayout name = UiKit.column(host);
         name.setMinimumHeight(UiKit.dp(host, 44));
-        name.setClickable(!s.busy());
-        name.setOnClickListener(v -> {
-            if (!s.busy()) a.open(project, null, false);
-        });
-        name.setContentDescription("Open " + project.name);
+        name.setClickable(true);
+        name.setOnClickListener(v -> a.peek(project.name));
+        name.setContentDescription((peek.isOpen(project.name) ? "Hide " : "Show ") + project.name);
         name.addView(UiKit.text(host, project.name, 15, p.text, true));
         name.addView(UiKit.text(host, ProjectsLogic.sub(e), 12, p.muted, false));
         top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
@@ -63,6 +68,7 @@ final class ProjectRow {
             top.addView(start);
         }
         card.addView(top);
+        peek.add(card, project.name, s.busy(), a::openPane, a::openSession, () -> a.open(project, null, false));
         if (project.name.equals(s.menu)) card.addView(menu(host, p, project, s, a));
         if (project.name.equals(s.failName)) card.addView(UiKit.text(host, s.failNote, 13, p.bad, false), UiKit.wide(host, 4));
         if (project.name.equals(s.noting)) card.addView(noteBox(host, p, project, s, a), UiKit.wide(host, 8));

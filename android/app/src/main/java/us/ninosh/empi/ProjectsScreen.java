@@ -20,6 +20,9 @@ final class ProjectsScreen extends PollingScreen {
 
         void openPane(String id);
 
+        /** A past session read in full, over this screen. */
+        void openSession(String id);
+
         /** The live terminal page of a tmux pane. */
         void console(String id);
     }
@@ -31,6 +34,7 @@ final class ProjectsScreen extends PollingScreen {
     private List<String> recent;
     private String query = "";
     private final ProjectsFilter filter;
+    private final ProjectPeek peek;
     private String drawn = "";
     private SearchBox find;
     private TextView count;
@@ -41,6 +45,7 @@ final class ProjectsScreen extends PollingScreen {
         super(host, p, PERIOD_MS);
         this.hooks = hooks;
         filter = new ProjectsFilter(host, p, this::render);
+        peek = new ProjectPeek(host, p, this::render);
         recent = ComposeHistory.unpackRecent(PaneListPrefs.text(host, ProjectsLogic.RECENT_KEY, "[]"));
         build();
     }
@@ -112,7 +117,7 @@ final class ProjectsScreen extends PollingScreen {
         hint.setVisibility(opens == null ? View.GONE : View.VISIBLE);
         hint.setText(opens == null ? "" : "\u25cf " + opens);
         String key = raw + "|" + query + "|" + filter.openOnly + "|" + recent + "|" + state.opening + "|" + state.checking + "|" + state.menu + "|" + state.noting
-            + "|" + state.failName + "|" + state.failNote + "|" + state.noteBusy;
+            + "|" + state.failName + "|" + state.failNote + "|" + state.noteBusy + "|" + peek.stamp();
         if (key.equals(drawn)) return;
         drawn = key;
         results.removeAllViews();
@@ -121,7 +126,7 @@ final class ProjectsScreen extends PollingScreen {
         } else if (matching.isEmpty()) {
             results.addView(PaneTxFoot.note(host, filter.openOnly || typed ? "No project matches." : "No project folders found.", p.muted));
         }
-        for (ProjectsLogic.Entry e : ProjectsLogic.order(matching, recent)) results.addView(ProjectRow.build(host, p, e, state, actions), UiKit.wide(host, 8));
+        for (ProjectsLogic.Entry e : ProjectsLogic.order(matching, recent)) results.addView(ProjectRow.build(host, p, e, state, actions, peek), UiKit.wide(host, 8));
     }
 
     private void remember(String name) {
@@ -130,6 +135,21 @@ final class ProjectsScreen extends PollingScreen {
     }
 
     private final ProjectRow.Actions actions = new ProjectRow.Actions() {
+        @Override
+        public void peek(String name) {
+            peek.toggle(name);
+        }
+
+        @Override
+        public void openPane(String id) {
+            hooks.openPane(id);
+        }
+
+        @Override
+        public void openSession(String id) {
+            hooks.openSession(id);
+        }
+
         @Override
         public void open(StewardAtProjects.Project project, String agent, boolean console) {
             state.menu = null;

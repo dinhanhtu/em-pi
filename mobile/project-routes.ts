@@ -1,4 +1,4 @@
-// GET /api/projects lists the project folders; POST /api/projects/open {name, agent?} opens one in a new rex window (tmux when rex is not running) and, with
+// GET /api/projects lists the project folders; GET /api/projects/detail?name= is what a tapped row shows (git state, the panes in it, its latest sessions); POST /api/projects/open {name, agent?} opens one in a new rex window (tmux when rex is not running) and, with
 // an agent ("omp", "claude" or "agy"), starts it there with the same command as the pane's open-an-agent buttons.
 // POST /api/projects/note {name, text} hands a list of issues to a project's agent: it types the note into a live agent
 // pane there, and when the project has none it opens one with omp and answers sent:false — the phone then leaves the
@@ -12,6 +12,7 @@ import { isAuthed, requireWrite } from "./auth.ts";
 import { LAUNCH_AGENTS, isLaunchAgent } from "./launch.ts";
 import { look } from "./pane-press.ts";
 import { listPanes, sendLiteralLine, type PaneInfo } from "./panes.ts";
+import { projectDetail } from "./project-detail.ts";
 import { insideOf, isProjectPath, openProject, openTarget, pickSession, projectList, projectsRoot, type Opened } from "./projects.ts";
 import { currentAsk } from "./ask-routes.ts";
 import { resolve, sendText, type Failure, type Resolved } from "./screen.ts";
@@ -71,6 +72,13 @@ export async function handleProjects(req: Request, url: URL, token: string | nul
   if (url.pathname === "/api/projects" && req.method === "GET") {
     if (!isAuthed(req, token)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     return Response.json({ ok: true, projects: await projectList(), opens: await openTarget() });
+  }
+  if (url.pathname === "/api/projects/detail" && req.method === "GET") {
+    const denied = requireWrite(req, token); // it names sessions, which hold whatever the agent saw
+    if (denied) return denied;
+    const name = url.searchParams.get("name");
+    if (!isProjectPath(name)) return Response.json({ ok: false, error: "Not a project name." }, { status: 400 });
+    return Response.json({ ok: true, ...(await projectDetail(projectsRoot(), name)) });
   }
   if (url.pathname === "/api/projects/open" && req.method === "POST") {
     const denied = requireWrite(req, token);

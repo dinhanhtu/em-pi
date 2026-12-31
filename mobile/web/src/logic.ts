@@ -66,6 +66,12 @@ export function gitLabel(git: Pane["git"]): string | null {
   return parts.join(" · ");
 }
 
+/** The last commit of a project, as its row shows it: "2h ago: fix the thing"; null without a subject. */
+export function commitLine(git: { subject: string | null; at: number | null } | null, now = Date.now()): string | null {
+  if (!git?.subject) return null;
+  return git.at ? `${agoLabel(git.at, now)}: ${git.subject}` : git.subject;
+}
+
 /** Agents whose permission dialog the server can read and answer (`APPROVAL_AGENTS` in mobile/approval.ts). */
 export const canApprove = (agent: string | null): boolean => agent === "omp" || agent === "claude" || agent === "gemini" || agent === "opencode";
 

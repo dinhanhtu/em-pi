@@ -58,7 +58,7 @@ takes deep links). Its tabs:
   `StatsLogic`, tested in `StatsLogicTest`.
   The Projects screen (`ProjectsScreen`, web Projects.tsx; the pane list's "+ Project") reads `/api/projects` every 5 s: a search box (every word in
   the name), one All / Open now chip, the open target ("Opens in this app", "Opens in tmux"), and a row per folder with its git, open-pane count and "recent"
-  mark (the six opened last come first, kept on the phone). A tap on a row opens it and goes to its pane; Start lists console (the terminal page, or the pane
+  mark (the six opened last come first, kept on the phone). A tap on a row opens its git state, panes and latest sessions in place (`ProjectPeek`, `GET /api/projects/detail`; a pane or session in it opens, and "Open a shell here" is the old tap that opens the project and goes to its pane); Start lists console (the terminal page, or the pane
   page for a rex pane), omp, claude, agy and issues (a note typed or, if the agent cannot take it yet, kept as that pane's draft). A reply that never came
   is rechecked for 6 s before saying whether the window opened (`ProjectOpen`, `ProjectRow`, `ProjectsFilter`, `ProjectsLogic`, tested in `ProjectsLogicTest`).
   The Tasks screen (`TasksScreen`, web Tasks.tsx; the pane list's "Tasks" chip, an overlay with Back rather than a tab) reads `/api/em/tasks` every 5 s: a

@@ -995,7 +995,7 @@ the phone gets a token of its own that you can revoke alone (a lost phone does n
 
 **+ Project** on the Panes view lists the folders under `~/Develop` (`EM_PI_PROJECTS_DIR` changes it; hidden folders
 and files are left out), putting up to 6 recently opened ones first (marked `recent`, kept on the phone). Type to search: every word must be in the name, any case. Each row says whether it is a git
-repo and how many panes already work in it. Tapping one (`POST /api/projects/open {name}`, write token) starts a new
+repo and how many panes already work in it. Tapping a row opens it in place (one at a time) to its git state (branch, changes, ahead/behind, last commit), the panes working in the folder and its five latest sessions, each a link, read through `GET /api/projects/detail?name=` (write token, since it names sessions); *Open a shell here* in that panel (`POST /api/projects/open {name}`, write token) starts a new
 tmux window there, in the session you are looking at (the most recently active client, else the first session), left
 unselected so nobody's screen jumps. The dashboard then opens that pane, which is a shell pane, so it offers
 **omp**, **agy** and **claude**. A name must be one visible folder name: `..`, paths and hidden folders are refused. When the open fails, the tapped row says why under its buttons in plain words — tmux's refusal reads *The workstation's terminal would not open a window. Try again in a moment, or open the project at the computer.* — and keeps it until the next attempt; the list's own errors still show above the rows.

@@ -135,6 +135,9 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .quota-bar { flex: none; display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 0 calc(12px + var(--safe-right)) var(--safe-bottom-outer) calc(12px + var(--safe-left)); overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12px; color: var(--muted); text-decoration: none; background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--border); }
 .quota-bar:not(.system-bar) { padding: var(--safe-top) calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); border-top: 0; border-bottom: 1px solid var(--dock-hair, var(--border)); }
 .quota-bar::-webkit-scrollbar { display: none; }
+/* The quota bar already pads the notch/status bar (--safe-top) above itself, so the header of a full-page view beneath it (pane, Projects, Git...) must not pad it again: that left an empty band between the two. The floating tab screens put the quota bar below their own top bar, so they keep theirs. */
+#root > .quota-bar:not(.system-bar) ~ :not(.floating) > .topbar:first-child { padding-top: 8px; }
+#root > .quota-bar:not(.system-bar) ~ .pane-mini > .topbar:first-child { padding-top: 4px; }
 .quota-bar-item { flex: none; }
 .quota-bar .warn { color: var(--warn); font-weight: 600; }
 .quota-bar .bad { color: var(--bad); font-weight: 700; }
@@ -566,6 +569,13 @@ details.diff > summary { min-height: 44px; display: flex; align-items: center; c
 .project-row .proj-note { flex: 1 1 100%; margin-top: 4px; }
 .project-row .project-open { flex: 1 1 auto; } /* auto, not 0: a name too long for the room left drops the agent buttons under it */
 .project-open .project { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.project-detail { flex: 1 1 100%; display: grid; gap: 8px; font-size: 14px; }
+.project-section { display: grid; gap: 2px; }
+.project-section > b { color: var(--muted); font-weight: 600; font-size: 12px; }
+.project-link { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; text-align: left; font: inherit; }
+.project-link .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-link .sub { flex: none; }
+.project-shell { min-height: 44px; }
 .project-agents { display: flex; gap: 6px; flex: none; }
 .project-agents.open { flex: 1 1 100%; flex-wrap: wrap; }
 .project-agents button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; }

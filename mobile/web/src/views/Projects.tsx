@@ -8,13 +8,14 @@ import { go, paneHash, terminalHash } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
 import type { OpenTarget, Project } from "../types.ts";
 import { BackIcon } from "../ui/icons.tsx";
+import { ProjectDetail } from "../ui/ProjectDetail.tsx";
 import { GhostTextarea } from "../ui/GhostTextarea.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 import { useKept } from "../visitState.ts";
 
 const AGENTS = ["omp", "claude", "agy"] as const;
 
-/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name for a shell pane, *console* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
+/** Pick a folder under the projects directory (search by name) to open in a new tmux window: tap its name to see its git state, open panes and recent sessions in place, with a button for a shell pane there; *console* for the live terminal with its special keys, or an agent's name to open it and start that agent in one tap. */
 export function Projects() {
   const app = useBarInsets();
   const place = useScrollPlace("projects");
@@ -29,6 +30,7 @@ export function Projects() {
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const all = list.data?.projects ?? [];
   const openCount = all.filter((p) => p.open > 0).length;
@@ -127,7 +129,7 @@ export function Projects() {
         {list.data && shown.length === 0 && <div className="notice">{filtered ? "No project matches." : "No project folders found."}</div>}
         {shown.map(({ project: p, recent: isRecent }) => (
           <div className="card project-row" key={p.name} data-kind={p.git ? "git" : "folder"} data-open={p.open > 0 ? "" : undefined}>
-            <button className="grow project-open" data-track="Open a project" disabled={opening !== null || checking !== null} onClick={() => void open(p)}>
+            <button className="grow project-open" data-track="Show a project" aria-expanded={expanded === p.name} onClick={() => setExpanded(expanded === p.name ? null : p.name)}>
               <span className="project">{p.name}</span>
               <span className="sub">{[isRecent ? "recent" : null, p.git ? "git" : "folder", p.open > 0 ? `${p.open} pane${p.open === 1 ? "" : "s"} open` : null].filter(Boolean).join(" · ")}</span>
             </button>
@@ -145,6 +147,7 @@ export function Projects() {
               </span>
               )
             )}
+            {expanded === p.name && <ProjectDetail name={p.name} busy={opening !== null || checking !== null} open={() => void open(p)} />}
             {failed?.name === p.name && <span className="open-failed" role="alert">{failed.note}</span>}
             {noting === p.name && (
               <form className="snip-add proj-note" onSubmit={(e) => { e.preventDefault(); void sendNote(p); }}>
