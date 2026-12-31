@@ -48,7 +48,10 @@ final class LensGlass extends Drawable {
         float half = (Math.abs(sweep.width() * dx) + Math.abs(sweep.height() * dy)) / 2f;
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(new LinearGradient(sweep.centerX() - dx * half, sweep.centerY() - dy * half, sweep.centerX() + dx * half, sweep.centerY() + dy * half, SHEEN_FROM, SHEEN_TO, Shader.TileMode.CLAMP));
+        // Blurred, so the ellipse's curved edge grades into the glass instead of drawing a line across the lens.
+        paint.setMaskFilter(new BlurMaskFilter(26 * density, BlurMaskFilter.Blur.NORMAL));
         c.drawOval(sweep, paint);
+        paint.setMaskFilter(null);
         paint.setShader(null);
 
         // The glow inside the rim: the blurred shadow of everything outside the pane, falling inward over 18 dp.
