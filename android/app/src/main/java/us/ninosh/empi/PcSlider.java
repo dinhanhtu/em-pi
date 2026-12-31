@@ -26,7 +26,11 @@ final class PcSlider {
 
     PcSlider(Activity host, Palette p, String label, Change change, Runnable toggleMute) {
         row = UiKit.row(host);
-        row.addView(UiKit.text(host, label, 14, p.text, false), UiKit.lp(UiKit.dp(host, 72), -2, 0, 0, 0, 0));
+        // A fixed 72dp column broke "Brightness" onto two lines at larger font sizes; the width is a minimum so Output and Input still line up.
+        TextView name = UiKit.text(host, label, 14, p.text, false);
+        name.setMinWidth(UiKit.dp(host, 72));
+        name.setSingleLine(true);
+        row.addView(name, UiKit.lp(-2, -2, 0, 0, 0, 0));
         bar = new SeekBar(host);
         bar.setMax(100);
         bar.setProgressTintList(ColorStateList.valueOf(p.accent));
