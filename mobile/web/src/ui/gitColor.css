@@ -1,30 +1,26 @@
-/* Colour for the Git page: the branch bar, sync buttons, file letters, diff lines, commit rows (four hues) and ref chips each carry a Wada hue. */
+/* Colour for the Git page: the branch bar, sync buttons, file letters, diff text, commit rows (four hues) and ref chips each carry a Wada hue; fills stay flat. */
 .git-branch-bar { padding: 8px 12px; border-radius: var(--radius); box-shadow: inset 4px 0 0 var(--accent-text), var(--shadow-card), var(--glass-highlight); }
 .git-branch-bar strong { color: var(--accent-text); }
 .git-sync button { border-width: 1px; font-weight: 600; }
 .git-sync button:nth-child(1) { --hue: light-dark(#1b7c83, #6df0e4); }
 .git-sync button:nth-child(2) { --hue: light-dark(#34509b, #b4c6ff); }
 .git-sync button:nth-child(3) { --hue: var(--accent-text); }
-.git-sync button { color: var(--hue); background: color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent); border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); }
+.git-sync button { color: var(--hue); border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); }
 .git-section { padding: 8px 12px; border-radius: var(--radius); box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent-2) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight); }
 .git-section-head h2 { color: var(--accent-text); }
 .git-letter { --tone: var(--warn); width: 24px; border-radius: 6px; color: var(--tone); }
 .git-letter.l-A { --tone: var(--ok); }
 .git-letter.l-D, .git-letter.l-U { --tone: var(--bad); }
 .git-letter.l-R, .git-letter.l-C { --tone: light-dark(#34509b, #b4c6ff); color: var(--tone); }
-.git-diff .add { background: color-mix(in oklab, var(--ok) calc(23% * var(--k, 1)), transparent); }
-.git-diff .del { background: color-mix(in oklab, var(--bad) calc(23% * var(--k, 1)), transparent); }
-.git-diff .hunk { background: color-mix(in oklab, var(--accent-text) calc(16% * var(--k, 1)), transparent); }
 .git-commit-row { --hue: var(--accent-text); padding-left: 10px; box-shadow: inset 3px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent); }
 .git-commit-row:nth-of-type(4n+2) { --hue: light-dark(#1b7c83, #6df0e4); }
 .git-commit-row:nth-of-type(4n+3) { --hue: light-dark(#8a5a0f, #ffc94d); }
 .git-commit-row:nth-of-type(4n+4) { --hue: light-dark(#34509b, #b4c6ff); }
 .git-commit-subject { font-weight: 600; }
 .git-commit-head small { color: var(--hue); }
-.git-refs em { background: color-mix(in oklab, var(--hue) calc(30% * var(--k, 1)), transparent); border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }
+.git-refs em { border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }
 .git-log .day-head { color: var(--accent-text); }
-.git-branch { background: color-mix(in oklab, var(--accent-2) calc(16% * var(--k, 1)), transparent); }
-.git-branch[aria-current="true"] { background: color-mix(in oklab, var(--accent) calc(35% * var(--k, 1)), transparent); border-color: var(--accent-text); font-weight: 600; }
+.git-branch[aria-current="true"] { border-color: var(--accent-text); font-weight: 600; }
 .git-note { background: color-mix(in oklab, var(--ok) calc(23% * var(--k, 1)), transparent); border-radius: 10px; }
 
 /* Docs tab: file rows take turns in four hues (edge stripe only); an open document gets hued headings, a tinted table head, accent quote and list marks, and an edge stripe on code blocks. */
