@@ -26,6 +26,8 @@ final class SystemStripView {
     private Palette p;
     private final Consumer<String> backend;
     private final boolean compact;
+    /** The bottom strip's tap opens the bars, so This PC needs its own way in: a button under them. Null where the card sits on Stats, which has none. */
+    private final Runnable openPc;
     private SystemStripInfo info;
     private long readAt;
     private boolean reading;
@@ -37,19 +39,20 @@ final class SystemStripView {
 
     /** Expandable card mode (StatsScreen). */
     SystemStripView(Activity host, Palette p, Consumer<String> backend) {
-        this(host, p, backend, false);
+        this(host, p, backend, false, null);
     }
 
     /** Compact frosted bottom strip mode (NativeHomeActivity under BottomDock). */
-    static SystemStripView compact(Activity host, Palette p, Consumer<String> backend) {
-        return new SystemStripView(host, p, backend, true);
+    static SystemStripView compact(Activity host, Palette p, Consumer<String> backend, Runnable openPc) {
+        return new SystemStripView(host, p, backend, true, openPc);
     }
 
-    private SystemStripView(Activity host, Palette p, Consumer<String> backend, boolean compact) {
+    private SystemStripView(Activity host, Palette p, Consumer<String> backend, boolean compact, Runnable openPc) {
         this.host = host;
         this.p = p;
         this.backend = backend;
         this.compact = compact;
+        this.openPc = openPc;
         open = !compact && PaneListPrefs.flag(host, PaneListPrefs.SYSTEM_OPEN, false);
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
@@ -173,6 +176,11 @@ final class SystemStripView {
             panel.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 8), UiKit.dp(host, 12), UiKit.dp(host, 8));
             panel.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
             rows(panel);
+            if (openPc != null) panel.addView(UiKit.button(host, p, "Open This PC", UiKit.PLAIN, v -> {
+                open = false;
+                draw();
+                openPc.run();
+            }), UiKit.wide(host, 8));
             view.addView(panel, UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));
         }
         view.addView(bar, UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));

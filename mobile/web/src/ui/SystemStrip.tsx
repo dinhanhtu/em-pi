@@ -71,7 +71,12 @@ function SystemBar({ data }: { data: SystemInfo }) {
   if (parts.length === 0) return null;
   return (
     <div className="quota-bar system-bar quota-stack">
-      {open && <div className="system-body"><SystemRows data={data} /></div>}
+      {open && (
+        <div className="system-body">
+          <SystemRows data={data} />
+          <a className="chip-btn" data-track="Open This PC" href="#/pc">Open This PC</a>
+        </div>
+      )}
       <button className="quota-bar-line" aria-expanded={open} aria-label={`PC status: ${parts.map((p) => p.text).join(", ")}`} title={open ? "Hide the host details" : "Show battery, CPU, RAM and disk"} onClick={() => setOpen(!open)}>
         <ChevronIcon up={!open} />
         {parts.map((p) => (

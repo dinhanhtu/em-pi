@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 /**
  * The web dashboard's header as one row of round glass buttons with line icons (App.tsx): pinned messages, the Inbox
  * (a count of what waits for you), Monitor, alerts (a count of held ones not yet seen; a long press snoozes), look, and a
- * last one for what has no button of its own (Gemini notes carry their waiting count there). This PC and Devices are the bottom strip and the "more" menu; snooze lives
+ * last one for what has no button of its own (Gemini notes carry their waiting count there). This PC is in the "more" menu and under the bottom strip's bars, Devices in the "more" menu; snooze lives
  * on the bell and the light/dark switch inside the look picker. The six share the width equally with room to breathe, and
  * the circles still shrink to fit a narrow screen, so none is cut off or needs a swipe to reach.
  */

@@ -26,14 +26,15 @@ final class ChromeMenus {
         m.show();
     }
 
-    /** Gemini notes (with their waiting count), Devices and pairing, the full Dashboard, and the switch to the old app. */
-    static void more(Activity host, View anchor, int gemini, boolean classic, Runnable openGemini, Runnable openDevices, Runnable openDashboard, Runnable switchApp) {
+    /** Gemini notes (with their waiting count), This PC, Devices and pairing, the full Dashboard, and the switch to the old app. */
+    static void more(Activity host, View anchor, int gemini, boolean classic, Runnable openGemini, Runnable openPc, Runnable openDevices, Runnable openDashboard, Runnable switchApp) {
         PopupMenu m = new PopupMenu(host, anchor);
-        Runnable[] action = {openGemini, openDevices, openDashboard, switchApp};
+        Runnable[] action = {openGemini, openPc, openDevices, openDashboard, switchApp};
         m.getMenu().add(Menu.NONE, 0, 0, gemini > 0 ? "Gemini notes (" + gemini + ")" : "Gemini notes");
-        m.getMenu().add(Menu.NONE, 1, 1, "Devices and pairing");
-        m.getMenu().add(Menu.NONE, 2, 2, "Dashboard");
-        m.getMenu().add(Menu.NONE, 3, 3, classic ? "Switch to the new app" : "Switch to the old app");
+        m.getMenu().add(Menu.NONE, 1, 1, "This PC");
+        m.getMenu().add(Menu.NONE, 2, 2, "Devices and pairing");
+        m.getMenu().add(Menu.NONE, 3, 3, "Dashboard");
+        m.getMenu().add(Menu.NONE, 4, 4, classic ? "Switch to the new app" : "Switch to the old app");
         m.setOnMenuItemClickListener(item -> {
             action[item.getItemId()].run();
             return true;

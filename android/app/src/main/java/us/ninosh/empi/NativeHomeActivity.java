@@ -110,7 +110,7 @@ public final class NativeHomeActivity extends Activity {
         dock.setPadding(pad, pad / 2, pad, pad);
         systemBar = SystemStripView.compact(this, p, backend -> {
             if (panes != null) panes.setBackend(backend);
-        });
+        }, this::openPc);
         dock.addView(systemBar.view);
         root.addView(dock);
 
@@ -772,7 +772,7 @@ public final class NativeHomeActivity extends Activity {
 
             @Override
             public void more(View anchor) {
-                ChromeMenus.more(NativeHomeActivity.this, anchor, gemini, classic, NativeHomeActivity.this::openGeminiNotes, NativeHomeActivity.this::openDevices, () -> openDashboard(null, null), () -> {
+                ChromeMenus.more(NativeHomeActivity.this, anchor, gemini, classic, NativeHomeActivity.this::openGeminiNotes, NativeHomeActivity.this::openPc, NativeHomeActivity.this::openDevices, () -> openDashboard(null, null), () -> {
                     ClassicApp.set(NativeHomeActivity.this, !classic);
                     barKey = "";
                     tabs();

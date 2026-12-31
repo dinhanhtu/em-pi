@@ -18,6 +18,7 @@ export function MoreMenu({ onMessage }: { onMessage: (m: string | null) => void 
       </button>
       {open && (
         <div className="look-menu" role="menu" aria-label="More">
+          <button type="button" role="menuitem" onClick={run(() => go("#/pc"))}>This PC</button>
           <button type="button" role="menuitem" onClick={run(() => go("#/devices"))}>Devices and pairing</button>
           <button type="button" role="menuitem" onClick={run(push.toggle)}>{push.label}</button>
         </div>
