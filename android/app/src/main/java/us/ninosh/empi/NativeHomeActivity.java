@@ -746,8 +746,8 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void gemini() {
-                openGeminiNotes();
+            public void inbox() {
+                select(inbox);
             }
 
             @Override
@@ -772,14 +772,14 @@ public final class NativeHomeActivity extends Activity {
 
             @Override
             public void more(View anchor) {
-                ChromeMenus.more(NativeHomeActivity.this, anchor, unread, classic, () -> select(inbox), NativeHomeActivity.this::openDevices, () -> openDashboard(null, null), () -> {
+                ChromeMenus.more(NativeHomeActivity.this, anchor, gemini, classic, NativeHomeActivity.this::openGeminiNotes, NativeHomeActivity.this::openDevices, () -> openDashboard(null, null), () -> {
                     ClassicApp.set(NativeHomeActivity.this, !classic);
                     barKey = "";
                     tabs();
                     if (!classic) ClassicApp.open(NativeHomeActivity.this, new Intent());
                 });
             }
-        }, gemini, unread, held).view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }, unread, gemini, held).view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         if (dock.getChildCount() > 1) dock.removeViewAt(0);
         dock.addView(new BottomDock(this, p, tab, waiting, p.glass && p.theme == null ? WadaVol2.accent(look, slot) : p.accentText, this::dockPicked).view, 0);
     }

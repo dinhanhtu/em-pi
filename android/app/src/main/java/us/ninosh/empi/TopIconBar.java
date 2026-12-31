@@ -12,9 +12,9 @@ import android.widget.TextView;
 import java.util.function.Consumer;
 
 /**
- * The web dashboard's header as one row of round glass buttons with line icons (App.tsx): pinned messages, Gemini notes
- * (an amber count of those waiting), Monitor, alerts (a count of held ones not yet seen; a long press snoozes), look, and a
- * last one for what has no button of its own. This PC and Devices are the bottom strip and the "more" menu; snooze lives
+ * The web dashboard's header as one row of round glass buttons with line icons (App.tsx): pinned messages, the Inbox
+ * (a count of what waits for you), Monitor, alerts (a count of held ones not yet seen; a long press snoozes), look, and a
+ * last one for what has no button of its own (Gemini notes carry their waiting count there). This PC and Devices are the bottom strip and the "more" menu; snooze lives
  * on the bell and the light/dark switch inside the look picker. The six share the width equally with room to breathe, and
  * the circles still shrink to fit a narrow screen, so none is cut off or needs a swipe to reach.
  */
@@ -22,7 +22,7 @@ final class TopIconBar {
     interface Actions {
         void pins();
 
-        void gemini();
+        void inbox();
 
         void monitor();
 
@@ -44,18 +44,18 @@ final class TopIconBar {
     private final Palette p;
     private final LinearLayout row;
 
-    /** `gemini` notes wait for Chat Gemini; `inbox` is the count the "more" button carries; `held` alerts were held by a snooze and not yet seen, so the bell carries that count. */
-    TopIconBar(Activity host, Palette p, Actions a, int gemini, int inbox, int held) {
+    /** `inbox` is what waits in the Inbox; `gemini` notes wait for Chat Gemini, a count the "more" button carries; `held` alerts were held by a snooze and not yet seen, so the bell carries that count. */
+    TopIconBar(Activity host, Palette p, Actions a, int inbox, int gemini, int held) {
         this.host = host;
         this.p = p;
         row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
         add(R.drawable.ic_nav_pin, "Pinned messages", 0, v -> a.pins(), null);
-        add(R.drawable.ic_nav_gemini, gemini > 0 ? "Gemini notes, " + gemini + " waiting" : "Gemini notes", gemini, v -> a.gemini(), null);
+        add(R.drawable.ic_nav_gemini, inbox > 0 ? "Inbox, " + inbox + " waiting" : "Inbox", inbox, v -> a.inbox(), null);
         add(R.drawable.ic_nav_gauge, "Monitor", 0, v -> a.monitor(), null);
         add(R.drawable.ic_nav_bell, held > 0 ? "Recent alerts, " + held + " held alert" + (held == 1 ? "" : "s") + " not seen. Long press to snooze" : "Recent alerts. Long press to snooze", held, v -> a.alerts(), a::snooze);
         add(R.drawable.ic_nav_palette, "Look, mode and theme", 0, v -> a.look(), null);
-        add(R.drawable.ic_nav_more, inbox > 0 ? "Inbox, Devices, Dashboard and more, " + inbox + " in the Inbox" : "Inbox, Devices, Dashboard and more", inbox, a::more, null);
+        add(R.drawable.ic_nav_more, gemini > 0 ? "Gemini notes, Devices, Dashboard and more, " + gemini + " Gemini notes waiting" : "Gemini notes, Devices, Dashboard and more", gemini, a::more, null);
         view = row;
     }
 

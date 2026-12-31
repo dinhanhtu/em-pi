@@ -26,11 +26,11 @@ final class ChromeMenus {
         m.show();
     }
 
-    /** Inbox (with its waiting count), Devices and pairing, the full Dashboard, and the switch to the old app. */
-    static void more(Activity host, View anchor, int inbox, boolean classic, Runnable openInbox, Runnable openDevices, Runnable openDashboard, Runnable switchApp) {
+    /** Gemini notes (with their waiting count), Devices and pairing, the full Dashboard, and the switch to the old app. */
+    static void more(Activity host, View anchor, int gemini, boolean classic, Runnable openGemini, Runnable openDevices, Runnable openDashboard, Runnable switchApp) {
         PopupMenu m = new PopupMenu(host, anchor);
-        Runnable[] action = {openInbox, openDevices, openDashboard, switchApp};
-        m.getMenu().add(Menu.NONE, 0, 0, inbox > 0 ? "Inbox (" + inbox + ")" : "Inbox");
+        Runnable[] action = {openGemini, openDevices, openDashboard, switchApp};
+        m.getMenu().add(Menu.NONE, 0, 0, gemini > 0 ? "Gemini notes (" + gemini + ")" : "Gemini notes");
         m.getMenu().add(Menu.NONE, 1, 1, "Devices and pairing");
         m.getMenu().add(Menu.NONE, 2, 2, "Dashboard");
         m.getMenu().add(Menu.NONE, 3, 3, classic ? "Switch to the new app" : "Switch to the old app");
