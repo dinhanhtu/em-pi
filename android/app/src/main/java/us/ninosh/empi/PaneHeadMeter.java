@@ -1,19 +1,25 @@
 package us.ninosh.empi;
 
 import android.content.Context;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** One quota or context meter line: a key, a bar filled to the share, and the figures (the web's .meter). */
 final class PaneHeadMeter {
+    static final int KEY_DP = 56;
+    static final int BAR_INDENT_DP = KEY_DP + 6;
+
     private PaneHeadMeter() {}
 
     /** `fill` is the percent to colour (null: no bar, `figure` says it all); `reset` is "" or "resets in 2h 10m". */
     static View row(Context ctx, Palette p, String key, Double fill, int tone, String figure, String reset) {
+        LinearLayout col = UiKit.column(ctx);
         LinearLayout row = UiKit.row(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         TextView k = UiKit.text(ctx, key, 12, p.muted, false);
-        k.setMinWidth(UiKit.dp(ctx, 56));
+        k.setMinWidth(UiKit.dp(ctx, KEY_DP));
         if (!key.isEmpty()) row.addView(k);
         if (fill != null) {
             int share = (int) Math.max(2, Math.round(fill));
@@ -36,8 +42,14 @@ final class PaneHeadMeter {
             ((LinearLayout.LayoutParams) track.getLayoutParams()).weight = 1f;
         }
         row.addView(UiKit.text(ctx, figure, 12, p.text, true));
-        if (!reset.isEmpty()) row.addView(UiKit.text(ctx, "  " + reset, 12, p.muted, false));
-        row.setPadding(0, UiKit.dp(ctx, 3), 0, UiKit.dp(ctx, 3));
-        return row;
+        col.addView(row);
+        if (!reset.isEmpty()) {
+            TextView detail = UiKit.text(ctx, reset, 11, p.muted, false);
+            int indent = !key.isEmpty() && fill != null ? UiKit.dp(ctx, BAR_INDENT_DP) : 0;
+            detail.setPadding(indent, UiKit.dp(ctx, 2), 0, 0);
+            col.addView(detail);
+        }
+        col.setPadding(0, UiKit.dp(ctx, 3), 0, UiKit.dp(ctx, 3));
+        return col;
     }
 }

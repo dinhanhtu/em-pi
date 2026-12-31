@@ -89,11 +89,6 @@ final class Look {
         return dark(mode(ctx), systemNight(ctx));
     }
 
-    /** The top bar's sun: the other of light and dark for the theme in use, which then holds whatever the system says. */
-    static void toggleMode(Context ctx) {
-        Session.prefs(ctx).edit().putInt(MODE_KEY, dark(ctx) ? MODE_LIGHT : MODE_DARK).apply();
-    }
-
     /** Changes when the variant on screen changes (theme and the resolved mode), so a screen knows to look again. */
     static int selected(Context ctx) {
         return theme(ctx) * 2 + (dark(ctx) ? 1 : 0);

@@ -9,11 +9,14 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.function.Consumer;
+
 /**
  * The web dashboard's header as one row of round glass buttons with line icons (App.tsx): pinned messages, Gemini notes
- * (an amber count of those waiting), Monitor, This PC, Devices, snooze (a count of held alerts not yet seen), alerts, look and theme, and a last one for what
- * has no button of its own. The ten share the width equally and the circles shrink to fit, so none is cut off or needs a
- * swipe to reach.
+ * (an amber count of those waiting), Monitor, alerts (a count of held ones not yet seen; a long press snoozes), look, and a
+ * last one for what has no button of its own. This PC and Devices are the bottom strip and the "more" menu; snooze lives
+ * on the bell and the light/dark switch inside the look picker. The six share the width equally with room to breathe, and
+ * the circles still shrink to fit a narrow screen, so none is cut off or needs a swipe to reach.
  */
 final class TopIconBar {
     interface Actions {
@@ -23,22 +26,17 @@ final class TopIconBar {
 
         void monitor();
 
-        void pc();
-
-        void devices();
-
-        void snooze(View anchor);
-
         void alerts();
 
-        void look();
+        /** A long press on the bell: the snooze menu, anchored to the button. */
+        void snooze(View anchor);
 
-        void theme();
+        void look();
 
         void more(View anchor);
     }
 
-    private static final int DISC_DP = 38;
+    private static final int DISC_DP = 40;
     private static final int GAP_DP = 3;
 
     final LinearLayout view;
@@ -46,22 +44,18 @@ final class TopIconBar {
     private final Palette p;
     private final LinearLayout row;
 
-    /** `gemini` notes wait for Chat Gemini; `inbox` is the count the "more" button carries; `held` alerts were held by a snooze and not yet seen. */
+    /** `gemini` notes wait for Chat Gemini; `inbox` is the count the "more" button carries; `held` alerts were held by a snooze and not yet seen, so the bell carries that count. */
     TopIconBar(Activity host, Palette p, Actions a, int gemini, int inbox, int held) {
         this.host = host;
         this.p = p;
         row = UiKit.row(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        add(R.drawable.ic_nav_pin, "Pinned messages", 0, v -> a.pins());
-        add(R.drawable.ic_nav_gemini, gemini > 0 ? "Gemini notes, " + gemini + " waiting" : "Gemini notes", gemini, v -> a.gemini());
-        add(R.drawable.ic_nav_gauge, "Monitor", 0, v -> a.monitor());
-        add(R.drawable.ic_nav_pc, "This PC", 0, v -> a.pc());
-        add(R.drawable.ic_nav_devices, "Devices and pairing", 0, v -> a.devices());
-        add(R.drawable.ic_nav_moon, held > 0 ? "Snooze all alerts, " + held + " held alert" + (held == 1 ? "" : "s") + " not seen" : "Snooze all alerts", held, a::snooze);
-        add(R.drawable.ic_nav_bell, "Recent alerts", 0, v -> a.alerts());
-        add(R.drawable.ic_nav_palette, "Look", 0, v -> a.look());
-        add(R.drawable.ic_nav_sun, "Aurora Glass on or off", 0, v -> a.theme());
-        add(R.drawable.ic_nav_more, inbox > 0 ? "Inbox, Dashboard and more, " + inbox + " in the Inbox" : "Inbox, Dashboard and more", inbox, a::more);
+        add(R.drawable.ic_nav_pin, "Pinned messages", 0, v -> a.pins(), null);
+        add(R.drawable.ic_nav_gemini, gemini > 0 ? "Gemini notes, " + gemini + " waiting" : "Gemini notes", gemini, v -> a.gemini(), null);
+        add(R.drawable.ic_nav_gauge, "Monitor", 0, v -> a.monitor(), null);
+        add(R.drawable.ic_nav_bell, held > 0 ? "Recent alerts, " + held + " held alert" + (held == 1 ? "" : "s") + " not seen. Long press to snooze" : "Recent alerts. Long press to snooze", held, v -> a.alerts(), a::snooze);
+        add(R.drawable.ic_nav_palette, "Look, mode and theme", 0, v -> a.look(), null);
+        add(R.drawable.ic_nav_more, inbox > 0 ? "Inbox, Devices, Dashboard and more, " + inbox + " in the Inbox" : "Inbox, Devices, Dashboard and more", inbox, a::more, null);
         view = row;
     }
 
@@ -88,12 +82,18 @@ final class TopIconBar {
         }
     }
 
-    private void add(int icon, String description, int badge, View.OnClickListener onClick) {
+    private void add(int icon, String description, int badge, View.OnClickListener onClick, Consumer<View> onLongPress) {
         FrameLayout cell = new FrameLayout(host);
         cell.setContentDescription(description);
         cell.setClickable(true);
         cell.setOnClickListener(onClick);
-        // a hairline ring on glass; the 44dp cell is the touch target around the 38dp circle
+        if (onLongPress != null) {
+            cell.setOnLongClickListener(v -> {
+                onLongPress.accept(v);
+                return true;
+            });
+        }
+        // a hairline ring on glass; the 44dp cell is the touch target around the 40dp circle
         int ring = p.dark ? 0x55FFFFFF : p.border;
         ImageView circle = NavGlyph.icon(host, icon, p.text, 20);
         FrameLayout disc = new Disc(host, UiKit.dp(host, DISC_DP), UiKit.dp(host, GAP_DP));

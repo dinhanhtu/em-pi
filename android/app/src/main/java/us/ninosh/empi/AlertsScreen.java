@@ -68,6 +68,7 @@ final class AlertsScreen extends PollingScreen {
         LinearLayout.LayoutParams title = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
         title.weight = 1;
         bar.addView(UiKit.text(host, "Recent alerts", 18, p.text, true), title);
+        bar.addView(UiKit.button(host, p, "Snooze", UiKit.PLAIN, v -> ChromeMenus.snooze(host, v)));
         // Clear folds behind one chip, as on the Console; both stay hidden while there is nothing to clear
         more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
         more.setVisibility(View.GONE);

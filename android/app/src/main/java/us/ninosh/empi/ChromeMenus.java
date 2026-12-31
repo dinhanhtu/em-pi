@@ -6,7 +6,7 @@ import android.view.View;
 import android.widget.PopupMenu;
 import android.widget.Toast;
 
-/** The two menus behind the top icon bar: the snooze moon (web `/api/snooze`) and the "more" dots for what has no button of its own. */
+/** The two menus behind the top icon bar: snooze (web `/api/snooze`, on the bell's long press and in Recent alerts) and the "more" dots for what has no button of its own. */
 final class ChromeMenus {
     private ChromeMenus() {}
 
@@ -26,14 +26,16 @@ final class ChromeMenus {
         m.show();
     }
 
-    /** Inbox (with its waiting count), the full Dashboard, and the switch to the old app. */
-    static void more(Activity host, View anchor, int inbox, boolean classic, Runnable openInbox, Runnable openDashboard, Runnable switchApp) {
+    /** Inbox (with its waiting count), Devices and pairing, the full Dashboard, and the switch to the old app. */
+    static void more(Activity host, View anchor, int inbox, boolean classic, Runnable openInbox, Runnable openDevices, Runnable openDashboard, Runnable switchApp) {
         PopupMenu m = new PopupMenu(host, anchor);
+        Runnable[] action = {openInbox, openDevices, openDashboard, switchApp};
         m.getMenu().add(Menu.NONE, 0, 0, inbox > 0 ? "Inbox (" + inbox + ")" : "Inbox");
-        m.getMenu().add(Menu.NONE, 1, 1, "Dashboard");
-        m.getMenu().add(Menu.NONE, 2, 2, classic ? "Switch to the new app" : "Switch to the old app");
+        m.getMenu().add(Menu.NONE, 1, 1, "Devices and pairing");
+        m.getMenu().add(Menu.NONE, 2, 2, "Dashboard");
+        m.getMenu().add(Menu.NONE, 3, 3, classic ? "Switch to the new app" : "Switch to the old app");
         m.setOnMenuItemClickListener(item -> {
-            (item.getItemId() == 0 ? openInbox : item.getItemId() == 1 ? openDashboard : switchApp).run();
+            action[item.getItemId()].run();
             return true;
         });
         m.show();

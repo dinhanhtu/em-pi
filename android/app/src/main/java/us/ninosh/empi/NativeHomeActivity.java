@@ -742,13 +742,8 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void pc() {
-                openPc();
-            }
-
-            @Override
-            public void devices() {
-                openDevices();
+            public void alerts() {
+                openAlerts();
             }
 
             @Override
@@ -757,24 +752,13 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void alerts() {
-                openAlerts();
-            }
-
-            @Override
             public void look() {
                 Look.pick(NativeHomeActivity.this, NativeHomeActivity.this::applyLook);
             }
 
             @Override
-            public void theme() {
-                Look.toggleMode(NativeHomeActivity.this);
-                applyLook();
-            }
-
-            @Override
             public void more(View anchor) {
-                ChromeMenus.more(NativeHomeActivity.this, anchor, unread, classic, () -> select(inbox), () -> openDashboard(null, null), () -> {
+                ChromeMenus.more(NativeHomeActivity.this, anchor, unread, classic, () -> select(inbox), NativeHomeActivity.this::openDevices, () -> openDashboard(null, null), () -> {
                     ClassicApp.set(NativeHomeActivity.this, !classic);
                     barKey = "";
                     tabs();
