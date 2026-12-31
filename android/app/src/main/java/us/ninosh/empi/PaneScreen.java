@@ -193,7 +193,12 @@ final class PaneScreen implements AskHost, ComposeBox.Host, PaneScreenTray.Actio
         words.addView(title);
         words.addView(label);
         head.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tx = new PaneTxView(host, p, id);
+        tx = new PaneTxView(host, p, id, path -> {
+            // the Explorer comes back to the place a pane was last left on, so a path is that place
+            int slash = path.path.lastIndexOf('/');
+            ExplorerPlace.keep(id, path.dir ? path.path : slash < 0 ? "" : path.path.substring(0, slash), path.dir ? null : path.path);
+            hooks.dashboard("explorer/" + id);
+        });
         // The totals chip shares the header row with the steward's, so the page spends no line on it.
         head.addView(tx.chip(), UiKit.lp(-2, -2, UiKit.dp(host, 4), 0, 0, 0));
         steward = new PaneStewSteward(host, p, stewHooks);

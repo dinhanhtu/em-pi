@@ -30,6 +30,7 @@ final class PaneReplyRender {
     private boolean selectable;
     private Heads heads;
     private DocLinks.Target docs;
+    private PaneReplySpans.Paths paths;
     private String tapName;
 
     /** The space between blocks in dp: the Mini layout tightens it, as the web's `.pane-mini .md-p`. */
@@ -51,6 +52,12 @@ final class PaneReplyRender {
     /** Relative links in the text open other project files or scroll to a heading (a file read as a page); without it they read as typed. */
     PaneReplyRender docs(DocLinks.Target next) {
         docs = next;
+        return this;
+    }
+
+    /** Project paths in the text open in the pane's Explorer (a pane's chat only). */
+    PaneReplyRender paths(PaneReplySpans.Paths next) {
+        paths = next;
         return this;
     }
 
@@ -100,12 +107,12 @@ final class PaneReplyRender {
     }
 
     private TextView prose(List<PaneReplyInline.Run> runs, float sp, int color) {
-        TextView t = UiKit.text(host, PaneReplySpans.build(runs, p, docs), sp, color, false);
+        TextView t = UiKit.text(host, PaneReplySpans.build(runs, p, docs, paths), sp, color, false);
         PaneReplySpans.linkTaps(t);
         t.setOnClickListener(v -> tap.run());
         if (tapName != null) UsageTouch.named(t, tapName);
         if (selectable) t.setTextIsSelectable(true);
-        PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p, docs)));
+        PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p, docs, paths)));
         return t;
     }
 

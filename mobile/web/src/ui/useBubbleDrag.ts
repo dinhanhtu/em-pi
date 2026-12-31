@@ -17,14 +17,16 @@ const clampBottom = (bottom: number): number => Math.max(8, Math.min(bottom, win
 /**
  * Lets the bubble be dragged out of the way of a composer or a Send button; it lets go on the nearer side and remembers
  * the place per `key` (the tab screens and the other screens have different bars, so each keeps its own).
- * `style` is empty until the bubble has been moved, so its CSS default follows the bars.
+ * `style` is empty until the bubble has been moved, so its CSS default follows the bars; `side` is the side it is on now
+ * (`defaultSide` is the CSS default), which the caller uses to move other floating chips out of its column.
  */
-export function useBubbleDrag(key: string) {
+export function useBubbleDrag(key: string, defaultSide: "l" | "r") {
   const [saved, save] = useStoredText(key, "");
   const [live, setLive] = useState<{ x: number; bottom: number } | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const rest = parse(saved);
+  const side = live ? (live.x < window.innerWidth / 2 ? "l" : "r") : rest?.side ?? defaultSide;
 
   let style: CSSProperties = {};
   if (live) style = { left: live.x - SIZE / 2, right: "auto", bottom: live.bottom };
@@ -65,5 +67,5 @@ export function useBubbleDrag(key: string) {
     moved.current = false;
     return was;
   };
-  return { style, handlers, dragged };
+  return { style, side, handlers, dragged };
 }

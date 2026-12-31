@@ -44,6 +44,8 @@ final class StewardBubble {
     private boolean running;
     private boolean inFlight;
     private int dockPx;
+    /** Whether the bubble rests in the bottom-right corner over a pane, where a pane's Latest button would collide with it. */
+    private static boolean cornerRight;
 
     StewardBubble(Activity host, Palette p, StewardHost steward, Runnable openConsole) {
         this.host = host;
@@ -149,11 +151,17 @@ final class StewardBubble {
         setSpot(left, bottom, size);
     }
 
+    /** How far in from the right edge a pane's floating Latest/Top button must sit to stay clear of the bubble, in px. */
+    static int clearRight(Activity host, int baseDp) {
+        return UiKit.dp(host, cornerRight ? baseDp + SIZE_DP + 8 : baseDp);
+    }
+
     private void setSpot(boolean left, int bottomPx, int size) {
         int margin = UiKit.dp(host, MARGIN_DP);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | (left ? Gravity.START : Gravity.END));
         lp.setMargins(left ? margin : 0, 0, left ? 0 : margin, bottomPx);
         bubble.setLayoutParams(lp);
+        cornerRight = !left && dockPx == 0;
     }
 
     private void dragged(float rawX, float rawY, boolean dropped) {

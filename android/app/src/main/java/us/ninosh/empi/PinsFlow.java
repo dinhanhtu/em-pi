@@ -65,7 +65,7 @@ final class PinsFlow {
         list.hide();
         // A glass page is clear, so a list left in place shows through the reader's bubbles.
         list.view().setVisibility(View.GONE);
-        tx = new PaneTxView(host, p, null);
+        tx = new PaneTxView(host, p, null, null);
         reader = UiKit.column(host);
         reader.setBackgroundColor(p.page);
         reader.addView(bar());

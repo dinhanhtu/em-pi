@@ -45,8 +45,8 @@ final class PaneTxView implements PaneTxModel.Listener {
     private boolean selecting;
     private Runnable pageRead;
 
-    /** `pane` is the pane whose session this shows: the pictures in an agent's reply are files on its host. */
-    PaneTxView(Activity host, Palette p, String pane) {
+    /** `pane` is the pane whose session this shows: the pictures in an agent's reply are files on its host. `paths` opens a project path a reply names; null where no pane's project is in reach. */
+    PaneTxView(Activity host, Palette p, String pane, PaneReplySpans.Paths paths) {
         this.host = host;
         this.p = p;
         model = new PaneTxModel(host, this);
@@ -72,7 +72,7 @@ final class PaneTxView implements PaneTxModel.Listener {
         content.setPadding(side, UiKit.dp(host, 8), side, UiKit.dp(host, 72));
         head = UiKit.column(host);
         items = UiKit.column(host);
-        list = new PaneTxList(host, p, items, pane, pins);
+        list = new PaneTxList(host, p, items, pane, pins, paths);
         select = new PaneTxSelect(host, p, items, this::stopSelecting);
         marks = new PaneTxMarks(host, p, items, scroll, content, list::hitBlock, "none loaded");
         foot = UiKit.column(host);
@@ -323,6 +323,13 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     private void chrome() {
         latest.setVisibility(!selecting && (follow.away() || model.later != null) ? View.VISIBLE : View.GONE);
+        // Out of the steward bubble's column when it has been dragged to the bottom-right.
+        FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) latest.getLayoutParams();
+        int clear = StewardBubble.clearRight(host, 12);
+        if (at.rightMargin != clear) {
+            at.rightMargin = clear;
+            latest.setLayoutParams(at);
+        }
         away.setVisibility(trail.away() ? View.VISIBLE : View.GONE);
         describe();
         if (model.entries.isEmpty() || selecting) bar.hide();

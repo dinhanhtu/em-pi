@@ -80,7 +80,7 @@ final class SessionScreen {
         project.setText(SessionActionsLogic.UNNAMED);
         title.setText("");
         slot.removeAllViews();
-        tx = new PaneTxView(host, p, null);
+        tx = new PaneTxView(host, p, null, null);
         tx.onPage(this::header);
         column.addView(tx.view(), new LinearLayout.LayoutParams(-1, 0, 1));
         tx.open(sessionId, false, false);

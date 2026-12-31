@@ -22,21 +22,23 @@ final class PaneTxList {
     private List<PaneTxEntry> drawn;
     /** The message a search result or a jump opened, outlined with whatever folds it sits in opened. */
     private String hitId;
+    private final PaneReplySpans.Paths paths;
     private List<String> blockIds = new ArrayList<>();
     private Map<String, View> blockOf = new HashMap<>();
 
-    PaneTxList(Activity host, Palette p, LinearLayout column, String pane, PaneTxPins pins) {
+    PaneTxList(Activity host, Palette p, LinearLayout column, String pane, PaneTxPins pins, PaneReplySpans.Paths paths) {
         this.host = host;
+        this.paths = paths;
         this.column = column;
         this.pane = pane;
         this.pins = pins;
         voice = new PaneTxVoice(host, pins::project);
-        bubbles = new PaneTxBubbles(host, p, pane, pins, voice);
+        bubbles = new PaneTxBubbles(host, p, pane, pins, voice, paths);
     }
 
     /** Draws again with the new colours. */
     void relook(Palette p) {
-        bubbles = new PaneTxBubbles(host, p, pane, pins, voice);
+        bubbles = new PaneTxBubbles(host, p, pane, pins, voice, paths);
         views = new HashMap<>();
         signatures = new HashMap<>();
         drawn = null;

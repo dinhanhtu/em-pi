@@ -39,6 +39,17 @@ final class PaneTermJump {
         this.atBottom = atBottom;
         top.setVisibility(atTop ? View.GONE : View.VISIBLE);
         latest.setVisibility(atBottom ? View.GONE : View.VISIBLE);
+        stepAside(top);
+        stepAside(latest);
+    }
+
+    /** Moves out of the steward bubble's column when it has been dragged to the bottom-right. */
+    private void stepAside(Button b) {
+        FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) b.getLayoutParams();
+        int right = StewardBubble.clearRight(host, 14);
+        if (l.rightMargin == right) return;
+        l.rightMargin = right;
+        b.setLayoutParams(l);
     }
 
     private Button floating(Palette p, String label, int gravity, Runnable go) {

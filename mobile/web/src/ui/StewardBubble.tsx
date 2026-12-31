@@ -21,7 +21,13 @@ export function StewardBubble({ panes, route }: { panes: Pane[]; route: Route })
   const need = desk.waiting.length;
   const count = need || desk.working;
   const tabs = TAB_SCREENS.includes(route.name);
-  const drag = useBubbleDrag(tabs ? "steward-bubble-tab" : "steward-bubble-deep");
+  const drag = useBubbleDrag(tabs ? "steward-bubble-tab" : "steward-bubble-deep", tabs ? "r" : "l");
+  // A pane's Latest and Top chips sit in the bottom-right corner; with the bubble dragged there they step aside, at any height.
+  const clearRight = !tabs && drag.side === "r";
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-bubble-right", clearRight);
+    return () => document.documentElement.removeAttribute("data-bubble-right");
+  }, [clearRight]);
   const paneId = PANE_SCREENS.includes(route.name) && "id" in route ? route.id : null;
   const screen = `${route.name}/${"id" in route ? route.id : ""}`;
   // Going anywhere (a pane opened from a report, a Console button) leaves the sheet behind.

@@ -20,10 +20,12 @@ final class PaneTxBubbles {
     private final PaneTxVoice voice;
     private final String pane;
     private final boolean mini;
+    private final PaneReplySpans.Paths paths;
 
     /** `pane` is the pane the session belongs to: the pictures an agent's reply names are files on its host. */
-    PaneTxBubbles(Activity host, Palette p, String pane, PaneTxPins pins, PaneTxVoice voice) {
+    PaneTxBubbles(Activity host, Palette p, String pane, PaneTxPins pins, PaneTxVoice voice, PaneReplySpans.Paths paths) {
         this.host = host;
+        this.paths = paths;
         this.p = p;
         this.pane = pane;
         // the pinned messages of all panes have no pane and stay roomy: the web's .pane-mini only reaches the pane page
@@ -73,7 +75,7 @@ final class PaneTxBubbles {
         LinearLayout words = UiKit.column(host);
         Runnable draw = () -> {
             words.removeAllViews();
-            new PaneReplyRender(host, p, () -> { }, pane).tapName("Message text").size(size).gap(mini ? 5 : 8).into(words, PaneReplyBlocks.parse(vi.shown(text)));
+            new PaneReplyRender(host, p, () -> { }, pane).paths(paths).tapName("Message text").size(size).gap(mini ? 5 : 8).into(words, PaneReplyBlocks.parse(vi.shown(text)));
             PaneTxFoot.selectable(words);
         };
         if (!user) {

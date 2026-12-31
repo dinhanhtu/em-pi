@@ -26,11 +26,21 @@ final class PaneReplySpans {
     private PaneReplySpans() {}
 
     static CharSequence build(List<PaneReplyInline.Run> runs, Palette p) {
-        return build(runs, p, null);
+        return build(runs, p, null, null);
+    }
+
+    /** What a tap on a project path in a reply does. */
+    interface Paths {
+        void open(PathLogic.CodePath path);
     }
 
     /** `docs` makes the relative links of a project file (marked by DocLinks) tappable; without it they read as typed. */
     static CharSequence build(List<PaneReplyInline.Run> runs, Palette p, DocLinks.Target docs) {
+        return build(runs, p, docs, null);
+    }
+
+    /** `paths` makes a project path named in `code` or in plain words tappable (a pane's chat only). */
+    static CharSequence build(List<PaneReplyInline.Run> runs, Palette p, DocLinks.Target docs, Paths paths) {
         SpannableStringBuilder out = new SpannableStringBuilder();
         for (PaneReplyInline.Run r : runs) {
             int from = out.length();
@@ -55,12 +65,22 @@ final class PaneReplySpans {
             if (r.color != null) out.setSpan(new ForegroundColorSpan(r.color), from, to, mode);
             if (r.bg != null) out.setSpan(new BackgroundColorSpan(r.bg), from, to, mode);
             if (r.url != null && (r.flags & PaneReplyInline.IMAGE) == 0) out.setSpan(new Link(r.url, p.accentText), from, to, mode);
+            if (paths != null && r.url == null && r.color == null && r.bg == null) pathSpans(out, r, from, p.accentText, paths);
             if (docs != null && r instanceof DocLinks.Run) {
                 ClickableSpan go = DocLinks.span((DocLinks.Run) r, docs, p.accentText);
                 if (go != null) out.setSpan(go, from, to, mode);
             }
         }
         return out;
+    }
+
+    private static void pathSpans(SpannableStringBuilder out, PaneReplyInline.Run r, int from, int color, Paths paths) {
+        if (r.flags == PaneReplyInline.CODE) {
+            PathLogic.CodePath path = PathLogic.ofCode(r.text);
+            if (path != null) out.setSpan(new PathTap(path, color, paths), from, from + r.text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        } else if (r.flags == 0) {
+            for (PathLogic.Part part : PathLogic.inText(r.text)) out.setSpan(new PathTap(part.path, color, paths), from + part.start, from + part.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
     }
 
     /**
@@ -82,6 +102,29 @@ final class PaneReplySpans {
             hit[0].onClick(t);
             return true;
         });
+    }
+
+    private static final class PathTap extends ClickableSpan {
+        private final PathLogic.CodePath path;
+        private final int color;
+        private final Paths paths;
+
+        PathTap(PathLogic.CodePath path, int color, Paths paths) {
+            this.path = path;
+            this.color = color;
+            this.paths = paths;
+        }
+
+        @Override
+        public void onClick(View v) {
+            paths.open(path);
+        }
+
+        @Override
+        public void updateDrawState(TextPaint ds) {
+            ds.setColor(color);
+            ds.setUnderlineText(true);
+        }
     }
 
     private static final class Link extends ClickableSpan {
