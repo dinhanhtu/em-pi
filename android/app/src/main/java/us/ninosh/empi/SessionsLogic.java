@@ -35,6 +35,8 @@ final class SessionsLogic {
         final long size;
         final double cost;
         final double tokens;
+        /** Titles of its sub-agents at any depth: only what the search reads, since the list is asked without the rows. */
+        final List<String> subTitles = new ArrayList<>();
 
         Session(JSONObject o) {
             id = o.optString("id");
@@ -48,6 +50,8 @@ final class SessionsLogic {
             size = o.optLong("size");
             cost = o.optDouble("cost", 0);
             tokens = o.optDouble("tokens", 0);
+            JSONArray subs = o.optJSONArray("subTitles");
+            if (subs != null) for (int i = 0; i < subs.length(); i++) subTitles.add(subs.optString(i));
         }
     }
 
@@ -104,18 +108,36 @@ final class SessionsLogic {
         return !stored.isEmpty() && names.contains(stored) ? stored : "";
     }
 
-    /** `routine` empty means any routine; every typed word must be in the title, project or folder. */
-    static List<Session> filter(List<Session> rows, String agent, boolean onlyOpen, Map<String, Open> open, boolean onlyRoutine, String routine, String query) {
+    private static List<String> words(String query) {
         List<String> words = new ArrayList<>(Arrays.asList(query.toLowerCase().trim().split("\\s+")));
         words.remove("");
+        return words;
+    }
+
+    private static boolean hasAll(String text, List<String> words) {
+        for (String w : words) if (!text.contains(w)) return false;
+        return true;
+    }
+
+    /** The sub-agent title that explains a hit the session's own title, project and folder do not: "" when they match alone or no title has a typed word. */
+    static String subHit(Session s, String query) {
+        List<String> words = words(query);
+        if (words.isEmpty() || hasAll((s.title + " " + s.project + " " + s.cwd).toLowerCase(), words)) return "";
+        for (String t : s.subTitles) {
+            String low = t.toLowerCase();
+            for (String w : words) if (low.contains(w)) return t;
+        }
+        return "";
+    }
+
+    /** `routine` empty means any routine; every typed word must be in the title, project, folder or a sub-agent's title. */
+    static List<Session> filter(List<Session> rows, String agent, boolean onlyOpen, Map<String, Open> open, boolean onlyRoutine, String routine, String query) {
+        List<String> words = words(query);
         List<Session> out = new ArrayList<>();
         for (Session s : rows) {
             if (!isAgent(s, agent) || onlyOpen && !open.containsKey(s.id)) continue;
             if (onlyRoutine && (routine.isEmpty() ? s.routine.isEmpty() : !s.routine.equals(routine))) continue;
-            String all = (s.title + " " + s.project + " " + s.cwd).toLowerCase();
-            boolean every = true;
-            for (String w : words) every &= all.contains(w);
-            if (every) out.add(s);
+            if (hasAll((s.title + " " + s.project + " " + s.cwd + " " + String.join(" ", s.subTitles)).toLowerCase(), words)) out.add(s);
         }
         return out;
     }

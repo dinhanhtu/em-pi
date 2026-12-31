@@ -19,6 +19,7 @@ import { refreshStats } from "./stats.ts";
 import { agentCwdForPane } from "./proctree.ts";
 import { findSessionFile, readHeader, type SessionInfo } from "./sessions.ts";
 import { nestSubs } from "./nest.ts";
+import { subTitles } from "./sub-titles.ts";
 import { listOmpSessions, ompSubagents, parseOmpChildId, resolveOmpChild, subInfo } from "./omp-subagents.ts";
 import { listPanes } from "./panes.ts";
 import { readPage, type LineParser } from "./transcript.ts";
@@ -81,10 +82,11 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
     const claudeMapped = claude.map((s) => withUsage(s, claudeUse));
     const named = routineSessions();
     // `children=0`: the text client lists no sub-agents, and they are most of the body (up to 160 KB a row).
-    const flat = url.searchParams.get("children") === "0";
+    // `children=titles`: the native app searches their titles, so each row keeps those and drops the rows.
+    const kids = url.searchParams.get("children");
     const merged = [...ompMapped, ...agyMapped, ...claudeMapped]
       .map((s) => withRoutineName(s, named))
-      .map((s) => (flat && "children" in s ? { ...s, children: undefined } : s))
+      .map((s) => ((kids === "0" || kids === "titles") && "children" in s ? { ...s, children: undefined, ...(kids === "titles" ? { subTitles: subTitles(s.children as never) } : {}) } : s))
       .sort((a, b) => b.updated - a.updated);
     return Response.json({ ok: true, sessions: merged });
   }

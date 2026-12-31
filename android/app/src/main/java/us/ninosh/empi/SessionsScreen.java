@@ -106,7 +106,7 @@ final class SessionsScreen extends PollingScreen {
     protected void fetch() {
         int asked = limit;
         Bg.run(host, () -> {
-            String list = NativeApi.get(host, "/api/sessions?limit=" + asked + "&children=0");
+            String list = NativeApi.get(host, "/api/sessions?limit=" + asked + "&children=titles");
             String now;
             try {
                 now = NativeApi.get(host, "/api/sessions/open");
@@ -169,7 +169,7 @@ final class SessionsScreen extends PollingScreen {
         Map<String, String> days = SessionsLogic.dayHeadings(shown, now);
         for (SessionsLogic.Session s : shown) {
             if (days.containsKey(s.id)) results.addView(UiKit.text(host, days.get(s.id), 13, p.muted, true), UiKit.wide(host, 12));
-            results.addView(SessionsCard.build(host, p, s, open.get(s.id), now, hooks, subs, peek), UiKit.wide(host, 6));
+            results.addView(SessionsCard.build(host, p, s, open.get(s.id), now, hooks, subs, peek, query), UiKit.wide(host, 6));
         }
         if (capped && sessions != null) {
             Button more = UiKit.button(host, p, "Load more sessions", UiKit.PLAIN, v -> {

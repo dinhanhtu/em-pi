@@ -86,16 +86,15 @@ takes deep links). Its tabs:
   cost limits, and the quota warning level (both saved on the server at once; `NotifyPrefsLogic`, tested in `NotifyPrefsLogicTest`). "Pair a device" (`DevicesPair`) makes
   a one-use code (`POST /api/pair`) and shows it as a QR code (`QrView`, drawn by the app's own encoder `QrCode`, `QrData`, `QrPenalty`: byte mode, level M, versions 1 to 40; `QrCodeTest`
   compares it with `qrencode` output) with the minutes left, Copy link and New code; the list is read again every 3 s while the code lives, so the device that pairs appears.
-  The Sessions screen (`SessionsScreen`, web Sessions.tsx; the pane list's "Sessions" chip, an overlay with Back) reads `/api/sessions?children=0` and
-  `/api/sessions/open` every 10 s: past omp, agy and Claude Code sessions newest first under day headings, a search over title, project and folder,
+  The Sessions screen (`SessionsScreen`, web Sessions.tsx; the pane list's "Sessions" chip, an overlay with Back) reads `/api/sessions?children=titles` and
+  `/api/sessions/open` every 10 s: past omp, agy and Claude Code sessions newest first under day headings, a search over title, project, folder and the titles of sub-agents (a card that matched only through one shows it),
   agent chips (All, omp, agy, claude, alibaba) with counts, "Open now" and "Routines" (pick one routine when several), "Clear filters", the totals line and
   "Load more sessions" (100 more per agent). A tap opens the session's page, native (`SessionScreen`): the whole session in the transcript reader (search, pins, copy, sub-agent
   links), with Resume (a first tap asks, a second starts it in a new pane and opens that; a note offers the pane when the same agent already runs in the folder) or, when it
   is open in a pane, Open pane, and "Continue in" omp or agy (`SessionActions`, tested in `SessionActionsLogicTest`). The same page opens from an Inbox routine's session and from
   an alert or pane card that links to one. A session that is open in a pane has "Open the pane" in the list (`SessionsLogic`, tested in `SessionsLogicTest`).
   Each card has a "Sub-agents" button (`SessionsSubs`): the list is asked without them to stay small, so a tap reads that one session's `/api/sessions/<id>?limit=1`, lists the
-  sub-agents as the session page does (the last 3 days, "Show N older" for the rest, nested ones indented), and a tap on a row opens that sub-agent's session. Not carried over:
-  the search over the sub-agents' titles (it needs them loaded for every row).
+  sub-agents as the session page does (the last 3 days, "Show N older" for the rest, nested ones indented), and a tap on a row opens that sub-agent's session.
   The Monitor screen (`MonitorScreen`, web Monitor.tsx; the pane list's "Monitor" chip, an overlay with Back) reads `/api/monitor` and `/api/monitor/plan` every 10 s
   (every 3 s while a plan is being written or an auto run goes): the day's headline, "To settle today" (a tap opens the issue's pane), the plan with its run order,
   one card per pane with its tasks, Skip, Stage and Pane per task, "Model · Account" and "Send to <pane>" after a question (the model and the Claude account are

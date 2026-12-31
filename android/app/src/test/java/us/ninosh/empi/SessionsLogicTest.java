@@ -126,4 +126,18 @@ public class SessionsLogicTest {
         String clipped = SessionsLogic.preview("{\"entries\":[{\"kind\":\"user\",\"text\":\"" + long400 + "\"}]}")[0];
         assertEquals(321, clipped.length());
     }
+
+    @Test
+    public void aSubAgentTitleFindsItsSessionAndTheCardNamesWhichOne() throws Exception {
+        List<SessionsLogic.Session> r = SessionsLogic.parse("{\"sessions\":[{\"id\":\"a1\",\"project\":\"em-pi\",\"cwd\":\"/h/em-pi\",\"title\":\"Fix Devices\","
+            + "\"subTitles\":[\"Explore the QR encoder\",\"Review lint\"]},{\"id\":\"b2\",\"project\":\"voice\",\"cwd\":\"/h/voice\",\"title\":\"Whisper bench\"}]}");
+        Map<String, SessionsLogic.Open> none = SessionsLogic.parseOpen("");
+        assertEquals(1, SessionsLogic.filter(r, "all", false, none, false, "", "qr encoder").size());
+        assertEquals(1, SessionsLogic.filter(r, "all", false, none, false, "", "devices qr").size());
+        assertEquals(0, SessionsLogic.filter(r, "all", false, none, false, "", "whisper qr").size());
+        assertEquals("Explore the QR encoder", SessionsLogic.subHit(r.get(0), "devices qr"));
+        assertEquals("", SessionsLogic.subHit(r.get(0), "devices"));
+        assertEquals("", SessionsLogic.subHit(r.get(0), ""));
+        assertEquals("", SessionsLogic.subHit(r.get(1), "qr"));
+    }
 }

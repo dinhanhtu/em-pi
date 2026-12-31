@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 final class SessionsCard {
     private SessionsCard() {}
 
-    static View build(Activity host, Palette p, SessionsLogic.Session s, SessionsLogic.Open at, long now, SessionsScreen.Hooks hooks, SessionsSubs subs, SessionsPeek peek) {
+    static View build(Activity host, Palette p, SessionsLogic.Session s, SessionsLogic.Open at, long now, SessionsScreen.Hooks hooks, SessionsSubs subs, SessionsPeek peek, String query) {
         LinearLayout card = UiKit.column(host);
         // a session open in a pane right now glows in the accent, as a working pane card does
         card.setBackground(at != null ? UiKit.glow(host, p, p.accent, 0.22f, 16) : UiKit.shape(host, p.surface, p.border, 1, 16));
@@ -25,6 +25,9 @@ final class SessionsCard {
         top.addView(UiKit.chip(host, p, tag, at != null ? p.accentText : p.agent(s.agent), at != null));
         card.addView(top);
         card.addView(UiKit.text(host, s.title, 14, p.text, false), UiKit.wide(host, 2));
+        String hit = SessionsLogic.subHit(s, query);
+        // a hit that is in none of the visible lines would look like a wrong answer
+        if (!hit.isEmpty()) card.addView(UiKit.text(host, "Sub-agent: " + hit, 12, p.muted, false), UiKit.wide(host, 2));
         card.addView(UiKit.text(host, SessionsLogic.sub(s, now), 12, p.muted, false), UiKit.wide(host, 2));
         card.setClickable(true);
         card.setContentDescription((peek.isOpen(s.id) ? "Hide the preview of " : "Preview ") + s.title);
