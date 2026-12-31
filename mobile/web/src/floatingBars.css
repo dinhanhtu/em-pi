@@ -13,7 +13,13 @@
   backdrop-filter: blur(26px) saturate(1.85);
   -webkit-backdrop-filter: blur(26px) saturate(1.85);
 }
-.app.floating > .topbar { top: 0; }
+/* Flat like the status strips: one tinted layer and a single hairline, no gradient or bright edges. */
+.app.floating > .topbar {
+  top: 0;
+  background: color-mix(in srgb, var(--dock, var(--bg)) 78%, transparent);
+  box-shadow: none;
+  border-color: var(--dock-hair, var(--border));
+}
 .app.floating > .topbar:has(.look-menu) { z-index: 20; }
 /* The dock floats clear of the screen edge like the native one, so the pill has a glass edge all round and no bar-wide sheet. */
 .app.floating > .bottom-nav {
@@ -33,8 +39,7 @@
   border-bottom: 1px solid var(--dock-hair, var(--border));
 }
 #root:has(> .app.floating) > .system-bar { bottom: 0; top: auto; z-index: 6; }
-/* The two status strips are flat: the top bar and dock keep the glass edge, but a thin strip with a gradient and two bright
-   edges reads as a raised 3D slab, so these get one tinted layer and a single hairline. */
+/* A thin strip with a gradient and two bright edges reads as a raised 3D slab, so the status strips get one tinted layer and a single hairline. */
 #root:has(> .app.floating) > .quota-bar {
   background: color-mix(in srgb, var(--dock, var(--bg)) 78%, transparent);
   box-shadow: none;
