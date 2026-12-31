@@ -3,7 +3,6 @@ package us.ninosh.empi;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -12,11 +11,9 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
-/** What the lens wears, matching the web lens: a bright rim and blue ring with a soft glow inside them, a curved sheen over the right side, and a glint on the top and bottom edge, as a pane of glass. */
+/** What the lens wears, matching the web lens: a bright rim and blue ring with a soft glow inside them, and a glint on the top and bottom edge, as a pane of glass. */
 final class LensGlass extends Drawable {
-    // The web lens's blue glass: the same colours as `.lens-pill::before` and `::after` in lens.css.
-    private static final int SHEEN_FROM = 0x42_96B9FF;
-    private static final int SHEEN_TO = 0x0A_96B9FF;
+    // The web lens's blue glass: the same colours as `.lens-pill::after` in lens.css.
     private static final int GLOW = 0x61_82AAFF;
     private static final int RING = 0x47_6E96E6;
     private static final int RIM = 0xD9_FFFFFF;
@@ -38,21 +35,6 @@ final class LensGlass extends Drawable {
         Path pane = new Path();
         pane.addRoundRect(r, radius, radius, Path.Direction.CW);
         c.clipPath(pane);
-
-        // The sheen: the left edge of a big ellipse sweeping across, lighter at its edge. The gradient runs at 100 degrees
-        // across the ellipse's box, as the web lens's CSS does.
-        RectF sweep = new RectF(w * 0.42f, -h * 0.7f, w * 0.42f + w * 1.3f, -h * 0.7f + h * 2.8f);
-        double angle = Math.toRadians(100);
-        float dx = (float) Math.sin(angle);
-        float dy = (float) -Math.cos(angle);
-        float half = (Math.abs(sweep.width() * dx) + Math.abs(sweep.height() * dy)) / 2f;
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(sweep.centerX() - dx * half, sweep.centerY() - dy * half, sweep.centerX() + dx * half, sweep.centerY() + dy * half, SHEEN_FROM, SHEEN_TO, Shader.TileMode.CLAMP));
-        // Blurred, so the ellipse's curved edge grades into the glass instead of drawing a line across the lens.
-        paint.setMaskFilter(new BlurMaskFilter(26 * density, BlurMaskFilter.Blur.NORMAL));
-        c.drawOval(sweep, paint);
-        paint.setMaskFilter(null);
-        paint.setShader(null);
 
         // The glow inside the rim: the blurred shadow of everything outside the pane, falling inward over 18 dp.
         Path outside = new Path();

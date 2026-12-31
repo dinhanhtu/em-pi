@@ -7,6 +7,5 @@
 .lens-zooms { position: fixed; z-index: 41; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-bar, var(--surface)); backdrop-filter: var(--bar-blur); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); touch-action: manipulation; }
 .lens-zooms button { min-width: 52px; height: 100%; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 600; }
 .lens-zooms button.on { background: var(--accent); color: var(--accent-fg); }
-/* The lens is a pane of glass: a bright rim with a soft glow inside it, a curved sheen over its right side, and a glint on the top and bottom edge. */
-.lens-pill::before { content: ""; position: absolute; left: 42%; top: -70%; width: 130%; height: 280%; border-radius: 50%; background: linear-gradient(100deg, rgba(150, 185, 255, 0.26), rgba(150, 185, 255, 0.04)); pointer-events: none; }
+/* The lens is a pane of glass: a bright rim with a soft glow inside it, and a glint on the top and bottom edge. */
 .lens-pill::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), inset 0 0 0 2px rgba(110, 150, 230, 0.28), inset 0 0 18px rgba(130, 170, 255, 0.38); background: radial-gradient(ellipse 34px 3px at 38% 0, rgba(255, 255, 255, 0.95), transparent), radial-gradient(ellipse 34px 3px at 72% 100%, rgba(255, 255, 255, 0.95), transparent); }
