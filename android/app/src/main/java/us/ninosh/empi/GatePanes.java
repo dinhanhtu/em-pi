@@ -10,6 +10,7 @@ import org.json.JSONArray;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** What the agents in a routine's project folder are doing now, under its question; a tap on the name opens the pane (web GatePanes.tsx, gatePanes.ts). */
 final class GatePanes {
@@ -49,12 +50,18 @@ final class GatePanes {
     static Live live(List<PaneInfo> panes, String folder) {
         if (folder == null || !folder.startsWith("/")) return NONE;
         String root = folder.replaceAll("/+$", "");
-        List<PaneInfo> inside = new ArrayList<>();
-        for (PaneInfo pane : panes) {
-            boolean in = pane.cwd != null && (pane.cwd.equals(root) || pane.cwd.startsWith(root + "/"));
-            if (pane.agent != null && in && hasSomething(pane)) inside.add(pane);
-        }
-        List<PaneInfo> sorted = PaneOrder.sort(inside);
+        return where(panes, pane -> pane.cwd != null && (pane.cwd.equals(root) || pane.cwd.startsWith(root + "/")));
+    }
+
+    /** The same for a project known only by name, as the stats rank it: the folder a pane runs in ends with that name. */
+    static Live inProject(List<PaneInfo> panes, String name) {
+        return where(panes, pane -> pane.cwd != null && PaneListGroups.projectOf(pane.cwd).equals(name));
+    }
+
+    private static Live where(List<PaneInfo> panes, Predicate<PaneInfo> inside) {
+        List<PaneInfo> found = new ArrayList<>();
+        for (PaneInfo pane : panes) if (pane.agent != null && inside.test(pane) && hasSomething(pane)) found.add(pane);
+        List<PaneInfo> sorted = PaneOrder.sort(found);
         int cut = Math.min(SHOWN, sorted.size());
         return new Live(new ArrayList<>(sorted.subList(0, cut)), sorted.size() - cut);
     }
@@ -63,6 +70,22 @@ final class GatePanes {
         JSONArray jobs = pane.raw.optJSONArray("jobs");
         return PaneHeadBars.worthShowing(pane.raw.optJSONArray("activity"), pane.raw.optBoolean("busy") && pane.raw.optJSONObject("tool") != null)
             || (jobs != null && jobs.length() > 0);
+    }
+
+    /** Which panes have a strip to draw, so a screen that redraws only on change can tell when one appears or goes. */
+    static String digest(List<PaneInfo> panes) {
+        StringBuilder b = new StringBuilder();
+        for (PaneInfo pane : panes) if (pane.agent != null && hasSomething(pane)) b.append(pane.id).append(pane.status).append(';');
+        return b.toString();
+    }
+
+    /** The agents working in the project under its row in the stats, or null when none has anything to show. */
+    static View under(Activity host, Palette p, List<PaneInfo> panes, String project, Consumer<String> openPane, long clock) {
+        Live now = inProject(panes, project);
+        if (now.shown.isEmpty()) return null;
+        GatePanes box = new GatePanes(host, p, openPane);
+        box.update(now, clock);
+        return box.view();
     }
 
     void update(Live now, long clock) {

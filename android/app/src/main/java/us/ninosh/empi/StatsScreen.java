@@ -32,10 +32,12 @@ final class StatsScreen extends PollingScreen {
     private LinearLayout rest;
     private SystemStripView system;
     private final Consumer<String> openRoutine;
+    private final Consumer<String> openPane;
 
-    StatsScreen(Activity host, Palette p, Consumer<String> openRoutine) {
+    StatsScreen(Activity host, Palette p, Consumer<String> openRoutine, Consumer<String> openPane) {
         super(host, p, PERIOD_MS);
         this.openRoutine = openRoutine;
+        this.openPane = openPane;
         String r = PaneListPrefs.text(host, RANGE_KEY, "7d");
         range = Arrays.asList(StatsLogic.RANGES).contains(r) ? r : "7d";
         String s = PaneListPrefs.text(host, SOURCE_KEY, "omp");
@@ -190,8 +192,9 @@ final class StatsScreen extends PollingScreen {
         tiles.add(StatsParts.tile(host, p, "Cache hit", String.format(java.util.Locale.ROOT, "%.1f%%", r.cacheRate * 100), r.tokensPerSecond > 0 ? Math.round(r.tokensPerSecond) + " tok/s" : null));
         rest.addView(StatsParts.tiles(host, tiles));
         if (r.series.size() > 1) rest.addView(new StatsBarsView(host, p, r.series, byCost, show, picked, label -> picked = label), UiKit.wide(host, 14));
-        rest.addView(StatsParts.ranking(host, p, "By model", r.byModel, false, byCost, whole, show), UiKit.wide(host, 14));
-        rest.addView(StatsParts.ranking(host, p, "By project", r.byFolder, source.equals("omp") || source.equals("alibaba"), byCost, whole, show), UiKit.wide(host, 14));
+        rest.addView(StatsParts.ranking(host, p, "By model", r.byModel, false, byCost, whole, show, null), UiKit.wide(host, 14));
+        rest.addView(StatsParts.ranking(host, p, "By project", r.byFolder, source.equals("omp") || source.equals("alibaba"), byCost, whole, show,
+            name -> GatePanes.under(host, p, read.panes, name, openPane, now)), UiKit.wide(host, 14));
         if (r.asOf > 0) rest.addView(UiKit.text(host, StatsLogic.foot(source, StatsLogic.agoLabel(r.asOf, now)), 12, p.muted, false), UiKit.wide(host, 12));
     }
 }

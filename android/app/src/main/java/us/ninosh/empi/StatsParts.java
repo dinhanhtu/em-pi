@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
+import java.util.function.Function;
 
 /** The tables, tiles and rankings of the Stats screen (web Stats.tsx, AgentTotals, RoutineSpend). */
 final class StatsParts {
@@ -158,7 +159,7 @@ final class StatsParts {
     }
 
     /** By model / By project: a bar per row scaled to the biggest, each row's share of the whole, and what the rows leave out. */
-    static View ranking(Activity host, Palette p, String title, List<StatsReport.Row> rows, boolean folders, boolean byCost, double whole, DoubleFunction<String> show) {
+    static View ranking(Activity host, Palette p, String title, List<StatsReport.Row> rows, boolean folders, boolean byCost, double whole, DoubleFunction<String> show, Function<String, View> under) {
         LinearLayout box = UiKit.column(host);
         box.addView(UiKit.text(host, title, 16, p.text, true));
         double max = 0.0001;
@@ -179,6 +180,8 @@ final class StatsParts {
             box.addView(head, UiKit.wide(host, 10));
             box.addView(meter(host, p, r.value(byCost) / max * 100), UiKit.wide(host, 4));
             box.addView(UiKit.text(host, StatsLogic.rankSub(r, byCost), 12, p.muted, false));
+            View live = under == null ? null : under.apply(label);
+            if (live != null) box.addView(live);
         }
         String rest = StatsLogic.restLabel(values, whole, show);
         if (rest != null) box.addView(UiKit.text(host, rest, 12, p.muted, false), UiKit.wide(host, 6));

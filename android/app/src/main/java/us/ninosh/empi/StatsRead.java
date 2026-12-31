@@ -15,6 +15,8 @@ final class StatsRead {
     StatsTotals.Summary summary;
     List<StatsTotals.Spend> spends;
     JSONArray quota;
+    /** The panes, for the agents shown under a project; empty when the list could not be read. */
+    List<PaneInfo> panes;
     /** Unix seconds the server last read the quotas, or 0. */
     long quotaAt;
     /** The two reports that open under the screen, read only while open. */
@@ -36,10 +38,20 @@ final class StatsRead {
         x.spends = StatsTotals.spends(spends);
         JSONObject q = new JSONObject(quota);
         x.quota = q.optJSONArray("providers");
+        x.panes = panes(host);
         x.quotaAt = q.optLong("fetchedAt", 0);
         x.compaction = compaction ? NativeApi.get(host, "/api/compactions?days=30") : null;
         x.usage = usage ? NativeApi.get(host, "/api/usage?days=7") : null;
-        x.raw = stats + summary + spends + quota + x.compaction + x.usage;
+        x.raw = stats + summary + spends + quota + x.compaction + x.usage + GatePanes.digest(x.panes);
         return x;
+    }
+
+    /** The agents under a project are a garnish: a pane list that fails must not hide the numbers. */
+    private static List<PaneInfo> panes(Activity host) {
+        try {
+            return PaneInfo.parse(NativeApi.get(host, "/api/panes"));
+        } catch (Exception e) {
+            return new java.util.ArrayList<>();
+        }
     }
 }

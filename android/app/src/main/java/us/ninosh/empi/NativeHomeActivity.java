@@ -196,7 +196,7 @@ public final class NativeHomeActivity extends Activity {
         stats = new StatsScreen(this, p, name -> {
             sessions.showRoutine(name);
             openSessions();
-        });
+        }, this::openPane);
         content.addView(stats.view());
         pins = new PinsFlow(this, p, this::closePins);
         pins.view().setVisibility(View.GONE);

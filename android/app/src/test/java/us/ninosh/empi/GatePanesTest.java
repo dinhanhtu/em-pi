@@ -5,6 +5,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.List;
+
 public class GatePanesTest {
     private static String pane(String id, String cwd, String status, String extra) throws Exception {
         return "{\"paneId\":\"" + id + "\",\"cwd\":\"" + cwd + "\",\"agent\":\"omp\",\"status\":\"" + status + "\",\"lastChange\":1" + extra + "}";
@@ -34,6 +36,28 @@ public class GatePanesTest {
         assertEquals("%3", l.shown.get(0).id);
         assertEquals(2, l.shown.size());
         assertEquals(1, l.more);
+    }
+
+    @Test
+    public void aProjectIsFoundByTheNameOfItsFolderNotByAPartOfIt() throws Exception {
+        List<PaneInfo> panes = PaneInfo.parse("[" + String.join(",",
+            pane("%1", "/code/shop", "working", RAN),
+            pane("%2", "/home/me/shop/", "idle", RAN),
+            pane("%3", "/code/shop/api", "idle", RAN),
+            pane("%4", "/code/shopping", "idle", RAN),
+            pane("%5", "/code/shop", "idle", ",\"activity\":[{\"s\":\"idle\"}]")) + "]");
+        GatePanes.Live l = GatePanes.inProject(panes, "shop");
+        assertEquals(2, l.shown.size() + l.more);
+        assertEquals("%3", GatePanes.inProject(panes, "api").shown.get(0).id);
+        assertEquals(0, GatePanes.inProject(panes, "none").shown.size());
+    }
+
+    @Test
+    public void theDigestChangesWhenAStripAppearsOrGoes() throws Exception {
+        String quiet = GatePanes.digest(PaneInfo.parse("[" + pane("%1", "/code/shop", "idle", ",\"activity\":[{\"s\":\"idle\"}]") + "]"));
+        String busy = GatePanes.digest(PaneInfo.parse("[" + pane("%1", "/code/shop", "working", RAN) + "]"));
+        assertEquals("", quiet);
+        assertTrue(busy.contains("%1"));
     }
 
     @Test

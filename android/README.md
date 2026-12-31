@@ -53,8 +53,8 @@ takes deep links). Its tabs:
   (omp, agy, Claude, the Alibaba slice; `stats-source`), spend per routine, the quota strip, the system strip, four tiles with the change against
   the stretch before, the over-time bars (a tap names a bucket, a drag reads along them, `StatsBarsView`) and the By model / By project rankings
   with their shares. A tap on a row of the spend per routine table opens Sessions narrowed to that routine (all agents, not only open: `SessionsFilters.pickRoutine`,
-  the same stored filter the web writes). Compaction and App usage open under it (the usage switch is the same one as in Settings). Not ported: the pane links under a
-  project. The wording and sums are
+  the same stored filter the web writes). Compaction and App usage open under it (the usage switch is the same one as in Settings). Under a By project row the agents working in that folder show
+  as under a routine's question, up to two with "+N more", a tap on the name opening the pane (`GatePanes.inProject`). The wording and sums are
   `StatsLogic`, tested in `StatsLogicTest`.
   The Projects screen (`ProjectsScreen`, web Projects.tsx; the pane list's "+ Project") reads `/api/projects` every 5 s: a search box (every word in
   the name), one All / Open now chip, the open target ("Opens in this app", "Opens in tmux"), and a row per folder with its git, open-pane count and "recent"
