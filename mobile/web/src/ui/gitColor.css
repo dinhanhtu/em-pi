@@ -1,12 +1,12 @@
 /* Colour for the Git page: the branch bar, sync buttons, file letters, diff lines, commit rows (four hues) and ref chips each carry a Wada hue. */
-.git-branch-bar { padding: 8px 12px; border-radius: var(--radius); background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--accent) calc(23% * var(--k, 1)), transparent), color-mix(in oklab, var(--accent-2) calc(23% * var(--k, 1)), transparent)); box-shadow: inset 4px 0 0 var(--accent-text), var(--shadow-card), var(--glass-highlight); }
+.git-branch-bar { padding: 8px 12px; border-radius: var(--radius); box-shadow: inset 4px 0 0 var(--accent-text), var(--shadow-card), var(--glass-highlight); }
 .git-branch-bar strong { color: var(--accent-text); }
 .git-sync button { border-width: 1px; font-weight: 600; }
 .git-sync button:nth-child(1) { --hue: light-dark(#1b7c83, #6df0e4); }
 .git-sync button:nth-child(2) { --hue: light-dark(#34509b, #b4c6ff); }
 .git-sync button:nth-child(3) { --hue: var(--accent-text); }
 .git-sync button { color: var(--hue); background: color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent); border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); }
-.git-section { padding: 8px 12px; border-radius: var(--radius); background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--accent-2) calc(16% * var(--k, 1)), transparent), transparent 60%); box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent-2) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight); }
+.git-section { padding: 8px 12px; border-radius: var(--radius); box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent-2) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight); }
 .git-section-head h2 { color: var(--accent-text); }
 .git-letter { --tone: var(--warn); width: 24px; border-radius: 6px; background: color-mix(in oklab, var(--tone) calc(30% * var(--k, 1)), transparent); color: var(--tone); }
 .git-letter.l-A { --tone: var(--ok); }
