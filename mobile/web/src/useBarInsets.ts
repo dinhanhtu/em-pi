@@ -16,11 +16,15 @@ export function useBarInsets(screen = ""): RefObject<HTMLDivElement | null> {
       const topH = height(el, ".topbar");
       el.style.setProperty("--bar-top", `${topH}px`);
       root.style.setProperty("--bar-top", `${topH}px`);
-      const navH = `${height(el, ".bottom-nav")}px`;
+      const sysH = height(root, ".system-bar");
+      const nav = el.querySelector<HTMLElement>(":scope > .bottom-nav");
+      // The dock floats above the PC strip, so what it covers is its height plus the gap it keeps below it.
+      const gap = nav ? Math.max(0, (parseFloat(getComputedStyle(nav).bottom) || 0) - sysH) : 0;
+      const navH = `${(nav?.offsetHeight ?? 0) + gap}px`;
       el.style.setProperty("--bar-bottom", navH);
       root.style.setProperty("--bar-bottom", navH); // the steward bubble sits beside .app, not inside it
       root.style.setProperty("--quota-h", `${height(root, ".quota-bar:not(.system-bar)")}px`);
-      root.style.setProperty("--sys-h", `${height(root, ".system-bar")}px`);
+      root.style.setProperty("--sys-h", `${sysH}px`);
     };
     const sizes = new ResizeObserver(update);
     // The strips are not there until their numbers arrive, so a bar added later must be measured too.

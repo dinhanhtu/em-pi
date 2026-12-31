@@ -15,7 +15,13 @@
 }
 .app.floating > .topbar { top: 0; }
 .app.floating > .topbar:has(.look-menu) { z-index: 20; }
-.app.floating > .bottom-nav { bottom: var(--sys-h, 0px); }
+/* The dock floats clear of the screen edge like the native one, so the pill has a glass edge all round and no bar-wide sheet. */
+.app.floating > .bottom-nav {
+  left: calc(8px + var(--safe-left)); right: calc(8px + var(--safe-right)); margin: 0;
+  bottom: calc(var(--sys-h, 0px) + 8px + var(--safe-bottom));
+  border: 1px solid var(--dock-hair, rgba(255, 255, 255, 0.28)); border-radius: 24px;
+  box-shadow: none;
+}
 #root:has(> .app.floating) { position: relative; }
 #root:has(> .app.floating) > .quota-bar:not(.system-bar) {
   top: var(--bar-top, 0px);

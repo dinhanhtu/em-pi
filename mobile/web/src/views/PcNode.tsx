@@ -3,6 +3,7 @@ import { go } from "../router.ts";
 import { backTabHash } from "../tabMemory.ts";
 import { pcPanelNote, PANEL_RELOAD_SETTLE_MS, panelHealthAnswer, panelReloadHint, panelRetryHint } from "../logic.ts";
 import { BackIcon } from "../ui/icons.tsx";
+import { followTheme } from "../pcTheme.ts";
 
 /** How often the panel asks: while it is down, so it appears on its own once pcnode starts; while it is up, a
  * cheap `/health` ask that catches the sidecar dying mid-visit. */
@@ -40,7 +41,8 @@ export function PcNode() {
   const [, setTick] = useState(0); // one re-render a second while down, to move that count
   const alive = useRef(true);
   const healthless = useRef(false); // an older pcnode answers no /health: the page check alone keeps the beat
-  useEffect(() => () => { alive.current = false; }, []);
+  const unfollow = useRef<(() => void) | null>(null);
+  useEffect(() => () => { alive.current = false; unfollow.current?.(); }, []);
   const probe = useCallback(async () => {
     nextAsk.current = Date.now() + PROBE_MS; // whatever happens next, this is when the panel will ask again
     setAsking(true);
@@ -120,7 +122,11 @@ export function PcNode() {
         <div className="notice">Checking the PC panel…</div>
       ) : (
         <div className="terminal-wrap">
-          <iframe key={attempt} className="pc-frame" src="/pcnode/" title="PC peripherals panel" onLoad={() => setReloadAt(0)} />
+          <iframe key={attempt} className="pc-frame" src="/pcnode/" title="PC peripherals panel" onLoad={(e) => {
+            setReloadAt(0);
+            unfollow.current?.();
+            unfollow.current = followTheme(e.currentTarget); // the panel wears the dashboard's palette, not its own
+          }} />
         </div>
       )}
     </div>
