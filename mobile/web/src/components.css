@@ -128,6 +128,8 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .quota-stale { font-size: 12px; color: var(--warn); padding-bottom: 8px; }
 .quota-row { display: grid; gap: 6px; min-height: 28px; }
 .quota-name { padding-top: 2px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quota-panes { margin-left: 8px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.quota-panes.on { color: var(--ok); }
 .quota-old { display: block; font-size: 11px; font-weight: 400; color: var(--warn); overflow: hidden; text-overflow: ellipsis; }
 .quota-sum-name { color: var(--text); font-weight: 600; }
 .quota-bar { flex: none; display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 0 calc(12px + var(--safe-right)) var(--safe-bottom-outer) calc(12px + var(--safe-left)); overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12px; color: var(--muted); text-decoration: none; background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--border); }
@@ -136,12 +138,13 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .quota-bar-item { flex: none; }
 .quota-bar .warn { color: var(--warn); font-weight: 600; }
 .quota-bar .bad { color: var(--bad); font-weight: 700; }
-/* The top bar holds the one-line summary and, opened, the meters under it; the meters scroll inside the bar rather than past the screen. */
-.quota-top { flex-direction: column; align-items: stretch; gap: 0; overflow: visible; white-space: normal; }
+/* The quota bar and the PC bar hold a one-line summary and, opened, their meters beside it; the meters scroll inside the bar rather than past the screen. */
+.quota-stack { flex-direction: column; align-items: stretch; gap: 0; overflow: visible; white-space: normal; }
 .quota-bar-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 .quota-bar-line::-webkit-scrollbar { display: none; }
 .quota-bar-line svg { width: 14px; height: 14px; flex: none; color: var(--muted); }
-.quota-top .quota-body { max-height: 60vh; overflow-y: auto; padding: 4px 0 8px; color: var(--text); }
+.quota-stack .quota-body { max-height: 60vh; overflow-y: auto; padding: 4px 0 8px; color: var(--text); }
+.quota-stack .system-body { display: grid; gap: 6px; max-height: 60vh; overflow-y: auto; padding: 8px 0 4px; color: var(--text); }
 .quota-bar-old { flex: none; font-style: italic; opacity: 0.7; }
 /* one tight number per provider on one line; the full bars and reset times are a tap away */
 .quota .system-line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

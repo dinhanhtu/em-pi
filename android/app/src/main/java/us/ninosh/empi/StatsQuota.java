@@ -50,7 +50,17 @@ final class StatsQuota {
             if (ws == null || ws.length() == 0) continue;
             LinearLayout box = UiKit.column(host);
             String stale = pr.has("staleAt") ? "  stale \u00b7 read " + PaneOrder.timeAgo(pr.optLong("staleAt") * 1000, now) + " ago" : "";
-            box.addView(UiKit.text(host, pr.optString("label") + stale, 13, p.text, true));
+            SpannableStringBuilder head = new SpannableStringBuilder(pr.optString("label") + stale);
+            JSONObject panes = pr.optJSONObject("panes");
+            int open = panes == null ? 0 : panes.optInt("open");
+            if (open > 0) {
+                int active = panes.optInt("active");
+                int from = head.length();
+                head.append("  ").append(String.valueOf(open)).append(open == 1 ? " pane" : " panes");
+                if (active > 0) head.append(" \u00b7 ").append(String.valueOf(active)).append(" active");
+                head.setSpan(new ForegroundColorSpan(active > 0 ? p.ok : p.muted), from, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            box.addView(UiKit.text(host, head, 13, p.text, true));
             for (int j = 0; j < ws.length(); j++) {
                 JSONObject w = ws.optJSONObject(j);
                 double rem = w.optDouble("remaining", 0);

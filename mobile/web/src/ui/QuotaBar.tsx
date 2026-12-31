@@ -16,7 +16,7 @@ export function QuotaBar() {
   const age = data.fetchedAt ? Date.now() - data.fetchedAt * 1000 : null;
   const old = age !== null && age > STALE_MS ? `Quota cache is ${timeAgo(data.fetchedAt! * 1000)} old` : null;
   return (
-    <div className="quota-bar quota-top">
+    <div className="quota-bar quota-stack">
       <button className="quota-bar-line" aria-expanded={open} aria-label={`AI quota remaining: ${rows.map((p) => `${p.label} ${p.text}`).join(", ")}`} title={old ?? (open ? "Hide the quota bars" : "Show quota bars and reset times")} onClick={() => setOpen(!open)}>
         <ChevronIcon up={open} />
         {rows.map((p) => (

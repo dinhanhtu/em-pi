@@ -1,5 +1,5 @@
 import { useStoredFlag } from "../hooks.ts";
-import { etaLabel, quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
+import { etaLabel, panesUsing, quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
 import type { Quota, QuotaWindow } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 import { useQuota } from "./useQuota.ts";
@@ -39,6 +39,7 @@ export function QuotaRows({ providers }: { providers: Quota["providers"] }) {
         <div className="quota-row" key={p.id}>
           <span className="quota-name">
             {p.label}
+            {panesUsing(p.panes) && <span className={`quota-panes${p.panes!.active > 0 ? " on" : ""}`} title="Open panes using this account">{panesUsing(p.panes)}</span>}
             {p.staleAt !== undefined && <span className="quota-old" title="omp cannot read this plan now; these are the last numbers it saw">stale · read {timeAgo(p.staleAt * 1000)} ago</span>}
           </span>
           {p.windows.map((w) => <Meter key={w.key} w={w} />)}

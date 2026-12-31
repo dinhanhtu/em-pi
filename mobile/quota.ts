@@ -20,6 +20,8 @@ export interface QuotaProvider {
   accountId?: string; // the provider account these numbers are for, when the cache says
   email?: string; // who it belongs to, for the omp accounts (the cache has none for Claude)
   staleAt?: number; // unix seconds the numbers were read, set only when they are the last known and not a current reading
+  /** Open panes drawing on this provider's quota, and how many of them spent some in the last 15 minutes. Set by the pace tracker, absent when no pane uses it. */
+  panes?: { open: number; active: number };
   windows: QuotaWindow[];
 }
 

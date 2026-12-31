@@ -89,6 +89,7 @@ describe("quota-pace", () => {
       expect(tracker.kOf("claude", "7d")).toBeCloseTo(1, 3);
       const pace5h = (out.providers[0]!.windows[0] as { pace?: { source: string; pctPerHour: number; etaHours: number | null; paneShares?: { label: string; pct: number }[] } }).pace!;
       const pace7d = (out.providers[0]!.windows[1] as { pace?: { source: string; pctPerHour: number; etaHours: number | null; paneShares?: { label: string; pct: number }[] } }).pace!;
+      expect(out.providers[0]!.panes).toEqual({ open: 2, active: 2 });
       expect(pace5h.source).toBe("panes");
       expect(pace7d.source).toBe("panes");
       expect(pace5h.pctPerHour).toBeCloseTo(480, 1);
@@ -104,6 +105,7 @@ describe("quota-pace", () => {
       const out2 = tracker.attach(baseSnap(1_700_300, 50, 76), t2);
       const pace2 = (out2.providers[0]!.windows[0] as { pace?: { paneShares?: { label: string; pct: number }[] } }).pace!;
       expect(pace2.paneShares).toEqual([{ label: "alpha", pct: 100 }]);
+      expect(out2.providers[0]!.panes).toEqual({ open: 1, active: 1 });
       // Reloaded tracker keeps both per-window k_p values.
       const reloaded = new QuotaPaceTracker(cacheFile);
       expect(reloaded.kOf("claude", "5h")).toBeCloseTo(10, 3);

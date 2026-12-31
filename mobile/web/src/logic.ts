@@ -246,6 +246,12 @@ const worseTone = (a: QuotaTone, b: QuotaTone): QuotaTone => {
 };
 
 /** The tightest window per provider, for the collapsed quota line ("agy 5h 32%"): one short fact each, a blocked provider before a healthy one so a cut line loses the least; every window and reset time is a tap away. */
+/** "2 panes · 1 active" for the panes drawing on a provider, or null when none are. */
+export function panesUsing(panes: { open: number; active: number } | undefined): string | null {
+  if (!panes || panes.open === 0) return null;
+  return `${panes.open} ${panes.open === 1 ? "pane" : "panes"}${panes.active > 0 ? ` \u00b7 ${panes.active} active` : ""}`;
+}
+
 export function quotaWorst(providers: QuotaProvider[], opts?: { includePace?: boolean }): { id: string; label: string; text: string; tone: QuotaTone }[] {
   const rank: Record<QuotaTone, number> = { bad: 0, warn: 1, ok: 2 };
   const includePace = opts?.includePace ?? false;

@@ -333,10 +333,15 @@ export class QuotaPaceTracker {
 
     // 2. Group active pane rates strictly by (providerId, unitKind).
     const byProviderUnit = new Map<string, { totalRate: number; shares: { label: string; rate: number }[] }>();
+    const paneCounts = new Map<string, { open: number; active: number }>();
     for (const buf of this.buffers.values()) {
       const pid = mapPaneToProvider(buf, snap.providers);
       if (!pid) continue;
       const { ratePerHour } = bufferRate(buf, now);
+      const count = paneCounts.get(pid) ?? { open: 0, active: 0 };
+      count.open++;
+      if (ratePerHour > 0) count.active++;
+      paneCounts.set(pid, count);
       if (ratePerHour <= 0) continue;
       const key = unitKey(pid, buf.unitKind);
       let grp = byProviderUnit.get(key);
@@ -401,7 +406,8 @@ export class QuotaPaceTracker {
         }
         return w;
       });
-      return { ...p, windows };
+      const panes = paneCounts.get(p.id);
+      return { ...p, ...(panes ? { panes } : {}), windows };
     });
 
     return { ...snap, providers };

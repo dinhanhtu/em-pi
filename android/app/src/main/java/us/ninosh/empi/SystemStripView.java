@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 /**
  * Host battery, CPU, RAM and disk read from GET /api/system at most once a minute.
  * In expandable mode (StatsScreen) it opens to verbose bars; in compact mode (under BottomDock)
- * it shows a single severity-sorted frosted line ("Bat 100%  CPU 6%  RAM 42%  120G") that opens PcScreen on tap.
+ * it shows a single severity-sorted frosted line ("Bat 100%  CPU 6%  RAM 42%  120G") that opens the same bars above it on tap.
  */
 final class SystemStripView {
     private static final long PERIOD_MS = 60_000;
@@ -26,7 +26,6 @@ final class SystemStripView {
     private Palette p;
     private final Consumer<String> backend;
     private final boolean compact;
-    private final Runnable onTap;
     private SystemStripInfo info;
     private long readAt;
     private boolean reading;
@@ -38,20 +37,19 @@ final class SystemStripView {
 
     /** Expandable card mode (StatsScreen). */
     SystemStripView(Activity host, Palette p, Consumer<String> backend) {
-        this(host, p, backend, false, null);
+        this(host, p, backend, false);
     }
 
     /** Compact frosted bottom strip mode (NativeHomeActivity under BottomDock). */
-    static SystemStripView compact(Activity host, Palette p, Consumer<String> backend, Runnable onTap) {
-        return new SystemStripView(host, p, backend, true, onTap);
+    static SystemStripView compact(Activity host, Palette p, Consumer<String> backend) {
+        return new SystemStripView(host, p, backend, true);
     }
 
-    private SystemStripView(Activity host, Palette p, Consumer<String> backend, boolean compact, Runnable onTap) {
+    private SystemStripView(Activity host, Palette p, Consumer<String> backend, boolean compact) {
         this.host = host;
         this.p = p;
         this.backend = backend;
         this.compact = compact;
-        this.onTap = onTap;
         open = !compact && PaneListPrefs.flag(host, PaneListPrefs.SYSTEM_OPEN, false);
         view = UiKit.column(host);
         view.setVisibility(View.GONE);
@@ -123,29 +121,34 @@ final class SystemStripView {
         head.addView(line, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(chevron);
         card.body.addView(head);
-        if (open) {
-            if (info.battery != null) {
-                long min = info.battery.optLong("minutesLeft", 0);
-                row(card, "Battery", info.battery.optDouble("percent"), part("battery").tone, SystemStripInfo.num(info.battery.optDouble("percent")) + "% \u00b7 "
-                        + (min > 0 ? SystemStripInfo.minutesLabel(min) + " left" : info.battery.optString("status").toLowerCase(java.util.Locale.ROOT)));
-            }
-            if (info.cpu != null) {
-                String load = info.cpu.isNull("load1") ? "" : String.format(java.util.Locale.ROOT, " \u00b7 load %.1f", info.cpu.optDouble("load1"));
-                row(card, "CPU", info.cpu.optDouble("percent"), part("cpu").tone, SystemStripInfo.num(info.cpu.optDouble("percent")) + "% of " + info.cpu.optInt("cores") + " cores" + load);
-            }
-            if (info.memory != null) {
-                double swap = info.memory.optDouble("swapUsedBytes");
-                row(card, "RAM", info.ramUsedPct(), part("ram").tone, SystemStripInfo.bytesLabel(info.memory.optDouble("usedBytes")) + " of " + SystemStripInfo.bytesLabel(info.memory.optDouble("totalBytes"))
-                        + (swap >= 256.0 * 1024 * 1024 ? " \u00b7 swap " + SystemStripInfo.bytesLabel(swap) : ""));
-            }
-            if (info.disk != null) row(card, "Disk", info.diskFreePct(), part("disk").tone, SystemStripInfo.bytesLabel(info.disk.optDouble("freeBytes")) + " free");
-        }
+        if (open) rows(card.body);
         view.addView(card, UiKit.wide(host, 8));
+    }
+
+    /** The battery, CPU, RAM and disk bars: the open part of the Stats card and of the bottom strip. */
+    private void rows(LinearLayout into) {
+        if (info.battery != null) {
+            long min = info.battery.optLong("minutesLeft", 0);
+            row(into, "Battery", info.battery.optDouble("percent"), part("battery").tone, SystemStripInfo.num(info.battery.optDouble("percent")) + "% \u00b7 "
+                    + (min > 0 ? SystemStripInfo.minutesLabel(min) + " left" : info.battery.optString("status").toLowerCase(java.util.Locale.ROOT)));
+        }
+        if (info.cpu != null) {
+            String load = info.cpu.isNull("load1") ? "" : String.format(java.util.Locale.ROOT, " \u00b7 load %.1f", info.cpu.optDouble("load1"));
+            row(into, "CPU", info.cpu.optDouble("percent"), part("cpu").tone, SystemStripInfo.num(info.cpu.optDouble("percent")) + "% of " + info.cpu.optInt("cores") + " cores" + load);
+        }
+        if (info.memory != null) {
+            double swap = info.memory.optDouble("swapUsedBytes");
+            row(into, "RAM", info.ramUsedPct(), part("ram").tone, SystemStripInfo.bytesLabel(info.memory.optDouble("usedBytes")) + " of " + SystemStripInfo.bytesLabel(info.memory.optDouble("totalBytes"))
+                    + (swap >= 256.0 * 1024 * 1024 ? " \u00b7 swap " + SystemStripInfo.bytesLabel(swap) : ""));
+        }
+        if (info.disk != null) row(into, "Disk", info.diskFreePct(), part("disk").tone, SystemStripInfo.bytesLabel(info.disk.optDouble("freeBytes")) + " free");
     }
 
     private void drawCompact() {
         SpannableStringBuilder s = new SpannableStringBuilder();
         List<SystemStripInfo.Part> parts = info.compactParts();
+        // the bars open upwards from the strip, so the arrow points up while they are closed
+        s.append(open ? "\u25be  " : "\u25b4  ");
         for (int i = 0; i < parts.size(); i++) {
             if (i > 0) s.append("  ");
             int from = s.length();
@@ -160,8 +163,18 @@ final class SystemStripView {
         bar.setGravity(Gravity.CENTER);
         bar.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 4), UiKit.dp(host, 12), UiKit.dp(host, 4));
         bar.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
-        bar.setContentDescription("PC status: " + s + ". Open This PC");
-        if (onTap != null) bar.setOnClickListener(v -> onTap.run());
+        bar.setContentDescription("PC status: " + s + ". " + (open ? "Hide the host details" : "Show battery, CPU, RAM and disk"));
+        bar.setOnClickListener(v -> {
+            open = !open;
+            draw();
+        });
+        if (open) {
+            LinearLayout panel = UiKit.column(host);
+            panel.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 8), UiKit.dp(host, 12), UiKit.dp(host, 8));
+            panel.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+            rows(panel);
+            view.addView(panel, UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));
+        }
         view.addView(bar, UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 0, UiKit.dp(host, 6), 0, 0));
     }
 
@@ -186,7 +199,7 @@ final class SystemStripView {
         return s;
     }
 
-    private void row(Card card, String name, double pct, int tone, String note) {
+    private void row(LinearLayout into, String name, double pct, int tone, String note) {
         LinearLayout r = UiKit.row(host);
         r.setGravity(Gravity.CENTER_VERTICAL);
         TextView n = UiKit.text(host, name, 13, p.muted, true);
@@ -202,6 +215,6 @@ final class SystemStripView {
         TextView t = UiKit.text(host, note, 13, p.text, false);
         t.setPadding(UiKit.dp(host, 8), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        card.body.addView(r);
+        into.addView(r);
     }
 }
