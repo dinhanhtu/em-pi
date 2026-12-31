@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -34,6 +35,7 @@ final class GateCard {
     private final LinearLayout body;
     private String bodyText = "";
     private final GatePanes panes;
+    private final GateSend send;
     private GateGitFold git;
     private final LinearLayout actions;
     private final TextView error;
@@ -56,6 +58,8 @@ final class GateCard {
         b.addView(sub, UiKit.wide(host, 2));
         body = UiKit.column(host);
         b.addView(body, UiKit.wide(host, 8));
+        send = new GateSend(host, p);
+        b.addView(send.view(), UiKit.wide(host, 8));
         panes = new GatePanes(host, p, openPane);
         b.addView(panes.view(), UiKit.wide(host, 4));
         actions = UiKit.column(host);
@@ -65,8 +69,8 @@ final class GateCard {
         b.addView(error, UiKit.wide(host, 6));
     }
 
-    /** `folder` is the routine's project (null for none); `live` the agents working in it. */
-    void update(GateInfo next, long now, String folder, GatePanes.Live live) {
+    /** `folder` is the routine's project (null for none); `live` the agents working in it; `all` every pane, for "Send to pane". */
+    void update(GateInfo next, long now, String folder, GatePanes.Live live, List<PaneInfo> all) {
         gate = next;
         boolean open = next.open();
         title.setText(next.title);
@@ -77,6 +81,7 @@ final class GateCard {
         }
         body.setVisibility(bodyText.isEmpty() ? View.GONE : View.VISIBLE);
         sub.setText(subLine(next, now, folder));
+        send.update(next, all);
         panes.update(open ? live : GatePanes.NONE, now);
         // "commit and push?": what the project is at, as the web shows under the title, for a routine that has a project
         if (open && next.approve() && folder != null) {

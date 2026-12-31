@@ -172,7 +172,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
                 cards.put(g.id, c);
             }
             String folder = scope == null ? null : scope.folderOf(g.routine);
-            c.update(g, now, folder, GatePanes.live(paneList, folder));
+            c.update(g, now, folder, GatePanes.live(paneList, folder), paneList);
         }
         if (ids.equals(order)) return;
         order = ids;

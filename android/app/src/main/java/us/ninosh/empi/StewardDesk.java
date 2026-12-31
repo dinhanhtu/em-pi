@@ -40,6 +40,7 @@ final class StewardDesk {
     private final LinearLayout needs;
     private final TextView report;
     private StewardLogic.Desk desk = new StewardLogic.Desk();
+    private List<PaneInfo> allPanes = new ArrayList<>();
     private List<GateInfo> gates = new ArrayList<>();
     private Set<String> before;
     private long now;
@@ -88,6 +89,7 @@ final class StewardDesk {
         now = at;
         gates = openGates == null ? new ArrayList<>() : openGates;
         desk = StewardLogic.deskGlance(panes);
+        allPanes = panes;
         List<PaneInfo> fresh = StewardLogic.newlyWaiting(before, desk);
         before = StewardLogic.waitingIds(desk);
         drawHead();
@@ -180,7 +182,7 @@ final class StewardDesk {
                 gc = new GateCard(host, p, onGateChanged::run, app::openPane);
                 gateCards.put(g.id, gc);
             }
-            gc.update(g, now, null, GatePanes.NONE);
+            gc.update(g, now, null, GatePanes.NONE, allPanes);
             gateList.addView(gc.card, UiKit.wide(host, 6));
         }
         gateList.setVisibility(gates.isEmpty() ? View.GONE : View.VISIBLE);

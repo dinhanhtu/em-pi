@@ -137,7 +137,7 @@ takes deep links). Its tabs:
   a tap lists the projects, and picking one filters the questions (`InboxProjectBar`, `InboxScope`). Two or more open questions
   that only ask for an OK get one "OK all N" button, which answers them in turn and stops at the first refusal (`AckAllBar`).
   A question names its routine's project, and the up to two agents working in that folder show under it with their activity
-  strip; a tap on the name opens the pane (`GatePanes`). The commit-and-push fold shows only for a routine that has a project.
+  strip; a tap on the name opens the pane (`GatePanes`). An open question also has "Send to pane": it lists the panes with an agent in them, the ones the question names first, and forwards the question's title and body to the one you tap (`GateSend`, `GateSendLogic`). The commit-and-push fold shows only for a routine that has a project.
   "From your PC" lists what the PC's voice agent forwarded from the desktop's notifications: tick several and Mark read, fold
   the read ones in or out and Clear read (`OsNoticesView`, `OsNotices`). "Routines" lists each routine's last run (failed and
   waiting first), its result, what a running run is doing, schedule, next run and hold, with Run now and Stop run (tap twice),
