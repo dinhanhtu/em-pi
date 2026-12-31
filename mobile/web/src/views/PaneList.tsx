@@ -116,7 +116,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
     setOverride(!collapsed);
   };
   return (
-    <article className={`card ${pane.status === "attention" ? "attention" : ""} ${pinned ? "pinned" : ""}`}>
+    <article className={`card pane-card ${pane.status === "attention" ? "attention" : ""} ${pinned ? "pinned" : ""}`}>
       <a className="card-link" data-track="Open pane" href={paneHash(pane.paneId)} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
         <div className="row">
           <div className="grow">
