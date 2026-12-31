@@ -32,7 +32,7 @@ export async function readNewest(api: Api, paneId: string, q: string): Promise<P
 }
 
 /** Moves the choice, edits the typed words, and says what the app must do next: open the chosen file, read the list again, or leave. */
-export function newestKey(s: NewestState, k: string): NewestAction {
+export function newestKey(s: Pick<NewestState, "q" | "word" | "sel"> & { files: readonly unknown[] }, k: string): NewestAction {
   if (s.word !== null) {
     if (k === "esc") s.word = null;
     else if (k === "enter") {

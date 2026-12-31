@@ -14,8 +14,8 @@ android {
         applicationId = "us.ninosh.empi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 196
-        versionName = "1.68"
+        versionCode = 197
+        versionName = "1.69"
     }
 
     signingConfigs {

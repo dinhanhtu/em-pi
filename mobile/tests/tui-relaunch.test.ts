@@ -61,7 +61,7 @@ describe("New session, Resume last and Restart", () => {
     expect(renderApp(tmux.app).map(plain).join("\n")).toContain("N/U/R new/resume/restart");
     const rex = await open(pane("rx:a1b2c3", "omp"), wide);
     const text = renderApp(rex.app).map(plain).join("\n");
-    expect(text).toContain("X close");
+    expect(text).toContain("L clear");
     expect(text).not.toContain("N/U/R");
   });
 });

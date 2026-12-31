@@ -12,16 +12,17 @@ export const MAX_REPLY_MD = 4000;
 export interface ReplyPair {
   plain: string;
   md: string;
+  images?: string[];
 }
 
 const cache = new Map<string, { size: number; mtime: number; reply: ReplyPair | null }>();
 
 /** Pure: the last assistant text in this tail of a log, both as a 1-line summary and as preserved markdown. */
-export function lastReplyPartsIn(tail: string, parser: LineParser = parseLine): ReplyPair | null {
+export function lastReplyPartsIn(tail: string, parser: LineParser = parseLine, hint = '"role":"assistant"'): ReplyPair | null {
   const lines = tail.split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i]!;
-    if (!line.includes('"role":"assistant"')) continue; // most lines are tool results: not worth parsing
+    if (hint && !line.includes(hint)) continue; // most lines are tool results: not worth parsing
     const texts = parser(line).filter((e) => e.kind === "assistant");
     const entry = texts.at(-1);
     const raw = entry?.text.trim();
@@ -30,7 +31,8 @@ export function lastReplyPartsIn(tail: string, parser: LineParser = parseLine): 
     if (!collapsed) continue;
     const plain = collapsed.length > SHOWN ? `${collapsed.slice(0, SHOWN - 1).trimEnd()}\u2026` : collapsed;
     const md = entry?.truncated || raw.length > MAX_REPLY_MD ? `${raw.slice(0, MAX_REPLY_MD - 1).trimEnd()}\u2026` : raw;
-    return { plain, md };
+    const images = [...new Set(texts.flatMap((e) => e.images ?? []))].slice(0, 8);
+    return { plain, md, ...(images.length ? { images } : {}) };
   }
   return null;
 }
@@ -51,7 +53,7 @@ function readRange(fd: number, from: number, to: number): string {
  * before its old end, keeping the earlier reply when the new part holds none; a run of tool calls can be hundreds of MB
  * long, so a first look widens its window until it finds a reply or has read the file (up to 32 MB).
  */
-export function lastReplyParts(file: string, parser: LineParser = parseLine): ReplyPair | null {
+export function lastReplyParts(file: string, parser: LineParser = parseLine, hint = '"role":"assistant"'): ReplyPair | null {
   let fd: number | null = null;
   try {
     fd = openSync(file, "r");
@@ -60,11 +62,11 @@ export function lastReplyParts(file: string, parser: LineParser = parseLine): Re
     if (hit && hit.size === st.size && hit.mtime === st.mtimeMs) return hit.reply;
     let reply: ReplyPair | null = null;
     if (hit && st.size > hit.size) {
-      reply = lastReplyPartsIn(readRange(fd, Math.max(0, hit.size - OVERLAP), st.size), parser) ?? hit.reply;
+      reply = lastReplyPartsIn(readRange(fd, Math.max(0, hit.size - OVERLAP), st.size), parser, hint) ?? hit.reply;
     } else {
       for (const window of [1, 8, 32]) {
         const from = Math.max(0, st.size - window * 1024 * 1024);
-        reply = lastReplyPartsIn(readRange(fd, from, st.size), parser);
+        reply = lastReplyPartsIn(readRange(fd, from, st.size), parser, hint);
         if (reply || from === 0) break;
       }
     }

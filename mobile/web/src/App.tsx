@@ -10,12 +10,13 @@ import { useRoute, go, paneHash } from "./router.ts";
 import type { AlertItem, GateItem, Pane, Route, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
-import { PushButton } from "./ui/PushButton.tsx";
-import { GaugeIcon, MonitorIcon, MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
+import { AlertsButton } from "./ui/AlertsButton.tsx";
+import { GaugeIcon, PinIcon } from "./ui/icons.tsx";
+import { LookButton } from "./ui/LookButton.tsx";
+import { MoreMenu } from "./ui/MoreMenu.tsx";
 import { SnoozeBar } from "./ui/SnoozeBar.tsx";
 import { StewardBubble } from "./ui/StewardBubble.tsx";
 import { AutopilotBanner } from "./ui/AutopilotBanner.tsx";
-import { ThemeButton } from "./ui/ThemeButton.tsx";
 import { PaneList } from "./views/PaneList.tsx";
 import { PaneView } from "./views/PaneView.tsx";
 import { AllPins } from "./views/AllPins.tsx";
@@ -73,7 +74,7 @@ function Screens({ route, panes }: { route: Route; panes: Polled<Pane[]> }) {
   const osNotices = usePoll<{ unread: number }>(document.visibilityState !== "hidden" ? "/api/os-notices" : null, 60_000);
   const unreadNotices = osNotices.data?.unread ?? 0;
   const inbox = inboxCount(openGates, routines.data?.runs ?? [], refused, Date.now(), unreadNotices);
-
+  const inboxText = inboxLabel(openGates, routines.data?.runs ?? [], refused, Date.now(), unreadNotices);
   const needsYou = waiting + inbox;
   useEffect(() => {
     // The tab title and, where the browser has one, the app icon badge say how many agents and routines need you.
@@ -119,19 +120,14 @@ function Screens({ route, panes }: { route: Route; panes: Polled<Pane[]> }) {
 
   return (
     <div className="app floating" ref={app}>
-      <header className="topbar">
+      <header className="topbar topbar-six">
         <h1>{TITLES[route.name]}</h1>
         <button className="icon-btn" aria-label="Pinned messages" title="Pinned messages" onClick={() => go("#/pins")}><PinIcon /></button>
-        <button className="icon-btn" data-track="Inbox" aria-label={inboxLabel(openGates, routines.data?.runs ?? [], refused, Date.now(), unreadNotices)} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
+        <button className="icon-btn" data-track="Inbox" aria-label={inboxText} title="Inbox: routine questions and routines" onClick={() => go("#/inbox")}><span aria-hidden="true">✦</span>{inbox > 0 && <span className="count" aria-hidden="true">{inbox}</span>}</button>
         <button className="icon-btn" data-track="Monitor" aria-label="Monitor: every pane, resources, issues and tomorrow's plan" title="Monitor" onClick={() => go("#/monitor")}><GaugeIcon /></button>
-        <button className="icon-btn" data-track="This PC" aria-label="This PC: screen, volume, display" title="This PC" onClick={() => go("#/pc")}><MonitorIcon /></button>
-        <button className="icon-btn" aria-label="Devices and pairing" title="Devices" onClick={() => go("#/devices")}><PhoneIcon /></button>
-        <button className="icon-btn" aria-label={held ? `Snooze all alerts, ${held} held alert${held === 1 ? "" : "s"} not seen` : "Snooze all alerts"} title="Snooze all alerts" aria-pressed={snoozed} onClick={() => setSnoozeOpen(!snoozeOpen)}>
-          <MoonIcon />
-          {held > 0 && <span className="count" aria-hidden="true">{held}</span>}
-        </button>
-        <PushButton onMessage={setNote} />
-        <ThemeButton />
+        <AlertsButton held={held} snoozed={snoozed} onSnooze={() => setSnoozeOpen(!snoozeOpen)} />
+        <LookButton />
+        <MoreMenu inbox={inbox} inboxLabel={inboxText} onMessage={setNote} />
       </header>
       <main className="content" ref={place}>
         <OfflineNote />

@@ -1,8 +1,10 @@
 // Opening a project in a new pane from the text client, as the phone's "Open a project" does: the server (POST /api/projects/open)
 // starts the window in rex when rex runs, so the new pane is an rx: pane. The phone's own filter and wording are reused.
 // `N` also types a list of issues for the chosen project, which the phone's issues button hands to that project's agent (POST /api/projects/note).
+// The projects opened lately come first and are marked "recent", in the phone's order (web/src/projectOrder.ts).
 
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan } from "../web/src/logic.ts";
+import { orderProjects } from "../web/src/projectOrder.ts";
 import type { OpenTarget, Project } from "../web/src/types.ts";
 import { inputRows } from "./input-box.ts";
 import type { Api } from "./api.ts";
@@ -19,18 +21,26 @@ export interface ProjectsState {
   all: Project[];
   opens?: OpenTarget;
   query: string;
+  /** Only the projects with a pane open, the phone's "Open now" chip. */
+  openOnly: boolean;
   sel: number;
   start: number;
   busy: boolean;
   /** The issue note being typed for the chosen project, or null while listing. */
   note: string | null;
+  /** The projects opened or sent a note from this client lately, newest first. */
+  recent: string[];
 }
 
-export const startProjects = (all: Project[], opens?: OpenTarget): ProjectsState => ({ all, opens, query: "", sel: 0, start: 0, busy: false, note: null });
+export const startProjects = (all: Project[], opens?: OpenTarget, recent: string[] = []): ProjectsState => ({ all, opens, query: "", openOnly: false, sel: 0, start: 0, busy: false, note: null, recent });
 
-export const shownProjects = (s: ProjectsState): Project[] => filterProjects(s.all, s.query);
+const openCount = (s: ProjectsState) => s.all.filter((p) => p.open > 0).length;
 
-/** Typing filters, ↑↓ choose, Tab cycles what starts; `N` types an issue note. "open", "send" and "back" are for the caller to act on. */
+const ordered = (s: ProjectsState) => orderProjects(filterProjects(s.openOnly ? s.all.filter((p) => p.open > 0) : s.all, s.query), s.recent);
+
+export const shownProjects = (s: ProjectsState): Project[] => ordered(s).map((o) => o.project);
+
+/** Typing filters, ↑↓ choose, Tab cycles what starts, Ctrl-O shows only the projects with a pane open; `N` types an issue note. "open", "send" and "back" are for the caller to act on. */
 export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "back" | null {
   if (s.note !== null) {
     if (k === "enter") return s.note.trim() ? "send" : null;
@@ -47,6 +57,7 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "bac
   else if (k === "up") s.sel = Math.max(0, s.sel - 1);
   else if (k === "down") s.sel = Math.min(last, s.sel + 1);
   else if (k === "tab" || k === "shift-tab") s.start = (k === "tab" ? (s.start + 1) % STARTS.length : (s.start + STARTS.length - 1) % STARTS.length);
+  else if (k === "ctrl-o" && (s.openOnly || openCount(s) > 0)) (s.openOnly = !s.openOnly), (s.sel = 0);
   else if (k === "N" && shownProjects(s).length > 0) s.note = "";
   else if (k === "backspace") (s.query = [...s.query].slice(0, -1).join("")), (s.sel = 0);
   else if ([...k].length === 1) (s.query += k), (s.sel = 0);
@@ -54,7 +65,8 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "bac
 }
 
 export function projectsLines(s: ProjectsState, rows: number, w: number): string[] {
-  const list = shownProjects(s);
+  const ranked = ordered(s);
+  const list = ranked.map((o) => o.project);
   const starts = STARTS.map((a, i) => t.pill(a, i === s.start)).join("");
   const box =
     s.note === null
@@ -65,13 +77,14 @@ export function projectsLines(s: ProjectsState, rows: number, w: number): string
     `${t.muted("Start:")} ${starts}`,
     ...box,
   ];
-  if (!list.length) return [...out, t.muted(s.query.trim() ? "  No project matches." : "  No project folders found.")];
+  if (s.openOnly || openCount(s) > 0) out.splice(2, 0, `${t.muted("Show:")} ${t.pill(`All · ${s.all.length}`, !s.openOnly)}${t.pill(`Open now · ${openCount(s)}`, s.openOnly)}`);
+  if (!list.length) return [...out, t.muted(s.query.trim() || s.openOnly ? "  No project matches." : "  No project folders found.")];
   const room = Math.max(1, rows - out.length);
   for (let i = windowStart(s.sel, list.length, room, 1); i < list.length && out.length < rows; i++) {
     const p = list[i]!;
     const kind = p.git ? t.pink("git") : t.muted("folder");
     const open = p.open > 0 ? t.green(`${p.open} pane${p.open === 1 ? "" : "s"} open`) : "";
-    const meta = [kind, open].filter(Boolean).join(t.muted(" · "));
+    const meta = [ranked[i]!.recent ? t.cyan("recent") : "", kind, open].filter(Boolean).join(t.muted(" · "));
     out.push(selectRow(`${t.fg(p.name)}  ${meta}`, i === s.sel, w));
   }
   return out;

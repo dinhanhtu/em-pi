@@ -7,10 +7,10 @@ import { keyRoute } from "./shell-pane.ts";
 
 const NAMED: Record<string, string> = {
   up: "Up", down: "Down", left: "Left", right: "Right", pgup: "PageUp", pgdn: "PageDown", home: "Home", end: "End",
-  enter: "Enter", esc: "Escape", tab: "Tab", "shift-tab": "BTab", backspace: "BSpace",
+  enter: "Enter", esc: "Escape", tab: "Tab", "shift-tab": "BTab", backspace: "BSpace", " ": "Space",
 };
 /** Characters the server takes as themselves; every other one can only be sent as a message, which ends in Enter. */
-const LETTERS = new Set(["y", "n", "[", "]"]);
+const LETTERS = new Set(["y", "n", "x", "[", "]"]);
 
 /** What leaving keys mode takes: Esc is a key to forward, so it cannot also be the way out. */
 export const KEYS_EXIT = "ctrl-g";
@@ -29,7 +29,7 @@ export function paneKeyBody(k: string, shell: boolean): { key: string } | { text
   return shell && SYMBOLS.has(k) ? { text: k } : null;
 }
 
-export const keysHint = "keys go to the pane: ↑↓←→ ⌫ Enter Esc Tab ^U ^W · type words with i · Ctrl-G back";
+export const keysHint = "keys go to the pane: ↑↓←→ Space x ⌫ Enter Esc Tab ^U ^W · type words with i · Ctrl-G back";
 
 export const keysRefusal = "Only keys go to the pane here; press Ctrl-G, then i to type a message.";
 

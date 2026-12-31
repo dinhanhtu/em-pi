@@ -22,6 +22,7 @@ final class PaneInfo {
     final String lastPrompt;
     final String sessionTitle;
     final String lastReply;
+    final List<String> lastReplyImages;
     final String preview;
     final String provider;
     final long lastChange;
@@ -41,6 +42,15 @@ final class PaneInfo {
         lastPrompt = text(o, "lastPrompt");
         sessionTitle = text(o, "sessionTitle");
         lastReply = text(o, "lastReply");
+        List<String> imgs = new ArrayList<>();
+        JSONArray imgArr = o.optJSONArray("lastReplyImages");
+        if (imgArr != null) {
+            for (int i = 0; i < imgArr.length(); i++) {
+                String u = imgArr.optString(i, "");
+                if (!u.isEmpty()) imgs.add(u);
+            }
+        }
+        lastReplyImages = imgs;
         String shown = text(o, "preview");
         preview = shown == null ? "" : shown;
         JSONObject context = o.optJSONObject("context");

@@ -11,6 +11,7 @@ import { backTabHash } from "../tabMemory.ts";
 import type { AlertItem } from "../types.ts";
 import { useAsk } from "../ui/AskBox.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
+import { SnoozeBar } from "../ui/SnoozeBar.tsx";
 import { BackIcon } from "../ui/icons.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 
@@ -25,8 +26,10 @@ export function Alerts() {
   const [heldOnly, setHeldOnly] = useKept("alerts.heldOnly", false);
   const [query, setQuery] = useKept("alerts.query", "");
   const { ask, node } = useAsk();
+  const snooze = usePoll<{ until: number | null }>("/api/snooze", 120_000);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
 
-  // Looking at the list is what clears the badge on the moon button.
+  // Looking at the list is what clears the badge on the bell button.
   useEffect(() => {
     if (list.data) markSeen();
   }, [list.data]);
@@ -52,6 +55,7 @@ export function Alerts() {
       <header className="topbar">
         <button className="icon-btn" aria-label="Back to the tab you came from" onClick={() => go(backTabHash())}><BackIcon /></button>
         <h1>Recent alerts</h1>
+        <button aria-expanded={snoozeOpen} onClick={() => setSnoozeOpen(!snoozeOpen)}>Snooze</button>
         {alerts.length > 0 && <button onClick={() => void clear()}>Clear</button>}
       </header>
       {(alerts.length >= SEARCH_FROM || query !== "") && (
@@ -72,6 +76,7 @@ export function Alerts() {
       )}
       <main className="content" ref={place}>
         <OfflineNote />
+        <SnoozeBar until={snooze.data?.until ?? null} open={snoozeOpen} reload={snooze.reload} held={heldCount} />
         {(error || list.error) && <div className="error" role="alert">{error ?? list.error}</div>}
         {(heldCount > 0 || heldOnly || filtering) && (
           <div className="toolbar chips" role="group" aria-label="Filter alerts">

@@ -24,7 +24,7 @@ const ticked = (f: AskField): number[] => {
  * show: a pane without an agent that asks, a failed read (the previous state stays) or a form answered a moment ago show nothing.
  */
 export async function readAsk(api: Api, paneId: string, agent: string | null, prev?: PaneAsk, now = Date.now()): Promise<PaneAsk> {
-  if (agent !== "omp") return empty();
+  if (agent !== "omp" && agent !== "claude" && agent !== "agy") return empty();
   const r = await api.get<{ ask: AskInfo | null }>(path(paneId)).catch(() => null);
   if (!r) return prev ?? empty();
   const answered = prev?.answered && prev.answered.until > now ? prev.answered : undefined;

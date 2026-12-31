@@ -7,7 +7,11 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,6 +25,7 @@ final class StewardDesk {
     private final Activity host;
     private final Palette p;
     private final StewardHost app;
+    private final Runnable onGateChanged;
     private final StewardJob job;
     private final StewardTell tell;
     private final StewardVoice voice;
@@ -30,16 +35,20 @@ final class StewardDesk {
     private final TextView summary;
     private final TextView hint;
     private final ImageView speaker;
+    private final LinearLayout gateList;
+    private final Map<String, GateCard> gateCards = new HashMap<>();
     private final LinearLayout needs;
     private final TextView report;
     private StewardLogic.Desk desk = new StewardLogic.Desk();
+    private List<GateInfo> gates = new ArrayList<>();
     private Set<String> before;
     private long now;
 
-    StewardDesk(Activity host, Palette p, StewardHost app) {
+    StewardDesk(Activity host, Palette p, StewardHost app, Runnable onGateChanged) {
         this.host = host;
         this.p = p;
         this.app = app;
+        this.onGateChanged = onGateChanged;
         job = new StewardJob(host, "/api/steward", this::reported);
         tell = new StewardTell(host, job);
         voice = new StewardVoice(host, p, this::drawHead);
@@ -61,6 +70,9 @@ final class StewardDesk {
         head.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(speaker);
         card.body.addView(head);
+        gateList = UiKit.column(host);
+        gateList.setVisibility(View.GONE);
+        card.body.addView(gateList, UiKit.wide(host, 6));
         needs = UiKit.column(host);
         card.body.addView(needs, UiKit.wide(host, 6));
         report = UiKit.text(host, "", 14, p.text, false);
@@ -72,12 +84,14 @@ final class StewardDesk {
     }
 
     /** Read from the panes each poll; a pane that began waiting since the last look gets a word. */
-    void update(List<PaneInfo> panes, long at) {
+    void update(List<PaneInfo> panes, List<GateInfo> openGates, long at) {
         now = at;
+        gates = openGates == null ? new ArrayList<>() : openGates;
         desk = StewardLogic.deskGlance(panes);
         List<PaneInfo> fresh = StewardLogic.newlyWaiting(before, desk);
         before = StewardLogic.waitingIds(desk);
         drawHead();
+        drawGates();
         drawNeeds();
         drawReport(job.report());
         if (fresh.isEmpty()) return;
@@ -144,11 +158,32 @@ final class StewardDesk {
     private void drawHead() {
         summary.setText(StewardLogic.deskSummary(desk));
         String h = StewardLogic.deskHint(desk);
+        if (!gates.isEmpty()) {
+            String g = gates.size() + (gates.size() == 1 ? " pending approval" : " pending approvals");
+            h = h.isEmpty() ? g : g + " \u00b7 " + h;
+        }
         hint.setText(h);
         hint.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
         speaker.setVisibility(voice.available() ? View.VISIBLE : View.GONE);
         speaker.setColorFilter(voice.reading() ? p.accentText : p.text);
         speaker.setContentDescription(voice.reading() ? "Stop reading" : "Read the report aloud");
+    }
+
+    private void drawGates() {
+        Set<String> alive = new HashSet<>();
+        for (GateInfo g : gates) alive.add(g.id);
+        gateCards.keySet().removeIf(id -> !alive.contains(id));
+        gateList.removeAllViews();
+        for (GateInfo g : gates) {
+            GateCard gc = gateCards.get(g.id);
+            if (gc == null) {
+                gc = new GateCard(host, p, onGateChanged::run, app::openPane);
+                gateCards.put(g.id, gc);
+            }
+            gc.update(g, now, null, GatePanes.NONE);
+            gateList.addView(gc.card, UiKit.wide(host, 6));
+        }
+        gateList.setVisibility(gates.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void drawNeeds() {

@@ -3,17 +3,11 @@
 // `rx:` pane is reported on the same way as a tmux one; what the steward proposes to pass on or to open waits for the person's
 // digit (`sendProposal`, `openProposal`), as the phone's Send and Open buttons do. The digits run through the messages first, then the projects.
 
+import type { Send } from "../web/src/ui/useSteward.ts";
 import type { Api } from "./api.ts";
 import { openIn } from "./projects.ts";
 import { stewardBrief } from "./steward-brief.ts";
 import { wrap } from "./term.ts";
-
-// The same shape as the phone's Send, kept here so the text client does not pull the phone's DOM code into its typecheck.
-interface Send {
-  paneId: string;
-  name: string;
-  text: string;
-}
 
 export interface StewardReport {
   state: "working" | "done" | "failed";

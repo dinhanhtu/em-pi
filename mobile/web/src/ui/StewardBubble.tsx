@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePoll } from "../hooks.ts";
 import { consoleHash, globalConsoleHash, go, terminalHash } from "../router.ts";
 import { deskGlance, deskSummary } from "../stewardLogic.ts";
-import type { Pane, Route } from "../types.ts";
+import type { GateItem, Pane, Route } from "../types.ts";
 import { StewardIcon } from "./icons.tsx";
 import { StewardDesk } from "./StewardDesk.tsx";
 import { useBubbleDrag } from "./useBubbleDrag.ts";
@@ -17,8 +18,13 @@ const PANE_SCREENS: readonly string[] = ["pane", "terminal", "git", "explorer", 
  */
 export function StewardBubble({ panes, route }: { panes: Pane[]; route: Route }) {
   const [open, setOpen] = useState(false);
+  const gatesPoll = usePoll<{ gates: GateItem[] }>("/api/gates", 5_000);
+  const openGates = useMemo(
+    () => (gatesPoll.data?.gates ?? []).filter((g) => g.status === "open"),
+    [gatesPoll.data],
+  );
   const desk = useMemo(() => deskGlance(panes), [panes]);
-  const need = desk.waiting.length;
+  const need = desk.waiting.length + openGates.length;
   const count = need || desk.working;
   const tabs = TAB_SCREENS.includes(route.name);
   const drag = useBubbleDrag(tabs ? "steward-bubble-tab" : "steward-bubble-deep", tabs ? "r" : "l");
@@ -42,6 +48,9 @@ export function StewardBubble({ panes, route }: { panes: Pane[]; route: Route })
     setOpen(false);
     go(hash);
   };
+  const label = openGates.length > 0
+    ? `${openGates.length} pending approval${openGates.length === 1 ? "" : "s"} \u00b7 ${deskSummary(desk)}`
+    : deskSummary(desk);
 
   return (
     <>
@@ -49,7 +58,7 @@ export function StewardBubble({ panes, route }: { panes: Pane[]; route: Route })
         className="steward-bubble"
         data-track="Steward bubble"
         data-mode={tabs ? "tab" : "deep"}
-        aria-label={`Steward: ${deskSummary(desk)}`}
+        aria-label={`Steward: ${label}`}
         aria-expanded={open}
         style={drag.style}
         {...drag.handlers}
@@ -67,7 +76,9 @@ export function StewardBubble({ panes, route }: { panes: Pane[]; route: Route })
             {paneId && <button className="chip-btn" data-track="Steward terminal" onClick={() => to(terminalHash(paneId))}>Terminal</button>}
             <button className="icon-btn" aria-label="Close the steward" onClick={() => setOpen(false)}>{"\u00d7"}</button>
           </header>
-          <div className="steward-sheet-body"><StewardDesk panes={panes} /></div>
+          <div className="steward-sheet-body">
+            <StewardDesk panes={panes} gates={openGates} onGateAnswered={gatesPoll.reload} />
+          </div>
         </div>
       </div>
     </>

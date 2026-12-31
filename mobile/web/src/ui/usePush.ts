@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { androidNotify } from "../android.ts";
-import { BellIcon } from "./icons.tsx";
 import { pushUnsupportedNote } from "../pushNote.ts";
 import { currentSubscription, pushSupported as supported, PUSH_CHANGED, subscribePush, unsubscribePush } from "../pushSubscribe.ts";
 
@@ -10,9 +9,10 @@ const explainUnsupported = async (onMessage: (m: string | null) => void) => {
   onMessage(pushUnsupportedNote(window.isSecureContext, location.origin, url));
 };
 
-export function PushButton({ onMessage }: { onMessage: (m: string | null) => void }) {
+/** The notifications switch as a menu row: its words say what a tap does, and `toggle` does it (or says why this browser cannot). */
+export function usePush(onMessage: (m: string | null) => void): { label: string; toggle: () => void } {
   const [on, setOn] = useState(false);
-  // The app's WebView cannot receive web push: its bell flips the app's own notification connection instead.
+  // The app's WebView cannot receive web push: its switch flips the app's own notification connection instead.
   const app = androidNotify();
   const [appOn, setAppOn] = useState(false);
 
@@ -31,20 +31,9 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
   }, []);
 
   if (app) {
-    return (
-      <button className="icon-btn" aria-label={appOn ? "Turn notifications off" : "Turn notifications on"} aria-pressed={appOn} onClick={() => { app.set(!appOn); setAppOn(!appOn); }}>
-        <BellIcon on={appOn} />
-      </button>
-    );
+    return { label: appOn ? "Turn notifications off" : "Turn notifications on", toggle: () => { app.set(!appOn); setAppOn(!appOn); } };
   }
-
-  if (!supported) {
-    return (
-      <button className="icon-btn" aria-label="Notifications unsupported" onClick={() => void explainUnsupported(onMessage)}>
-        <BellIcon on={false} />
-      </button>
-    );
-  }
+  if (!supported) return { label: "Notifications unsupported", toggle: () => void explainUnsupported(onMessage) };
 
   const toggle = async () => {
     onMessage(null);
@@ -55,10 +44,5 @@ export function PushButton({ onMessage }: { onMessage: (m: string | null) => voi
       onMessage(`Notifications failed: ${(err as Error).message}`);
     }
   };
-
-  return (
-    <button className="icon-btn" aria-label={on ? "Turn notifications off" : "Turn notifications on"} aria-pressed={on} onClick={toggle}>
-      <BellIcon on={on} />
-    </button>
-  );
+  return { label: on ? "Turn notifications off" : "Turn notifications on", toggle: () => void toggle() };
 }

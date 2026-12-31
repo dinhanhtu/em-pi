@@ -3,6 +3,7 @@
 
 import { filterPanes, paneTitle, projectOf, pushRecent } from "../web/src/logic.ts";
 import { panesInProcess } from "./pane-backend.ts";
+import { systemNotice } from "./system-low.ts";
 import { editQueuedPrompt, queuedSchedule } from "../web/src/queueTime.ts";
 import type { AgentTotal, Entry, GateItem, GitCommit, GitCommitDetail, GitRepo, KnownRoutine, OpenSession, OpenTarget, Pane, PaneAccount, Project, Queued, Quota, RoutineRun, SessionRow, Snippet, StatsRange, StatsReport } from "../web/src/types.ts";
 import { Api } from "./api.ts";
@@ -17,6 +18,7 @@ import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from ".
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { copyExplorerTarget } from "./explorer-copy.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
+import { FIND_MIN_CHARS, readFind, startFind, type FindState } from "./explorer-find.ts";
 import { newestKey, readNewest } from "./explorer-newest.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
 import { branchesKey, branchesPath, gitActionPath, startBranches, switchQuestion, type BranchesState } from "./git-branches.ts";
@@ -27,7 +29,6 @@ import type { GitBranch } from "../web/src/types/git.ts";
 import type { ReplyMode } from "../web/src/replyMode.ts";
 import { futureResets, laterKey, startLater, type Later } from "./later.ts";
 import { compactAgent, compactAsk, compactPane, compactWaiting } from "./compact.ts";
-import { attachFile, attachKey, recentPictures, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { changeModel, modelAgent, modelKey, modelWaiting, type ModelBox } from "./model.ts";
 import { loadModels, loadPlanModels } from "./model-complete.ts";
 import { bulkTargets, changeAll, type BulkBox } from "./bulk-model.ts";
@@ -35,6 +36,7 @@ import { DEFAULT_TONE, type Tone, type WordingIssue } from "../web/src/wordingTo
 import { CHECK_KEY, CHECK_ROWS, checkHint, checkKey, checkRows, checkText, newPick, pickHint, pickKey, pickRows, rewordText, WORDING_KEY, type WordingPick } from "./wording.ts";
 import { applyIssue, stillThere } from "../web/src/wordingLogic.ts";
 import { launchOf, openAgentIn, openKey, openRefusal, type OpenBox } from "./open-agent.ts";
+import { attachFile, attachKey, recentPictures, startAttach, withAttached, type AttachBox } from "./attach.ts";
 import { canAsk, detectAccount, detectedNote, detectWaiting } from "./detect-account.ts";
 import { pinAccount, pinKey, pinWaiting, startPin, type PinBox } from "./pin.ts";
 import { addSaved, changeSaved, dropAsk, dropSaved, loadSnippets, shiftSaved, snipNewKey, snippetKey, startSnippets, type SnippetBox, type SnippetNew } from "./snippets.ts";
@@ -47,11 +49,9 @@ import { coalesce } from "./coalesce.ts";
 import { askBlocked, askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
 import { flipFlag, type PaneFlag } from "./pane-flags.ts";
+import { narrowNote, stepNarrow, type Narrow } from "./pane-narrow.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
 import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
-import { copyToClipboard } from "./clipboard.ts";
-import { exportSession } from "./copy-session.ts";
-import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { modeChip, modeSaid, nextMode, REPLY_MODE_KEY, sentText } from "./reply-mode.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
@@ -85,7 +85,7 @@ import { connectionOf, DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, r
 import { makePair } from "./pair-qr.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
-import type { AlertItem, Pin } from "../web/src/types.ts";
+import type { AlertItem, Pin, SystemInfo } from "../web/src/types.ts";
 import { openIn, projectsKey, sendNote, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
@@ -109,8 +109,12 @@ import type { TaskDetail } from "../web/src/types/task.ts";
 import type { MonitorData } from "../web/src/monitorLogic.ts";
 import { RANGES, TABS, listedPanes, listedSessions, liveRuns, transcriptLines, type Tab } from "./views.ts";
 import { findHits, hitAt } from "./find.ts";
+import { copyToClipboard } from "./clipboard.ts";
+import { exportSession } from "./copy-session.ts";
 import { blockAt } from "./code-run.ts";
 import { consoleKey, consoleLines, consolePath, historyPath, runningRun, shownPicks, startConsole, type ConsoleRun, type ConsoleState } from "./console.ts";
+import { moveVisual, selectedRange, selectedText, type VisualSel } from "./visual.ts";
+import { editKey, newEdit, newMacros, type Edit, type Step } from "./line-edit.ts";
 import { routeAsk, routeConfirm, routeDecline, routeHealth, routeKey, startRoute, type RouteState } from "./route.ts";
 import { where } from "./usage-context.ts";
 import type { TuiUsage } from "./usage.ts";
@@ -126,16 +130,17 @@ export type Mode =
       ed?: Edit;
       later?: Later;
       model?: ModelBox;
-      attach?: AttachBox;
       open?: OpenBox;
       pin?: PinBox;
       naming?: Renaming;
+      attach?: AttachBox;
       snip?: SnippetBox;
       snipNew?: SnippetNew;
       approval?: PaneApproval;
       ask?: PaneAsk;
       consoleBadge?: ConsoleBadge;
       keys?: boolean;
+      visual?: VisualSel;
       find?: { query: string; index: number; typing: boolean };
       from: number;
       at?: number;
@@ -171,16 +176,19 @@ export type Mode =
   | ({ k: "folders" } & FoldersState)
   | ({ k: "task"; title: string } & TaskDetailState)
   | ({ k: "taskStatus"; back: Mode } & TaskStatusPick)
-  | ({ k: "route"; back: Mode } & RouteState)
   | ({ k: "subagents"; id: string; title: string; back: Extract<Mode, { k: "read" }> } & SubAgentPick)
   | ({ k: "images"; id: string; title: string; back: Extract<Mode, { k: "pane" }> } & ImagePick)
   | ({ k: "vi"; title: string; back: Extract<Mode, { k: "pane" }> } & ViState)
+  | ({ k: "route"; back: Mode } & RouteState)
   | { k: "confirm"; text: string; back?: Mode; run: () => Promise<void> };
 
 function scrollKey(m: { from: number; at?: number }, fallbackBottom: number, page: number, k: string): boolean {
   const at = m.from >= 1e9 ? (m.at ?? fallbackBottom) : m.from;
+  const half = Math.max(1, Math.floor(page / 2));
   if (k === "up" || k === "k") m.from = Math.max(0, at - 1);
   else if (k === "down" || k === "j") m.from = at + 1;
+  else if (k === "ctrl-u") m.from = Math.max(0, at - half);
+  else if (k === "ctrl-d") m.from = at + half;
   else if (k === "pgup") m.from = Math.max(0, at - page);
   else if (k === "pgdn") m.from = at + page;
   else if (k === "g") m.from = 0;
@@ -202,10 +210,14 @@ export class App {
   noticeUnread = 0;
   /** The folder the Panes list is limited to, null for all of them. */
   project: string | null = null;
+  /** The chip `f` put on the Panes list (Needs you, Suggested, Alibaba), null for none. */
+  narrow: Narrow | null = null;
   /** The folder the global Console ran in last, so `~` comes back to it. */
   private consoleProject: string | null = null;
   /** `B` in an open pane; kept for the session only, as the TUI has no settings file of its own. */
   afterSend: AfterSend = "stay";
+  /** The projects opened from the text client lately, newest first, so the next Open a project lists them first as the phone does. */
+  private recentProjects: string[] = [];
   /** The commands run in shell panes from the text client lately, newest first, which Tab in a command box finishes a line from first. */
   private recentCommands: string[] = [];
   filter: Record<"panes" | "sessions", string> = { panes: "", sessions: "" };
@@ -232,6 +244,8 @@ export class App {
   autopilotUntil: number | null = null;
   snoozeUntil: number | null = null;
   inProcessPanes = false;
+  /** What the host's battery, CPU, RAM and disk have low, as the header says it; empty while all is well. */
+  systemLow = "";
   toast: { text: string; bad: boolean } | null = null;
   quit = false;
   usage: TuiUsage | null = null;
@@ -282,7 +296,7 @@ export class App {
       this.run(() => this.api.get<Quota>("/api/quota")),
       this.run(() => this.api.get<{ active: boolean; settings: { until: number | null } }>("/api/autopilot")),
       this.api.get<{ until?: unknown }>(SNOOZE_PATH).catch(() => undefined), // a missing answer keeps what the header shows
-      this.api.get<{ panes?: { backend?: unknown } }>("/api/system").catch(() => undefined),
+      this.api.get<Partial<SystemInfo>>("/api/system").catch(() => undefined),
       this.api.get<{ unread?: unknown }>(NOTICES_PATH).catch(() => undefined),
     ]);
     if (typeof pc?.unread === "number") this.noticeUnread = pc.unread;
@@ -292,7 +306,7 @@ export class App {
     if (quota) this.quota = quota;
     if (ap) this.autopilotUntil = ap.active ? ap.settings.until : null;
     if (snooze) this.snoozeUntil = snoozeEnd(snooze);
-    if (system) this.inProcessPanes = panesInProcess(system);
+    if (system) (this.inProcessPanes = panesInProcess(system)), (this.systemLow = systemNotice(system));
     void this.loadSpend();
     if (this.tab === "monitor" && this.mode.k === "list") void this.loadMonitor(); // the list is the one thing here that moves while it is watched
     if (this.mode.k === "plan") void this.loadPlan(this.mode); // a plan being written or run appears without a keypress
@@ -372,13 +386,6 @@ export class App {
     if (shown && this.mode.k === "pane" && this.mode.id === id) (this.mode.approval = approval), (this.mode.ask = ask), (this.mode.consoleBadge = badge), this.redraw(); // a failed screen read leaves the dialogs as they were, too
   }
 
-  private async copySession(m: Extract<Mode, { k: "read" }>): Promise<void> {
-    const r = await exportSession(this.api, m.id);
-    if ("error" in r) return this.say(r.error, true);
-    copyToClipboard(r.text);
-    this.say(r.note);
-  }
-
   /** True when `msg` says pane `id` is gone for good: if it is still the open pane the list opens, re-read so the pane leaves it. */
   private leaveGone(id: string, msg: string): boolean {
     const note = goneNote(msg);
@@ -415,7 +422,12 @@ export class App {
 
   /** The panes the Panes list shows: the agent filter, the project picked with `[` and `]`, then the search words. */
   private listed(): Pane[] {
-    return listedPanes(this.panes, this.showAll, this.filter.panes, this.project);
+    return listedPanes(this.panes, this.showAll, this.filter.panes, this.project, this.narrow);
+  }
+
+  /** The footer's words for the chip `f` put on, counted over the agent filter as the phone's chips are. */
+  narrowNote(): string {
+    return narrowNote(filterPanes(this.panes, this.showAll), this.narrow);
   }
 
   /** The projects `[` and `]` walk through on the Panes list. */
@@ -672,13 +684,12 @@ export class App {
     if (m.k === "pane") return this.paneKey(m, k);
     if (m.k === "route") return this.routeModeKey(m, k);
     if (m.k === "queued") return this.queuedKey(m, k);
+    if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "agent") return this.agentKey(m, k);
     if (m.k === "projects") return this.projectsKey(m, k);
     if (m.k === "console") return this.consoleKey(m, k);
     if (m.k === "search") return this.searchKey(m, k);
     if (m.k === "pins") return this.pinsKey(m, k);
-    if (m.k === "subagents") return this.subAgentsKey(m, k);
-    if (m.k === "steward") return this.stewardKey(m, k);
     if (m.k === "alerts") return this.alertsKey(m, k);
     if (m.k === "devices") return this.devicesKey(m, k);
     if (m.k === "compactions") return this.compactionsKey(m, k);
@@ -689,6 +700,7 @@ export class App {
     if (m.k === "folders") return this.foldersKey(m, k);
     if (m.k === "task") return this.taskKey(m, k);
     if (m.k === "taskStatus") return this.taskStatusKey(m, k);
+    if (m.k === "subagents") return this.subAgentsKey(m, k);
     if (m.k === "images") return this.imagesKey(m, k);
     if (m.k === "vi") return this.viKey(m, k);
     if (m.k === "read") return this.readKey(m, k);
@@ -738,8 +750,9 @@ export class App {
       this.sel[this.tab] = 0;
       return;
     }
-    if (k === "esc" && this.tab === "panes" && this.project !== null) {
+    if (k === "esc" && this.tab === "panes" && (this.project !== null || this.narrow !== null)) {
       this.project = null;
+      this.narrow = null;
       this.sel.panes = 0;
       return;
     }
@@ -753,6 +766,12 @@ export class App {
     }
     else if (k === "up" || k === "k") this.sel[this.tab] = Math.max(0, this.sel[this.tab] - 1);
     else if (k === "down" || k === "j") this.sel[this.tab]++;
+    else if (k === "ctrl-u" || k === "ctrl-d" || k === "pgup" || k === "pgdn") {
+      const page = Math.max(3, Math.max(1, this.size().h - 5) - 1);
+      const step = k === "ctrl-u" || k === "ctrl-d" ? Math.max(1, Math.floor(page / 2)) : page;
+      this.sel[this.tab] = k === "ctrl-u" || k === "pgup" ? Math.max(0, this.sel[this.tab] - step) : this.sel[this.tab] + step;
+    } else if (k === "g") this.sel[this.tab] = 0;
+    else if (k === "G") this.sel[this.tab] = Number.MAX_SAFE_INTEGER;
     else if (k === "enter") await this.open();
     else if (k === "r") await Promise.all([this.poll(), this.tab === "sessions" ? this.loadSessions() : undefined, this.tab === "stats" ? this.loadStats() : undefined, this.tab === "monitor" ? this.loadMonitor() : undefined, this.tab === "tasks" ? this.loadTasks() : undefined]);
     else if ((k === "[" || k === "]") && this.tab === "tasks") {
@@ -770,6 +789,10 @@ export class App {
     else if (k === "a" && this.tab === "panes") {
       this.showAll = !this.showAll;
       this.say(this.showAll ? "Showing all panes." : "Showing agent panes only.");
+    } else if (k === "f" && this.tab === "panes") {
+      this.narrow = stepNarrow(filterPanes(this.panes, this.showAll), this.narrow);
+      this.sel.panes = 0;
+      this.say(this.narrow === null ? "Showing every pane." : `Showing ${this.narrowNote()}.`);
     } else if (k === "o" && this.tab === "panes") await this.showProjects();
     else if (k === "X" && this.tab === "panes") this.closeSelected();
     else if (k === "p" && this.tab === "panes") await this.togglePin();
@@ -882,6 +905,13 @@ export class App {
     m.codeAt = b.next;
     await this.openConsole(b.code, m.back?.k === "pane" ? m.back.id : undefined);
     if (b.of > 1 && this.mode.k === "console") this.say(`Code block ${b.n} of ${b.of}, newest first: r in the transcript takes the next older one.`);
+  }
+
+  private async copySession(m: Extract<Mode, { k: "read" }>): Promise<void> {
+    const r = await exportSession(this.api, m.id);
+    if ("error" in r) return this.say(r.error, true);
+    copyToClipboard(r.text);
+    this.say(r.note);
   }
 
   private async openSubAgents(m: Extract<Mode, { k: "read" }>): Promise<void> {
@@ -1398,6 +1428,7 @@ export class App {
       return;
     }
     if (m.newest) return this.newestListKey(m, m.newest, k);
+    if (m.find) return this.findListKey(m, m.find, k);
     const rows = explorerRows(m);
     if (m.filtering) {
       if (k === "esc") {
@@ -1438,6 +1469,7 @@ export class App {
       if (up !== null) await this.explorerDir(m, up);
     } else if (k === "r") await this.reloadExplorer(m);
     else if (k === "n") await this.readNewestList(m, { files: [], truncated: false, q: "", word: null, sel: 0 });
+    else if (k === "s") m.find = startFind();
     else if (k === "y" || k === "L") await this.copyExplorer(m, k === "L");
   }
 
@@ -1456,6 +1488,24 @@ export class App {
     if (act === "close") m.newest = null;
     else if (act === "read") await this.readNewestList(m, s);
     else if (act === "open") await this.openExplorerFile(m, s.files[s.sel]!.path, false);
+  }
+
+  private async findListKey(m: Extract<Mode, { k: "explorer" }>, s: FindState, k: string): Promise<void> {
+    const act = newestKey(s, k);
+    if (act === "close") m.find = null;
+    else if (act === "read") {
+      if ([...s.q].length < FIND_MIN_CHARS) return this.say(`Type at least ${FIND_MIN_CHARS} letters to search the project.`, true);
+      const r = await this.run(() => readFind(this.api, m.id, s.q));
+      if (!r || this.mode !== m) return;
+      s.files = r.files;
+      s.truncated = r.truncated;
+      s.sel = 0;
+    } else if (act === "open") {
+      const hit = s.files[s.sel]!;
+      if (hit.kind === "file") return this.openExplorerFile(m, hit.path, false);
+      await this.explorerDir(m, hit.path);
+      if (this.mode === m && m.path === hit.path) m.find = null;
+    }
   }
 
   private async copyExplorer(m: Extract<Mode, { k: "explorer" }>, link: boolean): Promise<void> {
@@ -1798,6 +1848,26 @@ export class App {
       }
       return;
     }
+    if (m.visual) {
+      const view = Math.max(1, this.size().h - 5);
+      const page = Math.max(3, view - 1);
+      if (k === "esc" || k === "q" || k === "v" || k === "V") m.visual = undefined;
+      else if (k === "y") {
+        const text = selectedText(m.lines, m.visual);
+        const [start, end] = selectedRange(m.visual);
+        const count = end - start + 1;
+        m.visual = undefined;
+        copyToClipboard(text);
+        this.say(`Copied ${count} line${count === 1 ? "" : "s"}.`);
+      } else if (moveVisual(m.visual, k, m.lines.length, page)) {
+        // Keep the moving visual cursor inside the visible viewport.
+        const cur = m.visual.cursor;
+        const top = m.from >= 1e9 ? Math.max(0, m.lines.length - view) : m.from;
+        if (cur < top) m.from = cur;
+        else if (cur >= top + view) m.from = cur - view + 1;
+      }
+      return;
+    }
     if (m.ask?.info && !m.approval?.shown) {
       const blocked = k === "enter" ? askBlocked(m.ask) : null;
       if (blocked) this.say(blocked, true);
@@ -1837,7 +1907,10 @@ export class App {
     else if (k === "]" || k === "[") await this.openStepPane(m.id, k === "]" ? 1 : -1);
     else if (k === "o") await this.openWaiting(m.id);
     else if (k === "/" && !m.ask?.info && !m.approval?.shown) m.find = { query: "", index: -1, typing: true };
-    else if (k === "i") (m.find = undefined), (m.typing = "");
+    else if ((k === "v" || k === "V") && m.lines.length > 0) {
+      const at = Math.min(m.lines.length - 1, Math.max(0, (m.at ?? Math.max(0, m.lines.length - view)) + Math.min(view, m.lines.length) - 1));
+      m.visual = { anchor: at, cursor: at };
+    } else if (k === "i") (m.find = undefined), (m.visual = undefined), (m.typing = "");
     else if (k === "K") m.keys = true;
     else if (k === "a") m.attach = startAttach();
     else if (k === "b") await this.openGit(m);
@@ -1939,7 +2012,7 @@ export class App {
 
   private async showProjects(): Promise<void> {
     const r = await this.run(() => this.api.get<{ projects: Project[]; opens?: OpenTarget }>("/api/projects"));
-    if (r) this.mode = { k: "projects", ...startProjects(r.projects, r.opens) };
+    if (r) this.mode = { k: "projects", ...startProjects(r.projects, r.opens, this.recentProjects) };
   }
 
   /** Typing filters the folders, Tab picks what starts, Enter opens one in a new pane and shows it; `N` sends an issue note to the chosen project's agent. */
@@ -1957,6 +2030,7 @@ export class App {
       m.busy = false;
       if ("note" in r) return this.say(r.note, true);
       m.note = null;
+      this.recentProjects = pushRecent(this.recentProjects, p.name);
       // As on the phone: a note nothing could type yet (a fresh agent, one mid-question) waits in that pane's box as a draft.
       if (!r.sent && r.reason) this.say(r.reason);
       this.tab = "panes";
@@ -1970,6 +2044,7 @@ export class App {
     const r = await openIn(this.api, p, m.start);
     m.busy = false;
     if ("note" in r) return this.say(r.note, r.bad);
+    this.recentProjects = pushRecent(this.recentProjects, p.name);
     this.tab = "panes";
     this.mode = { k: "pane", id: r.paneId, title: p.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
     await this.peek();
@@ -2573,6 +2648,25 @@ export class App {
     m.pin = box;
   }
 
+  /** The phone's "Ask omp which account": only an omp that published none, and only when idle, so a busy one is waited out in the background. */
+  private async askAccount(m: Extract<Mode, { k: "pane" }>): Promise<void> {
+    if (this.paneAgent(m.id) !== "omp") return this.say("Only an omp pane can be asked which account it uses.", true);
+    if (this.pinFor === m.id) return this.say(detectWaiting, true);
+    const path = `/api/panes/${encodeURIComponent(m.id)}/account`;
+    const acc = await this.run(() => this.api.get<PaneAccount>(path));
+    if (!acc || this.mode !== m) return;
+    if (!canAsk(acc)) return this.say(detectedNote(acc) ?? "omp already says which account it uses: there is nothing to ask.", true);
+    this.pinFor = m.id;
+    const left = () => this.mode.k !== "pane" || this.mode.id !== m.id;
+    let told = false;
+    const end = await this.run(() => detectAccount(this.api, m.id, { stopped: left, onWaiting: () => told || ((told = true), this.say(detectWaiting)) }));
+    this.pinFor = null;
+    if (end === "done") this.say("Asked omp: it pinned the account it was using to the session.");
+    else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press D again when it is idle.", true);
+    else if (end === "stopped") this.say("Left the pane: omp was not asked.", true);
+    if (!left()) await this.peek();
+  }
+
   /** The path of a file on this machine, typed in: it is uploaded and `@<path on the server>` is added to the message box. */
   private async attachBoxKey(m: Extract<Mode, { k: "pane" }>, box: AttachBox, k: string): Promise<void> {
     const step = attachKey(box, k);
@@ -2596,25 +2690,6 @@ export class App {
     } catch (e) {
       this.say(e instanceof Error ? e.message : String(e), true);
     }
-  }
-
-  /** The phone's "Ask omp which account": only an omp that published none, and only when idle, so a busy one is waited out in the background. */
-  private async askAccount(m: Extract<Mode, { k: "pane" }>): Promise<void> {
-    if (this.paneAgent(m.id) !== "omp") return this.say("Only an omp pane can be asked which account it uses.", true);
-    if (this.pinFor === m.id) return this.say(detectWaiting, true);
-    const path = `/api/panes/${encodeURIComponent(m.id)}/account`;
-    const acc = await this.run(() => this.api.get<PaneAccount>(path));
-    if (!acc || this.mode !== m) return;
-    if (!canAsk(acc)) return this.say(detectedNote(acc) ?? "omp already says which account it uses: there is nothing to ask.", true);
-    this.pinFor = m.id;
-    const left = () => this.mode.k !== "pane" || this.mode.id !== m.id;
-    let told = false;
-    const end = await this.run(() => detectAccount(this.api, m.id, { stopped: left, onWaiting: () => told || ((told = true), this.say(detectWaiting)) }));
-    this.pinFor = null;
-    if (end === "done") this.say("Asked omp: it pinned the account it was using to the session.");
-    else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press D again when it is idle.", true);
-    else if (end === "stopped") this.say("Left the pane: omp was not asked.", true);
-    if (!left()) await this.peek();
   }
 
   /** Choose with the arrows, then Enter: a busy agent is waited out in the background, so the pane stays usable meanwhile. */

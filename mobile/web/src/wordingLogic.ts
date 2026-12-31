@@ -3,9 +3,9 @@
 import type { Post } from "./types/post.ts";
 import type { Tone, WordingIssue } from "./wordingTones.ts";
 
-/** The draft reworded in `tone`; throws the server's reason (helper down, nothing to reword) for the box to show. */
-export async function rewordDraft(post: Post, text: string, tone: Tone): Promise<string> {
-  const r = await post<{ text?: string }>("/api/wording", { text, tone });
+/** The draft reworded in `tone` (optionally translated to `language`); throws the server's reason for the box to show. */
+export async function rewordDraft(post: Post, text: string, tone: Tone, language?: string): Promise<string> {
+  const r = await post<{ text?: string }>("/api/wording", { text, tone, ...(language ? { language } : {}) });
   if (!r.text) throw new Error("The wording helper returned nothing.");
   return r.text;
 }

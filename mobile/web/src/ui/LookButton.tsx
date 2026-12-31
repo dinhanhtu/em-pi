@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CHANGED,
   LOOKS,
@@ -12,12 +12,16 @@ import {
   setPalette,
 } from "../look.ts";
 import { LookIcon } from "./icons.tsx";
+import { MODE_LABELS, useMode } from "./themeMode.ts";
+import { usePopover } from "./usePopover.ts";
+
+const MODE_ORDER = ["auto", "light", "dark"] as const;
 
 export function LookButton() {
   const [look, setShownLook] = useState(currentLook);
   const [palette, setShownPalette] = useState(currentPalette);
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useMode();
+  const { open, setOpen, wrapRef } = usePopover();
 
   // The app can change the look or palette from its own screens while this page is open.
   useEffect(() => {
@@ -31,22 +35,6 @@ export function LookButton() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
     <div className="look-picker" ref={wrapRef}>
       <button
@@ -55,12 +43,20 @@ export function LookButton() {
         aria-expanded={open}
         aria-haspopup="menu"
         title={`Look: ${PALETTE_LABELS[palette]} · ${LOOK_LABELS[look]}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         <LookIcon />
       </button>
       {open && (
-        <div className="look-menu" role="menu" aria-label="Theme and tint">
+        <div className="look-menu" role="menu" aria-label="Mode, theme and tint">
+          <div className="look-menu-head">Mode</div>
+          <div className="look-tint-row">
+            {MODE_ORDER.map((m) => (
+              <button key={m} type="button" role="menuitemradio" aria-checked={mode === m} onClick={() => setMode(m)}>
+                {MODE_LABELS[m]}
+              </button>
+            ))}
+          </div>
           <div className="look-menu-head">Theme</div>
           {PALETTES.map((p) => (
             <button

@@ -1,12 +1,14 @@
 // Pane list for the dashboard, with a busy/idle heuristic from output changes.
 
 import { agentOf } from "./agents.ts";
+import { agyHints, resolveAgyTranscriptForCwd } from "./agy-hints.ts";
+import { agyLineParser } from "./agy-transcript.ts";
 import { outputWatch } from "./busy.ts";
 import { collabLinks } from "./collab.ts";
 import { stripComposer } from "./composer.ts";
 import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import { ghostIn, latestOffer } from "./ghost.ts";
-import { contextOfFile } from "./pane-context.ts";
+import { agyContextForWorkspace, contextOfFile, transcriptFill } from "./pane-context.ts";
 import { claudeLineParser } from "./claude-transcript.ts";
 import { paneActivity } from "./pane-activity.ts";
 import { paneStarts } from "./pane-uptime.ts";
@@ -41,6 +43,8 @@ import { withoutNoteWords } from "./web/src/replyMode.ts";
 const READ_AT_ONCE = 4;
 
 const claudeReplyParts = (log: { file: string; id: string } | null) => (log ? lastReplyParts(log.file, claudeLineParser(log.id)) : null);
+const agyReplyParts = (ref: { file: string; sessionId: string } | null) =>
+  ref ? lastReplyParts(ref.file, agyLineParser(ref.sessionId), '"PLANNER_RESPONSE"') : null;
 
 const ghosts = new Map<string, { key: string; value: string | null }>();
 
@@ -66,6 +70,7 @@ async function buildSnapshot() {
   const now = Date.now();
   const seen = new Set(panes.map((p) => p.paneId));
   for (const id of ghosts.keys()) if (!seen.has(id)) ghosts.delete(id);
+  agyHints.prune(seen);
   paneActivity().keepOnly(seen);
   paneGits().keepOnly(new Set(panes.map((p) => p.cwd)));
   await paneStarts().refresh(panes.map((p) => p.pid), now);
@@ -80,17 +85,29 @@ async function buildSnapshot() {
     const agent = target ? "omp" : agentOf(p.command);
     const file = target ? sessionFileCached(p.paneId) : null;
     const claudeLog = claudePaneLog(p, agent, now);
+    const busy = agentBusy(agent, screenBusy, file, captured);
+    const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
+    const agyRef = agent === "agy" ? resolveAgyTranscriptForCwd(p.cwd) : null;
     const lastPrompt = target
       ? lastPromptCached(p, target)
       : claudeLog
         ? lastPromptFromFile(claudeLog.file, claudeLineParser(claudeLog.id), '"type":"user"')
-        : null;
-    const busy = agentBusy(agent, screenBusy, file, captured);
-    const preview = captured.split("\n").filter((l) => l.trim().length > 0).slice(-6).join("\n");
-    const reply = file ? lastReplyParts(file) : claudeReplyParts(claudeLog);
+        : agyRef
+          ? lastPromptFromFile(agyRef.file, agyLineParser(agyRef.sessionId), '"USER_INPUT"')
+          : null;
+    const reply = file ? lastReplyParts(file) : claudeLog ? claudeReplyParts(claudeLog) : agyReplyParts(agyRef);
+    const agyHint = agent === "agy" ? agyHints.getOrQueue(p.paneId, p.cwd, busy, agyRef) : null;
     const status = paneStatus(agent, captured, busy, file);
     if (agent) paneActivity().note(p.paneId, status, now);
-    const tool = busy ? (file ? toolNow(file, parseLine) : claudeLog ? toolNow(claudeLog.file, claudeLineParser(claudeLog.id)) : null) : null;
+    const tool = busy
+      ? file
+        ? toolNow(file, parseLine)
+        : claudeLog
+          ? toolNow(claudeLog.file, claudeLineParser(claudeLog.id))
+          : agyRef
+            ? toolNow(agyRef.file, agyLineParser(agyRef.sessionId))
+            : null
+      : null;
     const lastTool = file ? lastToolName(file, parseLine) : claudeLog ? lastToolName(claudeLog.file, claudeLineParser(claudeLog.id)) : null;
     return {
       paneId: p.paneId,
@@ -124,15 +141,23 @@ async function buildSnapshot() {
       sessionTitle: sessionTitleCached(file),
       sessionId: sessionIdOf(file ?? claudeLog?.file ?? null),
       messages: file ? messagesCached(file, "omp") : claudeLog ? messagesCached(claudeLog.file, "claude") : null,
-      toolCalls: file ? toolCallsCached(file, "omp") : toolCallsCached(claudeLog?.file ?? null, "claude"),
-      sessionStart: sessionStartCached(file ?? claudeLog?.file ?? null),
+      toolCalls: file ? toolCallsCached(file, "omp") : claudeLog ? toolCallsCached(claudeLog.file, "claude") : toolCallsCached(agyRef?.file ?? null, "agy"),
+      sessionStart: sessionStartCached(file ?? claudeLog?.file ?? agyRef?.file ?? null),
       autopilot: lastAutopilot(p.paneId, now),
       autopilotIn: answersIn(p.paneId),
       lastReply: reply?.plain ?? null,
       lastReplyMd: reply?.md ?? null,
+      lastReplyImages: reply?.images ?? [],
       totals: target ? ompPaneTotals(file) : directPaneTotals(p, agent),
-      ghost: withoutNoteWords((await paneGhost(p, agent, target?.kind === "nested", file, busy, lastChange)) ?? "") || null,
-      context: file ? contextOfFile(file, "omp", now) : claudeLog ? contextOfFile(claudeLog.file, "claude", now) : null,
+      ghost: withoutNoteWords((agyHint ? agyHint.ghost : await paneGhost(p, agent, target?.kind === "nested", file, busy, lastChange)) ?? "") || null,
+      recap: agyHint && !busy ? agyHint.recap : null,
+      context: file
+        ? contextOfFile(file, "omp", now)
+        : claudeLog
+          ? contextOfFile(claudeLog.file, "claude", now)
+          : agent === "agy"
+            ? (agyContextForWorkspace(p.cwd, now) ?? transcriptFill(p.cwd))
+            : null,
       preview,
       collabLink: collabLinks.get(p.paneId) ?? null,
     };

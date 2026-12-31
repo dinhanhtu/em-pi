@@ -1,0 +1,181 @@
+[
+  {
+    "ID": "TC-001",
+    "Scenario": "Idle agy pane generates ghost and recap locally",
+    "Testcase description": "An idle agy pane with a readable transcript triggers one local Ollama/llama.cpp request returning both ghost text and recap, exposed on GET /api/panes/:id/ghost and p.ghost.",
+    "Priority": "P1",
+    "Pre-condition": "Local Ollama/llama.cpp stub is running, EM_PI_AGY_GHOST is unset, and an agy pane is idle with a linked transcript.",
+    "Test steps": "1. Poll buildSnapshot() or call GET /api/panes/:id/ghost with a valid token.\n2. Wait for the single background local LLM request to finish.\n3. Call GET /api/panes/:id/ghost again and inspect the pane snapshot.",
+    "Expected result": "First request returns 200 without blocking; after completion both ghost and recap are returned and p.ghost matches ghost.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-001, EPI-AGGR-FR-002, EPI-AGGR-FR-004, EPI-AGGR-FR-006, EPI-AGGR-FR-010, US1, US2",
+    "Tags": [
+      "@smoke",
+      "@critical",
+      "@e2e"
+    ]
+  },
+  {
+    "ID": "TC-002",
+    "Scenario": "Unchanged idle agy pane hits cache",
+    "Testcase description": "Repeated polling of an unchanged idle agy pane reuses the cached entry without calling the local LLM again.",
+    "Priority": "P1",
+    "Pre-condition": "A cached { recap, ghost } entry already exists for the current (sessionId, size, mtimeMs).",
+    "Test steps": "1. Call GET /api/panes/:id/ghost three times without modifying the transcript.",
+    "Expected result": "All three calls return the cached ghost and recap immediately with 0 additional LLM calls.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-005, US1",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-003",
+    "Scenario": "Busy agy pane returns null and skips LLM",
+    "Testcase description": "A busy agy pane never triggers LLM generation and returns null ghost.",
+    "Priority": "P1",
+    "Pre-condition": "An agy pane is marked busy.",
+    "Test steps": "1. Call GET /api/panes/:id/ghost and buildSnapshot().",
+    "Expected result": "ghost is null and 0 LLM requests are issued.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-002, US1",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-004",
+    "Scenario": "Opt-out toggle disables agy generation",
+    "Testcase description": "Setting EM_PI_AGY_GHOST=0 disables automatic and on-demand generation completely.",
+    "Priority": "P1",
+    "Pre-condition": "EM_PI_AGY_GHOST=0 is set and an agy pane is idle with a valid transcript.",
+    "Test steps": "1. Call GET /api/panes/:id/ghost and buildSnapshot().",
+    "Expected result": "Response is 200 { ok: true, ghost: null, recap: null } and 0 LLM requests are issued.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-003, US1",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-005",
+    "Scenario": "Autopilot safety gate checks generated agy ghost",
+    "Testcase description": "Generated agy ghost strings pass through decideSuggestion before autopilot sends them.",
+    "Priority": "P2",
+    "Pre-condition": "Autopilot is enabled with choices on and commit-and-push off.",
+    "Test steps": "1. Evaluate a risky command suggestion, a sign-off suggestion, and a safe follow-up suggestion with decideSuggestion().",
+    "Expected result": "Risky and sign-off suggestions return leave with a reason; the safe follow-up returns send.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-009, US3",
+    "Tags": [
+      "@critical",
+      "@e2e"
+    ]
+  },
+  {
+    "ID": "TC-006",
+    "Scenario": "Missing transcript returns null silently",
+    "Testcase description": "An idle agy pane with no linked transcript file returns null without calling the LLM.",
+    "Priority": "P2",
+    "Pre-condition": "An agy pane has no transcript file yet.",
+    "Test steps": "1. Call GET /api/panes/:id/ghost.",
+    "Expected result": "Returns 200 { ok: true, ghost: null, recap: null } with no error and 0 LLM requests.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-004, EPI-AGGR-FR-008, EC1",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-007",
+    "Scenario": "LLM failure, timeout, or malformed JSON fails open with backoff",
+    "Testcase description": "Unreachable daemon, timeout, or malformed JSON returns null and applies failure backoff so polling does not retry immediately.",
+    "Priority": "P1",
+    "Pre-condition": "Local LLM stub returns HTTP 500 or invalid JSON.",
+    "Test steps": "1. Trigger generation for an idle agy pane.\n2. Poll again immediately within the backoff window.",
+    "Expected result": "Both polls return { ok: true, ghost: null, recap: null } and the second poll does not invoke the LLM again.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-008, EC2",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-008",
+    "Scenario": "In-flight result discarded if pane becomes busy or transcript advances",
+    "Testcase description": "If transcript (size, mtimeMs) changes or pane becomes busy before the LLM responds, the late result is dropped.",
+    "Priority": "P1",
+    "Pre-condition": "A generation request is in flight for transcript state K1.",
+    "Test steps": "1. Advance the transcript to K2 (or mark the pane busy) before resolving the stubbed LLM response.",
+    "Expected result": "The K1 result is discarded and never stored under K2 or shown while busy.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-007, EC3",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-009",
+    "Scenario": "Large multi-MB transcript reads bounded tail only",
+    "Testcase description": "A multi-MB transcript reads only the capped tail window instead of loading the entire file.",
+    "Priority": "P2",
+    "Pre-condition": "Fixture agy transcript exceeds 1 MB.",
+    "Test steps": "1. Invoke the transcript tail loader and trigger generation.",
+    "Expected result": "Only the bounded tail bytes are read and parsed, and valid recap/ghost are generated without error.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-004, EC4",
+    "Tags": [
+      "@boundary"
+    ]
+  },
+  {
+    "ID": "TC-010",
+    "Scenario": "Unauthenticated ghost request is rejected",
+    "Testcase description": "GET /api/panes/:id/ghost without a valid auth token returns 401.",
+    "Priority": "P1",
+    "Pre-condition": "Server token is configured.",
+    "Test steps": "1. Call GET /api/panes/:id/ghost without Authorization header or session cookie.",
+    "Expected result": "Returns 401 { ok: false, error: \"unauthorized\" }.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-006, EC5",
+    "Tags": [
+      "@critical"
+    ]
+  },
+  {
+    "ID": "TC-011",
+    "Scenario": "rex and nested agy panes still work via transcript",
+    "Testcase description": "Generation reads the transcript rather than cursor position, so rex rx: and nested agy panes still receive hints when sessionForPane resolves a file.",
+    "Priority": "P2",
+    "Pre-condition": "An idle agy pane has a rex rx: id or nested target with a resolved transcript file.",
+    "Test steps": "1. Call GET /api/panes/:id/ghost with a valid token.",
+    "Expected result": "Ghost and recap generation runs from the transcript without requiring a tmux cursor.",
+    "Actual result": "",
+    "Status": "Not Run",
+    "Tester": "",
+    "Notes": "Covers EPI-AGGR-FR-004, EPI-AGGR-FR-006, EC6",
+    "Tags": [
+      "@boundary"
+    ]
+  }
+]

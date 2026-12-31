@@ -16,6 +16,7 @@ import { ghostWasSent, markGhostSent } from "../ghostSent.ts";
 import { listThenShell } from "./ghostSources.ts";
 import { MicButton } from "./MicButton.tsx";
 import { WordingButton } from "./WordingButton.tsx";
+import { SessionsIcon } from "./icons.tsx";
 import { AtProjects } from "./AtProjects.tsx";
 import { useAutosize } from "./useAutosize.ts";
 import { useGhost } from "./useGhost.ts";
@@ -32,6 +33,8 @@ const KEYS: [label: string, key: string, name: string][] = [
 ];
 const AFTER_MODS: [label: string, key: string, name: string][] = [
   ["\u21e7Tab", "BTab", "Shift Tab"],
+  ["Space", "Space", "Space"],
+  ["x", "x", "x"],
   ["[", "[", "Left bracket"],
   ["]", "]", "Right bracket"],
   ["\u232b", "BSpace", "Backspace"],
@@ -163,7 +166,7 @@ export function QuickKeys({ onKey, mods, onMods, padKey, before, after, children
  * While the agent `working` and nothing is typed, the Send button is Stop (`onStop`, like Esc); typing a message brings Send back.
  * `ghost` is the message the agent itself suggests: it is put in an empty box once per suggestion, to send as it is or edit.
  */
-export function Composer({ onSend, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods: armed = NO_MODS, onModKey, keyRow, onKeysShut }: Pick<Props, "onSend"> & { keyRow?: (slots: KeySlots) => ReactNode; onKeysShut?: () => void; draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
+export function Composer({ onSend, onDefer, onAttach, shell = false, working, onStop, project, draftKey, modeKey, ghost: offered = null, mods: armed = NO_MODS, onModKey, keyRow, onKeysShut }: Pick<Props, "onSend"> & { onDefer?: (text: string, files: string[]) => Promise<void | false>; keyRow?: (slots: KeySlots) => ReactNode; onKeysShut?: () => void; draftKey?: string; modeKey?: string; ghost?: string | null; onAttach?: (file: Blob, name: string, isImage: boolean) => Promise<string>; shell?: boolean; working: boolean; onStop: () => void; project?: string; mods?: Mods; onModKey?: (key: string) => void }) {
   // The agent learns from earlier messages, so its offer can start with the mode note it saw; the chosen mode adds its own on send.
   const ghost = offered ? splitReplyMode(offered).body.trim() || null : null;
   const [text, setText] = useDraft(draftKey);
@@ -245,6 +248,21 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
     }
   };
 
+  const defer = async () => {
+    if (!onDefer) return;
+    const value = text.trim();
+    if ((!value && files.length === 0) || busy || uploading > 0) return;
+    setBusy(true);
+    try {
+      const asked = shell || !modeKey ? value : withReplyMode(value, mode);
+      if ((await onDefer(asked, files.map((f) => f.path))) === false) return;
+      clear();
+      setText("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // A command box suggests from commands sent here, then the host's zsh history; a message box only from messages sent from this phone.
   const ghostBox = useGhost(text, true, box, shell ? listThenShell(recent) : fromList(recent), (value) => {
     setText(value);
@@ -313,7 +331,7 @@ export function Composer({ onSend, onAttach, shell = false, working, onStop, pro
         <GhostLayer line={text} ghost={ghostBox} />
         {/* Inside the box, so a recording in progress is always in view and the row has one control fewer. */}
         {!shell && modeKey && <ReplyModeMini mode={mode} onChange={setMode} />}
-        {!shell && <span className="field-mic"><WordingButton text={text} onText={setText} disabled={busy || uploading > 0} onError={setError} /><PaperclipButton pics={pics} className="field-clip" /><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
+        {!shell && <span className="field-mic"><WordingButton text={text} onText={setText} disabled={busy || uploading > 0} onError={setError} />{onDefer && (text.trim() || files.length > 0) && <button type="button" className="field-defer" disabled={busy || uploading > 0} aria-label="Save message for later" title="Save for later" onClick={() => void defer()}><SessionsIcon /></button>}<PaperclipButton pics={pics} className="field-clip" /><MicButton onText={useSnippet} disabled={busy || uploading > 0} /></span>}
         </ClearField>
         {stop ? (
           <button type="button" className="stop" aria-label="Stop the agent's current turn" onClick={onStop}>Stop</button>

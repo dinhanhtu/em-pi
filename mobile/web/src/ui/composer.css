@@ -44,9 +44,9 @@
 .clearable.clearable:has(.field-plus) > :is(input, textarea) { padding-right: 78px; }
 .clearable.clearable.filled:has(.field-plus) > :is(input, textarea) { padding-right: 116px; }
 
-/* The paperclip joins the mic in the box (same 32 px round button), so the box makes room for one more. */
-:is(.composer, .quick-send) .field-mic .field-clip { width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; display: inline-flex; align-items: center; justify-content: center; }
-:is(.composer, .quick-send) .field-mic .field-clip svg { width: 20px; height: 20px; }
+/* The paperclip and defer buttons join the mic in the box (same 32 px round button), so the box makes room for one more. */
+:is(.composer, .quick-send) .field-mic :is(.field-clip, .field-defer) { width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; display: inline-flex; align-items: center; justify-content: center; }
+:is(.composer, .quick-send) .field-mic :is(.field-clip, .field-defer) svg { width: 20px; height: 20px; }
 .clearable.clearable:has(.field-clip) > :is(input, textarea) { padding-right: 46px; }
 .clearable.clearable.filled:has(.field-clip) > :is(input, textarea) { padding-right: 84px; }
 .clearable.clearable:has(.field-clip):has(.mic-btn) > :is(input, textarea) { padding-right: 80px; }

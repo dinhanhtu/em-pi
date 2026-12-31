@@ -36,11 +36,13 @@ function failure(r: Awaited<ReturnType<Run>>): { error: string; status: number }
   return undefined;
 }
 
-export async function rewriteDraft(text: string, tone: string, run: Run = exec): Promise<{ text?: string; error?: string; status: number }> {
+export async function rewriteDraft(text: string, tone: string, run: Run = exec, language?: string): Promise<{ text?: string; error?: string; status: number }> {
   const clean = text.trim().slice(0, DRAFT_CHARS);
   if (!clean) return { error: "There is no message to reword.", status: 400 };
   if (!(TONES as readonly string[]).includes(tone)) return { error: `The tone is one of: ${TONES.join(", ")}.`, status: 400 };
-  const r = await run(wordingBin(), ["--rewrite", "--tone", tone], clean);
+  const lang = typeof language === "string" && /^[A-Za-z][A-Za-z -]{0,31}$/.test(language.trim()) ? language.trim() : "";
+  const args = lang ? ["--rewrite", "--tone", tone, "--language", lang] : ["--rewrite", "--tone", tone];
+  const r = await run(wordingBin(), args, clean);
   const bad = failure(r);
   if (bad) return bad;
   const out = r.out.replace(/\r?\n$/, "");

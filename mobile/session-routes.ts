@@ -105,10 +105,15 @@ export async function handleSessions(req: Request, url: URL, token: string | nul
         : fail(404, "No session found.");
     }
 
-    // Direct agent panes: match the agent process's directory to its newest session.
-    const sessions = pane.command === "claude"
-      ? claudeSessForCwd(listClaudeSessions(200), await agentCwdForPane(pane, "claude"))
-      : agySessForCwd(listAgySessions(200, agyDir()), await agentCwdForPane(pane, "agy"));
+    // Direct agent panes: match the agent process's directory to its newest session, falling back to pane.cwd.
+    let sessions: { id: string; project: string; agent: string } | null;
+    if (pane.command === "claude") {
+      sessions = claudeSessForCwd(listClaudeSessions(200), await agentCwdForPane(pane, "claude"));
+    } else {
+      const agyList = listAgySessions(200, agyDir());
+      const cwd = await agentCwdForPane(pane, "agy");
+      sessions = agySessForCwd(agyList, cwd) ?? (cwd !== pane.cwd ? agySessForCwd(agyList, pane.cwd) : null);
+    }
     return sessions
       ? Response.json({ ok: true, id: sessions.id, project: sessions.project, agent: sessions.agent })
       : fail(404, "This pane is not running omp, agy or Claude Code.");

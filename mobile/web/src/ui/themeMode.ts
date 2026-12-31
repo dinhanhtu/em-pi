@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
 import { appBridge } from "../appBridge.ts";
 import { MODE_SYNC, PALETTE_CHANGED, initLook, type Mode } from "../look.ts";
-import { LookButton } from "./LookButton.tsx";
-import { ThemeIcon } from "./icons.tsx";
 
 const KEY = "em-pi-theme";
-const NEXT: Record<Mode, Mode> = { auto: "light", light: "dark", dark: "auto" };
 
 let currentTheme: Mode = "auto";
 
@@ -50,29 +47,24 @@ export function initTheme(): void {
   });
 }
 
-export function ThemeButton() {
-  const [theme, setTheme] = useState<Mode>(() => (localStorage.getItem(KEY) as Mode | null) ?? "auto");
+export const MODE_LABELS: Record<Mode, string> = { auto: "System", light: "Light", dark: "Dark" };
+
+/** The Light/Dark/System choice, kept in step with the app, which can change it from its own screens while the page is open. */
+export function useMode(): [Mode, (next: Mode) => void] {
+  const [mode, setShown] = useState<Mode>(() => (localStorage.getItem(KEY) as Mode | null) ?? "auto");
   useEffect(() => {
     const sync = (e: Event) => {
-      const mode = (e as CustomEvent<Mode>).detail;
-      if (mode === "auto" || mode === "light" || mode === "dark") setTheme(mode);
+      const next = (e as CustomEvent<Mode>).detail;
+      if (next === "auto" || next === "light" || next === "dark") setShown(next);
     };
     window.addEventListener(MODE_SYNC, sync);
     return () => window.removeEventListener(MODE_SYNC, sync);
   }, []);
-  const cycle = () => {
-    const next = NEXT[theme];
+  const set = (next: Mode) => {
     localStorage.setItem(KEY, next);
     apply(next);
-    setTheme(next);
+    setShown(next);
     appBridge()?.send("setPalette", { mode: next });
   };
-  return (
-    <>
-      <LookButton />
-      <button className="icon-btn" aria-label={`Theme: ${theme}. Tap to change`} title={`Theme: ${theme}`} onClick={cycle}>
-        <ThemeIcon />
-      </button>
-    </>
-  );
+  return [mode, set];
 }

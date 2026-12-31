@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { agyLineParser } from "../agy-transcript.ts";
 import { claudeLineParser } from "../claude-transcript.ts";
 import { lastReply, lastReplyIn, lastReplyPartsIn, MAX_REPLY_MD } from "../last-reply.ts";
 
@@ -79,5 +80,17 @@ describe("a Claude Code log", () => {
   });
   test("a sub-agent's reply is not the pane's", () => {
     expect(lastReplyIn(line("assistant", [{ type: "text", text: "from a sub-agent" }], { isSidechain: true }), parser)).toBeNull();
+  });
+});
+
+describe("an agy log", () => {
+  const parser = agyLineParser("sess-1");
+  test("reads the newest PLANNER_RESPONSE text past tool-only steps", () => {
+    const log = [
+      JSON.stringify({ step_index: 1, type: "USER_INPUT", content: "<USER_REQUEST>\nhi\n</USER_REQUEST>" }),
+      JSON.stringify({ step_index: 2, type: "PLANNER_RESPONSE", content: "Fixed agy last reply." }),
+      JSON.stringify({ step_index: 3, type: "PLANNER_RESPONSE", tool_calls: [{ name: "run_command", args: { CommandLine: "ls" } }] }),
+    ].join("\n");
+    expect(lastReplyPartsIn(log, parser, '"PLANNER_RESPONSE"')?.plain).toBe("Fixed agy last reply.");
   });
 });

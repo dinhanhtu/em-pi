@@ -3,21 +3,14 @@ import { useVi } from "../useVi.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 import { Linkified } from "./Linkified.tsx";
+import { ImageStrip } from "./ImageViewer.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { REPLY_MODE_LABEL, splitReplyMode } from "../replyMode.ts";
 
 const stamp = (ts: string) => (ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
 function Images({ urls }: { urls: string[] }) {
-  return (
-    <div className="images">
-      {urls.map((u) => (
-        <a key={u} href={u} target="_blank" rel="noreferrer" aria-label="Open image full size">
-          <img src={u} loading="lazy" alt="Pasted image" />
-        </a>
-      ))}
-    </div>
-  );
+  return <ImageStrip urls={urls} className="images" />;
 }
 
 const DiffLines = ({ diff }: { diff: string }) => (

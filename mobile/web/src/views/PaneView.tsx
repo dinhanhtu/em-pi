@@ -108,7 +108,7 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
   const consoleBadge = usePoll<{ pending: number }>(closed ? null : `${base}/console/badge`, 5000);
   const pendingConsole = consoleBadge.data?.pending ?? 0;
   const otherWaiting = otherWaitingNotice(panes, id);
-  const ghost = usePoll<{ ghost: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude") ? `${base}/ghost` : null, 3000);
+  const ghost = usePoll<{ ghost: string | null; recap?: string | null }>(!closed && data?.interactive && (data.agent === "omp" || data.agent === "claude" || data.agent === "agy") ? `${base}/ghost` : null, 3000);
   // Walking the panes was the phone's most repeated move (Open pane and Back to panes, ~270 each a day): the header's
   // arrows take the next or the previous one in the order the list showed, so a look at each pane costs one tap a step.
   const walked = walkOrder().includes(id) ? walkOrder() : panes ? sortPanes(panes).map((p) => p.paneId) : [];
@@ -240,9 +240,10 @@ export function PaneView({ id, panes = null }: { id: string; panes?: Pane[] | nu
       {data?.interactive ? (
         <>
           {canApprove(data.agent) && <ApprovalPanel paneId={id} onAnswered={leave} />}
-          {(data.agent === "omp" || data.agent === "claude") && <AskPanel paneId={id} onAnswered={leave} />}
+          {(data.agent === "omp" || data.agent === "claude" || data.agent === "agy") && <AskPanel paneId={id} onAnswered={leave} />}
           {notice && <div className="notice" role="status">{notice}</div>}
-          <Composer keyRow={(slots) => <QuickKeys key={id} padKey={id} mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); followOutput(); return act(() => post(`${base}/key`, { key })); }} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`draft:${id}:${data.project}`} modeKey={id} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); followOutput(); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onAttach={async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={mods} onModKey={(key) => { setMods(NO_MODS); followOutput(); void act(() => post(`${base}/key`, { key })); }} />
+          {!data.busy && ghost.data?.recap && <div className="ghost-hint recap-bar" role="status">{ghost.data.recap}</div>}
+          <Composer keyRow={(slots) => <QuickKeys key={id} padKey={id} mods={mods} onMods={setMods} onKey={(key) => { setMods(NO_MODS); followOutput(); return act(() => post(`${base}/key`, { key })); }} {...slots} />} onKeysShut={() => setMods(NO_MODS)} draftKey={`draft:${id}:${data.project}`} modeKey={id} ghost={ghost.data?.ghost ?? null} onSend={async (text) => { setNotice(null); followOutput(); const fwd = await forward(text); if (fwd) return fwd === "sent" ? undefined : false; if ((await act(() => post(`${base}/send`, { text }))) !== undefined) leave(); }} onDefer={async (text, files) => { if ((await act(() => post(`${base}/queue`, { text, ...(files.length > 0 && { files }) }))) === undefined) return false; queued.reload(); setLater(true); }} onAttach={async (file, name, isImage) => (await upload<{ path: string }>(isImage ? `${base}/image` : `${base}/file?name=${encodeURIComponent(name)}`, file)).path} working={data.busy} onStop={() => void act(() => post(`${base}/key`, { key: "Escape" }))} project={data.project} mods={mods} onModKey={(key) => { setMods(NO_MODS); followOutput(); void act(() => post(`${base}/key`, { key })); }} />
         </>
       ) : (
         data && (

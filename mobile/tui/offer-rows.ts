@@ -16,3 +16,11 @@ export function offerRows(offer: string, w: number): string[] {
   if (!hintFits) rows.push(`  ${t.muted(HINT.slice(3))}`);
   return rows.map((r) => paintRow(r, w, PALETTE.darkTitanium));
 }
+
+/** Up to two muted rows summarizing what the agent just finished, shown above the suggested reply and message box. */
+export function recapRows(recap: string, w: number): string[] {
+  const lines = wrap(recap, Math.max(8, w - 3));
+  const shown = lines.slice(0, 2);
+  if (lines.length > 2) shown[1] = `${shown[1]!.replace(/\s*\S{0,2}$/, "")}…`;
+  return shown.map((line, i) => paintRow(`${i === 0 ? t.muted("·") : " "} ${t.muted(line)}`, w, PALETTE.darkTitanium));
+}

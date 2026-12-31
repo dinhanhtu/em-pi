@@ -11,6 +11,7 @@ import {
   type ExplorerFile,
 } from "../web/src/explorerLogic.ts";
 import { sizeLabel, timeAgo } from "../web/src/logic.ts";
+import type { FindState } from "./explorer-find.ts";
 import type { NewestState } from "./explorer-newest.ts";
 import { clip } from "./term.ts";
 import { t } from "./theme.ts";
@@ -36,6 +37,8 @@ export interface ExplorerState {
   file: ExplorerFileView | null;
   /** The project-wide newest-files list (`n`); an open file is drawn over it. */
   newest?: NewestState | null;
+  /** The project-wide find list (`s`); an open file is drawn over it. */
+  find?: FindState | null;
 }
 
 export type ExplorerRow = { up: true } | { up: false; entry: ExplorerEntry };

@@ -24,12 +24,13 @@ function setup(panes: Pane[]) {
 
 describe("a pane search the Agents list answers with nothing but shell panes match", () => {
   test("it counts only where the phone offers the button", () => {
-    expect(shellHits(PANES, false, "fresh", null, 0)).toBe(1);
-    expect(shellHits(PANES, true, "fresh", null, 0)).toBe(0);
-    expect(shellHits(PANES, false, "fresh", "/w", 0)).toBe(0);
-    expect(shellHits(PANES, false, "fresh", null, 1)).toBe(0);
-    expect(shellHits(PANES, false, "  ", null, 0)).toBe(0);
-    expect(shellHits(PANES, false, "nothing like it", null, 0)).toBe(0);
+    expect(shellHits(PANES, false, "fresh", null, null, 0)).toBe(1);
+    expect(shellHits(PANES, true, "fresh", null, null, 0)).toBe(0);
+    expect(shellHits(PANES, false, "fresh", "/w", null, 0)).toBe(0);
+    expect(shellHits(PANES, false, "fresh", null, "needs", 0)).toBe(0);
+    expect(shellHits(PANES, false, "fresh", null, null, 1)).toBe(0);
+    expect(shellHits(PANES, false, "  ", null, null, 0)).toBe(0);
+    expect(shellHits(PANES, false, "nothing like it", null, null, 0)).toBe(0);
     expect(shellHitsNote(2)).toContain("2 shell panes match");
   });
 

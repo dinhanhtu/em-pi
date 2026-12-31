@@ -24,9 +24,11 @@ import { useAsk } from "../ui/AskBox.tsx";
 import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { AutopilotCountdown } from "../ui/AutopilotCountdown.tsx";
 import { ApprovalPanel } from "../ui/ApprovalPanel.tsx";
+import { AttentionPopup } from "../ui/AttentionPopup.tsx";
 import { ChevronIcon, PinIcon, SearchIcon } from "../ui/icons.tsx";
 import { PaneName } from "../ui/PaneName.tsx";
 import { QuickSend } from "../ui/QuickSend.tsx";
+import { ImageStrip } from "../ui/ImageViewer.tsx";
 import { ReplyFoot } from "../ui/ReplyFoot.tsx";
 import { useVi } from "../useVi.ts";
 import { CodeRunTarget } from "../ui/CodeRun.tsx";
@@ -43,6 +45,8 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
   const [override, setOverride] = useState<boolean | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [draftPrefill, setDraftPrefill] = useState<{ text: string; seq: number } | null>(null);
   useEffect(() => setOverride(null), [collapseAll]);
   const collapsed = override ?? collapseAll;
   const replyText = pane.lastReplyMd ?? pane.lastReply;
@@ -137,7 +141,23 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
             )}
           </div>
           {pane.agent && <AgentChip agent={pane.agent} nested={pane.nested} />}
-          {pane.agent && <StatusChip status={pane.status} />}
+          {pane.agent && (pane.status === "attention" ? (
+            <button
+              type="button"
+              className="noti-trigger"
+              aria-label="Open notification options full screen"
+              title="Open full screen"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setPopupOpen(true);
+              }}
+            >
+              <StatusChip status={pane.status} />
+            </button>
+          ) : (
+            <StatusChip status={pane.status} />
+          ))}
         </div>
         {pane.agent && <ActivityStrip pane={pane} />}
         {sent ? <div className="prompt"><span>{sent.mode && <span className="chip mode">{REPLY_MODE_LABEL[sent.mode]}</span>}{sent.body}</span></div> : <div className="prompt dim">{last || "(no output)"}</div>}
@@ -156,6 +176,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           <CodeRunTarget.Provider value={{ paneId: pane.paneId }}><RichText text={shownReply} /></CodeRunTarget.Provider>
         </div>
       )}
+      {pane.lastReplyImages && pane.lastReplyImages.length > 0 && <ImageStrip urls={pane.lastReplyImages} />}
       {replyText && (
         <ReplyFoot
           paneId={pane.paneId}
@@ -167,12 +188,12 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
       {pane.ghost && !pane.busy && (
         <div className="actions">
           <button className="primary ghost-send" disabled={sending} onClick={sendGhost} title={`Send what ${pane.agent} suggests: ${pane.ghost}`} aria-label={`Send the suggested message: ${pane.ghost}`}>{"\u21b5"} {sending ? "Sending\u2026" : pane.ghost}</button>
-          {/* The pane page fills its box with the suggestion; this is the way there for someone who wants to change it first. */}
-          <button data-track="Edit the suggested message" disabled={sending} onClick={() => { location.hash = paneHash(pane.paneId); }} aria-label="Edit the suggested message before sending it">Edit</button>
+          {/* Fill the card's message box below instead of navigating away to the pane view. */}
+          <button data-track="Edit the suggested message" disabled={sending} onClick={() => setDraftPrefill((prev) => ({ text: pane.ghost ?? "", seq: (prev?.seq ?? 0) + 1 }))} aria-label="Edit the suggested message before sending it">Edit</button>
         </div>
       )}
       {pane.status === "attention" && canApprove(pane.agent) && <ApprovalPanel paneId={pane.paneId} />}
-      {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} />}
+      {pane.agent && <QuickSend paneId={pane.paneId} name={paneTitle(pane)} onSent={onChange} prefill={draftPrefill} />}
       <div className="actions">
         {/* Shut it is one chip naming what is inside; a tap lists them, and using one shuts it again. */}
         {actionsOpen ? (
@@ -208,6 +229,7 @@ function PaneCard({ pane, collapseAll, query, onChange }: { pane: Pane; collapse
           </button>
         )}
       </div>
+      {popupOpen && <AttentionPopup pane={pane} replyText={replyText} onClose={() => setPopupOpen(false)} onChange={onChange} />}
       {askNode}
       {error && <div className="error" role="alert">{error}</div>}
     </article>

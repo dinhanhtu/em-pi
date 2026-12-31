@@ -3,6 +3,8 @@ package us.ninosh.empi;
 import android.app.Activity;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -36,7 +38,10 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     private final PaneHeadUsage usage;
     private final PaneHeadActivity activity;
     private final PaneReplyView reply;
+    private final HorizontalScrollView imageScroll;
+    private final LinearLayout imageStrip;
     private final PaneReplyFoot replyFoot;
+    private List<String> shownImages = new ArrayList<>();
     private final ApprovalSection approval;
     private final AskSection ask;
     private final ComposeGhostRow ghost;
@@ -77,6 +82,12 @@ final class PaneCard implements AskHost, ComposeBox.Host {
 
         reply = new PaneReplyView(host, p).text(14);
         b.addView(reply.view(), UiKit.wide(host, 8));
+        imageScroll = new HorizontalScrollView(host);
+        imageScroll.setHorizontalScrollBarEnabled(false);
+        imageStrip = UiKit.row(host);
+        imageScroll.addView(imageStrip);
+        imageScroll.setVisibility(View.GONE);
+        b.addView(imageScroll, UiKit.wide(host, 6));
         replyFoot = new PaneReplyFoot(host, p, reply);
         b.addView(replyFoot.view(), UiKit.wide(host, 4));
         approval = new ApprovalSection(host, p, this);
@@ -159,6 +170,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
 
         reply.setCollapseAll(PaneListPrefs.collapseReplies(host));
         for (PaneSection s : sections) s.update(next, now);
+        updateImages(next.lastReplyImages);
         if (next.agent == null) {
             ghost.view().setVisibility(View.GONE);
             compose.view().setVisibility(View.GONE);
@@ -190,6 +202,40 @@ final class PaneCard implements AskHost, ComposeBox.Host {
     }
 
     /** The card left the list: no more polling, microphone or timers. */
+    private void updateImages(List<String> urls) {
+        if (urls.equals(shownImages)) return;
+        shownImages = new ArrayList<>(urls);
+        imageStrip.removeAllViews();
+        if (urls.isEmpty()) {
+            imageScroll.setVisibility(View.GONE);
+            return;
+        }
+        imageScroll.setVisibility(View.VISIBLE);
+        int h = UiKit.dp(host, 104);
+        int gap = UiKit.dp(host, 6);
+        int thumbEdge = UiKit.dp(host, 240);
+        for (int i = 0; i < urls.size(); i++) {
+            String url = urls.get(i);
+            ImageView iv = new ImageView(host);
+            iv.setAdjustViewBounds(true);
+            iv.setMaxHeight(h);
+            iv.setMinimumWidth(UiKit.dp(host, 72));
+            iv.setMinimumHeight(h);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(UiKit.shape(host, Palette.mix(p.accentText, p.surface, 0.10f), p.border, 1, 8));
+            iv.setContentDescription("Open image " + (i + 1) + " of " + urls.size());
+            PaneTxPicture.rounded(host, iv);
+            iv.setOnClickListener(v -> PaneTxPicture.open(host, p, url));
+            PaneTxPicture.load(host, url, thumbEdge, bmp -> {
+                if (bmp != null) {
+                    iv.setMinimumWidth(0);
+                    iv.setImageBitmap(bmp);
+                }
+            });
+            imageStrip.addView(iv, UiKit.lp(-2, h, i == 0 ? 0 : gap, 0, 0, 0));
+        }
+    }
+
     void release() {
         approval.release();
         ask.release();

@@ -6,6 +6,7 @@ import { captureTarget, resolveOmpTargets } from "./detect.ts";
 import type { IdleTracker, Notifier, WaitTracker } from "./notify.ts";
 import { APPROVAL_AGENTS } from "./approval.ts";
 import { approvalOf, DEEP_LINES } from "./approval-deep.ts";
+import { parseAgyAsk } from "./agy-ask.ts";
 import { parseClaudeAsk } from "./claude-ask.ts";
 import { openAsk } from "./pending-ask.ts";
 import { lastPromptCached, sessionFileCached } from "./prompts.ts";
@@ -26,7 +27,7 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const agent = target ? "omp" : agentOf(pane.command);
     if (!agent) continue;
     live.add(pane.paneId);
-    const text = target ? await captureTarget(target, 30) : await capturePane(pane.paneId, 30);
+    const text = target ? await captureTarget(target, 30) : await capturePane(pane.paneId, agent === "agy" ? 50 : 30);
     const h = hash(text);
     const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
     if (target) lastPromptCached(pane, target, now); // finds the session file the ask check reads
@@ -34,11 +35,13 @@ export async function pollOnce(tracker: IdleTracker, waits: WaitTracker, notifie
     const ompAsk = file !== null ? openAsk(file) : null;
     const approval = APPROVAL_AGENTS.has(agent) ? await approvalOf(text, () => (target ? captureTarget(target, DEEP_LINES) : capturePane(pane.paneId, DEEP_LINES))) : null;
     const claudeAsk = !approval && agent === "claude" ? parseClaudeAsk(text) : null;
-    const ask = ompAsk ?? (claudeAsk ? { id: claudeAsk.id, form: claudeAsk.form } : null);
+    const agyAsk = !approval && agent === "agy" ? parseAgyAsk(text) : null;
+    const screenAsk = claudeAsk ?? agyAsk;
+    const ask = ompAsk ?? (screenAsk ? { id: screenAsk.id, form: screenAsk.form } : null);
     const asking = inferStatus(text, false, ask !== null || approval !== null) === "attention";
     // The tool box above an approval dialog keeps counting elapsed seconds, so the dialog itself says whether the screen has settled.
-    const settleKey = approval ? hash(approval.id) : claudeAsk ? hash(claudeAsk.id) : h;
-    const settleMs = approval || claudeAsk ? APPROVAL_SETTLE_MS : undefined;
+    const settleKey = approval ? hash(approval.id) : screenAsk ? hash(screenAsk.id) : h;
+    const settleMs = approval || screenAsk ? APPROVAL_SETTLE_MS : undefined;
     if (waits.observe(pane.paneId, settleKey, asking, now, settleMs)) {
       const first = ask?.form.fields[0];
       const deck = ask?.form.deck;

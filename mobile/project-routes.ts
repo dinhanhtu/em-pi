@@ -47,7 +47,7 @@ export async function noteBlocker(paneId: string): Promise<string | null> {
   if (!r.agent) return "That pane runs no agent.";
   const approval = APPROVAL_AGENTS.has(r.agent) ? await approvalOf(await look(r, 60), () => look(r, DEEP_LINES)) : null;
   if (approval?.kind === "numbered" || approval?.kind === "buttons") return "The agent there is asking something: open the pane to answer it.";
-  const ask = approval || (r.agent !== "omp" && r.agent !== "claude") ? null : await currentAsk(r);
+  const ask = approval || (r.agent !== "omp" && r.agent !== "claude" && r.agent !== "agy") ? null : await currentAsk(r);
   if (ask?.form.fields.length || ask?.form.deck) return "The agent there has a form open: answer it in the pane.";
   return null;
 }

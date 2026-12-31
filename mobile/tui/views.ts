@@ -12,6 +12,7 @@ import { gateGitRows, type GateGit } from "./gate-git.ts";
 import { markdownLines } from "./markdown.ts";
 import { previewRows, sessionTitleRow } from "./pane-preview.ts";
 import { searchHitRows } from "./search-hit.ts";
+import { narrowEmpty, narrowPanes, type Narrow } from "./pane-narrow.ts";
 import { inProject } from "./project-filter.ts";
 import { shellHits, shellHitsNote } from "./shell-hits.ts";
 import { paneSuggestion } from "./suggest.ts";
@@ -30,8 +31,8 @@ const agentColor = (agent: string | null | undefined, label: string): string =>
 const quotaColor = (pct: number, text: string): string => (pct >= 50 ? t.green(text) : pct >= 20 ? t.orange(text) : t.red(text));
 
 /** The panes the filter shows, in the phone's order (pinned first, then needs-you, idle, working), limited to one project's folder when `project` names it. */
-export const listedPanes = (panes: Pane[], showAll = false, query = "", project: string | null = null): Pane[] =>
-  searchPanes(sortPanes(inProject(filterPanes(panes, showAll), project)), query);
+export const listedPanes = (panes: Pane[], showAll = false, query = "", project: string | null = null, narrow: Narrow | null = null): Pane[] =>
+  searchPanes(sortPanes(inProject(narrowPanes(filterPanes(panes, showAll), narrow), project)), query);
 
 /** Sessions matching the search text, in the loaded order. */
 export const listedSessions = (rows: SessionRow[], query = ""): SessionRow[] => filterSessions(rows, "all", query);
@@ -74,11 +75,11 @@ export function headerLines(tab: Tab, badges: Record<Tab, number>, quota: Quota 
   return [paintRow(top, w, PALETTE.darkTitanium), sep];
 }
 
-export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = "", project: string | null = null): string[] {
-  const list = listedPanes(panes, showAll, query, project);
-  const hidden = shellHits(panes, showAll, query, project, list.length);
+export function paneItems(panes: Pane[], sel: number, rows: number, w: number, showAll = false, query = "", project: string | null = null, narrow: Narrow | null = null): string[] {
+  const list = listedPanes(panes, showAll, query, project, narrow);
+  const hidden = shellHits(panes, showAll, query, project, narrow, list.length);
   if (hidden > 0) return [t.muted("  No matching panes."), t.muted(shellHitsNote(hidden))];
-  if (!list.length) return [t.muted(query.trim() ? "  No matching panes." : showAll ? "  No tmux panes found." : "  No agent panes running.")];
+  if (!list.length) return [t.muted(query.trim() ? "  No matching panes." : narrow ? `  ${narrowEmpty(narrow)}` : showAll ? "  No tmux panes found." : "  No agent panes running.")];
   const card = (p: Pane, on: boolean): string[] => {
     const ctx = cardContext(p.context)?.text;
     const pin = p.pinnedAt !== null ? `${t.yellow("★")} ` : "";

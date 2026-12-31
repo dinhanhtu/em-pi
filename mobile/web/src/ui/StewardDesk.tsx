@@ -3,9 +3,10 @@ import { paneTitle } from "../logic.ts";
 import { paneHash } from "../router.ts";
 import { canSpeak } from "../speech.ts";
 import { deskGlance, deskPlain, deskSummary, needLine, newlyWaiting } from "../stewardLogic.ts";
-import type { Pane } from "../types.ts";
+import type { GateItem, Pane } from "../types.ts";
 import { SpeakerIcon } from "./icons.tsx";
 import { StewardCards } from "./StewardCards.tsx";
+import { StewardGates } from "./StewardGates.tsx";
 import { useAlertVoiceSwitch } from "./useAlertSpeech.ts";
 import { useStewardNotify } from "./useStewardNotify.ts";
 import { StewardReport, StewardTalk, useSpeaker, useStewardPrefs } from "./StewardTalk.tsx";
@@ -16,13 +17,23 @@ import { startQuestion, tellDone } from "../tellLogic.ts";
 import { useAsk } from "./AskBox.tsx";
 
 const SHOWN = 3;
+const NO_GATES: GateItem[] = [];
+const NOOP = () => {};
 
 /**
  * One steward for all agent panes, in the bubble's sheet over the list: how many need you and what each one asks (a tap opens it), which are
  * busy, a context nearly full or commits unpushed, and one report across them that a cheap model writes and that can be read
  * aloud. A typed or spoken question ("which first?", "check the koufu panes") is answered from the same list. It only reports.
  */
-export function StewardDesk({ panes }: { panes: Pane[] }) {
+export function StewardDesk({
+  panes,
+  gates = NO_GATES,
+  onGateAnswered = NOOP,
+}: {
+  panes: Pane[];
+  gates?: GateItem[];
+  onGateAnswered?: () => void;
+}) {
   const { report, run, show } = useSteward("/api/steward");
   const tell = useTellDirect();
   const { ask: confirm, node } = useAsk();
@@ -31,7 +42,11 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
   const notify = useStewardNotify(prefs);
   const alerts = useAlertVoiceSwitch();
   const desk = useMemo(() => deskGlance(panes), [panes]);
-  const hint = [desk.full.length ? `${desk.full.length} with a full context` : "", desk.unpushed.length ? `${desk.unpushed.length} not pushed` : ""].filter(Boolean).join(" \u00b7 ");
+  const hint = [
+    gates.length ? `${gates.length} pending approval${gates.length === 1 ? "" : "s"}` : "",
+    desk.full.length ? `${desk.full.length} with a full context` : "",
+    desk.unpushed.length ? `${desk.unpushed.length} not pushed` : "",
+  ].filter(Boolean).join(" \u00b7 ");
 
   // "tell raspberry to ..." needs no model: the words go to the pane they name, at once or on a tap of Send.
   const forward = async (q: string): Promise<string | null> => {
@@ -97,6 +112,7 @@ export function StewardDesk({ panes }: { panes: Pane[] }) {
           <button className="icon-btn steward-icon" aria-label={speaking ? "Stop reading" : "Read the report aloud"} aria-pressed={speaking} data-track="Steward speak" onClick={() => toggle(report.state === "done" && report.text ? report.text : deskPlain(desk))}><SpeakerIcon stop={speaking} /></button>
         )}
       </div>
+      <StewardGates gates={gates} onAnswered={onGateAnswered} />
       {desk.waiting.slice(0, SHOWN).map((p) => (
         <a key={p.paneId} className="desk-need" data-track="Open pane" href={paneHash(p.paneId)}>
           <strong>{paneTitle(p)}</strong>

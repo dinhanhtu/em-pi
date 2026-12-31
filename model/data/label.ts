@@ -44,24 +44,30 @@ export const pick = <T>(r: () => number, xs: readonly T[]): T => xs[Math.floor(r
 
 // Neutral names in the shapes real folders have: one word, hyphenated, with a version, and two that share a first word.
 export const PROJECT_POOL = ["atlas", "nimbus", "orchid", "harbor", "blue-lake", "api-gateway", "web-app", "pay-core", "pay-portal", "lantern-v2", "quartz", "meadow", "em-pi", "em", "pcnode", "sonus"] as const;
+// Every scene lists docs, as the real workspace does, so the model cannot learn that a DOCS block means "show".
+export const DOC_TITLES = ["Routines", "Phone dashboard", "Steward model", "Monitor", "Remote control plane", "Voice input", "PC peripherals", "Autopilot rules", "Release notes", "Troubleshooting"];
 const STATUS = ["idle", "idle", "working", "working", "attention"] as const;
 
 export function makeScene(r: () => number, prompts: readonly string[], opts: { panes?: number; extra?: number } = {}): Scene {
   const pool = [...PROJECT_POOL].sort(() => r() - 0.5);
   const n = opts.panes ?? 1 + Math.floor(r() * 5);
   const panes = pool.slice(0, n).map((project, i): PanePic => ({ id: `%${10 + i * 7}`, project, agent: pick(r, ["omp", "omp", "claude", "agy"] as const), status: pick(r, STATUS), prompt: pick(r, prompts) }));
-  return { panes, projects: pool.slice(0, n + (opts.extra ?? 3)), docs: [] };
+  const docs = [...DOC_TITLES].sort(() => r() - 0.5).slice(0, 2 + Math.floor(r() * 4));
+  return { panes, projects: pool.slice(0, n + (opts.extra ?? 3)), docs };
 }
 
 const EN = ["tell {n} to {p}", "ask {n} to {p}", "please tell {n} {p}", "have {n} {p}", "tell the {n} agent {p}"];
 // Phrasings mobile/tell.ts does not read. The label is the pane or project the words name, by construction.
-const OTHER = ["bảo {n} {p}", "nhờ {n} {p}", "nói với {n} là {p}", "{n}, {p}", "send {n} this: {p}", "in {n}: {p}"];
-const START = ["mở {n} rồi {p}", "open {n} and {p}", "start an agent in {n} and {p}"];
+const OTHER = ["bảo {n} {p}", "nhờ {n} {p}", "nói với {n} là {p}", "{n}, {p}", "send {n} this: {p}", "in {n}: {p}", "ask the {n} agent to {p}", "get {n} to {p}", "let the {n} agent know: {p}", "yêu cầu {n} {p}", "bảo agent {n} {p}", "gửi {n}: {p}", "hey {n}, {p}"];
+const START = ["mở {n} rồi {p}", "open {n} and {p}", "start an agent in {n} and {p}", "go to {n} and {p}", "vào {n} rồi {p}"];
+/** `{a}` is the agent the person names; the same forms start omp when no agent is named. */
+export const START_WITH = ["start {a} in {n} and {p}", "open {a} in {n}: {p}", "launch {a} on {n}, {p}", "mở {a} ở {n} rồi {p}", "chạy {a} trong {n} và {p}", "use {a} in {n} to {p}"];
+export const AGENT_WORDS = ["omp", "claude", "agy"] as const;
 
 // A bare reply goes to the pane that is asking only when it answers; "commit and push" with an agent asking elsewhere has no owner.
 export const ANSWER = /^(?:yes|no|ok|okay|sure|yep|nope|y|n|go ahead|go on|do it|continue|proceed|approve|có|không|đồng ý|được)\b/i;
 
-const fill = (t: string, n: string, p: string): string => t.replace("{n}", n).replace("{p}", p);
+const fill = (t: string, n: string, p: string, a = "omp"): string => t.replace("{n}", n).replace("{p}", p).replace("{a}", a);
 const spoken = (project: string, r: () => number): string => (r() < 0.3 ? project.replace(/-/g, " ") : project);
 
 /** Cases for one payload: some a named pane, some a project with no pane, some words with no one named. */
@@ -83,6 +89,11 @@ export function casesFor(payload: string, scene: Scene, r: () => number, id: str
   if (idle) {
     const start = fill(pick(r, START), idle, payload);
     out.push({ id: `${id}-start`, message: start, scene, expect: { do: "start", project: idle, agent: "omp", skill: null, skip: skipOf(start, payload) ?? 0 }, text: payload, source: "template" });
+  }
+  if (idle) {
+    const agent = pick(r, AGENT_WORDS);
+    const named = fill(pick(r, START_WITH), idle, payload, agent);
+    out.push({ id: `${id}-agent`, message: named, scene, expect: { do: "start", project: idle, agent, skill: null, skip: skipOf(named, payload) ?? 0 }, text: payload, source: "template" });
   }
   const asking = scene.panes.filter((p) => p.status === "attention");
   const bare = scene.panes.length === 1 ? scene.panes[0] : asking.length === 1 && ANSWER.test(payload) ? asking[0] : null;

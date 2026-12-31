@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -29,6 +30,16 @@ final class StewardBubble {
     private static final int MARGIN_DP = 14;
     /** Over a pane's composer: no dock to rest on, so it rests higher. */
     private static final int DEEP_DP = 150;
+
+    private static final class Snapshot {
+        final List<PaneInfo> panes;
+        final List<GateInfo> openGates;
+
+        Snapshot(List<PaneInfo> panes, List<GateInfo> openGates) {
+            this.panes = panes;
+            this.openGates = openGates;
+        }
+    }
 
     private final Activity host;
     private final StewardHost steward;
@@ -65,7 +76,7 @@ final class StewardBubble {
         dismiss();
         p = look;
         if (desk != null) desk.shutdown();
-        desk = new StewardDesk(host, p, steward);
+        desk = new StewardDesk(host, p, steward, this::read);
         if (bubble != null) overlay.removeView(bubble);
         bubble = new FrameLayout(host);
         bubble.setBackground(UiKit.ripple(host, p, UiKit.accentFill(host, p, 26), true, 26));
@@ -117,22 +128,36 @@ final class StewardBubble {
         handler.removeCallbacks(tick);
         if (!running || inFlight) return;
         inFlight = true;
-        Bg.run(host, () -> PaneInfo.parse(NativeApi.get(host, "/api/panes")), (panes, error) -> {
+        Bg.run(host, () -> {
+            List<PaneInfo> panes = PaneInfo.parse(NativeApi.get(host, "/api/panes"));
+            List<GateInfo> openGates = new ArrayList<>();
+            try {
+                for (GateInfo g : GateInfo.parse(NativeApi.get(host, "/api/gates"))) {
+                    if (g.open()) openGates.add(g);
+                }
+            } catch (Exception ignored) {
+                // Keep panes updating even if /api/gates fails momentarily.
+            }
+            return new Snapshot(panes, openGates);
+        }, (snap, error) -> {
             inFlight = false;
-            if (panes != null) show(panes);
+            if (snap != null) show(snap.panes, snap.openGates);
             if (running) handler.postDelayed(tick, PERIOD_MS);
         });
     }
 
-    private void show(List<PaneInfo> panes) {
-        desk.update(panes, System.currentTimeMillis());
+    private void show(List<PaneInfo> panes, List<GateInfo> openGates) {
+        long now = System.currentTimeMillis();
+        desk.update(panes, openGates, now);
         StewardLogic.Desk glance = desk.glance();
-        int need = glance.waiting.size();
+        int need = glance.waiting.size() + openGates.size();
         NavGlyph.count(badge, need > 0 ? need : glance.working);
         int fill = need > 0 ? 0xFFFFC94D : p.surface;
         badge.setBackground(UiKit.shape(host, fill, need > 0 ? fill : p.border, 1, 999));
         badge.setTextColor(need > 0 ? 0xFF1B1300 : p.text);
-        bubble.setContentDescription("Steward: " + StewardLogic.deskSummary(glance));
+        String summary = StewardLogic.deskSummary(glance);
+        if (!openGates.isEmpty()) summary = openGates.size() + (openGates.size() == 1 ? " pending approval" : " pending approvals") + " \u00b7 " + summary;
+        bubble.setContentDescription("Steward: " + summary);
     }
 
     private String placeKey() {

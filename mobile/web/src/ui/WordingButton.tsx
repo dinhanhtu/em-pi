@@ -69,12 +69,12 @@ export function WordingButton({ text, onText, disabled, onError, maxLength }: { 
   if (!text.trim()) return null;
   const undo = canUndo(text, done);
   const listing = open && listed && issues.length > 0;
-  const reword = async (t: Tone) => {
+  const reword = async (t: Tone, language?: string) => {
     setOpen(false);
     setTone(t);
     setBusy(true);
     try {
-      const after = await rewordDraft(post, text, t);
+      const after = await rewordDraft(post, text, t, language);
       if (maxLength !== undefined && after.length > maxLength) onError(`The reworded text is over the ${maxLength}-character limit of this box.`);
       else if (after !== text) {
         setDone({ before: text, after });
@@ -98,6 +98,7 @@ export function WordingButton({ text, onText, disabled, onError, maxLength }: { 
             ? issues.map((i) => <button key={`${i.original}>${i.suggestion}`} type="button" role="menuitem" title={i.reason} onClick={() => fix(i)}><b>{i.severity || "issue"}</b> {i.original} → {i.suggestion}</button>)
             : <>
               {TONES.map((t) => <button key={t} type="button" role="menuitem" className={t === tone ? "on" : ""} onClick={() => void reword(t)}>{t}</button>)}
+              <button type="button" role="menuitem" className="wording-en" onClick={() => void reword(tone, "English")}>to English</button>
               <button type="button" role="menuitem" className="wording-check" onClick={() => void check()}>check</button>
             </>}
         </div>

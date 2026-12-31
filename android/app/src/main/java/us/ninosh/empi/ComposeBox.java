@@ -115,12 +115,17 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         ComposeWordingMenu menu = new ComposeWordingMenu(host, p, new ComposeWordingMenu.Pick() {
             @Override
             public void reword(String tone) {
-                ComposeBox.this.reword(tone);
+                ComposeBox.this.reword(tone, null);
             }
 
             @Override
             public void check() {
                 ComposeBox.this.check.run();
+            }
+
+            @Override
+            public void toEnglish() {
+                ComposeBox.this.reword("neutral", "English");
             }
         });
         wand = iconButton(R.drawable.ic_wand, "Wording: reword or check this message", v -> menu.show(v));
@@ -203,7 +208,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     }
 
     /** The draft in `tone` through the wording helper; it replaces the box's text only if the person has not typed meanwhile. */
-    private void reword(String tone) {
+    private void reword(String tone, String language) {
         String text = field.getText().toString();
         if (rewording) return;
         if (text.trim().isEmpty()) {
@@ -212,10 +217,12 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         }
         rewording = true;
         fail(null);
-        say("Rewording\u2026");
+        say(language != null ? "Translating\u2026" : "Rewording\u2026");
         buttons();
         Bg.run(host, () -> {
-            String reply = new JSONObject(NativeApi.post(host, "/api/wording", new JSONObject().put("text", text).put("tone", tone).toString())).optString("text", "");
+            JSONObject body = new JSONObject().put("text", text).put("tone", tone);
+            if (language != null) body.put("language", language);
+            String reply = new JSONObject(NativeApi.post(host, "/api/wording", body.toString())).optString("text", "");
             if (reply.isEmpty()) throw new NativeApi.Refusal("The wording helper returned nothing.", 0);
             return reply;
         }, (reply, e) -> {

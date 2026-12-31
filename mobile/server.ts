@@ -17,6 +17,7 @@ import { autoRunner } from "./monitor-auto.ts";
 import { planService } from "./monitor-plan.ts";
 import { QuotaWatch } from "./quota-watch.ts";
 import { StallWatch } from "./stall-watch.ts";
+import { AgyAutocompactWatch } from "./agy-autocompact.ts";
 import { GateWatch } from "./gate-watch.ts";
 import { RoutineWatch } from "./routine-watch.ts";
 import { autopilot, autopilotLog } from "./autopilot.ts";
@@ -95,6 +96,7 @@ planService(deliver).start(); // the end-of-day plan for tomorrow
 autoRunner(deliver).watch(); // Auto mode: runs a started plan stage by stage
 new QuotaWatch(deliver).start();
 new StallWatch(deliver, () => store.list().some((s) => s.prefs?.stalled === true)).start();
+new AgyAutocompactWatch().start();
 startQueueRunner(queue(), deliver);
 new GateWatch(deliver).start();
 new CommandWatch(deliver).start();

@@ -16,12 +16,15 @@ export function Meter({ w }: { w: QuotaWindow }) {
   ].filter(Boolean);
   const detail = paceParts.join(" · ");
   const shares = w.pace?.paneShares?.slice(0, 3).map((s) => `${s.label} ${s.pct}%`).join(" · ");
-  const name = w.label ?? w.key;
+  const label = w.label ?? w.key;
+  const name = label === "Monthly Credits" ? "Monthly" : label;
   return (
-    <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${name} ${pct}% left${detail ? ` · ${detail}` : ""}`}>
-      <span className="meter-key">{name}</span>
-      <span className="meter-track"><span className={`meter-fill ${quotaTone(w.remaining)}`} style={{ width: `${Math.max(2, pct)}%` }} /></span>
-      <span className="meter-pct">{shown}%</span>
+    <div className="meter meter-stack" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${name} ${pct}% left${detail ? ` · ${detail}` : ""}`}>
+      <div className="meter-line">
+        <span className="meter-key">{name}</span>
+        <span className="meter-track"><span className={`meter-fill ${quotaTone(w.remaining)}`} style={{ width: `${Math.max(2, pct)}%` }} /></span>
+        <span className="meter-pct">{shown}%</span>
+      </div>
       {detail && <span className="meter-reset">{detail}</span>}
       {shares && <span className="meter-reset">{shares}</span>}
     </div>

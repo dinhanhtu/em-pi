@@ -7,10 +7,12 @@ import android.graphics.BitmapFactory;
 import android.graphics.Outline;
 import android.util.LruCache;
 import android.view.Gravity;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** The pictures a session holds: fetched from the dashboard, shrunk while decoding, kept for the next time, and opened full size on a tap (web Bubbles.tsx Pictures, PaneImages.tsx). */
@@ -93,7 +95,7 @@ final class PaneTxPicture {
         v.setClipToOutline(true);
     }
 
-    /** The picture on the whole screen, black behind it; a tap closes it. */
+    /** The picture on the whole screen, black behind it, with pinch-to-zoom and −/100%/+ controls. */
     static void open(Activity host, Palette p, String url) {
         Dialog d = new Dialog(host, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         FrameLayout root = new FrameLayout(host);
@@ -103,6 +105,47 @@ final class PaneTxPicture {
         img.setScaleType(ImageView.ScaleType.FIT_CENTER);
         img.setContentDescription("Pasted image");
         root.addView(img, new FrameLayout.LayoutParams(-1, -1));
+
+        float[] scale = {1f};
+        LinearLayout bar = UiKit.row(host);
+        bar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        int pad = UiKit.dp(host, 12);
+        bar.setPadding(pad, UiKit.dp(host, 24), pad, pad / 2);
+        TextView pct = viewerBtn(host, "100%");
+        Runnable applyScale = () -> {
+            scale[0] = Math.max(1f, Math.min(4f, scale[0]));
+            img.setScaleX(scale[0]);
+            img.setScaleY(scale[0]);
+            pct.setText(Math.round(scale[0] * 100) + "%");
+        };
+        ScaleGestureDetector detector = new ScaleGestureDetector(host, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(ScaleGestureDetector gd) {
+                scale[0] *= gd.getScaleFactor();
+                applyScale.run();
+                return true;
+            }
+        });
+        img.setOnTouchListener((v, ev) -> {
+            detector.onTouchEvent(ev);
+            return true;
+        });
+        TextView minus = viewerBtn(host, "\u2212");
+        minus.setContentDescription("Zoom out");
+        minus.setOnClickListener(v -> { scale[0] -= 0.5f; applyScale.run(); });
+        pct.setContentDescription("Reset zoom");
+        pct.setOnClickListener(v -> { scale[0] = 1f; applyScale.run(); });
+        TextView plus = viewerBtn(host, "+");
+        plus.setContentDescription("Zoom in");
+        plus.setOnClickListener(v -> { scale[0] += 0.5f; applyScale.run(); });
+        TextView close = viewerBtn(host, "\u00d7");
+        close.setContentDescription("Close image viewer");
+        close.setOnClickListener(v -> d.dismiss());
+        bar.addView(minus);
+        bar.addView(pct, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
+        bar.addView(plus, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
+        bar.addView(close, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
+        root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         root.setOnClickListener(v -> d.dismiss());
         d.setContentView(root);
         d.show();
@@ -112,5 +155,15 @@ final class PaneTxPicture {
                 img.setImageBitmap(bmp);
             } else wait.setText("This picture could not be opened.");
         });
+    }
+
+    private static TextView viewerBtn(Activity host, String label) {
+        TextView t = UiKit.text(host, label, 14, 0xFFFFFFFF, true);
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(UiKit.dp(host, 44));
+        t.setMinHeight(UiKit.dp(host, 44));
+        t.setPadding(UiKit.dp(host, 10), 0, UiKit.dp(host, 10), 0);
+        t.setBackground(UiKit.shape(host, 0x44FFFFFF, 0x55FFFFFF, 1, 999));
+        return t;
     }
 }

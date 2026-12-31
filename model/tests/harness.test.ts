@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { build, isDev, scrubOptions } from "../data/build.ts";
+import { SEED } from "../data/seed.ts";
 import { casesFor, labelTell, makeScene, rng, skipOf } from "../data/label.ts";
 import { looksTyped } from "../data/sessions.ts";
 import { rules } from "../harness/baseline.ts";
@@ -110,5 +112,14 @@ describe("build", () => {
     expect(looksTyped("commit and push, then do pinned")).toBe(true);
     expect(looksTyped("bảo nimbus chạy lại test")).toBe(true);
     for (const t of ["Built: the pane page", "fix(mobile): a thing here", "two\nlines here", "see `code` here ok", "ok", "e36cedb change something"]) expect(looksTyped(t)).toBe(false);
+  });
+});
+
+describe("the seed set", () => {
+  test("no seed message is also a written training sentence, or the gate would measure memory", () => {
+    const written = new Set(
+      (JSON.parse(readFileSync(new URL("../data/phrasings.json", import.meta.url), "utf8")) as { en: string[]; vi: string[] }[]).flatMap((p) => [...p.en, ...p.vi].map((s) => s.toLowerCase())),
+    );
+    expect(SEED.filter((c) => written.has(c.message.toLowerCase())).map((c) => c.message)).toEqual([]);
   });
 });

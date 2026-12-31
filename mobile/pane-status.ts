@@ -2,6 +2,7 @@
 
 import { APPROVAL_AGENTS, parseApproval } from "./approval.ts";
 import { confirmCutOff } from "./approval-deep.ts";
+import { parseAgyAsk } from "./agy-ask.ts";
 import { parseClaudeAsk } from "./claude-ask.ts";
 import { statSync } from "node:fs";
 import { ompTurn } from "./omp-turn.ts";
@@ -15,7 +16,8 @@ export function paneStatus(agent: string | null, captured: string, busy: boolean
   const asking =
     (file !== null && hasPendingAsk(file)) ||
     (APPROVAL_AGENTS.has(agent) && (parseApproval(captured) !== null || confirmCutOff(captured))) ||
-    (agent === "claude" && parseClaudeAsk(captured) !== null);
+    (agent === "claude" && parseClaudeAsk(captured) !== null) ||
+    (agent === "agy" && parseAgyAsk(captured) !== null);
   return inferStatus(captured, busy, asking);
 }
 

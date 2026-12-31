@@ -11,6 +11,7 @@ import { AutopilotCard } from "../ui/AutopilotCard.tsx";
 import { AckAll } from "../ui/AckAll.tsx";
 import { OutputText } from "../ui/RichText.tsx";
 import { GateGit } from "../ui/GateGit.tsx";
+import { GateSend } from "../ui/GateSend.tsx";
 import { GatePanes } from "../ui/GatePanes.tsx";
 import { GateText } from "../ui/GateText.tsx";
 import { OfflineNote } from "../ui/OfflineNote.tsx";
@@ -67,6 +68,7 @@ function GateCard({ gate, project, panes, onAnswered }: { gate: GateItem; projec
       <div className="sub">{[gate.routine, project && projectName(project), asked, expiry].filter(Boolean).join(" · ")}</div>
       {isApprove && project && <GateGit routine={gate.routine} />}
       {gate.body && <OutputText text={gate.body} />}
+      <GateSend gate={gate} />
       <GatePanes panes={panes} folder={project} />
       {error && !gone && <div className="error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
 

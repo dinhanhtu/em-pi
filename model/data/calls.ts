@@ -82,7 +82,7 @@ function skillCases(e: Entry, sentence: string, scene: Scene, r: () => number, i
   const skill = e.id.slice(6);
   const named = pick(r, scene.projects);
   const pane = scene.panes.find((p) => p.project === named);
-  const form = pick(r, [`in ${named}, ${sentence}`, `${named}: ${sentence}`, `${sentence} (${named})`]);
+  const form = pick(r, [`in ${named}, ${sentence}`, `${named}: ${sentence}`, `${sentence} (${named})`, `${sentence} in ${named}`, `${sentence} for ${named}`, `${sentence} on ${named}`, `ở ${named}, ${sentence}`, `${sentence} trong ${named}`]);
   const target: Decision = pane ? { do: "forward", pane: pane.id, skill, skip: 0 } : { do: "start", project: named, agent: "omp", skill, skip: 0 };
   const out: Case[] = [{ id: `${id}-in`, message: form, scene, expect: target, source: "template" }];
   if (scene.panes.length === 1) out.push({ id: `${id}-one`, message: sentence, scene, expect: { do: "forward", pane: scene.panes[0]!.id, skill, skip: 0 }, source: "template" });

@@ -39,6 +39,7 @@ final class PaneReplyInline {
     private static final Pattern IMG_TAG = Pattern.compile("^<img\\s[^>]*>$", Pattern.CASE_INSENSITIVE);
     private static final Pattern SCHEME = Pattern.compile("^[a-z][a-z0-9+.-]*:", Pattern.CASE_INSENSITIVE);
     private static final Pattern LINK = Pattern.compile("^\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)$");
+    private static final Pattern FILE_LINK = Pattern.compile("^\\[([^\\]]+)\\]\\((file://[^)\\s]+)\\)$");
     private static final Pattern WRAP = Pattern.compile("^\\\\(textcolor|colorbox|fcolorbox)\\{([a-zA-Z]+|#[0-9a-fA-F]{3,8})\\}(?:\\{([a-zA-Z]+|#[0-9a-fA-F]{3,8})\\})?\\{(.*)\\}$", Pattern.DOTALL);
     private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"'`]+");
     private static final Map<String, Integer> NAMED = new HashMap<>();
@@ -98,6 +99,12 @@ final class PaneReplyInline {
         Matcher link = LINK.matcher(part);
         if (link.matches()) {
             out.add(new Run(link.group(1), flags, link.group(2)));
+            return;
+        }
+        Matcher fileLink = FILE_LINK.matcher(part);
+        if (fileLink.matches()) {
+            // Show the link label as inline code instead of exposing a raw file:// URI on mobile.
+            out.add(new Run(fileLink.group(1), flags | CODE, null));
             return;
         }
         if (part.length() > 2 && part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) {

@@ -4,7 +4,7 @@ import { App } from "./App.tsx";
 import { androidNotify } from "./android.ts";
 import { adoptDeepLink } from "./router.ts";
 import { startUsage } from "./usage.ts";
-import { initTheme } from "./ui/ThemeButton.tsx";
+import { initTheme } from "./ui/themeMode.ts";
 import { NewBuild } from "./ui/NewBuild.tsx";
 import { SendUndo } from "./ui/SendUndo.tsx";
 import { QuotaBar } from "./ui/QuotaBar.tsx";

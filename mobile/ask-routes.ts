@@ -6,6 +6,7 @@
 import { PANE_ID_RE } from "./agents.ts";
 import { askPlan, deckPlan, deckScreenState, otherRow, type DeckAction } from "./ask-form.ts";
 import { isAuthed, requireWrite } from "./auth.ts";
+import { agyAskPlan, parseAgyAsk, type AgyAsk } from "./agy-ask.ts";
 import { claudeAskPlan, parseClaudeAsk, type ClaudeAsk } from "./claude-ask.ts";
 import { sessionForPane } from "./pane-session.ts";
 import { openAsk, type AskInfo } from "./pending-ask.ts";
@@ -27,9 +28,13 @@ export function restsOnSubmit(screen: string, answered: number, of: number): boo
   return screen.includes(`${answered} of ${of} answered`) && /❯\s+Submit/.test(screen);
 }
 
-export type ActiveAsk = AskInfo & { claude?: ClaudeAsk };
+export type ActiveAsk = AskInfo & { claude?: ClaudeAsk; agy?: AgyAsk };
 
 export async function currentAsk(r: Resolved): Promise<ActiveAsk | null> {
+  if (r.agent === "agy") {
+    const parsed = parseAgyAsk(await look(r, 80));
+    return parsed ? { id: parsed.id, form: parsed.form, agy: parsed } : null;
+  }
   if (r.agent === "claude") {
     const parsed = parseClaudeAsk(await look(r, 80));
     return parsed ? { id: parsed.id, form: parsed.form, claude: parsed } : null;
@@ -47,10 +52,11 @@ function formatAskPayload(ask: ActiveAsk, screen?: string) {
   }
   if (!ask.form.fields.length) return null;
   const claude = ask.claude;
+  const agy = ask.agy;
   return {
     id: ask.id,
     supported: ask.form.supported,
-    fields: ask.form.fields.map((f) => ({ ...f, other: claude ? claude.otherRow !== null : otherRow(f) })),
+    fields: ask.form.fields.map((f) => ({ ...f, other: claude ? claude.otherRow !== null : agy ? agy.otherRow !== null : otherRow(f) })),
   };
 }
 
@@ -69,7 +75,7 @@ export async function handleAsk(req: Request, url: URL, token: string | null): P
   const r = await resolve(paneId);
   if ("ok" in r) return fail(r.status, r.error);
   if (!r.agent) return fail(403, "This pane is not running an agent.");
-  if (r.agent !== "omp" && r.agent !== "claude") return write ? fail(403, "Only omp and Claude Code panes have ask dialogs here.") : Response.json({ ok: true, ask: null });
+  if (r.agent !== "omp" && r.agent !== "claude" && r.agent !== "agy") return write ? fail(403, "Only omp, Claude Code and agy panes have ask dialogs here.") : Response.json({ ok: true, ask: null });
 
   const ask = await currentAsk(r);
   if (!write) {
@@ -96,6 +102,16 @@ export async function handleAsk(req: Request, url: URL, token: string | null): P
     await Bun.sleep(150);
     const nextScreen = await look(r, 80);
     return Response.json({ ok: true, done: false, ask: formatAskPayload(ask, nextScreen) });
+  }
+
+  if (ask.agy) {
+    const steps = agyAskPlan(ask.agy, body?.answers, body?.others);
+    if (!steps) return fail(400, "Answers do not match the question.");
+    if (!(await press(r, steps))) return fail(502, "Delivery to nvim terminal failed.");
+    await Bun.sleep(250);
+    const next = parseAgyAsk(await look(r, 80));
+    if (next && next.id !== ask.id) return Response.json({ ok: true, done: false, ask: formatAskPayload({ id: next.id, form: next.form, agy: next }) });
+    return Response.json({ ok: true, done: true });
   }
 
   if (ask.claude) {

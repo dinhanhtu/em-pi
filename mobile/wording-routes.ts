@@ -13,13 +13,13 @@ export async function handleWording(req: Request, url: URL, token: string | null
   if ((url.pathname !== "/api/wording" && !check) || req.method !== "POST") return null;
   const denied = requireWrite(req, token);
   if (denied) return denied;
-  const b = (await req.json().catch(() => null)) as { text?: unknown; tone?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { text?: unknown; tone?: unknown; language?: unknown } | null;
   if (check) {
     if (typeof b?.text !== "string") return fail(400, "Give the message to check.");
     const c = await checkDraft(b.text, run);
     return c.issues ? Response.json({ ok: true, issues: c.issues }) : fail(c.status, c.error ?? "wording check failed");
   }
   if (typeof b?.text !== "string") return fail(400, "Give the message to reword.");
-  const r = await rewriteDraft(b.text, typeof b.tone === "string" ? b.tone : DEFAULT_TONE, run);
+  const r = await rewriteDraft(b.text, typeof b.tone === "string" ? b.tone : DEFAULT_TONE, run, typeof b.language === "string" ? b.language : undefined);
   return r.text !== undefined ? Response.json({ ok: true, text: r.text }) : fail(r.status, r.error ?? "wording failed");
 }

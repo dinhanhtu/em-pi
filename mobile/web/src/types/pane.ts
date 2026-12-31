@@ -48,11 +48,15 @@ export interface Pane {
   lastReply?: string | null;
   /** Preserved markdown of the agent's last reply for card preview. */
   lastReplyMd?: string | null;
+  /** Images attached to the agent's last reply. */
+  lastReplyImages?: string[];
   totals?: { cost: number | null; tokens: number; input?: number; output?: number } | null; // session total for the agent in this pane; input and output only where the agent logs them (omp)
   /** How full an omp pane's context is (Claude Code and agy panes have none in the list). */
   context?: { tokens: number; window: number | null; model: string | null; provider?: string | null; last?: { input: number; output: number; cache: number } } | null;
   /** The next message the agent itself suggests in its empty input box (omp, Claude Code), when it is idle. */
   ghost?: string | null;
+  /** Short recap of the finished turn (agy, generated locally), when idle. */
+  recap?: string | null;
   preview: string;
   collabLink: string | null;
   /** The name given to this pane, or null. */

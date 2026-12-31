@@ -174,6 +174,11 @@ a { color: var(--accent-text); }
 }
 /* With 8px gaps the six buttons are also 4px wider than a 320px screen, which cut the last one off. */
 @media (max-width: 365px) { .topbar { gap: 4px; } }
+/* The six-icon bar (Pin, Inbox, Monitor, Alerts, Look, More) has no room for a title on a phone: spread the buttons edge to edge, the bottom bar names the screen, and the heading stays for screen readers. */
+@media (max-width: 430px) {
+  .topbar-six { justify-content: space-between; }
+  .topbar-six h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @media (max-width: 340px) {
   .topbar { gap: 4px; }
   .topbar:has(> .icon-btn:nth-of-type(7)) .icon-btn { width: 36px; min-width: 36px; }

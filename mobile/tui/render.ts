@@ -19,11 +19,13 @@ import { editHint, editRows } from "./edit-rows.ts";
 import { atRows } from "./at-projects.ts";
 import { newEdit } from "./line-edit.ts";
 import { laterPrompt } from "./later.ts";
-import { modelPrompt } from "./model.ts";
+import { compactAgent } from "./compact.ts";
+import { modelAgent, modelPrompt } from "./model.ts";
 import { modelOptionsRow } from "./model-complete.ts";
 import { bulkPrompt } from "./bulk-model.ts";
 import { openHint, openPrompt } from "./open-agent.ts";
 import { snippetHint, snippetPrompt, snipNewHint, snipNewPrompt } from "./snippets.ts";
+import { attachHint, attachPrompt } from "./attach.ts";
 import { canResume } from "./resume-read.ts";
 import { afterSendHint } from "./after-send.ts";
 import { pinPrompt } from "./pin.ts";
@@ -33,6 +35,7 @@ import { relaunchHint } from "./relaunch.ts";
 import { NAME_HINT } from "./rename.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
+import { findHint, findLines } from "./explorer-find.ts";
 import { newestHint, newestLines } from "./explorer-newest.ts";
 import { keysHint } from "./pane-keys.ts";
 import { searchHint, searchLines } from "./content-search.ts";
@@ -40,8 +43,8 @@ import { routeHint, routeLines } from "./route.ts";
 import { projectsLines } from "./projects.ts";
 import { consoleHint, consoleLines, pickLines } from "./console.ts";
 import { queuedLines } from "./queued.ts";
-import { switchFor, switchLines } from "./agent-switch.ts";
 import { stewardLines } from "./steward.ts";
+import { switchFor, switchLines } from "./agent-switch.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
@@ -49,8 +52,9 @@ import { subAgentLines } from "./subagents.ts";
 import { imageLines } from "./pane-images.ts";
 import { viHint, viLines } from "./vi.ts";
 import { statusLines } from "./task-status.ts";
-import { offerRows } from "./offer-rows.ts";
+import { offerRows, recapRows } from "./offer-rows.ts";
 import { otherWaitingRow } from "./other-waiting.ts";
+import { selectedRange, stripAnsi, visualHint } from "./visual.ts";
 import { toastRows } from "./toast-rows.ts";
 import { projectNote } from "./project-filter.ts";
 import { alertLines, alertsHint } from "./alerts.ts";
@@ -62,13 +66,12 @@ import { JUMP_HINT, jumpPrompt } from "./jump-time.ts";
 import { noticeLines, noticesHint, noticesLine } from "./os-notices.ts";
 import { noteRows, taskDetailLines } from "./task-detail.ts";
 import { pinLines, pinsHint } from "./pins.ts";
-import { snoozeNotice } from "./snooze.ts";
 import { PANE_BACKEND_NOTICE } from "./pane-backend.ts";
+import { snoozeNotice } from "./snooze.ts";
 import { routineNames } from "./routine-filter.ts";
 import { routineFileLines } from "./routine-file.ts";
 import { optionLines, optionsHint } from "./routine-options.ts";
 import { hintRows } from "./hint-rows.ts";
-import { attachHint, attachPrompt } from "./attach.ts";
 import { formatHints, PALETTE, paintRow, roundBox, t } from "./theme.ts";
 import { flagMarks } from "./pane-flags.ts";
 import { statusNote } from "./pane-status.ts";
@@ -87,6 +90,7 @@ export function renderApp(app: App, spare = 0): string[] {
     app.autopilotUntil ? `⚡ Autopilot on until ${untilLabel(app.autopilotUntil, Date.now())} (A to turn off)` : "",
     app.snoozeUntil ? `☾ ${snoozeNotice(app.snoozeUntil)}` : "",
     app.inProcessPanes ? PANE_BACKEND_NOTICE : "",
+    app.systemLow,
   ].filter(Boolean);
   const ap = notices.length ? notices.join("  ") : null;
   const body = Math.max(3, h - 4 - spare);
@@ -96,6 +100,8 @@ export function renderApp(app: App, spare = 0): string[] {
   if (m.k === "pane") {
     const ask = m.approval?.shown ? approvalLines(m.approval.shown, w) : m.ask ? askLines(m.ask, w) : [];
     const offer = app.suggestedFor(m.id); // the agent's own next message, one key away
+    const pane = app.panes.find((p) => p.paneId === m.id);
+    const recap = pane && !pane.busy && pane.recap ? recapRows(pane.recap, w) : [];
     const offered = offer ? offerRows(offer, w) : [];
     const find = m.find; // searching the captured screen, as the phone's find bar does
     const hits = find ? findHits(m.lines, find.query) : [];
@@ -107,7 +113,7 @@ export function renderApp(app: App, spare = 0): string[] {
     // The banner takes a row the screen gives up, as the box under it does.
     const picks = m.model?.options?.length ? paintRow(t.muted(modelOptionsRow(m.model.options)), w, PALETTE.darkTitanium) : null;
     const box = (m.later || m.model || m.open || m.pin || m.naming || m.attach || m.snip || m.snipNew ? 1 : m.typing !== null ? typed.length + (tones ? tones.rows.length : 0) + at.length : find ? 1 : 0) + (waiting ? 1 : 0) + (picks ? 1 : 0);
-    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + offered.length) - ask.length));
+    const win = scrollSlice(m.lines, m.from, Math.max(1, body - (1 + box + recap.length + offered.length) - ask.length));
     m.from = win.from;
     m.at = win.start;
     const head = paintRow(
@@ -115,16 +121,24 @@ export function renderApp(app: App, spare = 0): string[] {
       w,
       PALETTE.brushedTitanium,
     );
-    const rows = win.rows.map((l, i) => `${clip(find ? markRow(l, find.query, hit?.row === win.start + i ? hit.at : -1) : l, w)}\x1b[0m`); // colour the agent drew must not run into the next row
+    const selRange = m.visual ? selectedRange(m.visual) : null;
+    const rows = win.rows.map((l, i) => {
+      const rowIdx = win.start + i;
+      if (selRange && rowIdx >= selRange[0] && rowIdx <= selRange[1]) {
+        const bg = rowIdx === m.visual!.cursor ? "\x1b[1;7m" : "\x1b[7m";
+        return `${bg}${clip(stripAnsi(l), w)}\x1b[0m`;
+      }
+      return `${clip(find ? markRow(l, find.query, hit?.row === rowIdx ? hit.at : -1) : l, w)}\x1b[0m`; // colour the agent drew must not run into the next row
+    });
     lines = [head, ...(waiting ? [otherWaitingRow(waiting, w)] : []), ...rows, ...ask];
-    lines.push(...offered);
+    lines.push(...recap, ...offered);
     if (m.later) lines.push(paintRow(`${t.cyan(laterPrompt(m.later))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.model) lines.push(...(picks ? [picks] : []), paintRow(`${t.cyan(modelPrompt(m.model))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.open) lines.push(paintRow(`${t.cyan(openPrompt(m.open))}${m.open.agent ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium));
     else if (m.pin) lines.push(paintRow(t.cyan(pinPrompt(m.pin)), w, PALETTE.darkTitanium));
     else if (m.naming) lines.push(paintRow(`${t.cyan(`Name: ${m.naming.text}`)}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
-    else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.attach) lines.push(paintRow(`${t.cyan(attachPrompt(m.attach))}${m.attach.recent ? "" : t.cyan("▌")}`, w, PALETTE.darkTitanium));
+    else if (m.snipNew) lines.push(paintRow(`${t.cyan(snipNewPrompt(m.snipNew))}${t.cyan("▌")}`, w, PALETTE.darkTitanium));
     else if (m.snip) lines.push(paintRow(t.cyan(snippetPrompt(m.snip)), w, PALETTE.darkTitanium));
     else if (m.typing !== null) lines.push(...typed.map((r) => paintRow(r, w, PALETTE.darkTitanium)), ...(tones ? tones.rows.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)) : []), ...at.map((r) => paintRow(t.cyan(r), w, PALETTE.darkTitanium)));
     else if (find) {
@@ -135,17 +149,21 @@ export function renderApp(app: App, spare = 0): string[] {
     const hintForFind = find ? (find.typing ? "type to find · Enter keep · Esc close" : "n next · N previous · / edit · Esc close") : "";
     hint = m.open ? openHint(m.open) : m.naming ? NAME_HINT : m.keys
       ? keysHint
-      : find
-        ? hintForFind
-        : m.later
-          ? "Enter next · Esc cancel"
-          : m.attach
-            ? attachHint(m.attach)
-            : m.typing !== null
-              ? tones ? tones.hint : app.modeChip(m.id) + editHint(m.ed ?? newEdit(m.typing))
-              : m.ask?.typing != null
-                ? answer.replace(/ · $/, "")
-                : `${answer}↑↓ scroll · i type · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${waiting ? " · o waiting pane" : ""}${app.paneAgent(m.id) ? " · T transcript" : ""} · a attach · K keys · ~ console · l later${relaunchHint(m.id)} · E name · X close · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+      : m.visual
+        ? visualHint
+        : find
+          ? hintForFind
+          : m.later
+            ? "Enter next · Esc cancel"
+            : m.attach
+              ? attachHint(m.attach)
+              : m.model || m.pin
+              ? m.pin ? "↑↓ choose · Enter pin · Esc cancel" : "Tab finish the name · Enter change · Esc cancel"
+              : m.typing !== null
+                ? tones ? tones.hint : app.modeChip(m.id) + editHint(m.ed ?? newEdit(m.typing))
+                : m.ask?.typing != null
+                  ? answer.replace(/ · $/, "")
+                  : `${answer}↑↓/^U/^D scroll · i type · V copy · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.otherPane(m.id) ? " · [ ] other pane" : ""}${app.paneAgent(m.id) ? " · T transcript · I images · d Vietnamese" : ""} · a attach · K keys · ~ console · l later${modelAgent(app.paneAgent(m.id)) ? " · M model" : ""}${compactAgent(app.paneAgent(m.id)) ? " · C compact" : ""}${app.paneAgent(m.id) === "omp" ? " · P account · D which account" : ""} · L clear${relaunchHint(m.id)} · p pin · E name · W notify · X close · ; saved · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
@@ -173,6 +191,9 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "taskStatus") {
     lines = roundBox(statusLines(m), Math.min(w, 44), "Set Status", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 or 1-5 choose \u00b7 Enter set it \u00b7 Esc back";
+  } else if (m.k === "subagents") {
+    lines = roundBox(subAgentLines(m), Math.min(w, 90), `Sub-agents · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
+    hint = "\u2191\u2193 choose \u00b7 Enter read it \u00b7 Esc back";
   } else if (m.k === "vi") {
     const win = scrollSlice(viLines(m.text, w), m.from, Math.max(1, body - 1));
     m.from = win.from;
@@ -229,10 +250,7 @@ export function renderApp(app: App, spare = 0): string[] {
     hint = consoleHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
-    hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · N note · Enter open · Esc back";
-  } else if (m.k === "subagents") {
-    lines = roundBox(subAgentLines(m), Math.min(w, 90), `Sub-agents · ${m.title}`, PALETTE.orange, PALETTE.darkTitanium);
-    hint = "\u2191\u2193 choose \u00b7 Enter read it \u00b7 Esc back";
+    hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · ^O open now · N note · Enter open · Esc back";
   } else if (m.k === "steward") {
     const win = scrollSlice(stewardLines(m, w, m.id === null), m.from, body - (m.asking || m.naming ? 2 : 1));
     m.from = win.from;
@@ -317,19 +335,19 @@ export function renderApp(app: App, spare = 0): string[] {
       file.at = win.start;
       lines = [paintRow(`${t.blue("▎")} ${t.bold(file.path)} ${t.muted(explorerFileMeta(file))}`, w, PALETTE.brushedTitanium), ...win.rows];
       hint = file.binary ? "y path · L link · r read again · q back" : `↑↓ PgUp/PgDn scroll · g/G top/bottom · t ${file.tail ? "start" : "end"} · y path · L link · r read again · q back`;
-    } else if (m.newest) {
-      const s = m.newest;
-      const all = newestLines(s, w);
+    } else if (m.newest || m.find) {
+      const s = (m.newest ?? m.find)!;
+      const all = m.newest ? newestLines(m.newest, w) : findLines(m.find!, w);
       const bar = s.word !== null || s.q !== "";
       const view = Math.max(1, body - 1 - (bar ? 1 : 0));
       const start = windowStart(s.sel, all.length, view, 1);
       const rows = all.slice(start, start + view).map((l, i) => (s.files.length > 0 && start + i === s.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : l));
       lines = [
-        paintRow(`${t.blue("▎")} ${t.bold("Newest")} ${t.muted(`${m.title} · ${m.rootName}`)}`, w, PALETTE.brushedTitanium),
+        paintRow(`${t.blue("▎")} ${t.bold(m.newest ? "Newest" : "Find")} ${t.muted(`${m.title} · ${m.rootName}`)}`, w, PALETTE.brushedTitanium),
         ...(bar ? [paintRow(`${t.cyan("/")} ${t.fg(s.word ?? s.q)}${s.word !== null ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium)] : []),
         ...rows,
       ];
-      hint = newestHint(s);
+      hint = m.newest ? newestHint(m.newest) : findHint(m.find!);
     } else {
       const bar = m.filtering || m.filter !== "";
       const all = explorerLines(m, w);
@@ -348,7 +366,7 @@ export function renderApp(app: App, spare = 0): string[] {
       ];
       hint = m.filtering
         ? "type to filter · Enter open · Esc clear"
-        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · n newest · y path · L link · r read again · q back`;
+        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · n newest · s find · y path · L link · r read again · q back`;
     }
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);
@@ -381,8 +399,8 @@ export function renderApp(app: App, spare = 0): string[] {
   } else if (m.k === "confirm") {
     lines = roundBox([t.fg(m.text), "", t.muted("Press y to confirm, n or Esc to cancel.")], Math.min(w, 68), "Confirm", PALETTE.orange, PALETTE.darkTitanium);
   } else if (app.tab === "panes") {
-    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project);
-    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""}${app.anyWaiting() ? " · u next waiting" : ""} · R route · t steward · o new · p pin · n name · w watch · M model · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""}${app.filter.panes || app.project ? " · Esc clear" : ""} · q quit`;
+    lines = paneItems(app.panes, app.sel.panes, body, w, app.showAll, app.filter.panes, app.project, app.narrow);
+    hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""}${app.anyWaiting() ? " · u next waiting" : ""} · R route · t steward · o new · p pin · n name · w watch · M model · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""} · f narrow${app.filter.panes || app.project || app.narrow ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     const pc = noticesLine(app.noticeUnread);
     lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];
@@ -414,7 +432,7 @@ export function renderApp(app: App, spare = 0): string[] {
   if (m.k === "pane" && m.snipNew) hint = snipNewHint; // while one is typed, the prompt answers Enter and Esc
   if (m.k === "pane") hint = afterSendHint(hint, app.afterSend);
   const toast = m.k === "list" && (app.renaming || app.bulkModel || app.filtering) ? null : app.toast;
-  const scope = m.k === "list" && app.tab === "panes" ? projectNote(app.chips(), app.project) : "";
+  const scope = m.k === "list" && app.tab === "panes" ? [projectNote(app.chips(), app.project), app.narrowNote()].filter(Boolean).join(" · ") : "";
   const foot = m.k === "list" && app.renaming
     ? paintRow(`${t.cyan("Name:")} ${t.fg(app.renaming.text)}${t.cyan("▌")}`, w, PALETTE.darkTitanium)
     : m.k === "list" && app.bulkModel

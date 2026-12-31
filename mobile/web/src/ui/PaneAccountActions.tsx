@@ -65,7 +65,7 @@ export function PaneAccountActions({ paneId }: { paneId: string }) {
   const ctx = data.context;
   const ctxPct = ctx ? contextPercent(ctx) : null;
   // Claude's window is unknown here, so it is offered by size: an agent past 200K tokens is slow and costly.
-  const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= UNKNOWN_WINDOW_WARN);
+  const canCompact = !!ctx && (data.agent === "omp" || data.agent === "claude" || data.agent === "agy") && (ctxPct !== null ? ctxPct >= 50 : ctx.tokens >= UNKNOWN_WINDOW_WARN);
   if (!data.pinChoices && !canCompact && !data.canDetect && !askError && !data.detectedAt) return null;
   return (
     <>

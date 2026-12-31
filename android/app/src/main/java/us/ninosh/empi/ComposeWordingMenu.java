@@ -18,6 +18,8 @@ final class ComposeWordingMenu {
         void reword(String tone);
 
         void check();
+
+        void toEnglish();
     }
 
     /** The tones `wording --tone` knows, in the web menu's order. */
@@ -49,6 +51,10 @@ final class ComposeWordingMenu {
         for (String tone : TONES) add(grid, label(tone), v -> {
             popup[0].dismiss();
             pick.reword(tone);
+        });
+        add(grid, "To English", v -> {
+            popup[0].dismiss();
+            pick.toEnglish();
         });
         add(grid, "Check", v -> {
             popup[0].dismiss();
