@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * The global Console (web GlobalConsole.tsx): a project folder, a command box and the runs below it, newest first, since the
  * box is above them, completing from the host's shell history. A run can be named and a finished one shared as a link, and a file
- * sent from the phone or one changed lately goes into the command. The terminal stays on the dashboard.
+ * sent from the phone or one changed lately goes into the command. The terminal is a shell pane on the native pane page.
  */
 final class ConsoleScreen extends PollingScreen {
     private static final long PERIOD_MS = 1000;
@@ -26,8 +26,8 @@ final class ConsoleScreen extends PollingScreen {
     interface Hooks {
         void back();
 
-        /** The dashboard's Console, for the terminal the native one leaves out. */
-        void openWeb();
+        /** The shell pane of this folder, for the terminal. */
+        void openPane(String id);
     }
 
     private final Hooks hooks;
@@ -45,6 +45,7 @@ final class ConsoleScreen extends PollingScreen {
     private String lastKey = "";
     private boolean sending;
     private boolean moreOpen;
+    private boolean opening;
     private TextView error;
     private TextView where;
     private ConsoleBox box;
@@ -130,11 +131,11 @@ final class ConsoleScreen extends PollingScreen {
         LinearLayout.LayoutParams title = UiKit.lp(0, -2, UiKit.dp(host, 12), 0, 0, 0);
         title.weight = 1f;
         bar.addView(UiKit.text(host, "Console", 18, p.text, true), title);
-        // Clear log and the dashboard link fold behind one chip, as on the Panes list
+        // Clear log and Terminal fold behind one chip, as on the Panes list
         Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
         LinearLayout extra = UiKit.column(host);
         extra.addView(UiKit.button(host, p, "Clear log", UiKit.PLAIN, v -> clearLog()));
-        extra.addView(UiKit.button(host, p, "Terminal on the dashboard", UiKit.PLAIN, v -> hooks.openWeb()), UiKit.wide(host, 6));
+        extra.addView(UiKit.button(host, p, "Terminal", UiKit.PLAIN, v -> terminal()), UiKit.wide(host, 6));
         extra.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
         more.setOnClickListener(v -> {
             moreOpen = !moreOpen;
@@ -301,6 +302,23 @@ final class ConsoleScreen extends PollingScreen {
         if (r == null) return;
         String at = base() + "/" + r.id + "/input";
         actions.write(() -> NativeApi.post(host, at, line != null ? ConsoleLogic.lineBody(line) : ConsoleLogic.keyBody(key)));
+    }
+
+    /** A real shell for the commands that ask something, which the log cannot answer; a second tap while it opens does nothing. */
+    private void terminal() {
+        String name = ofPane ? ConsoleShell.projectOf(listing) : project;
+        if (opening) return;
+        if (name == null) {
+            say("Still reading the folder; try again in a moment.");
+            return;
+        }
+        opening = true;
+        say(null);
+        ConsoleShell.open(host, name, (id, problem) -> {
+            opening = false;
+            if (id == null) say(problem);
+            else hooks.openPane(id);
+        });
     }
 
     private void clearLog() {

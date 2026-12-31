@@ -62,10 +62,13 @@ final class ConsoleLogic {
     static final class Listing {
         final List<Run> runs = new ArrayList<>();
         String cwd = "";
+        /** The projects-root folder the runs belong to; empty when the folder is outside it. */
+        String project = "";
 
         Listing(String json) throws JSONException {
             JSONObject o = new JSONObject(json);
             cwd = o.optString("cwd", "");
+            project = o.isNull("project") ? "" : o.optString("project", "");
             JSONArray a = o.getJSONArray("runs");
             for (int i = a.length() - 1; i >= 0; i--) runs.add(new Run(a.getJSONObject(i)));
         }

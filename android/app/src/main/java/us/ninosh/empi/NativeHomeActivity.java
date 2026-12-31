@@ -365,9 +365,9 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void openWeb() {
+            public void openPane(String id) {
                 closeConsole();
-                openDashboard(DashboardLink.EXTRA_VIEW, "console");
+                NativeHomeActivity.this.openPane(id);
             }
         }, false);
         console.view().setVisibility(View.GONE);
@@ -379,8 +379,9 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void openWeb() {
-                openDashboard(DashboardLink.EXTRA_VIEW, "console/" + paneConsoleId);
+            public void openPane(String id) {
+                closePaneConsole();
+                NativeHomeActivity.this.openPane(id);
             }
         }, true);
         paneConsole.view().setVisibility(View.GONE);
