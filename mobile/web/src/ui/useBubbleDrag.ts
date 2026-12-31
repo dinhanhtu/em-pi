@@ -29,7 +29,7 @@ export function useBubbleDrag(key: string) {
   let style: CSSProperties = {};
   if (live) style = { left: live.x - SIZE / 2, right: "auto", bottom: live.bottom };
   else if (rest) {
-    const edge = rest.side === "l" ? { left: `calc(${MARGIN}px + var(--safe-left))`, right: "auto" } : { right: `calc(${MARGIN}px + var(--safe-right))` };
+    const edge = rest.side === "l" ? { left: `calc(${MARGIN}px + var(--safe-left))`, right: "auto" } : { right: `calc(${MARGIN}px + var(--safe-right))`, left: "auto" };
     style = { ...edge, bottom: clampBottom(rest.bottom) };
   }
 

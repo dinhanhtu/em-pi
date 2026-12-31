@@ -142,7 +142,8 @@ final class StewardBubble {
         if (bubble == null) return;
         int size = UiKit.dp(host, SIZE_DP);
         String saved = PaneListPrefs.text(host, placeKey(), "");
-        boolean left = saved.startsWith("l:");
+        // over a pane the right side holds its Latest chip and Send buttons, so it rests on the left there
+        boolean left = saved.isEmpty() ? dockPx == 0 : saved.startsWith("l:");
         int bottom = dockPx > 0 ? dockPx + UiKit.dp(host, MARGIN_DP) : UiKit.dp(host, DEEP_DP);
         if (saved.matches("[lr]:\\d+")) bottom = UiKit.dp(host, Integer.parseInt(saved.substring(2)));
         setSpot(left, bottom, size);
