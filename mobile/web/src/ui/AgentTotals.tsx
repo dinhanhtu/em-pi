@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { compact, money, sumTotals, totalsNote, totalsSummary } from "../logic.ts";
 import { totalsVersus } from "../statsCompare.ts";
@@ -12,11 +13,22 @@ interface Props {
   onSelect: (source: StatsSource) => void;
 }
 
+interface Summary {
+  range: StatsRange;
+  agents: AgentTotal[];
+  alibaba: AgentTotal | null;
+}
+
 /** Requests, cost and tokens per agent for the chosen range; tap a row to open its details below. */
 export function AgentTotals({ range, selected, onSelect }: Props) {
-  const { data } = usePoll<{ range: StatsRange; agents: AgentTotal[]; alibaba: AgentTotal | null }>(`/api/stats/summary?range=${range}`, 60000);
-  const agents = data?.range === range ? data.agents : null;
-  if (!agents) return null;
+  const { data } = usePoll<Summary>(`/api/stats/summary?range=${range}`, 60000);
+  if (data?.range !== range) return null;
+  return <TotalsTable data={data} selected={selected} onSelect={onSelect} />;
+}
+
+/** The table itself, for a caller that already holds the summary (UsageToday opens it under its line). */
+function TotalsTable({ data, selected, onSelect }: { data: Summary; selected?: StatsSource; onSelect: (source: StatsSource) => void }) {
+  const { range, agents } = data;
   const all = sumTotals(agents);
   const versus = totalsVersus(agents, range);
   return (
@@ -58,14 +70,23 @@ export function AgentTotals({ range, selected, onSelect }: Props) {
   );
 }
 
-/** Today's totals on one line: on Tasks the full table pushed the tasks down, and Stats has the table. */
+/** Today's totals on one line: on Tasks the full table pushed the tasks down, so a tap opens the per-agent table under it and Stats stays one more tap away. */
 export function UsageToday({ onOpen }: { onOpen: () => void }) {
-  const { data } = usePoll<{ range: StatsRange; agents: AgentTotal[] }>("/api/stats/summary?range=today", 60000);
+  const { data } = usePoll<Summary>("/api/stats/summary?range=today", 60000);
+  const [open, setOpen] = useState(false);
   if (data?.range !== "today") return null;
   return (
-    <button className="usage-today" data-track="Agents today" onClick={onOpen}>
-      <span><span className="usage-today-label">Agents today</span> {totalsSummary(data.agents)}</span>
-      <span className="usage-today-more">Stats<ChevronIcon /></span>
-    </button>
+    <>
+      <button className="usage-today" data-track="Agents today" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span><span className="usage-today-label">Agents today</span> {totalsSummary(data.agents)}</span>
+        <span className={`usage-today-more${open ? " open" : ""}`}><ChevronIcon /></span>
+      </button>
+      {open && (
+        <>
+          <TotalsTable data={data} onSelect={onOpen} />
+          <button className="chip-btn usage-today-stats" data-track="Open Stats" onClick={onOpen}>Open Stats</button>
+        </>
+      )}
+    </>
   );
 }

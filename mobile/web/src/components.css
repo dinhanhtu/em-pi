@@ -221,6 +221,8 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .usage-today-label { font-weight: 650; color: var(--text); }
 .usage-today-more { display: inline-flex; align-items: center; flex: none; }
 .usage-today-more svg { width: 18px; height: 18px; transform: rotate(-90deg); }
+.usage-today-more.open svg { transform: none; }
+.usage-today-stats { display: block; margin: 0 0 10px; min-height: 44px; }
 .agent-totals-note { padding: 2px 8px 6px; font-size: 12px; color: var(--muted); }
 .agent-totals-row.slice { min-height: 36px; color: var(--muted); font-size: 13px; }
 .agent-totals-row.head { min-height: 28px; font-size: 12px; color: var(--muted); }
