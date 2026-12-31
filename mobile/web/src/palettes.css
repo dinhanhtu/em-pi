@@ -1,5 +1,5 @@
 /* Four glass palettes (Morning Dew, Nordic Glacier, Sanzo Wada, Studio) in light and dark variants,
-   mirrored from android/app/src/main/java/us/ninosh/empi/ThemeSpec.java (tuned through v1.59, 7fd31aac)
+   mirrored from android/app/src/main/java/us/ninosh/empi/ThemeSpec.java (soft frosted-glass gradient glows)
    and WadaVol2.java (Sanzo Wada dark 4 tabs x 6 weather slots).
    Loaded after base.css so palettes override base tokens while keeping --k (data-look) scaling intact. */
 
@@ -24,18 +24,18 @@
   --screen-bg: light-dark(rgba(250, 251, 252, 0.86), color-mix(in srgb, var(--bg-dark) 82%, transparent));
 
   --backdrop-dark:
-    radial-gradient(78% 60% at 14% 10% var(--in-oklab), color-mix(in srgb, var(--blob-1-dark) calc(var(--a1-dark) * 100% * var(--k, 1)), transparent), transparent 68%),
-    radial-gradient(70% 56% at 88% 18% var(--in-oklab), color-mix(in srgb, var(--blob-2-dark) calc(var(--a2-dark) * 100% * var(--k, 1)), transparent), transparent 64%),
-    radial-gradient(74% 58% at 50% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-dark) calc(var(--a3-dark) * 100% * var(--k, 1)), transparent), transparent 66%),
-    var(--bg-dark);
+    radial-gradient(84% 66% at 16% 12% var(--in-oklab), color-mix(in srgb, var(--blob-1-dark) calc(var(--a1-dark) * 100% * var(--k, 1)), transparent), transparent 72%),
+    radial-gradient(76% 62% at 88% 20% var(--in-oklab), color-mix(in srgb, var(--blob-2-dark) calc(var(--a2-dark) * 100% * var(--k, 1)), transparent), transparent 68%),
+    radial-gradient(80% 64% at 48% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-dark) calc(var(--a3-dark) * 100% * var(--k, 1)), transparent), transparent 70%),
+    linear-gradient(150deg var(--in-oklab), color-mix(in srgb, var(--blob-1-dark) 16%, var(--bg-dark)) 0%, var(--bg-dark) 50%, color-mix(in srgb, var(--blob-3-dark) 14%, var(--bg-dark)) 100%);
   --backdrop-light:
-    radial-gradient(78% 60% at 14% 10% var(--in-oklab), color-mix(in srgb, var(--blob-1-light) calc(var(--a1-light) * 100% * var(--k, 1)), transparent), transparent 68%),
-    radial-gradient(70% 56% at 88% 18% var(--in-oklab), color-mix(in srgb, var(--blob-2-light) calc(var(--a2-light) * 100% * var(--k, 1)), transparent), transparent 64%),
-    radial-gradient(74% 58% at 50% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-light) calc(var(--a3-light) * 100% * var(--k, 1)), transparent), transparent 66%),
-    var(--bg-light);
+    radial-gradient(84% 66% at 16% 12% var(--in-oklab), color-mix(in srgb, var(--blob-1-light) calc(var(--a1-light) * 100% * var(--k, 1)), transparent), transparent 72%),
+    radial-gradient(76% 62% at 88% 20% var(--in-oklab), color-mix(in srgb, var(--blob-2-light) calc(var(--a2-light) * 100% * var(--k, 1)), transparent), transparent 68%),
+    radial-gradient(80% 64% at 48% 90% var(--in-oklab), color-mix(in srgb, var(--blob-3-light) calc(var(--a3-light) * 100% * var(--k, 1)), transparent), transparent 70%),
+    linear-gradient(150deg var(--in-oklab), color-mix(in srgb, var(--blob-1-light) 16%, var(--bg-light)) 0%, var(--bg-light) 50%, color-mix(in srgb, var(--blob-3-light) 14%, var(--bg-light)) 100%);
 
   /* Softened dark rim; light mode clears it in favor of the 1px tinted border + light shadow. */
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24);
   --backdrop: var(--backdrop-dark);
   --user-bg: var(--user-bg-dark);
@@ -62,15 +62,15 @@
 /* ---- Morning Dew: mint and emerald ---- */
 :root[data-palette="morning-dew"] {
   --bg-light: #f5f9f7;
-  --blob-1-light: #cbefdf; --blob-2-light: #e4f5ce; --blob-3-light: #d6eef8;
-  --a1-light: 0.32; --a2-light: 0.28; --a3-light: 0.30;
+  --blob-1-light: #bdebd8; --blob-2-light: #ddf4c4; --blob-3-light: #c8e8f8;
+  --a1-light: 0.48; --a2-light: 0.42; --a3-light: 0.44;
 
-  --bg-dark: #0c1311;
-  --blob-1-dark: #2a6455; --blob-2-dark: #3a7468; --blob-3-dark: #2d5870;
-  --a1-dark: 0.36; --a2-dark: 0.26; --a3-dark: 0.28;
+  --bg-dark: #0b1312;
+  --blob-1-dark: #2f7865; --blob-2-dark: #3f8678; --blob-3-dark: #326580;
+  --a1-dark: 0.50; --a2-dark: 0.38; --a3-dark: 0.40;
 
-  --surface: light-dark(rgba(255, 255, 255, 0.839), rgba(18, 29, 26, 0.620));
-  --border: light-dark(#d5e4dc, rgba(210, 232, 222, 0.161));
+  --surface: light-dark(rgba(242, 249, 246, 0.800), rgba(18, 29, 26, 0.580));
+  --border: light-dark(#d5e4dc, rgba(210, 232, 222, 0.180));
   --user-bg-light: #e2f4ea;
   --user-bg-dark: #172823;
   --user-border: light-dark(#c4e4d3, #2f4a40);
@@ -93,22 +93,22 @@
   --ctx-start: light-dark(#0ea5a4, #45b8a6);
   --ctx-end: light-dark(#0ea5a4, #45b8a6);
   --track: light-dark(#dceae4, #1e2e2a);
-  --dock: light-dark(rgba(255, 255, 255, 0.878), rgba(14, 22, 20, 0.839));
-  --dock-hair: light-dark(#d5e4dc, rgba(210, 232, 222, 0.141));
+  --dock: light-dark(rgba(255, 255, 255, 0.800), rgba(14, 22, 20, 0.761));
+  --dock-hair: light-dark(#d5e4dc, rgba(210, 232, 222, 0.165));
 }
 
 /* ---- Nordic Glacier: daylight frost ---- */
 :root[data-palette="nordic-glacier"] {
   --bg-light: #f7f6f4;
-  --blob-1-light: #dae6f4; --blob-2-light: #f1e9d6; --blob-3-light: #eadfef;
-  --a1-light: 0.28; --a2-light: 0.26; --a3-light: 0.28;
+  --blob-1-light: #cedff6; --blob-2-light: #efe3c8; --blob-3-light: #e2d5ee;
+  --a1-light: 0.44; --a2-light: 0.40; --a3-light: 0.42;
 
-  --bg-dark: #100f17;
-  --blob-1-dark: #34497f; --blob-2-dark: #86583f; --blob-3-dark: #5a3f78;
-  --a1-dark: 0.38; --a2-dark: 0.24; --a3-dark: 0.28;
+  --bg-dark: #0e0e18;
+  --blob-1-dark: #3e5796; --blob-2-dark: #966345; --blob-3-dark: #69488c;
+  --a1-dark: 0.50; --a2-dark: 0.36; --a3-dark: 0.40;
 
-  --surface: light-dark(rgba(255, 253, 250, 0.878), rgba(26, 26, 38, 0.651));
-  --border: light-dark(#e3e4e8, rgba(234, 226, 232, 0.161));
+  --surface: light-dark(rgba(255, 253, 250, 0.824), rgba(26, 26, 38, 0.600));
+  --border: light-dark(#e3e4e8, rgba(234, 226, 232, 0.180));
   --user-bg-light: #edf0f6;
   --user-bg-dark: #211f2e;
   --user-border: light-dark(#d6dfee, #433f58);
@@ -131,22 +131,22 @@
   --ctx-start: light-dark(#2563eb, #6ea8f7);
   --ctx-end: light-dark(#06b6d4, #8ab8f0);
   --track: light-dark(#e8e8ea, #2a2b3e);
-  --dock: light-dark(rgba(255, 253, 250, 0.878), rgba(16, 16, 26, 0.839));
-  --dock-hair: light-dark(#e3e4e8, rgba(234, 226, 232, 0.141));
+  --dock: light-dark(rgba(255, 253, 250, 0.800), rgba(16, 16, 26, 0.761));
+  --dock-hair: light-dark(#e3e4e8, rgba(234, 226, 232, 0.165));
 }
 
 /* ---- Sanzo Wada: Spring Breeze (light) / Evening Washi (dark); follows tab and weather ---- */
 :root[data-palette="sanzo-wada"] {
   --bg-light: #faf8f3;
-  --blob-1-light: #c6e3a6; --blob-2-light: #fac8aa; --blob-3-light: #b9e3d5;
-  --a1-light: 0.50; --a2-light: 0.46; --a3-light: 0.42;
+  --blob-1-light: #c0e09c; --blob-2-light: #f8c2a2; --blob-3-light: #b2e0d0;
+  --a1-light: 0.58; --a2-light: 0.54; --a3-light: 0.50;
 
-  --bg-dark: #161410;
-  --blob-1-dark: #4a5230; --blob-2-dark: #7a4a32; --blob-3-dark: #3a5244;
-  --a1-dark: 0.36; --a2-dark: 0.25; --a3-dark: 0.26;
+  --bg-dark: #15130f;
+  --blob-1-dark: #586238; --blob-2-dark: #8c553a; --blob-3-dark: #426150;
+  --a1-dark: 0.48; --a2-dark: 0.36; --a3-dark: 0.38;
 
-  --surface: light-dark(rgba(255, 253, 249, 0.859), rgba(31, 29, 23, 0.651));
-  --border: light-dark(#e6dfd1, rgba(235, 221, 200, 0.161));
+  --surface: light-dark(rgba(255, 253, 249, 0.808), rgba(31, 29, 23, 0.600));
+  --border: light-dark(#e6dfd1, rgba(235, 221, 200, 0.180));
   --user-bg-light: #edf3e4;
   --user-bg-dark: #2c2c1f;
   --user-border: light-dark(#d5e2c4, #4c4a33);
@@ -169,22 +169,22 @@
   --ctx-start: light-dark(#2a9d8f, #6ab89a);
   --ctx-end: light-dark(#2a9d8f, #6ab89a);
   --track: light-dark(#e8e2d5, #2c2a22);
-  --dock: light-dark(rgba(255, 253, 249, 0.878), rgba(24, 21, 16, 0.839));
-  --dock-hair: light-dark(#e6dfd1, rgba(235, 221, 200, 0.141));
+  --dock: light-dark(rgba(255, 253, 249, 0.800), rgba(24, 21, 16, 0.761));
+  --dock-hair: light-dark(#e6dfd1, rgba(235, 221, 200, 0.165));
 }
 
 /* ---- Studio: Pearl (light) / Obsidian (dark) ---- */
 :root[data-palette="studio"] {
   --bg-light: #eceef2;
-  --blob-1-light: #cde7e3; --blob-2-light: #f0e3c8; --blob-3-light: #d6dbee;
-  --a1-light: 0.25; --a2-light: 0.22; --a3-light: 0.24;
+  --blob-1-light: #c0e2dd; --blob-2-light: #edddc0; --blob-3-light: #cbd3ec;
+  --a1-light: 0.42; --a2-light: 0.38; --a3-light: 0.40;
 
-  --bg-dark: #0d1015;
-  --blob-1-dark: #1a5876; --blob-2-dark: #5e4b2b; --blob-3-dark: #3a3a7a;
-  --a1-dark: 0.32; --a2-dark: 0.22; --a3-dark: 0.26;
+  --bg-dark: #0c1016;
+  --blob-1-dark: #20688c; --blob-2-dark: #6e5632; --blob-3-dark: #46468c;
+  --a1-dark: 0.46; --a2-dark: 0.34; --a3-dark: 0.38;
 
-  --surface: light-dark(rgba(243, 245, 248, 0.902), rgba(20, 24, 32, 0.690));
-  --border: light-dark(#d5dae3, rgba(226, 230, 237, 0.141));
+  --surface: light-dark(rgba(243, 245, 248, 0.831), rgba(20, 24, 32, 0.620));
+  --border: light-dark(#d5dae3, rgba(226, 230, 237, 0.165));
   --user-bg-light: #dcebe9;
   --user-bg-dark: #14262f;
   --user-border: light-dark(#bbd9d5, #244556);
@@ -207,8 +207,8 @@
   --ctx-start: light-dark(#0d9488, #2bc4e4);
   --ctx-end: light-dark(#0d9488, #2bc4e4);
   --track: light-dark(#dadfe8, #202733);
-  --dock: light-dark(rgba(243, 245, 248, 0.878), rgba(15, 18, 24, 0.851));
-  --dock-hair: light-dark(#d5dae3, rgba(226, 230, 237, 0.141));
+  --dock: light-dark(rgba(243, 245, 248, 0.800), rgba(15, 18, 24, 0.761));
+  --dock-hair: light-dark(#d5dae3, rgba(226, 230, 237, 0.165));
 }
 
 /* ---- Sanzo Wada 4-tab x 6-weather aurora (dark: WadaVol2, light: ThemeSpec tabBlobs + TINT/BASE_MIX/BLOB_MIX) ---- */

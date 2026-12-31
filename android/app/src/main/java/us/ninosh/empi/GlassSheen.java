@@ -12,10 +12,10 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
- * The light on a glass card, painted over its content as a foreground (it takes no room, so nothing moves): a white sheen
- * fading down from the top edge, and a one-pixel specular rim that is brightest at the top left and gone by the bottom right,
- * as pi-dash's Glass.kt draws it. `strength` scales both, so a card with a warning border gets a quieter rim. A theme's dark
- * variant uses {@link #soft}: the same light at about 0.05 for the wash and 0.16 for the rim, so a dark card is lit, not frosted.
+ * The light on a frosted glass card or pill, painted over its content as a foreground (it takes no room, so nothing moves):
+ * a subtle frost wash fading down from the top edge, and a crisp specular hairline rim that catches the light along the top
+ * and bottom edges while softening on the sides (like iOS/liquid frosted glass). `strength` scales both, so a card with a
+ * warning border gets a quieter rim.
  */
 final class GlassSheen extends Drawable {
     private final float radius;
@@ -28,12 +28,12 @@ final class GlassSheen extends Drawable {
     private final RectF box = new RectF();
 
     GlassSheen(float radiusPx, float rimWidthPx, float strength) {
-        this(radiusPx, rimWidthPx, strength, 0.10f, 0.42f);
+        this(radiusPx, rimWidthPx, strength, 0.14f, 0.56f);
     }
 
-    /** The quiet sheen of a theme's dark variant. */
+    /** The refined frosted glass sheen for theme variants: luminous top/bottom edges with a gentle veil. */
     static GlassSheen soft(float radiusPx, float rimWidthPx, float strength) {
-        return new GlassSheen(radiusPx, rimWidthPx, strength, 0.05f, 0.16f);
+        return new GlassSheen(radiusPx, rimWidthPx, strength, 0.08f, 0.36f);
     }
 
     private GlassSheen(float radiusPx, float rimWidthPx, float strength, float washAlpha, float rimAlpha) {
@@ -52,10 +52,26 @@ final class GlassSheen extends Drawable {
 
     @Override
     protected void onBoundsChange(Rect b) {
-        // the sheen covers the top third of the card, so a tall card's text is not veiled
-        float fade = Math.min(b.height() * 0.34f, radius * 4);
-        sheen.setShader(new LinearGradient(0, b.top, 0, b.top + fade, white(washAlpha * strength), white(0f), Shader.TileMode.CLAMP));
-        rim.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom, new int[] {white(rimAlpha * strength), white(rimAlpha * 0.24f * strength), white(rimAlpha * 0.05f * strength)}, new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        // Subtle frosted mist fading from the top edge and a gentle lower bounce.
+        float h = Math.max(1f, b.height());
+        sheen.setShader(new LinearGradient(
+            0, b.top, 0, b.bottom,
+            new int[] {white(washAlpha * strength), white(washAlpha * 0.25f * strength), white(0f), white(washAlpha * 0.18f * strength)},
+            new float[] {0f, Math.min(0.32f, (radius * 2.5f) / h), 0.72f, 1f},
+            Shader.TileMode.CLAMP
+        ));
+        // Liquid-glass specular rim: crisp white at the top edge, soft translucent sides, bright catch-light at the bottom.
+        rim.setShader(new LinearGradient(
+            0, b.top, 0, b.bottom,
+            new int[] {
+                white(rimAlpha * strength),
+                white(rimAlpha * 0.22f * strength),
+                white(rimAlpha * 0.14f * strength),
+                white(rimAlpha * 0.58f * strength)
+            },
+            new float[] {0f, 0.28f, 0.72f, 1f},
+            Shader.TileMode.CLAMP
+        ));
         float inset = rimWidth / 2f;
         box.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
     }
@@ -65,7 +81,7 @@ final class GlassSheen extends Drawable {
         Rect b = getBounds();
         if (b.isEmpty()) return;
         c.drawRoundRect(box, radius, radius, sheen);
-        c.drawRoundRect(box, radius - rimWidth / 2f, radius - rimWidth / 2f, rim);
+        c.drawRoundRect(box, Math.max(0f, radius - rimWidth / 2f), Math.max(0f, radius - rimWidth / 2f), rim);
     }
 
     @Override
