@@ -12,7 +12,6 @@
 .console-run header code { color: var(--hue); font-weight: 600; }
 .console-run .run-label { color: var(--hue); }
 .console-run .out-status:not(:empty) { color: var(--hue); }
-.console-run .mark-chip button:first-child { background: color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent); }
 .console-input input[type="text"], .find-bar input { border-color: color-mix(in oklab, var(--accent-text) calc(45% * var(--k, 1)), transparent); }
 .console-input .attach-btn { background: color-mix(in oklab, var(--accent-2) calc(23% * var(--k, 1)), transparent); border-color: color-mix(in oklab, var(--accent-2) calc(55% * var(--k, 1)), transparent); }
 .console-files button:nth-child(odd) span:first-child { color: var(--accent-text); }

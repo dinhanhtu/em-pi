@@ -1,4 +1,4 @@
-/* Colour for the Sessions list: each card.s left edge follows its agent (the chip hues from paneColor.css), open ones get a green edge, and day headings and the summary line pick up the accent. */
+/* Colour for the Sessions list: each card's left edge follows its agent (the chip hues from paneColor.css), open ones get a green edge, and day headings and the summary line pick up the accent. */
 .card[data-agent] { --hue: var(--accent-text); }
 .card[data-agent="claude"] { --hue: light-dark(#8a5a0f, #ffc94d); }
 .card[data-agent="agy"] { --hue: light-dark(#34509b, #b4c6ff); }
@@ -6,7 +6,7 @@
   box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 .card[data-agent]:has(.chip.open) { --hue: var(--ok); }
-.chip.open { background: color-mix(in oklab, var(--ok) calc(30% * var(--k, 1)), transparent); font-weight: 600; }
+.chip.open { font-weight: 600; }
 .sessions-sum.day-head { color: var(--accent-text); }
 .sessions-sum.day-head::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--accent-grad); }
 .open-pane { background: color-mix(in oklab, var(--ok) calc(23% * var(--k, 1)), transparent); border-color: color-mix(in oklab, var(--ok) calc(60% * var(--k, 1)), transparent); }

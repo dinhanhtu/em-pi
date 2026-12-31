@@ -1,4 +1,4 @@
-/* Colour for the Tasks page: feature groups take turns in four Wada hues (edge, tint and count chip), and each task's status chip has its own colour. */
+/* Colour for the Tasks page: feature groups take turns in four Wada hues (edge and count chip), and each task's status chip has its own colour. */
 .feature { --hue: var(--accent-text); }
 .feature:nth-of-type(4n+2) { --hue: light-dark(#1b7c83, #6df0e4); }
 .feature:nth-of-type(4n+3) { --hue: light-dark(#8a5a0f, #ffc94d); }
@@ -6,8 +6,8 @@
 .feature {
   box-shadow: inset 4px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
-.feature > summary .chip { background: color-mix(in oklab, var(--hue) calc(34% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }
-.task-wrap .chip { --tone: var(--muted); background: color-mix(in oklab, var(--tone) calc(30% * var(--k, 1)), transparent); color: var(--tone); font-weight: 600; }
+.feature > summary .chip { color: var(--hue); font-weight: 600; }
+.task-wrap .chip { --tone: var(--muted); color: var(--tone); font-weight: 600; }
 .task-wrap .chip[data-status="todo"] { --tone: light-dark(#1b7c83, #6df0e4); }
 .task-wrap .chip[data-status="in-progress"] { --tone: light-dark(#34509b, #b4c6ff); }
 .task-wrap .chip[data-status="blocked"] { --tone: var(--warn); }

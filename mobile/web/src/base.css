@@ -190,7 +190,7 @@ a { color: var(--accent-text); }
 }
 .bottom-nav a { position: relative; flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 18px; color: var(--muted); text-decoration: none; font-size: 11px; transition: color 150ms ease, background-color 150ms ease; }
 .bottom-nav a svg { width: 22px; height: 22px; }
-.bottom-nav a[aria-current="page"] { color: var(--accent-text); font-weight: 700; background: color-mix(in srgb, var(--accent-text) 16%, transparent); }
+.bottom-nav a[aria-current="page"] { color: var(--accent-text); font-weight: 700; }
 /* The amber disc of the native tab badge. */
 .bottom-nav .count { position: absolute; top: 4px; left: calc(50% + 6px); background: #ffc94d; color: #1b1300; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 16px; min-width: 16px; padding: 0 4px; text-align: center; }
 .notice { color: var(--muted); text-align: center; padding: 32px 8px; }

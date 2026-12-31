@@ -1,18 +1,18 @@
-/* Colour for the Panes list: a card shows its pane's state at the left edge, agent chips each get a hue, and the filter chips carry a faint tint. Needs-you cards keep the stronger .attention treatment from components.css. */
+/* Colour for the Panes list: a card shows its pane's state at the left edge, agent chips each get a hue, and the filter chips get a tinted outline. Needs-you cards keep the stronger .attention treatment from components.css. */
 .card:not(.attention):not(.failed):has(.chip.idle) { --state: var(--ok); }
 .card:not(.attention):not(.failed):has(.chip.working) { --state: var(--bad); }
 .card[class]:not(.attention):not(.failed):has(.chip.idle, .chip.working) {
   box-shadow: inset 4px 0 0 color-mix(in oklab, var(--state) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight);
 }
 
-.chip.idle { background: var(--ready, color-mix(in oklab, var(--ok) calc(30% * var(--k, 1)), transparent)); color: var(--ready-ink, var(--ok)); }
-.chip.working { background: var(--busy, color-mix(in oklab, var(--bad) calc(27% * var(--k, 1)), transparent)); color: var(--busy-ink, var(--bad)); }
-.chip.agent { --hue: var(--accent-text); background: color-mix(in oklab, var(--hue) calc(30% * var(--k, 1)), transparent); color: var(--hue); font-weight: 600; }
+.chip.idle { color: var(--ready-ink, var(--ok)); }
+.chip.working { color: var(--busy-ink, var(--bad)); }
+.chip.agent { --hue: var(--accent-text); color: var(--hue); font-weight: 600; }
 .chip.agent[data-agent="claude"] { --hue: light-dark(#8a5a0f, #ffc94d); }
 .chip.agent[data-agent="agy"] { --hue: light-dark(#34509b, #b4c6ff); }
 
 .chips.scroll-row .chip-btn:not([aria-pressed="true"]), .project-chips .chip-btn:not([aria-pressed="true"]) {
-  background: var(--pill-off, color-mix(in oklab, var(--accent) calc(23% * var(--k, 1)), transparent));
+  background: transparent;
   border-color: var(--pill-off-border, color-mix(in oklab, var(--accent-text) calc(45% * var(--k, 1)), transparent));
   color: var(--pill-off-ink, inherit);
 }
