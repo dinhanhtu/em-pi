@@ -8,7 +8,7 @@
 .git-sync button { color: var(--hue); background: color-mix(in oklab, var(--hue) calc(23% * var(--k, 1)), transparent); border-color: color-mix(in oklab, var(--hue) calc(55% * var(--k, 1)), transparent); }
 .git-section { padding: 8px 12px; border-radius: var(--radius); box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent-2) calc(100% * var(--k, 1)), transparent), var(--shadow-card), var(--glass-highlight); }
 .git-section-head h2 { color: var(--accent-text); }
-.git-letter { --tone: var(--warn); width: 24px; border-radius: 6px; background: color-mix(in oklab, var(--tone) calc(30% * var(--k, 1)), transparent); color: var(--tone); }
+.git-letter { --tone: var(--warn); width: 24px; border-radius: 6px; color: var(--tone); }
 .git-letter.l-A { --tone: var(--ok); }
 .git-letter.l-D, .git-letter.l-U { --tone: var(--bad); }
 .git-letter.l-R, .git-letter.l-C { --tone: light-dark(#34509b, #b4c6ff); color: var(--tone); }
@@ -27,8 +27,8 @@
 .git-branch[aria-current="true"] { background: color-mix(in oklab, var(--accent) calc(35% * var(--k, 1)), transparent); border-color: var(--accent-text); font-weight: 600; }
 .git-note { background: color-mix(in oklab, var(--ok) calc(23% * var(--k, 1)), transparent); border-radius: 10px; }
 
-/* Docs tab: file rows take turns in four hues; an open document gets hued headings, a tinted table head, accent quote and list marks, and an edge stripe on code blocks. */
-.git-file:has(> .doc-row) { --hue: var(--accent-text); padding-left: 10px; box-shadow: inset 3px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent); background-image: linear-gradient(120deg var(--in-oklab), color-mix(in oklab, var(--hue) calc(16% * var(--k, 1)), transparent), transparent 55%); }
+/* Docs tab: file rows take turns in four hues (edge stripe only); an open document gets hued headings, a tinted table head, accent quote and list marks, and an edge stripe on code blocks. */
+.git-file:has(> .doc-row) { --hue: var(--accent-text); padding-left: 10px; box-shadow: inset 3px 0 0 color-mix(in oklab, var(--hue) calc(100% * var(--k, 1)), transparent); }
 .git-file:has(> .doc-row):nth-of-type(4n+2) { --hue: light-dark(#1b7c83, #6df0e4); }
 .git-file:has(> .doc-row):nth-of-type(4n+3) { --hue: light-dark(#8a5a0f, #ffc94d); }
 .git-file:has(> .doc-row):nth-of-type(4n+4) { --hue: light-dark(#34509b, #b4c6ff); }
