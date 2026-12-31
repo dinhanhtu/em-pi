@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 
@@ -108,7 +109,11 @@ final class ExplorerLists {
             drawChips();
             drawChanged();
         }));
-        if (sortable) chips.addView(UiKit.button(host, p, "Sort: " + order.get(), UiKit.PLAIN, v -> hooks.sort()), UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
+        if (sortable) {
+            Button sort = UiKit.button(host, p, "Sort: " + order.get(), UiKit.PLAIN, v -> hooks.sort());
+            UsageTouch.named(sort, "Sort");
+            chips.addView(sort, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
+        }
         chips.addView(UiKit.button(host, p, "Newest" + (newestOpen ? " \u25b4" : " \u25be"), UiKit.PLAIN, v -> {
             newestOpen = !newestOpen;
             newestRows.removeAllViews();

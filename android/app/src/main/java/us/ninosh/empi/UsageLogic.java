@@ -14,6 +14,8 @@ final class UsageLogic {
     private static final Pattern PATH_LIKE = Pattern.compile("[/\\\\@]|\\w\\.\\w|^\\.\\w");
     /** Only plain words (after an optional "+ ") and counts read as a label; a pane name, path or number-first counter is data. */
     private static final Pattern LABEL_TEXT = Pattern.compile("^(\\+ )?[A-Za-z][A-Za-z0-9 ']*[?\u2026]?$");
+    /** Arrows and chevrons around a button's word: they say "back" or "open/closed" and would otherwise make the whole text read as data. */
+    private static final Pattern EDGE_GLYPHS = Pattern.compile("^[\\s\u2039\u203a\u2190\u2192\u25b4\u25be\u25b2\u25bc\u25b8]+|[\\s\u2039\u203a\u2190\u2192\u25b4\u25be\u25b2\u25bc\u25b8]+$");
     private static final Pattern ID_SEGMENT = Pattern.compile("/[^/]*\\d[^/]*(?=/|$)");
     /** Answers the app asks for and handles itself (an agent that is busy, a pane or session that is gone): same list as the web's. */
     private static final Pattern EXPECTED = Pattern.compile("^(POST /api/panes/[^/]+/(detect-account|pin-account|compact|model) 409|POST /api/panes/[^/]+/remove 404|GET /api/panes/[^/]+/(session|screen|ghost|approval|account|console|console/badge|explorer/file) 404|GET /api/panes/[^/]+/(ask|account) 403|GET /api/sessions/[^/]+ 404|POST /api/gates/[^/]+/answer 409|POST /api/panes/[^/]+/approval 409|POST /api/panes/[^/]+/ask 410)$");
@@ -34,7 +36,7 @@ final class UsageLogic {
         if (track != null && !track.trim().isEmpty()) return cut(track.trim(), 60);
         String named = scrub(description == null ? "" : description);
         if (!named.isEmpty()) return cut(named, 60);
-        String plain = text == null ? "" : text.replaceAll("\\s+", " ").trim();
+        String plain = text == null ? "" : EDGE_GLYPHS.matcher(text.replaceAll("\\s+", " ")).replaceAll("");
         if (!plain.isEmpty() && plain.length() <= SHORT && LABEL_TEXT.matcher(plain).matches()) return plain;
         return kind;
     }

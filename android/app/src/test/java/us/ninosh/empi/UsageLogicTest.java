@@ -19,6 +19,10 @@ public class UsageLogicTest {
         assertEquals("Smaller text", UsageLogic.tapLabel(null, "Smaller text", "A\u2212", "Button"));
         assertEquals("Show 3 older", UsageLogic.tapLabel(null, "", "Show 3 older", "Button"));
         assertEquals("+ Add pane", UsageLogic.tapLabel(null, null, "+ Add pane", "Button"));
+        assertEquals("Back", UsageLogic.tapLabel(null, null, "\u2039 Back", "Button"));
+        assertEquals("More", UsageLogic.tapLabel(null, null, "More \u25be", "Button"));
+        assertEquals("Changed 3", UsageLogic.tapLabel(null, null, "Changed 3 \u25b4", "Button"));
+        assertEquals("Button", UsageLogic.tapLabel(null, null, "\u2039 ~/Develop/em-pi", "Button"));
     }
 
     @Test
