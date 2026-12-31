@@ -291,6 +291,7 @@ final class LensBubble {
                 .setCornerRadius(h / 2f)
                 .setInitialZoom(zoom)
                 .setElevation(UiKit.dp(host, 10))
+                .setOverlay(new LensGlass(host.getResources().getDisplayMetrics().density))
                 .build();
             magnifierWidth = pill.getWidth();
         }
