@@ -52,7 +52,7 @@ final class StatsQuota {
                 String key = w.isNull("label") ? w.optString("key") : w.optString("label");
                 if ("Monthly Credits".equalsIgnoreCase(key)) key = "Monthly";
                 String figure = (rem < 10 ? String.format(java.util.Locale.ROOT, "%.1f", rem) : String.valueOf(Math.round(rem))) + "%";
-                box.addView(PaneHeadMeter.row(host, p, key, rem, PaneHeadFormat.quotaTone(rem), figure, StatsLogic.paceDetail(w, resets, now), true));
+                box.addView(PaneHeadMeter.row(host, p, key, rem, PaneHeadFormat.quotaTone(rem), figure, StatsLogic.paceDetail(w, resets, now)));
                 String shares = StatsLogic.paceShares(w);
                 if (shares != null) {
                     TextView sv = UiKit.text(host, shares, 11, p.muted, false);

@@ -15,11 +15,6 @@ final class PaneHeadMeter {
 
     /** `fill` is the percent to colour (null: no bar, `figure` says it all); `reset` is "" or "resets in 2h 10m". */
     static View row(Context ctx, Palette p, String key, Double fill, int tone, String figure, String reset) {
-        return row(ctx, p, key, fill, tone, figure, reset, false);
-    }
-
-    /** `fadeTip` dissolves the bar's colour towards its rounded end, so the end's outline does not read as a hard line. */
-    static View row(Context ctx, Palette p, String key, Double fill, int tone, String figure, String reset, boolean fadeTip) {
         LinearLayout col = UiKit.column(ctx);
         LinearLayout row = UiKit.row(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -32,23 +27,14 @@ final class PaneHeadMeter {
             int ground = p.theme != null ? p.theme.track : p.border;
             track.setBackground(UiKit.shape(ctx, ground, ground, 0, 999));
             View bar = new View(ctx);
-            boolean themed = p.theme != null && tone != PaneHeadFormat.BAD && tone != PaneHeadFormat.WARN;
-            int tint = tone == PaneHeadFormat.BAD ? p.bad : tone == PaneHeadFormat.WARN ? p.warn : p.ok;
-            int from = themed ? p.theme.ctxStart : tint;
-            int to = themed ? p.theme.ctxEnd : tint;
-            if (fadeTip) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[] {from, to, (to & 0x00FFFFFF) | 0x33000000});
-                g.setCornerRadius(UiKit.dp(ctx, 999));
-                bar.setBackground(g);
-            } else if (themed) {
+            if (p.theme != null && tone != PaneHeadFormat.BAD && tone != PaneHeadFormat.WARN) {
                 // a healthy bar takes the theme's own gradient
                 android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[] {from, to});
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[] {p.theme.ctxStart, p.theme.ctxEnd});
                 g.setCornerRadius(UiKit.dp(ctx, 999));
                 bar.setBackground(g);
             } else {
-                bar.setBackground(UiKit.shape(ctx, tint, 0, 0, 999));
+                bar.setBackground(UiKit.shape(ctx, tone == PaneHeadFormat.BAD ? p.bad : tone == PaneHeadFormat.WARN ? p.warn : p.ok, 0, 0, 999));
             }
             track.addView(bar, new LinearLayout.LayoutParams(0, UiKit.dp(ctx, 8), share));
             track.addView(new View(ctx), new LinearLayout.LayoutParams(0, UiKit.dp(ctx, 8), Math.max(0, 100 - share)));
