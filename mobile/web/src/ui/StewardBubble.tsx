@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePoll } from "../hooks.ts";
 import { consoleHash, globalConsoleHash, go, terminalHash } from "../router.ts";
+import { rexPane } from "../logic.ts";
 import { deskGlance, deskSummary } from "../stewardLogic.ts";
 import type { GateItem, Pane, Route } from "../types.ts";
 import { StewardIcon } from "./icons.tsx";
@@ -73,7 +74,8 @@ export function StewardBubble({ panes, route }: { panes: Pane[]; route: Route })
           <header className="steward-sheet-head">
             <h2>Steward</h2>
             <button className="chip-btn" data-track="Steward console" onClick={() => to(paneId ? consoleHash(paneId) : globalConsoleHash)}>Console</button>
-            {paneId && <button className="chip-btn" data-track="Steward terminal" onClick={() => to(terminalHash(paneId))}>Terminal</button>}
+            {/* a rex block has no tmux session, so the browser terminal refuses it */}
+            {paneId && !rexPane(paneId) && <button className="chip-btn" data-track="Steward terminal" onClick={() => to(terminalHash(paneId))}>Terminal</button>}
             <button className="icon-btn" aria-label="Close the steward" onClick={() => setOpen(false)}>{"\u00d7"}</button>
           </header>
           <div className="steward-sheet-body">
