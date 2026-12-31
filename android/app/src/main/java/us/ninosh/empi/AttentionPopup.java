@@ -32,7 +32,7 @@ final class AttentionPopup {
         /** The panes the list shows, in its order, that an agent runs in. */
         List<String> walk();
 
-        /** Shows the pane in the dashboard. */
+        /** Shows the pane's own page. */
         void open(String id);
 
         /** Something was sent or answered: read the list again now. */
@@ -203,7 +203,7 @@ final class AttentionPopup {
         String after = PaneWalk.neighbour(walk, id, 1);
         if (before != null) tools.addView(tool("\u2039 Previous", "Previous pane", v -> step(-1)));
         if (after != null) tools.addView(tool("Next \u203a", "Next pane", v -> step(1)));
-        tools.addView(tool("Open", "Open the pane in the dashboard", v -> {
+        tools.addView(tool("Open", "Open the pane page", v -> {
             String open = id;
             dismiss();
             cb.open(open);

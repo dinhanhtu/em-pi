@@ -19,12 +19,12 @@ takes deep links). Its tabs:
   the same, `ComposeCheck`, `ComposeCheckView`, and so do the ask form's text and Other boxes, the ask deck's note box and the
   gate's text box, the queue form's "Message to send later" box, the console's answer box, the steward's question box, the saved message editor, the steward's report-focus setting, the Git commit message, the Routines "Say what it should do" box and the Monitor's "Talk about the plan" box, and the Sessions, Alerts, Tasks and Projects search boxes (`GhostBox.checked`, `SearchBox.checked`, `ComposeCheckView.under`; a fix that would pass a box's length limit is refused and the draft stays); "tell raspberry
   to run the tests" goes to that pane instead of this one, at once or after a Yes, `ComposeForward`) and Pin /
-  Name / Close. Tap a card's head to open the pane in the dashboard. Speak reads with the host's natural voice when the
+  Name / Close. Tap a card's head to open the pane page. Speak reads with the host's natural voice when the
   server has one (`/api/tts`), else the device voice; the steward reads through the same speaker. Tap the "waiting" /
   "needs approval" chip for the full-screen attention popup (approval, question, the reply, a message box with its own
   draft); its arrows and a sideways swipe walk the list, and "Next after send" goes on to the next pane after an answer.
   Tap a card's name to open the pane page natively (`PaneScreen`): the head with the state chip and the More tray
-  (Next opens the dashboard; Console, Git and Explorer are native), the transcript with markdown, pictures an agent's reply names (a path on the host, as on the web; a web address stays a
+  (Next walks to the neighbouring pane; Console, Git and Explorer are native), the transcript with markdown, pictures an agent's reply names (a path on the host, as on the web; a web address stays a
   link), a project path an agent's reply names (relative to the project, in `code` or plain words) opens in the pane's Explorer on a tap, tool-call groups, Pin / Unpin under a message, result or diff, the Pinned list of the session, search and
   the sticky Session/Top bar (tap a sub-agent in it, or the parent line of a sub-agent, to read that session with a Back
   link; Select text pauses the page so the phone's handles pick text, and Copy all takes every message shown), the steward status line, the message box and, for a shell pane, the terminal view with

@@ -126,6 +126,7 @@ final class OsNoticesView {
             });
             row.addView(box);
             card.setOnClickListener(v -> box.performClick());
+            UsageTouch.named(card, "Select a notice");
         } else {
             card.setAlpha(0.6f);
         }

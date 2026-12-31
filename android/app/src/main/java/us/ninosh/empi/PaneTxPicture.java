@@ -147,6 +147,7 @@ final class PaneTxPicture {
         bar.addView(close, UiKit.lp(-2, -2, UiKit.dp(host, 6), 0, 0, 0));
         root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         root.setOnClickListener(v -> d.dismiss());
+        UsageTouch.named(root, "Close the image viewer by tapping it");
         d.setContentView(root);
         d.show();
         load(host, url, FULL_EDGE, bmp -> {
