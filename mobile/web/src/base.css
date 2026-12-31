@@ -27,7 +27,7 @@
   --screen-fg: light-dark(#1a1a1a, #d8dee6);
   --screen-bg: light-dark(rgba(250, 251, 252, 0.84), rgba(8, 11, 15, 0.78));
   --glass-blur: none;
-  --bar-blur: blur(20px) saturate(1.5);
+  --bar-blur: none;
   --glass-highlight: none;
   --shadow-card: none;
   --ok: light-dark(#1a7444, #5fd391); /* Diamine Green, Green */
@@ -86,7 +86,6 @@
     --surface: light-dark(rgba(255, 255, 255, 0.94), rgba(20, 27, 36, 0.94));
     --surface-bar: light-dark(rgba(247, 250, 252, 0.96), rgba(13, 18, 25, 0.96));
     --surface-overlay: light-dark(#eef2f3, #0d1219);
-    --bar-blur: none;
   }
 }
 @media (forced-colors: active) {
@@ -95,7 +94,7 @@
     --surface-2: ButtonFace; --surface-hover: ButtonFace; --input-bg: Field;
     --border: CanvasText; --border-strong: CanvasText; --text: CanvasText; --muted: GrayText;
     --accent: Highlight; --accent-fg: HighlightText; --accent-text: LinkText;
-    --backdrop: none; --glass-blur: none; --bar-blur: none; --shadow-card: none; --glass-highlight: none; --glow: none;
+    --backdrop: none; --glass-blur: none; --shadow-card: none; --glass-highlight: none; --glow: none;
   }
 }
 
