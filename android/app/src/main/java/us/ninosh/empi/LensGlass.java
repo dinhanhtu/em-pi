@@ -1,5 +1,6 @@
 package us.ninosh.empi;
 
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
@@ -11,8 +12,15 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
-/** What the lens wears: a bright rim with a soft glow inside it, a curved sheen over the right side, and a glint on the top and bottom edge, as a pane of glass. */
+/** What the lens wears, matching the web lens: a bright rim and blue ring with a soft glow inside them, a curved sheen over the right side, and a glint on the top and bottom edge, as a pane of glass. */
 final class LensGlass extends Drawable {
+    // The web lens's blue glass: the same colours as `.lens-pill::before` and `::after` in lens.css.
+    private static final int SHEEN_FROM = 0x42_96B9FF;
+    private static final int SHEEN_TO = 0x0A_96B9FF;
+    private static final int GLOW = 0x61_82AAFF;
+    private static final int RING = 0x47_6E96E6;
+    private static final int RIM = 0xD9_FFFFFF;
+
     private final float density;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -31,22 +39,39 @@ final class LensGlass extends Drawable {
         pane.addRoundRect(r, radius, radius, Path.Direction.CW);
         c.clipPath(pane);
 
-        // The sheen: the left edge of a big ellipse sweeping across, lighter at its edge.
+        // The sheen: the left edge of a big ellipse sweeping across, lighter at its edge. The gradient runs at 100 degrees
+        // across the ellipse's box, as the web lens's CSS does.
         RectF sweep = new RectF(w * 0.42f, -h * 0.7f, w * 0.42f + w * 1.3f, -h * 0.7f + h * 2.8f);
+        double angle = Math.toRadians(100);
+        float dx = (float) Math.sin(angle);
+        float dy = (float) -Math.cos(angle);
+        float half = (Math.abs(sweep.width() * dx) + Math.abs(sweep.height() * dy)) / 2f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(sweep.left, 0, sweep.left + w * 0.5f, h, 0x33FFFFFF, 0x08FFFFFF, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(sweep.centerX() - dx * half, sweep.centerY() - dy * half, sweep.centerX() + dx * half, sweep.centerY() + dy * half, SHEEN_FROM, SHEEN_TO, Shader.TileMode.CLAMP));
         c.drawOval(sweep, paint);
-
-        // The glow inside the rim, then the rim itself.
         paint.setShader(null);
+
+        // The glow inside the rim: the blurred shadow of everything outside the pane, falling inward over 18 dp.
+        Path outside = new Path();
+        float reach = 40 * density;
+        outside.addRect(r.left - reach, r.top - reach, r.right + reach, r.bottom + reach, Path.Direction.CW);
+        outside.addRoundRect(r, radius, radius, Path.Direction.CW);
+        outside.setFillType(Path.FillType.EVEN_ODD);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(GLOW);
+        paint.setMaskFilter(new BlurMaskFilter(15 * density, BlurMaskFilter.Blur.NORMAL));
+        c.drawPath(outside, paint);
+        paint.setMaskFilter(null);
+
+        // Then a 2 dp blue ring and the 1 dp bright rim over its outer half.
         paint.setStyle(Paint.Style.STROKE);
-        float glow = 14 * density;
-        paint.setStrokeWidth(glow);
-        paint.setColor(0x24FFFFFF);
-        c.drawRoundRect(new RectF(r.left + glow / 2, r.top + glow / 2, r.right - glow / 2, r.bottom - glow / 2), radius - glow / 2, radius - glow / 2, paint);
-        float rim = Math.max(1f, density);
+        float ring = 2 * density;
+        paint.setStrokeWidth(ring);
+        paint.setColor(RING);
+        c.drawRoundRect(new RectF(r.left + ring / 2, r.top + ring / 2, r.right - ring / 2, r.bottom - ring / 2), radius - ring / 2, radius - ring / 2, paint);
+        float rim = density;
         paint.setStrokeWidth(rim);
-        paint.setColor(0x99FFFFFF);
+        paint.setColor(RIM);
         c.drawRoundRect(new RectF(r.left + rim / 2, r.top + rim / 2, r.right - rim / 2, r.bottom - rim / 2), radius - rim / 2, radius - rim / 2, paint);
 
         // The glints sit on the edge, stretched along it.
