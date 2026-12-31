@@ -1,6 +1,6 @@
 import { useStoredFlag } from "../hooks.ts";
 import { etaLabel, quotaTone, quotaWorst, resetLabel, timeAgo } from "../logic.ts";
-import type { QuotaWindow } from "../types.ts";
+import type { Quota, QuotaWindow } from "../types.ts";
 import { ChevronIcon } from "./icons.tsx";
 import { useQuota } from "./useQuota.ts";
 
@@ -31,7 +31,24 @@ export function Meter({ w }: { w: QuotaWindow }) {
   );
 }
 
-/** The Stats detail behind the bottom QuotaBar: a summary line that opens to every meter and reset time. Stats exists to read the quota, so it starts open. */
+/** Every provider's meters with pace and reset time: the open part of the Stats strip and of the top quota bar. */
+export function QuotaRows({ providers }: { providers: Quota["providers"] }) {
+  return (
+    <div className="quota-body">
+      {providers.filter((p) => p.windows.length > 0).map((p) => (
+        <div className="quota-row" key={p.id}>
+          <span className="quota-name">
+            {p.label}
+            {p.staleAt !== undefined && <span className="quota-old" title="omp cannot read this plan now; these are the last numbers it saw">stale · read {timeAgo(p.staleAt * 1000)} ago</span>}
+          </span>
+          {p.windows.map((w) => <Meter key={w.key} w={w} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The Stats detail behind the top QuotaBar: a summary line that opens to every meter and reset time. Stats exists to read the quota, so it starts open. */
 export function QuotaStrip() {
   const { data } = useQuota();
   const [open, setOpen] = useStoredFlag("em-pi.quota.open.stats", true);
@@ -55,19 +72,7 @@ export function QuotaStrip() {
         </span>
         <ChevronIcon up={open} />
       </button>
-      {open && (
-        <div className="quota-body">
-          {data.providers.filter((p) => p.windows.length > 0).map((p) => (
-            <div className="quota-row" key={p.id}>
-              <span className="quota-name">
-                {p.label}
-                {p.staleAt !== undefined && <span className="quota-old" title="omp cannot read this plan now; these are the last numbers it saw">stale · read {timeAgo(p.staleAt * 1000)} ago</span>}
-              </span>
-              {p.windows.map((w) => <Meter key={w.key} w={w} />)}
-            </div>
-          ))}
-        </div>
-      )}
+      {open && <QuotaRows providers={data.providers} />}
       {age !== null && age > 300000 && <div className="quota-stale">Quota cache is {timeAgo(data.fetchedAt! * 1000)} old</div>}
     </section>
   );
