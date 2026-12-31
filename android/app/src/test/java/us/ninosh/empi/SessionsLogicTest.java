@@ -114,4 +114,16 @@ public class SessionsLogicTest {
         assertEquals("just now", PaneTxSubs.small(rows.get(0), now));
         assertTrue(PaneTxSubs.small(rows.get(1), now).startsWith("2h ago"));
     }
+
+    @Test
+    public void aPreviewTakesTheNewestPromptAndReplyAndSkipsToolsAndBlanks() throws Exception {
+        String page = "{\"entries\":[{\"kind\":\"user\",\"text\":\"old\"},{\"kind\":\"user\",\"text\":\"fix it\"},{\"kind\":\"assistant\",\"text\":\"done\"},{\"kind\":\"tool\",\"text\":\"ls\"},{\"kind\":\"assistant\",\"text\":\"  \"}]}";
+        String[] got = SessionsLogic.preview(page);
+        assertEquals("fix it", got[0]);
+        assertEquals("done", got[1]);
+        assertEquals("", SessionsLogic.preview("{\"entries\":[{\"kind\":\"tool\",\"text\":\"x\"}]}")[0]);
+        String long400 = "a".repeat(400);
+        String clipped = SessionsLogic.preview("{\"entries\":[{\"kind\":\"user\",\"text\":\"" + long400 + "\"}]}")[0];
+        assertEquals(321, clipped.length());
+    }
 }

@@ -7,6 +7,7 @@ import { agoLabel, compact, filterSessions, money, sessionsLine, sizeLabel, summ
 import { ALIBABA } from "../modelLogic.ts";
 import { ActivityStrip } from "../ui/ActivityStrip.tsx";
 import { ContentSearch } from "../ui/ContentSearch.tsx";
+import { SessionPreview } from "../ui/SessionPreview.tsx";
 import { SubAgents } from "../ui/SubAgents.tsx";
 import type { OpenSession, Pane, SessionAgent, SessionRow } from "../types.ts";
 import { SearchField } from "../ui/SearchField.tsx";
@@ -27,6 +28,8 @@ export function Sessions() {
   const [onlyRoutine, setOnlyRoutine] = useStoredFlag(SESSION_FILTER_KEYS.onlyRoutine, false);
   const [rawWhich, setRawWhich] = useStoredText(SESSION_FILTER_KEYS.routine, "");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // One card is open at a time, so the list keeps its length and the preview reads only the session being looked at.
+  const [peek, setPeek] = useState<string | null>(null);
   // The sessions that are open in a pane now (any agent), so they can be marked and the pane reached from here.
   const open = usePoll<{ sessions: OpenSession[] }>("/api/sessions/open", 5000);
   const openBy = new Map((open.data?.sessions ?? []).map((o) => [o.id, o]));
@@ -126,7 +129,7 @@ export function Sessions() {
         <Fragment key={s.id}>
           {days.has(s.id) && <h3 className="sessions-sum day-head">{days.get(s.id)}</h3>}
           <article className="card" data-agent={s.agent}>
-            <a data-track="Open session" href={`#/session/${s.id}`} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+            <div role="button" tabIndex={0} className="session-head" data-track="Preview session" aria-expanded={peek === s.id} onClick={() => setPeek(peek === s.id ? null : s.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPeek(peek === s.id ? null : s.id); } }}>
               <div className="row">
                 <div className="project grow">{s.project}</div>
                 {openBy.has(s.id) && <span className="chip open"><span className="dot" />open now</span>}
@@ -134,7 +137,13 @@ export function Sessions() {
               </div>
               <div className="prompt">{s.title}</div>
               <div className="sub">{agoLabel(s.updated)} · {sizeLabel(s.size)}{s.cost ? ` · ${money(s.cost)}` : ""}{s.tokens ? ` · ${compact(s.tokens)} tokens` : ""}</div>
-            </a>
+            </div>
+            {peek === s.id && (
+              <>
+                <SessionPreview id={s.id} />
+                <a className="chip-btn" data-track="Open session" href={`#/session/${s.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, textDecoration: "none" }}>Open the transcript</a>
+              </>
+            )}
             {openBy.has(s.id) && <button className="chip-btn open-pane" onClick={() => go(paneHash(openBy.get(s.id)!.paneId))}>Open the pane · {openBy.get(s.id)!.label}</button>}
             {openBy.has(s.id) && paneBy.has(openBy.get(s.id)!.paneId) && <ActivityStrip pane={{ ...paneBy.get(openBy.get(s.id)!.paneId)!, subs: [] }} />}
             <SubAgents rows={s.children ?? []} />

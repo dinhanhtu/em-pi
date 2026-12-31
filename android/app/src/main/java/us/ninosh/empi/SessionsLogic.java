@@ -18,6 +18,7 @@ final class SessionsLogic {
     static final String[] AGENTS = {"all", "omp", "agy", "claude", "alibaba"};
     /** Sessions asked for per agent, and how many more each "Load more" adds. */
     static final int STEP = 100;
+    private static final int PREVIEW_CLIP = 320;
     private static final String ALIBABA = "alibaba-token-plan";
 
     private SessionsLogic() {}
@@ -153,6 +154,21 @@ final class SessionsLogic {
     static JSONArray subAgents(String body) throws JSONException {
         JSONArray kids = new JSONObject(body).optJSONArray("children");
         return kids == null ? new JSONArray() : kids;
+    }
+
+    /** The last prompt and the last reply in GET /api/sessions/<id>'s newest page, clipped for a card; "" for one that is not there (web SessionPreview). */
+    static String[] preview(String body) throws JSONException {
+        JSONArray entries = new JSONObject(body).optJSONArray("entries");
+        String[] out = {"", ""};
+        if (entries == null) return out;
+        for (int i = entries.length() - 1; i >= 0 && (out[0].isEmpty() || out[1].isEmpty()); i--) {
+            JSONObject e = entries.getJSONObject(i);
+            String text = e.optString("text", "").trim();
+            if (text.isEmpty()) continue;
+            int slot = PaneTxEntry.USER.equals(e.optString("kind")) ? 0 : PaneTxEntry.ASSISTANT.equals(e.optString("kind")) ? 1 : -1;
+            if (slot >= 0 && out[slot].isEmpty()) out[slot] = text.length() > PREVIEW_CLIP ? text.substring(0, PREVIEW_CLIP).trim() + "\u2026" : text;
+        }
+        return out;
     }
 
     /** What an open fold says when it lists nothing: none at all, or none in the recent days (the older ones sit behind a button); "" otherwise. */

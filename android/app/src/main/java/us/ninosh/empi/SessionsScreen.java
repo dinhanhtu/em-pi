@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** The past sessions of omp, agy and Claude Code, newest first, with the agent, open-now and routine filters; a tap opens one, or the pane it is open in (web Sessions.tsx). */
+/** The past sessions of omp, agy and Claude Code, newest first, with the agent, open-now and routine filters; a tap previews one in place, a button opens the pane it is open in (web Sessions.tsx). */
 final class SessionsScreen extends PollingScreen {
     private static final long PERIOD_MS = 10000;
 
@@ -31,6 +31,7 @@ final class SessionsScreen extends PollingScreen {
 
     private final Hooks hooks;
     private final SessionsSubs subs;
+    private final SessionsPeek peek;
     private final SessionsFilters filters;
     private final PaneListChips.Row chips;
     private final PaneListChips.Row routineChips;
@@ -58,6 +59,10 @@ final class SessionsScreen extends PollingScreen {
             drawn = "";
             render();
         }, hooks::openSession);
+        peek = new SessionsPeek(host, p, () -> {
+            drawn = "";
+            render();
+        });
         chips = new PaneListChips.Row(host);
         routineChips = new PaneListChips.Row(host);
         filters = new SessionsFilters(host, p, chips, routineChips, this::render);
@@ -164,7 +169,7 @@ final class SessionsScreen extends PollingScreen {
         Map<String, String> days = SessionsLogic.dayHeadings(shown, now);
         for (SessionsLogic.Session s : shown) {
             if (days.containsKey(s.id)) results.addView(UiKit.text(host, days.get(s.id), 13, p.muted, true), UiKit.wide(host, 12));
-            results.addView(SessionsCard.build(host, p, s, open.get(s.id), now, hooks, subs), UiKit.wide(host, 6));
+            results.addView(SessionsCard.build(host, p, s, open.get(s.id), now, hooks, subs, peek), UiKit.wide(host, 6));
         }
         if (capped && sessions != null) {
             Button more = UiKit.button(host, p, "Load more sessions", UiKit.PLAIN, v -> {
