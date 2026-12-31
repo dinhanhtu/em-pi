@@ -37,8 +37,14 @@ final class StatsQuota {
         sum.setOnClickListener(v -> toggle.run());
         sum.setContentDescription("AI quota remaining. " + (open ? "Hide the quota bars" : "Show quota bars and reset times"));
         card.body.addView(sum);
+        if (open) bars(host, p, card.body, providers, fetchedAt);
+        return card;
+    }
+
+    /** Every provider's meters with pace and reset time, and a note when the cached read is old: the open part of the quota card. */
+    static void bars(Activity host, Palette p, LinearLayout into, JSONArray providers, long fetchedAt) {
         long now = System.currentTimeMillis();
-        for (int i = 0; open && i < providers.length(); i++) {
+        for (int i = 0; i < providers.length(); i++) {
             JSONObject pr = providers.optJSONObject(i);
             JSONArray ws = pr == null ? null : pr.optJSONArray("windows");
             if (ws == null || ws.length() == 0) continue;
@@ -60,11 +66,10 @@ final class StatsQuota {
                     box.addView(sv);
                 }
             }
-            card.body.addView(box, UiKit.wide(host, 6));
+            into.addView(box, UiKit.wide(host, 6));
         }
         if (fetchedAt > 0 && now - fetchedAt * 1000 > 300_000) {
-            card.body.addView(UiKit.text(host, "Quota cache is " + PaneOrder.timeAgo(fetchedAt * 1000, now) + " old", 12, p.muted, false));
+            into.addView(UiKit.text(host, "Quota cache is " + PaneOrder.timeAgo(fetchedAt * 1000, now) + " old", 12, p.muted, false));
         }
-        return card;
     }
 }

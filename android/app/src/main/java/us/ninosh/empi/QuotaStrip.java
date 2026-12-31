@@ -6,6 +6,7 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -15,15 +16,21 @@ import java.util.List;
 
 /**
  * One line under the dock with the tightest quota window of each AI provider ("Claude 5h 82%  Alibaba 40%"), read from
- * /api/quota every minute while the app is in front. Absent until there is something to say.
+ * /api/quota every minute while the app is in front. Absent until there is something to say. Tapping it opens every meter
+ * and reset time right under it (the Stats page's quota bars); it does not leave the screen the user is on.
  */
 final class QuotaStrip {
     private static final long EVERY_MS = 60_000;
 
     private final Activity host;
+    private final LinearLayout box;
     private final TextView view;
+    private final LinearLayout panel;
     private Palette p;
     private List<String[]> rows = java.util.Collections.emptyList();
+    private JSONArray providers = new JSONArray();
+    private long fetchedAt;
+    private boolean open;
     private boolean running;
     private final Runnable tick = this::poll;
 
@@ -34,14 +41,24 @@ final class QuotaStrip {
         view.setSingleLine(true);
         view.setGravity(Gravity.CENTER);
         view.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 4), UiKit.dp(host, 12), UiKit.dp(host, 4));
-        view.setLayoutParams(UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, UiKit.dp(host, 8), UiKit.dp(host, 4)));
+        box = UiKit.column(host);
+        box.setLayoutParams(UiKit.lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(host, 8), 0, UiKit.dp(host, 8), UiKit.dp(host, 4)));
+        box.addView(view, new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel = UiKit.column(host);
+        panel.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 8), UiKit.dp(host, 12), UiKit.dp(host, 8));
+        panel.setVisibility(View.GONE);
+        box.addView(panel, new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
         frost();
+        view.setOnClickListener(v -> {
+            open = !open;
+            draw();
+        });
         view.setContentDescription("AI quota remaining");
-        view.setVisibility(View.GONE);
+        box.setVisibility(View.GONE);
     }
 
     View view() {
-        return view;
+        return box;
     }
 
     /** The line as plain words: each provider's label and tightest window, two spaces apart. */
@@ -56,7 +73,7 @@ final class QuotaStrip {
 
     /** The strip is frosted like the dock above it: the sheet colour and the theme's hairline. */
     private void frost() {
-        view.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
+        box.setBackground(UiKit.shape(host, p.sheet, p.dockHair, 1, 14));
     }
 
     void relook(Palette next) {
@@ -81,12 +98,14 @@ final class QuotaStrip {
     private void poll() {
         if (!running) return;
         Bg.run(host, () -> {
-            JSONArray providers = new JSONObject(NativeApi.get(host, "/api/quota")).optJSONArray("providers");
-            return providers == null ? java.util.Collections.<String[]>emptyList() : StatsLogic.quotaWorst(providers, true);
+            return new JSONObject(NativeApi.get(host, "/api/quota"));
         }, (read, e) -> {
             // a failed read keeps the last line: a quota figure a minute old beats a blank
             if (read != null) {
-                rows = read;
+                JSONArray ps = read.optJSONArray("providers");
+                providers = ps == null ? new JSONArray() : ps;
+                fetchedAt = read.optLong("fetchedAt", 0);
+                rows = StatsLogic.quotaWorst(providers, true);
                 draw();
             }
             if (running) view.postDelayed(tick, EVERY_MS);
@@ -95,12 +114,13 @@ final class QuotaStrip {
 
     private void draw() {
         if (rows.isEmpty()) {
-            view.setVisibility(View.GONE);
+            box.setVisibility(View.GONE);
             return;
         }
-        SpannableStringBuilder line = new SpannableStringBuilder();
+        // the arrow leads: a trailing one is what a one-line strip clips first on a narrow phone
+        SpannableStringBuilder line = new SpannableStringBuilder(open ? "\u25b4  " : "\u25be  ");
         for (String[] r : rows) {
-            if (line.length() > 0) line.append("  ");
+            if (line.length() > 3) line.append("  ");
             line.append(r[0]).append(' ');
             int from = line.length();
             line.append(r[1]);
@@ -108,6 +128,9 @@ final class QuotaStrip {
             if (tone != PaneHeadFormat.OK) line.setSpan(new ForegroundColorSpan(tone == PaneHeadFormat.BAD ? p.bad : p.warn), from, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         view.setText(line);
-        view.setVisibility(View.VISIBLE);
+        panel.removeAllViews();
+        panel.setVisibility(open ? View.VISIBLE : View.GONE);
+        if (open) StatsQuota.bars(host, p, panel, providers, fetchedAt);
+        box.setVisibility(View.VISIBLE);
     }
 }
