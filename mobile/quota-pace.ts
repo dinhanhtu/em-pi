@@ -22,6 +22,8 @@ export interface PanePaceSample {
   agent: string | null;
   provider?: string | null;
   active?: Active | null;
+  /** The pane is mid-turn right now. */
+  busy?: boolean;
   cost?: number | null;
   tokens?: number;
   input?: number;
@@ -44,6 +46,7 @@ interface PaneBuffer {
   agent: string | null;
   provider: string | null;
   active: Active | null;
+  busy: boolean;
 }
 
 interface ProviderCal {
@@ -237,6 +240,7 @@ export class QuotaPaceTracker {
           agent: s.agent,
           provider: s.provider ?? null,
           active: s.active ?? null,
+          busy: s.busy === true,
         };
         this.buffers.set(s.paneId, buf);
         continue;
@@ -247,6 +251,7 @@ export class QuotaPaceTracker {
       buf.agent = s.agent;
       buf.provider = s.provider ?? buf.provider;
       buf.active = s.active ?? buf.active;
+      buf.busy = s.busy === true;
       buf.samples.push({ ts: now, units });
       while (buf.samples.length > 0 && buf.samples[0]!.ts < cutoff) buf.samples.shift();
       // Ignore negative deltas (session restart / compaction reset). Keep cost and tokens strictly separate.
@@ -333,14 +338,14 @@ export class QuotaPaceTracker {
 
     // 2. Group active pane rates strictly by (providerId, unitKind).
     const byProviderUnit = new Map<string, { totalRate: number; shares: { label: string; rate: number }[] }>();
-    const paneCounts = new Map<string, { open: number; active: number }>();
+    const paneCounts = new Map<string, { open: number; working: number }>();
     for (const buf of this.buffers.values()) {
       const pid = mapPaneToProvider(buf, snap.providers);
       if (!pid) continue;
       const { ratePerHour } = bufferRate(buf, now);
-      const count = paneCounts.get(pid) ?? { open: 0, active: 0 };
+      const count = paneCounts.get(pid) ?? { open: 0, working: 0 };
       count.open++;
-      if (ratePerHour > 0) count.active++;
+      if (buf.busy) count.working++;
       paneCounts.set(pid, count);
       if (ratePerHour <= 0) continue;
       const key = unitKey(pid, buf.unitKind);

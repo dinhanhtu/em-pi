@@ -172,6 +172,7 @@ async function buildSnapshot() {
       agent: p.agent,
       provider: p.context?.provider ?? null,
       active: activeForPane(p.agent, p.paneId),
+      busy: p.busy,
       cost: p.totals?.cost ?? null,
       tokens: p.totals?.tokens ?? 0,
       input: p.totals?.input,

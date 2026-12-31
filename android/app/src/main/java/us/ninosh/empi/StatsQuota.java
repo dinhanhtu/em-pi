@@ -54,11 +54,11 @@ final class StatsQuota {
             JSONObject panes = pr.optJSONObject("panes");
             int open = panes == null ? 0 : panes.optInt("open");
             if (open > 0) {
-                int active = panes.optInt("active");
+                int working = panes.optInt("working");
                 int from = head.length();
-                head.append("  ").append(String.valueOf(open)).append(open == 1 ? " pane" : " panes");
-                if (active > 0) head.append(" \u00b7 ").append(String.valueOf(active)).append(" active");
-                head.setSpan(new ForegroundColorSpan(active > 0 ? p.ok : p.muted), from, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                head.append("  ").append(String.valueOf(open)).append(open == 1 ? " pane \u00b7 " : " panes \u00b7 ");
+                head.append(working == 0 ? "idle" : open == 1 ? "working" : working + " working");
+                head.setSpan(new ForegroundColorSpan(working > 0 ? p.ok : p.muted), from, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             box.addView(UiKit.text(host, head, 13, p.text, true));
             for (int j = 0; j < ws.length(); j++) {

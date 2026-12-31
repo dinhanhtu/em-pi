@@ -88,8 +88,8 @@ export interface QuotaProvider {
   label: string;
   /** Unix seconds the numbers were read, set only when they are the last known and not a current reading. */
   staleAt?: number;
-  /** Open panes drawing on this provider and how many of them spent some of it in the last 15 minutes; absent when no pane uses it. */
-  panes?: { open: number; active: number };
+  /** Open panes drawing on this provider and how many of them are mid-turn right now; absent when no pane uses it. */
+  panes?: { open: number; working: number };
   windows: QuotaWindow[];
 }
 
