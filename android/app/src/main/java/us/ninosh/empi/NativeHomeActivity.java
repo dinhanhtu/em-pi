@@ -316,6 +316,11 @@ public final class NativeHomeActivity extends Activity {
             public void openSession(String id) {
                 NativeHomeActivity.this.openSession(id);
             }
+
+            @Override
+            public void openSessionAt(String id, String hit, long at, String words) {
+                NativeHomeActivity.this.openSession(id, hit, at, words);
+            }
         });
         sessions.view().setVisibility(View.GONE);
         content.addView(sessions.view());
@@ -1013,6 +1018,10 @@ public final class NativeHomeActivity extends Activity {
 
     /** One past session read in full over whatever is open, the tab bar out of the way; Back returns to what was under it. */
     private void openSession(String id) {
+        openSession(id, null, 0, null);
+    }
+
+    private void openSession(String id, String hit, long at, String words) {
         if (!sessionOpen()) {
             barBeforeSession = topChrome.getVisibility() == View.VISIBLE;
             dockBeforeSession = dock.getVisibility() == View.VISIBLE;
@@ -1021,7 +1030,7 @@ public final class NativeHomeActivity extends Activity {
         hideAll();
         session.view().setVisibility(View.VISIBLE);
         session.view().bringToFront();
-        session.open(id);
+        session.open(id, hit, at, words);
         Usage.screen("session");
         if (resumed) session.show();
     }

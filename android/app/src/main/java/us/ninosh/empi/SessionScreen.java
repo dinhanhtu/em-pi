@@ -73,6 +73,11 @@ final class SessionScreen {
 
     /** Reads `sessionId` from its newest end; a page left open before is let go. */
     void open(String sessionId) {
+        open(sessionId, null, 0, null);
+    }
+
+    /** From a search of what was said: the session opens at message `hit` with `words` marked, when a hit is given. */
+    void open(String sessionId, String hit, long at, String words) {
         close();
         id = sessionId;
         inPane = null;
@@ -83,7 +88,8 @@ final class SessionScreen {
         tx = new PaneTxView(host, p, null, null);
         tx.onPage(this::header);
         column.addView(tx.view(), new LinearLayout.LayoutParams(-1, 0, 1));
-        tx.open(sessionId, false, false);
+        if (hit == null) tx.open(sessionId, false, false);
+        else tx.openAt(sessionId, hit, at, words);
         if (shown) tx.show();
         asked();
     }

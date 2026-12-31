@@ -89,7 +89,7 @@ takes deep links). Its tabs:
   The Sessions screen (`SessionsScreen`, web Sessions.tsx; the pane list's "Sessions" chip, an overlay with Back) reads `/api/sessions?children=titles` and
   `/api/sessions/open` every 10 s: past omp, agy and Claude Code sessions newest first under day headings, a search over title, project, folder and the titles of sub-agents (a card that matched only through one shows it),
   agent chips (All, omp, agy, claude, alibaba) with counts, "Open now" and "Routines" (pick one routine when several), "Clear filters", the totals line and
-  "Load more sessions" (100 more per agent). A tap opens the session's page, native (`SessionScreen`): the whole session in the transcript reader (search, pins, copy, sub-agent
+  "Load more sessions" (100 more per agent). A second box, "Search what was said" (`SessionsFind`, web ContentSearch.tsx), asks `/api/search` for the words inside the newest sessions of every agent or of one (chips, Clear); a hit line opens that session at the message with the words marked. A tap opens the session's page, native (`SessionScreen`): the whole session in the transcript reader (search, pins, copy, sub-agent
   links), with Resume (a first tap asks, a second starts it in a new pane and opens that; a note offers the pane when the same agent already runs in the folder) or, when it
   is open in a pane, Open pane, and "Continue in" omp or agy (`SessionActions`, tested in `SessionActionsLogicTest`). The same page opens from an Inbox routine's session and from
   an alert or pane card that links to one. A session that is open in a pane has "Open the pane" in the list (`SessionsLogic`, tested in `SessionsLogicTest`).

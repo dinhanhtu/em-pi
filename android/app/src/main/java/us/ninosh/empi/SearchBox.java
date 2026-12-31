@@ -27,6 +27,7 @@ final class SearchBox {
     private final ComposeField field;
     private final LinearLayout root;
     private final Runnable keep = this::keep;
+    private Runnable submit;
     private int count;
 
     /** `text` is what the box starts with; `onText` hears the changes after that, not this. */
@@ -43,6 +44,10 @@ final class SearchBox {
         field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         field.setText(text);
         field.setOnEditorActionListener((v, action, e) -> {
+            if (submit != null) {
+                submit.run();
+                return true;
+            }
             if (SearchRecent.worth(text(), count)) keep();
             return false;
         });
@@ -75,6 +80,12 @@ final class SearchBox {
     /** Adds the grammar check (a Check button, Ctrl-G) under the box, for a search that takes words, not names. */
     SearchBox checked() {
         root.addView(ComposeCheckView.under(host, p, field), UiKit.wide(host, 0));
+        return this;
+    }
+
+    /** The search key runs `run` instead of leaving the box to filter as it is typed: for a search that asks the server and so waits for a press. */
+    SearchBox submitting(Runnable run) {
+        submit = run;
         return this;
     }
 

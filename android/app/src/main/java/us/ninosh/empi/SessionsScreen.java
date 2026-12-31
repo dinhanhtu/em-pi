@@ -27,6 +27,9 @@ final class SessionsScreen extends PollingScreen {
 
         /** The dashboard's page for one session: its conversation. */
         void openSession(String id);
+
+        /** The same, at the message `hit` of a search of what was said, with its `words` marked. */
+        void openSessionAt(String id, String hit, long at, String words);
     }
 
     private final Hooks hooks;
@@ -91,6 +94,7 @@ final class SessionsScreen extends PollingScreen {
             render();
         }).checked();
         column.addView(find.view(), UiKit.wide(host, 8));
+        column.addView(new SessionsFind(host, p, hooks::openSessionAt).view(), UiKit.wide(host, 8));
         count = UiKit.text(host, "", 12, p.muted, false);
         column.addView(count, UiKit.wide(host, 4));
         column.addView(chips.view, UiKit.wide(host, 6));

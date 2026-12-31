@@ -140,13 +140,18 @@ final class PaneTxView implements PaneTxModel.Listener {
 
     /** A session read from the all-sessions pin list: it opens at the pinned message `hit` and does not follow the end. */
     void openAt(String sessionId, String hit, long at) {
+        openAt(sessionId, hit, at, null);
+    }
+
+    /** As above, from a search of what was said: `query`, when given, is marked in every message drawn. */
+    void openAt(String sessionId, String hit, long at, String query) {
         homeLive = false;
         live = false;
-        start(sessionId, hit, at);
+        start(sessionId, hit, at, query);
     }
 
     private void start(String sessionId) {
-        start(sessionId, null, null);
+        start(sessionId, null, null, null);
     }
 
     /** A search result or a jump: the message is outlined, and the session opens at it, not where it was left. `query` is marked in every message drawn. */
@@ -157,12 +162,13 @@ final class PaneTxView implements PaneTxModel.Listener {
         model.load(at, PaneTxModel.Mode.START);
     }
 
-    private void start(String sessionId, String hit, Long at) {
+    private void start(String sessionId, String hit, Long at, String query) {
         selecting = false;
         select.stop();
         model.reset(sessionId);
         reader.begin(false);
         marks.clear();
+        if (query != null) marks.show(query);
         copyAll.setSession(sessionId);
         pins.open(sessionId);
         follow.followEnd();
