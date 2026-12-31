@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.text.Html;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -69,6 +70,7 @@ public final class MainActivity extends Activity {
     private Recorder recorder;
     private AppBridge bridge;
     private View pairScreen;
+    private TextView exit; // the way back to the native screens, over the page's bottom-left corner
     private String active; // the server's fallback address while the paired one cannot be reached; null otherwise
     private String pendingOrigin; // the server being paired with, until the dashboard has signed this device in
     private ValueCallback<Uri[]> fileCallback;
@@ -132,6 +134,7 @@ public final class MainActivity extends Activity {
         if (px == keyboardPx) return;
         keyboardPx = px;
         root.setPadding(root.getPaddingLeft(), 0, root.getPaddingRight(), Math.max(insetBottomPx, keyboardPx));
+        syncExit();
     }
 
     /** Tells the page how tall the status bar is; it resets on every full page load, so onPageFinished repeats it. */
@@ -228,6 +231,7 @@ public final class MainActivity extends Activity {
 
     private void showPairScreen(String problem) {
         if (web != null) web.setVisibility(View.GONE);
+        syncExit();
         if (pairScreen == null) {
             pairScreen = LayoutInflater.from(this).inflate(R.layout.pair, root, false);
             ((TextView) pairScreen.findViewById(R.id.help)).setText(Html.fromHtml(getString(R.string.pair_help), Html.FROM_HTML_MODE_COMPACT));
@@ -289,6 +293,7 @@ public final class MainActivity extends Activity {
 
     private void showDashboard(String server, String pane, String view) {
         webView().setVisibility(View.VISIBLE);
+        syncExit();
         web.loadUrl(DashboardLink.of(server, pane, view));
     }
 
@@ -315,7 +320,34 @@ public final class MainActivity extends Activity {
         bridge = new AppBridge(new Pages(), speech, recorder);
         bridge.bind(web, server());
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        addExit();
         return web;
+    }
+
+    /**
+     * A small translucent pill that leaves the dashboard for the native screens. It sits in the bottom-left corner, which the
+     * dashboard leaves to its quota strip, and goes while the keyboard is up so it never rides over the message box.
+     */
+    private void addExit() {
+        exit = UiKit.text(this, getString(R.string.exit_to_native), 12, 0xFFFFFFFF, true);
+        exit.setBackground(UiKit.shape(this, 0x99101418, 0x33FFFFFF, 0.3f, 999));
+        exit.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 5), UiKit.dp(this, 10), UiKit.dp(this, 5));
+        exit.setVisibility(View.GONE);
+        exit.setOnClickListener(v -> {
+            ClassicApp.set(this, false);
+            startActivity(new Intent(this, NativeHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            finish();
+        });
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+        at.setMargins(UiKit.dp(this, 8), 0, 0, UiKit.dp(this, 8));
+        root.addView(exit, at);
+    }
+
+    /** Shown only for a paired device with the dashboard in front: the pairing screen has no native screens to go back to. */
+    private void syncExit() {
+        if (exit == null) return;
+        boolean show = Session.server(this) != null && web != null && web.getVisibility() == View.VISIBLE && keyboardPx == 0;
+        exit.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     /** The server this app is paired with, or is being paired with. */
@@ -362,6 +394,7 @@ public final class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             applyTopInset();
+            syncExit(); // pairing may have just stored the server
             Uri uri = Uri.parse(url);
             // Paired: the dashboard redirected to its home page and the WebView holds the device's cookie.
             if (pendingOrigin != null && "/".equals(uri.getPath()) && originOf(uri).equals(pendingOrigin)
