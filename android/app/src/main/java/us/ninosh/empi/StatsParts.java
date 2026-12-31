@@ -40,6 +40,7 @@ final class StatsParts {
         if (pressed) r.setBackground(UiKit.shape(host, p.wash(p.accent, 0.25f), p.accent, 1, 8));
         if (tap != null) {
             r.setOnClickListener(tap);
+            UsageTouch.named(r, "Stats table row");
             r.setMinimumHeight(UiKit.dp(host, 40));
         }
         return r;

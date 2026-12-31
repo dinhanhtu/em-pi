@@ -199,6 +199,7 @@ final class StewardDesk {
             line.setEllipsize(TextUtils.TruncateAt.END);
             row.addView(line);
             row.setOnClickListener(v -> app.openPane(w.id));
+            UsageTouch.named(row, "Open a pane that needs you");
             needs.addView(row);
         }
         if (waiting.size() > SHOWN) needs.addView(UiKit.text(host, "and " + (waiting.size() - SHOWN) + " more below", 13, p.muted, false));

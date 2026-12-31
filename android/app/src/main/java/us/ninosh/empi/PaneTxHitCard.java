@@ -23,6 +23,7 @@ final class PaneTxHitCard {
         c.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 10), UiKit.dp(host, 12), UiKit.dp(host, 10));
         c.setMinimumHeight(UiKit.dp(host, 44));
         c.setOnClickListener(v -> onTap.run());
+        UsageTouch.named(c, "Jump to a search hit");
         List<String> parts = new ArrayList<>();
         String who = who(h.kind);
         if (!who.isEmpty()) parts.add(who);

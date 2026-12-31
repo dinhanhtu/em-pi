@@ -80,6 +80,7 @@ final class ProjectPeek {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setClickable(true);
         row.setOnClickListener(go);
+        UsageTouch.named(row, "Open from the project peek");
         TextView name = UiKit.text(host, title, 14, p.text, false);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);

@@ -113,6 +113,7 @@ final class AskFormView {
                 row.setAlpha(0.5f);
             } else {
                 int option = oi;
+                UsageTouch.named(row, "Choose an answer option");
                 row.setOnClickListener(v -> {
                     draft.choose(fi, option);
                     refresh();

@@ -60,6 +60,7 @@ final class PaneCard implements AskHost, ComposeBox.Host {
 
         LinearLayout info = UiKit.column(host);
         info.setOnClickListener(v -> cb.open(pane.id));
+        UsageTouch.named(info, "Open the pane from its card");
         head = UiKit.row(host);
         title = UiKit.text(host, "", 15, p.text, true);
         title.setSingleLine();

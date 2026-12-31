@@ -162,6 +162,7 @@ final class PinsScreen extends PollingScreen {
         c.setPadding(UiKit.dp(host, 12), UiKit.dp(host, 10), UiKit.dp(host, 12), UiKit.dp(host, 10));
         c.setMinimumHeight(UiKit.dp(host, 44));
         c.setOnClickListener(v -> opener.open(pin.session, pin.id, pin.at));
+        UsageTouch.named(c, "Open a pinned message");
         c.addView(UiKit.text(host, pin.line(), 12, p.muted, false));
         TextView snippet = UiKit.text(host, pin.text(), 14, p.text, false);
         snippet.setMaxLines(4);
