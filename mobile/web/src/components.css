@@ -387,7 +387,7 @@ details.tools details.result { margin: 0 8px 6px; background: var(--input-bg); }
 .pin-row .search-hit { flex: 1; min-width: 0; margin-bottom: 0; }
 .pin-remove { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 13px; }
 .msg-foot button[aria-pressed="true"] { color: var(--accent-text); }
-.snippets { display: flex; gap: 6px; overflow-x: auto; padding: 6px calc(8px + var(--safe-right)) 0 calc(8px + var(--safe-left)); background: var(--surface-bar); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--border); scrollbar-width: none; }
+.snippets { display: flex; gap: 6px; overflow-x: auto; padding: 6px calc(8px + var(--safe-right)) 0 calc(8px + var(--safe-left)); background: var(--surface-bar); border-top: 1px solid var(--border); scrollbar-width: none; }
 .snippets .chip-btn { flex: none; max-width: 70vw; min-height: 44px; padding: 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .snippets .snippet-edit { color: var(--muted); }
 .snip-panel { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--surface-overlay); }
