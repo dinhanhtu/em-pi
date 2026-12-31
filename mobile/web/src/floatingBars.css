@@ -20,12 +20,15 @@
   box-shadow: none;
   border-color: var(--dock-hair, var(--border));
 }
+/* The strip right under the top bar has its own hairline, so the bar's would be a second line; transparent, not removed, keeps the measured height. */
+#root:has(> .quota-bar:not(.system-bar)) > .app.floating > .topbar { border-bottom-color: transparent; }
 .app.floating > .topbar:has(.look-menu) { z-index: 20; }
-/* The dock floats clear of the screen edge like the native one, so the pill has a glass edge all round and no bar-wide sheet. */
+/* The dock floats clear of the screen edge like the native one, so the pill has a hairline all round and no bar-wide sheet; flat like the bars. */
 .app.floating > .bottom-nav {
   left: calc(8px + var(--safe-left)); right: calc(8px + var(--safe-right)); margin: 0;
   bottom: calc(var(--sys-h, 0px) + 8px + var(--safe-bottom));
-  border: 1px solid var(--dock-hair, rgba(255, 255, 255, 0.28)); border-radius: 24px;
+  border: 1px solid var(--dock-hair, var(--border)); border-radius: 24px;
+  background: color-mix(in srgb, var(--dock, var(--bg)) 78%, transparent);
   box-shadow: none;
 }
 #root:has(> .app.floating) { position: relative; }
