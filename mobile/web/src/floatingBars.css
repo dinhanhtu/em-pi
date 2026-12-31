@@ -32,7 +32,6 @@
 #root:has(> .app.floating) { position: relative; }
 #root:has(> .app.floating) > .quota-bar:not(.system-bar) {
   top: var(--bar-top, 0px);
-  background: transparent;
   bottom: auto;
   z-index: 6;
   padding-top: 0;
@@ -41,9 +40,9 @@
   border-bottom: 1px solid var(--dock-hair, var(--border));
 }
 #root:has(> .app.floating) > .system-bar { bottom: 0; top: auto; z-index: 6; }
-/* A thin strip with a gradient and two bright edges reads as a raised 3D slab, so the status strips get a single hairline and, for the quota strip, no tint at all. */
+/* A thin strip with a gradient and two bright edges reads as a raised 3D slab, so the status strips get a single hairline and no tint at all. */
 #root:has(> .app.floating) > .quota-bar {
-  background: color-mix(in srgb, var(--dock, var(--bg)) 96%, transparent);
+  background: transparent;
   box-shadow: none;
   border-color: var(--dock-hair, var(--border));
 }
