@@ -2,7 +2,6 @@ package us.ninosh.empi;
 
 import android.app.Activity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -14,7 +13,6 @@ import java.util.function.Consumer;
 
 /**
  * The questions routines ask (the gates of mobile/web/src/views/Inbox.tsx), then the PC's notices and the routines. The Autopilot card sits above them.
- * The rest of the web Inbox (a routine's plan, steps, history and editing) stays in the dashboard, which the footer button opens.
  */
 final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private static final long PERIOD_MS = 5000;
@@ -38,7 +36,6 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
     private AutopilotView autopilot;
     private InboxScope scope;
     private long scopeAt;
-    private boolean moreOpen;
     private List<PaneInfo> paneList = new ArrayList<>();
     private final Consumer<String> openPane;
 
@@ -63,18 +60,7 @@ final class InboxScreen extends PollingScreen implements GateCard.Callbacks {
         count = UiKit.text(host, "", 14, p.muted, true);
         bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(UiKit.button(host, p, "Refresh", UiKit.PLAIN, v -> refresh()));
-        // the dashboard link folds behind one chip, as on the Panes list
-        Button more = UiKit.button(host, p, moreOpen ? "More \u25b4" : "More \u25be", UiKit.PLAIN, null);
-        Button web = UiKit.button(host, p, "More in the dashboard", UiKit.PLAIN, v -> openDashboard.accept("inbox"));
-        web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
-        more.setOnClickListener(v -> {
-            moreOpen = !moreOpen;
-            more.setText(moreOpen ? "More \u25b4" : "More \u25be");
-            web.setVisibility(moreOpen ? View.VISIBLE : View.GONE);
-        });
-        bar.addView(more);
         column.addView(bar, UiKit.wide(host, 4));
-        column.addView(web, UiKit.wide(host, 6));
         autopilot = new AutopilotView(host, p);
         column.addView(autopilot.view(), UiKit.wide(host, 4));
         projects = new InboxProjectBar(host, p, () -> {
