@@ -385,11 +385,6 @@ public final class NativeHomeActivity extends Activity {
             public void back() {
                 closeGit();
             }
-
-            @Override
-            public void openWeb(String view) {
-                openDashboard(DashboardLink.EXTRA_VIEW, view);
-            }
         });
         git.view().setVisibility(View.GONE);
         content.addView(git.view());
