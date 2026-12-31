@@ -1,0 +1,19 @@
+/* The steward bubble floats over every screen. On the tabs it rests bottom-right above the bottom nav and the PC status strip (their heights are --bar-bottom and --sys-h); on a pane's screens it rests higher, over the composer, and either can be dragged (the inline style then takes over). */
+.steward-bubble { position: fixed; right: calc(14px + var(--safe-right)); bottom: calc(var(--bar-bottom, 0px) + var(--sys-h, 0px) + 14px); z-index: 7; touch-action: none; user-select: none; width: 52px; height: 52px; min-width: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--pill-on, var(--accent-grad)); border: 1px solid var(--pill-on-border, color-mix(in oklab, var(--accent) 75%, white 25%)); color: var(--pill-on-ink, var(--accent-fg)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.steward-bubble[data-mode="deep"] { bottom: calc(var(--safe-bottom-outer, 0px) + 150px); }
+.steward-bubble svg { width: 26px; height: 26px; }
+.steward-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; padding: 0 5px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; pointer-events: none; border: 2px solid var(--bg); }
+.steward-badge[data-kind="need"] { background: var(--warn); color: #1a1204; }
+.steward-badge[data-kind="work"] { background: var(--surface-2); color: var(--fg); }
+.steward-bubble[aria-expanded="true"] { display: none; }
+/* Room under the last card of a tab so the bubble at rest never sits on its buttons. */
+.steward-spacer { height: 64px; }
+
+.steward-sheet { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: flex-end; }
+.steward-sheet[hidden] { display: none; }
+.steward-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
+.steward-panel { position: relative; display: flex; flex-direction: column; max-height: min(82dvh, 760px); border-radius: 18px 18px 0 0; background: var(--bg); border: 1px solid var(--dock-hair, var(--border)); border-bottom: 0; box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.35); }
+.steward-sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left)); }
+.steward-sheet-head h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; }
+.steward-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: calc(12px + var(--safe-bottom)); }
+.steward-sheet .steward { background: none; backdrop-filter: none; border-bottom: 0; }

@@ -37,7 +37,8 @@ abstract class PollingScreen {
         scroll.setFillViewport(true);
         column = UiKit.column(host);
         int pad = UiKit.dp(host, 12);
-        column.setPadding(pad, pad, pad, pad);
+        // room under the last card for the steward bubble that rests over the corner of the tab screens
+        column.setPadding(pad, pad, pad, pad + UiKit.dp(host, 64));
         scroll.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         banner = UiKit.row(host);
         bannerText = new TextView(host);

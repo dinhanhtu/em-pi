@@ -1,7 +1,6 @@
 package us.ninosh.empi;
 
 import android.app.Activity;
-import android.net.Uri;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -15,14 +14,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * The phone dashboard's Panes list (mobile/web/src/views/PaneList.tsx) as a native screen: the system strip, the steward
- * desk, the filter and project chips, the bulk model picker, and the cards, those waiting for you first.
+ * The phone dashboard's Panes list (mobile/web/src/views/PaneList.tsx) as a native screen: the system strip, the filter
+ * and project chips, the bulk model picker, and the cards, those waiting for you first.
  */
 final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     private static final long PERIOD_MS = 3000;
 
     /** What the screen needs from the app around it, beyond showing a pane. */
-    interface Hooks extends StewardHost {
+    interface Hooks {
         /** The "+ Project" chip: the dashboard's projects page. */
         void openProjects();
 
@@ -70,7 +69,6 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
     private LinearLayout emptyBox;
     private TextView emptyText;
     private Button showShells;
-    private StewardDesk desk;
     private PaneListBar bar;
     private BulkModelView bulk;
     private AttentionPopup popup;
@@ -115,22 +113,6 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
             @Override
             public void openPins() {}
-
-            @Override
-            public void openPane(String paneId) {
-                openPane.accept(paneId);
-            }
-
-            @Override
-            public boolean canPickFile() {
-                return false;
-            }
-
-            @Override
-            public void pickFile(Consumer<Uri> got) {}
-
-            @Override
-            public void askMicrophone() {}
         };
         build();
     }
@@ -150,15 +132,13 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         return bar.geminiWaiting();
     }
 
-    /** Leaving the Panes tab: nothing is read aloud or recorded, a report still being written is dropped, and the full-screen popup closes. */
-    void stopSteward() {
-        if (desk != null) desk.stop();
+    /** Leaving the Panes tab: the full-screen popup closes. */
+    void leave() {
         if (popup != null) popup.dismiss();
     }
 
     /** The activity is going away: the speech engine is released too. */
     void shutdown() {
-        if (desk != null) desk.shutdown();
         if (popup != null) popup.dismiss();
         Speaker.release();
     }
@@ -171,12 +151,8 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
 
     @Override
     protected void header() {
-        if (desk != null) desk.shutdown();
         PaneListSwipe swipe = new PaneListSwipe(host, this::swiped);
         column.addView(swipe, UiKit.wide(host, 0));
-        desk = new StewardDesk(host, p, hooks);
-        desk.view.setVisibility(View.GONE);
-        swipe.addView(desk.view, UiKit.wide(host, 8));
         ptyNote = UiKit.text(host, "Panes run inside this dashboard: tmux is not installed. They stop when it restarts, and no desktop terminal can attach. Install tmux to keep panes across restarts.", 13, p.warn, false);
         ptyNote.setVisibility("pty".equals(lastBackend) ? View.VISIBLE : View.GONE);
         swipe.addView(ptyNote, UiKit.wide(host, 8));
@@ -302,10 +278,6 @@ final class PanesScreen extends PollingScreen implements PaneCard.Callbacks {
         last = r;
         loading.setVisibility(loaded ? View.GONE : View.VISIBLE);
         bulk.update(r.visible);
-        boolean anyAgent = false;
-        for (PaneInfo pane : panes) anyAgent |= pane.agent != null;
-        desk.view.setVisibility(anyAgent ? View.VISIBLE : View.GONE);
-        desk.update(panes, now);
         boolean byProject = PaneListPrefs.flag(host, PaneListPrefs.BY_PROJECT, false);
         bar.update(r, showAll, byProject, PaneListPrefs.collapseReplies(host), PaneListPrefs.flag(host, PaneListPrefs.SWIPE_HINT, false), bulk.any() ? bulk.chip : null);
 

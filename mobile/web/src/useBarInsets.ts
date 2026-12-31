@@ -16,7 +16,9 @@ export function useBarInsets(screen = ""): RefObject<HTMLDivElement | null> {
       const topH = height(el, ".topbar");
       el.style.setProperty("--bar-top", `${topH}px`);
       root.style.setProperty("--bar-top", `${topH}px`);
-      el.style.setProperty("--bar-bottom", `${height(el, ".bottom-nav")}px`);
+      const navH = `${height(el, ".bottom-nav")}px`;
+      el.style.setProperty("--bar-bottom", navH);
+      root.style.setProperty("--bar-bottom", navH); // the steward bubble sits beside .app, not inside it
       root.style.setProperty("--quota-h", `${height(root, ".quota-bar:not(.system-bar)")}px`);
       root.style.setProperty("--sys-h", `${height(root, ".system-bar")}px`);
     };
@@ -34,6 +36,7 @@ export function useBarInsets(screen = ""): RefObject<HTMLDivElement | null> {
       sizes.disconnect();
       added.disconnect();
       root.style.removeProperty("--bar-top");
+      root.style.removeProperty("--bar-bottom");
       root.style.removeProperty("--quota-h");
       root.style.removeProperty("--sys-h");
     };

@@ -33,6 +33,7 @@ public final class NativeHomeActivity extends Activity {
     private FrameLayout stage;
     private AuroraView aurora;
     private LinearLayout root;
+    private StewardBubble steward;
     private LinearLayout topChrome;
     private LinearLayout bar;
     /** The four fixed tabs and the compact PC status line under them. */
@@ -86,8 +87,11 @@ public final class NativeHomeActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                steward.view().setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                steward.keyboard(insets.isVisible(WindowInsets.Type.ime()));
             } else {
                 v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                steward.view().setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             }
             return insets;
         });
@@ -109,6 +113,30 @@ public final class NativeHomeActivity extends Activity {
         dock.addView(systemBar.view);
         root.addView(dock);
 
+        steward = new StewardBubble(this, p, new StewardHost() {
+            @Override
+            public void openPane(String paneId) {
+                NativeHomeActivity.this.openPane(paneId);
+            }
+
+            @Override
+            public boolean canPickFile() {
+                return true;
+            }
+
+            @Override
+            public void pickFile(Consumer<Uri> got) {
+                ComposePicker.start(NativeHomeActivity.this, uris -> {
+                    if (!uris.isEmpty()) got.accept(uris.get(0));
+                });
+            }
+
+            @Override
+            public void askMicrophone() {
+                requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            }
+        }, this::stewardConsole);
+        dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> steward.dock(dock.getVisibility() == View.VISIBLE ? b - t : 0));
         panes = new PanesScreen(this, p, this::openPane, this::tabs, new PanesScreen.Hooks() {
             @Override
             public void openProjects() {
@@ -156,30 +184,8 @@ public final class NativeHomeActivity extends Activity {
             }
 
             @Override
-            public void openPane(String paneId) {
-                NativeHomeActivity.this.openPane(paneId);
-            }
-
-            @Override
             public void openPins() {
                 NativeHomeActivity.this.openPins();
-            }
-
-            @Override
-            public boolean canPickFile() {
-                return true;
-            }
-
-            @Override
-            public void pickFile(Consumer<Uri> got) {
-                ComposePicker.start(NativeHomeActivity.this, uris -> {
-                    if (!uris.isEmpty()) got.accept(uris.get(0));
-                });
-            }
-
-            @Override
-            public void askMicrophone() {
-                requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
         });
         inbox = new InboxScreen(this, p, view -> openDashboard(DashboardLink.EXTRA_VIEW, view), this::tabs, this::openPane);
@@ -384,6 +390,7 @@ public final class NativeHomeActivity extends Activity {
         explorer.view().setVisibility(View.GONE);
         content.addView(explorer.view());
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        stage.addView(steward.view(), new FrameLayout.LayoutParams(-1, -1)); // above the chrome and every page, so it is there whichever is open
         dress();
         setContentView(stage);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
@@ -501,6 +508,7 @@ public final class NativeHomeActivity extends Activity {
         if (Look.selected(this) != appliedLook) applyLook();
         quota.start();
         systemBar.start();
+        steward.start();
         WeatherTheme.refresh(this, this::tabs);
         if (sessionOpen()) session.show();
         else showTop();
@@ -576,7 +584,8 @@ public final class NativeHomeActivity extends Activity {
         quota.stop();
         systemBar.stop();
         hideAll();
-        panes.stopSteward();
+        steward.stop();
+        panes.leave();
         super.onPause();
     }
 
@@ -606,6 +615,7 @@ public final class NativeHomeActivity extends Activity {
         if (pins != null) pins.release();
         if (session != null) session.release();
         if (panes != null) panes.shutdown();
+        if (steward != null) steward.shutdown();
         super.onDestroy();
     }
 
@@ -665,6 +675,7 @@ public final class NativeHomeActivity extends Activity {
         barKey = "";
         barColors();
         panes.relook(p);
+        steward.relook(p);
         inbox.relook(p);
         stats.relook(p);
         pins.relook(p);
@@ -790,6 +801,8 @@ public final class NativeHomeActivity extends Activity {
     private void chrome(int visibility) {
         topChrome.setVisibility(visibility);
         dock.setVisibility(visibility);
+        // a dock that is gone gets no layout pass to say so; coming back, its next layout reports the height
+        if (visibility != View.VISIBLE) steward.dock(0);
     }
 
     private void openPane(String id) {
@@ -929,6 +942,18 @@ public final class NativeHomeActivity extends Activity {
 
     private boolean consoleOpen() {
         return console != null && console.view().getVisibility() == View.VISIBLE;
+    }
+
+    /**
+     * The steward sheet's Console: the open pane's own, else the global one. Only the pane and the tabs have a native way back
+     * from it; over any other page the dashboard's console page opens instead.
+     */
+    private void stewardConsole() {
+        if (paneConsoleOpen() || consoleOpen()) return;
+        boolean overPane = pane != null && !gitOpen() && !explorerOpen();
+        if (overPane) openPaneConsole(paneId);
+        else if (pane == null && dock.getVisibility() == View.VISIBLE) openConsole();
+        else openDashboard(DashboardLink.EXTRA_VIEW, pane != null ? "console/" + paneId : "console");
     }
 
     /** A command in a project folder of this PC, over the tabs; its Back button is the way out. */
@@ -1162,12 +1187,13 @@ public final class NativeHomeActivity extends Activity {
     /** One pane's own page over the tabs. A walk to a neighbour makes a new page, so nothing of the old pane's sections carries over. */
     private void showPane(String id, List<String> order) {
         boolean first = pane == null;
+        steward.dismiss();
         if (!first) {
             pane.release();
             content.removeView(pane.view());
         } else {
             if (current != null) current.hide();
-            panes.stopSteward();
+            panes.leave();
         }
         paneId = id;
         paneOrder = order;

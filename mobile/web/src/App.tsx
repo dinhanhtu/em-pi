@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { heldSince, seenAt } from "./alertsSeen.ts";
-import { usePoll, useScrollPlace } from "./hooks.ts";
+import { usePoll, useScrollPlace, type Polled } from "./hooks.ts";
 import { useBarInsets } from "./useBarInsets.ts";
 import { panesPollMs } from "./logic.ts";
 import { inboxCount, inboxLabel, tabTitle } from "./routineLogic.ts";
 import { rememberTab } from "./tabMemory.ts";
 import { setTab } from "./look.ts";
 import { useRoute, go, paneHash } from "./router.ts";
-import type { AlertItem, GateItem, Pane, RoutineRun } from "./types.ts";
+import type { AlertItem, GateItem, Pane, Route, RoutineRun } from "./types.ts";
 import { BottomNav } from "./ui/BottomNav.tsx";
 import { OfflineNote } from "./ui/OfflineNote.tsx";
 import { PushButton } from "./ui/PushButton.tsx";
 import { GaugeIcon, MonitorIcon, MoonIcon, PhoneIcon, PinIcon } from "./ui/icons.tsx";
 import { SnoozeBar } from "./ui/SnoozeBar.tsx";
+import { StewardBubble } from "./ui/StewardBubble.tsx";
 import { AutopilotBanner } from "./ui/AutopilotBanner.tsx";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
 import { PaneList } from "./views/PaneList.tsx";
@@ -38,12 +39,24 @@ import { useAlertSpeech } from "./ui/useAlertSpeech.ts";
 
 const TITLES = { panes: "Panes", sessions: "Sessions", tasks: "Tasks", stats: "Stats" } as const;
 
+const NO_PANES: Pane[] = [];
+
+/** The steward bubble floats over every screen, so it sits beside them here instead of inside one of them. */
 export function App() {
   const route = useRoute();
+  const panes = usePoll<Pane[]>("/api/panes", panesPollMs(route.name));
+  return (
+    <>
+      <Screens route={route} panes={panes} />
+      <StewardBubble panes={panes.data ?? NO_PANES} route={route} />
+    </>
+  );
+}
+
+function Screens({ route, panes }: { route: Route; panes: Polled<Pane[]> }) {
   useAlertSpeech(); // reads needs-you alerts aloud on whichever view is open, when the steward's settings ask for it
   const app = useBarInsets(route.name);
   const place = useScrollPlace(route.name); // Panes, Sessions, Tasks and Stats each keep the place you left them at
-  const panes = usePoll<Pane[]>("/api/panes", panesPollMs(route.name));
   const [note, setNote] = useState<string | null>(null);
   const snooze = usePoll<{ until: number | null }>("/api/snooze", 120_000); // changed from this device, which reloads it
   const [snoozeOpen, setSnoozeOpen] = useState(false);
@@ -129,6 +142,7 @@ export function App() {
         {route.name === "sessions" && <Sessions />}
         {route.name === "tasks" && <Tasks />}
         {route.name === "stats" && <Stats />}
+        <div className="steward-spacer" aria-hidden="true" />
       </main>
       <BottomNav route={route} attention={waiting} />
     </div>

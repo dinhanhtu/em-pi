@@ -11,12 +11,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One steward for all agent panes, above the list (web/src/ui/StewardDesk.tsx): who needs you and what each asks, a report
- * a cheap model writes across them that can be read aloud, and (opened) a box for questions. It only reports and passes on.
+ * One steward for all agent panes, in the bubble's sheet over the list (web/src/ui/StewardDesk.tsx): who needs you and what each asks, a report
+ * a cheap model writes across them that can be read aloud, and a box for questions. It only reports and passes on.
  */
 final class StewardDesk {
     private static final int SHOWN = 3;
-    private static final String OPEN_KEY = "steward-desk-open";
 
     final LinearLayout view;
     private final Activity host;
@@ -31,10 +30,8 @@ final class StewardDesk {
     private final TextView summary;
     private final TextView hint;
     private final ImageView speaker;
-    private final ImageView chevron;
     private final LinearLayout needs;
     private final TextView report;
-    private boolean open;
     private StewardLogic.Desk desk = new StewardLogic.Desk();
     private Set<String> before;
     private long now;
@@ -43,7 +40,6 @@ final class StewardDesk {
         this.host = host;
         this.p = p;
         this.app = app;
-        open = PaneListPrefs.flag(host, OPEN_KEY, false);
         job = new StewardJob(host, "/api/steward", this::reported);
         tell = new StewardTell(host, job);
         voice = new StewardVoice(host, p, this::drawHead);
@@ -58,15 +54,12 @@ final class StewardDesk {
         LinearLayout words = UiKit.column(host);
         words.addView(summary);
         words.addView(hint);
-        words.setOnClickListener(v -> toggleOpen());
         words.setContentDescription("Steward for all panes");
         speaker = NavGlyph.button(host, R.drawable.ic_nav_speaker, p.text, v -> voice.toggle(readable()));
-        chevron = NavGlyph.button(host, R.drawable.ic_nav_chevron, p.muted, v -> toggleOpen());
         LinearLayout head = UiKit.row(host);
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
         head.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(speaker);
-        head.addView(chevron);
         card.body.addView(head);
         needs = UiKit.column(host);
         card.body.addView(needs, UiKit.wide(host, 6));
@@ -93,6 +86,11 @@ final class StewardDesk {
         } else if (speaks()) {
             voice.speak(StewardLogic.needsSentence(fresh));
         }
+    }
+
+    /** The counts the bubble shows, as of the last poll. */
+    StewardLogic.Desk glance() {
+        return desk;
     }
 
     /** Leaving the screen: nothing is read aloud or recorded afterwards, and a report still coming is dropped. */
@@ -137,13 +135,6 @@ final class StewardDesk {
         return "done".equals(r.state) && !r.text.isEmpty() ? r.text : StewardLogic.deskPlain(desk);
     }
 
-    private void toggleOpen() {
-        open = !open;
-        PaneListPrefs.setFlag(host, OPEN_KEY, open);
-        drawHead();
-        drawReport(job.report());
-    }
-
     private void reported(StewardJob.Report r) {
         talk.working(r.working());
         cards.show(r);
@@ -158,9 +149,6 @@ final class StewardDesk {
         speaker.setVisibility(voice.available() ? View.VISIBLE : View.GONE);
         speaker.setColorFilter(voice.reading() ? p.accentText : p.text);
         speaker.setContentDescription(voice.reading() ? "Stop reading" : "Read the report aloud");
-        chevron.setRotation(open ? 90 : 0);
-        chevron.setContentDescription(open ? "Hide the steward's controls" : "Show the steward's controls");
-        talk.view.setVisibility(open ? View.VISIBLE : View.GONE);
     }
 
     private void drawNeeds() {
@@ -194,8 +182,6 @@ final class StewardDesk {
         if ("done".equals(r.state) && r.at > 0) when = " " + (r.asked.isEmpty() ? "" : "Answer to \"" + r.asked + "\", ") + PaneOrder.timeAgo(r.at, now == 0 ? System.currentTimeMillis() : now);
         report.setText(body == null ? "" : body + when);
         report.setTextColor(failed ? p.bad : p.text);
-        report.setMaxLines(open ? Integer.MAX_VALUE : 3);
-        report.setEllipsize(open ? null : TextUtils.TruncateAt.END);
         report.setVisibility(View.VISIBLE);
     }
 }

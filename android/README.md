@@ -9,7 +9,8 @@ needs no camera permission and has no camera code. Needs Google Play services. T
 The launcher opens `NativeHomeActivity` (`MainActivity` stays the pairing screen and the WebView dashboard, and still
 takes deep links). Its tabs:
 
-- **Panes**: the pane list (polled every 3 s) with the system strip, the steward desk (report, ask, settings),
+- **Steward bubble**: a round button over every screen (tabs, panes, Console, Git and the rest), badged with how many panes need you or are working. Drag it out of the way of a composer; it rests on the nearer side. A tap opens the steward (report, ask, settings) in a sheet with a Console shortcut (the open pane's own console when a pane is in front). It reads `/api/panes` itself, so reports and read-aloud work on any screen.
+- **Panes**: the pane list (polled every 3 s) with the system strip,
   search, agents / by-project / collapse / model filters, a More chip that opens the places the list links to (Pinned, Tasks, Alerts, Gemini, Monitor, This PC, Console, Sessions, Devices, + Project; a waiting Gemini note shows on it), project chips with swipe, and per card the status chip,
   notes, usage, activity, the last reply (collapse, translate, copy, pin, Speak), approvals, questions, the message box
   (modes, saved messages, later, attach, camera and recent pictures under "+", @project chips, mic, queue, Check: the draft goes
