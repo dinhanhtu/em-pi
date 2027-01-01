@@ -93,6 +93,7 @@ import { draftRoutineChange } from "./routine-draft.ts";
 import { editRoutineFile, routineFileEdited, routineFileLines, routineFilePath, type RoutineFileState } from "./routine-file.ts";
 import { optionsKey, type OptionsState } from "./routine-options.ts";
 import { createRoutineFile, draftNewRoutine } from "./routine-new.ts";
+import { holdAsk, holdDone, holdRoutine, type Hold } from "./routine-hold.ts";
 import { spendLabel, type RoutineSpendRow } from "./routine-spend.ts";
 import { issueAt } from "./monitor.ts";
 import { lineRequest, PLAN_PATH, planKey, planRequest, settingsRequest, startPlan, talkRequest, type PlanState } from "./monitor-plan.ts";
@@ -437,6 +438,25 @@ export class App {
 
   private selectedPane(): Pane | undefined {
     return this.listed()[this.sel.panes];
+  }
+
+  /** `p` and `P` on a routine row: pause its routine for a day or a week, or resume it when it is on hold; each asks first. */
+  private holdSelected(hold: Hold): void {
+    const r = liveRuns(this.runs)[this.sel.inbox - this.gates.length];
+    if (!r) return this.say("Pick a routine row first.", true);
+    const { text, action } = holdAsk(r, this.known, hold);
+    this.mode = {
+      k: "confirm",
+      text,
+      run: async () => {
+        if (await this.run(() => holdRoutine(this.api, r.routine, action, hold).then(() => true))) {
+          this.say(holdDone(r.routine, action, hold));
+          // The engine records a hold a moment after it is asked; the first read would still show the old state.
+          setTimeout(() => void this.poll(), 2500).unref?.();
+          await this.poll();
+        }
+      },
+    };
   }
 
   private async openPane(p: Pane): Promise<void> {
@@ -838,6 +858,7 @@ export class App {
       if (r) this.mode = { k: "flow", routine: r.routine, from: 0 };
       else this.say("Pick a routine row first.", true);
     }
+    else if ((k === "p" || k === "P") && this.tab === "inbox") this.holdSelected(k === "p" ? "1d" : "7d");
     else if (k === "n" && this.tab === "inbox") await this.newRoutine();
     else if (k === "F" && this.tab === "inbox") await this.openFolders();
     else if (k === "h" && this.tab === "inbox") {

@@ -45,6 +45,7 @@ import { consoleHint, consoleLines, pickLines } from "./console.ts";
 import { queuedLines } from "./queued.ts";
 import { stewardLines } from "./steward.ts";
 import { switchFor, switchLines } from "./agent-switch.ts";
+import { holdLines } from "./routine-hold.ts";
 import { routineSpendLines } from "./routine-spend.ts";
 import { issueAt, monitorLines, projectLines } from "./monitor.ts";
 import { taskHead, taskLines } from "./tasks.ts";
@@ -403,10 +404,11 @@ export function renderApp(app: App, spare = 0): string[] {
     hint = `↵ open${app.selectedOffer() ? " · s send" : ""}${app.anyOffer() ? " · S next offer" : ""}${app.anyWaiting() ? " · u next waiting" : ""} · R route · t steward · o new · p pin · n name · w watch · M model · X close · ${app.showAll ? "a agents" : "a all"} · / find${app.chips().length > 1 || projectNote(app.chips(), app.project) ? " · [ ] project" : ""} · f narrow${app.filter.panes || app.project || app.narrow ? " · Esc clear" : ""} · q quit`;
   } else if (app.tab === "inbox") {
     const pc = noticesLine(app.noticeUnread);
-    lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...pc];
     const r = liveRuns(app.runs)[app.sel.inbox - app.gates.length];
+    const hold = holdLines(r, app.known, w);
+    lines = [...inboxItems(app.gates, app.runs, app.sel.inbox, body - pc.length - hold.length, w, (n) => app.spendLabel(n), (g, on) => gateStrips(g, app.known, app.panes, on, w)), ...hold, ...pc];
     const ok = okAllHint(app.gates);
-    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history${ok} · n new routine · F project folders · Tab switch · r refresh · A autopilot · q quit`;
+    if (r) hint = `↑↓ move · Enter ${r.status === "failed" ? "retry" : "stop"}${switchFor(r, app.known) ? " · a other agent" : ""} · f flow · h history · P pause${ok} · n new routine · F project folders · Tab switch · r refresh · A autopilot · q quit`;
     else if (ok) hint = `↑↓ move · Enter open${ok} · n new routine · F project folders · Tab switch · r refresh · A autopilot · q quit`;
   } else if (app.tab === "stats") {
     lines = [...statsItems(app.stats, app.range, w), ...routineSpendLines(app.routineSpend, w)];
