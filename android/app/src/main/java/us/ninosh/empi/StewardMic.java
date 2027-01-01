@@ -77,9 +77,10 @@ final class StewardMic {
         mic.setText("rec".equals(phase) ? "Stop" : "work".equals(phase) || "start".equals(phase) ? "\u2026" : "Mic");
         mic.setContentDescription(label());
         mic.setEnabled(!disabled && !"work".equals(phase) && !"start".equals(phase));
-        swap.setVisibility(engines.canSwitch() ? View.VISIBLE : View.GONE);
+        // always shown so the person sees which engine hears them; a tap switches only when the host offers another
+        swap.setEnabled(engines.canSwitch());
         swap.setText(SttEngines.badge(engine()));
-        swap.setContentDescription("Transcribe with " + SttEngines.name(engine()) + "; tap to switch");
+        swap.setContentDescription("Transcribing with " + SttEngines.name(engine()) + (engines.canSwitch() ? "; tap to switch" : ""));
     }
 
     private String label() {
