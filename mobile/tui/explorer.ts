@@ -11,6 +11,7 @@ import {
   type ExplorerFile,
 } from "../web/src/explorerLogic.ts";
 import { sizeLabel, timeAgo } from "../web/src/logic.ts";
+import type { ChangedState } from "./explorer-changed.ts";
 import type { FindState } from "./explorer-find.ts";
 import type { NewestState } from "./explorer-newest.ts";
 import { clip } from "./term.ts";
@@ -35,6 +36,8 @@ export interface ExplorerState {
   filter: string;
   filtering: boolean;
   file: ExplorerFileView | null;
+  /** The project-wide changed-files list (`c`); an open file is drawn over it. */
+  changedList?: ChangedState | null;
   /** The project-wide newest-files list (`n`); an open file is drawn over it. */
   newest?: NewestState | null;
   /** The project-wide find list (`s`); an open file is drawn over it. */

@@ -1,5 +1,6 @@
 // The text client's screens as lines, from the app's state.
 
+import { changedRows } from "../web/src/explorerLogic.ts";
 import type { App } from "./app.ts";
 import { okAllHint } from "./ack-all.ts";
 import { activityRows, folderStrips, gateStrips } from "./activity.ts";
@@ -35,6 +36,7 @@ import { relaunchHint } from "./relaunch.ts";
 import { sharedLink } from "./share.ts";
 import { NAME_HINT } from "./rename.ts";
 import { askHint, askLines } from "./ask.ts";
+import { changedHint, changedLines } from "./explorer-changed.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
 import { findHint, findLines } from "./explorer-find.ts";
 import { newestHint, newestLines } from "./explorer-newest.ts";
@@ -361,6 +363,17 @@ export function renderApp(app: App, spare = 0): string[] {
         ...rows,
       ];
       hint = m.newest ? newestHint(m.newest) : findHint(m.find!);
+    } else if (m.changedList) {
+      const all = changedLines(m.changedList, w);
+      const view = Math.max(1, body - 1);
+      const count = changedRows(m.changedList.paths).rows.length;
+      const start = windowStart(m.changedList.sel, all.length, view, 1);
+      const rows = all.slice(start, start + view).map((l, i) => (count > 0 && start + i === m.changedList!.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : l));
+      lines = [
+        paintRow(`${t.blue("▎")} ${t.bold(`Changed (${m.changedList.paths.length})`)} ${t.muted(`${m.title} · ${m.rootName}`)}`, w, PALETTE.brushedTitanium),
+        ...rows,
+      ];
+      hint = changedHint(m.changedList);
     } else {
       const bar = m.filtering || m.filter !== "";
       const all = explorerLines(m, w);
@@ -379,7 +392,7 @@ export function renderApp(app: App, spare = 0): string[] {
       ];
       hint = m.filtering
         ? "type to filter · Enter open · Esc clear"
-        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""} · n newest · s find · y path · L link · r read again · q back`;
+        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""}${m.changed.length > 0 ? ` · c changed (${m.changed.length})` : ""} · n newest · s find · y path · L link · r read again · q back`;
     }
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);

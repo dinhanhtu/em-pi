@@ -17,6 +17,7 @@ import { gitRows, type GitPick } from "./git.ts";
 import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from "./git-diff.ts";
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { copyExplorerTarget } from "./explorer-copy.ts";
+import { changedKey, readChanged, startChanged, type ChangedState } from "./explorer-changed.ts";
 import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
 import { FIND_MIN_CHARS, readFind, startFind, type FindState } from "./explorer-find.ts";
 import { newestKey, readNewest } from "./explorer-newest.ts";
@@ -62,7 +63,7 @@ import { finishCommand } from "./shell-complete.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
 import { canResume, resumeAsk, resumePath } from "./resume-read.ts";
 import { paneSession } from "./pane-transcript.ts";
-import { parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
+import { changedRows, parentDirPath, type ExplorerDir, type ExplorerFile } from "../web/src/explorerLogic.ts";
 import { stepPane } from "./pane-step.ts";
 import { goneNote } from "./pane-gone.ts";
 import { afterSendNote, afterSendTarget, cycleAfterSend, type AfterSend } from "./after-send.ts";
@@ -1496,6 +1497,7 @@ export class App {
     }
     if (m.newest) return this.newestListKey(m, m.newest, k);
     if (m.find) return this.findListKey(m, m.find, k);
+    if (m.changedList) return this.changedListKey(m, m.changedList, k);
     const rows = explorerRows(m);
     if (m.filtering) {
       if (k === "esc") {
@@ -1535,9 +1537,29 @@ export class App {
       const up = parentDirPath(m.path);
       if (up !== null) await this.explorerDir(m, up);
     } else if (k === "r") await this.reloadExplorer(m);
+    else if (k === "c" && m.changed.length > 0) m.changedList = startChanged(m.changed);
     else if (k === "n") await this.readNewestList(m, { files: [], truncated: false, q: "", word: null, sel: 0 });
     else if (k === "s") m.find = startFind();
     else if (k === "y" || k === "L") await this.copyExplorer(m, k === "L");
+  }
+
+  private async changedListKey(m: Extract<Mode, { k: "explorer" }>, s: ChangedState, k: string): Promise<void> {
+    const act = changedKey(s, k);
+    if (act === "close") m.changedList = null;
+    else if (act === "read") {
+      const paths = await this.run(() => readChanged(this.api, m.id));
+      if (!paths || this.mode !== m) return;
+      m.changed = paths;
+      s.paths = paths;
+      s.sel = Math.min(s.sel, Math.max(0, changedRows(paths).rows.length - 1));
+    } else if (act === "open") {
+      const row = changedRows(s.paths).rows[s.sel];
+      if (!row) return;
+      if (row.kind === "dir") {
+        m.changedList = null;
+        await this.explorerDir(m, row.path);
+      } else await this.openExplorerFile(m, row.path, false);
+    }
   }
 
   /** Reads the newest files for the list's own words; a failed read leaves the list as it was, or closed if it was never shown. */
