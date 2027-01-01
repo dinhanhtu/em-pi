@@ -85,8 +85,9 @@ import { connectionOf, DEVICES_PATH, devicesKey, revoke, revokeOthersQuestion, r
 import { makePair } from "./pair-qr.ts";
 import { changeSnooze, snoozeEnd, SNOOZE_PATH } from "./snooze.ts";
 import { PINS_PATH, pinPath, pinsKey, shownPins, startPins, type PinsState } from "./pins.ts";
-import type { AlertItem, Pin, SystemInfo } from "../web/src/types.ts";
-import { openIn, projectsKey, sendNote, shownProjects, startProjects, type ProjectsState } from "./projects.ts";
+import type { AlertItem, Pin, ProjectDetail, SystemInfo } from "../web/src/types.ts";
+import { openIn, projectsKey, sendNote, shownProjects, startProjects, type ProjectsState, type ProjectsStep } from "./projects.ts";
+import { detailKey, detailPath, type DetailPick } from "./project-detail.ts";
 import { nextRoutineFilter, routineNames } from "./routine-filter.ts";
 import { findRunPane, historyLines, outputLines, type RoutineHistoryRun, type RunSession, type StepOutput } from "./routine-history.ts";
 import { draftRoutineChange } from "./routine-draft.ts";
@@ -2036,12 +2037,24 @@ export class App {
     if (r) this.mode = { k: "projects", ...startProjects(r.projects, r.opens, this.recentProjects) };
   }
 
-  /** Typing filters the folders, Tab picks what starts, Enter opens one in a new pane and shows it; `N` sends an issue note to the chosen project's agent. */
+  /** Typing filters the folders, Tab picks what starts, → reads one (git, panes, sessions), Enter opens one in a new pane and shows it; `N` sends an issue note to the chosen project's agent. */
   private async projectsKey(m: Extract<Mode, { k: "projects" }>, k: string): Promise<void> {
     if (m.busy) return;
-    const step = projectsKey(m, k);
+    let step: ProjectsStep = null;
+    if (m.detail) {
+      const d = detailKey(m.detail, k);
+      if (d === "back") m.detail = null;
+      else if (d === "open") step = "open";
+      else if (d) await this.openPick(m, d);
+      if (step !== "open") return;
+    } else step = projectsKey(m, k);
     if (step === "back") return void (this.mode = { k: "list" });
     const p = shownProjects(m)[m.sel];
+    if (step === "detail") {
+      const r = p && (await this.run(() => this.api.get<ProjectDetail>(detailPath(p.name))));
+      if (r && this.mode === m) m.detail = { ...r, name: p!.name };
+      return;
+    }
     if (step === "send") {
       const text = (m.note ?? "").trim();
       if (!p || !text) return;
@@ -2069,6 +2082,18 @@ export class App {
     this.tab = "panes";
     this.mode = { k: "pane", id: r.paneId, title: p.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
     await this.peek();
+  }
+
+  /** A pane or session chosen in a project's detail: a pane opens as it does from the list, a session reads, and Esc in it comes back to the detail. */
+  private async openPick(m: Extract<Mode, { k: "projects" }>, pick: DetailPick): Promise<void> {
+    if ("pane" in pick) {
+      this.tab = "panes";
+      this.mode = { k: "pane", id: pick.pane.paneId, title: pick.pane.name, lines: [], typing: null, from: Number.MAX_SAFE_INTEGER };
+      return this.peek();
+    }
+    const s = pick.session;
+    const r = await this.run(() => this.api.get<{ entries: Entry[]; cursor: number | null }>(`/api/sessions/${encodeURIComponent(s.id)}?limit=60`));
+    if (r && this.mode === m) this.mode = { k: "read", id: s.id, title: s.title, entries: r.entries, cursor: r.cursor, from: Number.MAX_SAFE_INTEGER, back: m };
   }
 
   /** `f` on the Sessions tab: words typed are searched in the latest sessions, Enter opens the chosen message with the transcript from there on, and Esc in it comes back to the results. */

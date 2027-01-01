@@ -251,7 +251,7 @@ export function renderApp(app: App, spare = 0): string[] {
     hint = consoleHint(m);
   } else if (m.k === "projects") {
     lines = projectsLines(m, body, w);
-    hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : "type to filter · ↑↓ choose · Tab what starts · ^O open now · N note · Enter open · Esc back";
+    hint = m.note !== null ? (m.busy ? "Sending…" : "Enter send · Esc cancel") : m.busy ? "Opening…" : m.detail ? "1-9 open a pane or session · Enter new shell here · Esc back" : "type to filter · ↑↓ choose · → panes and git · Tab what starts · ^O open now · N note · Enter open · Esc back";
   } else if (m.k === "steward") {
     const win = scrollSlice(stewardLines(m, w, m.id === null), m.from, body - (m.asking || m.naming ? 2 : 1));
     m.from = win.from;

@@ -2,12 +2,14 @@
 // starts the window in rex when rex runs, so the new pane is an rx: pane. The phone's own filter and wording are reused.
 // `N` also types a list of issues for the chosen project, which the phone's issues button hands to that project's agent (POST /api/projects/note).
 // The projects opened lately come first and are marked "recent", in the phone's order (web/src/projectOrder.ts).
+// → reads a project's git, panes and sessions, as tapping its row does on the phone (project-detail.ts).
 
 import { filterProjects, mayStillRun, openBlipNote, openFailNote, openHint, openRan } from "../web/src/logic.ts";
 import { orderProjects } from "../web/src/projectOrder.ts";
 import type { OpenTarget, Project } from "../web/src/types.ts";
 import { inputRows } from "./input-box.ts";
 import type { Api } from "./api.ts";
+import { detailLines, type DetailState } from "./project-detail.ts";
 import { PALETTE, paintRow, selectRow, t } from "./theme.ts";
 import { windowStart } from "./views.ts";
 
@@ -30,9 +32,11 @@ export interface ProjectsState {
   note: string | null;
   /** The projects opened or sent a note from this client lately, newest first. */
   recent: string[];
+  /** The chosen project's git, panes and sessions while they are shown in place of the list. */
+  detail: DetailState | null;
 }
 
-export const startProjects = (all: Project[], opens?: OpenTarget, recent: string[] = []): ProjectsState => ({ all, opens, query: "", openOnly: false, sel: 0, start: 0, busy: false, note: null, recent });
+export const startProjects = (all: Project[], opens?: OpenTarget, recent: string[] = []): ProjectsState => ({ all, opens, query: "", openOnly: false, sel: 0, start: 0, busy: false, note: null, recent, detail: null });
 
 const openCount = (s: ProjectsState) => s.all.filter((p) => p.open > 0).length;
 
@@ -40,8 +44,10 @@ const ordered = (s: ProjectsState) => orderProjects(filterProjects(s.openOnly ? 
 
 export const shownProjects = (s: ProjectsState): Project[] => ordered(s).map((o) => o.project);
 
-/** Typing filters, ↑↓ choose, Tab cycles what starts, Ctrl-O shows only the projects with a pane open; `N` types an issue note. "open", "send" and "back" are for the caller to act on. */
-export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "back" | null {
+export type ProjectsStep = "open" | "send" | "detail" | "back" | null;
+
+/** Typing filters, ↑↓ choose, → reads the chosen project, Tab cycles what starts, Ctrl-O shows only the projects with a pane open; `N` types an issue note. "open", "send", "detail" and "back" are for the caller to act on. */
+export function projectsKey(s: ProjectsState, k: string): ProjectsStep {
   if (s.note !== null) {
     if (k === "enter") return s.note.trim() ? "send" : null;
     if (k === "esc") s.note = null;
@@ -56,6 +62,7 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "bac
   } else if (k === "enter") return shownProjects(s).length > 0 ? "open" : null;
   else if (k === "up") s.sel = Math.max(0, s.sel - 1);
   else if (k === "down") s.sel = Math.min(last, s.sel + 1);
+  else if (k === "right") return shownProjects(s).length > 0 ? "detail" : null;
   else if (k === "tab" || k === "shift-tab") s.start = (k === "tab" ? (s.start + 1) % STARTS.length : (s.start + STARTS.length - 1) % STARTS.length);
   else if (k === "ctrl-o" && (s.openOnly || openCount(s) > 0)) (s.openOnly = !s.openOnly), (s.sel = 0);
   else if (k === "N" && shownProjects(s).length > 0) s.note = "";
@@ -65,6 +72,7 @@ export function projectsKey(s: ProjectsState, k: string): "open" | "send" | "bac
 }
 
 export function projectsLines(s: ProjectsState, rows: number, w: number): string[] {
+  if (s.detail) return detailLines(s.detail, Date.now(), w).slice(0, rows);
   const ranked = ordered(s);
   const list = ranked.map((o) => o.project);
   const starts = STARTS.map((a, i) => t.pill(a, i === s.start)).join("");
