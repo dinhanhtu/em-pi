@@ -56,6 +56,7 @@ import { RELAUNCH_KEYS, relaunchAsk, relaunchPane } from "./relaunch.ts";
 import { modeChip, modeSaid, nextMode, REPLY_MODE_KEY, sentText } from "./reply-mode.ts";
 import { KEYS_EXIT, keysRefusal, paneKeyBody, pressKey } from "./pane-keys.ts";
 import { isShellPane, keyRoute, lineRefusal, runLine } from "./shell-pane.ts";
+import { recallStep, recentChip, type Recall } from "./shell-recent.ts";
 import { screenRows } from "./screen-tail.ts";
 import { finishCommand } from "./shell-complete.ts";
 import { handoverAsk, handoverTarget } from "./handover.ts";
@@ -145,6 +146,7 @@ export type Mode =
       keys?: boolean;
       visual?: VisualSel;
       find?: { query: string; index: number; typing: boolean };
+      recall?: Recall;
       from: number;
       at?: number;
     }
@@ -420,7 +422,7 @@ export class App {
 
   /** The chip a pane's message box hint starts with, saying the style its next message carries. */
   modeChip(id: string): string {
-    return this.paneAgent(id) ? modeChip(this.replyModes.get(id)) : "";
+    return this.paneAgent(id) ? modeChip(this.replyModes.get(id)) : isShellPane(this.panes, id) ? recentChip(this.recentCommands) : "";
   }
 
   /** The panes the Panes list shows: the agent filter, the project picked with `[` and `]`, then the search words. */
@@ -1122,6 +1124,18 @@ export class App {
     if (done.text !== line) m.ed = undefined;
     if (done.note) this.say(done.note, true);
     else this.redraw();
+    return true;
+  }
+
+  /** ↑ and ↓ in a shell pane's command box: an earlier command from those run here, ↓ past the newest giving back what was typed. True when the key was spent on that. */
+  private shellRecall(m: Extract<Mode, { k: "pane" }>, k: string): boolean {
+    const line = m.typing ?? "";
+    if ((k !== "up" && k !== "down") || (m.ed && m.ed.mode !== "insert") || line.includes("\n") || !isShellPane(this.panes, m.id)) return false;
+    const step = recallStep(this.recentCommands, m.recall, line, k);
+    if (!step) return true;
+    m.typing = step.text;
+    m.recall = step.recall;
+    m.ed = undefined;
     return true;
   }
 
@@ -1859,8 +1873,10 @@ export class App {
       if (await this.wordingKey(m, k)) return;
       if (this.atKey(m, k)) return;
       if (await this.shellTab(m, k)) return;
+      if (this.shellRecall(m, k)) return this.redraw();
       if (k === REPLY_MODE_KEY && this.paneAgent(m.id)) return this.setReplyMode(m.id);
       const step = this.editBox(m, k);
+      if (step.out) m.recall = undefined;
       if (step.out === "send") {
         let sent = false;
         if (step.text.trim() && !(await this.forward(m, step.text))) {
