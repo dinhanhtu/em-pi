@@ -48,6 +48,7 @@ import { atPrefix, type AtProject } from "../web/src/atProjects.ts";
 import { coalesce } from "./coalesce.ts";
 import { askBlocked, askKey, readAsk, sendAsk, type PaneAsk } from "./ask.ts";
 import { clearAsk, clearPane } from "./clear.ts";
+import { notShared, sharedLink, stopSharing, stopSharingAsk } from "./share.ts";
 import { flipFlag, type PaneFlag } from "./pane-flags.ts";
 import { narrowNote, stepNarrow, type Narrow } from "./pane-narrow.ts";
 import { closeAgent, closePrompt, removePane } from "./close.ts";
@@ -1943,6 +1944,7 @@ export class App {
     else if (k === "O") await this.askOpen(m);
     else if (k === "C") this.askCompact(m);
     else if (k === "L") this.askClear(m);
+    else if (k === "H" || k === "Z") this.shared(m, k === "Z");
     else if (k === "X") this.closeOpen(m.id);
     else if (RELAUNCH_KEYS[k]) this.askRelaunch(m, RELAUNCH_KEYS[k]);
     else if (k === "P") await this.openPin(m);
@@ -2753,6 +2755,23 @@ export class App {
     else if (end === "gave up") this.say("The agent stayed busy for 10 minutes: press P again when it is idle.", true);
     else if (end === "stopped") this.say("Left the pane: the account was not pinned.", true);
     if (!left()) await this.peek();
+  }
+
+  /** `H` in an open pane: copy the link of its shared omp session; `Z`: stop sharing it after asking. */
+  private shared(m: Extract<Mode, { k: "pane" }>, stop: boolean): void {
+    const link = sharedLink(this.panes.find((p) => p.paneId === m.id));
+    if (!link) return this.say(notShared, true);
+    if (!stop) return copyToClipboard(link), this.say("Copied the shared-session link.");
+    m.find = undefined;
+    this.mode = {
+      k: "confirm",
+      text: stopSharingAsk,
+      back: m,
+      run: async () => {
+        if (await this.run(() => stopSharing(this.api, m.id))) this.say("Stopped sharing.");
+        await this.poll();
+      },
+    };
   }
 
   private askClear(m: Extract<Mode, { k: "pane" }>): void {

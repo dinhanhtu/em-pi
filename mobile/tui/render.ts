@@ -32,6 +32,7 @@ import { pinPrompt } from "./pin.ts";
 import { approvalLines } from "./approval.ts";
 import { badgeNote } from "./console-badge.ts";
 import { relaunchHint } from "./relaunch.ts";
+import { sharedLink } from "./share.ts";
 import { NAME_HINT } from "./rename.ts";
 import { askHint, askLines } from "./ask.ts";
 import { explorerFileLines, explorerFileMeta, explorerHeading, explorerLines, explorerRows } from "./explorer.ts";
@@ -164,7 +165,7 @@ export function renderApp(app: App, spare = 0): string[] {
                 ? tones ? tones.hint : app.modeChip(m.id) + editHint(m.ed ?? newEdit(m.typing))
                 : m.ask?.typing != null
                   ? answer.replace(/ · $/, "")
-                  : `${answer}↑↓/^U/^D scroll · i type · V copy · b git · f files · / find${app.otherOffer(m.id) ? " · S next offer" : ""}${app.otherPane(m.id) ? " · [ ] other pane" : ""}${app.paneAgent(m.id) ? " · T transcript · I images · d Vietnamese" : ""} · a attach · K keys · ~ console · l later${modelAgent(app.paneAgent(m.id)) ? " · M model" : ""}${compactAgent(app.paneAgent(m.id)) ? " · C compact" : ""}${app.paneAgent(m.id) === "omp" ? " · P account · D which account" : ""} · L clear${relaunchHint(m.id)} · p pin · E name · W notify · X close · ; saved · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
+                  : `${answer}↑↓/^U/^D scroll · i type · V copy · b git · f files · / find${sharedLink(app.panes.find((p) => p.paneId === m.id)) ? " · H share link · Z stop sharing" : ""}${app.otherOffer(m.id) ? " · S next offer" : ""}${app.otherPane(m.id) ? " · [ ] other pane" : ""}${app.paneAgent(m.id) ? " · T transcript · I images · d Vietnamese" : ""} · a attach · K keys · ~ console · l later${modelAgent(app.paneAgent(m.id)) ? " · M model" : ""}${compactAgent(app.paneAgent(m.id)) ? " · C compact" : ""}${app.paneAgent(m.id) === "omp" ? " · P account · D which account" : ""} · L clear${relaunchHint(m.id)} · p pin · E name · W notify · X close · ; saved · Q queued · w steward · e/x Ent/Esc · c ^C · t Tab · y/n · r · q back`;
   } else if (m.k === "agent") {
     lines = roundBox(switchLines(m), Math.min(w, 64), "Switch Agent", PALETTE.orange, PALETTE.darkTitanium);
     hint = "\u2191\u2193 choose \u00b7 Enter retry with it \u00b7 Esc back";
