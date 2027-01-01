@@ -89,9 +89,10 @@ final class ComposeMic {
 
     private void show() {
         root.setVisibility(engines.any() ? View.VISIBLE : View.GONE);
-        swap.setVisibility(engines.canSwitch() ? View.VISIBLE : View.GONE);
+        // always shown so the person sees which engine hears them; a tap switches only when the host offers another
+        swap.setEnabled(engines.canSwitch());
         swap.setText(SttEngines.badge(engines.use(store.engine())));
-        swap.setContentDescription("Transcribe with " + SttEngines.name(engines.use(store.engine())) + "; tap to switch");
+        swap.setContentDescription("Transcribing with " + SttEngines.name(engines.use(store.engine())) + (engines.canSwitch() ? "; tap to switch" : ""));
         mic.setEnabled(!working);
         mic.setText(working ? "\u2026" : recording ? "\u25A0" : UiKit.picture(host, R.drawable.ic_mic, p.text));
         mic.setTextColor(recording ? p.bad : p.text);
