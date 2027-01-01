@@ -51,7 +51,7 @@ final class ComposeStore {
     }
 
     String engine() {
-        return prefs.getString("stt-engine", "whisper");
+        return prefs.getString("stt-engine", "");
     }
 
     void setEngine(String engine) {

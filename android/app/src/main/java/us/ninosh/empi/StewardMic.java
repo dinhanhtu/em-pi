@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 /**
  * Speak the question instead of typing it (web/src/ui/MicButton.tsx): the phone's recorder makes the clip, the host turns it into
- * text (Whisper on the host, or Gemini when it offers both and the person picks it). Absent while the host has neither engine.
+ * text (tinyasr on the host by default; Whisper or Gemini when the host offers them and the person picks one). Absent while the host has none.
  */
 final class StewardMic {
     private static final String ENGINE_KEY = "stt-engine";
@@ -26,8 +26,7 @@ final class StewardMic {
     private final Recorder recorder;
     private final Button mic;
     private final Button swap;
-    private boolean whisper;
-    private boolean gemini;
+    private SttEngines engines = new SttEngines(null);
     /** idle, start, rec or work, as the web's MicPhase. */
     private String phase = "idle";
     private boolean disabled;
@@ -40,7 +39,7 @@ final class StewardMic {
         view.setVisibility(View.GONE);
         mic = UiKit.button(host, p, "Mic", UiKit.PLAIN, v -> tap());
         swap = UiKit.button(host, p, "W", UiKit.PLAIN, v -> {
-            PaneListPrefs.setText(host, ENGINE_KEY, "whisper".equals(engine()) ? "gemini" : "whisper");
+            PaneListPrefs.setText(host, ENGINE_KEY, engines.next(PaneListPrefs.text(host, ENGINE_KEY, "")));
             draw();
         });
         view.addView(mic);
@@ -48,19 +47,14 @@ final class StewardMic {
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         error.setOnClickListener(v -> say(null));
-        Bg.run(host, () -> new JSONObject(NativeApi.get(host, "/api/stt")).optJSONObject("engines"), (engines, e) -> {
-            whisper = engines != null && engines.optBoolean("whisper");
-            gemini = engines != null && engines.optBoolean("gemini");
+        Bg.run(host, () -> new JSONObject(NativeApi.get(host, "/api/stt")).optJSONObject("engines"), (offered, e) -> {
+            engines = new SttEngines(offered);
             draw();
         });
     }
 
-    /** Whisper unless the person chose Gemini and the host runs it; the chosen one must actually be there. */
     private String engine() {
-        String chosen = PaneListPrefs.text(host, ENGINE_KEY, "whisper");
-        if ("gemini".equals(chosen) && gemini) return "gemini";
-        if ("whisper".equals(chosen) && whisper) return "whisper";
-        return whisper ? "whisper" : "gemini";
+        return engines.use(PaneListPrefs.text(host, ENGINE_KEY, ""));
     }
 
     void disable(boolean off) {
@@ -79,13 +73,13 @@ final class StewardMic {
     }
 
     private void draw() {
-        view.setVisibility(whisper || gemini ? View.VISIBLE : View.GONE);
+        view.setVisibility(engines.any() ? View.VISIBLE : View.GONE);
         mic.setText("rec".equals(phase) ? "Stop" : "work".equals(phase) || "start".equals(phase) ? "\u2026" : "Mic");
         mic.setContentDescription(label());
         mic.setEnabled(!disabled && !"work".equals(phase) && !"start".equals(phase));
-        swap.setVisibility(whisper && gemini ? View.VISIBLE : View.GONE);
-        swap.setText("whisper".equals(engine()) ? "W" : "G");
-        swap.setContentDescription("Transcribe with " + ("whisper".equals(engine()) ? "Whisper" : "Gemini") + "; tap to switch");
+        swap.setVisibility(engines.canSwitch() ? View.VISIBLE : View.GONE);
+        swap.setText(SttEngines.badge(engine()));
+        swap.setContentDescription("Transcribe with " + SttEngines.name(engine()) + "; tap to switch");
     }
 
     private String label() {

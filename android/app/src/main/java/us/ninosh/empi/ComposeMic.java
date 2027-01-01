@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 
-/** The message box's mic: records with {@link Recorder}, has the host turn it into English text (/api/stt) and hands the text back (web MicButton). */
+/** The message box's mic: records with {@link Recorder}, has the host turn it into text (/api/stt) and hands the text back (web MicButton). */
 final class ComposeMic {
     /** Where the words, or the reason there are none, go. */
     interface Out {
@@ -24,8 +24,7 @@ final class ComposeMic {
     private static final long ASK_AGAIN_MS = 60_000;
 
     // What the host can run, asked once for every card: null while unknown. A failed ask is retried a minute later.
-    private static volatile boolean whisper;
-    private static volatile boolean gemini;
+    private static volatile SttEngines engines = new SttEngines(null);
     private static volatile boolean known;
     private static volatile long askedAt;
 
@@ -51,7 +50,7 @@ final class ComposeMic {
         mic.setMinWidth(UiKit.dp(host, 44));
         mic.setContentDescription("Dictate");
         swap = UiKit.button(host, p, "W", UiKit.PLAIN, v -> {
-            store.setEngine("whisper".equals(use()) ? "gemini" : "whisper");
+            store.setEngine(engines.next(store.engine()));
             show();
         });
         swap.setMinWidth(UiKit.dp(host, 36));
@@ -72,10 +71,9 @@ final class ComposeMic {
             return;
         }
         askedAt = now;
-        Bg.run(host, () -> new JSONObject(NativeApi.get(host, "/api/stt")).optJSONObject("engines"), (engines, e) -> {
-            if (e == null && engines != null) {
-                whisper = engines.optBoolean("whisper", false);
-                gemini = engines.optBoolean("gemini", false);
+        Bg.run(host, () -> new JSONObject(NativeApi.get(host, "/api/stt")).optJSONObject("engines"), (offered, e) -> {
+            if (e == null && offered != null) {
+                engines = new SttEngines(offered);
                 known = true;
             }
             show();
@@ -87,19 +85,11 @@ final class ComposeMic {
         recorder.release();
     }
 
-    /** The engine that is asked for: the chosen one if this host runs it, else whichever it does run. */
-    private String use() {
-        boolean wantGemini = "gemini".equals(store.engine());
-        if (wantGemini && gemini) return "gemini";
-        if (!wantGemini && whisper) return "whisper";
-        return whisper ? "whisper" : "gemini";
-    }
-
     private void show() {
-        boolean any = whisper || gemini;
-        root.setVisibility(any ? View.VISIBLE : View.GONE);
-        swap.setVisibility(whisper && gemini ? View.VISIBLE : View.GONE);
-        swap.setText("whisper".equals(use()) ? "W" : "G");
+        root.setVisibility(engines.any() ? View.VISIBLE : View.GONE);
+        swap.setVisibility(engines.canSwitch() ? View.VISIBLE : View.GONE);
+        swap.setText(SttEngines.badge(engines.use(store.engine())));
+        swap.setContentDescription("Transcribe with " + SttEngines.name(engines.use(store.engine())) + "; tap to switch");
         mic.setEnabled(!working);
         mic.setText(working ? "\u2026" : recording ? "\u25A0" : UiKit.picture(host, R.drawable.ic_mic, p.text));
         mic.setTextColor(recording ? p.bad : p.text);
@@ -127,7 +117,7 @@ final class ComposeMic {
         }
         working = true;
         show();
-        String engine = use();
+        String engine = engines.use(store.engine());
         Bg.run(host, () -> transcribe(Base64.decode(clip, Base64.DEFAULT), engine), (words, e) -> {
             working = false;
             show();
