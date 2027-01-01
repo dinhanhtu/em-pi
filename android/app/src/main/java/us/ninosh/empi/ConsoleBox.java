@@ -45,6 +45,7 @@ final class ConsoleBox {
     private final Host host;
     private final Activity activity;
     private final ConsoleRecent recent;
+    private final ConsolePad pad;
     private int uploading;
     private String draft = "";
     private String answerDraft = "";
@@ -81,12 +82,14 @@ final class ConsoleBox {
             shell.typed(s);
         }));
         go = UiKit.button(activity, p, "Run", UiKit.PRIMARY, v -> host.run(command()));
+        pad = new ConsolePad(activity, p, command, this::older, () -> host.run(command()));
+        view.addView(pad.anchor(), pad.anchorParams());
         LinearLayout line = UiKit.row(activity);
         line.addView(ghost.view(), new LinearLayout.LayoutParams(0, -2, 1f));
         line.addView(go, UiKit.lp(-2, -2, UiKit.dp(activity, 8), 0, 0, 0));
         view.addView(line, UiKit.wide(activity, 0));
         recent = new ConsoleRecent(activity, p, path -> insert(ConsoleFiles.shellWord(path)));
-        view.addView(ConsoleKeys.row(activity, p, input, () -> older(1), () -> older(-1), this::attach, () -> recent.toggle(host.base())), UiKit.wide(activity, 4));
+        view.addView(ConsoleKeys.row(activity, p, input, () -> older(1), () -> older(-1), this::attach, () -> recent.toggle(host.base()), pad.toggle()), UiKit.wide(activity, 4));
         view.addView(recent.view, UiKit.wide(activity, 4));
         answer = UiKit.field(activity, p, "Answer the newest running command", false);
         answer.setText(answerDraft);

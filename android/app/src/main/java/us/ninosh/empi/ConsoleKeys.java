@@ -8,11 +8,11 @@ import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 
-/** The row under the command box: the arrows that step through past commands and the pieces a phone keyboard hides (web Console key row). */
+/** The row under the command box: the arrows that step through past commands, the Pad key that shows the terminal's key pad, and the pieces a phone keyboard hides (web Console key row). */
 final class ConsoleKeys {
     private ConsoleKeys() {}
 
-    static HorizontalScrollView row(Activity host, Palette p, EditText input, Runnable older, Runnable newer, Runnable attach, Runnable recent) {
+    static HorizontalScrollView row(Activity host, Palette p, EditText input, Runnable older, Runnable newer, Runnable attach, Runnable recent, Button pad) {
         HorizontalScrollView scroll = new HorizontalScrollView(host);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout bar = UiKit.row(host);
@@ -20,6 +20,7 @@ final class ConsoleKeys {
         add(host, bar, key(host, p, "\u2193", "Next command", v -> newer.run()));
         add(host, bar, key(host, p, "Attach", "Send a file from this phone and put its path in the command", v -> attach.run()));
         add(host, bar, key(host, p, "Recent", "Files changed lately in this folder", v -> recent.run()));
+        add(host, bar, pad);
         for (String piece : ConsoleLogic.SNIPPETS) {
             add(host, bar, key(host, p, piece, "Insert " + piece, v -> {
                 Editable e = input.getText();
