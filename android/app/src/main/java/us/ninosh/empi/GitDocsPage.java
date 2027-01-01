@@ -50,7 +50,7 @@ final class GitDocsPage {
         page.addView(UiKit.bar(host, PaneReplyCopy.button(host, p, "Copy text", () -> shown.text)), UiKit.wide(host, 6));
         LinearLayout md = UiKit.column(host);
         List<Head> heads = new ArrayList<>();
-        new PaneReplyRender(host, p, () -> { }, null).selectable().docs(links).heads((level, text, v) -> heads.add(new Head(level, text, v)))
+        new PaneReplyRender(host, p, null, null).selectable().docs(links).heads((level, text, v) -> heads.add(new Head(level, text, v)))
                 .into(md, PaneReplyBlocks.parse(shown.text));
         anchors.clear();
         List<String> texts = new ArrayList<>();

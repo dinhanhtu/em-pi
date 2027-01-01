@@ -157,7 +157,7 @@ final class ExplorerFileView {
         }
         if (ExplorerLogic.isMarkdown(path) && !raw) {
             LinearLayout md = UiKit.column(host);
-            new PaneReplyRender(host, p, () -> { }, null).selectable().into(md, PaneReplyBlocks.parse(file.text));
+            new PaneReplyRender(host, p, null, null).selectable().into(md, PaneReplyBlocks.parse(file.text));
             body.addView(md, UiKit.wide(host, 6));
         } else {
             body.addView(code(), UiKit.wide(host, 6));

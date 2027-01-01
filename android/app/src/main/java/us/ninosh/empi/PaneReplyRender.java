@@ -80,8 +80,9 @@ final class PaneReplyRender {
     }
 
     /**
-     * `tap` runs when prose is tapped away from a link: it folds the reply. A picture on the host is fetched through
-     * `pane`; with none (a card in a list, as on the web) it stays as its name.
+     * `tap` runs when prose is tapped away from a link (e.g. folding a card reply); `null` leaves prose passive so
+     * selection works without a no-op click handler. A picture on the host is fetched through `pane`; with none (a card
+     * in a list, as on the web) it stays as its name.
      */
     PaneReplyRender(Activity host, Palette p, Runnable tap, String pane) {
         this.host = host;
@@ -109,7 +110,7 @@ final class PaneReplyRender {
     private TextView prose(List<PaneReplyInline.Run> runs, float sp, int color) {
         TextView t = UiKit.text(host, PaneReplySpans.build(runs, p, docs, paths), sp, color, false);
         PaneReplySpans.linkTaps(t);
-        t.setOnClickListener(v -> tap.run());
+        if (tap != null) t.setOnClickListener(v -> tap.run());
         if (tapName != null) UsageTouch.named(t, tapName);
         if (selectable) t.setTextIsSelectable(true);
         PaneInlineMath.draw(host, p, runs, () -> t.setText(PaneReplySpans.build(runs, p, docs, paths)));

@@ -31,6 +31,11 @@ final class UsageLogic {
         return String.join(" ", kept);
     }
 
+    /** Text a person taps only to place a caret or select words, not a button or folding reply. */
+    static boolean passiveText(boolean editText, boolean selectableText, boolean hasClickListener) {
+        return editText || (selectableText && !hasClickListener);
+    }
+
     /** A control's name: the label set on purpose, else its description, else its text when it reads as a label, else what kind of view it is. */
     static String tapLabel(String track, String description, String text, String kind) {
         if (track != null && !track.trim().isEmpty()) return cut(track.trim(), 60);

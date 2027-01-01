@@ -29,7 +29,7 @@ final class OutputText {
             boolean raw = RAW.contains(key);
             shown.removeAllViews();
             if (raw) shown.addView(mono(host, p, text));
-            else new PaneReplyRender(host, p, () -> { }, null).size(13).selectable().into(shown, PaneReplyBlocks.parse(text));
+            else new PaneReplyRender(host, p, null, null).size(13).selectable().into(shown, PaneReplyBlocks.parse(text));
             toggle.setText(raw ? "Show formatted" : "Show raw");
         };
         toggle.setOnClickListener(v -> {

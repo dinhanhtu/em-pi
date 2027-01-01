@@ -61,7 +61,7 @@ final class UsageTouch {
         int[] at = new int[2];
         v.getLocationOnScreen(at);
         if (x < at[0] || x >= at[0] + v.getWidth() || y < at[1] || y >= at[1] + v.getHeight()) return null;
-        if (v instanceof EditText) return null;
+        if (UsageLogic.passiveText(v instanceof EditText, v instanceof TextView && ((TextView) v).isTextSelectable(), v.hasOnClickListeners())) return null;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = g.getChildCount() - 1; i >= 0; i--) {

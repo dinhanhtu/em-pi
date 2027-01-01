@@ -33,6 +33,14 @@ public class UsageLogicTest {
     }
 
     @Test
+    public void selectableProseWithoutAClickHandlerIsPassiveText() {
+        assertTrue(UsageLogic.passiveText(true, false, false));
+        assertTrue(UsageLogic.passiveText(false, true, false));
+        assertFalse(UsageLogic.passiveText(false, true, true));
+        assertFalse(UsageLogic.passiveText(false, false, false));
+    }
+
+    @Test
     public void descriptionsDropWhatFollowsAColonAndPathLikeWords() {
         assertEquals("Open", UsageLogic.scrub("Open: /home/travis/secret.txt"));
         assertEquals("Open pane", UsageLogic.scrub("Open travis@host pane notes.txt"));
