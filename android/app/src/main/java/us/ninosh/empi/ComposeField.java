@@ -107,9 +107,11 @@ final class ComposeField extends EditText {
     }
 
     boolean accept() {
-        if (hit == null) return false;
-        setText(hit);
-        setSelection(hit.length());
+        String whole = hit;
+        if (whole == null) return false;
+        // setText recomputes the suggestion, and a full message has none left: `hit` is null by the next line
+        setText(whole);
+        setSelection(whole.length());
         return true;
     }
 
