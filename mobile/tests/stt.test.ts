@@ -24,21 +24,23 @@ describe("clean", () => {
 });
 
 describe("pick", () => {
-  test("no engine asked for: whisper is preferred over gemini", () => {
-    expect(pick(at(""), { whisper: true, gemini: true })).toBe("whisper");
-    expect(pick(at(""), { whisper: false, gemini: true })).toBe("gemini");
+  test("no engine asked for: tinyasr is preferred over whisper, whisper over gemini", () => {
+    expect(pick(at(""), { tinyasr: true, whisper: true, gemini: true })).toBe("tinyasr");
+    expect(pick(at(""), { tinyasr: false, whisper: true, gemini: true })).toBe("whisper");
+    expect(pick(at(""), { tinyasr: false, whisper: false, gemini: true })).toBe("gemini");
   });
 
   test("an engine the host cannot run is refused, never quietly swapped", () => {
-    expect(pick(at("?engine=gemini"), { whisper: true, gemini: false })).toBeNull();
-    expect(pick(at("?engine=whisper"), { whisper: true, gemini: false })).toBe("whisper");
+    expect(pick(at("?engine=gemini"), { tinyasr: true, whisper: true, gemini: false })).toBeNull();
+    expect(pick(at("?engine=tinyasr"), { tinyasr: false, whisper: true, gemini: false })).toBeNull();
+    expect(pick(at("?engine=whisper"), { tinyasr: true, whisper: true, gemini: false })).toBe("whisper");
   });
 
   test("an unknown engine name falls back to the host default", () => {
-    expect(pick(at("?engine=banana"), { whisper: true, gemini: false })).toBe("whisper");
+    expect(pick(at("?engine=banana"), { tinyasr: true, whisper: true, gemini: false })).toBe("tinyasr");
   });
 
   test("nothing set up at all: null", () => {
-    expect(pick(at(""), { whisper: false, gemini: false })).toBeNull();
+    expect(pick(at(""), { tinyasr: false, whisper: false, gemini: false })).toBeNull();
   });
 });

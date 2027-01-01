@@ -15,17 +15,21 @@ const mimeOf = (): string => {
 // there with "Could not start audio source". It is reached over the app's message channel (appBridge.ts): "rec.start" answers
 // "" when recording, else why not; "rec.stop" answers the clip as base64, or "!" and why not.
 
-type Engines = { whisper?: boolean; gemini?: boolean };
+type Engine = "tinyasr" | "whisper" | "gemini";
+type Engines = Partial<Record<Engine, boolean>>;
+// Order is the host's preference; the badge letter and name are what the switch shows.
+const ENGINES: Engine[] = ["tinyasr", "whisper", "gemini"];
+const BADGE: Record<Engine, [string, string]> = { tinyasr: ["T", "tinyasr"], whisper: ["W", "Whisper"], gemini: ["G", "Gemini"] };
 type Phase = MicPhase;
 
 /**
- * A mic that records a few seconds, sends it to /api/stt, and hands the English text back for the message box.
- * Absent where no speech-to-text is set up. Whisper runs on the host; Gemini is used only if the person picks it
- * and the host offers both, so the choice shows only then.
+ * A mic that records a few seconds, sends it to /api/stt, and hands the text back for the message box.
+ * Absent where no speech-to-text is set up. tinyasr (English or Vietnamese as spoken) is the default; Whisper and Gemini
+ * (always English) are used only if the person picks one, so the switch shows only when the host offers more than one.
  */
 export function MicButton({ onText, disabled }: { onText: (text: string) => void; disabled?: boolean }) {
   const [engines, setEngines] = useState<Engines | null>(null);
-  const [engine, setEngine] = useState<"whisper" | "gemini">(() => (localStorage.getItem("stt-engine") === "gemini" ? "gemini" : "whisper"));
+  const [engine, setEngine] = useState<string | null>(() => localStorage.getItem("stt-engine"));
   const [phase, setPhase] = useState<Phase>("idle");
   const [err, setErr] = useState<string | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
@@ -65,10 +69,10 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     return () => void (live = false);
   }, []);
 
-  if (!engines || (!engines.whisper && !engines.gemini)) return null;
-  // The chosen engine must actually be available; fall back to whichever the host runs.
-  const use: "whisper" | "gemini" = engines[engine] ? engine : engines.whisper ? "whisper" : "gemini";
-  const bothOffered = !!engines.whisper && !!engines.gemini;
+  const offered = ENGINES.filter((e) => engines?.[e]);
+  if (offered.length === 0) return null;
+  // The chosen engine must actually be available; fall back to the first the host runs.
+  const use = offered.find((e) => e === engine) ?? offered[0]!;
 
   const send = async (blob: Blob) => {
     if (!blob.size) return void setPhase("idle");
@@ -166,7 +170,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
   };
 
   const swap = () => {
-    const next = use === "whisper" ? "gemini" : "whisper";
+    const next = offered[(offered.indexOf(use) + 1) % offered.length]!;
     localStorage.setItem("stt-engine", next);
     setEngine(next);
   };
@@ -177,7 +181,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
       <button type="button" className={`mic-btn${phase === "rec" ? " recording" : ""}`} aria-label={label} aria-pressed={phase === "rec"} title={err ?? label} disabled={disabled || phase === "work" || phase === "start"} onClick={() => { const a = micTapAction(phase); if (a === "start") void start(); else if (a === "stop") stop(); }}>
         {phase === "work" || phase === "start" ? <span className="mic-spin" aria-hidden="true" /> : <MicIcon />}
       </button>
-      {bothOffered && <button type="button" className="mic-engine" aria-label={`Transcribe with ${use === "whisper" ? "Whisper" : "Gemini"}; tap to switch`} title="Switch voice engine" onClick={swap}>{use === "whisper" ? "W" : "G"}</button>}
+      {offered.length > 1 && <button type="button" className="mic-engine" aria-label={`Transcribe with ${BADGE[use][1]}; tap to switch`} title="Switch voice engine" onClick={swap}>{BADGE[use][0]}</button>}
       {err && <span className="mic-err" role="alert" onClick={() => setErr(null)}>{err}</span>}
     </>
   );

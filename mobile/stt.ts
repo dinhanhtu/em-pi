@@ -1,7 +1,8 @@
-// Voice to text for the message box: the phone records a few seconds, this turns it into English the agent can read.
-// Whisper runs on the host (no cloud, no key); Gemini is an option when a key is set. Either one transcribes and,
-// for Vietnamese or any non-English speech, translates to English in the same pass, so the box always gets English.
-// The recording is decoded to a 16 kHz mono wav (the one shape whisper.cpp reads), used, and deleted; nothing is kept.
+// Voice to text for the message box: the phone records a few seconds, this turns it into text for the box.
+// tinyasr (scripts/tinyasr) is the default: it runs on the host in well under a second and writes English or Vietnamese as spoken.
+// Whisper (host) and Gemini (when a key is set) are the others; they transcribe and, for Vietnamese or any non-English speech,
+// translate to English in the same pass, so the box always gets English.
+// The recording is decoded to a 16 kHz mono wav (the one shape all of them read), used, and deleted; nothing is kept.
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -11,8 +12,12 @@ export const MAX_BYTES = 10_000_000; // ~10 MB of opus is a minute or two; the p
 const TIMEOUT_MS = 90_000;
 const PARALLEL = 1; // whisper-small is one core for several seconds; a second tap waits its turn
 
-export type Engine = "whisper" | "gemini";
+export type Engine = "tinyasr" | "whisper" | "gemini";
 
+const tinyasrBin = (): string => process.env.EM_PI_TINYASR ?? join(homedir(), ".local", "bin", "tinyasr-cli");
+const tinyasrDir = (): string => process.env.EM_PI_TINYASR_DIR ?? join(homedir(), ".cache", "tinyasr");
+// What scripts/tinyasr/build.sh fetches: English and Vietnamese models, the language detector between them, and the voice-activity model.
+const TINYASR_FILES = ["en-ru-uk.tzf", "vi.tzf", "tinylid.bin", "silero_vad.onnx"];
 const whisperBin = (): string | null => process.env.EM_PI_WHISPER ?? Bun.which("whisper-cli");
 const whisperModel = (): string => process.env.EM_PI_WHISPER_MODEL ?? join(homedir(), ".cache", "whisper", "ggml-small.bin");
 const geminiKey = (): string | null => process.env.EM_PI_GEMINI_KEY ?? null;
@@ -35,10 +40,11 @@ const runs = (p: string): boolean => {
   }
 };
 
-/** Which engines this host can run right now. Both need ffmpeg to decode the phone's recording. */
+/** Which engines this host can run right now. All need ffmpeg to decode the phone's recording. */
 export function sttEngines(): Record<Engine, boolean> {
   const canDecode = ffmpeg() !== null;
   return {
+    tinyasr: canDecode && existsSync(tinyasrBin()) && TINYASR_FILES.every((f) => existsSync(join(tinyasrDir(), f))),
     whisper: canDecode && whisperBin() !== null && existsSync(whisperModel()),
     gemini: canDecode && geminiKey() !== null,
   };
@@ -55,15 +61,14 @@ async function slot(): Promise<() => void> {
   };
 }
 
-async function run(cmd: string, args: string[]): Promise<void> {
-  const proc = Bun.spawn([cmd, ...args], { stdout: "ignore", stderr: "pipe" });
+/** Runs a command to its end and returns what it printed; a non-zero exit throws with the last line of stderr. */
+async function run(cmd: string, args: string[]): Promise<string> {
+  const proc = Bun.spawn([cmd, ...args], { stdout: "pipe", stderr: "pipe" });
   const timer = setTimeout(() => proc.kill(), TIMEOUT_MS);
-  const code = await proc.exited;
+  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   clearTimeout(timer);
-  if (code !== 0) {
-    const err = (await new Response(proc.stderr).text()).trim().split("\n").pop() ?? String(code);
-    throw new Error(`${cmd.split("/").pop()} failed: ${err}`);
-  }
+  if (code !== 0) throw new Error(`${cmd.split("/").pop()} failed: ${err.trim().split("\n").pop() || code}`);
+  return out;
 }
 
 // Whisper emits bracketed non-speech markers ([BLANK_AUDIO], [music]); drop them and squeeze the gaps.
@@ -87,7 +92,9 @@ export async function transcribe(audio: ArrayBuffer, engine: Engine): Promise<st
     // Whatever the phone recorded (webm/opus or mp4/aac) -> 16 kHz mono wav. Levelled first: an Android mic records far quieter
     // than Safari's, and Whisper does worse on quiet speech. Levelling can only help, so if it leaves no words the clip is tried as recorded.
     const decode = (filter: string[]) => run(ff, ["-hide_banner", "-loglevel", "error", "-y", "-i", input, ...filter, "-ar", "16000", "-ac", "1", wav]);
-    const say = () => (engine === "gemini" ? viaGemini(wav) : viaWhisper(wav, dir));
+    // tinyasr-cli picks English or Vietnamese itself (tinylid between the two) and prints the words in that language.
+    const say = async () =>
+      engine === "gemini" ? viaGemini(wav) : engine === "tinyasr" ? (await run(tinyasrBin(), [tinyasrDir(), wav, "auto"])).replace(/\s+/g, " ").trim() : viaWhisper(wav, dir);
     await decode(["-af", "loudnorm=I=-18:TP=-2:LRA=11"]);
     let text = await say();
     if (!text) {
