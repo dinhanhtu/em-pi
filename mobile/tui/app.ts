@@ -18,7 +18,7 @@ import { diffLines, diffPath, followLine, moveGitSel, type GitDiffBody } from ".
 import { commitPath, commitRows, logKey, logPath, startLog, type CommitView, type GitLogState } from "./git-log.ts";
 import { copyExplorerTarget } from "./explorer-copy.ts";
 import { changedKey, readChanged, startChanged, type ChangedState } from "./explorer-changed.ts";
-import { explorerFileLines, explorerRows, firstEntryRow, type ExplorerState } from "./explorer.ts";
+import { explorerFileLines, explorerRows, firstEntryRow, nextExplorerOrder, type ExplorerState } from "./explorer.ts";
 import { FIND_MIN_CHARS, readFind, startFind, type FindState } from "./explorer-find.ts";
 import { newestKey, readNewest } from "./explorer-newest.ts";
 import { docLines, docPath, docsPath, startDocs, type DocsState } from "./git-docs.ts";
@@ -1538,6 +1538,10 @@ export class App {
       if (up !== null) await this.explorerDir(m, up);
     } else if (k === "r") await this.reloadExplorer(m);
     else if (k === "c" && m.changed.length > 0) m.changedList = startChanged(m.changed);
+    else if (k === "o") {
+      m.order = nextExplorerOrder(m.order);
+      m.sel = firstEntryRow(explorerRows(m));
+    }
     else if (k === "n") await this.readNewestList(m, { files: [], truncated: false, q: "", word: null, sel: 0 });
     else if (k === "s") m.find = startFind();
     else if (k === "y" || k === "L") await this.copyExplorer(m, k === "L");

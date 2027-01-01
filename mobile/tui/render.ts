@@ -383,7 +383,8 @@ export function renderApp(app: App, spare = 0): string[] {
       const start = windowStart(m.sel, all.length, view, 1);
       const selectable = explorerRows(m).length;
       const rows = all.slice(start, start + view).map((l, i) => (selectable > 0 && start + i === m.sel ? paintRow(t.cyan(l), w, PALETTE.selectedBg) : l));
-      const head = `${m.title} · ${explorerHeading(m)}${m.truncated ? ` · first ${m.entries.length}` : ""}`;
+      const order = m.order ?? "name";
+      const head = `${m.title} · ${explorerHeading(m)}${order !== "name" ? ` · by ${order}` : ""}${m.truncated ? ` · first ${m.entries.length}` : ""}`;
       lines = [
         paintRow(`${t.blue("▎")} ${t.bold("Explorer")} ${t.muted(head)}`, w, PALETTE.brushedTitanium),
         ...strip,
@@ -392,7 +393,7 @@ export function renderApp(app: App, spare = 0): string[] {
       ];
       hint = m.filtering
         ? "type to filter · Enter open · Esc clear"
-        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""}${m.changed.length > 0 ? ` · c changed (${m.changed.length})` : ""} · n newest · s find · y path · L link · r read again · q back`;
+        : `↑↓ choose · Enter open · u up · /${m.filter ? " edit filter" : " filter"}${m.filter ? " · Esc clear" : ""}${m.changed.length > 0 ? ` · c changed (${m.changed.length})` : ""} · o sort (${order}) · n newest · s find · y path · L link · r read again · q back`;
     }
   } else if (m.k === "flow") {
     const win = scrollSlice(app.flowText(m.routine), m.from, body - 1);

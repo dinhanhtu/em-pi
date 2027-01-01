@@ -9,6 +9,7 @@ import {
   sortExplorerEntries,
   type ExplorerEntry,
   type ExplorerFile,
+  type ExplorerOrder,
 } from "../web/src/explorerLogic.ts";
 import { sizeLabel, timeAgo } from "../web/src/logic.ts";
 import type { ChangedState } from "./explorer-changed.ts";
@@ -35,6 +36,7 @@ export interface ExplorerState {
   sel: number;
   filter: string;
   filtering: boolean;
+  order?: ExplorerOrder;
   file: ExplorerFileView | null;
   /** The project-wide changed-files list (`c`); an open file is drawn over it. */
   changedList?: ChangedState | null;
@@ -46,9 +48,16 @@ export interface ExplorerState {
 
 export type ExplorerRow = { up: true } | { up: false; entry: ExplorerEntry };
 
+export const EXPLORER_ORDERS: readonly ExplorerOrder[] = ["name", "newest", "largest"];
+
+/** Steps through the phone's Explorer sort order: name → newest → largest → name. */
+export function nextExplorerOrder(order: ExplorerOrder = "name"): ExplorerOrder {
+  return EXPLORER_ORDERS[(EXPLORER_ORDERS.indexOf(order) + 1) % EXPLORER_ORDERS.length]!;
+}
+
 /** The folder's entries in the phone's order, narrowed by the typed filter; `..` leads unless a filter is on. */
-export function explorerRows(m: Pick<ExplorerState, "entries" | "filter" | "path">): ExplorerRow[] {
-  const shown = sortExplorerEntries(filterExplorerEntries(m.entries, m.filter), "name");
+export function explorerRows(m: Pick<ExplorerState, "entries" | "filter" | "path" | "order">): ExplorerRow[] {
+  const shown = sortExplorerEntries(filterExplorerEntries(m.entries, m.filter), m.order ?? "name");
   const rows: ExplorerRow[] = m.path && !m.filter.trim() ? [{ up: true }] : [];
   return [...rows, ...shown.map((entry) => ({ up: false as const, entry }))];
 }
@@ -65,7 +74,7 @@ export function explorerHeading(m: Pick<ExplorerState, "rootName" | "path">): st
 }
 
 /** One row per entry: the name (`/` on a folder), a yellow dot when git reports it changed, and the phone's meta. */
-export function explorerLines(m: Pick<ExplorerState, "entries" | "filter" | "path" | "changed">, w: number): string[] {
+export function explorerLines(m: Pick<ExplorerState, "entries" | "filter" | "path" | "changed" | "order">, w: number): string[] {
   const rows = explorerRows(m);
   if (rows.length === 0) return [t.muted(m.entries.length ? "Nothing in this folder matches." : "This folder is empty.")];
   return rows.map((row) => {
