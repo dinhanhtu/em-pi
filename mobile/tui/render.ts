@@ -287,16 +287,27 @@ export function renderApp(app: App, spare = 0): string[] {
       ? tones ? tones.hint : editHint(m.ed ?? newEdit(m.typing))
       : `↑↓ PgUp/PgDn scroll · g/G top/bottom${m.cursor !== null ? " · o older" : ""}${openHere ? " · p open pane" : ""}${canResume(m.back) && !openHere ? " · R resume" : ""} · t jump to a time · s sub-agents · y copy all · r run a code block${m.back?.k === "pane" ? " · i type · h hand over" : ""} · q back`;
   } else if (m.k === "git") {
-    const win = scrollSlice(app.gitText(m), m.from, body - 1);
+    const filtering = !!m.filtering;
+    const filter = m.filter ?? "";
+    const bar = filtering || filter !== "";
+    const typed = m.msg !== undefined ? inputRows(`commit message: ${m.msg}`, w) : [];
+    const view = Math.max(1, body - 1 - (bar ? 1 : 0) - typed.length);
+    const win = scrollSlice(app.gitText(m), m.from, view);
     m.from = win.from;
     m.at = win.start;
     const at = app.gitPicks(m)[m.sel]?.line;
     const rows = win.rows.map((l, i) => (win.start + i === at ? paintRow(l, w, PALETTE.selectedBg) : l));
-    const typed = m.msg !== undefined ? inputRows(`commit message: ${m.msg}`, w) : [];
-    lines = [paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium), ...rows.slice(0, body - 1 - typed.length), ...typedLines(typed, w)];
+    lines = [
+      paintRow(`${t.blue("▎")} ${t.bold(m.title)} ${t.muted("· git")}`, w, PALETTE.brushedTitanium),
+      ...(bar ? [paintRow(`${t.cyan("/")} ${t.fg(filter)}${filtering ? t.cyan("▌") : ""}`, w, PALETTE.darkTitanium)] : []),
+      ...rows.slice(0, view),
+      ...typedLines(typed, w),
+    ];
     hint = m.msg !== undefined
       ? "Enter commit the staged files · Tab finish from earlier subjects · Esc cancel"
-      : `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ Enter diff · s/a/u stage"} · c commit · r read again · q back · l log · d docs · B branches · p/P/f sync`;
+      : filtering
+        ? "type to filter · Enter keep · Esc clear"
+        : `${at === undefined ? "↑↓ PgUp/PgDn scroll" : "↑↓ Enter diff · s/a/u stage"} · /${filter ? " edit filter · Esc clear" : " filter"} · c commit · r read again · q back · l log · d docs · B branches · p/P/f sync`;
   } else if (m.k === "docs") {
     const doc = m.doc;
     const win = doc ? scrollSlice(docLines(doc, w), doc.from, body - 1) : null;

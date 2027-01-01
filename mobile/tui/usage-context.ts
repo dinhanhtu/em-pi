@@ -29,6 +29,8 @@ export function where(s: { mode: Mode; tab: Tab; renaming: unknown; bulkModel: u
       return { screen: "search", typing: true }; // every character goes into the search words
     case "gitlog":
       return { screen: "gitlog", typing: m.typing !== null };
+    case "git":
+      return { screen: "git", typing: !!m.filtering || m.msg !== undefined };
     default:
       return { screen: m.k, typing: false };
   }

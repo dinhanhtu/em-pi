@@ -155,7 +155,7 @@ export type Mode =
   | ({ k: "console"; back: Mode } & ConsoleState)
   | { k: "queued"; id: string; title: string; items: Queued[]; sel: number }
   | ({ k: "steward"; id: string | null; title: string; from: number; at?: number; asking?: { text: string }; naming?: Renaming } & StewardReport)
-  | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string }
+  | { k: "git"; id: string; title: string; repo: GitRepo | null; sel: number; from: number; at?: number; back: Mode; msg?: string; filter?: string; filtering?: boolean }
   | ({ k: "gitlog"; id: string; title: string; back: Mode } & GitLogState)
   | ({ k: "commit"; id: string; title: string; back: Mode } & CommitView)
   | ({ k: "diff"; id: string; title: string; from: number; at?: number; commit?: string; routine?: string; back: Mode } & GitDiffBody)
@@ -1165,13 +1165,43 @@ export class App {
 
   /** The Git screen: ↑↓ choose a changed file and Enter shows its diff; `r` reads it again, `q` goes back to the pane, which shows what the agent did meanwhile. */
   private async gitKey(m: Extract<Mode, { k: "git" }>, k: string): Promise<void> {
-    const view = Math.max(1, this.size().h - 5);
+    const view = Math.max(1, this.size().h - 5 - (m.filtering || m.filter ? 1 : 0));
     const page = Math.max(3, view - 1);
     const picks = this.gitPicks(m);
     if (m.msg !== undefined) return this.commitMessageKey(m, k);
+    if (m.filtering) {
+      if (k === "esc") {
+        m.filter = "";
+        m.filtering = false;
+        m.sel = 0;
+        m.from = 0;
+      } else if (k === "enter") {
+        m.filtering = false;
+      } else if (k === "backspace") {
+        if (!m.filter) m.filtering = false;
+        else {
+          m.filter = [...m.filter].slice(0, -1).join("");
+          m.sel = 0;
+          m.from = 0;
+        }
+      } else if ([...k].length === 1) {
+        m.filter = (m.filter ?? "") + k;
+        m.sel = 0;
+        m.from = 0;
+      }
+      return;
+    }
+    if (k === "esc" && m.filter) {
+      m.filter = "";
+      m.sel = 0;
+      m.from = 0;
+      return;
+    }
     if (k === "q" || k === "esc" || k === "backspace") {
       this.mode = m.back;
       if (this.mode.k === "pane") await this.peek();
+    } else if (k === "/") {
+      if (m.repo?.files.length) m.filtering = true;
     } else if (k === "r") await this.readGit(m);
     else if (k === "s" && picks[m.sel]) await this.moveGit(m, moveFile(picks[m.sel]!));
     else if (moveAll(k) && m.repo?.files.length) await this.moveGit(m, moveAll(k)!);
@@ -1378,11 +1408,11 @@ export class App {
   }
 
   gitText(m: Extract<Mode, { k: "git" }>): string[] {
-    return gitRows(m.repo, this.size().w).lines;
+    return gitRows(m.repo, this.size().w, m.filter ?? "").lines;
   }
 
   gitPicks(m: Extract<Mode, { k: "git" }>): GitPick[] {
-    return gitRows(m.repo, this.size().w).picks;
+    return gitRows(m.repo, this.size().w, m.filter ?? "").picks;
   }
 
   diffText(m: Extract<Mode, { k: "diff" }>): string[] {
