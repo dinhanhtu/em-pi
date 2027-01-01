@@ -38,3 +38,6 @@ export function tmuxIsolationBlock(cmd: string, env: Record<string, string | und
   }
   return null;
 }
+
+// omp loads every file in this directory as an extension and refuses one without a factory; this module is only a library for em-safety.ts.
+export default function guardTmux(): void {}

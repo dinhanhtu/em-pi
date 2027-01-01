@@ -39,3 +39,6 @@ export function wentTo(t: TellAnswer | null): string | null {
   if (t?.kind === "start" && t.sent) return `Started omp in ${t.project} and sent: ${t.text}`;
   return null;
 }
+
+// omp loads every file in this directory as an extension and refuses one without a factory; this module is a library for em-tell.ts and scripts/em-tell.ts.
+export default function tellClient(): void {}
