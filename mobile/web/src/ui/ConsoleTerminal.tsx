@@ -13,7 +13,7 @@ import { TermKeys } from "./TermKeys.tsx";
 const shells = new Map<string, string>();
 
 /** A real shell in the project folder: its screen above its keys and input line, for what asks a question, as sudo does. */
-export function ConsoleTerminal({ project }: { project: string }) {
+export function ConsoleTerminal({ project, first, onFirst }: { project: string; first?: string | null; onFirst?: () => void }) {
   const [paneId, setPaneId] = useState<string | null>(shells.get(project) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [mods, setMods] = useState<Mods>(NO_MODS);
@@ -50,6 +50,14 @@ export function ConsoleTerminal({ project }: { project: string }) {
       return false;
     }
   };
+  // A command handed over from the log (sudo) is typed once the shell is there, then forgotten.
+  const sentFirst = useRef<string | null>(null);
+  useEffect(() => {
+    if (!first) { sentFirst.current = null; return; }
+    if (!paneId || sentFirst.current === first) return;
+    sentFirst.current = first;
+    void send({ line: first }).then(() => onFirst?.());
+  }, [paneId, first]);
   return (
     <>
       {error && <div className="error" role="alert">{error}</div>}

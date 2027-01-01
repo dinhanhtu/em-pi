@@ -103,4 +103,17 @@ public class ConsoleLogicTest {
         assertEquals("", new JSONObject(ConsoleLogic.labelBody("")).getString("label"));
         assertEquals(80, ConsoleLogic.MAX_LABEL);
     }
+
+    @Test
+    public void sudoAsksForAShellButWordsThatOnlyMentionItDoNot() {
+        assertTrue(ConsoleLogic.needsTerminal("sudo -v"));
+        assertTrue(ConsoleLogic.needsTerminal("echo 'Asdf' | sudo -S -v && just rebuild"));
+        assertTrue(ConsoleLogic.needsTerminal("cd /x; sudo reboot"));
+        assertTrue(ConsoleLogic.needsTerminal("FOO=1 sudo make install"));
+        assertTrue(ConsoleLogic.needsTerminal("ls\nsudo ls"));
+        assertFalse(ConsoleLogic.needsTerminal("echo sudo"));
+        assertFalse(ConsoleLogic.needsTerminal("grep sudo /etc/group"));
+        assertFalse(ConsoleLogic.needsTerminal("pseudo --help"));
+        assertFalse(ConsoleLogic.needsTerminal("just rebuild"));
+    }
 }

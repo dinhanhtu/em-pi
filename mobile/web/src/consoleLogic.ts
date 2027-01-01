@@ -1,5 +1,10 @@
 // Pure parts of the Console view, kept apart from React so bun tests them.
 
+/** True when the command runs sudo: it asks for a password, which the log has no terminal to read, so it belongs in a shell. */
+export function needsTerminal(command: string): boolean {
+  return /(?:^|[;&|({`\n]|\$\()\s*(?:[A-Za-z_]\w*=\S*\s+)*sudo(?:\s|$)/.test(command);
+}
+
 /** A path as one shell word: left bare when that is safe, else single-quoted. */
 export function shellWord(path: string): string {
   return /^[\w@%+=:,./~-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;

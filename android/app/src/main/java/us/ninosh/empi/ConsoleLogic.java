@@ -145,6 +145,13 @@ final class ConsoleLogic {
         return new JSONObject().put("text", text).toString();
     }
 
+    private static final java.util.regex.Pattern SUDO = java.util.regex.Pattern.compile("(?:^|[;&|({`\\n]|\\$\\()\\s*(?:[A-Za-z_]\\w*=\\S*\\s+)*sudo(?:\\s|$)");
+
+    /** True when the command runs sudo: it asks for a password, which the log has no terminal to read, so a shell must run it. */
+    static boolean needsTerminal(String command) {
+        return SUDO.matcher(command).find();
+    }
+
     static boolean canRun(String line) {
         String t = line.trim();
         return !t.isEmpty() && t.length() <= MAX_COMMAND;

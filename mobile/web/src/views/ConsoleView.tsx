@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { del, get, post, upload } from "../api.ts";
 import { takeConsoleDraft } from "../consoleDraft.ts";
-import { agentAsk, consoleGone, findAll, insertAt, lineAt, type LineRef, shellWord, stepHistory, took } from "../consoleLogic.ts";
+import { agentAsk, consoleGone, findAll, insertAt, lineAt, type LineRef, needsTerminal, shellWord, stepHistory, took } from "../consoleLogic.ts";
 import { copyText } from "../clipboard.ts";
 import { usePoll, useStoredFlag } from "../hooks.ts";
 import { projectOf, scrollEnds, sizeLabel, timeAgo } from "../logic.ts";
@@ -61,6 +61,7 @@ export function ConsoleView({ id, project, above }: Owner) {
   const [menu, setMenu] = useState<string | null>(null); // the run whose actions are listed
   const [find, setFind] = useState<string | null>(null); // the text being looked for in the outputs; null while the bar is shut
   const [look, setAtMatch] = useState(Infinity); // the match looked at, counted over every run's output from the top; past the end means the last
+  const [handed, setHanded] = useState<string | null>(null); // a command waiting for the shell to open
   const [terminal, setTerminal] = useState(false); // a real shell instead of the log: commands that ask something need one; the log is where the page opens
   const field = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -125,6 +126,13 @@ export function ConsoleView({ id, project, above }: Owner) {
   };
   const start = (command: string, fromBar: boolean) => {
     setError(null);
+    if (needsTerminal(command)) {
+      // sudo asks for a password, which the log cannot read: the shell pane runs it
+      setHanded(command);
+      setTerminal(true);
+      if (fromBar) { setLine(""); setAt(null); }
+      return;
+    }
     post(base, { command }).then(() => { follow.current = true; if (fromBar) { setLine(""); setAt(null); } list.reload(); }, (err: Error) => setError(err.message));
   };
   const run = () => {
@@ -226,7 +234,7 @@ export function ConsoleView({ id, project, above }: Owner) {
       {above}
       {/* Not over the real shell, which needs the whole height. A pane's own Console shows that agent; the global one, the agents in its folder. */}
       {!terminal && <div className="console-agents">{id === undefined ? <GatePanes panes={panes.data ?? []} folder={list.data?.cwd ?? null} /> : mine && <ActivityStrip pane={mine} />}</div>}
-      {terminal && list.data ? <ConsoleTerminal project={list.data.project ?? projectOf(list.data.cwd)} /> : <>
+      {terminal && list.data ? <ConsoleTerminal project={list.data.project ?? projectOf(list.data.cwd)} first={handed} onFirst={() => setHanded(null)} /> : <>
       <OfflineNote />
       {(error || (list.error && !down)) && <div className="error" role="alert">{error ?? list.error}</div>}
       {find !== null && (

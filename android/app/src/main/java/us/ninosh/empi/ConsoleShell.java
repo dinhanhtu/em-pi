@@ -36,8 +36,17 @@ final class ConsoleShell {
 
     /** One line of the shell's screen: enough to learn whether the pane still exists. */
     static String probe(String paneId) {
+        return pane(paneId) + "/screen?lines=1";
+    }
+
+    /** Where a line is typed to the shell's prompt, Enter included. */
+    static String typing(String paneId) {
+        return pane(paneId) + "/termkey";
+    }
+
+    private static String pane(String paneId) {
         try {
-            return "/api/panes/" + URLEncoder.encode(paneId, "UTF-8").replace("+", "%20") + "/screen?lines=1";
+            return "/api/panes/" + URLEncoder.encode(paneId, "UTF-8").replace("+", "%20");
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }

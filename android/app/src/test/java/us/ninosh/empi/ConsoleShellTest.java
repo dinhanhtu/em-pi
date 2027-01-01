@@ -31,5 +31,6 @@ public class ConsoleShellTest {
     public void theRequestNamesTheProjectAndEscapesThePaneId() throws Exception {
         assertEquals("{\"name\":\"my \\\"app\\\"\"}", ConsoleShell.openBody("my \"app\""));
         assertEquals("/api/panes/%253/screen?lines=1", ConsoleShell.probe("%3"));
+        assertEquals("/api/panes/%253/termkey", ConsoleShell.typing("%3"));
     }
 }

@@ -277,6 +277,10 @@ final class ConsoleScreen extends PollingScreen {
     private void run(String command, boolean fromBox) {
         String at = base();
         if (at == null || sending || !ConsoleLogic.canRun(command)) return;
+        if (ConsoleLogic.needsTerminal(command)) {
+            inShell(command.trim(), fromBox);
+            return;
+        }
         sending = true;
         box.busy(true);
         Bg.run(host, () -> NativeApi.post(host, at, ConsoleLogic.commandBody(command)), (body, e) -> {
@@ -302,6 +306,37 @@ final class ConsoleScreen extends PollingScreen {
         if (r == null) return;
         String at = base() + "/" + r.id + "/input";
         actions.write(() -> NativeApi.post(host, at, line != null ? ConsoleLogic.lineBody(line) : ConsoleLogic.keyBody(key)));
+    }
+
+    /** A command that runs sudo goes to the project's shell pane, typed at its prompt, and that pane opens: the log has no terminal for the password. */
+    private void inShell(String command, boolean fromBox) {
+        String name = ofPane ? ConsoleShell.projectOf(listing) : project;
+        if (opening) return;
+        if (name == null) {
+            say("Still reading the folder; try again in a moment.");
+            return;
+        }
+        opening = true;
+        sending = true;
+        box.busy(true);
+        say(null);
+        ConsoleShell.open(host, name, (id, problem) -> {
+            if (id == null) {
+                finishShell(fromBox, problem, null);
+                return;
+            }
+            Bg.run(host, () -> NativeApi.post(host, ConsoleShell.typing(id), ConsoleLogic.lineBody(command)), (body, e) -> finishShell(fromBox, e == null ? null : ConsoleLogic.words(e), e == null ? id : null));
+        });
+    }
+
+    private void finishShell(boolean fromBox, String problem, String paneId) {
+        opening = false;
+        sending = false;
+        box.busy(false);
+        say(problem);
+        if (paneId == null) return;
+        if (fromBox) box.sent();
+        hooks.openPane(paneId);
     }
 
     /** A real shell for the commands that ask something, which the log cannot answer; a second tap while it opens does nothing. */
