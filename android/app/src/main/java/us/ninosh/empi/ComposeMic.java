@@ -48,12 +48,14 @@ final class ComposeMic {
         root = UiKit.row(host);
         mic = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> tap());
         mic.setMinWidth(UiKit.dp(host, 44));
+        mic.setBackground(null); // flat like the box's other icon buttons: it sits inside the message box
         mic.setContentDescription("Dictate");
         swap = UiKit.button(host, p, "W", UiKit.PLAIN, v -> {
             store.setEngine(engines.next(store.engine()));
             show();
         });
         swap.setMinWidth(UiKit.dp(host, 36));
+        swap.setBackground(null);
         root.addView(mic);
         root.addView(swap);
         show();

@@ -6,7 +6,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -49,8 +48,6 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
     private final Button later;
     private final Button saved;
     private final Button wand;
-    /** Holds the keys toggle and the microphone; hidden when neither is there. */
-    private final HorizontalScrollView toolsRow;
     private final ComposeAttach attach;
     private final ComposeTray tray;
     private final StewardAtProjects at;
@@ -134,7 +131,6 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         saved = iconButton(R.drawable.ic_bookmark, "Saved messages", v -> snippets.tap());
         check = new ComposeCheckView(host, p, () -> field.getText().toString(), this::fix);
         field.onCheck(check::run);
-        LinearLayout tools = UiKit.row(host);
         Button clip = iconButton(R.drawable.ic_attach, "Attach a picture or file", v -> attach.pick());
         tray.plus().setBackground(null);
         // one dark inset box: the text above, the reply mode at its left and the attach buttons at its right; Send stays outside it
@@ -151,7 +147,12 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         under.addView(tray.plus());
         LinearLayout inputBox = UiKit.column(host);
         inputBox.setBackground(UiKit.shape(host, p.dark ? Palette.mix(0xFF000000, p.surface, 0.4f) : p.sheet, p.border, 1, 22));
-        inputBox.addView(field, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // the mic sits inside the box at the right of the text, where the icon row below has no room left for it
+        LinearLayout typing = UiKit.row(host);
+        typing.setGravity(Gravity.TOP);
+        typing.addView(field, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        typing.addView(mic.view());
+        inputBox.addView(typing, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         inputBox.addView(under, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout line = UiKit.row(host);
         line.setGravity(Gravity.BOTTOM);
@@ -160,7 +161,6 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         keys = mods == null ? null : new PaneKeysDock(host, p, mods, false, keySent);
         // the Keys button sits in the "+" tray, in front of the camera
         if (keys != null) tray.first(keys.toggle());
-        tools.addView(mic.view(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.addView(line, UiKit.wide(host, 6));
         root.addView(hit, UiKit.wide(host, 4));
         root.addView(at.view, UiKit.wide(host, 6));
@@ -168,11 +168,6 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         root.addView(note, UiKit.wide(host, 4));
         root.addView(error, UiKit.wide(host, 4));
         root.addView(check.list(), UiKit.wide(host, 4));
-        toolsRow = new HorizontalScrollView(host);
-        toolsRow.setHorizontalScrollBarEnabled(false);
-        toolsRow.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        toolsRow.addView(tools);
-        root.addView(toolsRow, UiKit.wide(host, 6));
         if (keys != null) root.addView(keys.view(), UiKit.wide(host, 6));
         root.addView(tray.view(), UiKit.wide(host, 6));
         root.addView(snippets.list(), UiKit.wide(host, 6));
@@ -345,7 +340,6 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         later.setEnabled(!busy && !attach.busy());
         wand.setVisibility(field.getText().toString().trim().isEmpty() ? View.GONE : View.VISIBLE);
         wand.setEnabled(!rewording);
-        toolsRow.setVisibility(mic.view().getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         boolean same = suggested != null && suggested.equals(field.getText().toString());
         if (same) say("The agent suggests this: send it as it is, or edit it.");
         else if (note.getText().toString().startsWith("The agent suggests")) say(null);
