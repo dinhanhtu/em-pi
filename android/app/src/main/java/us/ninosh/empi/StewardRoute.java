@@ -41,6 +41,7 @@ final class StewardRoute {
         this.question = question;
         this.openPane = openPane;
         button = UiKit.button(host, p, "Route", UiKit.PLAIN, v -> route());
+        button.setBackground(null); // flat: it sits inside the question box
         button.setVisibility(View.GONE);
         panel = UiKit.column(host);
         Bg.run(host, () -> new JSONObject(NativeApi.get(host, "/api/router/status")).optBoolean("up"), (ok, e) -> {

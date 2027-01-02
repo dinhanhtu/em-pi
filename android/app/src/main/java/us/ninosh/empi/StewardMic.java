@@ -22,6 +22,7 @@ final class StewardMic {
     /** Why the last recording gave nothing; tap to dismiss. */
     final TextView error;
     private final Activity host;
+    private final Palette p;
     private final Consumer<String> onText;
     private final Recorder recorder;
     private final Button mic;
@@ -33,15 +34,20 @@ final class StewardMic {
 
     StewardMic(Activity host, Palette p, Runnable askPermission, Consumer<String> onText) {
         this.host = host;
+        this.p = p;
         this.onText = onText;
         recorder = new Recorder(host, askPermission);
         view = UiKit.row(host);
         view.setVisibility(View.GONE);
-        mic = UiKit.button(host, p, "Mic", UiKit.PLAIN, v -> tap());
+        mic = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> tap());
+        mic.setMinWidth(UiKit.dp(host, 44));
+        mic.setBackground(null); // flat like the message box's icon buttons: it sits inside the question box
         swap = UiKit.button(host, p, "W", UiKit.PLAIN, v -> {
             PaneListPrefs.setText(host, ENGINE_KEY, engines.next(PaneListPrefs.text(host, ENGINE_KEY, "")));
             draw();
         });
+        swap.setMinWidth(UiKit.dp(host, 36));
+        swap.setBackground(null);
         view.addView(mic);
         view.addView(swap);
         error = UiKit.text(host, "", 13, p.bad, false);
@@ -74,7 +80,8 @@ final class StewardMic {
 
     private void draw() {
         view.setVisibility(engines.any() ? View.VISIBLE : View.GONE);
-        mic.setText("rec".equals(phase) ? "Stop" : "work".equals(phase) || "start".equals(phase) ? "\u2026" : "Mic");
+        mic.setText("rec".equals(phase) ? "\u25A0" : "work".equals(phase) || "start".equals(phase) ? "\u2026" : UiKit.picture(host, R.drawable.ic_mic, p.text));
+        mic.setTextColor("rec".equals(phase) ? p.bad : p.text);
         mic.setContentDescription(label());
         mic.setEnabled(!disabled && !"work".equals(phase) && !"start".equals(phase));
         // always shown so the person sees which engine hears them; a tap switches only when the host offers another

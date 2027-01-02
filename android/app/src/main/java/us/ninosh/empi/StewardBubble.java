@@ -225,7 +225,9 @@ final class StewardBubble {
         body.addView(desk.view);
         scroll.addView(body, new ViewGroup.LayoutParams(-1, -2));
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
-        d.setContentView(panel);
+        FrameLayout root = new FrameLayout(host);
+        root.addView(panel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        d.setContentView(root);
         d.setOnDismissListener(x -> {
             body.removeView(desk.view);
             sheet = null;
@@ -238,6 +240,7 @@ final class StewardBubble {
             w.setDimAmount(0.45f);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            SheetInsets.fit(w, root);
         }
         sheet = d;
         d.show();

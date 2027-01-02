@@ -15,6 +15,7 @@ final class StewardWording {
     /** Why the last reword gave nothing; tap to dismiss. */
     final TextView error;
     private final Activity host;
+    private final Palette p;
     private final EditText box;
     private boolean working;
     private boolean disabled;
@@ -38,11 +39,15 @@ final class StewardWording {
                 StewardWording.this.reword("neutral", "English");
             }
         });
-        button = UiKit.button(host, p, "Wording", UiKit.PLAIN, v -> menu.show(v));
+        this.p = p;
+        button = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> menu.show(v));
+        button.setMinWidth(UiKit.dp(host, 44));
+        button.setBackground(null); // flat like the message box's icon buttons: it sits inside the box
         button.setContentDescription("Wording: reword or check this question");
         error = UiKit.text(host, "", 13, p.bad, false);
         error.setVisibility(View.GONE);
         error.setOnClickListener(v -> say(null));
+        draw();
     }
 
     /** The steward is writing a report: the box waits, as the mic does. */
@@ -53,7 +58,7 @@ final class StewardWording {
 
     private void draw() {
         button.setEnabled(!disabled && !working);
-        button.setText(working ? "\u2026" : "Wording");
+        button.setText(working ? "\u2026" : UiKit.picture(host, R.drawable.ic_wand, p.text));
     }
 
     private void say(String text) {

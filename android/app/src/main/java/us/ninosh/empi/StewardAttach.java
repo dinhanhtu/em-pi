@@ -31,11 +31,15 @@ final class StewardAttach {
         this.host = host;
         this.p = p;
         this.changed = changed;
-        button = UiKit.button(host, p, "Attach", UiKit.PLAIN, v -> {
+        button = UiKit.button(host, p, "AA", UiKit.PLAIN, v -> {
             error = null;
             draw();
             pickFile.accept(this::upload);
         });
+        button.setText(UiKit.picture(host, R.drawable.ic_attach, p.text));
+        button.setMinWidth(UiKit.dp(host, 44));
+        button.setBackground(null); // flat like the message box's icon buttons: it sits inside the box
+        button.setContentDescription("Attach a file");
         strip = UiKit.column(host);
         strip.setVisibility(View.GONE);
     }
