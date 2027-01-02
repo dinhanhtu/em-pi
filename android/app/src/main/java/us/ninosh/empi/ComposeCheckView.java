@@ -52,6 +52,15 @@ final class ComposeCheckView {
      * under the box, and Ctrl-G in the box does the same as the button.
      */
     static View under(Activity host, Palette p, EditText box) {
+        ComposeCheckView check = on(host, p, box);
+        LinearLayout under = UiKit.column(host);
+        under.addView(UiKit.bar(host, check.button()), UiKit.wide(host, 4));
+        under.addView(check.list(), UiKit.wide(host, 4));
+        return under;
+    }
+
+    /** The check wired to a plain text box: Ctrl-G in the box runs it, and a change of the text drops the rows it made stale. */
+    static ComposeCheckView on(Activity host, Palette p, EditText box) {
         ComposeCheckView check = new ComposeCheckView(host, p, () -> box.getText().toString(), text -> fill(box, text));
         box.setOnKeyListener((v, keyCode, event) -> {
             if (keyCode != KeyEvent.KEYCODE_G || !event.isCtrlPressed()) return false;
@@ -68,10 +77,7 @@ final class ComposeCheckView {
                 check.typed(s.toString());
             }
         });
-        LinearLayout under = UiKit.column(host);
-        under.addView(UiKit.bar(host, check.button()), UiKit.wide(host, 4));
-        under.addView(check.list(), UiKit.wide(host, 4));
-        return under;
+        return check;
     }
 
     /**

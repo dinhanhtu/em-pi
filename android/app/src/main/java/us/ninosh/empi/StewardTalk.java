@@ -25,6 +25,7 @@ final class StewardTalk {
     private final StewardMic mic;
     private final StewardRoute route;
     private final StewardAtProjects at;
+    private final StewardWording wording;
     private boolean working;
     private boolean settingsOpen;
 
@@ -52,7 +53,11 @@ final class StewardTalk {
         ((LinearLayout.LayoutParams) question.getLayoutParams()).weight = 1;
         box.addView(submit);
         view.addView(box, UiKit.wide(host, 8));
-        view.addView(ComposeCheckView.under(host, p, question), UiKit.wide(host, 0));
+        ComposeCheckView check = ComposeCheckView.on(host, p, question);
+        wording = new StewardWording(host, p, question, check);
+        view.addView(UiKit.bar(host, check.button(), wording.button), UiKit.wide(host, 4));
+        view.addView(wording.error, UiKit.wide(host, 4));
+        view.addView(check.list(), UiKit.wide(host, 4));
 
         at = new StewardAtProjects(host, p, next -> {
             question.setText(next);
@@ -114,6 +119,7 @@ final class StewardTalk {
         submit.setEnabled(!working && !attach.uploading() && (!q.isEmpty() || attach.any()));
         report.setEnabled(!working);
         mic.disable(working);
+        wording.disable(working);
         attach.disable(working);
         route.refresh(working || attach.uploading());
     }

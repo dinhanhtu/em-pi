@@ -9,8 +9,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.json.JSONObject;
-
 import java.util.Collections;
 import java.util.List;
 
@@ -214,13 +212,7 @@ final class ComposeBox implements PaneSection, ComposeMic.Out, ComposeSnippets.U
         fail(null);
         say(language != null ? "Translating\u2026" : "Rewording\u2026");
         buttons();
-        Bg.run(host, () -> {
-            JSONObject body = new JSONObject().put("text", text).put("tone", tone);
-            if (language != null) body.put("language", language);
-            String reply = new JSONObject(NativeApi.post(host, "/api/wording", body.toString())).optString("text", "");
-            if (reply.isEmpty()) throw new NativeApi.Refusal("The wording helper returned nothing.", 0);
-            return reply;
-        }, (reply, e) -> {
+        Bg.run(host, () -> WordingCall.reword(host, text, tone, language), (reply, e) -> {
             rewording = false;
             say(null);
             if (reply == null) fail(ComposeSend.error(e));
